@@ -14,6 +14,7 @@ from sqlalchemy.orm import Mapped
 from phoenix.db import models
 from phoenix.db.helpers import (
     SupportedSQLDialect,
+    delete_projects_and_evaluator_trace_projects,
     get_eval_trace_ids_for_datasets,
     get_project_names_for_datasets,
 )
@@ -104,12 +105,21 @@ async def delete_projects(
     db: DbSessionFactory,
     *project_names: str,
 ) -> list[int]:
-    return await _delete_by_column_in_batches(
-        db=db,
-        table=models.Project,
-        match_column=models.Project.name,
-        values=project_names,
-    )
+    if not project_names:
+        return []
+    unique_names = list(dict.fromkeys(project_names))
+    deleted_ids: list[int] = []
+    for start in range(0, len(unique_names), _DELETE_BATCH_SIZE):
+        batch = unique_names[start : start + _DELETE_BATCH_SIZE]
+        async with db() as session:
+            project_ids = (
+                await session.scalars(
+                    select(models.Project.id).where(models.Project.name.in_(batch))
+                )
+            ).all()
+            await delete_projects_and_evaluator_trace_projects(session, project_ids)
+            deleted_ids.extend(project_ids)
+    return deleted_ids
 
 
 async def delete_traces(
