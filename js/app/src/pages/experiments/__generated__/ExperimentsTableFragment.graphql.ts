@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<970327b867a47c217a6685235d980e10>>
+ * @generated SignedSource<<72578b1d14e21e2d248875672fc11b93>>
  * @lightSyntaxTransform
  */
 
@@ -107,6 +107,9 @@ export type ExperimentsTableFragment$data = {
         readonly isBaseline: boolean;
         readonly job: {
           readonly status: ExperimentJobStatus;
+          readonly taskConfig: {
+            readonly __typename: string;
+          } | null;
         } | null;
         readonly metadata: any;
         readonly name: string;
@@ -239,18 +242,16 @@ v13 = {
   "kind": "ScalarField",
   "name": "upperBound",
   "storageKey": null
-};
+},
+v14 = [
+  (v10/*:: as any*/)
+];
 return {
   "argumentDefinitions": [
     {
       "defaultValue": null,
       "kind": "LocalArgument",
       "name": "after"
-    },
-    {
-      "defaultValue": null,
-      "kind": "LocalArgument",
-      "name": "experimentFilterCondition"
     },
     {
       "defaultValue": 100,
@@ -473,13 +474,7 @@ return {
     },
     {
       "alias": "experiments",
-      "args": [
-        {
-          "kind": "Variable",
-          "name": "experimentFilterCondition",
-          "variableName": "experimentFilterCondition"
-        }
-      ],
+      "args": null,
       "concreteType": "ExperimentConnection",
       "kind": "LinkedField",
       "name": "__ExperimentsTable_experiments_connection",
@@ -707,6 +702,16 @@ return {
                       "kind": "ScalarField",
                       "name": "status",
                       "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": null,
+                      "kind": "LinkedField",
+                      "name": "taskConfig",
+                      "plural": false,
+                      "selections": (v14/*:: as any*/),
+                      "storageKey": null
                     }
                   ],
                   "storageKey": null
@@ -728,9 +733,7 @@ return {
               "kind": "LinkedField",
               "name": "node",
               "plural": false,
-              "selections": [
-                (v10/*:: as any*/)
-              ],
+              "selections": (v14/*:: as any*/),
               "storageKey": null
             }
           ],
@@ -770,6 +773,6 @@ return {
 };
 })();
 
-(node as any).hash = "63b7465b1f83de03c150933a9fb275c3";
+(node as any).hash = "97ba85a997a67b4d800f340f91f146c8";
 
 export default node;
