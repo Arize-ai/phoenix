@@ -280,7 +280,7 @@ class _SafeFieldFormatter(Formatter):
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
         first = re.match(r"^[^.\[\]]*", field_name).group(0)  # type: ignore[union-attr]
         rest = field_name[len(first) :]
-        if not first or first.isdigit():
+        if not first or (first.isdigit() and first not in kwargs):
             raise TemplateFormatterError(
                 f"Positional field '{{{field_name}}}' is not supported in templates; "
                 f"use a named variable. {_LITERAL_BRACE_HINT}"

@@ -423,6 +423,12 @@ export function ExperimentsTable({
                   status
                   taskConfig {
                     __typename
+                    ... on DecisionTaskConfig {
+                      id
+                    }
+                    ... on PromptTaskConfig {
+                      id
+                    }
                   }
                 }
               }
@@ -915,6 +921,10 @@ export function ExperimentsTable({
       cell: ({ row }) => {
         const project = row.original.project;
         const metadata = row.original.metadata;
+        const taskConfig = row.original.job?.taskConfig;
+        const canOpenInPlayground =
+          taskConfig?.__typename === "PromptTaskConfig" ||
+          taskConfig?.__typename === "DecisionTaskConfig";
         return (
           <StopPropagation>
             <Flex direction="row" gap="size-100">
@@ -938,10 +948,7 @@ export function ExperimentsTable({
                 isBaseline={row.original.isBaseline}
                 metadata={metadata}
                 jobStatus={row.original.job?.status ?? null}
-                canOpenInPlayground={
-                  row.original.job?.taskConfig?.__typename ===
-                  "PromptTaskConfig"
-                }
+                canOpenInPlayground={canOpenInPlayground}
                 size="S"
                 experimentDetailsSearch={search}
                 canEditExperiment
