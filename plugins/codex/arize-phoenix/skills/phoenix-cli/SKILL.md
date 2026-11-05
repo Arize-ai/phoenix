@@ -57,6 +57,9 @@ px prompt create --name <name> --template <text>
 px prompt-versions list <prompt-identifier>
 px prompt tag <prompt-version-id> --tag <name>
 px prompt delete <prompt-identifier>
+px decision list
+px decision get <decision-identifier>
+px decision delete <decision-identifier>
 px project list
 px project get <name>
 px project create --name <name>
@@ -448,6 +451,9 @@ px prompt get <name> --format text --no-progress   # plain text, ideal for pipin
 px prompt get <name> --format json --no-progress | jq '.invocation_parameters[.invocation_parameters.type].temperature = 0' | px prompt create --name <name> --file - --format raw --no-progress | jq -r .id   # edit a prompt and save it as a new version
 px prompt-versions list <name-or-id> --limit 10 --format raw --no-progress | jq '.[].id'
 px prompt tag <version-id> --tag production --description "Current release" --format raw --no-progress
+px decision list --name triage --format raw --no-progress | jq '.[].name'
+px decision list --label support --format raw --no-progress   # --label takes a label name or ID
+px decision get <name> --tag production --format raw --no-progress | jq '{version_number, variables, questions: [.questions[].name]}'
 ```
 
 `dataset-versions list` fetches all pages unless `--limit` is set. JSON/raw output
