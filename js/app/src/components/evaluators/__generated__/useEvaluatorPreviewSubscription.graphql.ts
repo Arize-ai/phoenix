@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<19d9da255525befcc4d5a975103ad026>>
+ * @generated SignedSource<<13621ccae4d1dea1ab9f1235524f63a9>>
  * @lightSyntaxTransform
  */
 
@@ -387,6 +387,7 @@ export type ContinuousAnnotationConfigInput = {
   lowerBound?: number | null;
   name: string;
   optimizationDirection: OptimizationDirection;
+  threshold?: number | null;
   upperBound?: number | null;
 };
 export type FreeformAnnotationConfigInput = {
