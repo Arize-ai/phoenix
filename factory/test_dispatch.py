@@ -325,3 +325,41 @@ def test_watch_does_not_ready_or_merge_pr_with_wrong_base(monkeypatch: pytest.Mo
     assert "admitted target branch is feature/online-evals" in report
     assert "**flawed**" in report
     required_checks.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("label_names", "lane"),
+    [
+        (["bug"], "bug"),
+        (["enhancement"], "feature"),
+        (["documentation", "bug"], "docs"),
+        # Factory CI Scan's issues: deterministic breaks go to the bug lane.
+        (["bug", "ci-failure", "ci-deterministic"], "bug"),
+        (["bug", "ci-failure", "ci-intermittent"], "ci"),
+        (["ci-failure", "ci-infra"], None),
+        (["question"], None),
+    ],
+)
+def test_select_lane(label_names: list[str], lane: str | None) -> None:
+    assert dispatch.select_lane(label_names=label_names) == lane
+
+
+@pytest.mark.parametrize("lane", sorted(dispatch.LANE_AGENT_LOCK_KEYS))
+def test_every_lane_has_an_agent_a_rubric_and_an_outcome(lane: str) -> None:
+    assert (dispatch.FACTORY_DIR / dispatch.LANE_AGENT_LOCK_KEYS[lane]).is_file()
+    assert (dispatch.FACTORY_DIR / "rubrics" / f"{lane}.md").is_file()
+    assert "{issue_number}" in dispatch.LANE_OUTCOMES[lane]
+
+
+def test_the_ci_lane_gets_no_preview() -> None:
+    # Its PRs change tests and harness code; there is nothing to see in a running server.
+    assert "ci" not in dispatch.PREVIEW_LANES
+
+
+def test_the_dispatch_workflow_offers_every_lane() -> None:
+    workflow = (
+        Path(dispatch.FACTORY_DIR).parent / ".github" / "workflows" / "factory-dispatch.yml"
+    ).read_text()
+    options_line = next(line for line in workflow.splitlines() if "options:" in line)
+    options = options_line.split("[", 1)[1].rstrip("]").replace(" ", "").split(",")
+    assert set(options) == {"auto", *dispatch.LANE_AGENT_LOCK_KEYS}

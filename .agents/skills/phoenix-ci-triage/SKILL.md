@@ -12,7 +12,7 @@ metadata:
 
 Turn the failed jobs of one CI run on `main` into GitHub issues. Every failing test ends up with exactly one open issue that says what failed, where, since when, and whether it is a deterministic break, an intermittent failure or an infrastructure problem, with the evidence for that call. A maintainer, or a factory lane, fixes it from the issue without re-reading the logs.
 
-The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`, where only the integration tests run after a merge). How the suites, the matrix and their fixtures work, and how to reproduce a cell, is in [references/ci-suites.md](references/ci-suites.md). Read it before step 3.
+The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`, where only the integration tests run after a merge). How the suites, the matrix and their fixtures work, and how to reproduce a cell, is in [references/ci-suites.md](references/ci-suites.md). Read it before step 3. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
 
 Read the Phoenix source to understand a failure; the factory mounts it at `/workspace/phoenix` on `main`. Don't run it, build it or change it while triaging.
 

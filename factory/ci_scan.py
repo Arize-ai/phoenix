@@ -12,8 +12,8 @@ run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` 
 left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
 reads the logs itself, files or updates one issue per failing test with a classification
-label, and this script then labels the new deterministic ones `factory` as the GitHub App,
-which starts the bug lane, and posts what was filed to Slack.
+label, and this script then labels the new deterministic and intermittent ones `factory` as
+the GitHub App, which starts the bug or ci lane, and posts what was filed to Slack.
 """
 
 import argparse
@@ -63,9 +63,10 @@ DETERMINISTIC_LABEL = "ci-deterministic"
 INTERMITTENT_LABEL = "ci-intermittent"
 INFRA_LABEL = "ci-infra"
 CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL, INFRA_LABEL)
-# New issues with these labels get the `factory` label. A deterministic break is a bug the bug
-# lane can reproduce; an intermittent failure has no lane yet, and infrastructure needs none.
-DISPATCH_LABELS = (DETERMINISTIC_LABEL,)
+# New issues with these labels get the `factory` label. dispatch.py sends a deterministic break
+# to the bug lane, which can reproduce it, and an intermittent one to the ci lane; an
+# infrastructure failure has no code to fix.
+DISPATCH_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
 # Earlier runs of the same workflow whose result for each failed job goes in the kickoff.

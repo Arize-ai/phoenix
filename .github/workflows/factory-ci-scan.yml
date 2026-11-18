@@ -2,8 +2,8 @@ name: Factory CI Scan
 
 # When the Python All Platforms nightly, or Python CI on a push to main, fails, run the
 # ci-triage agent on the failed jobs that test main. It files or updates one ci-failure issue
-# per failing test, and ci_scan.py labels the new deterministic ones `factory` as the
-# factory's GitHub App, since a label applied by GITHUB_TOKEN would not start
+# per failing test, and ci_scan.py labels the new deterministic and intermittent ones
+# `factory` as the factory's GitHub App, since a label applied by GITHUB_TOKEN would not start
 # factory-dispatch.yml.
 on:
   # Safe as a workflow_run trigger: the job checks out this repo's main, never the run's head,

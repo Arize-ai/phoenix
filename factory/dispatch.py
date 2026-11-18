@@ -47,6 +47,7 @@ LANE_AGENT_LOCK_KEYS = {
     "docs": "./agents/docs-writer.md",
     "bug": "./agents/bug-fixer.md",
     "feature": "./agents/feature-builder.md",
+    "ci": "./agents/ci-fixer.md",
 }
 LANE_OUTCOMES = {
     "docs": "A draft PR that makes the documentation change issue #{issue_number} asks for.",
@@ -58,7 +59,16 @@ LANE_OUTCOMES = {
         "A draft PR that implements issue #{issue_number}, or, if it needs a product "
         "decision first, a comment on the issue listing the open questions."
     ),
+    "ci": (
+        "A draft PR that removes the timing or ordering dependency behind the intermittent CI "
+        "failure in issue #{issue_number}, with a negative control and repeated runs on the "
+        "failing backend, or, if there is no code change to make, a comment on the issue "
+        "giving the evidence."
+    ),
 }
+# The label Factory CI Scan's triage puts on an intermittent CI failure. Those issues are
+# labeled `bug` too, so this label is checked first.
+CI_INTERMITTENT_LABEL = "ci-intermittent"
 # Repository permissions that may start the factory; GitHub reports `maintain` as `write`.
 STARTING_PERMISSIONS = {"admin", "write"}
 # The sender of a run that a workflow here dispatched with its GITHUB_TOKEN.
@@ -288,6 +298,8 @@ def select_lane(*, label_names: list[str]) -> Optional[str]:
     """Pick the factory lane from the issue's triage labels, or None if it is untyped."""
     if "documentation" in label_names:
         return "docs"
+    if CI_INTERMITTENT_LABEL in label_names:
+        return "ci"
     if "bug" in label_names:
         return "bug"
     if "enhancement" in label_names:

@@ -199,7 +199,7 @@ def make_issue(number: int, created_at: str, *labels: str) -> dict[str, Any]:
     }
 
 
-def test_select_dispatches_takes_new_deterministic_issues_oldest_first_up_to_the_limit() -> None:
+def test_select_dispatches_takes_new_test_failures_oldest_first_up_to_the_limit() -> None:
     issues = [
         make_issue(5, "2026-11-18T20:05:00Z", "ci-deterministic"),
         make_issue(1, "2026-11-01T00:00:00Z", "ci-deterministic"),  # filed before the session
@@ -211,7 +211,8 @@ def test_select_dispatches_takes_new_deterministic_issues_oldest_first_up_to_the
         make_issue(8, "2026-11-18T20:07:00Z", "ci-deterministic"),
     ]
     selected = select_dispatches(issues=issues, session_start=SESSION_START, limit=3)
-    assert [issue["number"] for issue in selected] == [2, 5, 7]
+    # Infrastructure (4) and an issue already labeled factory (6) are never dispatched.
+    assert [issue["number"] for issue in selected] == [2, 3, 5]
 
 
 if __name__ == "__main__":
