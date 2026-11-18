@@ -18,10 +18,21 @@ import jwt
 
 GITHUB_API_URL = "https://api.github.com"
 GITHUB_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/"
+# The default toolset has no Actions tools. The CI agents read run, job and log data through
+# this read-only Actions toolset; the server fetches the logs, which the sandbox's limited
+# network couldn't download from GitHub's log storage.
+GITHUB_ACTIONS_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/x/actions/readonly"
+GITHUB_MCP_SERVER_URLS = (GITHUB_MCP_SERVER_URL, GITHUB_ACTIONS_MCP_SERVER_URL)
 GH_TOKEN_SECRET_NAME = "GH_TOKEN"
-# A session pushes factory/ branches, opens PRs and comments on issues and PRs. Without the
-# Workflows permission, GitHub refuses any push that touches .github/workflows.
-TOKEN_PERMISSIONS = {"contents": "write", "issues": "write", "pull_requests": "write"}
+# A session pushes factory/ branches, opens PRs and comments on issues and PRs, and reads CI
+# runs and their logs. Without the Workflows permission, GitHub refuses any push that touches
+# .github/workflows. Every session shares the vault, so every token gets the same permissions.
+TOKEN_PERMISSIONS = {
+    "actions": "read",
+    "contents": "write",
+    "issues": "write",
+    "pull_requests": "write",
+}
 # Re-mint once a token has less than this left, so no session holds one that expires mid-call.
 REFRESH_MARGIN = timedelta(minutes=20)
 MAX_REQUEST_ATTEMPTS = 3
@@ -129,34 +140,42 @@ class GitHubAppToken:
 
     def write_vault_credentials(self, *, vault_id: str, token: str) -> None:
         """Write the token to the vault's GitHub MCP and GH_TOKEN credentials, or create them."""
-        mcp_credential_id = None
+        # The vault matches MCP URLs without regard to a trailing slash.
+        mcp_credential_ids: dict[str, Optional[str]] = {
+            url.rstrip("/"): None for url in GITHUB_MCP_SERVER_URLS
+        }
         gh_token_credential_id = None
         for credential in self.client.beta.vaults.credentials.list(vault_id):
             auth = credential.auth
-            # The vault matches MCP URLs without regard to a trailing slash.
             if auth.type == "static_bearer" and (
-                auth.mcp_server_url.rstrip("/") == GITHUB_MCP_SERVER_URL.rstrip("/")
+                auth.mcp_server_url.rstrip("/") in mcp_credential_ids
             ):
-                mcp_credential_id = credential.id
+                mcp_credential_ids[auth.mcp_server_url.rstrip("/")] = credential.id
             elif auth.type == "environment_variable" and auth.secret_name == GH_TOKEN_SECRET_NAME:
                 gh_token_credential_id = credential.id
 
-        if mcp_credential_id is None:
-            self.client.beta.vaults.credentials.create(
-                vault_id,
-                display_name="GitHub MCP",
-                auth={
-                    "type": "static_bearer",
-                    "mcp_server_url": GITHUB_MCP_SERVER_URL,
-                    "token": token,
-                },
-            )
-        else:
-            self.client.beta.vaults.credentials.update(
-                mcp_credential_id,
-                vault_id=vault_id,
-                auth={"type": "static_bearer", "token": token},
-            )
+        for mcp_server_url in GITHUB_MCP_SERVER_URLS:
+            mcp_credential_id = mcp_credential_ids[mcp_server_url.rstrip("/")]
+            if mcp_credential_id is None:
+                self.client.beta.vaults.credentials.create(
+                    vault_id,
+                    display_name=(
+                        "GitHub MCP"
+                        if mcp_server_url == GITHUB_MCP_SERVER_URL
+                        else "GitHub Actions MCP"
+                    ),
+                    auth={
+                        "type": "static_bearer",
+                        "mcp_server_url": mcp_server_url,
+                        "token": token,
+                    },
+                )
+            else:
+                self.client.beta.vaults.credentials.update(
+                    mcp_credential_id,
+                    vault_id=vault_id,
+                    auth={"type": "static_bearer", "token": token},
+                )
         # Header injection only, so `gh` in the sandbox can call GitHub but the token is never
         # substituted into a request body the agent wrote.
         if gh_token_credential_id is None:

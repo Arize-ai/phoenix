@@ -613,30 +613,47 @@ def read_failed_job_logs(*, failing_checks: list[dict[str, Any]]) -> str:
     )
     log_sections = []
     for run_id in run_ids:
-        failed_jobs = json.loads(
-            run_gh(
-                "run",
-                "view",
-                run_id,
-                "--json",
-                "jobs",
-                "-q",
-                '[.jobs[] | select(.conclusion == "failure") | {databaseId, name}]',
-            )
-        )
+        failed_jobs = [
+            run_job
+            for run_job in list_run_jobs(run_id=run_id)
+            if run_job["conclusion"] == "failure"
+        ]
         for failed_job in failed_jobs:
             if len(log_sections) == MAX_FAILED_JOB_LOGS:
                 log_sections.append("(logs of further failed jobs omitted)")
                 return "\n\n".join(log_sections)
-            try:
-                job_log = run_gh(
-                    "run", "view", "--job", str(failed_job["databaseId"]), "--log-failed"
-                )
-            except subprocess.CalledProcessError:
-                job_log = "(log unavailable)"
+            job_log = read_failed_job_log(job_id=failed_job["databaseId"]) or "(log unavailable)"
             log_tail = "\n".join(job_log.splitlines()[-MAX_LOG_LINES_PER_JOB:])
             log_sections.append(f"### {failed_job['name']}\n```\n{log_tail}\n```")
     return "\n\n".join(log_sections)
+
+
+def list_run_jobs(*, run_id: str, token: Optional[str] = None) -> list[dict[str, Any]]:
+    """Return every job of a workflow run with its databaseId, name and conclusion."""
+    run_jobs: list[dict[str, Any]] = json.loads(
+        run_gh(
+            "run",
+            "view",
+            run_id,
+            "--json",
+            "jobs",
+            "-q",
+            "[.jobs[] | {databaseId, name, conclusion}]",
+            token=token,
+        )
+    )
+    return run_jobs
+
+
+def read_failed_job_log(*, job_id: int, token: Optional[str] = None) -> Optional[str]:
+    """Return the log of one job's failed steps, or None if GitHub no longer has it.
+
+    The log is untrusted: it holds whatever the job's code and its dependencies printed.
+    """
+    try:
+        return run_gh("run", "view", "--job", str(job_id), "--log-failed", token=token)
+    except subprocess.CalledProcessError:
+        return None
 
 
 def format_cost(*, session: Any) -> str:

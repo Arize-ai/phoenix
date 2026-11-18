@@ -1,0 +1,598 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#     "anthropic==1.12.1",
+#     "PyJWT[crypto]==2.15.1",
+# ]
+# ///
+"""Triage a failed Python CI run on main into `ci-failure` issues.
+
+Factory CI Scan runs this when the Python All Platforms nightly or a push-to-main Python CI
+run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
+left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
+issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
+reads the logs itself, files or updates one issue per failing test with a classification
+label, and this script then labels the new deterministic ones `factory` as the GitHub App,
+which starts the bug lane, and posts what was filed to Slack.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+import anthropic
+from dispatch import (
+    ENVIRONMENT_LOCK_KEY,
+    FACTORY_DIR,
+    FACTORY_LABEL,
+    LOCK_FILE_PATH,
+    create_app_token,
+    format_cost,
+    format_session_link,
+    list_run_jobs,
+    read_failed_job_log,
+    read_lock_id,
+    read_vault_ids,
+    run_gh,
+    wait_for_session,
+)
+from log_scan import escape_slack, parse_timestamp, write_step_summary
+
+ALL_PLATFORMS_WORKFLOW = "Python All Platforms"
+PYTHON_CI_WORKFLOW = "Python CI"
+# The events whose runs test main: the nightly's schedule (or a maintainer's dispatch of it),
+# and a push to main for Python CI. A pull request's run never qualifies.
+SCANNED_EVENTS = {
+    ALL_PLATFORMS_WORKFLOW: {"schedule", "workflow_dispatch"},
+    PYTHON_CI_WORKFLOW: {"push"},
+}
+SCANNED_BRANCH = "main"
+# The only Python CI job that runs tests after a merge; unit tests run on pull requests only.
+PYTHON_CI_JOB_PREFIX = "Integration Tests"
+FAILED_CONCLUSIONS = {"failure", "timed_out"}
+
+CI_FAILURE_LABEL = "ci-failure"
+DETERMINISTIC_LABEL = "ci-deterministic"
+INTERMITTENT_LABEL = "ci-intermittent"
+INFRA_LABEL = "ci-infra"
+CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL, INFRA_LABEL)
+# New issues with these labels get the `factory` label. A deterministic break is a bug the bug
+# lane can reproduce; an intermittent failure has no lane yet, and infrastructure needs none.
+DISPATCH_LABELS = (DETERMINISTIC_LABEL,)
+# Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
+MAX_DISPATCHES = 3
+# Earlier runs of the same workflow whose result for each failed job goes in the kickoff.
+HISTORY_RUN_COUNT = 10
+
+AGENT_LOCK_KEY = "./agents/ci-triage.md"
+RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
+TRIAGE_OUTCOME = (
+    "Every failure in the listed jobs of run {run_id} that no open issue already tracks has "
+    "exactly one open issue in {repo} labeled {ci_failure_label} and one of "
+    "{classification_labels}: a comment on the existing issue when one covers its cause, "
+    "otherwise a new issue per failing test (per cause for infrastructure) that names the "
+    "test and the cells it failed in, and gives the classification with its evidence."
+)
+
+# `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
+# its cell, with the branch under test first.
+MATRIX_JOB_NAME_PATTERN = re.compile(r"^(?P<suite>[^()]+?) \((?P<cell>[^()]*)\)$")
+# A pytest `-ra` summary line, such as
+# `FAILED unit/server/test_retention.py::test_max_count_rule[postgresql-True] - assert ...`.
+# Windows separates the path with backslashes.
+FAILED_TEST_PATTERN = re.compile(
+    r"(?:^|\s)(?:FAILED|ERROR) ((?:[\w.\-]+[/\\])*[\w.\-]+\.py::[\w.\-:]+(?:\[[^\]\s]*\])?)"
+)
+
+
+@dataclass
+class FailedJob:
+    """A failed job the scan considers, with the tests its log names and who tracks them."""
+
+    job_id: int
+    name: str
+    test_ids: list[str] = field(default_factory=list)
+    log_available: bool = True
+    # Test ID -> number of the open ci-failure issue that names it.
+    tracked_by: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def untracked_test_ids(self) -> list[str]:
+        return [test_id for test_id in self.test_ids if test_id not in self.tracked_by]
+
+    @property
+    def is_tracked(self) -> bool:
+        """True when the log names failing tests and an open issue covers every one."""
+        return bool(self.test_ids) and not self.untracked_test_ids
+
+
+def find_run_problem(*, run: dict[str, Any], repo: str) -> Optional[str]:
+    """Return why the run is not one the scan triages, or None if it is."""
+    workflow_name = run.get("name")
+    if workflow_name not in SCANNED_EVENTS:
+        return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SCANNED_EVENTS))}"
+    if (run.get("head_repository") or {}).get("full_name") != repo:
+        return "it ran on a fork's code"
+    if run.get("event") not in SCANNED_EVENTS[workflow_name]:
+        return f"it was triggered by {run.get('event')}"
+    if run.get("head_branch") != SCANNED_BRANCH:
+        return f"it ran on {run.get('head_branch')}, not {SCANNED_BRANCH}"
+    if run.get("conclusion") != "failure":
+        return f"its conclusion is {run.get('conclusion') or 'pending'}, not failure"
+    return None
+
+
+def read_matrix_branch(job_name: str) -> Optional[str]:
+    """Return the branch a nightly matrix job tested, from the first value in its name."""
+    if not (match := MATRIX_JOB_NAME_PATTERN.match(job_name)):
+        return None
+    return match.group("cell").split(",")[0].strip()
+
+
+def select_failed_jobs(*, workflow_name: str, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the failed jobs that test main: the nightly's `main` cells, or Python CI's
+    integration tests. The nightly's `version-*` cells, its branch discovery and its Slack
+    job are left out, and so is every Python CI job but the integration tests."""
+    failed_jobs = [job for job in jobs if job.get("conclusion") in FAILED_CONCLUSIONS]
+    if workflow_name == ALL_PLATFORMS_WORKFLOW:
+        return [job for job in failed_jobs if read_matrix_branch(job["name"]) == SCANNED_BRANCH]
+    if workflow_name == PYTHON_CI_WORKFLOW:
+        return [job for job in failed_jobs if job["name"].startswith(PYTHON_CI_JOB_PREFIX)]
+    return []
+
+
+def parse_failed_test_ids(log_text: str) -> list[str]:
+    """Return the test IDs a pytest log reports as FAILED or ERROR, in order, without repeats.
+
+    Paths use `/` on every platform, so a test that fails on Windows and Linux has one ID.
+    """
+    test_ids: dict[str, None] = {}
+    for line in log_text.splitlines():
+        for match in FAILED_TEST_PATTERN.finditer(line):
+            path, separator, rest = match.group(1).partition("::")
+            test_ids[path.replace("\\", "/") + separator + rest] = None
+    return list(test_ids)
+
+
+def strip_parameters(test_id: str) -> str:
+    """`a.py::test_x[postgresql-True]` -> `a.py::test_x`: every parameter shares an issue."""
+    return test_id.split("[", 1)[0]
+
+
+def find_tracking_issue(*, test_id: str, issues: list[dict[str, Any]]) -> Optional[int]:
+    """Return the oldest open issue whose title or body names the test, ignoring parameters."""
+    test_function = strip_parameters(test_id)
+    for issue in sorted(issues, key=lambda issue: issue["number"]):
+        if test_function in issue["title"] or test_function in (issue.get("body") or ""):
+            return int(issue["number"])
+    return None
+
+
+def mark_tracked_tests(*, failed_jobs: list[FailedJob], issues: list[dict[str, Any]]) -> None:
+    for failed_job in failed_jobs:
+        for test_id in failed_job.test_ids:
+            if (issue_number := find_tracking_issue(test_id=test_id, issues=issues)) is not None:
+                failed_job.tracked_by[test_id] = issue_number
+
+
+def select_dispatches(
+    *, issues: list[dict[str, Any]], session_start: datetime, limit: int = MAX_DISPATCHES
+) -> list[dict[str, Any]]:
+    """Pick the issues the session filed that a lane should work on, oldest first, up to limit.
+
+    Only new issues: an issue the session commented on was already filed, and was or wasn't
+    dispatched then. Only DISPATCH_LABELS, and never one that already has the factory label.
+    """
+    dispatchable = []
+    for issue in sorted(issues, key=lambda issue: issue["createdAt"]):
+        label_names = {label["name"] for label in issue["labels"]}
+        if parse_timestamp(issue["createdAt"]) < session_start:
+            continue
+        if FACTORY_LABEL in label_names or not label_names & set(DISPATCH_LABELS):
+            continue
+        dispatchable.append(issue)
+    return dispatchable[:limit]
+
+
+def read_run(*, repo: str, run_id: str) -> dict[str, Any]:
+    run: dict[str, Any] = json.loads(run_gh("api", f"repos/{repo}/actions/runs/{run_id}"))
+    return run
+
+
+def list_ci_failure_issues(*, repo: str, token: Optional[str] = None) -> list[dict[str, Any]]:
+    issues: list[dict[str, Any]] = json.loads(
+        run_gh(
+            "issue",
+            "list",
+            "--repo",
+            repo,
+            "--label",
+            CI_FAILURE_LABEL,
+            "--state",
+            "open",
+            "--limit",
+            "200",
+            "--json",
+            "number,title,body,url,labels,createdAt,updatedAt",
+            token=token,
+        )
+    )
+    return issues
+
+
+def read_failed_jobs(*, run_id: str, workflow_name: str) -> list[FailedJob]:
+    failed_jobs = []
+    for job in select_failed_jobs(workflow_name=workflow_name, jobs=list_run_jobs(run_id=run_id)):
+        job_log = read_failed_job_log(job_id=job["databaseId"])
+        failed_jobs.append(
+            FailedJob(
+                job_id=job["databaseId"],
+                name=job["name"],
+                test_ids=parse_failed_test_ids(job_log) if job_log is not None else [],
+                log_available=job_log is not None,
+            )
+        )
+    return failed_jobs
+
+
+def read_job_history(
+    *, repo: str, run: dict[str, Any], job_names: list[str]
+) -> list[dict[str, Any]]:
+    """Return the conclusion of each named job in the runs of the same workflow before this one.
+
+    Gives the agent the shape of the failure (new today, red for a week, or on and off)
+    without reading a log. Newest first; a job a run didn't have is reported as absent.
+    """
+    earlier_runs = json.loads(
+        run_gh(
+            "api",
+            "--method",
+            "GET",
+            f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs",
+            "-f",
+            f"branch={SCANNED_BRANCH}",
+            "-f",
+            f"event={run['event']}",
+            "-f",
+            f"created=<{run['created_at']}",
+            "-f",
+            f"per_page={HISTORY_RUN_COUNT}",
+            "--jq",
+            "[.workflow_runs[] | {id, conclusion, head_sha, created_at}]",
+        )
+    )
+    history = []
+    for earlier_run in earlier_runs:
+        conclusions = {
+            job["name"]: job["conclusion"] for job in list_run_jobs(run_id=str(earlier_run["id"]))
+        }
+        history.append(
+            {
+                "run_id": earlier_run["id"],
+                "created_at": earlier_run["created_at"],
+                "head_sha": earlier_run["head_sha"],
+                "conclusions": {name: conclusions.get(name, "absent") for name in job_names},
+            }
+        )
+    return history
+
+
+def format_history_table(*, history: list[dict[str, Any]], job_names: list[str]) -> str:
+    if not history:
+        return "(no earlier runs)"
+    header = "| Run | Date | Commit | " + " | ".join(job_names) + " |"
+    divider = "|---" * (len(job_names) + 3) + "|"
+    rows = [
+        f"| {entry['run_id']} | {entry['created_at'][:10]} | {entry['head_sha'][:10]} | "
+        + " | ".join(entry["conclusions"][name] or "pending" for name in job_names)
+        + " |"
+        for entry in history
+    ]
+    return "\n".join([header, divider, *rows])
+
+
+def format_kickoff(
+    *,
+    repo: str,
+    run: dict[str, Any],
+    failed_jobs: list[FailedJob],
+    open_issue_numbers: list[int],
+    history_table: str,
+) -> str:
+    """Write the session's first message from values GitHub and the workflow file set.
+
+    No log text goes in: the agent reads the logs itself, as untrusted output.
+    """
+    to_triage = [failed_job for failed_job in failed_jobs if not failed_job.is_tracked]
+    tracked = [failed_job for failed_job in failed_jobs if failed_job.is_tracked]
+    lines = [
+        f"Triage the failed jobs of {run['name']} run {run['id']} in {repo} "
+        f"({run['html_url']}), attempt {run.get('run_attempt', 1)}, triggered by "
+        f"{run['event']} on {run['head_branch']} at commit {run['head_sha']}.",
+        "",
+        "Jobs to triage (job ID, name):",
+        *(f"- {failed_job.job_id}: {failed_job.name}" for failed_job in to_triage),
+    ]
+    if tracked:
+        lines += [
+            "",
+            "These jobs also failed, but every failing test their logs name is already tracked "
+            "by an open ci-failure issue, so leave them alone:",
+            *(
+                f"- {failed_job.job_id}: {failed_job.name} (tracked by "
+                + ", ".join(f"#{number}" for number in sorted(set(failed_job.tracked_by.values())))
+                + ")"
+                for failed_job in tracked
+            ),
+        ]
+    partly_tracked = [failed_job for failed_job in to_triage if failed_job.tracked_by]
+    if partly_tracked:
+        lines += [
+            "",
+            "Some failing tests in the jobs to triage are already tracked by open issues: "
+            + ", ".join(
+                sorted(
+                    {f"#{number}" for job in partly_tracked for number in job.tracked_by.values()}
+                )
+            )
+            + ". Comment on those only with something new.",
+        ]
+    lines += [
+        "",
+        "Open ci-failure issues: "
+        + (", ".join(f"#{number}" for number in open_issue_numbers) or "none")
+        + ".",
+        "",
+        f"How each of these jobs ended in the {HISTORY_RUN_COUNT} earlier {run['event']} runs "
+        f"of {run['name']} on {run['head_branch']}, newest first:",
+        "",
+        history_table,
+    ]
+    return "\n".join(lines)
+
+
+def start_triage_session(
+    *,
+    client: anthropic.Anthropic,
+    repo: str,
+    run: dict[str, Any],
+    github_token: str,
+    kickoff_text: str,
+    budget_cents: int,
+) -> str:
+    lock = json.loads(LOCK_FILE_PATH.read_text())
+    session = client.beta.sessions.create(
+        agent=read_lock_id(lock=lock, lock_key=AGENT_LOCK_KEY),
+        environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
+        vault_ids=read_vault_ids(lock=lock),
+        title=f"ci triage: {repo} {run['name']} run {run['id']}",
+        metadata={"repo": repo, "lane": "ci-triage", "run": str(run["id"])},
+        budget={
+            "type": "limit",
+            "max_list_cost": {"amount": str(budget_cents), "currency": "USD"},
+        },
+        resources=[
+            {
+                "type": "github_repository",
+                "url": f"https://github.com/{repo}",
+                "authorization_token": github_token,
+                "checkout": {"type": "branch", "name": "main"},
+            }
+        ],
+        initial_events=[
+            {"type": "user.message", "content": [{"type": "text", "text": kickoff_text}]},
+            {
+                "type": "user.define_outcome",
+                "description": TRIAGE_OUTCOME.format(
+                    run_id=run["id"],
+                    repo=repo,
+                    ci_failure_label=CI_FAILURE_LABEL,
+                    classification_labels=", ".join(CLASSIFICATION_LABELS),
+                ),
+                "rubric": {"type": "text", "content": RUBRIC_PATH.read_text()},
+                "max_iterations": 2,
+            },
+        ],
+    )
+    return session.id
+
+
+def read_classification(issue: dict[str, Any]) -> str:
+    label_names = {label["name"] for label in issue["labels"]}
+    for label in CLASSIFICATION_LABELS:
+        if label in label_names:
+            return label.removeprefix("ci-")
+    return "unclassified"
+
+
+def post_to_slack(
+    *, token: str, channel: str, run: dict[str, Any], lines_by_issue: list[str]
+) -> None:
+    noun = "issue" if len(lines_by_issue) == 1 else "issues"
+    lines = [
+        f"*CI triage* filed {len(lines_by_issue)} {noun} for "
+        f"<{run['html_url']}|{escape_slack(run['name'])} run {run['id']}>:",
+        *lines_by_issue,
+    ]
+    request = urllib.request.Request(
+        "https://slack.com/api/chat.postMessage",
+        data=json.dumps({"channel": channel, "text": "\n".join(lines)}).encode(),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=utf-8",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        # chat.postMessage answers 200 even on failure; the error is in the body.
+        if not (body := json.load(response)).get("ok"):
+            print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True, help="owner/name, e.g. Arize-ai/phoenix")
+    parser.add_argument("--run-id", required=True, help="The failed workflow run to triage")
+    parser.add_argument(
+        "--budget-cents", type=int, default=1000, help="Session spend cap, USD cents"
+    )
+    parser.add_argument(
+        "--watch-minutes", type=int, default=90, help="How long to wait for the session"
+    )
+    parser.add_argument(
+        "--no-dispatch",
+        action="store_true",
+        help="Don't label the issues the session files `factory`",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print the jobs and the kickoff message, and start nothing",
+    )
+    args = parser.parse_args()
+
+    run = read_run(repo=args.repo, run_id=args.run_id)
+    summary = [f"## CI triage\n\n[{run.get('name')} run {args.run_id}]({run.get('html_url')})\n\n"]
+    if run_problem := find_run_problem(run=run, repo=args.repo):
+        print(f"skipped: {run_problem}")
+        summary.append(f"Skipped: {run_problem}.\n")
+        write_step_summary(summary)
+        return
+
+    failed_jobs = read_failed_jobs(run_id=args.run_id, workflow_name=run["name"])
+    open_issues = list_ci_failure_issues(repo=args.repo)
+    mark_tracked_tests(failed_jobs=failed_jobs, issues=open_issues)
+    for failed_job in failed_jobs:
+        tests = ", ".join(
+            f"{test_id} (#{failed_job.tracked_by[test_id]})"
+            if test_id in failed_job.tracked_by
+            else test_id
+            for test_id in failed_job.test_ids
+        )
+        log_note = "" if failed_job.log_available else " [log unavailable]"
+        print(f"job {failed_job.job_id} {failed_job.name}{log_note}: {tests or 'no test IDs'}")
+        summary.append(f"- {failed_job.name}: {tests or 'no failing test IDs in the log'}\n")
+    to_triage = [failed_job for failed_job in failed_jobs if not failed_job.is_tracked]
+    if not failed_jobs:
+        print("skipped: no failed job tests main")
+        summary.append("No failed job tests main.\n")
+        write_step_summary(summary)
+        return
+    if not to_triage:
+        print("skipped: open ci-failure issues track every failing test")
+        summary.append("\nOpen `ci-failure` issues track every failing test.\n")
+        write_step_summary(summary)
+        return
+
+    job_names = [failed_job.name for failed_job in to_triage]
+    kickoff_text = format_kickoff(
+        repo=args.repo,
+        run=run,
+        failed_jobs=failed_jobs,
+        open_issue_numbers=sorted(issue["number"] for issue in open_issues),
+        history_table=format_history_table(
+            history=read_job_history(repo=args.repo, run=run, job_names=job_names),
+            job_names=job_names,
+        ),
+    )
+    if args.dry_run:
+        print("dry run: would start a ci-triage session with this kickoff message:\n")
+        print(kickoff_text)
+        summary.append("\nDry run: no session started.\n")
+        write_step_summary(summary)
+        return
+
+    client = anthropic.Anthropic()
+    app_token = create_app_token(client=client, repo=args.repo)
+    session_start = datetime.now(timezone.utc)
+    session_id = start_triage_session(
+        client=client,
+        repo=args.repo,
+        run=run,
+        github_token=app_token.refresh(),
+        kickoff_text=kickoff_text,
+        budget_cents=args.budget_cents,
+    )
+    print(f"session_id={session_id}")
+    summary.append(f"\nSession {format_session_link(session_id=session_id)}\n\n")
+    app_token.follow_session(session_id=session_id)
+
+    session, idle_event = wait_for_session(
+        client=client,
+        app_token=app_token,
+        session_id=session_id,
+        previous_idle_event_id=None,
+        deadline=time.monotonic() + args.watch_minutes * 60,
+    )
+    if session is None:
+        summary.append(f"Still running after {args.watch_minutes} minutes.\n")
+        write_step_summary(summary)
+        raise SystemExit("The ci-triage session is still running; see the Claude Console.")
+    latest_outcome = session.outcome_evaluations[-1] if session.outcome_evaluations else None
+    outcome_result = latest_outcome.result if latest_outcome else "not graded"
+    stop_reason = idle_event.stop_reason.type if idle_event else "terminated"
+    cost = format_cost(session=session)
+    print(f"stop_reason={stop_reason} outcome={outcome_result} cost={cost}")
+    summary.append(f"Ended with `{stop_reason}`, rubric `{outcome_result}`, cost {cost}\n\n")
+
+    # The session files and comments as the factory app; find what it touched by time.
+    touched_issues = [
+        issue
+        for issue in list_ci_failure_issues(repo=args.repo, token=app_token.refresh())
+        if parse_timestamp(issue["updatedAt"]) >= session_start
+    ]
+    dispatch_numbers = (
+        set()
+        if args.no_dispatch
+        else {
+            issue["number"]
+            for issue in select_dispatches(issues=touched_issues, session_start=session_start)
+        }
+    )
+    slack_lines = []
+    for issue in sorted(touched_issues, key=lambda issue: issue["createdAt"]):
+        is_new = parse_timestamp(issue["createdAt"]) >= session_start
+        if issue["number"] in dispatch_numbers:
+            run_gh(
+                "issue",
+                "edit",
+                str(issue["number"]),
+                "--repo",
+                args.repo,
+                "--add-label",
+                FACTORY_LABEL,
+                token=app_token.refresh(),
+            )
+        verb = "filed" if is_new else "updated"
+        classification = read_classification(issue)
+        suffix = ", labeled factory" if issue["number"] in dispatch_numbers else ""
+        print(f"{verb} ({classification}){suffix} #{issue['number']}: {issue['title']}")
+        summary.append(
+            f"- {verb} ({classification}){suffix}: "
+            f"[#{issue['number']}]({issue['url']}) {issue['title']}\n"
+        )
+        if is_new:
+            slack_lines.append(
+                f"• <{issue['url']}|#{issue['number']}> {escape_slack(issue['title'])} "
+                f"({classification}{suffix})"
+            )
+    if not touched_issues:
+        summary.append("No issues filed or updated.\n")
+    write_step_summary(summary)
+    slack_token = os.environ.get("SLACK_BOT_TOKEN")
+    slack_channel = os.environ.get("SLACK_CHANNEL_ID")
+    if slack_lines and slack_token and slack_channel:
+        post_to_slack(token=slack_token, channel=slack_channel, run=run, lines_by_issue=slack_lines)
+    if stop_reason != "end_turn":
+        raise SystemExit(f"The session stopped with {stop_reason}; see the Claude Console.")
+
+
+if __name__ == "__main__":
+    main()
