@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<03e6aa431fd91232a22902fe12cf5ecc>>
+ * @generated SignedSource<<0e5e4ba228ad2325cd1357b4c42601e0>>
  * @lightSyntaxTransform
  */
 
@@ -9,18 +9,17 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type datasetVersionsLoaderQuery$variables = {
-  id: string;
+export type DatasetVersionsDrawerQuery$variables = {
+  datasetId: string;
 };
-export type datasetVersionsLoaderQuery$data = {
+export type DatasetVersionsDrawerQuery$data = {
   readonly dataset: {
-    readonly id: string;
-    readonly " $fragmentSpreads": FragmentRefs<"DatasetHistoryTable_versions">;
+    readonly " $fragmentSpreads": FragmentRefs<"DatasetVersionsTimeline_versions">;
   };
 };
-export type datasetVersionsLoaderQuery = {
-  response: datasetVersionsLoaderQuery$data;
-  variables: datasetVersionsLoaderQuery$variables;
+export type DatasetVersionsDrawerQuery = {
+  response: DatasetVersionsDrawerQuery$data;
+  variables: DatasetVersionsDrawerQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -28,35 +27,43 @@ var v0 = [
   {
     "defaultValue": null,
     "kind": "LocalArgument",
-    "name": "id"
+    "name": "datasetId"
   }
 ],
 v1 = [
   {
     "kind": "Variable",
     "name": "id",
-    "variableName": "id"
+    "variableName": "datasetId"
   }
 ],
 v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "id",
+  "name": "__typename",
   "storageKey": null
 },
 v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "__typename",
+  "name": "id",
   "storageKey": null
 },
 v4 = [
   {
     "kind": "Literal",
     "name": "first",
-    "value": 100
+    "value": 50
+  },
+  {
+    "kind": "Literal",
+    "name": "sort",
+    "value": {
+      "col": "createdAt",
+      "dir": "desc"
+    }
   }
 ];
 return {
@@ -64,7 +71,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "datasetVersionsLoaderQuery",
+    "name": "DatasetVersionsDrawerQuery",
     "selections": [
       {
         "alias": "dataset",
@@ -74,14 +81,13 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v2/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
               {
                 "args": null,
                 "kind": "FragmentSpread",
-                "name": "DatasetHistoryTable_versions"
+                "name": "DatasetVersionsTimeline_versions"
               }
             ],
             "type": "Dataset",
@@ -98,7 +104,7 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "datasetVersionsLoaderQuery",
+    "name": "DatasetVersionsDrawerQuery",
     "selections": [
       {
         "alias": "dataset",
@@ -108,8 +114,8 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v3/*:: as any*/),
           (v2/*:: as any*/),
+          (v3/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
@@ -130,14 +136,14 @@ return {
                     "plural": true,
                     "selections": [
                       {
-                        "alias": null,
+                        "alias": "version",
                         "args": null,
                         "concreteType": "DatasetVersion",
                         "kind": "LinkedField",
                         "name": "node",
                         "plural": false,
                         "selections": [
-                          (v2/*:: as any*/),
+                          (v3/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -151,8 +157,7 @@ return {
                             "kind": "ScalarField",
                             "name": "createdAt",
                             "storageKey": null
-                          },
-                          (v3/*:: as any*/)
+                          }
                         ],
                         "storageKey": null
                       },
@@ -161,6 +166,19 @@ return {
                         "args": null,
                         "kind": "ScalarField",
                         "name": "cursor",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "concreteType": "DatasetVersion",
+                        "kind": "LinkedField",
+                        "name": "node",
+                        "plural": false,
+                        "selections": [
+                          (v2/*:: as any*/),
+                          (v3/*:: as any*/)
+                        ],
                         "storageKey": null
                       }
                     ],
@@ -192,14 +210,14 @@ return {
                     "storageKey": null
                   }
                 ],
-                "storageKey": "versions(first:100)"
+                "storageKey": "versions(first:50,sort:{\"col\":\"createdAt\",\"dir\":\"desc\"})"
               },
               {
                 "alias": null,
                 "args": (v4/*:: as any*/),
-                "filters": null,
+                "filters": [],
                 "handle": "connection",
-                "key": "DatasetHistoryTable_versions",
+                "key": "DatasetVersionsTimeline_versions",
                 "kind": "LinkedHandle",
                 "name": "versions"
               }
@@ -213,16 +231,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "ccd74bfc8e94dcbfc16bc569ce1f377a",
+    "cacheID": "b4e0983051de4b54b0a5444bb7c80a8e",
     "id": null,
     "metadata": {},
-    "name": "datasetVersionsLoaderQuery",
+    "name": "DatasetVersionsDrawerQuery",
     "operationKind": "query",
-    "text": "query datasetVersionsLoaderQuery(\n  $id: ID!\n) {\n  dataset: node(id: $id) {\n    __typename\n    id\n    ... on Dataset {\n      id\n      ...DatasetHistoryTable_versions\n    }\n  }\n}\n\nfragment DatasetHistoryTable_versions on Dataset {\n  versions(first: 100) {\n    edges {\n      node {\n        id\n        description\n        createdAt\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
+    "text": "query DatasetVersionsDrawerQuery(\n  $datasetId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      ...DatasetVersionsTimeline_versions\n    }\n    id\n  }\n}\n\nfragment DatasetVersionsTimeline_versions on Dataset {\n  versions(first: 50, sort: {col: createdAt, dir: desc}) {\n    edges {\n      version: node {\n        id\n        description\n        createdAt\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
   }
 };
 })();
 
-(node as any).hash = "cc354793d8ae8557ee05c57a77cd7ee2";
+(node as any).hash = "093a019b776d6aab1e9375f16afaa5a9";
 
 export default node;

@@ -275,18 +275,18 @@ async function fetchDatasetSummary({
 }
 
 /**
- * The `@connection` key of the versions table on the dataset's Versions tab.
- * Kept in sync with `DatasetHistoryTable_versions` in `DatasetHistoryTable`.
+ * The `@connection` key of the versions timeline in the dataset versions drawer.
+ * Kept in sync with `DatasetVersionsTimeline_versions` in `DatasetVersionsTimeline`.
  */
-const HISTORY_CONNECTION_KEY = "DatasetHistoryTable_versions";
+const HISTORY_CONNECTION_KEY = "DatasetVersionsTimeline_versions";
 
 /**
- * Adds a newly created version to the top of the Versions tab's list.
+ * Adds a newly created version to the top of the versions drawer's list.
  *
- * The Versions tab is its own route, and its loader renders from the Relay
- * store when the list is already cached, so a version created from another
- * tab would otherwise stay missing until a full reload. The list is sorted
- * newest first, matching where the version is inserted. Nothing happens when
+ * The drawer renders from the Relay store when the list is already cached, so
+ * a version created after it was first opened would otherwise stay missing
+ * until a full reload. The list is sorted newest first, matching where the
+ * version is inserted. Nothing happens when
  * the list has never been loaded or already holds the version.
  */
 function prependVersionToHistory({

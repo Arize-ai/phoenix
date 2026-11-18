@@ -65,8 +65,6 @@ import {
   DatasetMetricsPage,
   DatasetPage,
   DatasetsPage,
-  datasetVersionsLoader,
-  DatasetVersionsPage,
   ErrorElement,
   ExamplePage,
   examplesLoader,
@@ -136,6 +134,7 @@ import { PromptVersionDetailsPage } from "./pages/prompt/PromptVersionDetailsPag
 import { promptVersionLoader } from "./pages/prompt/promptVersionLoader";
 import { promptVersionsLoader } from "./pages/prompt/promptVersionsLoader";
 import { PromptVersionsPage } from "./pages/prompt/PromptVersionsPage";
+import { datasetVersionsRedirectLoader } from "./pages/redirects/datasetVersionsRedirectLoader";
 import { exampleRedirectLoader } from "./pages/redirects/exampleRedirectLoader";
 import { projectRedirectLoader } from "./pages/redirects/projectRedirectLoader";
 import { promptTagRedirectLoader } from "./pages/redirects/promptTagRedirectLoader";
@@ -645,13 +644,12 @@ export const appRouteObjects = createRoutesFromElements(
               </Route>
               <Route
                 path="versions"
-                element={<DatasetVersionsPage />}
-                loader={datasetVersionsLoader}
+                loader={datasetVersionsRedirectLoader}
                 handle={{
                   agentRoute: {
                     label: "Dataset Versions",
                     description:
-                      "View dataset versions, dataset history, and version records.",
+                      "Open the dataset version history panel to view dataset versions, dataset history, and version records.",
                   },
                 }}
               />

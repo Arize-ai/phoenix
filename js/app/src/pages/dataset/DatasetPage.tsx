@@ -1,7 +1,13 @@
 import { css } from "@emotion/react";
 import { Suspense, useCallback, useMemo } from "react";
 import { graphql, usePreloadedQuery } from "react-relay";
-import { Outlet, useLoaderData, useLocation, useNavigate } from "react-router";
+import {
+  Outlet,
+  useLoaderData,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import invariant from "tiny-invariant";
 
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
@@ -15,6 +21,7 @@ import {
   Tab,
   TabList,
   Tabs,
+  ToggleButton,
   Token,
 } from "@phoenix/components";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
@@ -32,6 +39,12 @@ import type {
 } from "./__generated__/DatasetPageQuery.graphql";
 import { DatasetDownloadMenu } from "./DatasetDownloadMenu";
 import { RunDatasetExperimentButton } from "./RunDatasetExperimentButton";
+import {
+  DATASET_VERSIONS_OPEN_VALUE,
+  DATASET_VERSIONS_SEARCH_PARAM,
+  DatasetVersionsDrawer,
+  getIsDatasetVersionsOpen,
+} from "./versions";
 
 export const DatasetPageQueryNode = graphql`
   query DatasetPageQuery($id: ID!) {
@@ -131,7 +144,6 @@ const TABS_CONFIG = {
   1: "examples",
   2: "evaluators",
   3: "metrics",
-  4: "versions",
 } as const;
 
 const TABS_LIST = Object.values(TABS_CONFIG);
@@ -182,14 +194,37 @@ function DatasetPageContent({
   useAdvertiseAgentContext(advertisedDatasetContext);
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isVersionsOpen = getIsDatasetVersionsOpen(searchParams);
   const onTabChange = useCallback(
     (tabIndex: number) => {
       if (TABS_CONFIG[tabIndex as keyof typeof TABS_CONFIG]) {
         const path = TABS_CONFIG[tabIndex as keyof typeof TABS_CONFIG];
-        navigate(`/datasets/${datasetId}/${path}`);
+        // Other params belong to the tab being left, so only the versions
+        // drawer carries over
+        const search = isVersionsOpen
+          ? `?${new URLSearchParams({ [DATASET_VERSIONS_SEARCH_PARAM]: DATASET_VERSIONS_OPEN_VALUE })}`
+          : "";
+        navigate(`/datasets/${datasetId}/${path}${search}`);
       }
     },
-    [navigate, datasetId]
+    [navigate, datasetId, isVersionsOpen]
+  );
+  const setIsVersionsOpen = useCallback(
+    (isOpen: boolean) => {
+      setSearchParams((params) => {
+        if (isOpen) {
+          params.set(
+            DATASET_VERSIONS_SEARCH_PARAM,
+            DATASET_VERSIONS_OPEN_VALUE
+          );
+        } else {
+          params.delete(DATASET_VERSIONS_SEARCH_PARAM);
+        }
+        return params;
+      });
+    },
+    [setSearchParams]
   );
 
   // Set the initial tab
@@ -241,7 +276,17 @@ function DatasetPageContent({
           }
         }}
       >
-        <TabList>
+        <TabList
+          extra={
+            <ToggleButton
+              size="S"
+              isSelected={isVersionsOpen}
+              onChange={setIsVersionsOpen}
+            >
+              Versions
+            </ToggleButton>
+          }
+        >
           <Tab id="experiments">
             Experiments{" "}
             <Counter variant="quiet" count={dataset.experimentCount ?? null} />
@@ -255,7 +300,6 @@ function DatasetPageContent({
             <Counter variant="quiet" count={dataset.evaluatorCount ?? null} />
           </Tab>
           <Tab id="metrics">Metrics</Tab>
-          <Tab id="versions">Versions</Tab>
         </TabList>
         <LazyTabPanel id="experiments">
           <Suspense
@@ -295,12 +339,13 @@ function DatasetPageContent({
             <Outlet />
           </Suspense>
         </LazyTabPanel>
-        <LazyTabPanel id="versions">
-          <Suspense fallback={<TableSkeleton rowCount="fill" />}>
-            <Outlet />
-          </Suspense>
-        </LazyTabPanel>
       </Tabs>
+      {isVersionsOpen ? (
+        <DatasetVersionsDrawer
+          datasetId={datasetId}
+          onClose={() => setIsVersionsOpen(false)}
+        />
+      ) : null}
     </main>
   );
 }

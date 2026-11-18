@@ -1,2 +1,2 @@
-export * from "./DatasetVersionsPage";
-export * from "./datasetVersionsLoader";
+export * from "./DatasetVersionsDrawer";
+export * from "./datasetVersionsSearchParams";
