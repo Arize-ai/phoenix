@@ -19,9 +19,9 @@ import {
   Loading,
   PageHeader,
   Tab,
+  TabButton,
   TabList,
   Tabs,
-  ToggleButton,
   Token,
 } from "@phoenix/components";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
@@ -277,14 +277,13 @@ function DatasetPageContent({
         }}
       >
         <TabList
-          extra={
-            <ToggleButton
-              size="S"
-              isSelected={isVersionsOpen}
-              onChange={setIsVersionsOpen}
+          actions={
+            <TabButton
+              aria-expanded={isVersionsOpen}
+              onPress={() => setIsVersionsOpen(!isVersionsOpen)}
             >
               Versions
-            </ToggleButton>
+            </TabButton>
           }
         >
           <Tab id="experiments">
