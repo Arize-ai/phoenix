@@ -8,6 +8,7 @@ import {
   Icons,
   LazyTabPanel,
   Tab,
+  TabButton,
   TabList,
   TabPanel,
   Tabs,
@@ -21,7 +22,8 @@ import { OptionGrid } from "../../utils/OptionGrid";
  * A set of panels shown one at a time, chosen from a bar of tabs. The bar is
  * horizontal by default, with an underline under the selected tab, or
  * vertical, with a filled pill behind it. `LazyTabPanel` is a `TabPanel` that
- * renders its content only while its tab is selected.
+ * renders its content only while its tab is selected. A `TabButton` in the
+ * tab list's `actions` looks like a tab but never takes the selection.
  *
  * Hover and keyboard focus are drawn only while the pointer or focus is on a
  * tab, so they are not shown here.
@@ -29,7 +31,7 @@ import { OptionGrid } from "../../utils/OptionGrid";
 const meta: Meta = {
   title: "Design System/Navigation/Tabs",
   component: Tabs,
-  subcomponents: { TabList, Tab, TabPanel, LazyTabPanel },
+  subcomponents: { TabList, Tab, TabButton, TabPanel, LazyTabPanel },
   tags: ["updated", "unreviewed", "incomplete"],
   parameters: {
     layout: "centered",
@@ -234,6 +236,23 @@ export const Extra: StoryFn = () => (
 );
 Extra.tags = ["!dev"];
 Extra.parameters = { themeLayout: "column" };
+
+export const Actions: StoryFn = () => (
+  <View width="480px">
+    <Tabs defaultSelectedKey="experiments">
+      <TabList
+        aria-label="Dataset"
+        actions={<TabButton aria-expanded={false}>Versions</TabButton>}
+      >
+        <Tab id="experiments">Experiments</Tab>
+        <Tab id="examples">Examples</Tab>
+        <Tab id="metrics">Metrics</Tab>
+      </TabList>
+    </Tabs>
+  </View>
+);
+Actions.tags = ["!dev"];
+Actions.parameters = { themeLayout: "column" };
 
 /** The Overview card picture. See `stories/_meta/thumbnail.ts`. */
 export const Thumbnail: StoryObj = {

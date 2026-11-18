@@ -2,6 +2,8 @@ import { css } from "@emotion/react";
 import type { ComponentProps } from "react";
 import React from "react";
 import {
+  Button as AriaButton,
+  type ButtonProps as AriaButtonProps,
   SelectionIndicator as AriaSelectionIndicator,
   Tab as AriaTab,
   TabList as AriaTabList,
@@ -184,10 +186,17 @@ const tabListRowCSS = css`
   align-items: stretch;
 
   .react-aria-TabList {
-    // the tabs take the row and the extra content keeps its own width, so the
-    // tab list is what scrolls once there are more tabs than space
-    flex: 1 1 auto;
+    // the tab list hugs its tabs so actions sit right after the last one, and
+    // shrinks before anything else, so it is what scrolls once there are more
+    // tabs than space
+    flex: 0 1 auto;
     min-width: 0;
+  }
+
+  .tab-list-row__actions {
+    flex: none;
+    display: flex;
+    flex-direction: row;
   }
 
   .tab-list-row__extra {
@@ -214,12 +223,19 @@ const tabListRowCSS = css`
 
 export function TabList<T extends object>({
   children,
+  actions,
   extra,
   css: _css,
   className,
   ...props
 }: AriaTabListProps<T> &
   StylableProps & {
+    /**
+     * `TabButton`s placed right after the last tab, for horizontal tab
+     * lists. They look like tabs but never take the selection, so they suit
+     * actions that open something over whichever tab is selected.
+     */
+    actions?: React.ReactNode;
     /**
      * Content aligned to the end of the tab bar, level with the tabs. For
      * horizontal tab lists — controls that act on the selected tab's panel.
@@ -239,13 +255,18 @@ export function TabList<T extends object>({
       {children}
     </AriaTabList>
   );
-  if (extra == null) {
+  if (actions == null && extra == null) {
     return tabList;
   }
   return (
     <div className="tab-list-row" css={tabListRowCSS}>
       {tabList}
-      <div className="tab-list-row__extra">{extra}</div>
+      {actions != null ? (
+        <div className="tab-list-row__actions">{actions}</div>
+      ) : null}
+      {extra != null ? (
+        <div className="tab-list-row__extra">{extra}</div>
+      ) : null}
     </div>
   );
 }
@@ -371,5 +392,32 @@ export function Tab({
       {children}
       <AriaSelectionIndicator className="react-aria-SelectionIndicator" />
     </AriaTab>
+  );
+}
+
+const tabButtonCSS = css`
+  appearance: none;
+  margin: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  white-space: nowrap;
+`;
+
+/**
+ * A button that looks like a `Tab` but has no selected state. Place it in a
+ * `TabList`'s `actions`.
+ */
+export function TabButton({
+  css: _css,
+  className,
+  ...props
+}: AriaButtonProps & StylableProps) {
+  return (
+    <AriaButton
+      css={css(tabCSS, tabButtonCSS, _css)}
+      className={classNames("tab-button", className)}
+      {...props}
+    />
   );
 }
