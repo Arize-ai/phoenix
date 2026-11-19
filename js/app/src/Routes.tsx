@@ -185,6 +185,24 @@ export const revalidateOnDatasetChange: ShouldRevalidateFunction = ({
   return currentParams.datasetId !== nextParams.datasetId;
 };
 
+// The dataset loaders don't read the search string, so a change to only the
+// search string, such as the experiments table's filter condition, skips them.
+// Other navigations, including same-URL requests (useRevalidator), defer to
+// the router's default, so dataset counts still refresh between tabs.
+export const revalidateUnlessOnlySearchChanges: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}) => {
+  if (
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search
+  ) {
+    return false;
+  }
+  return defaultShouldRevalidate;
+};
+
 // :promptId's loader always revalidates so versions saved elsewhere show up,
 // except when opening or switching versions of the same prompt: its query
 // holds only the first page of the paginated versions list, so re-running it
@@ -622,7 +640,11 @@ export const appRouteObjects = createRoutesFromElements(
               ],
             }}
           >
-            <Route element={<DatasetPage />} loader={datasetLoader}>
+            <Route
+              element={<DatasetPage />}
+              loader={datasetLoader}
+              shouldRevalidate={revalidateUnlessOnlySearchChanges}
+            >
               <Route index element={<ExperimentsPage />} />
               <Route
                 path="experiments"
