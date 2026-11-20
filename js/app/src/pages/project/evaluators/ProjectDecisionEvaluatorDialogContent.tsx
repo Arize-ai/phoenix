@@ -39,9 +39,11 @@ import {
   ProjectEvaluatorScopePanel,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
-  useProjectEvaluatorSubmitHint,
-  useUnboundRequiredVariables,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorSubmitHint";
+  getProjectEvaluatorSubmitRefusal,
+  useProjectEvaluatorFilterValidity,
+  type ProjectEvaluatorSubmitGateInput,
+  useProjectEvaluatorSubmitGate,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorSubmitGate";
 import { selectPreviewEvaluatorName } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
   toEvaluationDelayInput,
@@ -116,6 +118,15 @@ const SUBMIT_LABELS: Record<SubmitKind, string> = {
   update: "Update",
 };
 
+/** Why a form whose Decision version is still loading cannot save yet. */
+function getDecisionPendingReason(
+  draft: DecisionEvaluatorDraft
+): string | null {
+  return draft.isLoading || !draft.isVersionReady
+    ? "the form is still loading its Decision version; try again in a moment."
+    : null;
+}
+
 const ERROR_TITLES: Record<SubmitKind, string> = {
   create: "Failed to create evaluator",
   update: "Failed to update evaluator",
@@ -131,8 +142,7 @@ function ProjectDecisionEvaluatorLayout({
   decision,
   outputConfigs,
   isSubmitting,
-  isSubmitDisabled,
-  isFilterValid,
+  submitGate,
   error,
   showValidationError = false,
   onSubmit,
@@ -147,19 +157,16 @@ function ProjectDecisionEvaluatorLayout({
   /** What the bench colours results against: the draft's derived outputs. */
   outputConfigs: AnnotationConfig[];
   isSubmitting: boolean;
-  isSubmitDisabled: boolean;
-  isFilterValid: boolean;
+  /**
+   * What the save button waits on. The form holds it, so the submit it hands
+   * PXI is held by the same gate.
+   */
+  submitGate: ProjectEvaluatorSubmitGateInput;
   error?: string;
   showValidationError?: boolean;
   onSubmit: () => void;
 }) {
-  const unboundVariables = useUnboundRequiredVariables({ variables });
-  const submitHint = useProjectEvaluatorSubmitHint({
-    targetType: scope.targetType,
-    isFilterValid,
-    unboundVariables,
-    submitLabel,
-  });
+  const gate = useProjectEvaluatorSubmitGate(submitGate);
   const recordKind = toEvaluatorRecordKind(scope.targetType);
   // The bench names a draft's results the way it names its preview runs.
   const evaluatorName = useEvaluatorStore(selectPreviewEvaluatorName);
@@ -172,10 +179,8 @@ function ProjectDecisionEvaluatorLayout({
         submitLabel={SUBMIT_LABELS[submitLabel]}
         onSubmit={onSubmit}
         isSubmitting={isSubmitting}
-        isSubmitDisabled={
-          isSubmitDisabled || !isFilterValid || unboundVariables.length > 0
-        }
-        submitHint={submitHint}
+        isSubmitDisabled={gate.isSubmitDisabled}
+        submitHint={gate.submitHint}
         error={error}
         errorTitle={ERROR_TITLES[submitLabel]}
         banner={showValidationError ? <EvaluatorValidationBanner /> : null}
@@ -233,7 +238,7 @@ function CreateProjectDecisionEvaluatorForm({
     useMutation<ProjectDecisionEvaluatorDialogContentCreateMutation>(
       createMutation
     );
-  const [isFilterValid, setIsFilterValid] = useState(true);
+  const filterValidity = useProjectEvaluatorFilterValidity();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [showValidationError, setShowValidationError] = useState(false);
@@ -243,12 +248,23 @@ function CreateProjectDecisionEvaluatorForm({
     alwaysDirty: true,
   });
   trackStoreForDirtyCheck(store);
+  const submitGate: ProjectEvaluatorSubmitGateInput = {
+    targetType: scope.targetType,
+    filterValidity,
+    variables: draft.variables,
+    submitLabel: "create",
+    pendingReason: getDecisionPendingReason(draft),
+  };
 
   const onSubmit = async (): Promise<EvaluatorSubmitResult> => {
     setSubmitError(undefined);
     setShowValidationError(false);
-    if (!isFilterValid) {
-      return { ok: false, error: "Fix the filter condition." };
+    const refusal = await getProjectEvaluatorSubmitRefusal({
+      gate: submitGate,
+      store,
+    });
+    if (refusal) {
+      return refusal;
     }
     try {
       const input = await buildCreateInput(
@@ -310,8 +326,7 @@ function CreateProjectDecisionEvaluatorForm({
       decision={toDecisionPreview(draft)}
       outputConfigs={deriveDecisionOutputConfigs(draft.questions, draft.policy)}
       isSubmitting={isSubmitting}
-      isSubmitDisabled={draft.isLoading || !draft.isVersionReady}
-      isFilterValid={isFilterValid}
+      submitGate={submitGate}
       error={submitError ?? draft.loadError}
       showValidationError={showValidationError}
       onSubmit={() => void onSubmit()}
@@ -320,7 +335,7 @@ function CreateProjectDecisionEvaluatorForm({
           projectId={projectId}
           scope={scope}
           onScopeChange={onScopeChange}
-          onFilterValidityChange={setIsFilterValid}
+          onFilterValidityChange={filterValidity.onFilterValidityChange}
           draft={draft}
           isDisabled={isSubmitting}
         />
@@ -398,16 +413,27 @@ function EditProjectDecisionEvaluatorForm({
         }
       }
     `);
-  const [isFilterValid, setIsFilterValid] = useState(true);
+  const filterValidity = useProjectEvaluatorFilterValidity();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [showValidationError, setShowValidationError] = useState(false);
+  const submitGate: ProjectEvaluatorSubmitGateInput = {
+    targetType: scope.targetType,
+    filterValidity,
+    variables: draft.variables,
+    submitLabel: "update",
+    pendingReason: getDecisionPendingReason(draft),
+  };
 
   const onSubmit = async (): Promise<EvaluatorSubmitResult> => {
     setSubmitError(undefined);
     setShowValidationError(false);
-    if (!isFilterValid) {
-      return { ok: false, error: "Fix the filter condition." };
+    const refusal = await getProjectEvaluatorSubmitRefusal({
+      gate: submitGate,
+      store,
+    });
+    if (refusal) {
+      return refusal;
     }
     try {
       const input = await buildUpdateInput(
@@ -473,8 +499,7 @@ function EditProjectDecisionEvaluatorForm({
           draft.policy
         )}
         isSubmitting={isSubmitting}
-        isSubmitDisabled={draft.isLoading || !draft.isVersionReady}
-        isFilterValid={isFilterValid}
+        submitGate={submitGate}
         error={submitError ?? draft.loadError}
         showValidationError={showValidationError}
         onSubmit={() => void onSubmit()}
@@ -483,7 +508,7 @@ function EditProjectDecisionEvaluatorForm({
             projectId={projectId}
             scope={scope}
             onScopeChange={onScopeChange}
-            onFilterValidityChange={setIsFilterValid}
+            onFilterValidityChange={filterValidity.onFilterValidityChange}
             isTargetDisabled
             draft={draft}
             isDisabled={isSubmitting}
