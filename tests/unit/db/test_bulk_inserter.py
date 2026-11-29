@@ -22,6 +22,7 @@ from phoenix.db.bulk_inserter import BulkInserter
 from phoenix.db.engines import aio_sqlite_engine, get_async_db_url
 from phoenix.db.insertion.helpers import get_sqlstate
 from phoenix.db.insertion.span import SpanInsertionEvent, insert_span
+from phoenix.db.insertion.types import Precursors
 from phoenix.server.app import _db
 from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
 from phoenix.server.daemons.generative_model_store import GenerativeModelStore
@@ -1772,3 +1773,157 @@ async def test_real_database_rollback_is_retried_without_span_or_count_loss(
             assert saved_root.cumulative_error_count == expected
             assert saved_root.cumulative_llm_token_count_prompt == expected * 7
             assert saved_root.cumulative_llm_token_count_completion == expected * 3
+
+
+def _span_annotation(span_id: str) -> Precursors.SpanAnnotation:
+    return Precursors.SpanAnnotation(
+        datetime.now(timezone.utc),
+        span_id,
+        models.SpanAnnotation(
+            name="correctness",
+            annotator_kind="HUMAN",
+            score=1.0,
+            label="correct",
+            explanation=None,
+            metadata_={},
+            identifier="",
+            source="API",
+            user_id=None,
+        ),
+    )
+
+
+def _trace_annotation(trace_id: str) -> Precursors.TraceAnnotation:
+    return Precursors.TraceAnnotation(
+        datetime.now(timezone.utc),
+        trace_id,
+        models.TraceAnnotation(
+            name="correctness",
+            annotator_kind="HUMAN",
+            score=1.0,
+            label="correct",
+            explanation=None,
+            metadata_={},
+            identifier="",
+            source="API",
+            user_id=None,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "precursor, table",
+    [
+        pytest.param(_span_annotation("first"), models.SpanAnnotation, id="span-annotation"),
+        pytest.param(_trace_annotation("trace"), models.TraceAnnotation, id="trace-annotation"),
+    ],
+)
+async def test_queued_annotation_survives_connection_checkout_failure(
+    db: DbSessionFactory,
+    caplog: pytest.LogCaptureFixture,
+    precursor: Any,
+    table: type[models.Base],
+) -> None:
+    async with db() as session:
+        await insert_span(session, _span("first"), "project")
+    connection_attempts = 0
+
+    async def unavailable_connection() -> Any:
+        nonlocal connection_attempts
+        connection_attempts += 1
+        raise ConnectionRefusedError(111, "Connection refused")
+
+    unavailable_engine = create_async_engine(
+        "sqlite+aiosqlite://", async_creator=unavailable_connection, poolclass=NullPool
+    )
+    sessions = 0
+
+    @asynccontextmanager
+    async def transaction() -> AsyncIterator[AsyncSession]:
+        nonlocal sessions
+        sessions += 1
+        factory = _db(unavailable_engine) if sessions == 1 else db
+        async with factory() as session:
+            yield session
+
+    inserter = _inserter(DbSessionFactory(transaction, db.dialect.name_literal))
+    try:
+        await inserter._enqueue_annotations(precursor)
+        # The database is down for the first attempt.
+        _ = [event async for event in inserter._queue_inserters.insert()]
+        assert connection_attempts == 1
+        assert "Failed to insert queued annotations" in caplog.text
+        # The database is back: later cycles must still write the accepted annotation.
+        for _ in range(3):
+            await asyncio.sleep(0)
+            _ = [event async for event in inserter._queue_inserters.insert()]
+        async with db() as session:
+            assert await session.scalar(select(func.count()).select_from(table)) == 1
+    finally:
+        await unavailable_engine.dispose()
+
+
+async def test_queued_annotation_survives_rolled_back_commit(db: DbSessionFactory) -> None:
+    async with db() as session:
+        await insert_span(session, _span("first"), "project")
+    transactions = _Transactions(
+        db, fail_commit={1: DBAPIError("COMMIT", {}, ConnectionResetError("connection lost"))}
+    )
+    inserter = _inserter(transactions.factory)
+    await inserter._enqueue_annotations(_span_annotation("first"))
+    _ = [event async for event in inserter._queue_inserters.insert()]
+    assert transactions.count == 1
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.SpanAnnotation)) == 0
+    for _ in range(3):
+        await asyncio.sleep(0)
+        _ = [event async for event in inserter._queue_inserters.insert()]
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.SpanAnnotation)) == 1
+
+
+async def test_queued_annotation_connection_failures_do_not_use_up_retries(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        await insert_span(session, _span("first"), "project")
+    transactions = _Transactions(
+        db,
+        fail_begin={
+            number: ConnectionRefusedError(111, "Connection refused") for number in (1, 2, 3)
+        },
+    )
+    inserter = _inserter(transactions.factory, retry_allowance=1)
+    await inserter._enqueue_annotations(_span_annotation("first"))
+    for _ in range(3):
+        _ = [event async for event in inserter._queue_inserters.insert()]
+        await asyncio.sleep(0)
+    assert transactions.count == 3
+    _ = [event async for event in inserter._queue_inserters.insert()]
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.SpanAnnotation)) == 1
+
+
+async def test_queued_annotation_is_dropped_after_retries_run_out(
+    db: DbSessionFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async with db() as session:
+        await insert_span(session, _span("first"), "project")
+    transactions = _Transactions(
+        db,
+        fail_commit={
+            number: DBAPIError("COMMIT", {}, ConnectionResetError("connection lost"))
+            for number in (1, 2)
+        },
+    )
+    inserter = _inserter(transactions.factory, retry_allowance=1)
+    await inserter._enqueue_annotations(_span_annotation("first"))
+    for _ in range(3):
+        _ = [event async for event in inserter._queue_inserters.insert()]
+        await asyncio.sleep(0)
+    assert transactions.count == 2
+    assert inserter._queue_inserters.empty
+    assert "Dropping 1 queued records for SpanAnnotation" in caplog.text
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.SpanAnnotation)) == 0

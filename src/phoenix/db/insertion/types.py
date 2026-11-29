@@ -99,18 +99,58 @@ class QueueInserter(ABC, Generic[_PrecursorT, _InsertableT, _RowT, _DmlEventT]):
         # avoid potential race conditions when appending postponed items to the queue.
         self._queue.clear()
         events: list[_DmlEventT] = []
-        async with self._db() as session:
-            to_insert, to_postpone, _ = await self._partition(session, *parcels)
-            if to_insert:
-                events, to_retry, _ = await self._insert(session, *to_insert)
-                if to_retry:
-                    to_postpone.extend(to_retry)
+        is_connected = False
+        try:
+            async with self._db() as session:
+                await session.connection()
+                is_connected = True
+                to_insert, to_postpone, _ = await self._partition(session, *parcels)
+                if to_insert:
+                    events, to_retry, _ = await self._insert(session, *to_insert)
+                    if to_retry:
+                        to_postpone.extend(to_retry)
+        except Exception:
+            # The transaction rolled back, or never began, so nothing in it was saved.
+            # Annotation writes are upserts, so replaying them is safe.
+            self._requeue_after_failure(parcels, is_connected=is_connected)
+            raise
         if to_postpone:
             loop = asyncio.get_running_loop()
             loop.call_later(self._retry_delay_sec, self._add_postponed_to_queue, to_postpone)
         return events
 
-    def _add_postponed_to_queue(self, items: list[Postponed[_PrecursorT]]) -> None:
+    def _requeue_after_failure(
+        self,
+        parcels: Sequence[Received[_PrecursorT]],
+        *,
+        is_connected: bool,
+    ) -> None:
+        """Schedule parcels from a failed transaction to be retried.
+
+        A failure to connect cannot be caused by the parcels, so it does not count against
+        their retries and they are held until the database is reachable.
+        """
+        to_requeue: list[Received[_PrecursorT]] = []
+        num_dropped = 0
+        for parcel in parcels:
+            if not is_connected:
+                to_requeue.append(parcel)
+            elif not isinstance(parcel, Postponed):
+                to_requeue.append(parcel.postpone(self._retry_allowance))
+            elif parcel.retries_left > 1:
+                to_requeue.append(parcel.postpone(parcel.retries_left - 1))
+            else:
+                num_dropped += 1
+        if num_dropped:
+            logger.error(
+                f"Dropping {num_dropped} queued records for {self.table.__name__} "
+                "after exhausting their retries."
+            )
+        if to_requeue:
+            loop = asyncio.get_running_loop()
+            loop.call_later(self._retry_delay_sec, self._add_postponed_to_queue, to_requeue)
+
+    def _add_postponed_to_queue(self, items: Sequence[Received[_PrecursorT]]) -> None:
         """Add postponed items back to the queue for retry."""
         self._queue.extend(items)
 
