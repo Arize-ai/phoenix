@@ -261,8 +261,9 @@ class GoogleGenAIAdapter(BaseLLMAdapter):
         """Build the config for object generation, merging a caller-supplied ``config``.
 
         ``config`` is taken out of ``kwargs`` so it is not passed to ``generate_content`` twice.
-        The values in ``required`` (schema, tools, ...) take precedence over the caller's;
-        those left as ``None`` fall back to the caller's value, if any.
+        The caller's output schema and tool fields are dropped, including those that belong to the
+        other generation method: the adapter sets the ones the chosen method needs. Any other value
+        in ``required`` that is ``None`` falls back to the caller's value, if any.
 
         Args:
             kwargs: The keyword arguments of the call; a ``config`` entry is removed.
@@ -280,6 +281,14 @@ class GoogleGenAIAdapter(BaseLLMAdapter):
             params = dict(caller_config)
         else:
             params = self._safe_extract_config_params(caller_config)
+        for key in (
+            "response_mime_type",
+            "response_schema",
+            "response_json_schema",
+            "tools",
+            "tool_config",
+        ):
+            params.pop(key, None)
         params.update({key: value for key, value in required.items() if value is not None})
         return genai.types.GenerateContentConfig(**params)
 
