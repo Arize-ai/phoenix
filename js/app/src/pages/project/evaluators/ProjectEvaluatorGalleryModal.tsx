@@ -57,13 +57,18 @@ import {
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import {
   type CustomEvaluator,
+  type CustomEvaluatorKind,
   type GalleryItem,
   type GallerySelection,
   getCustomEvaluatorItemKey,
+  getCustomEvaluatorCopyPath,
+  getCustomEvaluatorKind,
+  getGalleryItemCreationPath,
   getGalleryItemKey,
   getGalleryItemSelection,
   getGallerySelectionFromKeys,
   getTemplateItemKey,
+  isGalleryCustomEvaluator,
   NO_GALLERY_SELECTION,
   resolveGallerySelection,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorGallerySelection";
@@ -74,10 +79,7 @@ import {
   type CodeProjectEvaluatorDetails,
   type LlmProjectEvaluatorDetails,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorOptions";
-import {
-  type ProjectEvaluatorCreationPaths,
-  useProjectEvaluatorCreationPaths,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
+import { useProjectEvaluatorCreationPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { getProjectEvaluatorTargetIconSvg } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
 import {
   getProjectEvaluatorTemplateCategoryLabel,
@@ -89,7 +91,6 @@ import {
 import type { ProjectEvaluatorTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import type { PlaygroundChatTemplate } from "@phoenix/store";
 import type { EvaluatorOptimizationDirection } from "@phoenix/types";
-import { assertUnreachable } from "@phoenix/typeUtils";
 import { convertPromptVersionMessagesToPlaygroundInstanceMessages } from "@phoenix/utils/promptUtils";
 
 const OTHER_CATEGORY = "other" as const;
@@ -256,38 +257,6 @@ function getSectionHeadingId(section: GallerySection): string {
   return `project-evaluator-gallery-section-${section.toLowerCase()}`;
 }
 
-type CustomEvaluatorKind = "LLM" | "CODE" | "DECISION";
-
-const CUSTOM_EVALUATOR_KINDS = {
-  LLMEvaluator: "LLM",
-  CodeEvaluator: "CODE",
-  DecisionEvaluator: "DECISION",
-} satisfies Record<CustomEvaluator["__typename"], CustomEvaluatorKind>;
-
-const getCustomEvaluatorKind = (
-  evaluator: Pick<CustomEvaluator, "__typename">
-): CustomEvaluatorKind => CUSTOM_EVALUATOR_KINDS[evaluator.__typename];
-
-function getCustomEvaluatorCopyPath({
-  evaluator,
-  creationPaths,
-}: {
-  evaluator: Pick<CustomEvaluator, "__typename" | "id">;
-  creationPaths: ProjectEvaluatorCreationPaths;
-}): string {
-  const kind = getCustomEvaluatorKind(evaluator);
-  switch (kind) {
-    case "LLM":
-      return creationPaths.copyLlm(evaluator.id);
-    case "CODE":
-      return creationPaths.copyCode(evaluator.id);
-    case "DECISION":
-      return creationPaths.copyDecision(evaluator.id);
-    default:
-      return assertUnreachable(kind);
-  }
-}
-
 function getGalleryItemSection(item: GalleryItem): GallerySection {
   return item.kind === "custom"
     ? CUSTOM_EVALUATORS_SECTION
@@ -359,9 +328,7 @@ function useEvaluatorGalleryContents({
   const isFilteredByName = trimmedNameQuery !== "";
   const allCustomEvaluators = data.evaluators.edges
     .map(({ evaluator }) => evaluator)
-    .filter((evaluator): evaluator is CustomEvaluator =>
-      Object.hasOwn(CUSTOM_EVALUATOR_KINDS, evaluator.__typename)
-    );
+    .filter(isGalleryCustomEvaluator);
   const hasGalleryItems =
     allCustomEvaluators.length > 0 || data.evaluatorGalleryConfigs.length > 0;
   const templates = data.evaluatorGalleryConfigs.filter((template) =>
@@ -729,19 +696,7 @@ function EvaluatorGallery({
             if (!item) return;
             // The second press of a double-click deselects the card first.
             setSelection(getGalleryItemSelection(item));
-            if (item.kind === "custom") {
-              // Same as the details panel's primary action.
-              navigate(
-                getCustomEvaluatorKind(item.evaluator) === "CODE"
-                  ? creationPaths.attach(item.evaluator.id)
-                  : getCustomEvaluatorCopyPath({
-                      evaluator: item.evaluator,
-                      creationPaths,
-                    })
-              );
-              return;
-            }
-            navigate(creationPaths.newLlmFromTemplate(item.template.name));
+            navigate(getGalleryItemCreationPath({ item, creationPaths }));
           }}
         >
           {hasCustomEvaluators ? (
