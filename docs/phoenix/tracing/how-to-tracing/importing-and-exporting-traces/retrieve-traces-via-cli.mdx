@@ -115,6 +115,7 @@ The commands support additional flags to filter and format the output:
 | `-n, --limit <int>` | `trace list` | Maximum number of traces to fetch | 10 |
 | `--last-n-minutes <int>` | `trace list` | Only fetch traces from the last N minutes | No filter |
 | `--since <timestamp>` | `trace list` | Only fetch traces since a specific time (ISO 8601 format) | No filter |
+| `--error` / `--no-error` | `trace list` | Only fetch traces with (or without) an ERROR span. Mutually exclusive. Requires Phoenix server >= 20.12.0 | No filter |
 | `--project <name>` | `trace get`, `trace list` | Override the configured project | From env |
 | `--format <type>` | All commands | Output format: `pretty`, `json`, or `raw` | `pretty` |
 | `--file <path>` | `trace get` | Save the fetched trace to a file instead of printing | stdout |

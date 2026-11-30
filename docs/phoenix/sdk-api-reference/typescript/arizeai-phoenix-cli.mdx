@@ -365,6 +365,7 @@ px trace list --limit 10                          # Output to stdout
 px trace list ./my-traces --limit 10              # Save to directory
 px trace list --last-n-minutes 60 --limit 20      # Filter by time
 px trace list --since 2026-01-13T10:00:00Z        # Since timestamp
+px trace list --error --last-n-minutes 60         # Only traces with an ERROR span
 px trace list --format raw --no-progress | jq     # Pipe to jq
 ```
 
@@ -374,6 +375,8 @@ px trace list --format raw --no-progress | jq     # Pipe to jq
 | `-n, --limit <number>` | Number of traces to fetch (newest first) | 10 |
 | `--last-n-minutes <number>` | Only fetch traces from the last N minutes | — |
 | `--since <timestamp>` | Fetch traces since ISO timestamp | — |
+| `--error` | Only fetch traces with at least one ERROR span. Requires Phoenix server >= 20.12.0 | — |
+| `--no-error` | Only fetch traces with no ERROR spans. Requires Phoenix server >= 20.12.0 | — |
 | `--endpoint <url>` | Phoenix API endpoint | From env |
 | `--project <name>` | Project name or ID | From env |
 | `--api-key <key>` | Phoenix API key | From env |
