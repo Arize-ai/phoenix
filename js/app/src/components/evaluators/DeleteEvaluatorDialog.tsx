@@ -31,7 +31,9 @@ export type DeleteEvaluatorDialogProps = {
   onOpenChange?: (isOpen: boolean) => void;
   onDeleted?: () => void;
   isDeleting: boolean;
-  onDelete: (options: { deleteAssociatedPromptOrDecision: boolean }) => Promise<void>;
+  onDelete: (options: {
+    deleteAssociatedPromptOrDecision: boolean;
+  }) => Promise<void>;
 };
 
 export function DeleteEvaluatorDialog({
@@ -45,7 +47,10 @@ export function DeleteEvaluatorDialog({
   onDelete,
 }: DeleteEvaluatorDialogProps) {
   const notifySuccess = useNotifySuccess();
-  const [deleteAssociatedPromptOrDecision, setDeleteAssociatedPromptOrDecision] = useState(true);
+  const [
+    deleteAssociatedPromptOrDecision,
+    setDeleteAssociatedPromptOrDecision,
+  ] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const handleOpenChange = (nextIsOpen: boolean) => {
     if (nextIsOpen) {
@@ -110,7 +115,8 @@ export function DeleteEvaluatorDialog({
                     isSelected={deleteAssociatedPromptOrDecision}
                     onChange={setDeleteAssociatedPromptOrDecision}
                   >
-                    Delete associated {evaluatorKind === "LLM" ? "prompt" : "decision"}
+                    Delete associated{" "}
+                    {evaluatorKind === "LLM" ? "prompt" : "decision"}
                   </Checkbox>
                 ) : null}
               </Flex>
