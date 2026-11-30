@@ -1399,6 +1399,7 @@ class PerplexityClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.TOGETHER,
     model_names=[
         PROVIDER_DEFAULT,
+        "moonshotai/Kimi-K3.1-Pro",
         "moonshotai/Kimi-K3",
         "moonshotai/Kimi-K2.5",
         "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -1436,6 +1437,7 @@ class ZAIClient(OpenAICompatibleClient):
     model_names=[
         PROVIDER_DEFAULT,
         "muse-wonder-1.0",
+        "muse-ember-1.0",
         "muse-spark-1.3",
         "muse-spark-1.3-contributor",
         "muse-spark-1.2",
@@ -2018,6 +2020,7 @@ OPENAI_REASONING_MODELS = [
     "gpt-6-astra",
     "gpt-6-sol",
     "gpt-6-luna",
+    "gpt-5.6",
     "gpt-5.6-sol",
     "gpt-5.6-terra",
     "gpt-5.6-luna",
@@ -2195,10 +2198,7 @@ ANTHROPIC_EXTENDED_THINKING_MODELS = [
     "claude-opus-4-6",
     "claude-sonnet-4-6",
     "claude-opus-4-5",
-    "claude-sonnet-4-5",
     "claude-haiku-4-5",
-    "claude-sonnet-4-0",
-    "claude-opus-4-0",
 ]
 
 # Anthropic models that accept a `tool_choice` of type `any` or `tool`. Newer models
@@ -2700,18 +2700,10 @@ class AnthropicClient(PlaygroundClient["AsyncAnthropic"]):
         return content
 
 
-GEMINI_2_5_MODELS = [
-    "gemini-2.5-pro",  # Will be deprecated and will be shut down on June 17, 2026.
-    "gemini-2.5-flash",  # Will be deprecated and will be shut down on June 17, 2026.
-    "gemini-2.5-flash-lite",  # Will be deprecated and will be shut down on July 22, 2026.
-]
-
-
 @register_llm_client(
     provider_key=GenerativeProviderKey.GOOGLE,
     model_names=[
         PROVIDER_DEFAULT,
-        *GEMINI_2_5_MODELS,
     ],
 )
 class GoogleClient(PlaygroundClient["GoogleAsyncClient"]):
@@ -3612,12 +3604,6 @@ async def _get_builtin_provider_client(
             "LLMClientFactory[GoogleAsyncClient]",
             LLMClientFactory(create_google_client, google_rate_limit_key(api_key, None)),
         )
-        if model_name in GEMINI_2_5_MODELS:
-            return GoogleClient(
-                client_factory=google_client_factory,
-                model_name=model_name,
-                provider=provider,
-            )
         return GoogleGemini3Client(
             client_factory=google_client_factory,
             model_name=model_name,
@@ -4251,12 +4237,6 @@ async def _get_custom_provider_client(
             google_genai_client_factory = cfg.get_client_factory(extra_headers=headers)
         except Exception as e:
             raise BadRequest(f"Failed to create {cfg.type} client factory: {e}")
-        if model_name in GEMINI_2_5_MODELS:
-            return GoogleClient(
-                client_factory=google_genai_client_factory,
-                model_name=model_name,
-                provider=provider,
-            )
         return GoogleGemini3Client(
             client_factory=google_genai_client_factory,
             model_name=model_name,
