@@ -159,17 +159,17 @@ export const runProjectEvaluatorBenchOperation = defineUIOperation({
 
 /**
  * Where the attach operations mount: the form that attaches an existing code
- * or decision evaluator to a project.
+ * evaluator to a project.
  */
 const PROJECT_EVALUATOR_ATTACH_ROUTE_HINT =
-  "an open attach form for an existing code or decision evaluator: navigate " +
+  "an open attach form for an existing code evaluator: navigate " +
   "with navigation.goTo to " +
   "/projects/<projectId>/evaluators/new/attach/<encodeURIComponent(evaluatorId)>";
 
 const attachSnapshotSchema = z.object({
   evaluatorId: z.string(),
   name: z.string(),
-  kind: z.enum(["CODE", "DECISION"]),
+  kind: z.literal("CODE"),
   variables: z.array(z.string()),
   requiredVariables: z.array(z.string()),
   inputDescriptions: z.record(z.string(), z.string()),
@@ -187,12 +187,12 @@ export const readProjectEvaluatorAttachOperation = defineUIOperation({
   name: "evaluators.project.attach.read",
   description:
     "Read the open attach form: the existing evaluator it attaches " +
-    "(`evaluatorId`, `name`, `kind` CODE or DECISION), the `variables` it " +
+    "(`evaluatorId`, `name`, `kind` CODE), the `variables` it " +
     "reads and which are `requiredVariables`, their `inputDescriptions`, and " +
     "the `inputMapping` the project will read them through " +
     "(`isDefaultMapping` while it is still the one the form opened with). " +
-    "Attaching keeps the evaluator's definition, so evaluators.code.read and " +
-    "evaluators.decision.read do not apply here. The scope is read with " +
+    "Attaching keeps the evaluator's definition, so evaluators.code.read " +
+    "does not apply here. The scope is read with " +
     "evaluators.project.scope.read; test with evaluators.project.bench.run.",
   inputSchema: emptyInputSchema,
   outputSchema: attachSnapshotSchema,

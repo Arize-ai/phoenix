@@ -108,9 +108,10 @@ the scope.
 - Set the scope before testing: the bench lists only records that match it, so a test on the wrong
   scope calibrates against the wrong traffic.
 - The scope is saved with the evaluator. A saved evaluator keeps its target.
-- Attaching an existing code or decision evaluator keeps its definition: the project sets only the
-  scope and how the evaluator's inputs map to the record. Check the mapping on the bench before
-  attaching; to change the logic, edit the evaluator itself instead.
+- Attaching an existing code evaluator keeps its definition: the project sets only the scope and
+  how the evaluator's inputs map to the record. Check the mapping on the bench before attaching;
+  to change the logic, edit the evaluator itself instead. LLM and decision evaluators from
+  elsewhere are copied into a new evaluator instead (the gallery opens them as a copy).
 - To start from a ready-made judge, read the evaluator gallery with
   `evaluators.project.gallery.read` and open a template (or an evaluator saved on another project)
   with `evaluators.project.gallery.open`; the form opens prefilled, and the form operations take

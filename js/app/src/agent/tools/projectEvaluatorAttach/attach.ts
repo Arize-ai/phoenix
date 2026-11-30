@@ -7,7 +7,7 @@ export type ProjectEvaluatorAttachSnapshot = {
   /** The existing evaluator the form attaches. */
   evaluatorId: string;
   name: string;
-  kind: "CODE" | "DECISION";
+  kind: "CODE";
   /** The inputs the evaluator reads; each is mapped from the record. */
   variables: string[];
   /** The inputs that must resolve on a record for it to be evaluated. */

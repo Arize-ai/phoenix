@@ -23,7 +23,7 @@ import { isSameInputMapping } from "@phoenix/pages/project/evaluators/projectEva
 export type ProjectEvaluatorAttachTarget = {
   evaluatorId: string;
   name: string;
-  kind: "CODE" | "DECISION";
+  kind: "CODE";
   variables: readonly string[];
   requiredVariables: readonly string[];
   inputDescriptions?: Record<string, string>;
