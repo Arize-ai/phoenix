@@ -5707,8 +5707,12 @@ async def test_delete_dataset_removes_experiment_projects_and_eval_traces(
     assert response.status_code == 204
 
     async with db() as session:
+        # The delete tombstones the experiment project; the cleanup worker removes it later.
         surviving_project_name = await session.scalar(
-            select(models.Project.name).where(models.Project.name == project_name)
+            select(models.Project.name).where(
+                models.Project.name == project_name,
+                models.Project.deleted_at.is_(None),
+            )
         )
         surviving_eval_trace_id = await session.scalar(
             select(models.Trace.trace_id).where(models.Trace.trace_id == eval_trace_id)
