@@ -781,6 +781,36 @@ async def test_transfer_traces_deduplicates_repeated_ids(
     assert response.json()["data"]["transferred_trace_count"] == 1
 
 
+async def test_transfer_traces_rejects_traces_attached_to_a_session(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    async with db() as session:
+        source = await _add_project(session, name="session-src")
+        await _add_project(session, name="session-dst")
+        project_session = await _add_project_session(session, source)
+        trace = await _add_trace(session, source, project_session)
+        source_rowid, trace_rowid = source.id, trace.id
+
+    response = await httpx_client.post(
+        "v1/traces/transfer",
+        json={
+            "trace_identifiers": [str(GlobalID("Trace", str(trace_rowid)))],
+            "destination_project_identifier": "session-dst",
+        },
+    )
+    assert response.status_code == 422
+    assert response.text == (
+        "Cannot transfer traces attached to a session; remove the session association "
+        "before transferring them"
+    )
+    async with db() as session:
+        project_rowid = await session.scalar(
+            select(models.Trace.project_rowid).where(models.Trace.id == trace_rowid)
+        )
+    assert project_rowid == source_rowid
+
+
 async def test_transfer_traces_rejects_multiple_source_projects(
     db: DbSessionFactory,
     httpx_client: httpx2.AsyncClient,
