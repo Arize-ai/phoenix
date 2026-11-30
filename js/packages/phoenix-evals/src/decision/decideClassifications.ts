@@ -82,6 +82,14 @@ export async function decideClassifications(args: {
   }
   return criteria.map((criterion) => {
     const answer = result.answers[criterion.name];
+    if (!answer) {
+      // Unreachable in practice: experimental_decide throws
+      // AI_InvalidResponseDataError before returning if any question is
+      // unanswered. Kept as a type guard for the indexed access.
+      throw new Error(
+        `The decision model returned no answer for criterion '${criterion.name}'.`
+      );
+    }
     const confidence = getDecisionConfidence({
       providerMetadata: result.providerMetadata,
       questionId: criterion.name,
