@@ -119,4 +119,54 @@ describe("multi-criterion classification with @ai-sdk/openai decision models", (
       },
     ]);
   });
+
+  it("sends each label's description as the choice description on the wire", async () => {
+    const { model, requests } = createDecisionModel([
+      {
+        type: "choice",
+        name: "toxicity",
+        choice: "non_toxic",
+        probabilities: [
+          { value: "toxic", probability: 0.05 },
+          { value: "non_toxic", probability: 0.95 },
+        ],
+      },
+    ]);
+
+    const evaluator = createClassificationEvaluator({
+      name: "described",
+      model,
+      telemetry: { isEnabled: false },
+      promptTemplate: "Classify: {{text}}",
+      choices: [
+        {
+          name: "toxicity",
+          instruction: "Is the text toxic?",
+          labels: {
+            toxic: "insulting, hateful, or harassing",
+            non_toxic: "free of insults, hate, or harassment",
+          },
+          scoreMap: { toxic: 1, non_toxic: 0 },
+        },
+      ],
+    });
+
+    await evaluator.evaluateCriteria({ text: "I love this!" });
+
+    const [request] = requests;
+    expect(request!.body.questions).toEqual([
+      {
+        type: "choice",
+        name: "toxicity",
+        instructions: "Is the text toxic?",
+        choices: [
+          { value: "toxic", description: "insulting, hateful, or harassing" },
+          {
+            value: "non_toxic",
+            description: "free of insults, hate, or harassment",
+          },
+        ],
+      },
+    ]);
+  });
 });
