@@ -1,8 +1,10 @@
 /**
- * Unit tests for the fault-isolation behavior of {@link decideClassifications}.
- * `experimental_decide` is mocked so we can drive the two outcomes the real
- * provider turns into whole-call errors (a refusal) or that it never emits (a
- * missing answer) without a live model.
+ * Unit tests for how {@link decideClassifications} handles the whole-call errors
+ * `experimental_decide` throws. The function is driven with a mocked
+ * `experimental_decide` that rejects with the real error types the SDK raises:
+ * `Experimental_DecisionRefusalError` on a refusal, and any other error
+ * otherwise. Decision failures are whole-call, so there is no per-criterion
+ * isolation to test here.
  */
 import { Experimental_DecisionRefusalError } from "ai";
 import type * as AiModule from "ai";
@@ -60,42 +62,6 @@ describe("decideClassifications fault isolation", () => {
       { name: "sentiment", kind: "refusal", reason: expect.any(String) },
       { name: "toxicity", kind: "refusal", reason: expect.any(String) },
     ]);
-  });
-
-  it("reports a criterion the model leaves unanswered as an error failure, keeping its siblings", async () => {
-    decideMock.mockResolvedValue({
-      answers: {
-        sentiment: {
-          type: "choice",
-          choice: "positive",
-          probabilities: { positive: 0.9, negative: 0.1 },
-        },
-        // No answer for "toxicity".
-      },
-      providerMetadata: {},
-      response: { modelId: "gpt-6-luna" },
-    });
-
-    const outcomes = await decideClassifications({
-      model,
-      criteria: CRITERIA,
-      prompt,
-      telemetry: { isEnabled: false },
-    });
-
-    expect(outcomes[0]).toEqual({
-      name: "sentiment",
-      label: "positive",
-      metadata: {
-        probabilities: { positive: 0.9, negative: 0.1 },
-        modelId: "gpt-6-luna",
-      },
-    });
-    expect(outcomes[1]).toEqual({
-      name: "toxicity",
-      kind: "error",
-      reason: expect.stringContaining("no answer for criterion 'toxicity'"),
-    });
   });
 
   it("re-throws errors that are not refusals", async () => {

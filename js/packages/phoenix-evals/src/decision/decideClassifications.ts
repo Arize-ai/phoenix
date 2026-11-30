@@ -34,10 +34,13 @@ interface ChoiceQuestion {
  * per-criterion label probabilities, the provider's confidence (when it
  * reports one) and the resolved model ID go in each result's metadata.
  *
- * Fault isolation: the AI SDK throws a single `Experimental_DecisionRefusalError`
- * for the whole call when the model refuses, so a refusal is reported as a
- * `refusal` failure for every criterion; a criterion the model simply leaves
- * unanswered becomes an `error` failure for that criterion alone.
+ * Decision-model failures are whole-call, not per-criterion: the AI SDK throws
+ * a single `Experimental_DecisionRefusalError` when the model refuses (reported
+ * here as a `refusal` failure for every criterion), and `experimental_decide`
+ * validates that every question is answered before it returns, throwing
+ * `AI_InvalidResponseDataError` for the whole call otherwise. So, unlike the
+ * language-model path, one failing criterion cannot be isolated from its
+ * siblings.
  */
 export async function decideClassifications(args: {
   model: DecisionModel;
@@ -51,7 +54,7 @@ export async function decideClassifications(args: {
       criterion.name,
       {
         type: "choice",
-        instructions: criterion.instruction,
+        instructions: criterion.instruction ?? "",
         criteria: criterion.labels,
       } satisfies ChoiceQuestion,
     ])
@@ -79,13 +82,6 @@ export async function decideClassifications(args: {
   }
   return criteria.map((criterion) => {
     const answer = result.answers[criterion.name];
-    if (!answer) {
-      return {
-        name: criterion.name,
-        kind: "error",
-        reason: `The decision model returned no answer for criterion '${criterion.name}'.`,
-      };
-    }
     const confidence = getDecisionConfidence({
       providerMetadata: result.providerMetadata,
       questionId: criterion.name,
