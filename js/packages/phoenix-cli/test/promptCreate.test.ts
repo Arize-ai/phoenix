@@ -618,13 +618,25 @@ describe("prompt create", () => {
       message: "--metadata is not valid JSON",
     },
     {
+      case: "--file invocation_parameters has no type",
+      args: ["--name", "g", "--file", "-"],
+      stdin: JSON.stringify({
+        template: { type: "chat", messages: [{ role: "user", content: "x" }] },
+        invocation_parameters: { temperature: 1 },
+      }),
+      message: '--file invocation_parameters needs a "type"',
+    },
+    {
       case: "two flags read from stdin",
       args: ["--name", "g", "--file", "-", "--template-file", "-"],
       message: "Only one flag can read from stdin (-)",
     },
   ])(
     "exits INVALID_ARGUMENT without calling the API when $case",
-    async ({ args, message }) => {
+    async ({ args, message, stdin }) => {
+      if (stdin !== undefined) {
+        pipeToStdinLater(stdin);
+      }
       const bodies = captureCreateRequests();
       const io = captureCliOutput();
       const exitSpy = mockProcessExit();

@@ -867,6 +867,16 @@ function buildInvocationParameters({
   options: PromptCreateOptions;
 }): PromptVersionData["invocation_parameters"] {
   const type = getInvocationParametersType(provider);
+  if (
+    fromFile !== undefined &&
+    (fromFile === null ||
+      typeof fromFile !== "object" ||
+      typeof fromFile.type !== "string")
+  ) {
+    throw new InvalidArgumentError(
+      '--file invocation_parameters needs a "type", such as {"type": "openai", "openai": {"temperature": 0}}.'
+    );
+  }
   const fileType = fromFile
     ? getInvocationParametersType(fromFile.type.toUpperCase())
     : undefined;
