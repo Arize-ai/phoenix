@@ -28,7 +28,6 @@ import {
 import type { ExperimentCompareAnnotationsTableRow } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareAnnotationsTable } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareLaneEmpty } from "./ExperimentCompareLaneEmpty";
-import { STACKED_LANES_CONTAINER_QUERY } from "./ExperimentCompareLaneRow";
 import { getMissingRunMessage, hasShownRun } from "./experimentCompareLaneRuns";
 import type {
   AnnotationConfigsByName,
@@ -57,12 +56,6 @@ const statsRowCSS = css`
     flex: none;
   }
   padding: 0 var(--global-dimension-size-200);
-  /* An empty row only keeps the lanes level, which stacked lanes do not need */
-  &:empty {
-    ${STACKED_LANES_CONTAINER_QUERY} {
-      display: none;
-    }
-  }
 `;
 
 /**
