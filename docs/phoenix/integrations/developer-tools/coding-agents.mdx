@@ -62,7 +62,7 @@ export PHOENIX_API_KEY=your-api-key              # API key (if auth enabled)
 
 ## Plugins
 
-Each plugin registers the Phoenix MCP server and installs all five [Phoenix skills](/docs/phoenix/integrations/developer-tools/skills) as files, in one install that updates with the plugin. The plugins need Phoenix 19.0.0 or later.
+Each plugin registers the Phoenix MCP server and installs every public [Phoenix skill](/docs/phoenix/integrations/developer-tools/skills) as files, in one install that updates with the plugin. The plugins need Phoenix 19.0.0 or later.
 
 <AccordionGroup>
   <Accordion title="Claude Code plugin">
@@ -99,7 +99,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
     | Component | What it is |
     | --------- | ---------- |
     | `phoenix` MCP server | Streamable HTTP to `<your-endpoint>/mcp`, the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server). |
-    | Five skills | `phoenix-cli`, `phoenix-error-analysis`, `phoenix-evals`, `phoenix-harbor`, and `phoenix-tracing`. See [Skills](/docs/phoenix/integrations/developer-tools/skills). |
+    | Skills | Every public skill in [`skills/`](https://github.com/Arize-ai/phoenix/tree/main/skills), including `phoenix-cli`. See [Skills](/docs/phoenix/integrations/developer-tools/skills). |
 
     The `phoenix-cli` skill runs the optional `px` CLI. The plugin doesn't install `px`. To use that skill, [install the CLI](/docs/phoenix/integrations/developer-tools/cli#install).
 
@@ -129,7 +129,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
   </Accordion>
 
   <Accordion title="Codex plugin">
-    Registers the `phoenix` MCP server and installs the five Phoenix skills.
+    Registers the `phoenix` MCP server and installs the public Phoenix skills.
 
     **Prerequisites:** Phoenix 19.0.0 or later, and Node.js. The plugin starts its MCP bridge with `npx`. The `codex plugin` commands below run in your shell.
 
@@ -211,7 +211,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
     | --------- | ---------- |
     | `phoenix` MCP server | Streamable HTTP to `<your-endpoint>/mcp`, the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server). |
     | `phoenix-docs` MCP server | Search over the Phoenix docs. See [Phoenix Docs MCP](/docs/phoenix/integrations/mcp#phoenix-docs-mcp). |
-    | Five skills | `phoenix-cli`, `phoenix-error-analysis`, `phoenix-evals`, `phoenix-harbor`, and `phoenix-tracing`. |
+    | Skills | Every public skill in [`skills/`](https://github.com/Arize-ai/phoenix/tree/main/skills), including `phoenix-cli`. |
 
     **Authentication.** The plugin signs in through the browser and has no setting for an API key. For headless use, add the server by hand with an [API key](/docs/phoenix/integrations/mcp#fallback-api-keys) instead.
 
