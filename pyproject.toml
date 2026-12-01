@@ -488,7 +488,14 @@ exclude-newer-package = { arize-phoenix-client = "2099-12-31T00:00:00Z", arize-p
 # capped `python-dotenv` below the `>=1.1.0` fastmcp requires. Overriding is safe
 # because phoenix uses litellm purely as a client library and never reaches the
 # code paths those bounds guard.
+# pydantic-ai-slim[google] caps google-genai<3 (pydantic/pydantic-ai#14728 is
+# lifting it to <4 but is unreleased). phoenix-evals' Google Decisions adapter
+# needs google-genai>=3.2, so we override the cap to keep one coherent lock.
+# The only behavioral change 3.x brings to pydantic-ai's GoogleProvider is a
+# default API version of v1 rather than v1beta, which affects context caching
+# and the Live API — neither reached by the server's playground Gemini provider.
 override-dependencies = [
+  "google-genai>=3.2,<4",
   "openai>=3.1.0,<4",
   "python-dotenv>=1.1.0",
 ]

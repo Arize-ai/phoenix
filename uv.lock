@@ -43,6 +43,7 @@ members = [
     "harbor-verifiers",
 ]
 overrides = [
+    { name = "google-genai", specifier = ">=3.2,<4" },
     { name = "openai", specifier = ">=3.1.0,<4" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
 ]
@@ -2808,7 +2809,7 @@ dependencies = [
     { name = "anyio" },
     { name = "distro" },
     { name = "google-auth", extra = ["requests"] },
-    { name = "httpx" },
+    { name = "httpx2" },
     { name = "pydantic" },
     { name = "requests" },
     { name = "sniffio" },
