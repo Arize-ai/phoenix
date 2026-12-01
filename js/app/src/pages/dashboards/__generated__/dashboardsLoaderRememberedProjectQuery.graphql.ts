@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<590ad240703bcb990217c66f6f27b640>>
+ * @generated SignedSource<<4db7dffcdad663d5c7f0c6738b209442>>
  * @lightSyntaxTransform
  */
 
@@ -8,18 +8,18 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type DashboardsPageLastSelectedProjectQuery$variables = {
+export type dashboardsLoaderRememberedProjectQuery$variables = {
   id: string;
 };
-export type DashboardsPageLastSelectedProjectQuery$data = {
+export type dashboardsLoaderRememberedProjectQuery$data = {
   readonly node: {
     readonly __typename: string;
     readonly id: string;
   };
 };
-export type DashboardsPageLastSelectedProjectQuery = {
-  response: DashboardsPageLastSelectedProjectQuery$data;
-  variables: DashboardsPageLastSelectedProjectQuery$variables;
+export type dashboardsLoaderRememberedProjectQuery = {
+  response: dashboardsLoaderRememberedProjectQuery$data;
+  variables: dashboardsLoaderRememberedProjectQuery$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -68,7 +68,7 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
-    "name": "DashboardsPageLastSelectedProjectQuery",
+    "name": "dashboardsLoaderRememberedProjectQuery",
     "selections": (v1/*:: as any*/),
     "type": "Query",
     "abstractKey": null
@@ -77,20 +77,20 @@ return {
   "operation": {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
-    "name": "DashboardsPageLastSelectedProjectQuery",
+    "name": "dashboardsLoaderRememberedProjectQuery",
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "0fea11bd3427180417735bf6e1965f54",
+    "cacheID": "07deb92cdbd33ca84619054a374ccb28",
     "id": null,
     "metadata": {},
-    "name": "DashboardsPageLastSelectedProjectQuery",
+    "name": "dashboardsLoaderRememberedProjectQuery",
     "operationKind": "query",
-    "text": "query DashboardsPageLastSelectedProjectQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    id\n  }\n}\n"
+    "text": "query dashboardsLoaderRememberedProjectQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "a72f0ca78124c53dc24839facdc4242a";
+(node as any).hash = "333d5c69e1ae0f49a882bbf7d2d1640a";
 
 export default node;

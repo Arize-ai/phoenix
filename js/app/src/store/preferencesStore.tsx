@@ -478,3 +478,5 @@ export const createPreferencesStore = (
 };
 
 export type PreferencesStore = ReturnType<typeof createPreferencesStore>;
+
+export const appPreferencesStore = createPreferencesStore();

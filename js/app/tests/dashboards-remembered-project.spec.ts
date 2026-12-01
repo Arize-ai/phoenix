@@ -121,4 +121,52 @@ test.describe("Dashboards remembered project", () => {
     await expect(defaultProjectOption).toBeVisible();
     await expect(deletedProjectOption).toHaveCount(0);
   });
+
+  test("redirects before loading the unselected picker and preserves the previous page", async ({
+    page,
+  }) => {
+    const projectName = `dashboards-remembered-${randomUUID()}`;
+    const projectId = await createProject({ page, projectName });
+
+    await page.goto("/dashboards");
+    await selectDashboardProject({ page, projectName });
+    const selectedProject = page.getByRole("button", {
+      name: `Project: ${projectName}`,
+    });
+    const sideNavigation = page.getByTestId("application-side-navigation");
+    await expect(selectedProject).toBeVisible();
+    await sideNavigation.getByRole("link", { name: /^Tracing\b/ }).click();
+    await expect(page).toHaveURL(/\/projects(?:\?|$)/);
+    await expect(
+      page.getByRole("searchbox", { name: "Search projects by name" })
+    ).toBeVisible();
+
+    const unselectedPickerRequests: string[] = [];
+    page.on("request", (request) => {
+      if (!new URL(request.url()).pathname.endsWith("/graphql")) {
+        return;
+      }
+      const body = request.postDataJSON() as {
+        query?: string;
+        variables?: { hasSelectedProject?: boolean };
+      } | null;
+      if (
+        body?.query?.includes("query dashboardsLoaderQuery(") &&
+        body.variables?.hasSelectedProject === false
+      ) {
+        unselectedPickerRequests.push(request.url());
+      }
+    });
+    await sideNavigation
+      .getByRole("link", { name: "Dashboards", exact: true })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/dashboards/projects/${projectId}`)
+    );
+    await expect(selectedProject).toBeVisible();
+    expect(unselectedPickerRequests).toHaveLength(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/projects(?:\?|$)/);
+  });
 });
