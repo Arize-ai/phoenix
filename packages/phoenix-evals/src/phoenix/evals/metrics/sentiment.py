@@ -1,10 +1,11 @@
-from typing import Any
+from typing import Any, Union
 
 from pydantic import BaseModel, Field
 
 from ..__generated__.classification_evaluator_configs import (
     SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG,
 )
+from ..decision import DecisionModel
 from ..evaluators import ClassificationEvaluator
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
@@ -15,9 +16,11 @@ class SentimentEvaluator(ClassificationEvaluator):
     An evaluator for classifying the sentiment a user expresses in a message.
 
     Args:
-        llm (LLM): The LLM instance to use for the evaluation.
-        **kwargs: Additional invocation parameters forwarded to the LLM client
-            (e.g., ``temperature=0.0``, ``max_tokens=256``).
+        llm (Union[LLM, DecisionModel]): The LLM or decision model to use for the evaluation.
+        **kwargs: Additional invocation parameters forwarded to the judge. What is accepted
+            depends on the judge: an ``LLM`` accepts generation parameters (e.g.
+            ``temperature``, ``max_tokens``); a decision model accepts request options (e.g.
+            ``timeout``).
 
     Notes:
         - Labels the user's own expressed affect, not the assistant's tone and
@@ -26,13 +29,15 @@ class SentimentEvaluator(ClassificationEvaluator):
           message. The target message is supplied separately as
           ``user_message`` so the judge cannot confuse it with earlier turns.
         - Returns one `Score` with `label` (positive, neutral, or negative),
-          `score` (1.0 if positive, 0.0 if neutral, -1.0 if negative), and an
-          `explanation` from the LLM judge.
+          `score` (1.0 if positive, 0.0 if neutral, -1.0 if negative), and, when an
+          `LLM` judge is used, an `explanation` (decision models return a label and
+          probabilities, not an explanation).
         - Sentiment is descriptive, not a quality signal: the score has no
           preferred direction (`direction="neutral"`). A plain question or a
           routine "thanks" is neutral; weak or ambiguous evidence defaults to
           neutral.
-        - Requires an LLM that supports tool calling or structured output.
+        - When backed by an `LLM`, requires one that supports tool calling or structured
+          output; decision models answer through a typed choices API, so this does not apply.
 
     Examples::
 
@@ -75,7 +80,7 @@ class SentimentEvaluator(ClassificationEvaluator):
         conversation: str = Field(description="The conversation before the target user message.")
         user_message: str = Field(description="The latest user message to classify.")
 
-    def __init__(self, llm: LLM, **kwargs: Any):
+    def __init__(self, llm: Union[LLM, DecisionModel], **kwargs: Any):
         super().__init__(
             name=self.NAME,
             llm=llm,
