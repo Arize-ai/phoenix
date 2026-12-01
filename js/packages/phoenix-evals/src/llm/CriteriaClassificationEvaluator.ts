@@ -162,7 +162,7 @@ function toClassificationCriteria(
 /**
  * Score a backend outcome with its criterion. A failure has no label or
  * score, its reason as the explanation, and its kind as `failure_kind` in the
- * metadata, as phoenix-evals for Python records it.
+ * metadata.
  *
  * @param params.criterion - the criterion the outcome answers
  * @param params.outcome - the backend's outcome for the criterion

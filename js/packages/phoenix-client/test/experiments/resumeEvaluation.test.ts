@@ -372,6 +372,39 @@ describe("resumeEvaluation", () => {
     ]);
   });
 
+  it("records the error under every criterion when a criteria evaluator throws", async () => {
+    serveIncompleteEvaluationPages([
+      [{ ...aliceIncompleteEvaluation, evaluation_names: ["toxicity"] }],
+    ]);
+
+    await resumeEvaluation({
+      experimentId: "exp-1",
+      evaluators: [
+        createCriteriaEvaluator({ error: new Error("provider unavailable") }),
+      ],
+      client,
+    });
+
+    expect(
+      evaluationPosts.receivedBodies.map(({ name, result, error }) => ({
+        name,
+        result,
+        error,
+      }))
+    ).toEqual([
+      {
+        name: "sentiment",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+      {
+        name: "toxicity",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+    ]);
+  });
+
   it("should post evaluator metadata at top level of evaluation body", async () => {
     const evaluator = asExperimentEvaluator({
       name: "correctness",

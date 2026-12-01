@@ -115,7 +115,8 @@ export interface Criterion {
   scoreMap?: Readonly<Partial<Record<string, number>>>;
   /**
    * The direction in which this criterion's score should be optimized.
-   * Defaults to the evaluator's `optimizationDirection`.
+   * Defaults to the evaluator's `optimizationDirection`. It is set on each
+   * {@link CriterionResult}; experiments don't record it in Phoenix.
    */
   optimizationDirection?: OptimizationDirection;
 }
@@ -202,8 +203,7 @@ interface FailedCriterionResult extends EvaluationResult {
 /**
  * One criterion's result. A criterion that could not be classified carries a
  * `failure` and no label or score, so it is never aggregated as a score of 0.
- * Its reason is the explanation and its kind is `metadata.failure_kind`, the
- * same shape phoenix-evals for Python records.
+ * Its reason is the explanation and its kind is `metadata.failure_kind`.
  */
 export type CriterionResult = ClassifiedCriterionResult | FailedCriterionResult;
 

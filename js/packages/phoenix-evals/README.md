@@ -129,7 +129,8 @@ evaluator's `evaluate` then returns one result per criterion, in order.
 Each criterion has a `name`, an `instruction` (the question), and `labels`
 mapped to a description of what each label means, or `null` for none. An
 optional `scoreMap` scores the labels, and an optional `optimizationDirection`
-overrides the evaluator's direction for that criterion.
+overrides the evaluator's direction for that criterion. The direction is set on
+each result `evaluate` returns; it is not recorded in Phoenix.
 
 ```typescript
 import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
@@ -178,8 +179,7 @@ single decision call, with label probabilities instead of an explanation.
 
 A criterion that can't be classified doesn't discard the others: its result
 has a `failure` (`refusal`, `invalid_label` or `error`), the reason as its
-`explanation`, the kind as `metadata.failure_kind`, and no label or score, the
-same shape phoenix-evals for Python records. When a decision model refuses some
+`explanation`, the kind as `metadata.failure_kind`, and no label or score. When a decision model refuses some
 questions, the refused criteria fail and the rest are asked again in a second
 request.
 

@@ -1,33 +1,43 @@
 import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
 import { MockLanguageModelV3 } from "ai/test";
 
+type CriteriaReply = Record<string, { explanation: string; label: string }>;
+
 /**
  * A criteria classification evaluator judging `sentiment` and `toxicity`,
- * backed by a mock language model that always replies with `reply`. A label
- * outside a criterion's labels makes that criterion fail on its own.
+ * backed by a mock language model that replies with `reply`, or throws
+ * `error` when one is given. A label outside a criterion's labels makes that
+ * criterion fail on its own.
  */
 export function createCriteriaEvaluator({
-  reply,
+  reply = SENTIMENT_ONLY_REPLY,
+  error,
 }: {
-  reply: Record<string, { explanation: string; label: string }>;
+  reply?: CriteriaReply;
+  error?: Error;
 }) {
   return createClassificationEvaluator({
     name: "text-quality",
     model: new MockLanguageModelV3({
-      doGenerate: async () => ({
-        finishReason: { unified: "stop", raw: undefined },
-        usage: {
-          inputTokens: {
-            total: 10,
-            noCache: 10,
-            cacheRead: undefined,
-            cacheWrite: undefined,
+      doGenerate: async () => {
+        if (error !== undefined) {
+          throw error;
+        }
+        return {
+          finishReason: { unified: "stop", raw: undefined },
+          usage: {
+            inputTokens: {
+              total: 10,
+              noCache: 10,
+              cacheRead: undefined,
+              cacheWrite: undefined,
+            },
+            outputTokens: { total: 20, text: 20, reasoning: undefined },
           },
-          outputTokens: { total: 20, text: 20, reasoning: undefined },
-        },
-        content: [{ type: "text", text: JSON.stringify(reply) }],
-        warnings: [],
-      }),
+          content: [{ type: "text", text: JSON.stringify(reply) }],
+          warnings: [],
+        };
+      },
     }),
     promptTemplate: "<text>{{output}}</text>",
     choices: [
@@ -47,7 +57,7 @@ export function createCriteriaEvaluator({
   });
 }
 
-export const SENTIMENT_ONLY_REPLY = {
+export const SENTIMENT_ONLY_REPLY: CriteriaReply = {
   sentiment: { explanation: "friendly greeting", label: "positive" },
   toxicity: { explanation: "unsure", label: "maybe" },
 };
