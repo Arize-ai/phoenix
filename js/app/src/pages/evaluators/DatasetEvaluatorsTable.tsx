@@ -129,9 +129,7 @@ const DatasetEvaluatorsEmpty = ({
       <TableEmptyWrap>
         <CompactEmptyState
           icon={<Icon svg={<Icons.Scale />} />}
-          description={
-            builtInEvaluators ? "No evaluators" : "No dataset evaluators"
-          }
+          description="No dataset evaluators"
           isFiltered
         />
       </TableEmptyWrap>
