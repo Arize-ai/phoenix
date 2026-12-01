@@ -85,9 +85,9 @@
     "./agents/pr-reviewer.md": {
       "kind": "agent",
       "id": "agent_01PjZ8vnrD9MoDyngXbvp2Si",
-      "version": "14",
-      "hash": "3a7b3cffe370bf37cdbda5fa37c0f85b",
-      "remote_hash": "540fb2b21e718e2e7dcec9a22e66159c"
+      "version": "15",
+      "hash": "8ac0943324cedf6137f9deede3ab93ac",
+      "remote_hash": "b20c7fe1326390e2b727645f31197639"
     },
     "./agents/railway-triage.md": {
       "kind": "agent",
@@ -133,6 +133,12 @@
       "id": "vlt_011CgKuNBSrTWEdHPMPiSfE2",
       "hash": "16ca5b12d4a626306eb33be5c615d72d",
       "remote_hash": "16ca5b12d4a626306eb33be5c615d72d"
+    },
+    "./vaults/review-github.yaml": {
+      "kind": "vault",
+      "id": "vlt_011ChbaAkkKQfLoK4eKhJEDq",
+      "hash": "f03ea190b03ac3b8a5ce4aaed3cb0235",
+      "remote_hash": "f03ea190b03ac3b8a5ce4aaed3cb0235"
     }
   }
 }
