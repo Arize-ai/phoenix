@@ -7,10 +7,10 @@
 # ///
 """Run one Phoenix pull request through the factory's review lane.
 
-`start` checks that the PR is open and that whoever asked has write access, then creates a
+`start` checks that the PR is open and the requester has write access, then creates a
 Managed Agents session with the pr-reviewer agent, kicked off with the PR number and the
 commit to review, and posts one status comment on the PR. `watch` waits for the session to
-end, finds the review it posted, turns that comment into the review's verdict, which it
+end, posts its review on the pinned PR, turns the status comment into the verdict, which it
 also sets as one of the VERDICT_LABELS, and resolves the earlier factory review threads
 the review reports as fixed or no longer applicable. Agent, environment and vault IDs come from
 claude-lock.json, which `ant apply` writes.
@@ -22,13 +22,13 @@ import os
 import re
 import subprocess
 import time
-from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Any, NamedTuple, Optional
+from typing import Any, NamedTuple, Optional, TypedDict
 
 import anthropic
 from dispatch import (
     ENVIRONMENT_LOCK_KEY,
+    GRAFANA_VAULT_LOCK_KEY,
     LOCK_FILE_PATH,
     STARTING_PERMISSIONS,
     WORKFLOW_LOGIN,
@@ -36,9 +36,9 @@ from dispatch import (
     format_cost,
     format_session_link,
     post_status_comment,
+    read_completion_text,
     read_lock_id,
     read_repo_permission,
-    read_vault_ids,
     report_on_status_comment,
     run_gh,
     wait_for_session,
@@ -51,6 +51,10 @@ from security_scan import find_admission_problem as scan_admission
 
 REVIEW_LABEL = "factory-review"
 REVIEW_AGENT_LOCK_KEY = "./agents/pr-reviewer.md"
+REVIEW_VAULT_LOCK_KEY = "./vaults/review-github.yaml"
+REVIEW_PERMISSIONS = {"contents": "read", "issues": "read", "pull_requests": "read"}
+REPORTING_PERMISSIONS = {"pull_requests": "write"}
+REVIEW_REPORT_PREFIX = "FACTORY_REVIEW="
 
 
 class Marker(StrEnum):
@@ -109,7 +113,7 @@ VERDICT_LABELS = {
 # The marker is optional so reviews posted before markers existed still parse.
 VERDICT_PATTERN = re.compile(
     rf"## (?:(?P<marker>{'|'.join(re.escape(marker) for marker in Marker)}) )?"
-    rf"Factory review of \S+: (?P<verdict>{'|'.join(VERDICT_LABELS)})"
+    rf"Factory review of (?P<sha>\S+): (?P<verdict>{'|'.join(VERDICT_LABELS)})"
 )
 
 
@@ -205,6 +209,7 @@ def start_session(
     repo: str,
     pr: dict[str, Any],
     github_token: str,
+    reporting_token: str,
     factory_login: str,
     budget_cents: int,
 ) -> str:
@@ -213,7 +218,7 @@ def start_session(
     open_threads: list[ReviewThread] = []
     try:
         open_threads = read_open_factory_threads(
-            repo=repo, pr_number=pr["number"], factory_login=factory_login, token=github_token
+            repo=repo, pr_number=pr["number"], factory_login=factory_login, token=reporting_token
         )
     except subprocess.CalledProcessError as error:
         print(f"::warning::gh failed while listing review threads: {error}: {error.stderr}")
@@ -236,7 +241,10 @@ def start_session(
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=REVIEW_AGENT_LOCK_KEY),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
-        vault_ids=read_vault_ids(lock=lock),
+        vault_ids=[
+            read_lock_id(lock=lock, lock_key=REVIEW_VAULT_LOCK_KEY),
+            read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
+        ],
         title=f"review: {repo}#{pr['number']}",
         metadata={
             "repo": repo,
@@ -257,8 +265,6 @@ def start_session(
                 "checkout": {"type": "commit", "sha": pr["headRefOid"]},
             }
         ],
-        # No graded outcome: a posted review can't be taken back, so a grader's revision
-        # cycles could only edit or repost it.
         initial_events=[
             {"type": "user.message", "content": [{"type": "text", "text": kickoff_text}]},
         ],
@@ -266,25 +272,55 @@ def start_session(
     return session.id
 
 
-def find_factory_review(
-    *, pr_number: int, started_at: str, factory_login: str
-) -> Optional[dict[str, Any]]:
-    """Return the first review the factory submitted since `started_at`, on any commit.
+class InlineFinding(TypedDict):
+    path: str
+    line: int
+    side: str
+    body: str
 
-    Matching by time excludes reviews from earlier runs, including reruns on the same
-    commit. The concurrency group keeps one review session per PR, so a review after
-    `started_at` is this session's.
-    """
-    review_lines = run_gh(
-        "api",
-        "--paginate",
-        f"repos/{{owner}}/{{repo}}/pulls/{pr_number}/reviews",
-        "--jq",
-        f'.[] | select(.user.login == "{factory_login}" and .submitted_at >= "{started_at}") '
-        "| {html_url, body, commit_id}",
-    ).splitlines()
-    reviews = [json.loads(review_line) for review_line in review_lines if review_line]
-    return reviews[0] if reviews else None
+
+class ReviewReport(NamedTuple):
+    body: str
+    comments: list[InlineFinding]
+    verdict: str
+
+
+def parse_review_report(*, text: str, head_sha: str) -> ReviewReport:
+    line = text.rsplit("\n", 1)[-1]
+    if not line.startswith(REVIEW_REPORT_PREFIX):
+        raise ValueError("Missing review report")
+    report = json.loads(line.removeprefix(REVIEW_REPORT_PREFIX))
+    if not isinstance(report, dict) or set(report) != {"body", "comments"}:
+        raise ValueError("Review report requires a body and comments")
+    body, comments = report["body"], report["comments"]
+    if not isinstance(body, str) or not isinstance(comments, list):
+        raise ValueError("Invalid review body or comments")
+    heading = normalize_markers(body).lstrip().split("\n", 1)[0].rstrip()
+    match = VERDICT_PATTERN.fullmatch(heading)
+    if match is None or match["sha"] != head_sha[:10]:
+        raise ValueError("Review heading must name its verdict and the pinned commit")
+    findings: list[InlineFinding] = []
+    for comment in comments:
+        if not isinstance(comment, dict) or set(comment) != {"path", "line", "side", "body"}:
+            raise ValueError("Invalid inline finding fields")
+        path, line, side, comment_body = (
+            comment["path"],
+            comment["line"],
+            comment["side"],
+            comment["body"],
+        )
+        if (
+            not isinstance(path, str)
+            or not path.strip()
+            or type(line) is not int
+            or line < 1
+            or side not in ("LEFT", "RIGHT")
+            or not isinstance(comment_body, str)
+            or not comment_body.strip()
+        ):
+            raise ValueError("Invalid inline finding")
+        findings.append({"path": path, "line": line, "side": side, "body": comment_body})
+    return ReviewReport(body=body, comments=findings, verdict=match["verdict"])
 
 
 class ReviewThread(NamedTuple):
@@ -432,12 +468,6 @@ def normalize_markers(text: str) -> str:
     return text.replace(Marker.ATTENTION, "⚠").replace("⚠", Marker.ATTENTION)
 
 
-def read_verdict(*, review_body: str) -> Optional[str]:
-    heading = normalize_markers(review_body.lstrip().split("\n", 1)[0].rstrip())
-    verdict_match = VERDICT_PATTERN.fullmatch(heading)
-    return verdict_match.group("verdict") if verdict_match else None
-
-
 def expected_marker(*, column: str, result: str) -> Optional[Marker]:
     markers = SCORECARD_MARKERS.get(column)
     if markers is None:
@@ -482,21 +512,23 @@ def find_marker_mismatches(*, review_body: str) -> list[str]:
 def watch_session(
     *,
     client: anthropic.Anthropic,
-    app_token: GitHubAppToken,
+    review_token: GitHubAppToken,
+    reporting_token: GitHubAppToken,
     repo: str,
     session_id: str,
     pr_number: int,
-    started_at: str,
+    head_sha: str,
     factory_login: str,
     watch_minutes: int,
 ) -> tuple[str, Optional[str]]:
     """Return the report to comment on the PR and the review's verdict, if it named one."""
     session, idle_event = wait_for_session(
         client=client,
-        app_token=app_token,
+        app_token=review_token,
         session_id=session_id,
         previous_idle_event_id=None,
         deadline=time.monotonic() + watch_minutes * 60,
+        record_artifacts=False,
     )
     if session is None:
         return (
@@ -506,22 +538,54 @@ def watch_session(
     stop_reason = idle_event.stop_reason.type if idle_event else "terminated"
     # The PR comment is for the maintainer; how the session ran goes to the job log.
     print(f"stop_reason={stop_reason} cost={format_cost(session=session)}")
-    review = find_factory_review(
-        pr_number=pr_number, started_at=started_at, factory_login=factory_login
-    )
-
-    if review is None:
+    session_link = format_session_link(session_id=session_id)
+    if idle_event is None or stop_reason != "end_turn":
         return (
-            f"The factory's **review** session {format_session_link(session_id=session_id)} "
-            f"ended without posting a review (stop reason: `{stop_reason}`)."
+            f"The factory's **review** session {session_link} ended without a completed review "
+            f"(stop reason: `{stop_reason}`)."
         ), None
+    completion_text = read_completion_text(
+        client=client, session_id=session_id, completed_at=idle_event.processed_at
+    )
+    try:
+        report = parse_review_report(text=completion_text, head_sha=head_sha)
+    except ValueError:
+        return (
+            f"The factory's **review** session {session_link} ended without a valid review report."
+        ), None
+    current_pr = read_pr(pr_number=pr_number)
+    if current_pr["state"] != "OPEN" or current_pr["headRefOid"] != head_sha:
+        return (
+            f"The factory skipped posting the review of `{head_sha[:10]}` because the pull "
+            f"request changed or closed (session {session_link})."
+        ), None
+    token = reporting_token.refresh()
+    review = json.loads(
+        run_gh(
+            "api",
+            "--method",
+            "POST",
+            f"repos/{repo}/pulls/{pr_number}/reviews",
+            "--input",
+            "-",
+            input_text=json.dumps(
+                {
+                    "commit_id": head_sha,
+                    "event": "COMMENT",
+                    "body": report.body,
+                    "comments": report.comments,
+                }
+            ),
+            token=token,
+        )
+    )
     try:
         resolved_count = resolve_reported_threads(
             repo=repo,
             pr_number=pr_number,
-            review_body=review["body"] or "",
+            review_body=report.body,
             factory_login=factory_login,
-            token=app_token.refresh(),
+            token=token,
         )
         print(f"resolved_threads={resolved_count}")
     except subprocess.CalledProcessError as error:
@@ -529,16 +593,10 @@ def watch_session(
         print(f"::warning::gh failed while resolving review threads: {error}: {error.stderr}")
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         print(f"::warning::Unexpected GitHub response while resolving review threads: {error!r}")
-    reviewed_sha = review["commit_id"][:10]
-    session_link = format_session_link(session_id=session_id)
-    verdict = read_verdict(review_body=review["body"] or "")
-    for mismatch in find_marker_mismatches(review_body=review["body"] or ""):
+    reviewed_sha = head_sha[:10]
+    verdict = report.verdict
+    for mismatch in find_marker_mismatches(review_body=report.body):
         print(f"::warning::Review summary marker mismatch: {mismatch}")
-    if verdict is None:
-        return (
-            f"The factory posted [its review of {reviewed_sha}]({review['html_url']}), but the "
-            f"review's heading names no verdict (session {session_link})."
-        ), None
     return (
         f"The factory recommends {VERDICT_LABELS[verdict].marker} **{verdict}** for "
         f"{reviewed_sha} and labeled this pull "
@@ -547,9 +605,14 @@ def watch_session(
     ), verdict
 
 
+def create_reporting_token(*, client: anthropic.Anthropic, repo: str) -> GitHubAppToken:
+    return create_app_token(
+        client=client, repo=repo, vault_lock_key=None, permissions=REPORTING_PERMISSIONS
+    )
+
+
 def run_start(*, args: argparse.Namespace) -> None:
     pr = read_pr(pr_number=args.pr)
-    # A workflow's GITHUB_TOKEN is not a maintainer, so turn away runs it starts.
     requester_login = args.requested_by
     requester_permission = (
         "none" if requester_login == WORKFLOW_LOGIN else read_repo_permission(login=requester_login)
@@ -566,28 +629,33 @@ def run_start(*, args: argparse.Namespace) -> None:
     if args.dry_run:
         return
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo)
+    reporting_token = create_reporting_token(client=client, repo=args.repo)
     if admission_problem is not None:
         comment_on_pr(
             pr_number=args.pr,
             body=f"The factory skipped reviewing this pull request: {admission_problem}.",
-            token=app_token.refresh(),
+            token=reporting_token.refresh(),
         )
-        remove_review_label(pr_number=args.pr, token=app_token.refresh())
+        remove_review_label(pr_number=args.pr, token=reporting_token.refresh())
         write_github_outputs(started="false")
         return
 
     # Fail before starting a session that the watch step could not check.
     factory_login = read_factory_login()
+    review_token = create_app_token(
+        client=client,
+        repo=args.repo,
+        vault_lock_key=REVIEW_VAULT_LOCK_KEY,
+        permissions=REVIEW_PERMISSIONS,
+    )
     # A verdict from an earlier review describes an older commit, so drop it until this one ends.
-    set_verdict_label(pr_number=args.pr, verdict=None, token=app_token.refresh())
-    # Taken before the session exists, so every review it posts is submitted at or after it.
-    started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    set_verdict_label(pr_number=args.pr, verdict=None, token=reporting_token.refresh())
     session_id = start_session(
         client=client,
         repo=args.repo,
         pr=pr,
-        github_token=app_token.refresh(),
+        github_token=review_token.refresh(),
+        reporting_token=reporting_token.refresh(),
         factory_login=factory_login,
         budget_cents=args.budget_cents,
     )
@@ -599,12 +667,12 @@ def run_start(*, args: argparse.Namespace) -> None:
             f"(session {format_session_link(session_id=session_id)}). "
             f"It reports back here when the session ends."
         ),
-        token=app_token.refresh(),
+        token=reporting_token.refresh(),
     )
     write_github_outputs(
         started="true",
         session_id=session_id,
-        started_at=started_at,
+        head_sha=pr["headRefOid"],
         status_comment_id=str(status_comment_id),
     )
 
@@ -617,18 +685,25 @@ def run_watch(*, args: argparse.Namespace) -> None:
     )
     verdict: Optional[str] = None
     client = anthropic.Anthropic()
-    app_token: Optional[GitHubAppToken] = None
+    reporting_token: Optional[GitHubAppToken] = None
     try:
         factory_login = read_factory_login()
-        app_token = create_app_token(client=client, repo=args.repo)
-        app_token.follow_session(session_id=args.session_id)
+        reporting_token = create_reporting_token(client=client, repo=args.repo)
+        review_token = create_app_token(
+            client=client,
+            repo=args.repo,
+            vault_lock_key=REVIEW_VAULT_LOCK_KEY,
+            permissions=REVIEW_PERMISSIONS,
+        )
+        review_token.follow_session(session_id=args.session_id)
         report, verdict = watch_session(
             client=client,
-            app_token=app_token,
+            review_token=review_token,
+            reporting_token=reporting_token,
             repo=args.repo,
             session_id=args.session_id,
             pr_number=args.pr,
-            started_at=args.started_at,
+            head_sha=args.head_sha,
             factory_login=factory_login,
             watch_minutes=args.watch_minutes,
         )
@@ -637,7 +712,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
         # credentials are what failed, report with GITHUB_TOKEN instead.
         report_token: Optional[str] = None
         try:
-            report_token = app_token.refresh() if app_token is not None else None
+            report_token = reporting_token.refresh() if reporting_token is not None else None
         except Exception as error:
             print(f"::warning::Reporting with GITHUB_TOKEN; the app token failed: {error}")
         try:
@@ -660,7 +735,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True, help="owner/name, e.g. Arize-ai/phoenix")
     parser.add_argument("--pr", type=int, required=True)
-    parser.add_argument("--head-sha", default="", help="Head SHA captured by the label event")
+    parser.add_argument(
+        "--head-sha", default="", help="Head SHA captured by the trigger or start step"
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     start_parser = subparsers.add_parser("start", help="Check the PR and start its review")
@@ -675,9 +752,6 @@ def main() -> None:
     watch_parser = subparsers.add_parser("watch", help="Follow a review session to its report")
     watch_parser.add_argument("--session-id", required=True)
     watch_parser.add_argument(
-        "--started-at", required=True, help="UTC time the start step created the session"
-    )
-    watch_parser.add_argument(
         "--status-comment-id", type=int, help="The start step's comment, edited into the report"
     )
     watch_parser.add_argument("--watch-minutes", type=int, default=100)
@@ -686,6 +760,8 @@ def main() -> None:
     if args.command == "start":
         run_start(args=args)
     else:
+        if not args.head_sha:
+            parser.error("--head-sha is required to watch a review")
         run_watch(args=args)
 
 
