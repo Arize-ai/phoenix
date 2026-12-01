@@ -24,7 +24,7 @@ import {
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
-import { useNotifySuccess } from "@phoenix/contexts";
+import { useNotifyError, useNotifySuccess } from "@phoenix/contexts";
 
 import type { ProjectActionMenuClearMutation } from "./__generated__/ProjectActionMenuClearMutation.graphql";
 import type { ProjectActionMenuDeleteMutation } from "./__generated__/ProjectActionMenuDeleteMutation.graphql";
@@ -51,6 +51,7 @@ export function ProjectActionMenu({
   onProjectDelete: () => void;
 }) {
   const notifySuccess = useNotifySuccess();
+  const notifyError = useNotifyError();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showClearDialog, setShowClearDialog] = useState(false);
   const [showRemoveDataDialog, setShowRemoveDataDialog] = useState(false);
@@ -75,12 +76,25 @@ export function ProjectActionMenu({
         variables: {
           projectId: projectId,
         },
-        onCompleted: () => {
+        onCompleted: (_response, errors) => {
+          if (errors?.length) {
+            notifyError({
+              title: "Failed to delete project",
+              message: errors.map((error) => error.message).join("\n"),
+            });
+            return;
+          }
           onProjectDelete();
+        },
+        onError: (error) => {
+          notifyError({
+            title: "Failed to delete project",
+            message: error.message,
+          });
         },
       });
     });
-  }, [commitDelete, projectId, onProjectDelete]);
+  }, [commitDelete, notifyError, onProjectDelete, projectId]);
 
   const handleClear = useCallback(() => {
     startTransition(() => {
@@ -90,15 +104,25 @@ export function ProjectActionMenu({
             id: projectId,
           },
         },
-        onCompleted: () => {
+        onCompleted: (_response, errors) => {
+          if (errors?.length) {
+            notifyError({
+              title: "Failed to clear project",
+              message: errors.map((error) => error.message).join("\n"),
+            });
+            return;
+          }
           onProjectClear();
         },
         onError: (error) => {
-          alert("Failed to clear project: " + error);
+          notifyError({
+            title: "Failed to clear project",
+            message: error.message,
+          });
         },
       });
     });
-  }, [commitClear, projectId, onProjectClear]);
+  }, [commitClear, notifyError, onProjectClear, projectId]);
 
   const onDelete = useCallback(() => {
     setShowDeleteDialog(true);

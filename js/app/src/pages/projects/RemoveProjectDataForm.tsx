@@ -23,6 +23,7 @@ import {
   View,
 } from "@phoenix/components";
 import { ONE_MONTH_MS } from "@phoenix/constants/timeConstants";
+import { useNotifyError } from "@phoenix/contexts";
 import { useCurrentTime, useLocalTimeFormatPattern } from "@phoenix/hooks";
 
 import type { RemoveProjectDataFormMutation } from "./__generated__/RemoveProjectDataFormMutation.graphql";
@@ -38,6 +39,7 @@ type RemoveProjectDataFormParams = {
 
 export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
   const { nowEpochMs } = useCurrentTime();
+  const notifyError = useNotifyError();
   const { projectId } = props;
   const dateFormatPattern = useLocalTimeFormatPattern();
   const formRef = useRef<HTMLFormElement>(null);
@@ -82,15 +84,25 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
             endTime: new Date(parsedDate).toISOString(),
           },
         },
-        onCompleted: () => {
+        onCompleted: (_response, errors) => {
+          if (errors?.length) {
+            notifyError({
+              title: "Failed to remove project data",
+              message: errors.map((error) => error.message).join("\n"),
+            });
+            return;
+          }
           props.onComplete();
         },
         onError: (error) => {
-          alert("Failed to clear project traces: " + error);
+          notifyError({
+            title: "Failed to remove project data",
+            message: error.message,
+          });
         },
       });
     },
-    [commit, projectId, props, setError]
+    [commit, notifyError, projectId, props, setError]
   );
   return (
     <form onSubmit={handleSubmit(onSubmit)} ref={formRef}>
