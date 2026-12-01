@@ -46,6 +46,11 @@ A user's role controls their access via the UI as well as through the APIs.
 | List Secret Keys | ✅ Yes | ✅ Yes | ✅ Yes |
 | Create/Update Secrets | ✅ Yes | No | No |
 | Delete Secrets | ✅ Yes | No | No |
+| Use Secrets in the Playground | ✅ Yes | ✅ Yes | No |
+
+<Warning>
+  Members can use stored secrets in the playground with a custom base URL. A Member can send a request with a stored secret to any host they choose. Treat stored secrets as visible to all admins and members. See [Secrets](/docs/phoenix/settings/secrets).
+</Warning>
 
 ## Evaluator Management
 
