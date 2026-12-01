@@ -550,7 +550,11 @@ export const appRouteObjects = createRoutesFromElements(
           }}
           element={<DashboardsRoot />}
           loader={dashboardsLoader}
-          shouldRevalidate={revalidateOnPathChange}
+          shouldRevalidate={(args) =>
+            (Boolean(args.currentParams.projectId) &&
+              !args.nextParams.projectId) ||
+            revalidateOnPathChange(args)
+          }
         >
           <Route index element={<DashboardsEmptyPage />} />
           <Route
