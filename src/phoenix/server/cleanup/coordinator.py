@@ -4,10 +4,10 @@ The tombstones (``deleted_at IS NOT NULL`` on ``projects``, ``project_evaluators
 ``dataset_evaluators``) are the work list. Each step is one transaction that takes a
 transaction-scoped advisory lock on PostgreSQL (SQLite serializes writers), picks the oldest
 target that is not backing off, drains one bounded batch of it, and deletes the target rows
-once nothing is left. ``cleanup_failures`` holds retry state only, for targets that yielded
-or failed; it is neither a queue nor a lease. Rows that carry ``deleted_at`` are hard-deleted
-only by this drain. Tombstoning emits the delete events; the drain emits none, because readers
-already hide the project.
+once nothing is left. A target that yields or fails stores when to try it again in its own
+``cleanup_retry_at``, so its retry state goes away with the row. Rows that carry ``deleted_at``
+are hard-deleted only by this drain. Tombstoning emits the delete events; the drain emits
+none, because readers already hide the project.
 """
 
 from __future__ import annotations
@@ -16,12 +16,11 @@ import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from sqlalchemy import (
     ColumnElement,
     Select,
-    and_,
     delete,
     exists,
     func,
@@ -31,8 +30,6 @@ from sqlalchemy import (
     union_all,
     update,
 )
-from sqlalchemy.dialects.postgresql import insert as insert_postgresql
-from sqlalchemy.dialects.sqlite import insert as insert_sqlite
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -59,14 +56,23 @@ logger = logging.getLogger(__name__)
 _CLEANUP_STEP_ADVISORY_LOCK_ID = 0x636C6E705F717565  # "clnp_que"
 
 YIELD_DELAY_SECONDS = 0.25
-ERROR_RETRY_DELAY_SECONDS = 15.0
-MAX_ERROR_RETRY_DELAY_SECONDS = 3600.0
+ERROR_RETRY_DELAY_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
 class CleanupTarget:
     kind: models.CleanupTargetKind
     id: int
+
+
+_TargetModel: TypeAlias = Union[
+    type[models.Project], type[models.ProjectEvaluator], type[models.DatasetEvaluators]
+]
+_TARGET_MODELS: dict[models.CleanupTargetKind, _TargetModel] = {
+    "PROJECT": models.Project,
+    "PROJECT_EVALUATOR": models.ProjectEvaluator,
+    "DATASET_EVALUATOR": models.DatasetEvaluators,
+}
 
 
 StepOutcome: TypeAlias = Literal["progress", "yield", "completed", "error", "busy", "idle"]
@@ -79,8 +85,9 @@ class StepExecutionResult:
     next_delay_seconds: Optional[float] = None
 
 
-def _select_eligible_targets() -> Select[tuple[str, int, datetime]]:
-    """Every tombstoned row that cleanup may work on now, as ``(kind, id, deleted_at)``.
+def _select_eligible_targets() -> Select[tuple[str, int, datetime, Optional[datetime]]]:
+    """Every tombstoned row that cleanup may work on, as
+    ``(kind, id, deleted_at, cleanup_retry_at)``.
 
     A project is eligible only once no binding references it as owner or trace project; a
     binding's trace project is tombstoned with the binding and removed by the binding's own
@@ -94,6 +101,7 @@ def _select_eligible_targets() -> Select[tuple[str, int, datetime]]:
             literal("PROJECT").label("kind"),
             project.id.label("id"),
             project.deleted_at.label("deleted_at"),
+            project.cleanup_retry_at.label("cleanup_retry_at"),
         ).where(
             project.deleted_at.is_not(None),
             ~exists().where(
@@ -108,11 +116,13 @@ def _select_eligible_targets() -> Select[tuple[str, int, datetime]]:
             literal("PROJECT_EVALUATOR"),
             project_evaluator.id,
             project_evaluator.deleted_at,
+            project_evaluator.cleanup_retry_at,
         ).where(project_evaluator.deleted_at.is_not(None)),
         select(
             literal("DATASET_EVALUATOR"),
             dataset_evaluator.id,
             dataset_evaluator.deleted_at,
+            dataset_evaluator.cleanup_retry_at,
         ).where(dataset_evaluator.deleted_at.is_not(None)),
     )  # type: ignore[return-value]
 
@@ -133,14 +143,6 @@ class CleanupCoordinator:
         self._yield_delay_seconds = yield_delay_seconds
         self._error_retry_delay_seconds = error_retry_delay_seconds
 
-    def _compute_error_retry_delay_seconds(self, *, num_prior_failures: int) -> float:
-        return float(
-            min(
-                self._error_retry_delay_seconds * 2 ** min(num_prior_failures, 20),
-                max(self._error_retry_delay_seconds, MAX_ERROR_RETRY_DELAY_SECONDS),
-            )
-        )
-
     async def _acquire_step_lock(self, session: AsyncSession) -> bool:
         """Make this transaction the only stepping one; ``False`` means another replica is."""
         dialect = SupportedSQLDialect(session.get_bind().dialect.name)
@@ -154,9 +156,7 @@ class CleanupCoordinator:
         # A conditional write that matches nothing still takes SQLite's writer lock, so the
         # reads below never start from a snapshot that a later write would have to upgrade.
         await session.execute(
-            update(models.CleanupFailure)
-            .where(models.CleanupFailure.target_id == -1)
-            .values(failure_count=0)
+            update(models.Project).where(models.Project.id == -1).values(cleanup_retry_at=None)
         )
         return True
 
@@ -165,74 +165,32 @@ class CleanupCoordinator:
     ) -> tuple[Optional[CleanupTarget], Optional[float]]:
         """The oldest target not backing off, or else the delay until the earliest retry."""
         eligible = _select_eligible_targets().subquery("eligible")
-        failure = models.CleanupFailure
-        backing_off_join = and_(
-            failure.target_kind == eligible.c.kind,
-            failure.target_id == eligible.c.id,
-        )
+        retry_at = eligible.c.cleanup_retry_at
         row = (
             await session.execute(
                 select(eligible.c.kind, eligible.c.id)
-                .outerjoin(failure, backing_off_join)
-                .where(or_(failure.retry_at.is_(None), failure.retry_at <= now))
+                .where(or_(retry_at.is_(None), retry_at <= now))
                 .order_by(eligible.c.deleted_at.asc(), eligible.c.kind.asc(), eligible.c.id.asc())
                 .limit(1)
             )
         ).first()
         if row is not None:
             return CleanupTarget(kind=row.kind, id=int(row.id)), None
-        next_retry_at = await session.scalar(
-            select(func.min(failure.retry_at))
-            .select_from(eligible)
-            .join(failure, backing_off_join)
-            .where(failure.retry_at > now)
-        )
+        next_retry_at = await session.scalar(select(func.min(retry_at)).where(retry_at > now))
         if next_retry_at is None:
             return None, None
         return None, max(0.0, (next_retry_at - now).total_seconds())
 
-    async def _delete_failure(
-        self, session: AsyncSession, *, kind: models.CleanupTargetKind, target_id: int
-    ) -> None:
-        await session.execute(
-            delete(models.CleanupFailure).where(
-                models.CleanupFailure.target_kind == kind,
-                models.CleanupFailure.target_id == target_id,
-            )
-        )
-
     async def _record_retry(
-        self,
-        session: AsyncSession,
-        *,
-        target: CleanupTarget,
-        retry_at: datetime,
-        failure_count: Optional[int],
+        self, session: AsyncSession, *, target: CleanupTarget, retry_at: datetime
     ) -> None:
-        """Back ``target`` off until ``retry_at``; ``None`` keeps the stored failure count."""
-        values = {
-            "target_kind": target.kind,
-            "target_id": target.id,
-            "failure_count": failure_count or 0,
-            "retry_at": retry_at,
-        }
-        update_columns: dict[str, object] = {"retry_at": retry_at}
-        if failure_count is not None:
-            update_columns["failure_count"] = failure_count
-        if self._db.dialect is SupportedSQLDialect.POSTGRESQL:
-            statement = insert_postgresql(models.CleanupFailure).values(values)
-            await session.execute(
-                statement.on_conflict_do_update(
-                    index_elements=["target_kind", "target_id"], set_=update_columns
-                )
-            )
-        else:
-            sqlite_statement = insert_sqlite(models.CleanupFailure).values(values)
-            await session.execute(
-                sqlite_statement.on_conflict_do_update(
-                    index_elements=["target_kind", "target_id"], set_=update_columns
-                )
-            )
+        """Skip ``target`` until ``retry_at``; its ``updated_at`` is left as it was."""
+        model = _TARGET_MODELS[target.kind]
+        await session.execute(
+            update(model)
+            .where(model.id == target.id)
+            .values(cleanup_retry_at=retry_at, updated_at=model.updated_at)
+        )
 
     async def _record_short_retry(self, target: CleanupTarget) -> None:
         async with self._db() as session:
@@ -241,34 +199,20 @@ class CleanupCoordinator:
                 session,
                 target=target,
                 retry_at=now + timedelta(seconds=self._yield_delay_seconds),
-                failure_count=None,
             )
 
     async def _record_failure(self, target: CleanupTarget) -> None:
-        """Back a failed target off, doubling the delay per consecutive failure.
+        """Back a failed target off for the error retry delay.
 
-        A write failure propagates: without a backoff row the same target is picked again at
+        A write failure propagates: without a retry time the same target is picked again at
         once, so the caller must see the error and wait instead of spinning.
         """
         async with self._db() as session:
             now = await current_database_time(session, self._db.dialect)
-            num_prior_failures = (
-                await session.scalar(
-                    select(models.CleanupFailure.failure_count).where(
-                        models.CleanupFailure.target_kind == target.kind,
-                        models.CleanupFailure.target_id == target.id,
-                    )
-                )
-                or 0
-            )
-            retry_delay_seconds = self._compute_error_retry_delay_seconds(
-                num_prior_failures=int(num_prior_failures)
-            )
             await self._record_retry(
                 session,
                 target=target,
-                retry_at=now + timedelta(seconds=retry_delay_seconds),
-                failure_count=int(num_prior_failures) + 1,
+                retry_at=now + timedelta(seconds=self._error_retry_delay_seconds),
             )
 
     async def step(self) -> StepExecutionResult:
@@ -287,8 +231,6 @@ class CleanupCoordinator:
                     session,
                     target=target,
                 )
-                if step_result.status is not PrimitiveStatus.YIELD:
-                    await self._delete_failure(session, kind=target.kind, target_id=target.id)
                 if step_result.status is PrimitiveStatus.PROGRESS:
                     outcome = StepExecutionResult("progress", step_result.affected_rows)
                 elif step_result.status is PrimitiveStatus.YIELD:
@@ -297,7 +239,6 @@ class CleanupCoordinator:
                         session,
                         target=target,
                         retry_at=now + timedelta(seconds=self._yield_delay_seconds),
-                        failure_count=None,
                     )
                     outcome = StepExecutionResult("yield", 0)
                 elif step_result.status is PrimitiveStatus.EMPTY:

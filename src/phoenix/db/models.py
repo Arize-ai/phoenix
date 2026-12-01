@@ -920,6 +920,7 @@ class Project(HasId):
         index=True,
     )
     deleted_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    cleanup_retry_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
     trace_retention_policy: Mapped[Optional[ProjectTraceRetentionPolicy]] = relationship(
         "ProjectTraceRetentionPolicy",
         back_populates="projects",
@@ -3938,6 +3939,7 @@ class DatasetEvaluators(HasId):
         UtcTimeStamp, server_default=func.now(), onupdate=func.now()
     )
     deleted_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    cleanup_retry_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
     dataset: Mapped[Optional["Dataset"]] = relationship(
         "Dataset", back_populates="dataset_evaluators"
     )
@@ -4404,6 +4406,7 @@ class ProjectEvaluator(HasId):
         UtcTimeStamp, server_default=func.now(), onupdate=func.now()
     )
     deleted_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    cleanup_retry_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
 
     project: Mapped["Project"] = relationship("Project", foreign_keys=[project_id])
     trace_project: Mapped["Project"] = relationship("Project", foreign_keys=[trace_project_id])
@@ -4723,24 +4726,3 @@ class EvalTraceWorkUnit(HasId):
             sqlite_where=text(failed_index_predicate()),
         ),
     )
-
-
-class CleanupFailure(Base):
-    """Retry state for a tombstoned row whose cleanup is backing off.
-
-    The tombstones are the work list; a row exists here only while its target waits for
-    ``retry_at``. There is no foreign key because the target tables never reuse ids.
-    """
-
-    __tablename__ = "cleanup_failures"
-    target_kind: Mapped[CleanupTargetKind] = mapped_column(
-        String,
-        CheckConstraint(
-            "target_kind IN ('PROJECT', 'PROJECT_EVALUATOR', 'DATASET_EVALUATOR')",
-            name="valid_cleanup_target_kind",
-        ),
-        primary_key=True,
-    )
-    target_id: Mapped[int] = mapped_column(_Integer, primary_key=True, autoincrement=False)
-    failure_count: Mapped[int] = mapped_column(_Integer, nullable=False, server_default="0")
-    retry_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False)
