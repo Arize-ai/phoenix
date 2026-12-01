@@ -512,7 +512,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Novita AI Integration](https://arize.com/docs/phoenix/integrations/llm-providers/novita-ai): Trace Novita AI model API calls in Phoenix
 - [PrismML Integration](https://arize.com/docs/phoenix/integrations/llm-providers/prismml): Trace locally served PrismML Bonsai open-weight models in Phoenix
 - [Qwen Integration](https://arize.com/docs/phoenix/integrations/llm-providers/qwen): Trace Qwen model calls from Alibaba Cloud Model Studio in Phoenix
-- [Straitly Integration](https://arize.com/docs/phoenix/integrations/llm-providers/straitly): Trace calls through Straitly's OpenAI-compatible gateway to more than 150 models
+- [Straitly Integration](https://arize.com/docs/phoenix/integrations/llm-providers/straitly): Trace calls through Straitly's OpenAI-compatible gateway to 100+ models
 - [TrueFoundry Integration](https://arize.com/docs/phoenix/integrations/llm-providers/truefoundry): Trace calls through TrueFoundry's multi-provider AI Gateway in Phoenix
 - [vLLM Integration](https://arize.com/docs/phoenix/integrations/llm-providers/vllm): Trace vLLM server spans and client calls in Phoenix
 - [xAI Grok Integration](https://arize.com/docs/phoenix/integrations/llm-providers/xai): Trace xAI Grok model calls in Phoenix
