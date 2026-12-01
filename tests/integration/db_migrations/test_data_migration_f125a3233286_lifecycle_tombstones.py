@@ -1,4 +1,4 @@
-"""Migration tests for f125a3233286 (lifecycle tombstones and cleanup failures)."""
+"""Migration tests for f125a3233286 (lifecycle tombstones)."""
 
 import json
 from datetime import datetime, timezone
@@ -44,7 +44,7 @@ async def test_f125a3233286_tombstones_projects_and_guards_downgrade(
     def _verify_upgrade_and_mark_deleted(conn: Connection) -> int:
         # Mark standard_proj deleted and reuse its name 'prod-app' immediately.
         conn.execute(
-            text("UPDATE projects SET deleted_at = :time WHERE id = :id"),
+            text("UPDATE projects SET deleted_at = :time, cleanup_retry_at = :time WHERE id = :id"),
             {"time": fixed_time, "id": standard_proj},
         )
         new_prod = _insert(
@@ -64,18 +64,9 @@ async def test_f125a3233286_tombstones_projects_and_guards_downgrade(
 
     def _finish_purge(conn: Connection) -> None:
         conn.execute(text("DELETE FROM projects WHERE id = :id"), {"id": standard_proj})
-        conn.execute(
-            text(
-                "INSERT INTO cleanup_failures (target_kind, target_id, failure_count, retry_at) "
-                "VALUES ('PROJECT', :id, 1, :time)"
-            ),
-            {"id": standard_proj, "time": fixed_time},
-        )
         conn.commit()
 
     await _run_async(_engine, _finish_purge)
-
-    # Retry state alone does not block the downgrade; it is dropped with its table.
     await _down(_engine, _alembic_config, _DOWN, _schema)
 
 

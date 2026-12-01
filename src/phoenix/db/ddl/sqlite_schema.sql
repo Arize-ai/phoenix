@@ -19,19 +19,6 @@ CREATE TABLE annotation_configs (
 );
 
 
--- Table: cleanup_failures
--- -----------------------
-CREATE TABLE cleanup_failures (
-    target_kind VARCHAR NOT NULL
-        CONSTRAINT "ck_cleanup_failures_`valid_cleanup_target_kind`"
-        CHECK (target_kind IN ('PROJECT', 'PROJECT_EVALUATOR', 'DATASET_EVALUATOR')),
-    target_id INTEGER NOT NULL,
-    failure_count INTEGER DEFAULT '0' NOT NULL,
-    retry_at TIMESTAMP NOT NULL,
-    CONSTRAINT pk_cleanup_failures PRIMARY KEY (target_kind, target_id)
-);
-
-
 -- Table: decision_labels
 -- ----------------------
 CREATE TABLE decision_labels (
@@ -173,6 +160,7 @@ CREATE TABLE projects (
     updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
     trace_retention_policy_id INTEGER,
     deleted_at TIMESTAMP,
+    cleanup_retry_at TIMESTAMP,
     CONSTRAINT fk_projects_trace_retention_policy_id_project_trace_retention_policies
         FOREIGN KEY (trace_retention_policy_id)
         REFERENCES project_trace_retention_policies (id)
@@ -869,6 +857,7 @@ CREATE TABLE dataset_evaluators (
     created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
     updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
     deleted_at TIMESTAMP,
+    cleanup_retry_at TIMESTAMP,
     CONSTRAINT "ck_dataset_evaluators_`valid_lifecycle`"
         CHECK (
             (deleted_at IS NULL AND dataset_id IS NOT NULL AND evaluator_id IS NOT NULL)
@@ -1602,6 +1591,7 @@ CREATE TABLE project_evaluators (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMP,
+    cleanup_retry_at TIMESTAMP,
     CONSTRAINT "ck_project_evaluators_`valid_lifecycle`"
         CHECK (
             (deleted_at IS NULL AND evaluator_id IS NOT NULL)

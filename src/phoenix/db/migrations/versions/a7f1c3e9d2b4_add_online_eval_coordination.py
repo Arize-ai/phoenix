@@ -407,6 +407,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.Column("deleted_at", sa.TIMESTAMP(timezone=True), nullable=True),
+        sa.Column("cleanup_retry_at", sa.TIMESTAMP(timezone=True), nullable=True),
         sa.CheckConstraint(_PROJECT_EVALUATOR_LIFECYCLE_CHECK, name="valid_lifecycle"),
         sqlite_autoincrement=True,
     )
