@@ -7,7 +7,7 @@
 # ///
 """Run one Phoenix pull request through the factory's review lane.
 
-`start` admits a newly ready PR or checks that a manual requester has write access, then creates a
+`start` screens the pinned head of an open PR, then creates a
 Managed Agents session with the pr-reviewer agent, kicked off with the PR number and the
 commit to review, and posts one status comment on the PR. `watch` waits for the session to
 end, posts its review on the pinned PR, turns the status comment into the verdict, which it
@@ -30,15 +30,12 @@ from dispatch import (
     ENVIRONMENT_LOCK_KEY,
     GRAFANA_VAULT_LOCK_KEY,
     LOCK_FILE_PATH,
-    STARTING_PERMISSIONS,
-    WORKFLOW_LOGIN,
     create_app_token,
     format_cost,
     format_session_link,
     post_status_comment,
     read_completion_text,
     read_lock_id,
-    read_repo_permission,
     report_on_status_comment,
     run_gh,
     wait_for_session,
@@ -182,13 +179,8 @@ def read_factory_login() -> str:
 def find_admission_problem(
     *,
     pr: dict[str, Any],
-    requester_login: str,
-    requester_permission: str,
-    automatic: bool = False,
     scan_input: bool = True,
 ) -> Optional[str]:
-    if not automatic and requester_permission not in STARTING_PERMISSIONS:
-        return f"`{requester_login}` needs write access to this repository to start it"
     if pr["state"] != "OPEN":
         return f"the pull request is {pr['state'].lower()}"
     return scan_admission(number=pr["number"], kind="pr", pr=pr) if scan_input else None
@@ -624,7 +616,6 @@ def needs_automatic_review(pr: dict[str, Any]) -> bool:
 
 def run_start(*, args: argparse.Namespace) -> None:
     pr = read_pr(pr_number=args.pr)
-    requester_login = args.requested_by
     if args.automatic:
         if not needs_automatic_review(pr):
             print("PR is not ready for its first automatic review")
@@ -632,21 +623,10 @@ def run_start(*, args: argparse.Namespace) -> None:
             return
         if not args.head_sha:
             raise ValueError("Automatic review requires the head commit from its ready event")
-        requester_permission = "none"
-    else:
-        # A workflow's GITHUB_TOKEN cannot request a manual review.
-        requester_permission = (
-            "none"
-            if requester_login == WORKFLOW_LOGIN
-            else read_repo_permission(login=requester_login)
-        )
     admission_problem = check_requested_head(
         pr=pr, expected_sha=args.head_sha
     ) or find_admission_problem(
         pr=pr,
-        requester_login=requester_login,
-        requester_permission=requester_permission,
-        automatic=args.automatic,
         scan_input=not args.dry_run,
     )
     print(f"head_sha={pr['headRefOid']} admission_problem={admission_problem}")
@@ -788,9 +768,6 @@ def main() -> None:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     start_parser = subparsers.add_parser("start", help="Check the PR and start its review")
-    start_parser.add_argument(
-        "--requested-by", required=True, help="Login of whoever labeled or dispatched the PR"
-    )
     start_parser.add_argument(
         "--budget-cents", type=int, default=1000, help="Session spend cap, USD cents"
     )

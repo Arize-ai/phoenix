@@ -18,7 +18,6 @@ permissions:
 
 jobs:
   review:
-    # review.py checks write access for manually requested reviews.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event.label.name == 'factory-review' ||
@@ -81,7 +80,6 @@ jobs:
           FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          REQUESTED_BY: ${{ github.event.sender.login }}
           AUTOMATIC_REVIEW: ${{ github.event_name == 'pull_request_target' && contains(fromJSON('["opened", "ready_for_review"]'), github.event.action) }}
         run: |
           set -euo pipefail
@@ -89,7 +87,7 @@ jobs:
           if [[ "$AUTOMATIC_REVIEW" == "true" ]]; then
             args+=(--automatic)
           fi
-          uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" start --requested-by "$REQUESTED_BY" "${args[@]}"
+          uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" start "${args[@]}"
 
       - name: Watch session
         if: steps.start.outputs.started == 'true'
