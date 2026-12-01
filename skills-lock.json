@@ -36,6 +36,13 @@
       "computedHash": "9c464a06f12adfd76d94aa56519d949a1ade16b7d53b1c7cbd9081ecb8c7ec91",
       "wellKnownDigest": "sha256:1b67bd927cc37953d32563a52493443c4ca404084b378208a08628ee53a1af03"
     },
+    "relay-best-practices": {
+      "source": "meta/relay",
+      "commit": "bdf1d9cecda20e13efac1503d779715be068f28c",
+      "sourceType": "github",
+      "skillPath": "skills/relay-best-practices/SKILL.md",
+      "computedHash": "a4f7f587563a591ffc3e5da05534a719a9e035a27b1bcfece527b7383cfc656f"
+    },
     "rewardkit": {
       "source": "harbor-framework/harbor",
       "sourceType": "github",
