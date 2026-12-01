@@ -39,10 +39,6 @@ A user's role controls their access via the UI as well as through the APIs.
 | List All Users | ✅ Yes | No | No |
 | Fetch Other User's Info, e.g. emails | ✅ Yes | No | No |
 
-<Note>
-  "Fetch Other User's Info" means looking up another user directly, for example by listing users or fetching a user by ID. Shared objects such as experiments and custom providers show who created them. Every user who can see the object can see the creator's username and email.
-</Note>
-
 ## Secrets Management
 
 | Action | Admin | Member | Viewer |
@@ -50,11 +46,6 @@ A user's role controls their access via the UI as well as through the APIs.
 | List Secret Keys | ✅ Yes | ✅ Yes | ✅ Yes |
 | Create/Update Secrets | ✅ Yes | No | No |
 | Delete Secrets | ✅ Yes | No | No |
-| Use Secrets in the Playground | ✅ Yes | ✅ Yes | No |
-
-<Warning>
-  Members can use stored secrets in the playground with a custom base URL. A Member can send a request with a stored secret to any host they choose. Treat stored secrets as visible to all admins and members. See [Secrets](/docs/phoenix/settings/secrets).
-</Warning>
 
 ## Evaluator Management
 
@@ -77,10 +68,6 @@ Custom AI providers store credentials, so they are managed by admins only.
 | Update Custom AI Provider | ✅ Yes | No | No |
 | Delete Custom AI Provider | ✅ Yes | No | No |
 | Test Provider Credentials | ✅ Yes | No | No |
-
-<Warning>
-  Viewing a custom provider shows its full configuration except the credential fields, which Phoenix redacts. Header values are not redacted. Do not put credentials in provider headers. See [Custom AI Providers](/docs/phoenix/settings/custom-ai-providers).
-</Warning>
 
 ## Sandbox Management
 

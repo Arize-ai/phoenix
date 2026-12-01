@@ -45,7 +45,7 @@ To create a custom provider:
 *   **Optional**: Base URL, Headers
 
 <Warning>
-Phoenix redacts only the credential fields: API keys, client secrets, secret access keys and session tokens. All other fields, including default headers and headers, are visible to every user who can view custom providers, Viewers included. Do not put credentials in headers. If your gateway needs a token, send it in the API key field.
+All users can see header values. Do not put credentials in headers.
 </Warning>
 
 ## Example: Azure OpenAI Configuration

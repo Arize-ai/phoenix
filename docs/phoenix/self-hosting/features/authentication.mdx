@@ -130,14 +130,6 @@ This table only shows actions that a **Member** or **Viewer** is not permitted t
 
 <table><thead><tr><th>Action</th><th width="100" align="center">Admin</th><th width="100" align="center">Member</th><th width="100" align="center">Viewer</th></tr></thead><tbody><tr><td>List All System API Keys</td><td align="center">✅ Yes</td><td align="center">No</td><td align="center">No</td></tr><tr><td>List All User API Keys</td><td align="center">✅ Yes</td><td align="center">No</td><td align="center">No</td></tr><tr><td>List All Users</td><td align="center">✅ Yes</td><td align="center">No</td><td align="center">No</td></tr><tr><td>Fetch Other User's Info, e.g. emails</td><td align="center">✅ Yes</td><td align="center">No</td><td align="center">No</td></tr><tr><td>View Secret Values</td><td align="center">✅ Yes</td><td align="center">No</td><td align="center">No</td></tr></tbody></table>
 
-<Warning>
-"View Secret Values" means that the UI and the API do not return a stored secret's value to a Member. It does not mean that a Member cannot get the value. Members can use stored secrets in the playground with a custom base URL, so a Member can send a secret to a host they choose. Treat stored secrets as visible to all admins and members. See [Secrets](/docs/phoenix/settings/secrets).
-</Warning>
-
-<Note>
-"Fetch Other User's Info" means looking up another user directly, for example by listing users or fetching a user by ID. Shared objects such as experiments and custom providers show who created them. Every user who can see the object can see the creator's username and email.
-</Note>
-
 ### REST API Permissions (v1/ endpoints)
 
 For programmatic access via REST API endpoints (paths beginning with `/v1/`), permissions are determined by both the user's role and the HTTP method used:
