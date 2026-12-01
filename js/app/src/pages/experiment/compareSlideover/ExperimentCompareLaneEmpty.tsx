@@ -6,7 +6,8 @@ const laneEmptyCSS = css`
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: var(--global-dimension-size-800);
+  box-sizing: border-box;
+  min-height: var(--global-dimension-size-1200);
   padding: var(--global-dimension-size-200);
   border: var(--global-border-size-thin) dashed
     var(--global-border-color-default);

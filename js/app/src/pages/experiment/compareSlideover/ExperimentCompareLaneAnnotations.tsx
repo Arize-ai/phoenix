@@ -166,9 +166,15 @@ export function ExperimentCompareLaneAnnotations({
     (runState.type === "pending" && hasNoRecordedRuns)
   ) {
     return (
-      <ExperimentCompareLaneEmpty
-        message={getMissingRunMessage(runState.type)}
-      />
+      <>
+        <div
+          className="experiment-compare-lane-annotations__stats-spacer"
+          aria-hidden="true"
+        />
+        <ExperimentCompareLaneEmpty
+          message={getMissingRunMessage(runState.type)}
+        />
+      </>
     );
   }
   /** The base lane's shown run when both lanes have one to compare */

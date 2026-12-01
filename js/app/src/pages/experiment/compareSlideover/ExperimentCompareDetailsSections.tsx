@@ -12,7 +12,10 @@ import { ExperimentCompareExampleRevisionCard } from "./ExperimentCompareExample
 import { ExperimentCompareLaneAnnotations } from "./ExperimentCompareLaneAnnotations";
 import { ExperimentCompareLaneMetadata } from "./ExperimentCompareLaneMetadata";
 import { ExperimentCompareLaneOutput } from "./ExperimentCompareLaneOutput";
-import { ExperimentCompareLaneRow } from "./ExperimentCompareLaneRow";
+import {
+  ExperimentCompareLaneRow,
+  STACKED_LANES_CONTAINER_QUERY,
+} from "./ExperimentCompareLaneRow";
 import type {
   AnnotationConfigsByName,
   CompareLane,
@@ -65,6 +68,29 @@ const detailsSectionsCSS = css`
   .experiment-compare-details__section .experiment-compare-lane-row__cell,
   .experiment-compare-details__shared {
     padding: var(--global-dimension-size-100);
+  }
+
+  /* A lane with nothing to show fills its cell, level with the other lane */
+  .experiment-compare-details__section .experiment-compare-lane-row__cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--global-dimension-size-100);
+  }
+  .experiment-compare-details__section
+    .experiment-compare-lane-row__cell
+    > .experiment-compare-lane-empty {
+    flex: 1 1 auto;
+  }
+
+  /* Stands in for the stats row, so a lane with no run starts level with the other lane's annotations */
+  .experiment-compare-lane-annotations__stats-spacer {
+    flex: none;
+    height: var(--global-dimension-size-300);
+  }
+  ${STACKED_LANES_CONTAINER_QUERY} {
+    .experiment-compare-lane-annotations__stats-spacer {
+      display: none;
+    }
   }
 `;
 
