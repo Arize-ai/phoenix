@@ -10,7 +10,7 @@ import { JSONBlock } from "@phoenix/components/code";
 import { isObject } from "@phoenix/typeUtils";
 
 import { ExperimentCompareLaneEmpty } from "./ExperimentCompareLaneEmpty";
-import { getMissingRunMessage } from "./experimentCompareLaneRuns";
+import { getMissingRunMessage, hasShownRun } from "./experimentCompareLaneRuns";
 import type { CompareLane } from "./experimentCompareLaneTypes";
 import { useCompareLaneRun } from "./useExperimentCompareLaneRunGroup";
 
@@ -55,7 +55,7 @@ export function ExperimentCompareLaneMetadata({
     isObject(experimentMetadata) && Object.keys(experimentMetadata).length > 0;
   return (
     <Flex direction="column" gap="size-100">
-      {runState.type === "completed" || runState.type === "errored" ? (
+      {hasShownRun(runState) ? (
         <Card title="Run Metadata">
           <dl
             className="experiment-compare-lane-metadata__identifiers"

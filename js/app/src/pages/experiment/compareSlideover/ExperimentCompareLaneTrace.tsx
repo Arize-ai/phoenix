@@ -7,7 +7,7 @@ import { HotkeysEnabledProvider } from "@phoenix/contexts";
 import { TraceDetailsSkeleton, TraceDetailsView } from "@phoenix/pages/trace";
 
 import { ExperimentCompareLaneEmpty } from "./ExperimentCompareLaneEmpty";
-import { getMissingRunMessage } from "./experimentCompareLaneRuns";
+import { getMissingRunMessage, hasShownRun } from "./experimentCompareLaneRuns";
 import type { CompareLane } from "./experimentCompareLaneTypes";
 import { useCompareLaneRun } from "./useExperimentCompareLaneRunGroup";
 
@@ -96,7 +96,7 @@ export function ExperimentCompareLaneTrace({
       <View padding="size-100">
         <ExperimentCompareLaneEmpty
           message={
-            runState.type === "completed" || runState.type === "errored"
+            hasShownRun(runState)
               ? "No trace for this run"
               : getMissingRunMessage(runState.type)
           }

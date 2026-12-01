@@ -8,6 +8,7 @@ export type { CompareLaneLiveRuns } from "./experimentCompareLaneTypes";
 export { getCompareRowProps } from "./experimentCompareRowClickTarget";
 export {
   applyExperimentCompareSlideoverState,
+  clearExperimentCompareSlideoverSelection,
   parseExperimentCompareSlideoverState,
 } from "./experimentCompareSlideoverSearchParams";
 export { useExperimentCompareSlideoverState } from "./useExperimentCompareSlideoverState";

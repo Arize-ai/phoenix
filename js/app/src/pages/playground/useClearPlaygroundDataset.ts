@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router";
 
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
-import { applyExperimentCompareSlideoverState } from "@phoenix/pages/experiment/compareSlideover";
+import { clearExperimentCompareSlideoverSelection } from "@phoenix/pages/experiment/compareSlideover";
 
 /**
  * Clear the loaded dataset from the playground store and from the URL, which
@@ -31,15 +31,8 @@ export function useClearPlaygroundDataset(): () => void {
 export function removeDatasetExampleSelection(
   searchParams: URLSearchParams
 ): URLSearchParams {
-  const nextSearchParams = applyExperimentCompareSlideoverState({
-    searchParams,
-    changes: {
-      selectedExampleId: null,
-      compareLaneExperimentId: null,
-      baseRepetitionNumber: 1,
-      compareRepetitionNumber: 1,
-    },
-  });
+  const nextSearchParams =
+    clearExperimentCompareSlideoverSelection(searchParams);
   nextSearchParams.delete("exampleId");
   return nextSearchParams;
 }

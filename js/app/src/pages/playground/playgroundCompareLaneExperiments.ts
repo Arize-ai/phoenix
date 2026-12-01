@@ -1,9 +1,8 @@
-type InstanceId = number;
-type ExampleId = string;
-
-type RowRunExperimentIds = Partial<
-  Record<InstanceId, Partial<Record<ExampleId, string>>>
->;
+import type {
+  ExampleId,
+  InstanceId,
+  RowRunExperimentIds,
+} from "./PlaygroundDatasetExamplesTableContext";
 
 type PlaygroundInstanceExperiment = {
   instanceId: InstanceId;

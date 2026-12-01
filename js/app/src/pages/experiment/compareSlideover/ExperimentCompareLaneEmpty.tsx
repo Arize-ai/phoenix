@@ -4,6 +4,7 @@ import { Text } from "@phoenix/components";
 
 const laneEmptyCSS = css`
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;

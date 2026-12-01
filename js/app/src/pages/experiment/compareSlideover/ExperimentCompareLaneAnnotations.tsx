@@ -28,7 +28,8 @@ import {
 import type { ExperimentCompareAnnotationsTableRow } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareAnnotationsTable } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareLaneEmpty } from "./ExperimentCompareLaneEmpty";
-import { getMissingRunMessage } from "./experimentCompareLaneRuns";
+import { STACKED_LANES_CONTAINER_QUERY } from "./ExperimentCompareLaneRow";
+import { getMissingRunMessage, hasShownRun } from "./experimentCompareLaneRuns";
 import type {
   AnnotationConfigsByName,
   CompareLane,
@@ -56,6 +57,12 @@ const statsRowCSS = css`
     flex: none;
   }
   padding: 0 var(--global-dimension-size-200);
+  /* An empty row only keeps the lanes level, which stacked lanes do not need */
+  &:empty {
+    ${STACKED_LANES_CONTAINER_QUERY} {
+      display: none;
+    }
+  }
 `;
 
 /**
@@ -160,23 +167,12 @@ export function ExperimentCompareLaneAnnotations({
     exampleId,
     lane: baseLane ?? lane,
   });
-  const hasNoRecordedRuns = runGroup.runs.length === 0;
-  if (
+  /** The lane has no run to list annotations for, so one message stands in for the stats and the table */
+  const missingRunMessage =
     runState.type === "no-runs" ||
-    (runState.type === "pending" && hasNoRecordedRuns)
-  ) {
-    return (
-      <>
-        <div
-          className="experiment-compare-lane-annotations__stats-spacer"
-          aria-hidden="true"
-        />
-        <ExperimentCompareLaneEmpty
-          message={getMissingRunMessage(runState.type)}
-        />
-      </>
-    );
-  }
+    (runState.type === "pending" && runGroup.runs.length === 0)
+      ? getMissingRunMessage(runState.type)
+      : null;
   /** The base lane's shown run when both lanes have one to compare */
   const deltaBaseRun =
     baseLane != null && shownRun != null ? baseShownRun : null;
@@ -216,7 +212,7 @@ export function ExperimentCompareLaneAnnotations({
   );
 
   return (
-    <Flex direction="column" gap="size-100">
+    <Flex direction="column" gap="size-100" flex="1 1 auto">
       <Flex
         direction="row"
         alignItems="center"
@@ -224,7 +220,7 @@ export function ExperimentCompareLaneAnnotations({
         gap="size-200"
         css={statsRowCSS}
       >
-        {runState.type === "completed" || runState.type === "errored" ? (
+        {missingRunMessage != null ? null : hasShownRun(runState) ? (
           <LaneRunStats run={runState.run} baseRun={deltaBaseRun} />
         ) : (
           <Text color="text-500" size="S">
@@ -240,7 +236,9 @@ export function ExperimentCompareLaneAnnotations({
           </span>
         ) : null}
       </Flex>
-      {rows.length > 0 ? (
+      {missingRunMessage != null ? (
+        <ExperimentCompareLaneEmpty message={missingRunMessage} />
+      ) : rows.length > 0 ? (
         <ExperimentCompareAnnotationsTable
           rows={rows}
           hasRepetitions={lane.experiment.repetitions > 1}

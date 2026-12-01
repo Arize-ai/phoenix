@@ -1638,6 +1638,7 @@ export function PlaygroundDatasetExamplesTable({
   // their cells are being edited.
   const canOpenRunDetails =
     !isEditingExamples && (hasSomeRunIds || hasExampleResponses);
+  const onRowClick = canOpenRunDetails ? openExampleRunDetails : undefined;
 
   // Compute and cache available paths for template autocomplete when examples are loaded
   // or when templateVariablesPath changes (which scopes the paths)
@@ -2103,9 +2104,7 @@ export function PlaygroundDatasetExamplesTable({
                 estimatedRowHeight={estimatedRowHeight}
                 deletedRowIds={deletedRowIds}
                 selectedRowId={selectedExampleId}
-                onRowClick={
-                  canOpenRunDetails ? openExampleRunDetails : undefined
-                }
+                onRowClick={onRowClick}
               />
             ) : (
               <TableBody
@@ -2114,9 +2113,7 @@ export function PlaygroundDatasetExamplesTable({
                 estimatedRowHeight={estimatedRowHeight}
                 deletedRowIds={deletedRowIds}
                 selectedRowId={selectedExampleId}
-                onRowClick={
-                  canOpenRunDetails ? openExampleRunDetails : undefined
-                }
+                onRowClick={onRowClick}
               />
             )}
           </table>
@@ -2155,9 +2152,7 @@ export function PlaygroundDatasetExamplesTable({
           hasMoreItems={hasNext}
           isLoadingMoreItems={isLoadingNext}
           onLoadMoreItems={() => loadNext(PAGE_SIZE)}
-          onOpenTrace={({ traceId, projectId, title }) =>
-            setSelectedTraceInfo({ traceId, projectId, title })
-          }
+          onOpenTrace={setSelectedTraceInfo}
         />
       </PlaygroundExpectedOutputsProvider>
     </InstanceVariablesProvider>

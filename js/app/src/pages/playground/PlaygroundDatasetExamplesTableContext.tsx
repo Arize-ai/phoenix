@@ -6,7 +6,7 @@ import { create } from "zustand";
 import type { PlaygroundDatasetExamplesTableSubscription$data } from "./__generated__/PlaygroundDatasetExamplesTableSubscription.graphql";
 import type { PartialOutputToolCall } from "./PlaygroundToolCall";
 
-type InstanceId = number;
+export type InstanceId = number;
 export type ExampleId = string;
 export type RepetitionNumber = number;
 type AnnotationName = string;
@@ -79,6 +79,12 @@ export type ExampleRunData = {
   /** A decision run's answers by question name, as the run's output holds them. */
   decisionAnswers?: unknown;
 };
+
+/** The experiments of row runs, by instance and example */
+export type RowRunExperimentIds = Record<
+  InstanceId,
+  Record<ExampleId, string | undefined> | undefined
+>;
 
 export type InstanceResponses = Record<
   ExampleId,
@@ -161,10 +167,7 @@ type PlaygroundDatasetExamplesTableState = {
    * The experiment that holds an example's runs when a row run produced them
    * after the instance's last full run.
    */
-  rowRunExperimentIds: Record<
-    InstanceId,
-    Record<ExampleId, string | undefined> | undefined
-  >;
+  rowRunExperimentIds: RowRunExperimentIds;
   runAnnotationAggregateMetrics: Record<
     InstanceId,
     Record<AnnotationName, ExperimentRunAnnotationAggregateMetric>

@@ -1,8 +1,9 @@
 import type { CompareLaneLiveRuns } from "@phoenix/pages/experiment/compareSlideover";
 
 import type {
+  ExampleId,
   ExampleRunData,
-  RepetitionNumber,
+  InstanceResponses,
 } from "./PlaygroundDatasetExamplesTableContext";
 
 /**
@@ -20,10 +21,7 @@ export function getPlaygroundCompareLaneLiveRuns({
   repetitionCount,
   isRunning,
 }: {
-  responsesByRepetitionNumber?: Record<
-    RepetitionNumber,
-    ExampleRunData | undefined
-  >;
+  responsesByRepetitionNumber?: InstanceResponses[ExampleId];
   repetitionCount: number;
   isRunning: boolean;
 }): CompareLaneLiveRuns {

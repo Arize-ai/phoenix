@@ -1,6 +1,8 @@
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { clampNumber } from "@phoenix/utils/numberUtils";
 
+import type { CompareLanePendingRun } from "./experimentCompareLaneTypes";
+
 /**
  * The run fields the lane logic reads, so it can be exercised without the
  * GraphQL types.
@@ -8,11 +10,6 @@ import { clampNumber } from "@phoenix/utils/numberUtils";
 type CompareLaneRunLike = {
   readonly repetitionNumber: number;
   readonly error: string | null;
-};
-
-type CompareLanePendingRunLike = {
-  readonly repetitionNumber: number;
-  readonly partialOutput: string | null;
 };
 
 export type CompareLaneRunState<TRun extends CompareLaneRunLike> =
@@ -56,7 +53,7 @@ export function getCompareLaneRunState<TRun extends CompareLaneRunLike>({
 }: {
   runs: readonly TRun[];
   shownRepetitionNumber: number;
-  pendingRuns?: readonly CompareLanePendingRunLike[];
+  pendingRuns?: readonly CompareLanePendingRun[];
 }): CompareLaneRunState<TRun> {
   const run = runs.find(
     (candidate) => candidate.repetitionNumber === shownRepetitionNumber
@@ -96,13 +93,20 @@ export function getMissingRunMessage(
 }
 
 /**
+ * Whether the lane has a run for the repetition shown.
+ */
+export function hasShownRun<TRun extends CompareLaneRunLike>(
+  state: CompareLaneRunState<TRun>
+): state is Extract<CompareLaneRunState<TRun>, { run: TRun }> {
+  return state.type === "errored" || state.type === "completed";
+}
+
+/**
  * The run a lane's stats, output and deltas read from, or null when the lane
  * has no run for the repetition shown.
  */
 export function getShownRun<TRun extends CompareLaneRunLike>(
   state: CompareLaneRunState<TRun>
 ): TRun | null {
-  return state.type === "errored" || state.type === "completed"
-    ? state.run
-    : null;
+  return hasShownRun(state) ? state.run : null;
 }
