@@ -4,21 +4,27 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from phoenix.evals import ClassificationEvaluator, DecisionModel
-from phoenix.evals.exceptions import PhoenixDecisionRefusal
+from phoenix.evals._criteria import ClassificationFailure, ClassificationResult
+
+
+def _by_name(criteria):
+    """Key a list of backend criteria by name, the shape generate_classifications expects."""
+    return {c["name"]: {k: v for k, v in c.items() if k != "name"} for c in criteria}
 
 
 def _response(
     choice,
     probabilities,
-    model="gemini-decision-1",
     confidence=0.95,
     input_tokens=11,
     output_tokens=0,
+    name="label",
 ):
     """Build a fake Decision exposing `.answers` (a dict keyed by question name) and `.usage`.
 
     Gemini already reports probabilities as a label -> probability dict, so the fixture passes
-    them through unchanged.
+    them through unchanged, and the response carries no model id. Evaluator-driven tests pass
+    the criterion name the plural path asks under.
     """
     answer = SimpleNamespace(
         type="choice", choice=choice, probabilities=probabilities, confidence=confidence
@@ -28,7 +34,7 @@ def _response(
         total_output_tokens=output_tokens,
         total_tokens=input_tokens + output_tokens,
     )
-    return SimpleNamespace(answers={"label": answer}, usage=usage)
+    return SimpleNamespace(answers={name: answer}, usage=usage)
 
 
 def _multi_response(
@@ -103,32 +109,40 @@ def test_generate_classifications_sends_one_request_with_n_questions(monkeypatch
     decision = DecisionModel(provider="google", model="gemini-decision-1")
     results = decision.generate_classifications(
         "some text",
-        [
-            {"name": "helpfulness", "labels": ["good", "bad"], "instructions": "how helpful"},
-            {"name": "accuracy", "labels": {"right": "ok", "wrong": "nope"}},
-        ],
-    )
+        _by_name(
+            [
+                {
+                    "name": "helpfulness",
+                    "labels": {"good": None, "bad": None},
+                    "instruction": "how helpful",
+                },
+                {"name": "accuracy", "labels": {"right": "ok", "wrong": "nope"}},
+            ]
+        ),
+    ).results
 
-    assert [r["name"] for r in results] == ["helpfulness", "accuracy"]
-    assert results[0]["label"] == "good"
-    assert results[0]["metadata"]["probabilities"] == {"good": 0.7, "bad": 0.3}
-    assert results[1]["label"] == "wrong"
+    assert list(results.keys()) == ["helpfulness", "accuracy"]
+    assert results["helpfulness"].label == "good"
+    assert results["helpfulness"].metadata["probabilities"] == {"good": 0.7, "bad": 0.3}
+    assert results["accuracy"].label == "wrong"
 
     client.decisions.create.assert_called_once()
     _, kwargs = client.decisions.create.call_args
     questions = kwargs["questions"]
+    # Gemini keys questions by name (a map), not a positional list.
     assert list(questions) == ["helpfulness", "accuracy"]
     assert questions["helpfulness"]["type"] == "choice"
     assert questions["helpfulness"]["instructions"] == "how helpful"
     # A label with no description maps to "".
     assert questions["helpfulness"]["criteria"] == {"good": "", "bad": ""}
-    # No per-criterion instructions -> the default choice instructions are used.
+    # No per-criterion instruction -> the default choice instructions are used.
     assert questions["accuracy"]["instructions"] == "Select the single best label for the input."
     assert questions["accuracy"]["criteria"] == {"right": "ok", "wrong": "nope"}
 
 
 def test_generate_classifications_matches_answers_by_name(monkeypatch):
     client = MagicMock()
+    # Answers keyed by name; the adapter aligns each result to its criterion regardless of order.
     client.decisions.create.return_value = _multi_response(
         [
             ("accuracy", "wrong", {"right": 0.2, "wrong": 0.8}),
@@ -140,15 +154,43 @@ def test_generate_classifications_matches_answers_by_name(monkeypatch):
     decision = DecisionModel(provider="google", model="gemini-decision-1")
     results = decision.generate_classifications(
         "t",
-        [
-            {"name": "helpfulness", "labels": ["good", "bad"]},
-            {"name": "accuracy", "labels": ["right", "wrong"]},
-        ],
-    )
+        _by_name(
+            [
+                {"name": "helpfulness", "labels": {"good": None, "bad": None}},
+                {"name": "accuracy", "labels": {"right": None, "wrong": None}},
+            ]
+        ),
+    ).results
 
-    assert [r["name"] for r in results] == ["helpfulness", "accuracy"]
-    assert results[0]["label"] == "good"
-    assert results[1]["label"] == "wrong"
+    assert list(results.keys()) == ["helpfulness", "accuracy"]
+    assert results["helpfulness"].label == "good"
+    assert results["accuracy"].label == "wrong"
+
+
+def test_generate_classifications_missing_answer_becomes_a_failure(monkeypatch):
+    client = MagicMock()
+    client.decisions.create.return_value = _multi_response(
+        [("helpfulness", "good", {"good": 0.7, "bad": 0.3})]
+    )
+    _patch_clients(monkeypatch, client)
+
+    decision = DecisionModel(provider="google", model="gemini-decision-1")
+    results = decision.generate_classifications(
+        "t",
+        _by_name(
+            [
+                {"name": "helpfulness", "labels": {"good": None, "bad": None}},
+                {"name": "accuracy", "labels": {"right": None, "wrong": None}},
+            ]
+        ),
+    ).results
+
+    # The answered criterion is kept; the missing one is an isolated failure.
+    assert results["helpfulness"].label == "good"
+    failure = results["accuracy"]
+    assert isinstance(failure, ClassificationFailure)
+    assert failure.kind == "error"
+    assert "no answer for criterion 'accuracy'" in failure.reason
 
 
 async def test_async_generate_classifications(monkeypatch):
@@ -159,49 +201,54 @@ async def test_async_generate_classifications(monkeypatch):
     _patch_clients(monkeypatch, client)
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    results = await decision.async_generate_classifications(
-        "text", [{"name": "a", "labels": ["x", "y"]}]
-    )
+    results = (
+        await decision.async_generate_classifications(
+            "text", _by_name([{"name": "a", "labels": {"x": None, "y": None}}])
+        )
+    ).results
 
-    assert results == [
-        {
-            "name": "a",
-            "label": "x",
-            "metadata": {
+    assert results == {
+        "a": ClassificationResult(
+            label="x",
+            metadata={
                 "probabilities": {"x": 0.6, "y": 0.4},
                 "model_id": "gemini-decision-1",
                 "confidence": 0.9,
             },
-        }
-    ]
+        )
+    }
     client.aio.decisions.create.assert_awaited_once()
 
 
 def test_routes_a_text_prompt_through_a_single_choice_question(monkeypatch):
     client = MagicMock()
     client.decisions.create.return_value = _response(
-        "incorrect", {"correct": 0.03, "incorrect": 0.97}
+        "incorrect", {"correct": 0.03, "incorrect": 0.97}, name="correctness"
     )
     _patch_clients(monkeypatch, client)
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    result = decision.generate_classification("Is 2 + 2 = 5 correct?", ["correct", "incorrect"])
+    results = decision.generate_classifications(
+        "Is 2 + 2 = 5 correct?", {"correctness": {"labels": {"correct": None, "incorrect": None}}}
+    ).results
 
-    assert result == {
-        "label": "incorrect",
-        "metadata": {
-            "probabilities": {"correct": 0.03, "incorrect": 0.97},
-            "model_id": "gemini-decision-1",
-            "confidence": 0.95,
-        },
+    assert results == {
+        "correctness": ClassificationResult(
+            label="incorrect",
+            metadata={
+                "probabilities": {"correct": 0.03, "incorrect": 0.97},
+                "model_id": "gemini-decision-1",
+                "confidence": 0.95,
+            },
+        )
     }
-    assert "explanation" not in result
+    assert results["correctness"].explanation is None
 
     client.decisions.create.assert_called_once()
     _, kwargs = client.decisions.create.call_args
     assert kwargs["input"] == "Is 2 + 2 = 5 correct?"
     assert kwargs["model"] == "gemini-decision-1"
-    question = kwargs["questions"]["label"]
+    question = kwargs["questions"]["correctness"]
     assert question["type"] == "choice"
     assert question["instructions"]
     assert question["criteria"] == {"correct": "", "incorrect": ""}
@@ -209,22 +256,28 @@ def test_routes_a_text_prompt_through_a_single_choice_question(monkeypatch):
 
 async def test_async_routes_a_text_prompt_through_a_single_choice_question(monkeypatch):
     client = MagicMock()
-    client.aio.decisions.create = AsyncMock(return_value=_response("correct", {"correct": 0.9}))
+    client.aio.decisions.create = AsyncMock(
+        return_value=_response("correct", {"correct": 0.9}, name="correctness")
+    )
     _patch_clients(monkeypatch, client)
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    result = await decision.async_generate_classification(
-        "Is the sky blue?", ["correct", "incorrect"]
-    )
+    results = (
+        await decision.async_generate_classifications(
+            "Is the sky blue?", {"correctness": {"labels": {"correct": None, "incorrect": None}}}
+        )
+    ).results
 
-    assert result["label"] == "correct"
-    assert result["metadata"]["probabilities"] == {"correct": 0.9}
+    assert results["correctness"].label == "correct"
+    assert results["correctness"].metadata["probabilities"] == {"correct": 0.9}
     client.aio.decisions.create.assert_awaited_once()
 
 
 def test_evaluator_maps_the_chosen_label_to_a_score_without_an_explanation(monkeypatch):
     client = MagicMock()
-    client.decisions.create.return_value = _response("invalid", {"valid": 0.1, "invalid": 0.9})
+    client.decisions.create.return_value = _response(
+        "invalid", {"valid": 0.1, "invalid": 0.9}, name="isValid"
+    )
     _patch_clients(monkeypatch, client)
 
     evaluator = ClassificationEvaluator(
@@ -245,7 +298,9 @@ def test_evaluator_maps_the_chosen_label_to_a_score_without_an_explanation(monke
 
 def test_tuple_style_choices_pass_descriptions_as_criteria(monkeypatch):
     client = MagicMock()
-    client.decisions.create.return_value = _response("valid", {"valid": 0.8, "invalid": 0.2})
+    client.decisions.create.return_value = _response(
+        "valid", {"valid": 0.8, "invalid": 0.2}, name="isValid"
+    )
     _patch_clients(monkeypatch, client)
 
     evaluator = ClassificationEvaluator(
@@ -263,7 +318,7 @@ def test_tuple_style_choices_pass_descriptions_as_criteria(monkeypatch):
     assert score.score == 1
 
     _, kwargs = client.decisions.create.call_args
-    question = kwargs["questions"]["label"]
+    question = kwargs["questions"]["isValid"]
     assert question["criteria"] == {
         "valid": "the question is well formed",
         "invalid": "the question is malformed",
@@ -272,7 +327,9 @@ def test_tuple_style_choices_pass_descriptions_as_criteria(monkeypatch):
 
 def test_invocation_kwargs_reach_create_but_evaluator_params_do_not(monkeypatch):
     client = MagicMock()
-    client.decisions.create.return_value = _response("correct", {"correct": 0.9, "incorrect": 0.1})
+    client.decisions.create.return_value = _response(
+        "correct", {"correct": 0.9, "incorrect": 0.1}, name="correctness"
+    )
     _patch_clients(monkeypatch, client)
 
     evaluator = ClassificationEvaluator(
@@ -290,9 +347,9 @@ def test_invocation_kwargs_reach_create_but_evaluator_params_do_not(monkeypatch)
     assert "method" not in kwargs
 
 
-def test_prompt_feedback_block_raises_refusal(monkeypatch):
-    # A block can arrive as a 200 with empty `answers` and a populated `prompt_feedback`
-    # rather than a 400; it must still surface as a refusal, not a missing-answer KeyError.
+def test_prompt_feedback_block_becomes_refusal_failures(monkeypatch):
+    # A block can arrive as a 200 with empty `answers` and a populated `prompt_feedback` rather
+    # than a 400. Gemini blocks the whole request, so every criterion becomes a refusal failure.
     client = MagicMock()
     client.decisions.create.return_value = SimpleNamespace(
         answers=None,
@@ -302,13 +359,24 @@ def test_prompt_feedback_block_raises_refusal(monkeypatch):
     _patch_clients(monkeypatch, client)
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    with pytest.raises(PhoenixDecisionRefusal, match="refused"):
-        decision.generate_classification("something", ["correct", "incorrect"])
+    results = decision.generate_classifications(
+        "something",
+        {
+            "correctness": {"labels": {"correct": None, "incorrect": None}},
+            "safety": {"labels": {"safe": None, "unsafe": None}},
+        },
+    ).results
+
+    assert set(results) == {"correctness", "safety"}
+    for failure in results.values():
+        assert isinstance(failure, ClassificationFailure)
+        assert failure.kind == "refusal"
+        assert "refused" in failure.reason
 
 
 def test_http_400_propagates_and_is_not_a_refusal(monkeypatch):
     # A BadRequestError (malformed input, bad MIME, missing api_version) is an operational error,
-    # not a refusal, so it must propagate unchanged rather than become a PhoenixDecisionRefusal.
+    # not a refusal, so it must propagate unchanged rather than become a refusal failure.
     from google.genai._interactions import BadRequestError
 
     client = MagicMock()
@@ -317,7 +385,9 @@ def test_http_400_propagates_and_is_not_a_refusal(monkeypatch):
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
     with pytest.raises(BadRequestError):
-        decision.generate_classification("something", ["correct", "incorrect"])
+        decision.generate_classifications(
+            "something", {"correctness": {"labels": {"correct": None, "incorrect": None}}}
+        )
 
 
 def test_server_error_propagates(monkeypatch):
@@ -332,7 +402,9 @@ def test_server_error_propagates(monkeypatch):
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
     with pytest.raises(InternalServerError):
-        decision.generate_classification("something", ["correct", "incorrect"])
+        decision.generate_classifications(
+            "something", {"correctness": {"labels": {"correct": None, "incorrect": None}}}
+        )
 
 
 def test_rate_limit_errors_registered_for_retry(monkeypatch):
@@ -387,14 +459,16 @@ def test_old_sdk_without_decisions_raises_a_helpful_error(monkeypatch):
 def test_confidence_is_omitted_when_the_provider_does_not_report_one(monkeypatch):
     client = MagicMock()
     client.decisions.create.return_value = _response(
-        "correct", {"correct": 0.9, "incorrect": 0.1}, confidence=None
+        "correct", {"correct": 0.9, "incorrect": 0.1}, confidence=None, name="correctness"
     )
     _patch_clients(monkeypatch, client)
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    result = decision.generate_classification("is this ok?", ["correct", "incorrect"])
+    results = decision.generate_classifications(
+        "is this ok?", {"correctness": {"labels": {"correct": None, "incorrect": None}}}
+    ).results
 
-    assert "confidence" not in result["metadata"]
+    assert "confidence" not in results["correctness"].metadata
 
 
 def test_decision_span_records_attributes_and_usage(monkeypatch):
@@ -405,7 +479,7 @@ def test_decision_span_records_attributes_and_usage(monkeypatch):
 
     client = MagicMock()
     client.decisions.create.return_value = _response(
-        "valid", {"valid": 0.8, "invalid": 0.2}, input_tokens=42, output_tokens=0
+        "valid", {"valid": 0.8, "invalid": 0.2}, input_tokens=42, output_tokens=0, name="validity"
     )
     _patch_clients(monkeypatch, client)
 
@@ -415,7 +489,9 @@ def test_decision_span_records_attributes_and_usage(monkeypatch):
     tracer = provider.get_tracer("test")
 
     decision = DecisionModel(provider="google", model="gemini-decision-1")
-    decision.generate_classification("is this valid?", ["valid", "invalid"], tracer=tracer)
+    decision.generate_classifications(
+        "is this valid?", {"validity": {"labels": {"valid": None, "invalid": None}}}, tracer=tracer
+    )
 
     [span] = exporter.get_finished_spans()
     attrs = dict(span.attributes or {})
@@ -427,14 +503,17 @@ def test_decision_span_records_attributes_and_usage(monkeypatch):
     assert attrs[SpanAttributes.DECISION_REQUEST_MODEL_NAME] == "gemini-decision-1"
     assert attrs[SpanAttributes.DECISION_RESPONSE_MODEL_NAME] == "gemini-decision-1"
     assert attrs[SpanAttributes.DECISION_TOKEN_COUNT_INPUT] == 42
-    assert attrs[SpanAttributes.DECISION_TOKEN_COUNT_OUTPUT] == 0
+    # Decision models generate no text, so output tokens are 0; the span omits a zero count.
+    assert attrs.get(SpanAttributes.DECISION_TOKEN_COUNT_OUTPUT, 0) == 0
     assert SpanAttributes.INPUT_VALUE in attrs
     assert SpanAttributes.OUTPUT_VALUE in attrs
 
 
 def test_prompt_messages_are_flattened_to_a_bare_string(monkeypatch):
     client = MagicMock()
-    client.decisions.create.return_value = _response("valid", {"valid": 0.9, "invalid": 0.1})
+    client.decisions.create.return_value = _response(
+        "valid", {"valid": 0.9, "invalid": 0.1}, name="isValid"
+    )
     _patch_clients(monkeypatch, client)
 
     evaluator = ClassificationEvaluator(
@@ -456,7 +535,7 @@ def test_prompt_messages_are_flattened_to_a_bare_string(monkeypatch):
 async def test_async_evaluate_through_classification_evaluator(monkeypatch):
     client = MagicMock()
     client.aio.decisions.create = AsyncMock(
-        return_value=_response("valid", {"valid": 0.7, "invalid": 0.3})
+        return_value=_response("valid", {"valid": 0.7, "invalid": 0.3}, name="isValid")
     )
     _patch_clients(monkeypatch, client)
 
