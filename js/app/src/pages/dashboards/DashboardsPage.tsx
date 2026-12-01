@@ -1,5 +1,6 @@
 import { css } from "@emotion/react";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { fetchQuery, graphql } from "react-relay";
 import {
   Navigate,
   Outlet,
@@ -22,8 +23,10 @@ import {
 import { ProjectMenu } from "@phoenix/components/project";
 import { usePreferencesContext } from "@phoenix/contexts";
 import { useOwnedPreloadedQuery } from "@phoenix/hooks";
+import RelayEnvironment from "@phoenix/RelayEnvironment";
 
 import type { dashboardsLoaderQuery as DashboardsLoaderQuery } from "./__generated__/dashboardsLoaderQuery.graphql";
+import type { DashboardsPageLastSelectedProjectQuery } from "./__generated__/DashboardsPageLastSelectedProjectQuery.graphql";
 import type { DashboardsLoaderData } from "./dashboardsLoader";
 import { dashboardsLoaderQuery } from "./dashboardsLoader";
 
@@ -104,12 +107,67 @@ export function DashboardsEmptyPage() {
   );
   if (lastSelectedDashboardProjectId) {
     return (
-      <Navigate
-        to={`/dashboards/projects/${lastSelectedDashboardProjectId}`}
-        replace
+      <LastSelectedProjectRedirect
+        key={lastSelectedDashboardProjectId}
+        projectId={lastSelectedDashboardProjectId}
       />
     );
   }
+  return <NoProjectSelected />;
+}
+
+/**
+ * Returns to the project last selected on the dashboards page. The project is
+ * looked up first because it may have been deleted since it was selected. If
+ * the server reports it as unknown, the remembered project is forgotten
+ * instead of redirecting to a page that cannot load. Any other failure is
+ * thrown to the route's error element.
+ */
+function LastSelectedProjectRedirect({ projectId }: { projectId: string }) {
+  const setLastSelectedDashboardProjectId = usePreferencesContext(
+    (state) => state.setLastSelectedDashboardProjectId
+  );
+  const [lookupStatus, setLookupStatus] = useState<
+    { kind: "pending" } | { kind: "found" } | { kind: "failed"; error: unknown }
+  >({ kind: "pending" });
+  useEffect(() => {
+    const subscription = fetchQuery<DashboardsPageLastSelectedProjectQuery>(
+      RelayEnvironment,
+      graphql`
+        query DashboardsPageLastSelectedProjectQuery($id: ID!) {
+          node(id: $id) {
+            __typename
+            id
+          }
+        }
+      `,
+      { id: projectId },
+      { fetchPolicy: "network-only" }
+    ).subscribe({
+      next: () => setLookupStatus({ kind: "found" }),
+      error: (error: unknown) => {
+        if (
+          error instanceof Error &&
+          error.message.includes(`Unknown node: ${projectId}`)
+        ) {
+          setLastSelectedDashboardProjectId(undefined);
+        } else {
+          setLookupStatus({ kind: "failed", error });
+        }
+      },
+    });
+    return () => subscription.unsubscribe();
+  }, [projectId, setLastSelectedDashboardProjectId]);
+  if (lookupStatus.kind === "failed") {
+    throw lookupStatus.error;
+  }
+  if (lookupStatus.kind === "found") {
+    return <Navigate to={`/dashboards/projects/${projectId}`} replace />;
+  }
+  return <Loading />;
+}
+
+function NoProjectSelected() {
   return (
     <EmptyStateArea>
       <EmptyState
