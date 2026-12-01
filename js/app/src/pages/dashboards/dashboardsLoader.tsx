@@ -29,7 +29,8 @@ export function dashboardsLoader({ params }: LoaderFunctionArgs) {
     {
       hasSelectedProject: Boolean(params.projectId),
       projectId,
-    }
+    },
+    { fetchPolicy: "network-only" }
   );
 
   return { queryRef };

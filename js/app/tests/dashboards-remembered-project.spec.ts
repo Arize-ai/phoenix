@@ -76,4 +76,49 @@ test.describe("Dashboards remembered project", () => {
       await expect(page.getByRole("button", { name: "Project" })).toBeVisible();
     }
   });
+
+  test("removes a project deleted in Tracing from the Dashboards picker", async ({
+    page,
+  }) => {
+    const projectName = `dashboards-deleted-${randomUUID()}`;
+    const projectId = await createProject({ page, projectName });
+
+    await page.goto("/dashboards");
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    const deletedProjectOption = page.getByRole("menuitemradio", {
+      name: projectName,
+      exact: true,
+    });
+    await deletedProjectOption.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/dashboards/projects/${projectId}`)
+    );
+
+    await page.getByRole("link", { name: /^Tracing\b/ }).click();
+    await page
+      .getByRole("searchbox", { name: "Search projects by name" })
+      .fill(projectName);
+    const projectItem = page
+      .locator("tr, li")
+      .filter({ hasText: projectName })
+      .first();
+    await projectItem.getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    const projectLink = page.getByRole("link", {
+      name: projectName,
+      exact: true,
+    });
+    await page.getByRole("button", { name: "Delete Project" }).click();
+    await expect(projectLink).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Dashboards", exact: true }).click();
+    await expect(page.getByText("No project selected")).toBeVisible();
+    await page.getByRole("button", { name: "Project", exact: true }).click();
+    const defaultProjectOption = page.getByRole("menuitemradio", {
+      name: "default",
+      exact: true,
+    });
+    await expect(defaultProjectOption).toBeVisible();
+    await expect(deletedProjectOption).toHaveCount(0);
+  });
 });
