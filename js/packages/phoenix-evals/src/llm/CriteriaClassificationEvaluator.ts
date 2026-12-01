@@ -72,7 +72,9 @@ export class CriteriaClassificationEvaluator<
     return outcomes.map((outcome) => {
       const criterion = criteriaByName.get(outcome.name);
       if (criterion === undefined) {
-        throw new Error(`Received an outcome for unknown criterion '${outcome.name}'.`);
+        throw new Error(
+          `Received an outcome for unknown criterion '${outcome.name}'.`
+        );
       }
       return toCriterionResult({
         criterion,
@@ -177,25 +179,22 @@ function toCriterionResult({
 }): CriterionResult {
   const optimizationDirection =
     criterion.optimizationDirection ?? defaultOptimizationDirection;
-  switch (outcome.status) {
-    case "classified": {
-      const { label, explanation, metadata } = outcome.result;
-      return {
-        name: criterion.name,
-        label,
-        score: criterion.scoreMap?.[label],
-        explanation,
-        metadata,
-        optimizationDirection,
-      };
-    }
-    case "failed":
-      return {
-        name: criterion.name,
-        explanation: outcome.failure.reason,
-        metadata: outcome.metadata,
-        optimizationDirection,
-        failure: outcome.failure,
-      };
+  if (outcome.status === "failed") {
+    return {
+      name: criterion.name,
+      explanation: outcome.failure.reason,
+      metadata: outcome.metadata,
+      optimizationDirection,
+      failure: outcome.failure,
+    };
   }
+  const { label, explanation, metadata } = outcome.result;
+  return {
+    name: criterion.name,
+    label,
+    score: criterion.scoreMap?.[label],
+    explanation,
+    metadata,
+    optimizationDirection,
+  };
 }

@@ -149,11 +149,9 @@ describe("criteria classification with @ai-sdk/openai decision models", () => {
     });
 
     expect(requestBodies).toHaveLength(2);
-    expect(
-      (requestBodies[1]?.questions as { name: string }[]).map(
-        ({ name }) => name
-      )
-    ).toEqual(["sentiment"]);
+    expect(requestBodies[1]?.questions).toEqual([
+      expect.objectContaining({ name: "sentiment" }),
+    ]);
     expect(results[0]).toMatchObject({
       name: "sentiment",
       label: "positive",
@@ -161,8 +159,7 @@ describe("criteria classification with @ai-sdk/openai decision models", () => {
     });
     expect(results[1]).toEqual({
       name: "toxicity",
-      explanation:
-        "The decision model refused to answer criterion 'toxicity'.",
+      explanation: "The decision model refused to answer criterion 'toxicity'.",
       metadata: { modelId: "gpt-6-luna" },
       failure: {
         kind: "refusal",

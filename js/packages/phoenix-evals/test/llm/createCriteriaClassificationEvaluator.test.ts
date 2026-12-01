@@ -69,7 +69,9 @@ const TOXICITY: Criterion = {
   optimizationDirection: "MINIMIZE",
 };
 
-function createTextEvaluator(model: ReturnType<typeof createLanguageModel>["model"]) {
+function createTextEvaluator(
+  model: ReturnType<typeof createLanguageModel>["model"]
+) {
   return createClassificationEvaluator<{ text: string }>({
     name: "text-quality",
     model,
@@ -245,7 +247,10 @@ describe("createClassificationEvaluator with a list of criteria", () => {
       description: "duplicate names",
       choices: [SENTIMENT, { ...TOXICITY, name: "sentiment" }],
     },
-    { description: "an empty instruction", choices: [{ ...SENTIMENT, instruction: "" }] },
+    {
+      description: "an empty instruction",
+      choices: [{ ...SENTIMENT, instruction: "" }],
+    },
     { description: "no labels", choices: [{ ...SENTIMENT, labels: {} }] },
     {
       description: "a score for an unknown label",

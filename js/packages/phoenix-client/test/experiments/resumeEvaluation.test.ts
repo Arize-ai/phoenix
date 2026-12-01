@@ -18,6 +18,11 @@ import { asExperimentEvaluator } from "../../src/experiments/helpers";
 import { resumeEvaluation } from "../../src/experiments/resumeEvaluation";
 import type { EvaluatorParams } from "../../src/types/experiments";
 import { createTestClient } from "../testUtils";
+import {
+  createCriteriaEvaluator,
+  SENTIMENT_ONLY_REPLY,
+  TOXICITY_INVALID_LABEL_ERROR,
+} from "./criteriaEvaluatorFixture";
 
 vi.mock("@arizeai/phoenix-otel", async (importOriginal) => ({
   ...(await importOriginal<typeof PhoenixOtel>()),
@@ -308,6 +313,48 @@ describe("resumeEvaluation", () => {
         })
       );
     }
+  });
+
+  it("resumes a criteria classification evaluator when one of its criteria is incomplete", async () => {
+    const receivedEvaluationNames: string[][] = [];
+    server.use(
+      http.get(
+        "/v1/experiments/{experiment_id}/incomplete-evaluations",
+        ({ query, response }) => {
+          receivedEvaluationNames.push(query.getAll("evaluation_name"));
+          return response(200).json({
+            data: [
+              { ...aliceIncompleteEvaluation, evaluation_names: ["toxicity"] },
+            ],
+            next_cursor: null,
+          });
+        }
+      )
+    );
+
+    await resumeEvaluation({
+      experimentId: "exp-1",
+      evaluators: [createCriteriaEvaluator({ reply: SENTIMENT_ONLY_REPLY })],
+      client,
+    });
+
+    expect(receivedEvaluationNames).toEqual([["sentiment", "toxicity"]]);
+    expect(
+      evaluationPosts.receivedBodies.map(({ name, result, error }) => ({
+        name,
+        label: result?.label ?? null,
+        score: result?.score ?? null,
+        error,
+      }))
+    ).toEqual([
+      { name: "sentiment", label: "positive", score: 1, error: null },
+      {
+        name: "toxicity",
+        label: null,
+        score: null,
+        error: TOXICITY_INVALID_LABEL_ERROR,
+      },
+    ]);
   });
 
   it("should post evaluator metadata at top level of evaluation body", async () => {

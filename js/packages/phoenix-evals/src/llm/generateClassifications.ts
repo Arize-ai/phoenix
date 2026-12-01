@@ -150,7 +150,9 @@ function parseJsonObject(
   }
   const isJsonObject =
     typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
-  return isJsonObject ? (parsed as Partial<Record<string, unknown>>) : undefined;
+  return isJsonObject
+    ? (parsed as Partial<Record<string, unknown>>)
+    : undefined;
 }
 
 /**
