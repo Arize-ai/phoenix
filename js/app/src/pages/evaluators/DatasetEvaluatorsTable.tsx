@@ -51,6 +51,7 @@ import type {
 } from "@phoenix/pages/evaluators/__generated__/DatasetEvaluatorsTable_row.graphql";
 import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 import { DecisionCell } from "@phoenix/pages/evaluators/DecisionCell";
+import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import { PromptCell } from "@phoenix/pages/evaluators/PromptCell";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
@@ -123,16 +124,21 @@ const DatasetEvaluatorsEmpty = ({
   onSelectCodeEvaluator?: (evaluatorId: string) => void;
   hasActiveFilter: boolean;
 }) => {
-  if (hasActiveFilter || !builtInEvaluators) {
+  if (hasActiveFilter) {
     return (
       <TableEmptyWrap>
         <CompactEmptyState
           icon={<Icon svg={<Icons.Scale />} />}
-          description={
-            builtInEvaluators ? "No evaluators" : "No dataset evaluators"
-          }
-          isFiltered={hasActiveFilter}
+          description="No dataset evaluators"
+          isFiltered
         />
+      </TableEmptyWrap>
+    );
+  }
+  if (!builtInEvaluators) {
+    return (
+      <TableEmptyWrap>
+        <EvaluatorsEmpty scope="dataset" />
       </TableEmptyWrap>
     );
   }
@@ -300,7 +306,7 @@ type DatasetEvaluatorsTableProps = {
   rowReferences: DatasetEvaluatorsTable_row$key[];
   /**
    * Built-in evaluators to offer in the empty state. Without them the empty
-   * state is a plain message.
+   * state points to the datasets page instead.
    */
   builtInEvaluators?: DatasetEvaluatorsPage_builtInEvaluators$data;
   isLoadingNext: boolean;
