@@ -1,4 +1,5 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
+import type { DecisionQuestionDraft } from "@phoenix/store/playground";
 
 export type CompareLaneSide = "base" | "compare";
 
@@ -8,6 +9,8 @@ export type CompareLaneExperiment = {
   readonly sequenceNumber: number;
   readonly repetitions: number;
   readonly metadata: unknown;
+  /** The questions a decision task asked; null for any other task */
+  readonly decisionQuestions: readonly DecisionQuestionDraft[] | null;
   readonly annotationSummaries: readonly {
     readonly annotationName: string;
     readonly minScore: number | null;
@@ -16,7 +19,8 @@ export type CompareLaneExperiment = {
 };
 
 /**
- * A run that is being generated and has no record yet.
+ * A run the lane may not have read yet: one still being generated, or one
+ * recorded since the lane last read its runs.
  */
 export type CompareLanePendingRun = {
   readonly repetitionNumber: number;

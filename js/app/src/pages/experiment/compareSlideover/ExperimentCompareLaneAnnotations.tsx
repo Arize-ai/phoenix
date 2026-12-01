@@ -160,12 +160,14 @@ export function ExperimentCompareLaneAnnotations({
     exampleId,
     lane: baseLane ?? lane,
   });
-  if (runGroup.runs.length === 0) {
+  const hasNoRecordedRuns = runGroup.runs.length === 0;
+  if (
+    runState.type === "no-runs" ||
+    (runState.type === "pending" && hasNoRecordedRuns)
+  ) {
     return (
       <ExperimentCompareLaneEmpty
-        message={getMissingRunMessage(
-          runState.type === "pending" ? "pending" : "no-runs"
-        )}
+        message={getMissingRunMessage(runState.type)}
       />
     );
   }
@@ -216,13 +218,11 @@ export function ExperimentCompareLaneAnnotations({
         gap="size-200"
         css={statsRowCSS}
       >
-        {shownRun != null ? (
-          <LaneRunStats run={shownRun} baseRun={deltaBaseRun} />
+        {runState.type === "completed" || runState.type === "errored" ? (
+          <LaneRunStats run={runState.run} baseRun={deltaBaseRun} />
         ) : (
           <Text color="text-500" size="S">
-            {getMissingRunMessage(
-              runState.type === "pending" ? "pending" : "missing-repetition"
-            )}
+            {getMissingRunMessage(runState.type)}
           </Text>
         )}
         {runGroup.runs.length > 1 ? (

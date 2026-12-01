@@ -25,18 +25,42 @@ describe("getPlaygroundCompareLaneLiveRuns", () => {
     ).toEqual([{ repetitionNumber: 1, partialOutput: "The capital" }]);
   });
 
-  it("stops listing a repetition once its run is recorded or has failed", () => {
+  it("keeps a recorded run listed with its output, so the lane shows it until it reads the record", () => {
     expect(
       getPlaygroundCompareLaneLiveRuns({
         responsesByRepetitionNumber: {
           1: { content: "Paris", experimentRunId: "run-1" },
-          2: { errorMessage: "rate limited" },
-          3: { content: "Par" },
+          2: { content: "Par" },
         },
-        repetitionCount: 3,
+        repetitionCount: 2,
+        isRunning: true,
+      }).pendingRuns
+    ).toEqual([
+      { repetitionNumber: 1, partialOutput: "Paris" },
+      { repetitionNumber: 2, partialOutput: "Par" },
+    ]);
+    expect(
+      getPlaygroundCompareLaneLiveRuns({
+        responsesByRepetitionNumber: {
+          1: { content: "Paris", experimentRunId: "run-1" },
+        },
+        repetitionCount: 1,
+        isRunning: false,
+      }).pendingRuns
+    ).toEqual([{ repetitionNumber: 1, partialOutput: "Paris" }]);
+  });
+
+  it("stops listing a repetition that failed without a run record", () => {
+    expect(
+      getPlaygroundCompareLaneLiveRuns({
+        responsesByRepetitionNumber: {
+          1: { errorMessage: "rate limited" },
+          2: { content: "Par" },
+        },
+        repetitionCount: 2,
         isRunning: true,
       }).pendingRuns.map((run) => run.repetitionNumber)
-    ).toEqual([3]);
+    ).toEqual([2]);
   });
 
   it("has no pending runs when the instance is not running the example", () => {

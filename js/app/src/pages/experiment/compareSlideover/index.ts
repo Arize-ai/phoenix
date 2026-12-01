@@ -1,3 +1,4 @@
+export type { ExperimentCompareSlideoverProps } from "./ExperimentCompareSlideover";
 export { ExperimentCompareSlideover } from "./ExperimentCompareSlideover";
 export {
   findNavigationItemIndex,

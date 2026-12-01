@@ -16,7 +16,7 @@ type CompareLanePendingRunLike = {
 };
 
 export type CompareLaneRunState<TRun extends CompareLaneRunLike> =
-  /** The repetition shown is being generated and has no run record yet */
+  /** The lane has not read a run record for the repetition shown yet */
   | { type: "pending"; partialOutput: string | null }
   /** The experiment has no run at all for the example */
   | { type: "no-runs" }
@@ -47,7 +47,7 @@ export function resolveShownRepetitionNumber({
  * What a lane has to show for the repetition it is on.
  * @param params.runs - the experiment's runs for the example
  * @param params.shownRepetitionNumber - the repetition the lane is on
- * @param params.pendingRuns - the runs still being generated, when the experiment is running
+ * @param params.pendingRuns - the runs the lane may not have read yet, when the experiment is running
  */
 export function getCompareLaneRunState<TRun extends CompareLaneRunLike>({
   runs,

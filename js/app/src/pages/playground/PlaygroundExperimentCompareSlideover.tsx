@@ -2,19 +2,19 @@ import { shallow } from "zustand/shallow";
 
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { useStableSearchParams } from "@phoenix/hooks";
-import type { CompareLaneLiveRuns } from "@phoenix/pages/experiment/compareSlideover";
+import type {
+  CompareLaneLiveRuns,
+  ExperimentCompareSlideoverProps,
+} from "@phoenix/pages/experiment/compareSlideover";
 import {
   ExperimentCompareSlideover,
   useExperimentCompareSlideoverState,
 } from "@phoenix/pages/experiment/compareSlideover";
 import { arePlaygroundInstancesEqualExceptProgress } from "@phoenix/store/playground/selectors";
 
+import { getPlaygroundCompareLaneExperiments } from "./playgroundCompareLaneExperiments";
 import { getPlaygroundCompareLaneLiveRuns } from "./playgroundCompareLaneLiveRuns";
 import { usePlaygroundDatasetExamplesTableContext } from "./PlaygroundDatasetExamplesTableContext";
-
-type ExperimentCompareSlideoverProps = Parameters<
-  typeof ExperimentCompareSlideover
->[0];
 
 /**
  * The experiment compare slideover over the Playground's tasks: the first
@@ -66,12 +66,16 @@ export function PlaygroundExperimentCompareSlideover(
 
   const isExampleInRun =
     runExampleIds == null || runExampleIds.includes(selectedExampleId);
-  const experimentIds = instances.map(
-    (instance) =>
-      rowRunExperimentIds[instance.id]?.[selectedExampleId] ??
-      instance.experiment?.id ??
-      null
-  );
+  const { experimentIds, compareLaneExperimentId } =
+    getPlaygroundCompareLaneExperiments({
+      instances: instances.map((instance) => ({
+        instanceId: instance.id,
+        experimentId: instance.experiment?.id ?? null,
+      })),
+      rowRunExperimentIds,
+      exampleId: selectedExampleId,
+      requestedCompareLaneExperimentId: state.compareLaneExperimentId,
+    });
   const liveRunsByExperimentId: Partial<Record<string, CompareLaneLiveRuns>> =
     {};
   instances.forEach((instance, index) => {
@@ -93,6 +97,7 @@ export function PlaygroundExperimentCompareSlideover(
       compareExperimentIds={compareExperimentIds.flatMap(
         (experimentId) => experimentId ?? []
       )}
+      compareLaneExperimentId={compareLaneExperimentId}
       liveRunsByExperimentId={liveRunsByExperimentId}
       isObscured={searchParams.has("exampleId")}
     />

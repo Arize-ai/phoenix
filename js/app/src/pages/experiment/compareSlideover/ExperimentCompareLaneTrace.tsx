@@ -96,9 +96,9 @@ export function ExperimentCompareLaneTrace({
       <View padding="size-100">
         <ExperimentCompareLaneEmpty
           message={
-            runState.type === "no-runs" || runState.type === "pending"
-              ? getMissingRunMessage(runState.type)
-              : "No trace for this run"
+            runState.type === "completed" || runState.type === "errored"
+              ? "No trace for this run"
+              : getMissingRunMessage(runState.type)
           }
         />
       </View>

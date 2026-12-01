@@ -8,8 +8,9 @@ import type {
 /**
  * What the compare slideover needs to know about one instance's runs for an
  * example while the Playground is still producing them: which repetitions
- * have no run record yet, and a key that changes each time a run or an
- * evaluation is recorded.
+ * the lane may not have read yet, and a key that changes each time a run or
+ * an evaluation is recorded. A repetition whose run was just recorded stays
+ * listed, so the lane keeps showing its output until it has read the record.
  * @param params.responsesByRepetitionNumber - what the instance has received for the example so far
  * @param params.repetitionCount - how many repetitions the run makes of each example
  * @param params.isRunning - whether the instance is running this example
@@ -37,18 +38,17 @@ export function getPlaygroundCompareLaneLiveRuns({
     (_, index) => index + 1
   );
   return {
-    pendingRuns: isRunning
-      ? repetitionNumbers
-          .filter(
-            (repetitionNumber) =>
-              !isRunRecorded(responsesByRepetitionNumber[repetitionNumber])
-          )
-          .map((repetitionNumber) => ({
-            repetitionNumber,
-            partialOutput:
-              responsesByRepetitionNumber[repetitionNumber]?.content ?? null,
-          }))
-      : [],
+    pendingRuns: repetitionNumbers
+      .filter((repetitionNumber) => {
+        const response = responsesByRepetitionNumber[repetitionNumber];
+        const isBeingGenerated = isRunning && !isRunRecorded(response);
+        return isBeingGenerated || response?.experimentRunId != null;
+      })
+      .map((repetitionNumber) => ({
+        repetitionNumber,
+        partialOutput:
+          responsesByRepetitionNumber[repetitionNumber]?.content ?? null,
+      })),
     fetchKey: `${numRecordedRuns}:${numEvaluations}`,
   };
 }

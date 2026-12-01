@@ -3,10 +3,12 @@ import { useSearchParams } from "react-router";
 
 import { Button, Icon, Icons } from "@phoenix/components";
 import { DatasetSelectWithSplits } from "@phoenix/components/dataset";
-import { SELECTED_EXAMPLE_ID_PARAM } from "@phoenix/constants/searchParams";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 
-import { useClearPlaygroundDataset } from "./useClearPlaygroundDataset";
+import {
+  removeDatasetExampleSelection,
+  useClearPlaygroundDataset,
+} from "./useClearPlaygroundDataset";
 
 /**
  * This is to keep the height of the picker and the button the same
@@ -89,11 +91,9 @@ export function PlaygroundDatasetSelect({
               next.delete("datasetId");
               next.delete("splitId");
             }
-            if (hasDatasetChanged) {
-              next.delete("exampleId");
-              next.delete(SELECTED_EXAMPLE_ID_PARAM);
-            }
-            return next;
+            return hasDatasetChanged
+              ? removeDatasetExampleSelection(next)
+              : next;
           });
         }}
       />

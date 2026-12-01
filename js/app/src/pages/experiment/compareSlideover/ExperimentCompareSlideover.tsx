@@ -21,6 +21,7 @@ import {
 } from "@phoenix/components/core/overlay";
 import { ErrorBoundary } from "@phoenix/components/exception";
 import { useExperimentColors } from "@phoenix/components/experiment";
+import { getDecisionTaskQuestions } from "@phoenix/components/experiment/decisionRunOutput";
 import { indexAnnotationConfigsByName } from "@phoenix/components/experiment/experimentDeltaUtils";
 import { HotkeysEnabledProvider } from "@phoenix/contexts/HotkeysEnabledContext";
 import { useScopedHotkeys } from "@phoenix/hooks/useScopedHotkeys";
@@ -59,12 +60,18 @@ import type {
 import { resolveCompareLaneExperimentId } from "./experimentCompareSlideoverSearchParams";
 import { useExperimentCompareSlideoverState } from "./useExperimentCompareSlideoverState";
 
-type ExperimentCompareSlideoverProps = {
+export type ExperimentCompareSlideoverProps = {
   datasetId: string;
   /** Null while the caller has no base experiment to show, as before a first run */
   baseExperimentId: string | null;
   /** The compared experiments, in display order */
   compareExperimentIds: readonly string[];
+  /**
+   * The experiment the compare lane asks for, in place of the one the URL
+   * names. For a caller whose experiments differ from one example to the
+   * next, where the URL's experiment may not be among those compared.
+   */
+  compareLaneExperimentId?: string | null;
   /**
    * The open example's runs that are still coming in, by experiment. Omitted
    * when every experiment is finished.
@@ -230,6 +237,7 @@ function OpenExperimentCompareSlideover({
   datasetId,
   baseExperimentId,
   compareExperimentIds,
+  compareLaneExperimentId,
   liveRunsByExperimentId,
   navigationItems,
   totalItemCount,
@@ -396,6 +404,7 @@ function OpenExperimentCompareSlideover({
                   exampleId={selectedExampleId}
                   baseExperimentId={baseExperimentId}
                   compareExperimentIds={compareExperimentIds}
+                  compareLaneExperimentId={compareLaneExperimentId}
                   liveRunsByExperimentId={liveRunsByExperimentId}
                   state={state}
                   onStateChange={(changes) => updateState({ changes })}
@@ -432,6 +441,7 @@ function ExperimentCompareSlideoverBody({
   exampleId,
   baseExperimentId,
   compareExperimentIds,
+  compareLaneExperimentId,
   liveRunsByExperimentId,
   state,
   onStateChange,
@@ -441,6 +451,7 @@ function ExperimentCompareSlideoverBody({
   exampleId: string;
   baseExperimentId: string;
   compareExperimentIds: readonly string[];
+  compareLaneExperimentId?: string | null;
   liveRunsByExperimentId?: Partial<Record<string, CompareLaneLiveRuns>>;
   state: ExperimentCompareSlideoverState;
   onStateChange: (changes: Partial<ExperimentCompareSlideoverState>) => void;
@@ -471,6 +482,7 @@ function ExperimentCompareSlideoverBody({
                   sequenceNumber
                   repetitions
                   metadata
+                  ...decisionRunOutput_experiment
                   datasetVersion {
                     id
                   }
@@ -526,7 +538,10 @@ function ExperimentCompareSlideoverBody({
   const [activeLaneSide, setActiveLaneSide] = useState<CompareLaneSide>("base");
 
   const experiments =
-    data.dataset.experiments?.edges.map((edge) => edge.experiment) ?? [];
+    data.dataset.experiments?.edges.map(({ experiment }) => ({
+      ...experiment,
+      decisionQuestions: getDecisionTaskQuestions(experiment),
+    })) ?? [];
   const baseExperiment = experiments.find(
     (experiment) => experiment.id === baseExperimentId
   );
@@ -535,7 +550,8 @@ function ExperimentCompareSlideoverBody({
       experiments.find((experiment) => experiment.id === experimentId) ?? []
   );
   const compareExperimentId = resolveCompareLaneExperimentId({
-    requestedExperimentId: state.compareLaneExperimentId,
+    requestedExperimentId:
+      compareLaneExperimentId ?? state.compareLaneExperimentId,
     compareExperimentIds: compareExperiments.map((experiment) => experiment.id),
   });
   const compareExperiment = compareExperiments.find(
