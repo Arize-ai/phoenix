@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
+import { clearExperimentCompareSlideoverSelection } from "@phoenix/pages/experiment/compareSlideover";
 
 /**
  * Clear the loaded dataset from the playground store and from the URL, which
@@ -17,8 +18,21 @@ export function useClearPlaygroundDataset(): () => void {
       const next = new URLSearchParams(prev);
       next.delete("datasetId");
       next.delete("splitId");
-      next.delete("exampleId");
-      return next;
+      return removeDatasetExampleSelection(next);
     });
   };
+}
+
+/**
+ * Returns a copy of the search params without what names an example of the
+ * loaded dataset or one of its experiments: the open example drawer, and the
+ * compare slideover's example, compared experiment and repetitions.
+ */
+export function removeDatasetExampleSelection(
+  searchParams: URLSearchParams
+): URLSearchParams {
+  const nextSearchParams =
+    clearExperimentCompareSlideoverSelection(searchParams);
+  nextSearchParams.delete("exampleId");
+  return nextSearchParams;
 }

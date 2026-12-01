@@ -5,7 +5,10 @@ import { Button, Icon, Icons } from "@phoenix/components";
 import { DatasetSelectWithSplits } from "@phoenix/components/dataset";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 
-import { useClearPlaygroundDataset } from "./useClearPlaygroundDataset";
+import {
+  removeDatasetExampleSelection,
+  useClearPlaygroundDataset,
+} from "./useClearPlaygroundDataset";
 
 /**
  * This is to keep the height of the picker and the button the same
@@ -88,10 +91,9 @@ export function PlaygroundDatasetSelect({
               next.delete("datasetId");
               next.delete("splitId");
             }
-            if (hasDatasetChanged) {
-              next.delete("exampleId");
-            }
-            return next;
+            return hasDatasetChanged
+              ? removeDatasetExampleSelection(next)
+              : next;
           });
         }}
       />
