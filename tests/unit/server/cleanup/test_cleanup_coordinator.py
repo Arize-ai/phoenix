@@ -26,7 +26,6 @@ from phoenix.server.api.exceptions import Conflict, NotFound
 from phoenix.server.app import _db
 from phoenix.server.cleanup.coordinator import (
     _CLEANUP_STEP_ADVISORY_LOCK_ID,
-    MAX_ERROR_RETRY_DELAY_SECONDS,
     CleanupCoordinator,
 )
 from phoenix.server.cleanup.lifecycle import (
@@ -130,24 +129,36 @@ def cleanup_worker_controller(monkeypatch: pytest.MonkeyPatch) -> _DaemonControl
     return controller
 
 
-async def _get_failure(
-    db: DbSessionFactory, kind: models.CleanupTargetKind, target_id: int
-) -> Optional[models.CleanupFailure]:
+async def _get_retry_at(db: DbSessionFactory, project_id: int) -> Optional[datetime]:
     async with db() as session:
-        return await session.get(models.CleanupFailure, (kind, target_id))
+        return await session.scalar(
+            select(models.Project.cleanup_retry_at).where(models.Project.id == project_id)
+        )
+
+
+async def _seconds_until_retry(db: DbSessionFactory, project_id: int) -> float:
+    async with db() as session:
+        now = await current_database_time(session, SupportedSQLDialect(db.dialect.value))
+    retry_at = await _get_retry_at(db, project_id)
+    assert retry_at is not None
+    return (retry_at - now).total_seconds()
 
 
 async def _expire_retries(db: DbSessionFactory) -> None:
     async with db() as session:
         now = await current_database_time(session, SupportedSQLDialect(db.dialect.value))
-        await session.execute(update(models.CleanupFailure).values(retry_at=now))
+        for model in (models.Project, models.ProjectEvaluator, models.DatasetEvaluators):
+            await session.execute(
+                update(model)
+                .where(model.cleanup_retry_at.is_not(None))
+                .values(cleanup_retry_at=now)
+            )
 
 
 class TestCleanupSchedulingAndBackoff:
-    async def test_error_backs_target_off_exponentially_and_progress_clears_failure(
+    async def test_error_backs_target_off_for_a_fixed_delay_until_it_drains(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        dialect = SupportedSQLDialect(db.dialect.value)
         async with db() as session:
             project = await _add_project(session, name=f"poison-{token_hex(4)}")
             trace = await _add_trace(session, project)
@@ -161,97 +172,15 @@ class TestCleanupSchedulingAndBackoff:
             raise OperationalError("SELECT 1", {}, Exception("injected step failure"))
 
         monkeypatch.setattr(coordinator, "_run_domain_step", _boom)
-
-        recorded: list[tuple[int, float]] = []
         for _ in range(3):
             assert (await coordinator.step()).outcome == "error"
-            async with db() as session:
-                now = await current_database_time(session, dialect)
-                failure = await session.get(models.CleanupFailure, ("PROJECT", project_id))
-                assert failure is not None
-                recorded.append((failure.failure_count, (failure.retry_at - now).total_seconds()))
+            assert 5.0 < await _seconds_until_retry(db, project_id) <= 10.0
             await _expire_retries(db)
-        assert [count for count, _ in recorded] == [1, 2, 3]
-        assert 5.0 < recorded[0][1] <= 10.0
-        assert 15.0 < recorded[1][1] <= 20.0
-        assert 30.0 < recorded[2][1] <= 40.0
 
         monkeypatch.undo()
-        assert (await coordinator.step()).outcome == "progress"
-        assert await _get_failure(db, "PROJECT", project_id) is None
-
-        monkeypatch.setattr(coordinator, "_run_domain_step", _boom)
-        assert (await coordinator.step()).outcome == "error"
-        failure = await _get_failure(db, "PROJECT", project_id)
-        assert failure is not None and failure.failure_count == 1
-
-        monkeypatch.undo()
-        await _expire_retries(db)
         await _drain_all(coordinator)
         async with db() as session:
             assert await session.get(models.Project, project_id) is None
-        assert await _get_failure(db, "PROJECT", project_id) is None
-
-    async def test_a_step_that_purges_its_target_leaves_no_failure_row(
-        self, db: DbSessionFactory
-    ) -> None:
-        dialect = SupportedSQLDialect(db.dialect.value)
-        async with db() as session:
-            project = await _add_project(session, name=f"nothing-to-drain-{token_hex(4)}")
-            project_id = project.id
-            await tombstone_project(session, project_id=project_id)
-            now = await current_database_time(session, dialect)
-            session.add(
-                models.CleanupFailure(
-                    target_kind="PROJECT",
-                    target_id=project_id,
-                    failure_count=2,
-                    retry_at=now - timedelta(seconds=1),
-                )
-            )
-
-        assert (await CleanupCoordinator(db).step()).outcome == "completed"
-        async with db() as session:
-            assert await session.get(models.Project, project_id) is None
-        assert await _get_failure(db, "PROJECT", project_id) is None
-
-    async def test_retry_delay_is_capped_after_many_failures(
-        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        dialect = SupportedSQLDialect(db.dialect.value)
-        async with db() as session:
-            project = await _add_project(session, name=f"capped-{token_hex(4)}")
-            project_id = project.id
-            await tombstone_project(session, project_id=project_id)
-            now = await current_database_time(session, dialect)
-            session.add(
-                models.CleanupFailure(
-                    target_kind="PROJECT",
-                    target_id=project_id,
-                    failure_count=30,
-                    retry_at=now - timedelta(seconds=1),
-                )
-            )
-
-        coordinator = CleanupCoordinator(db, error_retry_delay_seconds=10.0)
-
-        async def _boom(*args: object, **kwargs: object) -> object:
-            raise OperationalError("SELECT 1", {}, Exception("injected step failure"))
-
-        monkeypatch.setattr(coordinator, "_run_domain_step", _boom)
-        assert (await coordinator.step()).outcome == "error"
-
-        async with db() as session:
-            now = await current_database_time(session, dialect)
-            failure = await session.get(models.CleanupFailure, ("PROJECT", project_id))
-            assert failure is not None
-            assert failure.failure_count == 31
-            retry_delay_seconds = (failure.retry_at - now).total_seconds()
-        assert (
-            MAX_ERROR_RETRY_DELAY_SECONDS - 60
-            < retry_delay_seconds
-            <= MAX_ERROR_RETRY_DELAY_SECONDS
-        )
 
     async def test_target_is_skipped_until_retry_at_and_worker_learns_the_delay(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
@@ -281,10 +210,9 @@ class TestCleanupSchedulingAndBackoff:
         async with db() as session:
             assert await session.get(models.Project, project_id) is None
 
-    async def test_lock_timeout_deadlock_and_yield_retry_shortly_without_counting_failure(
+    async def test_lock_timeout_deadlock_and_yield_retry_shortly(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        dialect = SupportedSQLDialect(db.dialect.value)
         async with db() as session:
             project = await _add_project(session, name=f"contend-{token_hex(4)}")
             project_id = project.id
@@ -313,18 +241,9 @@ class TestCleanupSchedulingAndBackoff:
         assert (await coordinator.step()).outcome == "error"
         await _expire_retries(db)
 
-        async def _retry_state() -> tuple[int, float]:
-            async with db() as session:
-                now = await current_database_time(session, dialect)
-                failure = await session.get(models.CleanupFailure, ("PROJECT", project_id))
-                assert failure is not None
-                return failure.failure_count, (failure.retry_at - now).total_seconds()
-
         for _ in range(2):
             assert (await coordinator.step()).outcome == "yield"
-            num_failures, delay_seconds = await _retry_state()
-            assert num_failures == 1
-            assert delay_seconds <= 1.0
+            assert await _seconds_until_retry(db, project_id) <= 1.0
             await _expire_retries(db)
 
         async def _yield(*args: object, **kwargs: object) -> PrimitiveResult:
@@ -332,9 +251,7 @@ class TestCleanupSchedulingAndBackoff:
 
         monkeypatch.setattr(coordinator, "_run_domain_step", _yield)
         assert (await coordinator.step()).outcome == "yield"
-        num_failures, delay_seconds = await _retry_state()
-        assert num_failures == 1
-        assert delay_seconds <= 1.0
+        assert await _seconds_until_retry(db, project_id) <= 1.0
 
     async def test_unexpected_error_propagates_after_backing_the_target_off(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
@@ -358,8 +275,7 @@ class TestCleanupSchedulingAndBackoff:
         monkeypatch.setattr(coordinator, "_run_domain_step", _bug_in_the_older_target)
         with pytest.raises(TypeError, match="unexpected programming bug"):
             await coordinator.step()
-        failure = await _get_failure(db, "PROJECT", older_project_id)
-        assert failure is not None and failure.failure_count == 1
+        assert await _get_retry_at(db, older_project_id) is not None
 
         assert (await coordinator.step()).outcome == "completed"
         async with db() as session:
@@ -416,7 +332,7 @@ class TestCleanupSchedulingAndBackoff:
             await step_task
         monkeypatch.undo()
 
-        assert await _get_failure(db, "PROJECT", project_id) is None
+        assert await _get_retry_at(db, project_id) is None
         assert (await coordinator.step()).outcome == "completed"
         async with db() as session:
             assert await session.get(models.Project, project_id) is None

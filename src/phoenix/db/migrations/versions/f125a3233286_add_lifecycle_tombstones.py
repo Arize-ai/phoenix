@@ -1,4 +1,4 @@
-"""add lifecycle tombstones and cleanup failures
+"""add lifecycle tombstones
 
 Revision ID: f125a3233286
 Revises: a7f1c3e9d2b4
@@ -21,7 +21,6 @@ _Integer = sa.Integer().with_variant(
     "postgresql",
 )
 
-_CLEANUP_TARGET_KIND_CHECK = "target_kind IN ('PROJECT', 'PROJECT_EVALUATOR', 'DATASET_EVALUATOR')"
 _LIVE_PREDICATE = "deleted_at IS NULL"
 _TOMBSTONED_PREDICATE = "deleted_at IS NOT NULL"
 _DATASET_EVALUATOR_LIFECYCLE_CHECK = (
@@ -31,10 +30,13 @@ _DATASET_EVALUATOR_LIFECYCLE_CHECK = (
 
 
 def _upgrade_projects() -> None:
-    # A tombstoned project's id stays referenced by its cleanup state, so SQLite
-    # must never hand that id to a new project.
+    # SQLite never hands a deleted project's id to a new project, so an old link or cached id
+    # cannot resolve to a project that reused the name.
     with op.batch_alter_table("projects", table_kwargs={"sqlite_autoincrement": True}) as batch_op:
         batch_op.add_column(sa.Column("deleted_at", sa.TIMESTAMP(timezone=True), nullable=True))
+        batch_op.add_column(
+            sa.Column("cleanup_retry_at", sa.TIMESTAMP(timezone=True), nullable=True)
+        )
         batch_op.drop_constraint("uq_projects_name", type_="unique")
 
     op.create_index(
@@ -52,6 +54,9 @@ def _upgrade_evaluator_bindings() -> None:
         "dataset_evaluators", table_kwargs={"sqlite_autoincrement": True}
     ) as batch_op:
         batch_op.add_column(sa.Column("deleted_at", sa.TIMESTAMP(timezone=True), nullable=True))
+        batch_op.add_column(
+            sa.Column("cleanup_retry_at", sa.TIMESTAMP(timezone=True), nullable=True)
+        )
         batch_op.alter_column("dataset_id", existing_type=_Integer, nullable=True)
         batch_op.alter_column("evaluator_id", existing_type=_Integer, nullable=True)
         batch_op.drop_constraint("fk_dataset_evaluators_dataset_id_datasets", type_="foreignkey")
@@ -89,7 +94,7 @@ def _upgrade_evaluator_bindings() -> None:
     )
 
 
-def _create_tombstone_indexes_and_cleanup_failures() -> None:
+def _create_tombstone_indexes() -> None:
     for table in ("projects", "dataset_evaluators"):
         op.create_index(
             f"ix_{table}_tombstoned",
@@ -99,24 +104,11 @@ def _create_tombstone_indexes_and_cleanup_failures() -> None:
             sqlite_where=sa.text(_TOMBSTONED_PREDICATE),
         )
 
-    op.create_table(
-        "cleanup_failures",
-        sa.Column(
-            "target_kind",
-            sa.String(),
-            sa.CheckConstraint(_CLEANUP_TARGET_KIND_CHECK, name="valid_cleanup_target_kind"),
-            primary_key=True,
-        ),
-        sa.Column("target_id", _Integer, primary_key=True, autoincrement=False),
-        sa.Column("failure_count", _Integer, nullable=False, server_default="0"),
-        sa.Column("retry_at", sa.TIMESTAMP(timezone=True), nullable=False),
-    )
-
 
 def upgrade() -> None:
     _upgrade_projects()
     _upgrade_evaluator_bindings()
-    _create_tombstone_indexes_and_cleanup_failures()
+    _create_tombstone_indexes()
 
 
 def downgrade() -> None:
@@ -131,7 +123,6 @@ def downgrade() -> None:
                     "cleanup; run the server until background cleanup drains first."
                 )
 
-    op.drop_table("cleanup_failures")
     for table in ("dataset_evaluators", "projects"):
         op.drop_index(f"ix_{table}_tombstoned", table_name=table)
 
@@ -159,6 +150,7 @@ def downgrade() -> None:
         )
         batch_op.alter_column("evaluator_id", existing_type=_Integer, nullable=False)
         batch_op.alter_column("dataset_id", existing_type=_Integer, nullable=False)
+        batch_op.drop_column("cleanup_retry_at")
         batch_op.drop_column("deleted_at")
         batch_op.create_unique_constraint(
             "uq_dataset_evaluators_dataset_id_name", ["dataset_id", "name"]
@@ -166,5 +158,6 @@ def downgrade() -> None:
 
     op.drop_index("ix_projects_live_name", table_name="projects")
     with op.batch_alter_table("projects") as batch_op:
+        batch_op.drop_column("cleanup_retry_at")
         batch_op.drop_column("deleted_at")
         batch_op.create_unique_constraint("uq_projects_name", ["name"])
