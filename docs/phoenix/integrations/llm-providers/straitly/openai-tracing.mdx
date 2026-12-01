@@ -1,6 +1,6 @@
 ---
 title: "Straitly Tracing"
-description: "Phoenix provides auto-instrumentation for Straitly through the OpenAI Python Library since Straitly provides an OpenAI-compatible API endpoint."
+description: "Trace Straitly calls in Phoenix. Straitly has an OpenAI-compatible API, so the OpenAI instrumentation works unchanged."
 ---
 
 import RegisterTracerPython from "../../../../snippets/register-tracer-python.mdx";
@@ -43,7 +43,7 @@ Use any model ID from the [Straitly model list](https://straitly.ai/models), for
 
 ## Observe
 
-Now that you have tracing set up, all invocations of the OpenAI client pointed at Straitly will be streamed to your running Phoenix for observability and evaluation.
+Phoenix receives a trace for each call from an OpenAI client that points at Straitly.
 
 ## What Gets Traced
 
