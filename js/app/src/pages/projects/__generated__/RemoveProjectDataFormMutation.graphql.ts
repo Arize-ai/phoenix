@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f79dad520c1057f7530320fa31cf5af4>>
+ * @generated SignedSource<<c5f11574ca098c3ee3c0c4de65c4c013>>
  * @lightSyntaxTransform
  */
 
@@ -8,16 +8,25 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
+import { FragmentRefs } from "relay-runtime";
 export type ClearProjectInput = {
   endTime?: string | null;
   id: string;
 };
+export type TimeRange = {
+  end?: string | null;
+  start?: string | null;
+};
 export type RemoveProjectDataFormMutation$variables = {
   input: ClearProjectInput;
+  projectId: string;
+  timeRange: TimeRange;
 };
 export type RemoveProjectDataFormMutation$data = {
   readonly clearProject: {
-    readonly __typename: "Query";
+    readonly node: {
+      readonly " $fragmentSpreads": FragmentRefs<"ProjectsPageProjectMetricsFragment">;
+    };
   };
 };
 export type RemoveProjectDataFormMutation = {
@@ -31,33 +40,39 @@ var v0 = [
     "defaultValue": null,
     "kind": "LocalArgument",
     "name": "input"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "projectId"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "timeRange"
   }
 ],
 v1 = [
   {
-    "alias": null,
-    "args": [
-      {
-        "kind": "Variable",
-        "name": "input",
-        "variableName": "input"
-      }
-    ],
-    "concreteType": "Query",
-    "kind": "LinkedField",
-    "name": "clearProject",
-    "plural": false,
-    "selections": [
-      {
-        "alias": null,
-        "args": null,
-        "kind": "ScalarField",
-        "name": "__typename",
-        "storageKey": null
-      }
-    ],
-    "storageKey": null
+    "kind": "Variable",
+    "name": "input",
+    "variableName": "input"
   }
+],
+v2 = [
+  {
+    "kind": "Variable",
+    "name": "id",
+    "variableName": "projectId"
+  }
+],
+v3 = {
+  "kind": "Variable",
+  "name": "timeRange",
+  "variableName": "timeRange"
+},
+v4 = [
+  (v3/*:: as any*/)
 ];
 return {
   "fragment": {
@@ -65,7 +80,35 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "RemoveProjectDataFormMutation",
-    "selections": (v1/*:: as any*/),
+    "selections": [
+      {
+        "alias": null,
+        "args": (v1/*:: as any*/),
+        "concreteType": "Query",
+        "kind": "LinkedField",
+        "name": "clearProject",
+        "plural": false,
+        "selections": [
+          {
+            "alias": null,
+            "args": (v2/*:: as any*/),
+            "concreteType": null,
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": [
+              {
+                "args": (v4/*:: as any*/),
+                "kind": "FragmentSpread",
+                "name": "ProjectsPageProjectMetricsFragment"
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ],
     "type": "Mutation",
     "abstractKey": null
   },
@@ -74,19 +117,91 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
     "name": "RemoveProjectDataFormMutation",
-    "selections": (v1/*:: as any*/)
+    "selections": [
+      {
+        "alias": null,
+        "args": (v1/*:: as any*/),
+        "concreteType": "Query",
+        "kind": "LinkedField",
+        "name": "clearProject",
+        "plural": false,
+        "selections": [
+          {
+            "alias": null,
+            "args": (v2/*:: as any*/),
+            "concreteType": null,
+            "kind": "LinkedField",
+            "name": "node",
+            "plural": false,
+            "selections": [
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "__typename",
+                "storageKey": null
+              },
+              {
+                "kind": "InlineFragment",
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": (v4/*:: as any*/),
+                    "kind": "ScalarField",
+                    "name": "traceCount",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": null,
+                    "args": (v4/*:: as any*/),
+                    "kind": "ScalarField",
+                    "name": "sessionCount",
+                    "storageKey": null
+                  },
+                  {
+                    "alias": "latencyMsP50",
+                    "args": [
+                      {
+                        "kind": "Literal",
+                        "name": "probability",
+                        "value": 0.5
+                      },
+                      (v3/*:: as any*/)
+                    ],
+                    "kind": "ScalarField",
+                    "name": "latencyMsQuantile",
+                    "storageKey": null
+                  }
+                ],
+                "type": "Project",
+                "abstractKey": null
+              },
+              {
+                "alias": null,
+                "args": null,
+                "kind": "ScalarField",
+                "name": "id",
+                "storageKey": null
+              }
+            ],
+            "storageKey": null
+          }
+        ],
+        "storageKey": null
+      }
+    ]
   },
   "params": {
-    "cacheID": "1b27a3f7535c3f3943b0f2248d1505a6",
+    "cacheID": "b0aa43606da83bb2ef9e48ca1f4e4b0b",
     "id": null,
     "metadata": {},
     "name": "RemoveProjectDataFormMutation",
     "operationKind": "mutation",
-    "text": "mutation RemoveProjectDataFormMutation(\n  $input: ClearProjectInput!\n) {\n  clearProject(input: $input) {\n    __typename\n  }\n}\n"
+    "text": "mutation RemoveProjectDataFormMutation(\n  $input: ClearProjectInput!\n  $projectId: ID!\n  $timeRange: TimeRange!\n) {\n  clearProject(input: $input) {\n    node(id: $projectId) {\n      __typename\n      ...ProjectsPageProjectMetricsFragment_3E0ZE6\n      id\n    }\n  }\n}\n\nfragment ProjectsPageProjectMetricsFragment_3E0ZE6 on Project {\n  traceCount(timeRange: $timeRange)\n  sessionCount(timeRange: $timeRange)\n  latencyMsP50: latencyMsQuantile(probability: 0.5, timeRange: $timeRange)\n}\n"
   }
 };
 })();
 
-(node as any).hash = "212501fe2d6367ec1503bd7a00c1730f";
+(node as any).hash = "0b23b640082d957caaf885e37cf7faf1";
 
 export default node;
