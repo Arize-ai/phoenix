@@ -168,5 +168,18 @@ test.describe("Dashboards remembered project", () => {
 
     await page.goBack();
     await expect(page).toHaveURL(/\/projects(?:\?|$)/);
+
+    await sideNavigation
+      .getByRole("link", { name: "Dashboards", exact: true })
+      .click();
+    await expect(selectedProject).toBeVisible();
+    const deleteResponse = await page.request.delete(
+      `/v1/projects/${encodeURIComponent(projectName)}`
+    );
+    expect(deleteResponse.ok()).toBeTruthy();
+    await sideNavigation
+      .getByRole("link", { name: "Dashboards", exact: true })
+      .click();
+    await expect(page.getByText("No project selected")).toBeVisible();
   });
 });
