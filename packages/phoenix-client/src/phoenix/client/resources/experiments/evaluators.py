@@ -113,8 +113,37 @@ def _bind_evaluator_signature(sig: inspect.Signature, **kwargs: Any) -> inspect.
     )
 
 
+def _convert_numpy_scalar(value: Any) -> Any:
+    """Returns a NumPy bool or number scalar (np.bool_, np.int64, np.float32, ...) as the
+    Python bool, int or float it holds, and any other value unchanged."""
+    if (
+        type(value).__module__ == "numpy"
+        and getattr(value, "ndim", None) == 0
+        and getattr(getattr(value, "dtype", None), "kind", None) in ("b", "i", "u", "f")
+    ):
+        return value.item()
+    return value
+
+
+def _convert_numpy_score(result: Any) -> Any:
+    """Returns a dict with its ``score`` passed through ``_convert_numpy_scalar``, and any
+    other value unchanged."""
+    if not isinstance(result, dict):
+        return result
+    data = cast(dict[str, Any], result)
+    if "score" not in data:
+        return data
+    return {**data, "score": _convert_numpy_scalar(data["score"])}
+
+
 def _default_eval_scorer(result: Any) -> EvaluationResult:
     """Convert function result to EvaluationResult."""
+    # NumPy scalars are not bool/int/float instances, so convert them before classifying.
+    result = _convert_numpy_scalar(result)
+    if isinstance(result, list):
+        result = [_convert_numpy_score(item) for item in result]  # pyright: ignore[reportUnknownVariableType]
+    else:
+        result = _convert_numpy_score(result)
     if is_score_result(result):
         return _score_result_to_evaluation_result(result)
 

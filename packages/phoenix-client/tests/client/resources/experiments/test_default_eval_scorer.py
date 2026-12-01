@@ -8,6 +8,9 @@ shared scorer also used by ``run_experiment``. A 2-tuple is (score, label) and a
 
 from __future__ import annotations
 
+from typing import Any, cast
+
+import numpy as np
 import pytest
 
 from phoenix.client.resources.experiments.evaluators import (
@@ -54,3 +57,26 @@ class TestDefaultEvalScorer:
     def test_unsupported_type_raises(self) -> None:
         with pytest.raises(ValueError):
             _default_eval_scorer(object())
+
+    @pytest.mark.parametrize(
+        "result, expected",
+        [
+            pytest.param(np.bool_(True), {"score": 1.0, "label": "True"}, id="bool"),
+            pytest.param(np.int64(3), {"score": 3.0}, id="int64"),
+            pytest.param(np.float32(0.5), {"score": 0.5}, id="float32"),
+            pytest.param({"score": np.float32(0.5)}, {"score": 0.5}, id="dict-score"),
+        ],
+    )
+    def test_numpy_scalars_are_python_values(self, result: Any, expected: Any) -> None:
+        scored = _default_eval_scorer(result)
+        assert scored == expected
+        assert type(cast(dict[str, Any], scored)["score"]) is float
+
+    def test_numpy_scores_in_list_of_dicts_are_python_values(self) -> None:
+        scored = _default_eval_scorer([{"score": np.float32(0.5)}, {"score": np.int64(3)}])
+        assert scored == [{"score": 0.5}, {"score": 3}]
+        assert [type(item["score"]) for item in cast(list[dict[str, Any]], scored)] == [float, int]
+
+    def test_numpy_array_is_unsupported(self) -> None:
+        with pytest.raises(ValueError, match="Unsupported evaluation result type"):
+            _default_eval_scorer(np.array([0.5, 0.25]))
