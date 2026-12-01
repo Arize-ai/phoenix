@@ -818,6 +818,7 @@ async def transfer_traces(
                     models.Trace.id,
                     models.Trace.trace_id,
                     models.Trace.project_rowid,
+                    models.Trace.project_session_rowid,
                 ).where(
                     or_(
                         models.Trace.id.in_(trace_rowids),
@@ -845,6 +846,16 @@ async def transfer_traces(
         if len(source_project_rowids) > 1:
             raise HTTPException(
                 detail="Cannot transfer traces from multiple projects",
+                status_code=422,
+            )
+        # Also mirrors the mutation: a moved trace would stay in its source project's session,
+        # so deleting the source project would delete the trace from the destination.
+        if any(trace.project_session_rowid is not None for trace in traces):
+            raise HTTPException(
+                detail=(
+                    "Cannot transfer traces attached to a session; remove the session "
+                    "association before transferring them"
+                ),
                 status_code=422,
             )
 
