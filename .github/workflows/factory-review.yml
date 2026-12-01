@@ -1,12 +1,10 @@
 name: Factory Review
 
-# Reviews a pull request labeled `factory-review`, or dispatched by number, in the factory
-# sandbox. It covers fork PRs, which Claude Code Review skips because `pull_request` gets no
-# secrets for a fork.
+# Reviews pull requests a maintainer labels or dispatches by number.
 on:
   # zizmor: ignore[dangerous-triggers] The job checks out only the base branch and runs
-  # review.py from it. The PR's code runs in the Managed Agents sandbox, which holds no repo
-  # secret, and a ruleset keeps the app's token off every branch but factory/**.
+  # review.py from it. The PR's code runs in the Managed Agents sandbox with read-only
+  # repository access. The Actions runner posts the finished review.
   pull_request_target:
     types: [labeled]
   workflow_dispatch:
@@ -91,9 +89,9 @@ jobs:
           FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           FACTORY_GITHUB_LOGIN: ${{ vars.FACTORY_GITHUB_LOGIN }}
           SESSION_ID: ${{ steps.start.outputs.session_id }}
-          STARTED_AT: ${{ steps.start.outputs.started_at }}
+          PR_HEAD_SHA: ${{ steps.start.outputs.head_sha }}
           STATUS_COMMENT_ID: ${{ steps.start.outputs.status_comment_id }}
-        run: uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" watch --session-id "$SESSION_ID" --started-at "$STARTED_AT" --status-comment-id "$STATUS_COMMENT_ID"
+        run: uv run --script factory/review.py --repo "$GH_REPO" --pr "$PR_NUMBER" --head-sha "$PR_HEAD_SHA" watch --session-id "$SESSION_ID" --status-comment-id "$STATUS_COMMENT_ID"
 
       # The watch step reports its own failures. This uses GITHUB_TOKEN, so it lands even when
       # the app's credentials are what failed.

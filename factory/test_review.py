@@ -1,0 +1,270 @@
+import argparse
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import Mock, call
+
+import github_app
+import pytest
+import review
+
+HEAD_SHA = "1" * 40
+START_SESSION = review.start_session
+
+
+def start_args() -> argparse.Namespace:
+    return argparse.Namespace(
+        pr=42,
+        repo="Arize-ai/phoenix",
+        head_sha=HEAD_SHA,
+        requested_by="contributor",
+        dry_run=False,
+        budget_cents=1000,
+    )
+
+
+@pytest.fixture
+def ready_pr() -> dict[str, Any]:
+    return {
+        "number": 42,
+        "state": "OPEN",
+        "isDraft": False,
+        "labels": [],
+        "headRefOid": HEAD_SHA,
+        "isCrossRepository": True,
+    }
+
+
+@pytest.fixture
+def github_and_session(monkeypatch: pytest.MonkeyPatch, ready_pr: dict[str, Any]) -> Mock:
+    calls = Mock()
+    calls.read_pr.return_value = ready_pr
+    calls.read_repo_permission.return_value = "read"
+    calls.scan_admission.return_value = None
+    calls.read_factory_login.return_value = "factory[bot]"
+    calls.create_app_token.return_value.refresh.return_value = "app-token"
+    calls.start_session.return_value = "session"
+    calls.post_status_comment.return_value = 123
+    for name in (
+        "read_pr",
+        "read_repo_permission",
+        "scan_admission",
+        "read_factory_login",
+        "create_app_token",
+        "start_session",
+        "post_status_comment",
+        "run_gh",
+        "write_github_outputs",
+        "set_verdict_label",
+        "comment_on_pr",
+    ):
+        monkeypatch.setattr(review, name, getattr(calls, name))
+    monkeypatch.setattr(review.anthropic, "Anthropic", Mock())
+    return calls
+
+
+def test_manual_review_still_requires_write_access(github_and_session: Mock) -> None:
+    review.run_start(args=start_args())
+
+    github_and_session.read_repo_permission.assert_called_once_with(login="contributor")
+    github_and_session.scan_admission.assert_not_called()
+    github_and_session.start_session.assert_not_called()
+    assert "needs write access" in github_and_session.comment_on_pr.call_args.kwargs["body"]
+
+
+def test_review_only_mounts_read_credentials(
+    github_and_session: Mock, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    github_and_session.read_repo_permission.return_value = "write"
+    read_token = Mock()
+    read_token.refresh.return_value = "read-token"
+    write_token = Mock()
+    write_token.refresh.return_value = "write-token"
+    github_and_session.create_app_token.side_effect = [write_token, read_token]
+    lock_path = tmp_path / "claude-lock.json"
+    lock_path.write_text(
+        json.dumps(
+            {
+                "resources": {
+                    "./agents/pr-reviewer.md": {"id": "review-agent"},
+                    review.ENVIRONMENT_LOCK_KEY: {"id": "environment"},
+                    "./vaults/review-github.yaml": {"id": "read-vault"},
+                    "./vaults/github.yaml": {"id": "write-vault"},
+                    "./vaults/grafana.yaml": {"id": "grafana-vault"},
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(review, "LOCK_FILE_PATH", lock_path)
+    monkeypatch.setattr(review, "start_session", START_SESSION)
+    monkeypatch.setattr(review, "read_open_factory_threads", Mock(return_value=[]))
+    client = review.anthropic.Anthropic.return_value
+    client.beta.sessions.create.return_value.id = "session"
+    github_and_session.read_pr.return_value.update(
+        baseRefName="main",
+        baseRefOid="2" * 40,
+        headRefName="change",
+        headRepository={"name": "fork"},
+        headRepositoryOwner={"login": "contributor"},
+        _factory_snapshot={},
+    )
+
+    review.run_start(args=start_args())
+
+    assert github_and_session.create_app_token.call_args_list == [
+        call(client=client, repo="Arize-ai/phoenix", vault_lock_key=None),
+        call(
+            client=client,
+            repo="Arize-ai/phoenix",
+            vault_lock_key="./vaults/review-github.yaml",
+            permissions={"contents": "read", "issues": "read", "pull_requests": "read"},
+        ),
+    ]
+    session = client.beta.sessions.create.call_args.kwargs
+    assert session["vault_ids"] == ["read-vault", "grafana-vault"]
+    assert session["resources"] == [
+        {
+            "type": "github_repository",
+            "url": "https://github.com/Arize-ai/phoenix",
+            "authorization_token": "read-token",
+            "checkout": {"type": "commit", "sha": HEAD_SHA},
+        }
+    ]
+    assert github_and_session.write_github_outputs.call_args.kwargs["head_sha"] == HEAD_SHA
+
+
+@pytest.mark.parametrize("outcome", ["post", "stale", "invalid", "untrusted-destination"])
+def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
+    outcome: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = {
+        "body": f"## ❌ Factory review of {HEAD_SHA[:10]}: Request changes",
+        "comments": [{"path": "factory/review.py", "line": 42, "side": "RIGHT", "body": "Finding"}],
+    }
+    if outcome == "untrusted-destination":
+        report["event"] = "APPROVE"
+        report["pr_number"] = 999
+    stop = SimpleNamespace(stop_reason=SimpleNamespace(type="end_turn"), processed_at="finished")
+    wait = Mock(return_value=(Mock(), stop))
+    monkeypatch.setattr(review, "wait_for_session", wait)
+    monkeypatch.setattr(review, "format_cost", Mock(return_value="cost"))
+    monkeypatch.setattr(review, "format_session_link", Mock(return_value="session link"))
+    monkeypatch.setattr(
+        review,
+        "read_completion_text",
+        Mock(
+            return_value="invalid"
+            if outcome == "invalid"
+            else "FACTORY_REVIEW=" + json.dumps(report)
+        ),
+    )
+    monkeypatch.setattr(
+        review,
+        "read_pr",
+        Mock(
+            return_value={
+                "state": "OPEN",
+                "headRefOid": "2" * 40 if outcome == "stale" else HEAD_SHA,
+            }
+        ),
+    )
+    github = Mock(return_value='{"html_url":"https://github.com/review"}')
+    monkeypatch.setattr(review, "run_gh", github)
+    monkeypatch.setattr(review, "resolve_reported_threads", Mock(return_value=0))
+    read_token = Mock()
+    write_token = Mock()
+    write_token.refresh.return_value = "write-token"
+
+    _, verdict = review.watch_session(
+        client=Mock(),
+        review_token=read_token,
+        reporting_token=write_token,
+        repo="Arize-ai/phoenix",
+        session_id="session",
+        pr_number=42,
+        head_sha=HEAD_SHA,
+        factory_login="factory[bot]",
+        watch_minutes=100,
+    )
+
+    assert wait.call_args.kwargs["app_token"] is read_token
+    if outcome != "post":
+        assert verdict is None
+        github.assert_not_called()
+        write_token.refresh.assert_not_called()
+        return
+    assert verdict == "Request changes"
+    assert github.call_args.args == (
+        "api",
+        "--method",
+        "POST",
+        "repos/Arize-ai/phoenix/pulls/42/reviews",
+        "--input",
+        "-",
+    )
+    assert github.call_args.kwargs["token"] == "write-token"
+    assert json.loads(github.call_args.kwargs["input_text"]) == {
+        "commit_id": HEAD_SHA,
+        "event": "COMMENT",
+        **report,
+    }
+
+
+def test_token_minting_scopes_the_review_credential_and_keeps_publisher_out_of_vaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    expires = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    request = Mock(
+        side_effect=[
+            {"id": 42},
+            {"token": "scoped-token", "expires_at": expires},
+            {"id": 42},
+            {"token": "publishing-token", "expires_at": expires},
+        ]
+    )
+    monkeypatch.setattr(github_app, "request_github", request)
+    monkeypatch.setattr(github_app.jwt, "encode", Mock(return_value="signed-app-jwt"))
+    client = Mock()
+    client.beta.vaults.credentials.list.return_value = []
+    common = {
+        "client": client,
+        "repo": "Arize-ai/phoenix",
+        "app_client_id": "factory",
+        "app_private_key": "placeholder",
+    }
+    reviewer = github_app.GitHubAppToken(
+        **common, vault_id="review-vault", permissions=review.REVIEW_PERMISSIONS
+    )
+    publisher = github_app.GitHubAppToken(**common, vault_id=None)
+
+    assert reviewer.refresh() == "scoped-token"
+    assert publisher.refresh() == "publishing-token"
+
+    assert request.call_args_list[1].kwargs["body"] == {
+        "repositories": ["phoenix"],
+        "permissions": {"contents": "read", "issues": "read", "pull_requests": "read"},
+    }
+    assert client.beta.vaults.credentials.create.call_args_list == [
+        call(
+            "review-vault",
+            display_name="GitHub MCP",
+            auth={
+                "type": "static_bearer",
+                "mcp_server_url": "https://api.githubcopilot.com/mcp/",
+                "token": "scoped-token",
+            },
+        ),
+        call(
+            "review-vault",
+            display_name="gh CLI",
+            auth={
+                "type": "environment_variable",
+                "secret_name": "GH_TOKEN",
+                "secret_value": "scoped-token",
+                "networking": {"type": "limited", "allowed_hosts": ["api.github.com"]},
+                "injection_location": {"header": True},
+            },
+        ),
+    ]
