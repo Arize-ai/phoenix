@@ -67,6 +67,9 @@ The result boots new sandboxes (`daytona.create(image.id)`); a Linux
 sandbox keeps running. A macOS
 sandbox must be persistent and stopped; the capture answers
 `DISK_NOT_READY` while its disk is not ready yet (retry later).
+While a sandbox is still starting (Linux, Windows) or stopping (macOS), this submission
+retries `SANDBOX_TRANSITION_IN_PROGRESS` for up to 30 seconds;
+other conflicts are raised immediately.
 The credential needs `write:sandboxes` in addition to `write:images`;
 without it the capture raises `ForbiddenError` (403).
 
@@ -122,6 +125,19 @@ def create_snapshot(name: str, /) -> Snapshot
 
 Capture this sandbox, memory and disk, as a new `Snapshot`
 (`POST /sandboxes/{id}/snapshots`).
+
+Linux sandboxes only, and only while running: a macOS sandbox raises
+`NotSupportedForClassError` (409). For a persistent macOS
+sandbox, pausing it keeps its memory instead, and `capture_image`
+captures its disk once it is stopped; a macOS sandbox that is not
+persistent has neither option. The API also
+refuses with `ConflictError` (409) a sandbox that is not
+running, one whose saved state is unavailable, one with an attached
+volume, and a snapshot name that already exists.
+
+While the sandbox is still starting, this submission
+retries `SANDBOX_TRANSITION_IN_PROGRESS` for up to 30 seconds;
+other conflicts are raised immediately.
 
 The credential needs `write:sandboxes` in addition to
 `write:snapshots`; without it the capture raises
@@ -241,6 +257,12 @@ def fork(*,
 
 Fork this sandbox and return the fork's handle.
 
+Fork requires a persistent sandbox (`persistent=True` on create);
+on one that is not, the API raises `ConflictError` (409).
+Sandboxes with attached volumes cannot fork.
+While the source is still starting, stopping or pausing, the API may report
+`SANDBOX_TRANSITION_IN_PROGRESS`. This submission retries that code
+for up to 30 seconds; other conflicts are raised immediately.
 By default the fork continues from the source's memory (running
 processes included). `memory=False` copies only the disk, and the
 fork boots fresh. A macOS fork copies the disk only: omit `memory`
@@ -254,8 +276,8 @@ the fork; a value above about 24.8 days, the timer maximum, waits with
 no deadline) bounds the wait for the state the fork settles in: a fork of
 a running source waits for `started`, even if a macOS fork is
 temporarily `stopped` while its source releases the disk. A fork of
-a paused or stopped macOS source waits for `stopped`. Linux forks
-otherwise rest `paused` for a memory fork of a paused source, else
+a paused or stopped macOS source waits for `stopped`. Forks of a
+persistent Linux source otherwise rest `paused` for a memory fork of a paused source, else
 `stopped` (call `start()`). Like `create()`, `fork()` never raises
 because of how the wait ended: the default 60-second budget may return
 a not-yet-started handle. When the budget runs out or the fork fails,
@@ -295,13 +317,15 @@ def pause(*, timeout: float = 60) -> None
 
 Pause the sandbox with its memory and wait until it is `paused`.
 
+Persistence is required; sandboxes with volumes cannot pause. Memory
+and processes survive pause/resume, unlike stop/start, which keeps disk.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A pause that fails returns the sandbox to `started`; this
-then raises `SandboxTerminalStateError`. A paused macOS sandbox
+then raises `SandboxTerminalStateError` once the wait's reads
+confirm it, after up to one 30-second long-poll read. A paused macOS sandbox
 keeps its memory on its Mac. With auto-renew on, it keeps its
 reservation renewing; otherwise the sandbox is stopped, with its disk,
-before the reservation ends. Which sandboxes can pause is the API's
-decision.
+before the reservation ends.
 
 #### Sandbox.refresh\_data
 
@@ -354,6 +378,48 @@ won.
 def reset_network_policy(*, if_match: str) -> NetworkPolicyInfo
 ```
 
+#### Sandbox.restart
+
+```python
+def restart(*, timeout: float = 60) -> None
+```
+
+Restart a running persistent sandbox and wait until it is `started` again.
+
+The sandbox stops, keeping its disk, then starts again; running processes and
+memory are not kept. Linux and Windows sandboxes only. `timeout` is the wait
+budget in seconds, counted from the restart's acceptance (default 60; `0`, or
+a value above about 24.8 days, = no deadline); there is no option to return
+without waiting.
+
+The wait counts `started` only after it has seen the sandbox leave it
+(`stopping`, `stopped` or a start state), so the `started` before the
+restart never ends it. A target state the events stream reports during the wait
+ends a step of it with no read. A terminal state it reports gets one confirming
+read, which decides, except `destroyed`; when that read fails, the reported
+state is raised. A state the events stream already held when a step began
+(possibly from before the restart), target or terminal, counts only once a read
+shows it, except a held `destroyed`; when that read fails transiently, the
+long-poll reads decide, any other failed read is raised as itself, and a spent
+budget is the timeout.
+
+Reaching `error`, `destroying` or `destroyed` raises
+`SandboxTerminalStateError`; so does a return to `stopped` or
+`paused` once the wait has seen the start begin. The wait runs out
+(`RequestTimeoutError`) when the start after the stop is refused, or
+fails before the wait sees it begin, and the sandbox stays `stopped` (the
+reason is in `error`), and when the sandbox stops and starts again between
+two of the wait's observations (reads or events). Reads are not always in order:
+a read that shows a start state before the stop can let the `started` before
+the restart end the wait.
+
+Whether the sandbox can restart is the API's decision; a refusal surfaces as its
+typed error: a sandbox class that cannot restart (macOS) raises
+`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`), a sandbox that
+is not persistent or not running `ConflictError` (`CONFLICT`), a
+suspended organization `OrgSuspendedError`, and a project at its monthly
+budget `ProjectBudgetExceededError`.
+
 #### Sandbox.resume
 
 ```python
@@ -364,7 +430,26 @@ Resume a paused sandbox and wait until it is `started`.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A resume that cannot finish ends `stopped`; this then
-raises `SandboxTerminalStateError`.
+raises `SandboxTerminalStateError`. A macOS sandbox is read once
+more after the events stream reports `started`, while budget
+remains, for its boot mode and reservation; a failed read keeps the
+observed success. Other fields, `spot_evicted_at` and the
+`lifecycle_policy` deadlines included, are as of the last read.
+
+Whether the sandbox can resume is the API's decision; a refusal
+surfaces as its typed error. A sandbox that is not paused, or whose
+saved state is unavailable, raises `ConflictError` with
+`CONFLICT`, and a sandbox class that cannot resume raises
+`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`). A
+paused macOS sandbox whose Mac reservation is ending raises
+`ConflictError` with
+`NO_ACTIVE_RESERVATION`: its memory is on that Mac, so another
+reservation cannot take it over. The sandbox is stopped with its disk
+when the reservation ends, and `start` can then start it under
+another reservation. A suspended organization raises
+`OrgSuspendedError`, a project at its monthly budget
+`ProjectBudgetExceededError`, and a resume the platform cannot
+take now `ServiceUnavailableError`.
 
 #### Sandbox.rotate\_signing\_key
 
@@ -395,7 +480,7 @@ def run_code(code: str,
              env: Optional[Mapping[str, str]] = None) -> InterpreterResult
 ```
 
-Execute code and return its result: an alias for `interpreter.run()`, same parameters.
+Execute code and return its result: an alias for `interpreter.run()`, same parameters and errors.
 
 #### Sandbox.set\_labels
 
@@ -432,11 +517,19 @@ terminal state raises `SandboxTerminalStateError`. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
 typed error.
 If a stop or pause is still in progress, wait for it to settle before
-sending start or resume, using the same timeout budget.
+sending start or resume, using the same timeout budget. A sandbox that
+is already `starting` (a start or resume another caller sent) is
+waited for without a new request; when that operation fails and the
+sandbox returns to `stopped` or `paused`, this raises
+`SandboxTerminalStateError` once the wait's long-poll reads
+confirm either state (up to one 30-second slice).
 
 A stopped macOS sandbox starts with its disk and size on any Mac of the
-organization; after a start on a different Mac, iCloud asks the user to
-sign in again. It raises `ConflictError` with
+organization (the handle reads the sandbox once more after the events
+stream reports `started`, while budget remains, for its boot mode and
+reservation; a failed read keeps the observed success). Other fields,
+`spot_evicted_at` and the `lifecycle_policy` deadlines included,
+are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
 `DISK_NOT_READY` while its disk is not ready yet (retry later),
 `NO_FREE_SLOT` when no Mac of the organization has space for its
 size, `MAC_DISK_FULL` when the Mac with space is low on free disk
@@ -459,7 +552,7 @@ Stop the sandbox and wait until it is `stopped`.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
 terminal state raises `SandboxTerminalStateError`. Which
-sandboxes can stop (today: persistent macOS sandboxes) is the API's
+sandboxes can stop (persistent non-GPU sandboxes, including macOS) is the API's
 decision; a refusal surfaces as its typed error. While it is stopped,
 toolbox calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`);
@@ -533,14 +626,31 @@ Wait until the sandbox reaches `until` (one state or any of several) and return 
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a value
 above about 24.8 days, waits without a deadline). Running out raises `RequestTimeoutError`;
-reaching `destroying`, `destroyed` or `error` first raises
-`SandboxTerminalStateError`. A terminal state the events hub
-reports is confirmed with one read before it raises, while the wait has
-budget left, unless that state already came from a full read or is
-`destroyed`. When the events hub has reported nothing decisive, the
+reaching `destroyed` or `error` first (or `destroying`, unless
+`until` includes `destroyed`) raises
+`SandboxTerminalStateError`. A wait decided by a target event
+from the sandbox events stream makes no further request. A terminal
+event (`error`, `destroying`) gets one confirming read before the
+wait raises, except after a `destroyed` report, once the budget is
+spent, or when that state already came from a full read; when that
+read is skipped or fails, the handle carries the reported state and the
+wait raises it. The handle takes an event's state and error message (an
+event without one clears the handle's), and keeps its other fields, `spot_evicted_at`, the
+`lifecycle_policy` deadlines and the activity clock included, as of
+the last read (`refresh_data` reloads them). Only `start`
+and `resume` of a macOS sandbox read once more after the target
+event, while budget remains and never after `destroyed`, for the boot
+mode and the reservation; a failed read keeps the observed success.
+When the events hub has reported nothing decisive, the
 last part of a bounded budget (up to 5 s) reads the state from the
 server, so a state the hub missed still ends the wait; the same holds
-for the other lifecycle waits and the create and fork waits.
+for the other lifecycle waits and the create and fork waits. A read
+that fails transiently (no response, a stalled read, HTTP 429 other
+than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
+back-off within the budget, and the timeout then carries the last
+failure as its cause; without a deadline (`timeout=0`) it is retried
+until the server answers or the caller cancels. Any other failed read
+is raised at once.
 
 #### Sandbox.access\_token
 
@@ -686,9 +796,10 @@ def labels() -> Optional[Mapping[str, str]]
 
 The sandbox labels: a fresh copy on every read (changing it changes
 nothing); replace them with `set_labels`. `None` until the API
-has reported them: a `create*()` or `fork()` handle whose wait read
-nothing holds only what the create response carries (call
-`refresh_data` to load them).
+has reported them: a `create*()` handle whose wait read nothing, or a
+`fork()` handle whose detail read failed or was skipped, holds only
+what the create or fork response carries (call `refresh_data`
+to load them).
 
 #### Sandbox.lifecycle\_policy
 
@@ -738,7 +849,8 @@ The sandbox name; `None` until the API reports it.
 def persistent() -> Optional[bool]
 ```
 
-macOS only: whether a stop keeps the disk; `None` until known.
+Whether writable state survives stop/start and memory survives
+pause/resume; `None` until known.
 
 #### Sandbox.ports
 
@@ -957,9 +1069,10 @@ def labels() -> Optional[Mapping[str, str]]
 
 The sandbox labels: a fresh copy on every read (changing it changes
 nothing); replace them with `set_labels`. `None` until the API
-has reported them: a `create*()` or `fork()` handle whose wait read
-nothing holds only what the create response carries (call
-`refresh_data` to load them).
+has reported them: a `create*()` handle whose wait read nothing, or a
+`fork()` handle whose detail read failed or was skipped, holds only
+what the create or fork response carries (call `refresh_data`
+to load them).
 
 #### AsyncSandbox.cpu
 
@@ -1046,7 +1159,8 @@ macOS only: how the sandbox resumed, as reported by the API, or None.
 def persistent() -> Optional[bool]
 ```
 
-macOS only: whether a stop keeps the disk; `None` until known.
+Whether writable state survives stop/start and memory survives
+pause/resume; `None` until known.
 
 #### AsyncSandbox.spot
 
@@ -1270,7 +1384,7 @@ async def run_code(code: str,
                    env: Optional[Mapping[str, str]] = None) -> InterpreterResult
 ```
 
-Execute code and return its result: an alias for `interpreter.run()`, same parameters.
+Execute code and return its result: an alias for `interpreter.run()`, same parameters and errors.
 
 #### AsyncSandbox.to\_json
 
@@ -1349,14 +1463,31 @@ Wait until the sandbox reaches `until` (one state or any of several) and return 
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a value
 above about 24.8 days, waits without a deadline). Running out raises `RequestTimeoutError`;
-reaching `destroying`, `destroyed` or `error` first raises
-`SandboxTerminalStateError`. A terminal state the events hub
-reports is confirmed with one read before it raises, while the wait has
-budget left, unless that state already came from a full read or is
-`destroyed`. When the events hub has reported nothing decisive, the
+reaching `destroyed` or `error` first (or `destroying`, unless
+`until` includes `destroyed`) raises
+`SandboxTerminalStateError`. A wait decided by a target event
+from the sandbox events stream makes no further request. A terminal
+event (`error`, `destroying`) gets one confirming read before the
+wait raises, except after a `destroyed` report, once the budget is
+spent, or when that state already came from a full read; when that
+read is skipped or fails, the handle carries the reported state and the
+wait raises it. The handle takes an event's state and error message (an
+event without one clears the handle's), and keeps its other fields, `spot_evicted_at`, the
+`lifecycle_policy` deadlines and the activity clock included, as of
+the last read (`refresh_data` reloads them). Only `start`
+and `resume` of a macOS sandbox read once more after the target
+event, while budget remains and never after `destroyed`, for the boot
+mode and the reservation; a failed read keeps the observed success.
+When the events hub has reported nothing decisive, the
 last part of a bounded budget (up to 5 s) reads the state from the
 server, so a state the hub missed still ends the wait; the same holds
-for the other lifecycle waits and the create and fork waits.
+for the other lifecycle waits and the create and fork waits. A read
+that fails transiently (no response, a stalled read, HTTP 429 other
+than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
+back-off within the budget, and the timeout then carries the last
+failure as its cause; without a deadline (`timeout=0`) it is retried
+until the server answers or the caller cancels. Any other failed read
+is raised at once.
 
 #### AsyncSandbox.start
 
@@ -1372,11 +1503,19 @@ terminal state raises `SandboxTerminalStateError`. Whether the
 sandbox can be started is the API's decision: a refusal surfaces as its
 typed error.
 If a stop or pause is still in progress, wait for it to settle before
-sending start or resume, using the same timeout budget.
+sending start or resume, using the same timeout budget. A sandbox that
+is already `starting` (a start or resume another caller sent) is
+waited for without a new request; when that operation fails and the
+sandbox returns to `stopped` or `paused`, this raises
+`SandboxTerminalStateError` once the wait's long-poll reads
+confirm either state (up to one 30-second slice).
 
 A stopped macOS sandbox starts with its disk and size on any Mac of the
-organization; after a start on a different Mac, iCloud asks the user to
-sign in again. It raises `ConflictError` with
+organization (the handle reads the sandbox once more after the events
+stream reports `started`, while budget remains, for its boot mode and
+reservation; a failed read keeps the observed success). Other fields,
+`spot_evicted_at` and the `lifecycle_policy` deadlines included,
+are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
 `DISK_NOT_READY` while its disk is not ready yet (retry later),
 `NO_FREE_SLOT` when no Mac of the organization has space for its
 size, `MAC_DISK_FULL` when the Mac with space is low on free disk
@@ -1399,7 +1538,7 @@ Stop the sandbox and wait until it is `stopped`.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline); running out raises `RequestTimeoutError`, and a
 terminal state raises `SandboxTerminalStateError`. Which
-sandboxes can stop (today: persistent macOS sandboxes) is the API's
+sandboxes can stop (persistent non-GPU sandboxes, including macOS) is the API's
 decision; a refusal surfaces as its typed error. While it is stopped,
 toolbox calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`);
@@ -1413,13 +1552,15 @@ async def pause(*, timeout: float = 60) -> None
 
 Pause the sandbox with its memory and wait until it is `paused`.
 
+Persistence is required; sandboxes with volumes cannot pause. Memory
+and processes survive pause/resume, unlike stop/start, which keeps disk.
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A pause that fails returns the sandbox to `started`; this
-then raises `SandboxTerminalStateError`. A paused macOS sandbox
+then raises `SandboxTerminalStateError` once the wait's reads
+confirm it, after up to one 30-second long-poll read. A paused macOS sandbox
 keeps its memory on its Mac. With auto-renew on, it keeps its
 reservation renewing; otherwise the sandbox is stopped, with its disk,
-before the reservation ends. Which sandboxes can pause is the API's
-decision.
+before the reservation ends.
 
 #### AsyncSandbox.resume
 
@@ -1431,7 +1572,68 @@ Resume a paused sandbox and wait until it is `started`.
 
 `timeout` is the wait budget in seconds (default 60; `0`, or a
 value above about 24.8 days, = no deadline). A resume that cannot finish ends `stopped`; this then
-raises `SandboxTerminalStateError`.
+raises `SandboxTerminalStateError`. A macOS sandbox is read once
+more after the events stream reports `started`, while budget
+remains, for its boot mode and reservation; a failed read keeps the
+observed success. Other fields, `spot_evicted_at` and the
+`lifecycle_policy` deadlines included, are as of the last read.
+
+Whether the sandbox can resume is the API's decision; a refusal
+surfaces as its typed error. A sandbox that is not paused, or whose
+saved state is unavailable, raises `ConflictError` with
+`CONFLICT`, and a sandbox class that cannot resume raises
+`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`). A
+paused macOS sandbox whose Mac reservation is ending raises
+`ConflictError` with
+`NO_ACTIVE_RESERVATION`: its memory is on that Mac, so another
+reservation cannot take it over. The sandbox is stopped with its disk
+when the reservation ends, and `start` can then start it under
+another reservation. A suspended organization raises
+`OrgSuspendedError`, a project at its monthly budget
+`ProjectBudgetExceededError`, and a resume the platform cannot
+take now `ServiceUnavailableError`.
+
+#### AsyncSandbox.restart
+
+```python
+async def restart(*, timeout: float = 60) -> None
+```
+
+Restart a running persistent sandbox and wait until it is `started` again.
+
+The sandbox stops, keeping its disk, then starts again; running processes and
+memory are not kept. Linux and Windows sandboxes only. `timeout` is the wait
+budget in seconds, counted from the restart's acceptance (default 60; `0`, or
+a value above about 24.8 days, = no deadline); there is no option to return
+without waiting.
+
+The wait counts `started` only after it has seen the sandbox leave it
+(`stopping`, `stopped` or a start state), so the `started` before the
+restart never ends it. A target state the events stream reports during the wait
+ends a step of it with no read. A terminal state it reports gets one confirming
+read, which decides, except `destroyed`; when that read fails, the reported
+state is raised. A state the events stream already held when a step began
+(possibly from before the restart), target or terminal, counts only once a read
+shows it, except a held `destroyed`; when that read fails transiently, the
+long-poll reads decide, any other failed read is raised as itself, and a spent
+budget is the timeout.
+
+Reaching `error`, `destroying` or `destroyed` raises
+`SandboxTerminalStateError`; so does a return to `stopped` or
+`paused` once the wait has seen the start begin. The wait runs out
+(`RequestTimeoutError`) when the start after the stop is refused, or
+fails before the wait sees it begin, and the sandbox stays `stopped` (the
+reason is in `error`), and when the sandbox stops and starts again between
+two of the wait's observations (reads or events). Reads are not always in order:
+a read that shows a start state before the stop can let the `started` before
+the restart end the wait.
+
+Whether the sandbox can restart is the API's decision; a refusal surfaces as its
+typed error: a sandbox class that cannot restart (macOS) raises
+`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`), a sandbox that
+is not persistent or not running `ConflictError` (`CONFLICT`), a
+suspended organization `OrgSuspendedError`, and a project at its monthly
+budget `ProjectBudgetExceededError`.
 
 #### AsyncSandbox.fork
 
@@ -1444,6 +1646,12 @@ async def fork(*,
 
 Fork this sandbox and return the fork's handle.
 
+Fork requires a persistent sandbox (`persistent=True` on create);
+on one that is not, the API raises `ConflictError` (409).
+Sandboxes with attached volumes cannot fork.
+While the source is still starting, stopping or pausing, the API may report
+`SANDBOX_TRANSITION_IN_PROGRESS`. This submission retries that code
+for up to 30 seconds; other conflicts are raised immediately.
 By default the fork continues from the source's memory (running
 processes included). `memory=False` copies only the disk, and the
 fork boots fresh. A macOS fork copies the disk only: omit `memory`
@@ -1457,8 +1665,8 @@ the fork; a value above about 24.8 days, the timer maximum, waits with
 no deadline) bounds the wait for the state the fork settles in: a fork of
 a running source waits for `started`, even if a macOS fork is
 temporarily `stopped` while its source releases the disk. A fork of
-a paused or stopped macOS source waits for `stopped`. Linux forks
-otherwise rest `paused` for a memory fork of a paused source, else
+a paused or stopped macOS source waits for `stopped`. Forks of a
+persistent Linux source otherwise rest `paused` for a memory fork of a paused source, else
 `stopped` (call `start()`). Like `create()`, `fork()` never raises
 because of how the wait ended: the default 60-second budget may return
 a not-yet-started handle. When the budget runs out or the fork fails,
@@ -1586,6 +1794,9 @@ The result boots new sandboxes (`daytona.create(image.id)`); a Linux
 sandbox keeps running. A macOS
 sandbox must be persistent and stopped; the capture answers
 `DISK_NOT_READY` while its disk is not ready yet (retry later).
+While a sandbox is still starting (Linux, Windows) or stopping (macOS), this submission
+retries `SANDBOX_TRANSITION_IN_PROGRESS` for up to 30 seconds;
+other conflicts are raised immediately.
 The credential needs `write:sandboxes` in addition to `write:images`;
 without it the capture raises `ForbiddenError` (403).
 
@@ -1608,6 +1819,19 @@ async def create_snapshot(name: str, /) -> Snapshot
 
 Capture this sandbox, memory and disk, as a new `Snapshot`
 (`POST /sandboxes/{id}/snapshots`).
+
+Linux sandboxes only, and only while running: a macOS sandbox raises
+`NotSupportedForClassError` (409). For a persistent macOS
+sandbox, pausing it keeps its memory instead, and `capture_image`
+captures its disk once it is stopped; a macOS sandbox that is not
+persistent has neither option. The API also
+refuses with `ConflictError` (409) a sandbox that is not
+running, one whose saved state is unavailable, one with an attached
+volume, and a snapshot name that already exists.
+
+While the sandbox is still starting, this submission
+retries `SANDBOX_TRANSITION_IN_PROGRESS` for up to 30 seconds;
+other conflicts are raised immediately.
 
 The credential needs `write:sandboxes` in addition to
 `write:snapshots`; without it the capture raises
@@ -1814,7 +2038,7 @@ class SandboxLimits()
 class SandboxResourceLimits()
 ```
 
-Per-sandbox maximums for Linux sandboxes: `cores_max` in cores and `memory_max_mib`.
+Per-sandbox maximums for Linux sandboxes: `max_cores` in cores and `max_memory_mib` in MiB.
 
 **Attributes**:
 
@@ -1831,7 +2055,12 @@ class SandboxLifecycle()
 Lifecycle policy as the API reports it.
 
 `timeout_seconds` is the timeout duration; `timeout_at` is the current absolute deadline it
-derives. `idle_timeout_at` is when `on_idle_timeout` becomes eligible
+derives. On a handle a `create*()` method returned, these are the values
+as the create set them. The server restarts that countdown and the idle
+clock when the sandbox first starts, which can happen after the create
+returned even when the handle's `state` already reads `started`; then
+`timeout_at`, `idle_timeout_at` and `last_activity_at` move, and
+`refresh_data()` reads the new values. `idle_timeout_at` is when `on_idle_timeout` becomes eligible
 to fire — `last_activity_at + idle_expiry_seconds` — and any activity
 (traffic, SSH, a non-PTY process or code execution started through the
 process API that is still running — `exec`, `process.start`,
@@ -1986,6 +2215,7 @@ containment match; timestamp starts are inclusive and ends are exclusive.
 - `image_ref` _Optional\[str\] = None_
 - `image_ref_prefix` _Optional\[str\] = None_
 - `labels` _Optional\[Mapping\[str, str\]\] = None_
+- `persistent` _Optional\[bool\] = None_
 - `spot` _Optional\[bool\] = None_
 - `forked_from` _Optional\[str\] = None_
 - `min_cores` _Optional\[float\] = None_

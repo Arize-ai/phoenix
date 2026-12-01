@@ -114,6 +114,9 @@ Snapshot this sandbox's filesystem as a new `Image`
 stopped; the capture answers `DISK_NOT_READY` while its disk is not ready
 yet (retry later). The credential needs `write:sandboxes` in addition to
 `write:images`; without it the capture throws `ForbiddenError` (403).
+While the sandbox is still starting (Linux, Windows) or stopping (macOS),
+submission retries `SANDBOX_TRANSITION_IN_PROGRESS` (409) for up to
+30 seconds; other conflicts are raised immediately.
 
 **Parameters**:
 
@@ -188,9 +191,20 @@ createSnapshot(name: string): Promise<Snapshot>;
 ```
 
 Capture this sandbox, memory and disk, as a new `Snapshot`
-(`POST /sandboxes/{id}/snapshots`). The credential needs `write:sandboxes`
+(`POST /sandboxes/{id}/snapshots`). Linux sandboxes only, and only while
+running: a macOS sandbox throws `NotSupportedForClassError` (409). For a
+persistent macOS sandbox, pausing it keeps its memory instead, and
+`captureImage()` captures its disk once it is stopped; a macOS sandbox
+that is not persistent has neither option.
+The API also refuses with `ConflictError` (409) a sandbox that is not
+running, one whose saved state is unavailable, one with an attached
+volume, and a snapshot name that already exists.
+The credential needs `write:sandboxes`
 in addition to `write:snapshots`; without it the capture throws
 `ForbiddenError` (403).
+While the sandbox is still starting, submission retries
+`SANDBOX_TRANSITION_IN_PROGRESS` (409) for up to 30 seconds;
+other conflicts are raised immediately.
 
 **Parameters**:
 
@@ -338,7 +352,9 @@ another log source.
 fork(options: ForkOptions = {}): Promise<Sandbox>;
 ```
 
-Fork this sandbox and return the fork handle.
+Fork this sandbox and return the fork handle. Only a persistent sandbox
+(`persistent: true` on create) without attached volumes can be forked;
+otherwise the API throws `ConflictError` (409).
 
 By default the fork continues from the source's memory (running processes
 included). `memory: false` copies only the disk, after which the fork boots
@@ -362,6 +378,10 @@ source's fork waits for `stopped`; Linux uses the resting states above.
 Like `create()`, the wait returns the handle when its budget expires or
 the fork fails: even the default 60 seconds may return a not-yet-started
 handle. Check the returned handle's `state`.
+
+While the source is still starting, stopping or pausing, submission retries
+`SANDBOX_TRANSITION_IN_PROGRESS` (409) for up to 30 seconds. Other conflicts
+are raised immediately; the readiness budget starts after acceptance.
 
 **Parameters**:
 
@@ -476,9 +496,10 @@ get labels(): Readonly<Record<string, string>> | undefined;
 ```
 
 The sandbox labels; undefined until the API has reported them (a
-`create*()` or `fork()` handle whose wait read nothing holds only what the
-create response carries: call `refreshData()` to load them). Replace them
-with `setLabels()`.
+`create*()` handle whose wait read nothing, or a `fork()` handle whose
+detail read failed or was skipped, holds only what the create or fork
+response carries: call `refreshData()` to load them). Replace them with
+`setLabels()`.
 
 **Returns**:
 
@@ -556,10 +577,13 @@ pause(options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
 Pause the sandbox with its memory and wait until it is paused.
-A return to started means the pause failed. A paused macOS sandbox keeps
+A return to started means the pause failed; this then throws
+`SandboxTerminalStateError` once the wait's reads confirm it, after up to
+one 30-second long-poll read. A paused macOS sandbox keeps
 its memory on its Mac. With auto-renew on, it keeps its reservation
 renewing; otherwise the sandbox is stopped, with its disk, before the
-reservation ends.
+reservation ends. Only a persistent sandbox can pause (`persistent: true`
+on create); on one that is not, the API throws `ConflictError` (409).
 
 **Parameters**:
 
@@ -575,8 +599,8 @@ reservation ends.
 get persistent(): boolean | undefined;
 ```
 
-macOS only: whether the sandbox preserves its disk when stopped; undefined on a
- handle whose metadata has not been loaded yet.
+Whether the sandbox keeps writable state across stop/start and memory
+across pause/resume; undefined until known.
 
 **Returns**:
 
@@ -731,6 +755,55 @@ resetNetworkPolicy(options: IfMatchOptions): Promise<NetworkPolicyInfo>;
 
 - `Promise<NetworkPolicyInfo>`
 
+#### restart()
+
+```ts
+restart(options: LifecycleWaitOptions = {}): Promise<void>;
+```
+
+Restart a running persistent sandbox and wait until it is started again.
+
+The sandbox stops, keeping its disk, then starts again; running processes
+and memory are not kept. Linux and Windows sandboxes only. `timeoutSeconds`
+is the wait budget, counted from the restart's acceptance (default 60; `0`,
+or a value above about 24.8 days, = no deadline); there is no option to
+return without waiting.
+
+The wait counts `started` only after it has seen the sandbox leave it
+(`stopping`, `stopped` or a start state), so the `started` before the
+restart never ends it. A target state the events stream reports during the
+wait ends a step of it with no read. A terminal state it reports gets one
+confirming read, which decides, except `destroyed`; when that read fails,
+the reported state is thrown. A state the events stream already held when a
+step began (possibly from before the restart), target or terminal, counts
+only once a read shows it, except a held `destroyed`; when that read fails
+transiently, the long-poll reads decide, any other failed read is thrown as
+itself, and a spent budget is the timeout.
+
+Reaching `error`, `destroying` or `destroyed` throws `SandboxTerminalStateError`; so
+does a return to `stopped` or `paused` once the wait has seen the start
+begin. The wait runs out (`RequestTimeoutError`) when the start after the
+stop is refused, or fails before the wait sees it begin, and the sandbox
+stays `stopped` (the reason is in `error`), and when the sandbox stops and
+starts again between two of the wait's observations (reads or events).
+Reads are not always in order: a read that shows a start state before the
+stop can let the `started` before the restart end the wait.
+
+Whether the sandbox can restart is the API's decision; a refusal surfaces
+as its typed error: a sandbox class that cannot restart (macOS) throws
+`NotSupportedForClassError` (`NOT_SUPPORTED_FOR_CLASS`), a sandbox that is
+not persistent or not running `ConflictError` (`CONFLICT`), a suspended
+organization `OrgSuspendedError`, and a project at its monthly budget
+`ProjectBudgetExceededError`.
+
+**Parameters**:
+
+- `options` _LifecycleWaitOptions = \{\}_
+
+**Returns**:
+
+- `Promise<void>`
+
 #### resume()
 
 ```ts
@@ -738,7 +811,25 @@ resume(options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
 Resume a paused sandbox and wait until it is started.
-A return to stopped means the resume failed.
+A return to stopped means the resume failed; this then throws
+`SandboxTerminalStateError`. A macOS sandbox is read once more after the
+events stream reports `started`, while budget remains, for its boot mode
+and reservation; a failed read keeps the observed success. Other fields,
+`spotEvictedAt` and the lifecycle-policy deadlines included, are as of
+the last read.
+
+Whether the sandbox can resume is the API's decision; a refusal surfaces
+as its typed error. A sandbox that is not paused, or whose saved state is
+unavailable, throws `ConflictError` with `CONFLICT`, and a sandbox class
+that cannot resume throws `NotSupportedForClassError`
+(`NOT_SUPPORTED_FOR_CLASS`). A paused macOS sandbox whose Mac reservation
+is ending throws `ConflictError` with `NO_ACTIVE_RESERVATION`: its memory
+is on that Mac, so another reservation cannot take it over. The sandbox
+is stopped with its disk when the reservation ends, and `start()` can then
+start it under another reservation. A suspended organization throws
+`OrgSuspendedError`, a project at its monthly budget
+`ProjectBudgetExceededError`, and a resume the platform cannot take now
+`ServiceUnavailableError`.
 
 **Parameters**:
 
@@ -768,7 +859,7 @@ new key. The key itself is never returned.
 runCode(code: string, options: InterpreterRunOptions = {}): Promise<InterpreterResult>;
 ```
 
-Execute code and return its result: an alias for `InterpreterService.run`, same options.
+Execute code and return its result: an alias for `InterpreterService.run`, same options and errors.
 
 **Parameters**:
 
@@ -856,11 +947,18 @@ start(options: LifecycleWaitOptions = {}): Promise<void>;
 
 Start a stopped sandbox, or resume a paused one, and wait until it is started.
 If stop or pause is still in progress, wait for it to settle before
-sending start or resume, using the same timeout budget.
+sending start or resume, using the same timeout budget. A sandbox that is
+already `starting` (a start or resume another caller sent) is waited for
+without a new request; when that operation fails and the sandbox returns
+to `stopped` or `paused`, this throws `SandboxTerminalStateError` once the
+wait's long-poll reads confirm either state (up to one 30-second slice).
 
 A stopped macOS sandbox starts with its disk and size on any Mac of the
-organization; after a start on a different Mac, iCloud asks the user to
-sign in again. It throws `ConflictError` with `DISK_NOT_READY` while its
+organization (the handle reads the sandbox once more after the events
+stream reports `started`, while budget remains, for its boot mode and
+reservation; a failed read keeps the observed success). Other fields,
+`spotEvictedAt` and the lifecycle-policy deadlines included, are as of
+the last read. After a start on a different Mac, iCloud asks the user to sign in again. It throws `ConflictError` with `DISK_NOT_READY` while its
 disk is not ready yet (retry later), `NO_FREE_SLOT` when no Mac of the
 organization has space for its size, `MAC_DISK_FULL` when the Mac with
 space is low on free disk space, and `NO_ACTIVE_RESERVATION` when the
@@ -901,6 +999,8 @@ stop(options: LifecycleWaitOptions = {}): Promise<void>;
 Stop the sandbox and wait until it is stopped. While it is stopped, toolbox
 calls (process, files, git, …) and its preview URLs answer
 `SandboxNotRunningError` (409, `SANDBOX_NOT_RUNNING`); `start()` it first.
+Stop requires persistence and is unavailable on GPU. Disk survives
+stop/start; memory and running processes do not. The API decides support.
 
 **Parameters**:
 
@@ -1017,9 +1117,18 @@ Wait for one or more public sandbox states.
 `timeoutSeconds` is a caller wait budget in seconds. The default is 60; `0`,
 or a value above about 24.8 days (the timer maximum), waits without a deadline. Timeout raises `RequestTimeoutError`, and
 a terminal state before the target raises `SandboxTerminalStateError`.
-A terminal state the events hub reports is confirmed with one read before it raises,
-while the wait has budget left, unless that state already came from a full read or
-is `destroyed`. When the events hub has reported nothing decisive, the last part
+A wait decided by a target event from the sandbox events stream makes no further
+request. A terminal event (`error`, `destroying`) gets one confirming read before
+the wait throws, except after a `destroyed` report, once the budget is spent, or
+when that state already came from a full read; when that read is skipped or fails,
+the handle carries the reported state and the wait throws it. The handle takes an
+event's state and error message (an event without one clears the handle's), and keeps
+its other fields, `spotEvictedAt`, the
+lifecycle-policy deadlines and the activity clock included, as of the last read
+(`refreshData()` reloads them). Only `start()` and `resume()` of a macOS sandbox read
+once more after the target event, while budget remains and never after `destroyed`,
+for the boot mode and the reservation; a failed read keeps the observed success.
+When the events hub has reported nothing decisive, the last part
 of a bounded budget (up to 5 s) reads the state from the server, so a state the
 hub missed still ends the wait; the same holds for the other lifecycle waits and
 the create and fork waits.
@@ -1117,7 +1226,12 @@ server) is passed through as its wire string.
 
 - `timeoutSeconds?` _number_
 - `onTimeout?` _string_
-- `timeoutAt?` _string_
+- `timeoutAt?` _string_ - The current absolute timeout deadline. On a handle `create*()` returned,
+  it is the value as the create set it. The server restarts the countdown
+  and the idle clock when the sandbox first starts, which can happen after
+  the create returned even when the handle's `state` already reads
+  `started`; then it, `idleTimeoutAt` and `lastActivityAt` move, and
+  `refreshData()` reads the new values.
 - `idleExpirySeconds?` _number_
 - `onIdleTimeout?` _string_
 - `idleTimeoutAt?` _string_ - When `onIdleTimeout` becomes eligible to fire:
@@ -1193,6 +1307,7 @@ timestamp ends are exclusive.
 - `imageRef?` _string_
 - `imageRefPrefix?` _string_
 - `labels?` _Readonly\<Record\<string, string\>\>_ - Containment: every listed label must match.
+- `persistent?` _boolean_ - Filter by persistence; omitted (or JavaScript null) leaves both kinds.
 - `spot?` _boolean_
 - `forkedFrom?` _string_ - Sandboxes forked from this sandbox id.
 - `minCores?` _number_ - Inclusive bounds on `cores_max` (the CPU limit), in cores (1 core = 2 vCPUs).

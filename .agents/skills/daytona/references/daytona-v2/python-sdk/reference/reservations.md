@@ -79,6 +79,11 @@ min_count (default count) is the fewest to accept: with fewer Macs free or fewer
 def get(reservation_id: str, /) -> MacReservation
 ```
 
+Fetch one Mac reservation of the organization by its id.
+
+A reservation that does not exist, or belongs to another organization,
+raises `NotFoundError`.
+
 #### ReservationsService.iter
 
 ```python
@@ -212,6 +217,11 @@ Every reservation of the organization, draining page by page.
 ```python
 async def get(reservation_id: str, /) -> MacReservation
 ```
+
+Fetch one Mac reservation of the organization by its id.
+
+A reservation that does not exist, or belongs to another organization,
+raises `NotFoundError`.
 
 #### AsyncReservationsService.renew
 

@@ -52,7 +52,9 @@
 - [CreateTopUpSessionRequest](#createtopupsessionrequest)
 - [CreateV0SandboxImportRequest](#createv0sandboximportrequest)
 - [CreateVolumeRequest](#createvolumerequest)
+- [DataPolicy](#datapolicy)
 - [DeclineInvitationRequest](#declineinvitationrequest)
+- [DesktopConfig](#desktopconfig)
 - [Entitlements](#entitlements)
 - [ErrorBody](#errorbody)
 - [ExchangeTokenRequest](#exchangetokenrequest)
@@ -122,6 +124,7 @@
 - [ProjectApiKeyWithContext](#projectapikeywithcontext)
 - [ProjectApiKeyWithToken](#projectapikeywithtoken)
 - [ProjectBudget](#projectbudget)
+- [ProjectDataPolicy](#projectdatapolicy)
 - [ProjectLifecyclePolicy](#projectlifecyclepolicy)
 - [ProjectLimits](#projectlimits)
 - [ProjectMemberList](#projectmemberlist)
@@ -157,18 +160,22 @@
 - [SandboxPortPage](#sandboxportpage)
 - [SandboxSearchPage](#sandboxsearchpage)
 - [SandboxSearchSort](#sandboxsearchsort)
+- [SandboxSecretAttachment](#sandboxsecretattachment)
 - [SandboxSecrets](#sandboxsecrets)
 - [SandboxStatus](#sandboxstatus)
 - [SandboxUsage](#sandboxusage)
 - [SandboxUsageHistory](#sandboxusagehistory)
 - [Secret](#secret)
 - [SecretPage](#secretpage)
+- [SecretSearchPage](#secretsearchpage)
+- [SecretSearchSort](#secretsearchsort)
 - [SetAutomaticTopUpRequest](#setautomatictopuprequest)
 - [SetBalanceNotificationRequest](#setbalancenotificationrequest)
 - [SetBillingContactRequest](#setbillingcontactrequest)
 - [SetOtelConfigRequest](#setotelconfigrequest)
 - [SetPlanRequest](#setplanrequest)
 - [SetProjectBudgetRequest](#setprojectbudgetrequest)
+- [SetProjectDataPolicyRequest](#setprojectdatapolicyrequest)
 - [SetRegistryRequest](#setregistryrequest)
 - [SetSandboxLabelsRequest](#setsandboxlabelsrequest)
 - [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest)
@@ -204,6 +211,7 @@
 - [UpdateProjectRequest](#updateprojectrequest)
 - [UpdateReservationRequest](#updatereservationrequest)
 - [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest)
+- [UpdateSecretRequest](#updatesecretrequest)
 - [UpdateServiceAccountRequest](#updateserviceaccountrequest)
 - [UsagePeriodPage](#usageperiodpage)
 - [UsageReport](#usagereport)
@@ -212,10 +220,16 @@
 - [V0SandboxImport](#v0sandboximport)
 - [V0SandboxPage](#v0sandboxpage)
 - [Volume](#volume)
+- [VolumeBucketOrigin](#volumebucketorigin)
 - [VolumeMount](#volumemount)
 - [VolumePage](#volumepage)
+- [VolumeSearchPage](#volumesearchpage)
+- [VolumeSearchSort](#volumesearchsort)
+- [VolumeSearchStatus](#volumesearchstatus)
 - [VolumeType](#volumetype)
 - [Wallet](#wallet)
+- [WebhookPortalAccess](#webhookportalaccess)
+- [WebhooksStatus](#webhooksstatus)
 - [AuditActionGroup](#auditactiongroup)
 - [AuditLogEntry](#auditlogentry)
 - [Balance](#balance)
@@ -235,6 +249,8 @@
 - [CpuArchAvailability](#cpuarchavailability)
 - [CpuCatalogRegion](#cpucatalogregion)
 - [CpuType](#cputype)
+- [DesktopEnvironment](#desktopenvironment)
+- [DesktopResolution](#desktopresolution)
 - [ApiErrorCode](#apierrorcode)
 - [ImageRetention](#imageretention)
 - [ImageSourceValue](#imagesourcevalue)
@@ -268,8 +284,11 @@
 - [PaymentMethod](#paymentmethod)
 - [Permission](#permission)
 - [Plan](#plan)
+- [DataPolicyStatus](#datapolicystatus)
+- [UncoveredResource](#uncoveredresource)
 - [EffectiveLifecyclePolicies](#effectivelifecyclepolicies)
 - [ProjectLifecycleDefaults](#projectlifecycledefaults)
+- [ProjectImageBuildLimits](#projectimagebuildlimits)
 - [ProjectSandboxLimits](#projectsandboxlimits)
 - [ProjectMember](#projectmember)
 - [ProjectServiceAccount](#projectserviceaccount)
@@ -279,14 +298,18 @@
 - [RegistrationToken](#registrationtoken)
 - [RegistryKind](#registrykind)
 - [Role](#role)
+- [DesktopSettings](#desktopsettings)
 - [ImageReference](#imagereference)
 - [LifecyclePolicy](#lifecyclepolicy)
 - [PortAssignment](#portassignment)
 - [SnapshotReference](#snapshotreference)
 - [SandboxListItem](#sandboxlistitem)
+- [SandboxSecretAttachmentBinding](#sandboxsecretattachmentbinding)
+- [SandboxSecretBinding](#sandboxsecretbinding)
 - [SandboxUsageSample](#sandboxusagesample)
 - [UsageHistoryResolution](#usagehistoryresolution)
 - [UsagePeriod](#usageperiod)
+- [SecretSearchListItem](#secretsearchlistitem)
 - [SnapshotClass](#snapshotclass)
 - [SnapshotListItem](#snapshotlistitem)
 - [SsoConnection](#ssoconnection)
@@ -295,6 +318,7 @@
 - [UsageReportResolution](#usagereportresolution)
 - [V0Sandbox](#v0sandbox)
 - [VolumeStatus](#volumestatus)
+- [VolumeSearchListItem](#volumesearchlistitem)
 - [BillingType](#billingtype)
 - [BalanceApplicableTo](#balanceapplicableto)
 - [BalanceType](#balancetype)
@@ -311,6 +335,7 @@
 - [MsaStatus](#msastatus)
 - [MsaDiscountType](#msadiscounttype)
 - [PaymentMethodBrand](#paymentmethodbrand)
+- [UncoveredResourceKind](#uncoveredresourcekind)
 - [EffectiveLinuxLifecyclePolicies](#effectivelinuxlifecyclepolicies)
 - [EffectiveMacosLifecyclePolicies](#effectivemacoslifecyclepolicies)
 - [EphemeralLifecycleDefaults](#ephemerallifecycledefaults)
@@ -448,7 +473,7 @@ The customer's own bucket, for a bucket volume with origin `external`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `credentials` | null \| [BucketCredentials](#bucketcredentials) | No | The secret names used to access the bucket. |
+| `credentials` | null \| [BucketCredentials](#bucketcredentials) | No | How the platform accesses the bucket: two project secret names, or an IAM role to assume. |
 | `endpoint` | string \| null | No | Non-AWS S3 endpoint (`http(s)://…`); absent or empty means AWS. |
 | `name` | string | Yes | The bucket name. |
 | `origin` | null \| [ExternalBucketOrigin](#externalbucketorigin) | No | The bucket origin. Defaults to `external`; managed buckets are requested by omitting this whole object. |
@@ -610,7 +635,7 @@ Settings for creating a macOS sandbox.
 | `ports` | array of [PortMapping](#portmapping) | No | Ports exposed when the sandbox starts. |
 | `region_id` | string \| null | No | The region to create the sandbox in. When omitted: the named reservation's region. Otherwise, when Macs are offered in exactly one region, that region; when they are offered in several, the project's or organization's default region if it is one of them, else `region_id` is required (`400 BAD_REQUEST`). With no Mac region offered, the project's default region, then the organization's, then `earth`. |
 | `reservation` | string \| null | No | Omitted uses any Mac reservation of the organization in the region that fits this size. "new" buys a reservation of the cheapest available Mac model that fits this size. A reservation ID uses only that reservation. An accepted create can wait for space on a Mac until `create_timeout_seconds`. |
-| `secrets` | array of string | No | Names of project secrets to attach. Secret values are used only for requests to their allowed hosts. |
+| `secrets` | array of [SandboxSecretAttachment](#sandboxsecretattachment) | No | Project secrets to attach. Each is a secret name, injected under an environment variable of the same name, or an object that names the variable: `{"name": "tenant-a-openai", "env": "OPENAI_API_KEY"}`. Secret values are used only for requests to their allowed hosts. |
 | `volumes` | array of [VolumeMount](#volumemount) | No | Disk volumes to attach, as on Linux: at most 8, each read-write. Each volume uses its `size_gib` (100 GiB when omitted) of disk space on the sandbox's Mac, beside the sandbox's disk. A sandbox with volumes cannot be persistent. A bucket volume returns 400. |
 | `wait_seconds` | integer (int64) \| null | No | Seconds to hold the response until the sandbox is `running`, capped at 3 by default. Omitted uses the cap, `0` returns immediately, and a negative value returns 400. The response carries the status reached when the wait ends. |
 
@@ -740,6 +765,7 @@ Settings for creating a Linux sandbox from an image.
 | `cpu_arch` | string \| null | No | The CPU architecture the sandbox requires. Omit it to use the region default — unless the image was imported from Daytona v0 and `cpu_type` is omitted too, in which case the architecture that image was imported for is used. |
 | `cpu_type` | string \| null | No | Preferred CPU type. |
 | `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
+| `desktop` | [DesktopConfig](#desktopconfig) | No | Provision a Linux desktop. An empty object selects XFCE at 1280×720. Requires desktop creates to be enabled. Boot limits must be at least 1 core and 2048 MiB for XFCE, or 2 cores and 8192 MiB for GNOME. |
 | `disk_max_mib` | integer (int32) \| null | No | Per-sandbox disk limit in MiB. Same semantics as `cores_max`; when restoring a snapshot, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
 | `env` | map of string | No | Sandbox-specific environment variables (real values, verbatim). Names must be POSIX-ish identifiers (`[A-Za-z_][A-Za-z0-9_]*`). Names the platform reserves for its own use, including every `DAYTONA_*` name other than `DAYTONA_API_URL`, `DAYTONA_OTEL_ENDPOINT` and `DAYTONA_DOCKER_START` (so `DAYTONA_SANDBOX_TOKEN` too), fail the create with 400 naming the key. |
@@ -751,9 +777,10 @@ Settings for creating a Linux sandbox from an image.
 | `memory_mib` | integer (int32) \| null | No | Reserved memory in MiB. |
 | `name` | string \| null | No | Sandbox name. A name is generated when omitted. |
 | `network_policy` | null \| [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest) | No | Outbound network rules applied to the sandbox. |
+| `persistent` | boolean | No | Whether the sandbox keeps its disk across stop and start and its memory across pause and resume. Linux stop, start, pause, resume and fork require a persistent sandbox. Defaults to `false`. |
 | `ports` | array of [PortMapping](#portmapping) | No | Ports exposed when the sandbox starts. |
 | `region_id` | string \| null | No | The region to create the sandbox in. Any listed region, including `earth` (anywhere). When omitted: the project's default region, then the organization's, then `earth`. |
-| `secrets` | array of string | No | Secret names made available to the sandbox. |
+| `secrets` | array of [SandboxSecretAttachment](#sandboxsecretattachment) | No | Project secrets to attach. Each is a secret name, injected under an environment variable of the same name, or an object that names the variable: `{"name": "tenant-a-openai", "env": "OPENAI_API_KEY"}`. |
 | `spot` | boolean | No | Whether to use discounted interruptible capacity. Defaults to `false`. |
 | `user` | string \| null | No | Default operating-system user. |
 | `volumes` | array of [VolumeMount](#volumemount) | No | Volumes mounted in the sandbox. |
@@ -810,11 +837,26 @@ Settings for creating a sandbox import from Daytona v0.
 | `size_gib` | integer (int32) \| null | No | Scratch size in GiB. Defaults to 100. Disk volumes only — supplying it on a bucket volume is a 400. |
 | `type` | null \| [VolumeType](#volumetype) | No | The volume type. Defaults to `disk`. |
 
+## DataPolicy
+
+The data policy of an organization, project or sandbox. `standard`: the default. `zdr`: zero data retention, which is not available yet: no sandbox can be created under it.
+
+Type: string: `standard`, `zdr`
+
 ## DeclineInvitationRequest
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `token` | string | Yes | The invitation token. |
+
+## DesktopConfig
+
+Desktop settings. Omit a member for its default: xfce, 1280×720.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `environment` | [DesktopEnvironment](#desktopenvironment) | No | Desktop session: xfce or gnome. Omitted = xfce. |
+| `resolution` | [DesktopResolution](#desktopresolution) | No | Desktop resolution: 1024x768, 1280x720 or 1920x1080. Omitted = 1280x720. |
 
 ## Entitlements
 
@@ -1142,6 +1184,7 @@ An organization.
 |-------|------|----------|-------------|
 | `budget_stop_grace_seconds` | integer (int64) | Yes | The delay before budget-held sandboxes are stopped or deleted; macOS sandboxes, which run on a prepaid Mac reservation, keep running. |
 | `created_at` | string (date-time) | Yes | When the organization was created. |
+| `data_policy` | [DataPolicy](#datapolicy) | No | The organization's data policy, set by Daytona. A project can be stricter than its organization, never looser. |
 | `from_v0` | boolean | Yes | Whether the organization was migrated from Daytona v0. |
 | `id` | string (uuid) | Yes | The organization ID. |
 | `max_sandbox_timeout_seconds` | integer (int32) \| null | Yes | The organization's own cap on sandbox timeouts, in seconds; null uses the plan maximum, or the platform maximum when there is no plan maximum. The plan maximum bounds this value; `GET /orgs/{id}/limits` reports the cap in effect. |
@@ -1196,6 +1239,8 @@ Type: [OrganizationApiKey](#organizationapikey) & object
 
 ## OrganizationLimits
 
+An organization's limits and current usage. Some organization limits are not returned. Daytona determines them for each organization to keep the platform available for everyone. A create that reaches one is refused with `LIMIT_EXCEEDED`; contact support to request a higher limit.
+
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `api_keys_per_organization` | [UsageLimit](#usagelimit) | Yes | The organization's live API-key limit and current usage. |
@@ -1207,7 +1252,7 @@ Type: [OrganizationApiKey](#organizationapikey) & object
 | `sandbox_timeout` | [SandboxTimeoutLimits](#sandboxtimeoutlimits) | Yes | Sandbox timeout maximums. |
 | `sandboxes` | [SandboxLimits](#sandboxlimits) | Yes | Sandbox count limits. |
 | `secrets_per_project` | [UsageLimit](#usagelimit) | Yes | The maximum number of secrets in any one project and the highest current usage. |
-| `storage` | [StorageLimits](#storagelimits) | Yes | Volume, image, and snapshot count limits. |
+| `storage` | [StorageLimits](#storagelimits) | Yes | Volume, image, and snapshot counts. Their organization limits are not returned. |
 
 ## OrganizationMember
 
@@ -1463,6 +1508,7 @@ The signed-in user's standing against the required privacy policy.
 |-------|------|----------|-------------|
 | `created_at` | string (date-time) | Yes | When the project was created. |
 | `created_by` | string (uuid) \| null | No | The user who created the project, when visible. |
+| `data_policy` | [DataPolicy](#datapolicy) | No | The project's own data policy. The policy new sandboxes are created under is `zdr` when the project or its organization is `zdr`. |
 | `default` | boolean | Yes | Whether this is the organization's default project. |
 | `id` | string (uuid) | Yes | The project ID. |
 | `name` | string | Yes | The project name. |
@@ -1527,6 +1573,20 @@ A project's monthly spend budget and its current state.
 | `stop_at` | string (date-time) \| null | No | When the budget grace period ends: `exceeded_at` plus the grace period. Running sandboxes may then be stopped or deleted; macOS sandboxes on prepaid reservations keep running. Null when there is no active hold or the deadline falls on or after the next UTC month, when the hold expires. |
 | `updated_at` | string (date-time) \| null | Yes | When a member last set the budget, or null when no budget is set. Spend evaluations do not change it. |
 
+## ProjectDataPolicy
+
+A project's data policy.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `data_policy` | [DataPolicy](#datapolicy) | Yes | The project's own data policy. |
+| `effective_data_policy` | [DataPolicy](#datapolicy) | Yes | The policy new sandboxes in the project are created under: `zdr` when the project or its organization is `zdr`. |
+| `not_covered` | array of [UncoveredResource](#uncoveredresource) | Yes | Existing resources of the project the effective policy does not cover, at most 1000: a policy applies only to sandboxes created after it is set. These are the live sandboxes created under the standard policy, and every image, snapshot and volume of the project. The list holds the resources the organization's home region knows of. |
+| `not_covered_count` | integer (int64) | Yes | How many existing resources the effective policy does not cover; more than the length of `not_covered` when the list is cut at 1000. |
+| `notice` | string \| null | Yes | What the effective policy means for sandbox creation, or null under the standard policy. |
+| `project_id` | string (uuid) | Yes | The project ID. |
+| `status` | [DataPolicyStatus](#datapolicystatus) | Yes | Whether every region applies the project's current data policy. |
+
 ## ProjectLifecyclePolicy
 
 | Field | Type | Required | Description |
@@ -1536,12 +1596,13 @@ A project's monthly spend budget and its current state.
 
 ## ProjectLimits
 
-The project's own sandbox limits, each with the project's current usage
-against it.
+The project's own limits on sandboxes and image builds, each with the
+project's current usage against it.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `sandboxes` | [ProjectSandboxLimits](#projectsandboxlimits) | Yes | The project's sandbox count limits. A stored limit is always returned, and takes effect only while limit enforcement is turned on. |
+| `image_builds` | [ProjectImageBuildLimits](#projectimagebuildlimits) | Yes | The project's image-build limits. |
+| `sandboxes` | [ProjectSandboxLimits](#projectsandboxlimits) | Yes | The project's sandbox counts. Only the concurrent count can carry a project limit. |
 
 ## ProjectMemberList
 
@@ -1722,6 +1783,9 @@ A sandbox and its current configuration.
 | `cpu` | number (double) | Yes | Reserved CPU, in cores (1 core = 2 vCPUs). |
 | `create_timeout_at` | string (date-time) \| null | No | Create deadline; absent after the sandbox reaches its target status. |
 | `created_at` | string (date-time) \| null | No | When the sandbox was created. |
+| `data_policy` | [DataPolicy](#datapolicy) | No | The data policy the sandbox was created under. It never changes: a later change to the project's or organization's policy applies only to sandboxes created after it. |
+| `deleted_at` | string (date-time) | No | When the sandbox was deleted. Present only on `GET /sandboxes/{id}`, and only when the status is `deleted`; omitted from batch-wait (`GET /sandboxes/batch-wait`) snapshots. A deleted sandbox stays readable for a while after its deletion; after that, reading it returns 404. |
+| `desktop` | [DesktopSettings](#desktopsettings) | No | Desktop settings this sandbox was created with: the create request, or for a restored or forked sandbox the settings captured from its source. Not live state: a desktop restart can change them. GET /computeruse/display/info reports the live display size. Omitted when the sandbox has no desktop, and from batch-wait (`GET /sandboxes/batch-wait`) snapshots. |
 | `disk_max_mib` | integer (int32) \| null | No | Maximum writable disk size in MiB. |
 | `disk_mib` | integer (int32) | Yes | Writable disk size in MiB. |
 | `error` | string \| null | No | Failure detail, or null when no failure is recorded. |
@@ -1781,6 +1845,7 @@ The result of an accepted sandbox create.
 | `create_timeout_at` | string (date-time) \| null | No | Create deadline, or null after the sandbox reaches its target status. |
 | `id` | string | Yes | The sandbox ID. |
 | `image` | null \| [ImageReference](#imagereference) | No | The image the sandbox boots. For a create without `image`, this is the platform default image; omitted for a sandbox restored from a snapshot. |
+| `lifecycle_policy` | null \| [LifecyclePolicy](#lifecyclepolicy) | No | Automatic timeout and idle-expiry behavior: the object `GET /sandboxes/{id}` returns, as the create set it (on an idempotent replay, as the sandbox has it now). Starting the sandbox restarts `timeout_at` and `idle_timeout_at`, so after a start, even one `status` already reports as `running`, `GET /sandboxes/{id}` returns the new deadlines. Null when the policy could not be read. |
 | `name` | string | Yes | Sandbox name (caller-provided or the generated `sandbox-<short-id>`). |
 | `reservation_id` | string \| null | No | The Mac reservation that the sandbox runs on; null until the sandbox reaches a Mac. |
 | `status` | string | Yes | Initial lifecycle status — `pending`, or the sandbox's current status on an idempotent replay. |
@@ -1865,6 +1930,13 @@ A page of matching sandboxes.
 
 Type: string: `created_at`, `updated_at`, `last_activity_at`, `name`, `cores`, `memory_mib`, `disk_mib`
 
+## SandboxSecretAttachment
+
+One secret to attach: a secret name, injected under that name, or an
+object that names the variable separately.
+
+Type: string \| [SandboxSecretAttachmentBinding](#sandboxsecretattachmentbinding)
+
 ## SandboxSecrets
 
 The secrets attached to a sandbox: the requested names and how far the
@@ -1873,6 +1945,7 @@ sandbox has applied them.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `applied_revision` | integer (int64) \| null | No | Revision the sandbox has applied, or null before the first one. |
+| `bindings` | array of [SandboxSecretBinding](#sandboxsecretbinding) | No | The requested secrets and the environment variable each is injected under, in the order of `secrets`. |
 | `capture_status` | string \| null | No | For a restored or forked sandbox, how much of the source's secrets the copy received: `complete`, `partial` or an unknown status. |
 | `capture_unresolved_count` | integer (int32) \| null | No | For a `partial` copy, how many of the source's secrets the copy did not receive. |
 | `desired_revision` | integer (int64) | Yes | Revision of the requested secrets. |
@@ -1925,6 +1998,21 @@ GET /secrets response envelope.
 | `next_cursor` | string \| null | No | The opaque continuation token, or null on the last page. |
 | `secrets` | array of [Secret](#secret) | Yes | The secrets in this page. |
 
+## SecretSearchPage
+
+A page of matching secrets.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `next_cursor` | string \| null | No | Continuation token; null on the last page. |
+| `secrets` | array of [SecretSearchListItem](#secretsearchlistitem) | Yes | Matching secrets in this page. |
+| `total` | integer (int64) | Yes | Number of matching secrets, exact when `total_relation` is `eq`. |
+| `total_relation` | [SearchTotalRelation](#searchtotalrelation) | Yes | Whether total is exact (`eq`) or a lower bound (`gte`). |
+
+## SecretSearchSort
+
+Type: string: `name`, `created_at`, `updated_at`
+
 ## SetAutomaticTopUpRequest
 
 | Field | Type | Required | Description |
@@ -1968,6 +2056,14 @@ unknown field is rejected with `400`.
 |-------|------|----------|-------------|
 | `monthly_limit_cents` | integer (int64) | Yes | The monthly budget, in US cents: an integer from `100` ($1.00) to `100000000000` ($1 billion). |
 
+## SetProjectDataPolicyRequest
+
+Body of the project data policy write. Unknown fields are rejected.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `data_policy` | [DataPolicy](#datapolicy) | Yes | The project's data policy. Only `zdr` will be accepted: switching a project back to `standard` is done by Daytona. |
+
 ## SetRegistryRequest
 
 Registry credentials. Passwords are encrypted at rest and are write-only.
@@ -2005,7 +2101,7 @@ Request body for `PUT /sandboxes/{id}/labels`: the full replacement label set.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `secrets` | array of string | Yes | The complete desired set of project secret names. Required; send `[]` to detach every secret. |
+| `secrets` | array of [SandboxSecretAttachment](#sandboxsecretattachment) | Yes | The complete desired set of project secrets. Each is a secret name or an object that names the variable. A secret already attached keeps its variable unless the item sets `env`; a newly attached one is injected under its own name unless the item sets `env`. Required; send `[]` to detach every secret. |
 
 ## SetSecretRequest
 
@@ -2232,9 +2328,10 @@ are refused.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `max_concurrent_builds` | integer (int64) \| null | No | The most image builds the project may run at once, or null for no project limit. |
 | `max_concurrent_vms` | integer (int64) \| null | No | The most sandboxes the project may run at once, or null for no project limit. |
-| `max_persistent_vms` | integer (int64) \| null | No | The most persistent sandboxes the project may have, or null for no project limit. |
-| `max_total_vms` | integer (int64) \| null | No | The most sandboxes the project may have, resting ones included, or null for no project limit. |
+| `max_persistent_vms` | integer (int64) \| null | No | Cannot be set on a project: projects do not limit their persistent sandbox count. Send null or omit it; an integer is refused. |
+| `max_total_vms` | integer (int64) \| null | No | Cannot be set on a project: projects do not limit their total sandbox count. Send null or omit it; an integer is refused. |
 
 ## UpdateProjectRequest
 
@@ -2261,6 +2358,18 @@ Unknown fields return 400 instead of being ignored.
 | `on_idle_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | Action to run when the idle expiry elapses. |
 | `on_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | Action to run when the timeout expires. |
 | `timeout_seconds` | integer (int64) \| null | No | Seconds before the timeout action runs. Supplying a value restarts the countdown. |
+
+## UpdateSecretRequest
+
+A partial update of an existing secret. Every field is optional; an
+absent field keeps its stored value. Without `value`, `allowed_domains`
+can only remove hosts from the stored scope.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `allowed_domains` | array of string | No | The replacement egress scope, in the same form as on create. Without `value`, every entry must already be covered by the stored scope: a request can remove hosts the value reaches, never add them. To add hosts, send `value` too. Omit it to keep the stored scope. |
+| `description` | string \| null | No | The replacement description; `null` clears it. Omit it to keep the stored description. |
+| `value` | string | No | The replacement value (max 64 KiB). Write-only — never echoed back. Omit it to keep the stored value. |
 
 ## UpdateServiceAccountRequest
 
@@ -2356,6 +2465,10 @@ A volume available to the project.
 | `used_bytes` | integer (int64) \| null | No | Logical file usage in bytes, or null before the first usage report. |
 | `used_bytes_at` | string (date-time) \| null | No | When `used_bytes` was observed, or null when usage is unknown. |
 
+## VolumeBucketOrigin
+
+Type: string: `platform`, `external`, `claimed`
+
 ## VolumeMount
 
 A volume attachment as requested on `POST /sandboxes`.
@@ -2365,7 +2478,7 @@ A volume attachment as requested on `POST /sandboxes`.
 | `mount_path` | string | Yes | The absolute path inside the sandbox, with no `..`. It is normalized (repeated slashes, `.` components and a trailing slash removed) and may not be `/` or be on or beneath a system directory: `/bin`, `/boot`, `/dev`, `/etc`, `/lib`, `/lib32`, `/lib64`, `/mnt/scratch`, `/overlay`, `/proc`, `/sbin`, `/sys` or `/usr`. It may not be equal to or beneath another mount's `mount_path`. |
 | `read_only` | boolean \| null | No | Mount without write access. Supported only for bucket volumes. |
 | `subpath` | string \| null | No | Mount only this subtree: a subdirectory for a disk volume, a key prefix under the volume's own prefix for a bucket volume. A relative path with no empty or `..` segments and no control characters. |
-| `volume` | string | Yes | The volume name or a `vol_` id. |
+| `volume` | string | Yes | The volume name or a `vol_` id. A sandbox can mount a volume once. |
 
 ## VolumePage
 
@@ -2375,6 +2488,25 @@ Response envelope for `GET /volumes`.
 |-------|------|----------|-------------|
 | `next_cursor` | string \| null | No | The opaque continuation token, or null on the last page. |
 | `volumes` | array of [Volume](#volume) | Yes | The volumes in this page. |
+
+## VolumeSearchPage
+
+A page of matching volumes.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `next_cursor` | string \| null | No | Continuation token; null on the last page. |
+| `total` | integer (int64) | Yes | Number of matching volumes, exact when `total_relation` is `eq`. |
+| `total_relation` | [SearchTotalRelation](#searchtotalrelation) | Yes | Whether total is exact (`eq`) or a lower bound (`gte`). |
+| `volumes` | array of [VolumeSearchListItem](#volumesearchlistitem) | Yes | Matching volumes in this page. |
+
+## VolumeSearchSort
+
+Type: string: `created_at`, `updated_at`, `name`, `used_bytes`, `last_used_at`, `size_gib`
+
+## VolumeSearchStatus
+
+Type: string: `ready`, `deleting`, `error`
 
 ## VolumeType
 
@@ -2392,6 +2524,29 @@ Type: string: `disk`, `bucket`
 | `paid_credits_balance_cents` | integer (int64) | Yes | The purchased-credit balance in cents. |
 | `total_amount_due_this_month_cents` | integer (int64) | Yes | The amount due in the current month, in cents. |
 | `total_spent_this_month_cents` | integer (int64) | Yes | The amount spent in the current month, in cents. |
+
+## WebhookPortalAccess
+
+A short-lived webhook portal session.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `token` | string | Yes | The portal session token, a short-lived bearer credential scoped to the organization's webhook application. |
+| `url` | string | Yes | The portal URL to embed, carrying the token. |
+
+## WebhooksStatus
+
+An organization's webhook state, as the management routes answer it.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `created_at` | string (date-time) \| null | No | When the organization's webhook state was first recorded. |
+| `has_endpoints` | boolean | Yes | Whether the application has at least one endpoint, as last checked. |
+| `initialized` | boolean | Yes | Whether the organization has a webhook application. |
+| `last_error` | string \| null | No | The last initialization error code, or `null` after a success. |
+| `organization_id` | string (uuid) | Yes | The organization ID. |
+| `svix_application_id` | string \| null | No | The webhook provider's application ID, when initialized. |
+| `updated_at` | string (date-time) \| null | No | When the organization's webhook state last changed. |
 
 ## AuditActionGroup
 
@@ -2488,12 +2643,14 @@ An organization audit log entry.
 
 ## BucketCredentials
 
-Secret names used to access an external bucket.
+How the platform accesses an external bucket: either both secret names, or
+`role_arn` alone.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `access_key_secret` | string | Yes | The project secret containing the access key. |
-| `secret_key_secret` | string | Yes | The project secret containing the secret key. |
+| `access_key_secret` | string \| null | No | The project secret containing the access key. |
+| `role_arn` | string \| null | No | An IAM role in your AWS account that the platform assumes, with your organization ID as its `ExternalId`. Replaces the secret names; AWS buckets only. |
+| `secret_key_secret` | string \| null | No | The project secret containing the secret key. |
 
 ## ExternalBucketOrigin
 
@@ -2598,12 +2755,27 @@ covered regions.
 | `name` | string | Yes | Display name. |
 | `tier` | integer (int32) | Yes | Relative performance rank within the architecture; higher is faster. |
 
+## DesktopEnvironment
+
+Linux desktop session selected at create time.
+
+Type: string: `xfce`, `gnome`
+
+## DesktopResolution
+
+Supported display geometry: 1024×768, 1280×720, or 1920×1080.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `height` | integer (int32) | Yes | Height in pixels. |
+| `width` | integer (int32) | Yes | Width in pixels. |
+
 ## ApiErrorCode
 
 Stable machine-readable error codes, returned as `ErrorBody.code`
 when `source` is `DAYTONA_API`.
 
-Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
+Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `DELETE_LOCK_TIMEOUT`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `SANDBOX_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOKS_NOT_INITIALIZED`, `WEBHOOKS_PROVIDER_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `VOLUME_NOT_FOUND`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `BUCKET_ROLE_INVALID`, `BUCKET_ROLE_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
 
 ## ImageRetention
 
@@ -2797,7 +2969,7 @@ Type: [UsageLimit](#usagelimit) & object
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `concurrent` | [UsageLimit](#usagelimit) | Yes | The concurrent sandbox limit and current usage. |
-| `total` | [UsageLimit](#usagelimit) | Yes | The total sandbox limit and current usage. |
+| `total` | [UsageLimit](#usagelimit) | Yes | The total sandbox count. Its organization limit is not returned, so `limit` is always `null`. |
 
 ## SandboxResourceLimits
 
@@ -2822,15 +2994,15 @@ The longest sandbox timeout the organization allows now, and how high its own ca
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `images` | [UsageLimit](#usagelimit) | Yes | The image limit and current usage. Captured, built, and imported images count; failed images do not. |
-| `snapshots` | [UsageLimit](#usagelimit) | Yes | The snapshot limit and current usage. Failed snapshots do not count. |
-| `volumes` | [UsageLimit](#usagelimit) | Yes | The volume limit and current usage. Deleted volumes do not count. |
+| `images` | [UsageLimit](#usagelimit) | Yes | The image count. Captured, built, and imported images count; failed images do not. Its organization limit is not returned, so `limit` is always `null`. |
+| `snapshots` | [UsageLimit](#usagelimit) | Yes | The snapshot count. Failed snapshots do not count. Its organization limit is not returned, so `limit` is always `null`. |
+| `volumes` | [UsageLimit](#usagelimit) | Yes | The volume count. Deleted volumes do not count. Its organization limit is not returned, so `limit` is always `null`. |
 
 ## UsageLimit
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `limit` | integer (int64) \| null | Yes | The effective cap; `null` means no limit. A ceiling, not a reservation: reaching it refuses new work, but nothing is set aside. |
+| `limit` | integer (int64) \| null | Yes | The effective cap; `null` means no limit, except on a count whose limit is not returned. A ceiling, not a reservation: reaching it refuses new work, but nothing is set aside. |
 | `usage` | integer (int64) | Yes | The current usage counted against the limit. |
 
 ## OrganizationListItem
@@ -2902,6 +3074,22 @@ A parent region the organization may create a region under.
 | `plan` | [PlanName](#planname) | Yes | The catalog plan. |
 | `self_serve` | boolean | Yes | Whether members can select this plan through the API. |
 
+## DataPolicyStatus
+
+Whether the current data policy applies in every region. `pending`: at least one region has not applied it yet; read it again to check. `effective`: every region applies it.
+
+Type: string: `pending`, `effective`
+
+## UncoveredResource
+
+A resource of the project that the data policy does not cover.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id` | string | Yes | The resource ID. |
+| `kind` | [UncoveredResourceKind](#uncoveredresourcekind) | Yes | The kind of the resource. |
+| `name` | string \| null | Yes | The resource name, or null when the resource has none. |
+
 ## EffectiveLifecyclePolicies
 
 | Field | Type | Required | Description |
@@ -2915,16 +3103,24 @@ A parent region the organization may create a region under.
 |-------|------|----------|-------------|
 | `ephemeral` | [EphemeralLifecycleDefaults](#ephemerallifecycledefaults) | Yes | Defaults for ephemeral sandboxes. |
 
+## ProjectImageBuildLimits
+
+The project's concurrent image-build limit and current usage.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `concurrent` | [UsageLimit](#usagelimit) | Yes | The project's concurrent image-build limit and current usage. |
+
 ## ProjectSandboxLimits
 
-The three sandbox counts a project can be limited on, each with its
-limit and current usage.
+The project's sandbox counts, each with its current usage. Only the
+concurrent count can carry a project limit.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `concurrent` | [UsageLimit](#usagelimit) | Yes | The project's concurrent sandbox limit and current usage. |
-| `persistent` | [UsageLimit](#usagelimit) | Yes | The project's persistent sandbox limit and current usage. Stopped and paused persistent sandboxes count. |
-| `total` | [UsageLimit](#usagelimit) | Yes | The project's total sandbox limit and current usage. |
+| `persistent` | [UsageLimit](#usagelimit) | Yes | The project's persistent sandbox count. Stopped and paused persistent sandboxes count. Projects have no persistent sandbox limit of their own, so `limit` is always `null`. |
+| `total` | [UsageLimit](#usagelimit) | Yes | The project's total sandbox count. Projects have no total sandbox limit of their own, so `limit` is always `null`. |
 
 ## ProjectMember
 
@@ -3009,6 +3205,16 @@ Type: string: `basic`, `ghcr`, `gcr`, `ecr`, `ecr_role`
 | `name` | string | Yes | The display name. |
 | `permissions` | array of string | Yes | The permissions granted by the role. |
 
+## DesktopSettings
+
+Concrete create-time desktop settings. This records the request, not the
+live guest state; GET /computeruse/display/info reports the live display size.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `environment` | [DesktopEnvironment](#desktopenvironment) | Yes | Desktop session the sandbox was created with. |
+| `resolution` | [DesktopResolution](#desktopresolution) | Yes | Exactly 1024×768, 1280×720, or 1920×1080. |
+
 ## ImageReference
 
 Image used to create a sandbox.
@@ -3059,6 +3265,24 @@ One sandbox in a paginated response.
 
 Type: [Sandbox](#sandbox) & object
 
+## SandboxSecretAttachmentBinding
+
+A secret and the environment variable it is injected under.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `env` | string \| null | No | The environment variable the secret is injected under. Defaults to the secret name. |
+| `name` | string | Yes | The secret name. |
+
+## SandboxSecretBinding
+
+One attached secret as a sandbox reports it.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `env` | string | Yes | The environment variable the secret is injected under. |
+| `name` | string | Yes | The secret name. |
+
 ## SandboxUsageSample
 
 | Field | Type | Required | Description |
@@ -3099,6 +3323,10 @@ Resource usage during one time bucket.
 | `network_received_bytes` | integer (int64) | Yes | Bytes received over the network during the bucket. |
 | `network_sent_bytes` | integer (int64) | Yes | Bytes sent over the network during the bucket. |
 | `start_at` | string (date-time) | Yes | Start of the bucket. |
+
+## SecretSearchListItem
+
+Type: [Secret](#secret) & object
 
 ## SnapshotClass
 
@@ -3175,6 +3403,10 @@ One sandbox available from the Daytona v0 migration source.
 
 Type: string: `ready`, `deleting`, `deleted`, `error`
 
+## VolumeSearchListItem
+
+Type: [Volume](#volume) & object
+
 ## BillingType
 
 Type: string: `pre-paid`, `post-paid`
@@ -3249,6 +3481,12 @@ Type: string: `multiplier`, `overwrite`, `tiered`
 ## PaymentMethodBrand
 
 Type: string: `amex`, `cartes_bancaires`, `diners`, `discover`, `eftpos_au`, `interac`, `jcb`, `link`, `mastercard`, `unionpay`, `visa`, `other`
+
+## UncoveredResourceKind
+
+The kind of a resource.
+
+Type: string: `sandbox`, `image`, `snapshot`, `volume`
 
 ## EffectiveLinuxLifecyclePolicies
 

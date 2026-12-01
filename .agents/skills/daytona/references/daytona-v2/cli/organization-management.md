@@ -79,6 +79,8 @@ __Flags__
 
 Organization billing: usage, invoices, plans, and payment settings
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing
 ```
@@ -109,6 +111,8 @@ __Commands__
 
 Manage automatic top-up
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing automatic-top-up
 ```
@@ -127,6 +131,8 @@ Delete automatic top-up
 
 Asks for confirmation; in non-interactive mode (no terminal, -o json|yaml, or CI) pass --yes or set DAYTONA_YES=1. Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing automatic-top-up delete
 ```
@@ -137,6 +143,8 @@ Read billing get
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing automatic-top-up get
 ```
@@ -146,6 +154,8 @@ daytona billing automatic-top-up get
 Set automatic top-up
 
 Set automatic top-up using integer-cent thresholds. It charges the organization's payment method, so it asks for confirmation; in non-interactive mode (no terminal, -o json|yaml, or CI) pass --yes or set DAYTONA_YES=1. Requires write:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing automatic-top-up set [flags]
@@ -161,6 +171,8 @@ __Flags__
 ### daytona billing balance-notification
 
 Manage low-balance notifications
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing balance-notification
@@ -180,6 +192,8 @@ Delete the low-balance notification
 
 Asks for confirmation; in non-interactive mode (no terminal, -o json|yaml, or CI) pass --yes or set DAYTONA_YES=1. Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing balance-notification delete
 ```
@@ -190,6 +204,8 @@ Read billing get
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing balance-notification get
 ```
@@ -199,6 +215,8 @@ daytona billing balance-notification get
 Set the low-balance notification
 
 Set the low-balance notification using an integer-cent threshold. Requires write:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing balance-notification set [flags]
@@ -215,6 +233,8 @@ __Flags__
 List billing balances
 
 List itemized billing balances. Requires read:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing balances [flags]
@@ -234,6 +254,8 @@ List billing charges
 
 List charge history. Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing charges [flags]
 ```
@@ -249,6 +271,8 @@ __Flags__
 ### daytona billing contact
 
 Billing contact subcommands
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing contact
@@ -267,6 +291,8 @@ Read billing get
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing contact get
 ```
@@ -276,6 +302,8 @@ daytona billing contact get
 Set or clear the billing contact
 
 Set or clear the billing contact email. Requires write:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing contact set [flags]
@@ -291,6 +319,8 @@ __Flags__
 ### daytona billing coupon
 
 Coupon subcommands
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing coupon
@@ -308,6 +338,8 @@ Redeem a billing coupon
 
 Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing coupon redeem <code>
 ```
@@ -315,6 +347,8 @@ daytona billing coupon redeem <code>
 ### daytona billing invoice
 
 Invoice subcommands
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing invoice
@@ -333,6 +367,8 @@ Create a payment session for one invoice
 
 Create a hosted payment session for one invoice. Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing invoice payment-session <id>
 ```
@@ -342,6 +378,8 @@ daytona billing invoice payment-session <id>
 Download one invoice PDF
 
 Requires read:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing invoice pdf <id> [flags]
@@ -358,6 +396,8 @@ __Flags__
 List billing invoices
 
 List invoice history. Requires read:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing invoices [flags]
@@ -378,6 +418,8 @@ Create a payment-method setup session
 
 Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing payment-method-session [flags]
 ```
@@ -394,6 +436,8 @@ List payment methods
 
 List saved payment methods. Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing payment-methods [flags]
 ```
@@ -409,6 +453,8 @@ __Flags__
 ### daytona billing plan
 
 Billing plan subcommands
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing plan
@@ -428,6 +474,8 @@ Read billing get
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing plan get
 ```
@@ -437,6 +485,8 @@ daytona billing plan get
 Read billing list
 
 Requires read:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing plan list
@@ -448,6 +498,8 @@ Set the billing plan
 
 Set the organization's billing plan. It changes what the organization is billed, so it asks for confirmation; in non-interactive mode (no terminal, -o json|yaml, or CI) pass --yes or set DAYTONA_YES=1. Requires write:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing plan set <starter|team|enterprise>
 ```
@@ -457,6 +509,8 @@ daytona billing plan set <starter|team|enterprise>
 Create a billing portal session
 
 Requires write:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing portal-session [flags]
@@ -474,6 +528,8 @@ Read billing profile
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing profile
 ```
@@ -483,6 +539,8 @@ daytona billing profile
 Create a manual top-up session
 
 Create a manual top-up checkout session. Amounts are integer cents. Requires write:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing top-up [amount-cents] [flags]
@@ -500,6 +558,8 @@ Read current priced usage
 
 Read the open billing usage period. Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing usage
 ```
@@ -509,6 +569,8 @@ daytona billing usage
 List priced usage periods
 
 List current and past priced usage periods. Requires read:billing.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona billing usage-periods [flags]
@@ -528,6 +590,8 @@ Read billing wallet
 
 Requires read:billing.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona billing wallet
 ```
@@ -535,6 +599,8 @@ daytona billing wallet
 ## daytona invite
 
 Organization invitations: create, list, revoke, get, accept, decline
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona invite
@@ -555,6 +621,8 @@ __Commands__
 
 Accept an invitation by its token or invitation link
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona invite accept <token|link>
 ```
@@ -564,6 +632,8 @@ daytona invite accept <token|link>
 Invite someone to the selected organization
 
 Invite someone to the selected organization by email. The invitee receives a link to accept the invitation; when the deployment sends no email, the link is printed instead.
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona invite create <email> [flags]
@@ -579,6 +649,8 @@ __Flags__
 
 Decline an invitation by its token or invitation link
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona invite decline <token|link>
 ```
@@ -589,6 +661,8 @@ Show the invitation behind a token or invitation link
 
 Show who invited you to which organization, with which roles, and until when — before accepting or declining. Takes the dtni_ token or the full link from the invitation email.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona invite get <token|link>
 ```
@@ -596,6 +670,8 @@ daytona invite get <token|link>
 ### daytona invite list
 
 List invitations for the selected organization
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona invite list [flags]
@@ -613,6 +689,8 @@ __Flags__
 
 Revoke one pending or declined invitation
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona invite revoke <id>
 ```
@@ -620,6 +698,8 @@ daytona invite revoke <id>
 ## daytona key
 
 Project API keys: mint, list, revoke
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona key
@@ -637,6 +717,8 @@ __Commands__
 
 List project API keys
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona key list [flags]
 ```
@@ -653,6 +735,8 @@ __Flags__
 
 Mint a project API key
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona key mint [flags]
 ```
@@ -663,12 +747,14 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--expires` |  | `DURATION\|RFC3339` |  | expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
 | `--name` |  | `string` |  | key name |
-| `--permission` |  | `strings` |  | project permission (repeatable or comma-separated) |
+| `--permission` |  | `strings` |  | project permission (required, at least one; repeatable or comma-separated) |
 | `--service-account` |  | `string` |  | service account id or name to mint this key for |
 
 ### daytona key revoke
 
 Revoke a project API key
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona key revoke <id>
@@ -677,6 +763,8 @@ daytona key revoke <id>
 ## daytona member
 
 Organization members: list, change roles, remove
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona member
@@ -693,6 +781,8 @@ __Commands__
 ### daytona member list
 
 List members of the selected organization
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona member list [flags]
@@ -717,6 +807,8 @@ __Flags__
 
 Remove a member from the selected organization
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona member remove <user> [flags]
 ```
@@ -738,6 +830,8 @@ __Flags__
 
 Replace a member's roles
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona member update <user> [flags]
 ```
@@ -754,7 +848,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--dry-run` |  | `bool` |  | preview the revocation count without committing the role change |
-| `--role` |  | `strings` |  | role slug (repeatable or comma-separated); replaces the member's roles |
+| `--role` |  | `strings` |  | role slug (required, at least one; repeatable or comma-separated); replaces the member's roles |
 
 ## daytona org
 
@@ -783,6 +877,8 @@ Create an organization
 
 The name is 1 to 64 characters after trimming, with no control characters.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org create <name>
 ```
@@ -791,6 +887,8 @@ daytona org create <name>
 
 Delete an organization (personal orgs cannot be deleted)
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org delete <id|name>
 ```
@@ -798,6 +896,8 @@ daytona org delete <id|name>
 ### daytona org get
 
 Show one organization (default: the selected one)
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona org get [id|name]
@@ -809,6 +909,8 @@ Leave an organization (revokes the API keys you minted in it)
 
 The CLI also forgets cached project keys and platform tokens for that organization. If it cannot list the org's projects during cleanup, it forgets the remembered project for that org and warns that other cached credentials may remain; run `daytona logout` to clear them all.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org leave [id|name]
 ```
@@ -817,15 +919,18 @@ daytona org leave [id|name]
 
 Show the organization's limits and current usage (default: the selected one)
 
-Show the organization's limits — sandboxes, image
-builds, Mac reservations, members, images, snapshots, secrets and API keys —
-each with the current usage it is checked against; "unlimited" means no limit
-applies. A request refused by one of them — a Mac reservation purchase
-included (reservation create or renew, or a sandbox create-macos or start
-that buys a Mac) — exits 6 with "LIMIT_EXCEEDED" naming the limit, the current count and the
-maximum. Requires read:organization, or read:limits with an API key. An API
-key reads its own organization when none is named, and its read leaves out
-the member counts.
+Show the organization's limits — concurrent sandboxes, image builds, Mac
+reservations, members, secrets and API keys — each with the current usage it
+is checked against; "unlimited" means no limit applies.
+Some organization limits are not returned: Daytona determines them for each
+organization, so the table has no row for them. A request refused by one of
+them — a Mac reservation purchase included (reservation create or renew, or a
+sandbox create-macos or start that buys a Mac) — exits 6 with
+"LIMIT_EXCEEDED" naming the limit, with the current count and the maximum
+when the refusal reports them; contact support to request a higher limit.
+Requires read:organization, or read:limits with an API key. An API key reads
+its own organization when none is named, and its read leaves out the member
+counts.
 
 ```shell
 daytona org limits [id|name]
@@ -834,6 +939,8 @@ daytona org limits [id|name]
 ### daytona org list
 
 List the organizations you belong to
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona org list [flags]
@@ -854,6 +961,8 @@ Rename an organization
 The name is 1 to 64 characters after trimming, with no control characters;
 a rename to the current name is sent and left to the API.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org update <id|name> --name <new> [flags]
 ```
@@ -872,6 +981,8 @@ Selects an organization and restores the project you last used in it (or
 its default project). Accepts an id or an unambiguous name; with no argument
 shows a picker at a terminal.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org use [id|name]
 ```
@@ -879,6 +990,8 @@ daytona org use [id|name]
 ## daytona org-key
 
 Organization API keys: mint, list, revoke
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona org-key
@@ -896,6 +1009,8 @@ __Commands__
 
 List organization API keys
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org-key list [flags]
 ```
@@ -912,6 +1027,8 @@ __Flags__
 
 Mint an organization API key
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona org-key mint [flags]
 ```
@@ -922,11 +1039,13 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--expires` |  | `DURATION\|RFC3339` |  | expiry as a whole-second Go duration (e.g. 720h) or an RFC3339 timestamp |
 | `--name` |  | `string` |  | key name |
-| `--permission` |  | `strings` |  | organization permission (repeatable or comma-separated) |
+| `--permission` |  | `strings` |  | organization permission (required, at least one; repeatable or comma-separated) |
 
 ### daytona org-key revoke
 
 Revoke an organization API key
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona org-key revoke <id>
@@ -935,6 +1054,8 @@ daytona org-key revoke <id>
 ## daytona project
 
 Projects in the selected organization: list, select, create, rename, delete, budget
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project
@@ -965,6 +1086,8 @@ running Linux sandboxes are deleted. macOS sandboxes keep running; the budget
 instead blocks buying or renewing a Mac reservation for the project.
 Spend is evaluated periodically and can lag usage by several minutes.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project budget
 ```
@@ -981,6 +1104,8 @@ __Commands__
 
 Show the project's monthly budget and this month's spend (default: the selected project)
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project budget get [id|name]
 ```
@@ -989,6 +1114,8 @@ daytona project budget get [id|name]
 
 Remove the project's monthly budget (default: the selected project)
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project budget remove [id|name]
 ```
@@ -996,6 +1123,8 @@ daytona project budget remove [id|name]
 ### daytona project budget set
 
 Set or replace the project's monthly budget (default: the selected project)
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project budget set [id|name] --monthly-usd <amount> [flags]
@@ -1021,6 +1150,8 @@ Create a project in the selected organization
 The name is 1 to 64 characters after trimming, with no
 control characters; `default` is reserved.
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project create <name>
 ```
@@ -1028,6 +1159,8 @@ daytona project create <name>
 ### daytona project delete
 
 Delete a project (refused while it still holds resources)
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project delete <id|name>
@@ -1037,6 +1170,8 @@ daytona project delete <id|name>
 
 Show one project (default: the selected one)
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project get [id|name]
 ```
@@ -1044,6 +1179,8 @@ daytona project get [id|name]
 ### daytona project list
 
 List the projects you can reach in the selected organization
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project list [flags]
@@ -1061,6 +1198,8 @@ __Flags__
 
 Project membership: list, add, remove
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project member
 ```
@@ -1077,6 +1216,8 @@ __Commands__
 
 Add one or more members to the selected project
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project member add <user> [flags]
 ```
@@ -1090,6 +1231,8 @@ __Flags__
 ### daytona project member list
 
 List members who can access the selected project
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project member list [flags]
@@ -1107,6 +1250,8 @@ __Flags__
 
 Remove one member from the selected project
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project member remove <user>
 ```
@@ -1114,6 +1259,8 @@ daytona project member remove <user>
 ### daytona project service-account
 
 Project service-account membership: list, add, remove
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project service-account
@@ -1131,6 +1278,8 @@ __Commands__
 
 Seat a service account in the selected project
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project service-account add <service-account>
 ```
@@ -1138,6 +1287,8 @@ daytona project service-account add <service-account>
 ### daytona project service-account list
 
 List service accounts seated in the selected project
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project service-account list [flags]
@@ -1155,6 +1306,8 @@ __Flags__
 
 Unseat a service account from the selected project
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona project service-account remove <service-account>
 ```
@@ -1166,6 +1319,8 @@ Rename a project
 The name is 1 to 64 characters after trimming, with no control characters, and
 not `default`; a rename to the current name is sent and left to the API (the default project
 cannot be renamed).
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project update <id|name> --name <new> [flags]
@@ -1180,6 +1335,8 @@ __Flags__
 ### daytona project use
 
 Select the project for following commands (remembered per organization)
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona project use [id|name]
@@ -1329,7 +1486,9 @@ __Flags__
 
 Create or update a project secret
 
-Create or update a project secret and print it (never its value). It reads the stored secret first, so options you do not pass keep their values: it needs read as well as write access to secrets.
+Create or update a project secret and print it (never its value). The value is always required (--value, --from-file or --stdin) and is never returned by the API.
+An existing secret is updated in place: the value is replaced, and the metadata options you do not pass (--allowed-domain, --description) keep their stored values. An existing secret with no allowed domains reaches no host, and the command warns until --allowed-domain sets them. A secret that does not exist yet is created, which also requires --allowed-domain.
+Concurrent updates: two updates of an existing secret apply in turn, each changing only the fields it sends. A create fails with 412 SECRET_ALREADY_EXISTS if another caller created the secret first, or with 409 CONFLICT while another caller is creating it; run the command again to update it.
 
 ```shell
 daytona secret set <name> [flags]
@@ -1339,8 +1498,8 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--allowed-domain` |  | `strings` |  | hosts where this secret's value may be sent (repeatable or comma-separated; no empty entries), or '\*' to remove domain restrictions; '\*' lets the value reach any HTTPS host including one a compromised sandbox controls |
-| `--description` |  | `string` |  | secret description (set to an empty string to clear it) |
+| `--allowed-domain` |  | `strings` |  | hosts where this secret's value may be sent (repeatable or comma-separated; no empty entries; required when creating; omitted keeps an existing secret's allowed domains), or '\*' to remove domain restrictions; '\*' lets the value reach any HTTPS host including one a compromised sandbox controls |
+| `--description` |  | `string` |  | secret description (omitted keeps an existing secret's description; set to an empty string to clear it) |
 | `--from-file` |  | `string` |  | read the secret value from a file; strips exactly one trailing newline (or CRLF) |
 | `--stdin` |  | `bool` |  | read the secret value from stdin; strips exactly one trailing newline (or CRLF) |
 | `--value` |  | `string` |  | secret value on the command line — visible to other local users via the process list and shell history; prefer --stdin or --from-file |
@@ -1348,6 +1507,8 @@ __Flags__
 ## daytona service-account
 
 Service accounts: create, list, get, update, delete
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona service-account
@@ -1367,6 +1528,8 @@ __Commands__
 
 Create a service account
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona service-account create <name> [flags]
 ```
@@ -1375,11 +1538,13 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--role` |  | `strings` |  | role slug (repeatable or comma-separated) |
+| `--role` |  | `strings` |  | role slug (required, at least one; repeatable or comma-separated) |
 
 ### daytona service-account delete
 
 Archive a service account and revoke its live keys
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona service-account delete <id>
@@ -1389,6 +1554,8 @@ daytona service-account delete <id>
 
 Show one service account
 
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
+
 ```shell
 daytona service-account get <id>
 ```
@@ -1396,6 +1563,8 @@ daytona service-account get <id>
 ### daytona service-account list
 
 List service accounts in the selected organization
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona service-account list [flags]
@@ -1412,6 +1581,8 @@ __Flags__
 ### daytona service-account update
 
 Update a service account's name and/or roles
+
+Needs a `daytona login` session: an API key (--api-key, DAYTONA_API_KEY, or one saved with `daytona login --token`) is refused before any request.
 
 ```shell
 daytona service-account update <id> [flags]

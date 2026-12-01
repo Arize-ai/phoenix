@@ -6,7 +6,7 @@ The Daytona CLI is a command-line program for managing sandboxes from a terminal
 
 Daytona provides the CLI as one binary for Linux, macOS, and Windows. At a terminal it asks for confirmation before destructive actions, and when its output is piped or redirected it never prompts and writes JSON unless another output format is selected. It acts with one credential at a time, and the server decides what that credential may do. Its login and profiles are saved in a configuration directory on the local computer.
 
-Use the CLI to manage sandboxes from a terminal or a shell script, or use the [Python SDK](../python-sdk/README.md), the [TypeScript SDK](../typescript-sdk/README.md), or the [API](../api/README.md) from code. Run any command with --help or -h to print its description and flags. This reference is generated from the source of the CLI and lists every command and flag.
+Use the CLI to manage sandboxes from a terminal or a shell script. Run any command with --help or -h to print its description and flags. This reference is generated from the source of the CLI and lists every command and flag.
 
 | **Concept** | **Description**                                                                       |
 | ----------- | ------------------------------------------------------------------------------------- |
@@ -96,7 +96,8 @@ destructive actions. When piped, redirected or run with --output json it is a
 strict tool: no prompts, --yes required for destructive verbs, JSON on stdout,
 diagnostics on stderr, and an error is one JSON object on stderr.
 Authorization is decided by the server; the CLI only presents the credential
-you give it.
+you give it, except that commands that need a login session refuse an API key
+before sending it.
 
 Get started:
 

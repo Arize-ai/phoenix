@@ -12,8 +12,8 @@
       "source": "daytona/skills",
       "sourceType": "github",
       "skillPath": "skills/daytona/SKILL.md",
-      "computedHash": "db4213550f2da73a7f78af6409d0a5b5fcd176fe02efd79f893d1ae38846541d",
-      "commit": "8411323a816e16cae0444b85c2e71f9197e0eac7"
+      "computedHash": "a6ca08a0a268bddf9698e9eabe05bf9850c3acf97e8e7c38bea637fa45e922e6",
+      "commit": "43c2a3001d404e7391e8dbbdf2508bd12d9ce458"
     },
     "gh-stack": {
       "source": "github/gh-stack",
@@ -33,8 +33,8 @@
       "source": "mintlify.com",
       "sourceUrl": "https://mintlify.com/docs",
       "sourceType": "well-known",
-      "computedHash": "e350d5bf10525004f86b175d301cb5ab88c21513824d52031919b03b9f526e4e",
-      "wellKnownDigest": "sha256:12156d4b34447e057a6f53e2a6496323b039f3f4d0f0dd6fbc90cb2bf3c76289"
+      "computedHash": "9c464a06f12adfd76d94aa56519d949a1ade16b7d53b1c7cbd9081ecb8c7ec91",
+      "wellKnownDigest": "sha256:1b67bd927cc37953d32563a52493443c4ca404084b378208a08628ee53a1af03"
     },
     "rewardkit": {
       "source": "harbor-framework/harbor",
