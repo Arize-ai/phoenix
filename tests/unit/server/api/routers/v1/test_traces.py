@@ -817,3 +817,39 @@ async def test_transfer_traces_unparseable_identifier(
         },
     )
     assert response.status_code == 404
+
+
+async def test_transfer_traces_rejects_session_traces(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    from sqlalchemy import update
+
+    src_rowid, trace_rowids = await _project_with_traces(db, "session-src", 1, "8888")
+    await _project_with_traces(db, "session-dst", 0, "9999")
+    async with db() as session:
+        ps_id = await session.scalar(
+            insert(models.ProjectSession)
+            .values(
+                session_id="sess-1",
+                project_id=src_rowid,
+                start_time=datetime.fromisoformat("2025-01-01T00:00:00+00:00"),
+                end_time=datetime.fromisoformat("2025-01-01T00:01:00+00:00"),
+            )
+            .returning(models.ProjectSession.id)
+        )
+        await session.execute(
+            update(models.Trace)
+            .where(models.Trace.id.in_(trace_rowids))
+            .values(project_session_rowid=ps_id)
+        )
+    response = await httpx_client.post(
+        "v1/traces/transfer",
+        json={
+            "trace_identifiers": [str(GlobalID("Trace", str(rid))) for rid in trace_rowids],
+            "destination_project_identifier": "session-dst",
+        },
+    )
+    assert response.status_code == 422
+    assert "session" in response.text.lower()
+

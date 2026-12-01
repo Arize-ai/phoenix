@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -30,6 +30,11 @@ class TestTraceTransferMutationMixin:
         trace2_id = trace_transfer_fixture["trace2_id"]
 
         async with db() as session:
+            await session.execute(
+                update(models.Trace)
+                .where(models.Trace.id.in_([trace1_id, trace2_id]))
+                .values(project_session_rowid=None)
+            )
             traces = (
                 await session.scalars(
                     select(models.Trace).where(models.Trace.id.in_([trace1_id, trace2_id]))
@@ -69,6 +74,11 @@ class TestTraceTransferMutationMixin:
         assert not result.errors
 
         async with db() as session:
+            await session.execute(
+                update(models.Trace)
+                .where(models.Trace.id.in_([trace1_id, trace2_id]))
+                .values(project_session_rowid=None)
+            )
             traces = (
                 await session.scalars(
                     select(models.Trace).where(models.Trace.id.in_([trace1_id, trace2_id]))
@@ -137,6 +147,11 @@ class TestTraceTransferMutationMixin:
         trace2_id = trace_transfer_fixture["trace2_id"]
 
         async with db() as session:
+            await session.execute(
+                update(models.Trace)
+                .where(models.Trace.id.in_([trace1_id, trace2_id]))
+                .values(project_session_rowid=None)
+            )
             traces = (
                 await session.scalars(
                     select(models.Trace).where(models.Trace.id.in_([trace1_id, trace2_id]))
@@ -157,6 +172,11 @@ class TestTraceTransferMutationMixin:
         assert result.errors
 
         async with db() as session:
+            await session.execute(
+                update(models.Trace)
+                .where(models.Trace.id.in_([trace1_id, trace2_id]))
+                .values(project_session_rowid=None)
+            )
             traces = (
                 await session.scalars(
                     select(models.Trace).where(models.Trace.id.in_([trace1_id, trace2_id]))
@@ -222,6 +242,32 @@ class TestTraceTransferMutationMixin:
             },
         )
         assert result.errors
+
+    async def test_transfer_traces_fails_with_session_traces(
+        self,
+        gql_client: AsyncGraphQLClient,
+        trace_transfer_fixture: dict[str, int],
+        db: DbSessionFactory,
+    ) -> None:
+        source_project_id = trace_transfer_fixture["source_project_id"]
+        dest_project_id = trace_transfer_fixture["dest_project_id"]
+        trace1_id = trace_transfer_fixture["trace1_id"]
+
+        result = await gql_client.execute(
+            self.TRANSFER_TRACES_MUTATION,
+            variables={
+                "traceIds": [str(GlobalID("Trace", str(trace1_id)))],
+                "projectId": str(GlobalID("Project", str(dest_project_id))),
+            },
+        )
+        assert result.errors
+        assert "session" in result.errors[0].message.lower()
+
+        async with db() as session:
+            trace1 = await session.get(models.Trace, trace1_id)
+            assert trace1 is not None
+            assert trace1.project_rowid == source_project_id
+
 
 
 @pytest.fixture

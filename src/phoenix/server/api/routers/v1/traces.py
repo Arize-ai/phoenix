@@ -788,7 +788,12 @@ async def transfer_traces(
         )
         traces = (
             await session.execute(
-                select(models.Trace.id, models.Trace.trace_id, models.Trace.project_rowid).where(
+                select(
+                    models.Trace.id,
+                    models.Trace.trace_id,
+                    models.Trace.project_rowid,
+                    models.Trace.project_session_rowid,
+                ).where(
                     or_(
                         models.Trace.id.in_(trace_rowids),
                         models.Trace.trace_id.in_(otel_trace_ids),
@@ -800,6 +805,11 @@ async def transfer_traces(
         found_otel_trace_ids = {trace.trace_id for trace in traces}
         if not (trace_rowids <= found_rowids and otel_trace_ids <= found_otel_trace_ids):
             raise HTTPException(detail="One or more traces not found", status_code=404)
+        if any(trace.project_session_rowid is not None for trace in traces):
+            raise HTTPException(
+                detail="Cannot transfer traces attached to a session",
+                status_code=422,
+            )
         source_project_rowids = {trace.project_rowid for trace in traces}
         # Mirrors the transferTracesToProject mutation: a transfer moves traces out of exactly
         # one source project, so a mixed-source request is ambiguous and is rejected.

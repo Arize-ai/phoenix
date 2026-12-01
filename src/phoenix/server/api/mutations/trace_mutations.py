@@ -105,6 +105,9 @@ class TraceMutationMixin:
             if len(traces) < len(trace_rowids):
                 raise BadRequest("Invalid trace IDs provided")
 
+            if any(trace.project_session_rowid is not None for trace in traces):
+                raise BadRequest("Cannot transfer traces attached to a session")
+
             source_project_ids = set(trace.project_rowid for trace in traces)
             if len(source_project_ids) > 1:
                 raise BadRequest("Cannot transfer traces from multiple projects")
