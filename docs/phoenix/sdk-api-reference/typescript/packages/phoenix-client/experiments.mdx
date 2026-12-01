@@ -242,6 +242,7 @@ A `createClassificationEvaluator()` evaluator with a list of criteria as `choice
 - A criterion that the evaluator cannot classify is recorded with no score and no label. Its explanation is the failure reason, and `metadata.failure_kind` is the failure kind.
 - If the evaluator throws, each criterion records the error.
 - `resumeEvaluation()` runs the evaluator again when one or more criteria evaluations are missing or have an error. It records all criteria again.
+- A criterion recorded with a `failure_kind` counts as complete, so `resumeEvaluation()` does not run it again.
 
 `getExperimentEvaluators()` rejects a criteria classification evaluator, because the evaluator records more than one evaluation.
 
