@@ -450,6 +450,22 @@ function readColumnHeaders() {
   );
 }
 
+function readCheckedRowNames() {
+  return [...container.querySelectorAll("tbody tr")]
+    .filter(
+      (row) =>
+        row.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked
+    )
+    .map((row) => row.textContent);
+}
+
+async function checkRow(name: string) {
+  const row = [...container.querySelectorAll("tbody tr")].find(
+    (tableRow) => tableRow.textContent === name
+  );
+  await act(async () => row?.querySelector<HTMLElement>("td div")?.click());
+}
+
 /** Answers each later request by what it asks for: rows, or names alone. */
 function answerRequests({
   rows,
@@ -663,6 +679,31 @@ describe("SpansTable annotation names while the stream advances", () => {
       "Span annotation names failed to load.",
       "Trace annotation names failed to load.",
     ]);
+  });
+});
+
+describe("SpansTable row selection while the stream advances", () => {
+  beforeEach(() => {
+    streamState.reset();
+    timeRangeStore.reset();
+  });
+
+  it("keeps the checked span checked when a refresh adds rows above it", async () => {
+    const load = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(load.response);
+    await renderTable();
+    load.sendPart(ROWS_PART);
+    load.sendPart(NAMES_PART);
+    load.end();
+    await settle();
+    await checkRow("span-2");
+
+    answerRequests({ rows: [3, 1, 2] });
+    await act(async () => streamState.setFetchKey("advance-1"));
+    await settle();
+
+    expect(readRowNames()).toEqual(["span-3", "span-1", "span-2"]);
+    expect(readCheckedRowNames()).toEqual(["span-2"]);
   });
 });
 

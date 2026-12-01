@@ -968,6 +968,7 @@ export function SpansTable(props: SpansTableProps) {
     features: appTableFeatures,
     columns,
     data: tableData,
+    getRowId: (row) => row.id,
     state: {
       sorting,
       columnVisibility,
