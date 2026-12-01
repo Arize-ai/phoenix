@@ -15,6 +15,7 @@ import { TableColumnHeader } from "@phoenix/components/table/TableColumnHeader";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
+import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import type { ProjectEvaluatorsTabTableQuery } from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
 import { getClearableCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
@@ -405,11 +406,15 @@ export function ProjectEvaluatorsTabTable({
       </thead>
       {tableRows.length === 0 ? (
         <TableEmptyWrap>
-          <CompactEmptyState
-            icon={<Icon svg={<Icons.Scale />} />}
-            description="No project evaluators"
-            isFiltered={trimmedFilter.length > 0}
-          />
+          {trimmedFilter.length > 0 ? (
+            <CompactEmptyState
+              icon={<Icon svg={<Icons.Scale />} />}
+              description="No project evaluators"
+              isFiltered
+            />
+          ) : (
+            <EvaluatorsEmpty scope="project" />
+          )}
         </TableEmptyWrap>
       ) : (
         <tbody>

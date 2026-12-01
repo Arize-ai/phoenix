@@ -16,7 +16,7 @@ import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import type { AllEvaluatorsTableQuery } from "@phoenix/pages/evaluators/all/__generated__/AllEvaluatorsTableQuery.graphql";
-import { GlobalEvaluatorsEmptyState } from "@phoenix/pages/evaluators/GlobalEvaluatorsEmptyState";
+import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 
 type QueryData = AllEvaluatorsTableQuery["response"];
@@ -230,9 +230,6 @@ export function AllEvaluatorsTable({
     getRowId: (row) => row.id,
   });
   const tableRows = table.getRowModel().rows;
-  if (projectRows.length === 0 && datasetRows.length === 0) {
-    return <GlobalEvaluatorsEmptyState hasActiveFilter={false} />;
-  }
   return (
     <table css={selectableTableCSS} aria-label="Project and dataset evaluators">
       <thead>
@@ -246,11 +243,15 @@ export function AllEvaluatorsTable({
       </thead>
       {tableRows.length === 0 ? (
         <TableEmptyWrap>
-          <CompactEmptyState
-            icon={<Icon svg={<Icons.Scale />} />}
-            description="No evaluators"
-            isFiltered={trimmedFilter.length > 0}
-          />
+          {trimmedFilter.length > 0 ? (
+            <CompactEmptyState
+              icon={<Icon svg={<Icons.Scale />} />}
+              description="No evaluators"
+              isFiltered
+            />
+          ) : (
+            <EvaluatorsEmpty scope="all" />
+          )}
         </TableEmptyWrap>
       ) : (
         <tbody>
