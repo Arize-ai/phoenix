@@ -2,11 +2,11 @@
 
 Run Python, TypeScript, and JavaScript code in your sandboxes through language kernels.
 
-Code execution is the running of untrusted or AI-generated code in an isolated sandbox, with its output, errors, and result returned to the application that sent it. The code runs outside the application, so a failure or a malicious instruction cannot read or change the memory or the files of the application or of the computer that runs it.
+Code execution is the running of untrusted or AI-generated code in an isolated sandbox, which returns its output and errors to the application that sent it. The code runs outside the application, so a failure or a malicious instruction cannot read or change the memory or the files of the application.
 
-Daytona runs code in a sandbox through a language kernel. The kernel runs as a process inside the sandbox, so code it runs stays isolated from your application.
+Daytona runs code in a sandbox through a language kernel, a process inside the sandbox that keeps state between runs. Code that the kernel runs sees the files and the network of the sandbox, not those of the application that sent it.
 
-Use code execution to run code written by an agent and feed its output and errors back into the next attempt, or to analyze data step by step. Code can run in Python, TypeScript, or JavaScript. To run shell commands and manage long-running processes, see [process execution](./process-execution.md), and to follow the output of a run as it happens, see [log streaming](./log-streaming.md). Outbound network access is open by default, so set [network limits](./network-limits.md) before you run untrusted code.
+Use code execution to run code that an agent writes and to feed its output and errors back into the next attempt. To run shell commands, see [process execution](./process-execution.md), and to follow a run as it happens, see [log streaming](./log-streaming.md). Outbound network access is open by default, so set [network limits](./network-limits.md) before you run untrusted code.
 
 ## Contents
 
@@ -20,7 +20,7 @@ Use code execution to run code written by an agent and feed its output and error
 
 Code execution is used when an application runs Python, TypeScript, or JavaScript code that it did not write or does not trust, as in the following cases:
 
-- **AI-generated code.** An agent writes code, runs it in the sandbox, and reads the output and errors to correct its next attempt. The code runs isolated from your application. Each result also holds the exit status of the process.
+- **AI-generated code.** An agent writes code, runs it in the sandbox, and reads the output and errors to correct its next attempt. The code runs isolated from the application. The response also holds the exit code of the process when the sandbox reports it.
 
 - **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook. Runs without a context share one kernel per language, so later runs in that language see the same data. The first run in a language installs the kernel, so that run can take longer than later ones.
 
@@ -34,9 +34,9 @@ Code execution is used when an application runs Python, TypeScript, or JavaScrip
 
 Run code to execute a piece of source code and get its result. A run sends code to an interpreter, which executes it and returns what the code printed, displayed, or raised.
 
-A run in a sandbox without a context goes to a shared kernel, one per language, so state from one run is available to later runs in that language.
+A run in a sandbox without a context goes to a shared kernel, one per language, so state from one run is available to later runs in that language. An exception that the code raises returns with the result of the run, not as a failed request.
 
-Run code to execute code from an agent or user and read its output and errors. To keep state apart, run it in an [interpreter context](#interpreter-contexts) or an [isolated kernel](#run-code-in-an-isolated-kernel). The result contains the standard output and standard error, rich outputs, the exception if the code raised one, and the exit status of the process. An exception that the code raises is not a request error, so the result holds it.
+Run code on the shared kernel for work that one application owns. To keep state apart, run it in an [interpreter context](#interpreter-contexts) or an [isolated kernel](#run-code-in-an-isolated-kernel). The first run in a language installs and starts its kernel, so it takes longer than later runs.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -56,32 +56,37 @@ console.log(response.logs.stdout)
 | **Parameter** | **Description** |
 | --- | --- |
 | `code` | Sets the code to run.<br />**Required**<br />**Example:** `'print(1)'` |
-| `context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Example:** `ctx` |
+| `context` | Runs the code in an [interpreter context](#interpreter-contexts).<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Rules:** not with env or isolated<br />**Example:** `ctx` |
 | `cwd` | Sets the working directory of the shared kernel when this run starts it.<br />**Default:** the default working directory of the sandbox<br />**Example:** `'/tmp'` |
-| `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Example:** `{ STAGE: 'dev' }` |
-| `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `false` |
-| `language` | Sets the language of the code.<br />**Default:** `'python'`<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'typescript'` |
-| `timeoutSeconds` | Sets how many seconds the call waits for the run.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `30` |
+| `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Rules:** not with context<br />**Example:** `{ STAGE: 'dev' }` |
+| `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `false`<br />**Rules:** not with context |
+| `language` | Sets the language of the code.<br />**Default:** `'python'`, or the language of context<br />**Rules:** required when context is a context ID, the language of context when context is set<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'typescript'` |
+| `timeoutSeconds` | Sets how many seconds the call waits for the run, including the time queued behind other runs in the same kernel.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `30` |
 
 > **Notes:**
 >
-> - **Timeouts:** The first run in a language installs and starts the kernel, so its timeout must also cover that start.
-> - **Behaviour:** A run on the shared kernel keeps the cwd and env of the run that started the kernel.
+> - **Prerequisites:** The sandbox must reach PyPI for the first Python run, which installs the kernel from it.
+> - **Results:** The response holds the standard output and standard error, the rich outputs, the exception that the code raised, and the exit code of the process, so read the exception to see why a run failed.
+> - **Timeouts:** The first run in a language installs and starts the kernel, so its timeout must also cover that start. When timeoutSeconds passes, the SDK interrupts the kernel.
+> - **Behaviour:** A later run on the shared kernel keeps the working directory of the run that started the kernel, and cannot set different environment variables.
 
 ### Artifacts
 
 Artifacts are the rich outputs of a run, such as charts and tables. Each artifact holds the same output in one or more MIME types, so a client can pick the format it renders.
 
-The artifacts of a run in a sandbox come back with the result of that run, keyed by MIME type.
+The artifacts of a run in a sandbox return with the result of that run, keyed by MIME type. A flag on each artifact marks the value of the last expression, apart from the outputs that the code displayed.
 
-Use artifacts to show the charts and tables of a run. Install the packages the code imports first. A flag on each result tells the value of the last expression apart from displayed outputs.
+Use artifacts to show the charts and tables that a run draws, as a notebook does. Render each artifact in the richest MIME type that your client supports, and fall back to plain text.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
 const sandbox = await daytona.v2.create()
-await sandbox.process.run('pip install matplotlib numpy')
+const install = await sandbox.process.run('pip install matplotlib numpy')
+if (install.exitCode !== 0) {
+  throw new Error(install.stderr)
+}
 
 const response = await sandbox.runCode(`
 import matplotlib.pyplot as plt
@@ -94,20 +99,25 @@ plt.show()
 `)
 
 if (response.error) {
-    console.log(response.error.name, response.error.value)
+  console.log(response.error.name, response.error.value)
 }
 for (const result of response.results) {
-    console.log(Object.keys(result.data)) // MIME types, for example ['image/png', 'text/plain']
+  console.log(Object.keys(result.data)) // MIME types, for example ['image/png', 'text/plain']
 }
 ```
+
+> **Notes:**
+>
+> - **Prerequisites:** The packages that the code imports must be installed in the sandbox.
+> - **Results:** Each result marks the value of the last expression with isMainResult, so read it to tell that value apart from displayed outputs.
 
 ## Run code in an isolated kernel
 
 Run code in an isolated kernel to execute it with no state from earlier runs. An isolated kernel is a temporary interpreter that starts with no state and ends with its run.
 
-An isolated run in a sandbox does not see state from the shared kernel or from interpreter contexts, and nothing the code defines is visible to other runs.
+An isolated run in a sandbox does not see state from the shared kernel or from interpreter contexts. Nothing the code defines stays after the run, because its kernel is deleted with it.
 
-Run code in an isolated kernel for one-off runs that must not depend on or affect other runs. Daytona creates a session with a new kernel, runs the code, and deletes the session after the run. Each isolated run starts a new kernel, so its timeout must also cover the kernel start. An isolated run cannot be combined with an interpreter context.
+Run code in an isolated kernel for one-off runs that must not depend on or affect other runs. To keep state between runs instead, use an [interpreter context](#interpreter-contexts). Each isolated run starts a new kernel, so it takes longer than a run on a running kernel.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -135,19 +145,19 @@ console.log(response.error?.name) // NameError
 
 ## Interpreter contexts
 
-An interpreter context is an interpreter with its own state, separate from other interpreters in the same sandbox. Code in one context sees only what earlier runs in that context defined.
+An interpreter context is an interpreter with its own state, separate from other interpreters in the same sandbox. Code in one context sees only what earlier runs in that context defined, as in a separate notebook.
 
 An interpreter context in a sandbox is a session with its own language kernel, working directory, and environment. Its state persists across runs and is not shared with the shared kernel or with other contexts. A context lives until it is deleted, so its kernel uses memory even while idle.
 
-Create a context for each user or conversation that needs its own interpreter state, and [delete the context](#delete-a-context) when it is no longer needed. In the Toolbox API, a context is a [session](../api/toolbox-sessions.md) that runs a language kernel. Shell sessions are not created through this endpoint. For them, see [sessions](./process-execution.md#session-operations).
+Create a context for each user or conversation that needs its own interpreter state, and [delete the context](#delete-a-context) when it is no longer needed. In the Toolbox API, a context is a [session](../api/toolbox-sessions.md) that runs a language kernel; for shell sessions, see [session operations](./process-execution.md#session-operations).
 
 ### Create a context
 
-Create a context to give code its own interpreter state. A new context starts its own kernel.
+Create a context to give code its own interpreter state, apart from the shared kernel and from other contexts. A new context starts its own kernel, which holds the variables, imports, and functions that runs in the context define.
 
-The environment variables of a context in a sandbox are set when the context is created, and runs in the context do not change them. Its kernel keeps running until the context is deleted.
+A creation of a context in a sandbox starts a kernel with the working directory and the environment variables that the creation sets. Runs in the context cannot change its environment variables later.
 
-Create a context, then run code in it. Give the context a known ID to [reconnect to it](#reconnect-to-a-context) from another worker.
+Create a context for each user or conversation, then run code in it. Give the context a known ID to [reconnect to it](#reconnect-to-a-context) from another worker or process.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -174,8 +184,8 @@ try {
 
 > **Notes:**
 >
-> - **Compatibility:** Runs in a context do not take env.
 > - **Lifetime:** The kernel of a context keeps running until the context is deleted.
+> - **Clients:** In the SDK, ctx.run() runs code in the context and takes cwd and timeoutSeconds, as runCode() does.
 
 ### List contexts
 
@@ -183,7 +193,7 @@ List contexts to see which interpreter states a sandbox holds. Each entry of a l
 
 A listing of a sandbox covers its interpreter contexts and the shared kernel of each language that has run code. Shell sessions are not part of the listing.
 
-List contexts to find the contexts to reconnect to or to delete. The shared kernels have the ID code-python, code-typescript, or code-javascript, by language.
+List contexts to find the contexts to reconnect to or to delete, such as the contexts of a worker that stopped. The shared kernels appear in the listing too, under an ID that names their language.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -198,13 +208,17 @@ for (const ctx of await sandbox.interpreter.listContexts()) {
 }
 ```
 
+> **Notes:**
+>
+> - **Results:** The shared kernels have the ID `code-python`, `code-typescript`, or `code-javascript`, so skip these IDs when you delete the contexts of a user.
+
 ### Reconnect to a context
 
 Reconnect to a context to run code in it from another worker or process. A context is addressed by its ID, so its state does not depend on the client that created it.
 
 A context in a sandbox belongs to the sandbox, not to a client. Any client that has both the sandbox ID and the context ID can run code in the context.
 
-Reconnect to a context when work moves between workers or processes. Create the context with a known ID, or save the context and reconnect from the saved form, which carries the language. A reconnect from a context ID needs the language of the context. A reconnect sends no request, so it does not check that the context exists.
+Reconnect to a context when work moves between workers or processes. Create the context with a known ID, or save the context and reconnect from the saved form, which carries the language. A reconnect sends no request, so it does not check that the context exists.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -228,8 +242,8 @@ const restored = sandbox.interpreter.connectContext(saved)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `context` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Example:** `'my-context'` |
-| `language` | Sets the language of the context.<br />**Rules:** required when context is a context ID<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'python'` |
+| `context` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Rules:** a context of the same sandbox<br />**Example:** `'my-context'` |
+| `language` | Sets the language of the context.<br />**Rules:** required when context is a context ID, the language of context otherwise<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'python'` |
 
 > **Notes:**
 >
@@ -237,11 +251,11 @@ const restored = sandbox.interpreter.connectContext(saved)
 
 ### Delete a context
 
-Delete a context to end its interpreter state. Its state is lost, and its kernel stops.
+Delete a context to end its interpreter state and stop its kernel. A delete frees the memory that the kernel held, and the variables and imports that the context defined are lost.
 
-A context in a sandbox keeps its kernel and memory until it is deleted. The delete shuts the kernel down and frees the memory that the kernel used.
+A delete of a context in a sandbox shuts down its kernel and removes the context from the listing. Other contexts and the shared kernels keep running, with their state.
 
-Delete a context when its user or conversation ends, so its idle kernel stops using memory. The state of a deleted context is lost. To start again, create the context again.
+Delete a context when its user or conversation ends, so its idle kernel stops using memory. To start again, create the context again, with the same ID when workers reconnect to it.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -259,7 +273,11 @@ try {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `context` | Selects the context to delete.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Example:** `ctx` |
+| `context` | Selects the context to delete.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Rules:** a context of the same sandbox<br />**Example:** `ctx` |
+
+> **Notes:**
+>
+> - **Clients:** In the SDK, ctx.close() also deletes the context.
 
 ## Permissions
 

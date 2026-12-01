@@ -4,19 +4,19 @@ Regions whose sandboxes run on hosts in your own Kubernetes cluster.
 
 Bring your own compute (BYOC) is the running of sandboxes on machines that an organization owns, in its own cloud account or data center. It keeps sandboxes, their data, and their network traffic on infrastructure that the organization controls.
 
-Daytona runs the sandboxes of a BYOC region on hosts in a Kubernetes cluster of the organization, as Firecracker microVMs on nodes with hardware virtualization. A BYOC region belongs to one organization and sits inside a parent region. The hosts connect out to the platform, and a region proxy in the cluster carries the traffic to the sandboxes. The region keeps its hosts until they are removed, and can be deleted only when no host or sandbox remains.
+Daytona runs the sandboxes of a BYOC region as Firecracker microVMs on the Kubernetes nodes of the organization that have hardware virtualization. A BYOC region belongs to one organization and sits inside a parent region. The hosts connect out to the platform, and a region proxy in the cluster carries the traffic to the sandboxes.
 
-Use BYOC to run sandboxes where data and network rules need them, on your hardware. BYOC needs the Enterprise plan: [contact support](https://www.daytona.com/contact) to add it to your organization. Manage regions from the dashboard or the API, with a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
+Use BYOC to run sandboxes where data and network rules need them, on your hardware. BYOC needs the Enterprise [plan](../platform/billing.md#get-the-plan). Manage regions from the dashboard or the API, with a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
 
 | **Concept**               | **Description**                                                                                                      |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | **BYOC region**           | A region of one organization whose sandboxes run on the hosts of that organization.                                  |
 | **Parent region**         | The region of the platform that a BYOC region sits inside.                                                           |
-| **Host**                  | A Kubernetes node with hardware virtualization that runs the sandboxes of a region, called a runner in the API and the dashboard. |
+| **Host**                  | A machine with hardware virtualization that runs many sandboxes at once.                                             |
 | **Registration token**    | A secret that enrolls hosts into one BYOC region.                                                                    |
 | **Region proxy**          | The proxy in the cluster of the organization that carries toolbox and preview traffic to the sandboxes of a region. |
 | **Proxy token**           | A secret that the region proxy authenticates with.                                                                   |
-| **Sandbox address range** | The private IPv4 range that the sandboxes of a region get their addresses from, split into one subnet per host.      |
+| **Sandbox address range** | The private IPv4 range that the sandboxes of a region get their addresses from.                                     |
 | **Cordon**                | A state of a host in which its sandboxes keep running and no new sandbox is placed on it.                            |
 
 ## Contents
@@ -47,7 +47,7 @@ Create a region to add a location whose sandboxes run on the hosts of an organiz
 
 A create of a BYOC region adds an empty region under the chosen parent region, and the platform generates its ID. The sandbox address range of the region is fixed at create.
 
-Create a region before you create its tokens and install its hosts. Choose the parent region from the parent regions that the organization may use. Without a range, the region gets 10.213.0.0/16 with a /24 subnet per host. Each organization has a region limit.
+Create a region before you create its tokens and install its hosts. Choose the parent region from the parent regions that the organization may use, and an address range with room for every host that the region will have.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click **Create Region**
@@ -86,6 +86,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions' \
 >
 > - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan).
 > - **Compatibility:** The sandbox address range must not overlap a range that the cluster already uses.
+> - **Limits:** Each organization holds a limited number of BYOC regions.
 
 ## Create a registration token
 
@@ -93,12 +94,12 @@ Create a registration token to let hosts join a region. A registration token is 
 
 A registration token of a BYOC region enrolls hosts into that region only, up to its number of uses and until it expires. Each enrolled host gets its own credentials, so hosts keep working after that registration token expires or after it has been revoked.
 
-Create a registration token before you [install the hosts](#install-hosts). Only the create response returns the token, so store it right away. A token expires after 7 days and enrolls up to 100 hosts unless the create request sets other values for those two limits.
+Create a registration token before you [install the hosts](#install-hosts). Only the create response returns the token, so store it right away. Set its expiry and its number of uses to cover the hosts that you install with it.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
 3. Open the **Tokens** tab
-4. In **Registration tokens**, click **Create Token**
+4. Click **Create Token** in **Registration tokens**
 5. Enter the name
 6. Click **Create**
 7. Copy the token
@@ -119,7 +120,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registrati
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the display name of the token.<br />**Required**<br />**Format:** 1 to 100 characters<br />**Example:** `"cluster-1"` |
+| `name` | Sets the display name of the token.<br />**Required**<br />**Format:** 1 to 100 characters, with no control characters<br />**Example:** `"cluster-1"` |
 | `expires_in_seconds` | Sets the seconds until the token expires.<br />**Default:** `604800`<br />**Minimum:** `300`<br />**Maximum:** `2592000` |
 | `max_uses` | Sets the number of hosts that the token may enroll.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `1000` |
 
@@ -141,12 +142,12 @@ Create a proxy token to give the region proxy its own credential. A token is a s
 
 A proxy token of a BYOC region is bound to that region and authenticates one region proxy. Revoking the token disconnects the region proxy that holds it.
 
-Create the token before you install the region proxy. Only the create response returns the token, so store it right away. Set an expiry time or no expiry, but not both.
+Create the token before you install the region proxy. Only the create response returns the token, so store it right away. Set exactly one of an expiry time or no expiry.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
 3. Open the **Tokens** tab
-4. In **Proxy tokens**, click **Create Token**
+4. Click **Create Token** in **Proxy tokens**
 5. Enter the name
 6. Click **Create**
 7. Copy the token
@@ -166,9 +167,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-toke
 
 | **Field** | **Description** |
 | --- | --- |
-| `expires_at` | Sets when the token expires.<br />**Format:** an RFC 3339 time in the future<br />**Rules:** not with no_expiry<br />**Example:** `"2027-01-01T00:00:00Z"` |
-| `name` | Sets the display name of the token.<br />**Format:** 1 to 100 characters<br />**Example:** `"region-proxy"` |
-| `no_expiry` | Makes the token never expire.<br />**Rules:** not with expires_at |
+| `expires_at` | Sets when the token expires.<br />**Format:** an RFC 3339 time in the future<br />**Rules:** exactly one of expires_at or no_expiry<br />**Example:** `"2027-01-01T00:00:00Z"` |
+| `name` | Sets the display name of the token.<br />**Format:** 1 to 100 characters, with no control characters<br />**Example:** `"region-proxy"` |
+| `no_expiry` | Makes the token never expire.<br />**Rules:** exactly one of expires_at or no_expiry |
 
 > **Notes:**
 >
@@ -185,9 +186,9 @@ Rotate a proxy token on a schedule or when it may have leaked. Set an overlap lo
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
 3. Open the **Tokens** tab
-4. In **Proxy tokens**, open the actions of the token
+4. Open the actions of the token in **Proxy tokens**
 5. Click **Rotate**
-6. Select how long the current token keeps working
+6. Select the **Current token** overlap
 7. Click **Rotate**
 8. Copy the new token
 
@@ -206,9 +207,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-toke
 
 | **Field** | **Description** |
 | --- | --- |
-| `expires_at` | Sets when the new token expires.<br />**Format:** an RFC 3339 time in the future<br />**Rules:** not with no_expiry<br />**Example:** `"2027-01-01T00:00:00Z"` |
-| `name` | Sets the display name of the new token.<br />**Format:** 1 to 100 characters<br />**Example:** `"region-proxy-2"` |
-| `no_expiry` | Makes the new token never expire.<br />**Rules:** not with expires_at |
+| `expires_at` | Sets when the new token expires.<br />**Format:** an RFC 3339 time in the future<br />**Rules:** exactly one of expires_at or no_expiry<br />**Example:** `"2027-01-01T00:00:00Z"` |
+| `name` | Sets the display name of the new token.<br />**Format:** 1 to 100 characters, with no control characters<br />**Example:** `"region-proxy-2"` |
+| `no_expiry` | Makes the new token never expire.<br />**Rules:** exactly one of expires_at or no_expiry |
 | `overlap_seconds` | Sets the seconds that the replaced token keeps working.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `86400` |
 
 > **Notes:**
@@ -221,13 +222,14 @@ Set the proxy addresses to route toolbox and preview URLs of a region to its pro
 
 The proxy URL and the preview domain of a BYOC region apply to every sandbox in the region. Both can be changed or cleared after the region is created.
 
-Set both addresses once the region proxy has a public address. The proxy URL must use the https scheme and end in /toolbox. The preview domain must be unique, and must not be a public suffix such as co.uk or a domain of the platform. Send null to clear either address.
+Set both addresses once the region proxy has a public address and a DNS name. Change them whenever the region proxy moves to another address or another domain.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
-3. In **Settings**, enter the **Proxy URL**
-4. Enter the **Preview domain**
-5. Click **Save**
+3. Open the **Details** tab
+4. Enter the **Proxy URL**
+5. Enter the **Preview domain**
+6. Click **Save**
 
 **API:**
 
@@ -244,8 +246,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `preview_domain` | Sets the base domain of the preview URLs of the region.<br />**Format:** a lowercase DNS name of at least two labels<br />**Value:** `null` to clear<br />**Example:** `"preview.example.com"` |
-| `toolbox_proxy_url` | Sets the base URL of the toolbox of the region proxy.<br />**Format:** an https URL that ends in /toolbox, with a host and no credentials, query, or fragment<br />**Value:** `null` to clear<br />**Example:** `"https://proxy.example.com/toolbox"` |
+| `preview_domain` | Sets the base domain of the preview URLs of the region.<br />**Format:** a lowercase DNS name of at least two labels that is not a public suffix<br />**Rules:** no overlap with the preview domain of another region or with a domain of the platform<br />**Value:** `null` to clear<br />**Example:** `"preview.example.com"` |
+| `toolbox_proxy_url` | Sets the base URL of the toolbox of the region proxy, at its /toolbox path.<br />**Format:** an https URL with a host and no credentials, query, or fragment<br />**Value:** `null` to clear<br />**Example:** `"https://proxy.example.com/toolbox"` |
 
 ## Install hosts
 
@@ -253,7 +255,7 @@ Install hosts to add the machines that run the sandboxes of a region. An install
 
 An install of a BYOC region is a Helm release in the Kubernetes cluster of the organization. Each node with the KVM label enrolls itself as a host with the registration token, and its sandboxes run as Firecracker microVMs outside any Kubernetes pod.
 
-Install the hosts with Helm after you create both tokens. The dashboard also generates Docker, OpenTofu, and Terraform install steps, which create the region and its tokens themselves. Run the install again to upgrade the hosts to the chart version that the region reports.
+Install the hosts with Helm after you create both tokens. The dashboard also generates install steps for other tools, which create the region and its tokens themselves. Run the install again to upgrade the hosts to the chart version that the region reports.
 
 | **Requirement**      | **Description**                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -268,7 +270,8 @@ Install the hosts with Helm after you create both tokens. The dashboard also gen
 2. Click the region
 3. Open the **Install** tab
 4. Select **Helm**
-5. Copy the commands and run them against the cluster
+5. Copy the commands
+6. Run the commands against the cluster
 
 **CLI:**
 
@@ -300,8 +303,7 @@ helm upgrade --install daytona-byoc CHART \
   --set proxy.enabled=true \
   --set-json 'proxy.sourceCIDRs=["PROXY_NODE_SUBNET"]' \
   --set-json 'proxy.runnerProxyAllowedCIDRs=["HOST_NODE_SUBNET"]' \
-  --set runnerProxy.enabled=true \
-  --set runnerProxy.advertise=true
+  --set runnerProxy.enabled=true
 ```
 
 | **Flag** | **Description** |
@@ -314,12 +316,12 @@ helm upgrade --install daytona-byoc CHART \
 | `enrollment.apiUrl` | Sets the API that the hosts enroll with.<br />**Required**<br />**Format:** the api_url of the installation values |
 | `proxy.sourceCIDRs` | Sets the node subnets of the node pool that runs the region proxy.<br />**Required**<br />**Format:** a JSON list of IPv4 CIDR blocks |
 | `proxy.runnerProxyAllowedCIDRs` | Sets the node subnets of the KVM nodes that the region proxy connects to.<br />**Required**<br />**Format:** a JSON list of IPv4 CIDR blocks |
-| `runnerProxy.advertise` | Makes each host report the address that the region proxy reaches it at.<br />**Required**<br />**Value:** `true` |
 | `--version` | Sets the chart version.<br />**Format:** the chart_version of the installation values |
 
 > **Notes:**
 >
-> - **Order:** Copy the filled-in command from the **Install** tab of the region in the dashboard. Create the namespace and the Secret before you run helm.
+> - **Placeholders:** The values in capitals are the fields of the installation values of the region, which the **Install** tab of the region in the dashboard fills in.
+> - **Order:** Label the namespace for privileged pods, because the command of the **Install** tab leaves this step out. Create the namespace and the Secret before you run helm.
 
 **API:**
 
@@ -335,7 +337,12 @@ Create sandboxes in a BYOC region to run them on the hosts of that region. Place
 
 A create of a sandbox in a BYOC region places it on an active host of that region. Only a create request that names the region places a sandbox there.
 
-Create sandboxes in the region after its hosts are online. Name the region ID in the create request; a create that names the parent region never places a sandbox in the BYOC region. See [regions](./regions.md) for how a create request selects a region.
+Create sandboxes in the region after its hosts are online. A create that names the parent region never places a sandbox in the BYOC region. See [regions](./regions.md) for how a create request selects a region.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the region in **Region**
+4. Click **Create Sandbox**
 
 ```python
 from daytona import Daytona
@@ -347,7 +354,7 @@ sandbox = daytona.v2.create(region="{regionId}")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region of the sandbox.<br />**Format:** a BYOC region ID<br />**Example:** `"byoc-k3m7q2x7ab"` |
+| `region` | Sets the region.<br />**Format:** a BYOC region ID<br />**Example:** `"byoc-k3m7q2x7ab"` |
 
 ## Cordon a host
 
@@ -359,7 +366,7 @@ Cordon a host before maintenance, or before you [remove it](#remove-a-host) once
 
 1. Go to [Daytona Runners ↗](https://app.daytona.com/dashboard/runners)
 2. Open the actions of the host
-3. Click **Cordon**, or **Uncordon** on a cordoned host
+3. Click **Cordon**
 
 **API:**
 
@@ -377,44 +384,66 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/runners/{r
 
 ## Operations
 
-Operations on BYOC regions act on regions, tokens, and hosts that already exist. They read their state, change their settings, and remove what is no longer needed.
+Operations act on resources that already exist, after they were created. They read the state of a resource, change its settings, or remove it when it is no longer needed.
 
 Operations on BYOC regions reach only the regions of one organization and the tokens and hosts inside them. Revoking a registration token does not affect the hosts that enrolled with it.
 
-Use the operations below to list and get regions and hosts, rename and delete regions, list and revoke tokens, and remove hosts. A list returns up to 100 items per page by default and 200 at most, with a cursor that continues the list on the next page.
+Use these operations to keep a region in line with its cluster after the install, and to take the region apart when the cluster goes away. Read a region or a host by ID before you change it.
 
 ### List regions
 
 List regions to see the BYOC regions of an organization. A paginated list returns a large collection in pages, and each page continues where the previous one ended.
 
-A list of BYOC regions covers one organization and holds each region with its parent region, status, and number of hosts. Regions of the platform are not in it.
+A list of BYOC regions covers one organization and holds each region with its status and its number of hosts, ordered by ID. Regions of the platform are not in it.
 
-List the regions to find the ID of a region or to check how many hosts it has.
-
-1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
+List the regions to find the ID of a region or to check how many hosts it has. To read one region whose ID you already know, get it instead.
 
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions?limit=50' \
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions?limit=20' \
   --header 'Authorization: Bearer YOUR_ORG_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `limit` | Sets the number of items per page.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `100` |
+
+##### Iterate over all regions
+
+Iterate over all regions to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
+
+Iteration over the regions of the organization yields the regions of every page in turn. Each page continues where the previous one ended, and the iteration ends after the last page.
+
+Use iteration when a script needs every region of the organization rather than one page. The API returns one page for each request, so the script follows the cursor itself.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions?cursor={next_cursor}' \
+  --header 'Authorization: Bearer YOUR_ORG_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page. |
+
+> **Notes:**
+>
+> - **Polling:** Repeat the request with each next_cursor until next_cursor is `null`.
 
 ### Get a region
 
 Get a region to read its settings and its current state by ID. A get reads one resource by its identifier and changes nothing about it on the server.
 
-A get of a BYOC region by ID returns the same details as its entry in the list of regions, including its proxy addresses and its sandbox address range.
+A get of a BYOC region by ID returns the same details as its entry in the list of regions. These include its proxy addresses and its sandbox address range.
 
-Get a region to check its number of hosts after an install, or its status before you create sandboxes in it. A region with the status disabled accepts no new sandboxes.
+Get a region to check its number of hosts after an install, or its status before you create sandboxes in it. A region that the platform has disabled accepts no new sandboxes.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
+3. Open the **Details** tab
 
 **API:**
 
@@ -433,8 +462,9 @@ Rename a region when its purpose or its location changes. To change its proxy UR
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
-3. In **Settings**, enter the **Name**
-4. Click **Save**
+3. Open the **Details** tab
+4. Enter the **Name**
+5. Click **Save**
 
 **API:**
 
@@ -460,8 +490,9 @@ Delete a region after its sandboxes end and you [remove its hosts](#remove-a-hos
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
-3. Click **Delete Region**
-4. Click **Delete**
+3. Open the **Details** tab
+4. Click **Delete Region**
+5. Click **Delete**
 
 **API:**
 
@@ -475,9 +506,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}' \
 
 List registration tokens to see which tokens can still enroll hosts in a region. A list of credentials shows each one by its metadata, never by its secret.
 
-A list of registration tokens covers one BYOC region, newest first, with the number of uses, the maximum number of uses, and the expiry of each token.
+A list of registration tokens covers one BYOC region and holds the newest token first. Each entry shows how many hosts the token has enrolled, out of its maximum, and when it expires.
 
-List the tokens to find one to revoke, or to check how many hosts a token has enrolled.
+List the tokens to find one to revoke, or to check how many uses a token has left before an install. Create a new token when no token in the list has uses left.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
@@ -486,14 +517,37 @@ List the tokens to find one to revoke, or to check how many hosts a token has en
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registration-tokens?limit=50' \
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registration-tokens?limit=20' \
   --header 'Authorization: Bearer YOUR_ORG_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `limit` | Sets the number of items per page.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `100` |
+
+##### Iterate over all registration tokens
+
+Iterate over all registration tokens to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
+
+Iteration over the registration tokens of a region yields the registration tokens of every page in turn. Each page continues where the previous one ended, and the iteration ends after the last page.
+
+Use iteration when a script needs every registration token of a region rather than one page. The API returns one page for each request, so the script follows the cursor itself.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registration-tokens?cursor={next_cursor}' \
+  --header 'Authorization: Bearer YOUR_ORG_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page. |
+
+> **Notes:**
+>
+> - **Polling:** Repeat the request with each next_cursor until next_cursor is `null`.
 
 ### Revoke a registration token
 
@@ -501,13 +555,12 @@ Revoke a registration token to stop new hosts from joining a region with it. Rev
 
 A revocation of a registration token of a BYOC region blocks new enrollments with it. Hosts that already enrolled with that token keep working as before.
 
-Revoke a token when it may have leaked, or when the region needs no more hosts.
+Revoke a token when it may have leaked, or when the region needs no more hosts. To let more hosts join later, create a new token at that time.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
 3. Open the **Tokens** tab
-4. In **Registration tokens**, click **Revoke** on the token
-5. Click **Revoke**
+4. Click **Revoke** on the token in **Registration tokens**
 
 **API:**
 
@@ -521,9 +574,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registrati
 
 List proxy tokens to see the credentials that the region proxy of a region uses. A list of credentials shows each one by its metadata, never by its secret.
 
-A list of proxy tokens covers one BYOC region, newest first, with the expiry and the last use of each token, and the earlier token that it replaced.
+A list of proxy tokens covers one BYOC region and holds the newest token first. Each entry shows when the token expires and when it was last used, and a rotated token names the token it replaced.
 
-List the tokens to check which one the region proxy last used, or to find one to rotate or revoke.
+List the tokens to check which one the region proxy last used, or to find one to rotate or revoke. Check the last use before you revoke a token, so the region proxy keeps a working token.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
@@ -532,29 +585,51 @@ List the tokens to check which one the region proxy last used, or to find one to
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-tokens?limit=50' \
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-tokens?limit=20' \
   --header 'Authorization: Bearer YOUR_ORG_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `limit` | Sets the number of items per page.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `100` |
+
+##### Iterate over all proxy tokens
+
+Iterate over all proxy tokens to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
+
+Iteration over the proxy tokens of a region yields the proxy tokens of every page in turn. Each page continues where the previous one ended, and the iteration ends after the last page.
+
+Use iteration when a script needs every proxy token of a region rather than one page. The API returns one page for each request, so the script follows the cursor itself.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-tokens?cursor={next_cursor}' \
+  --header 'Authorization: Bearer YOUR_ORG_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page. |
+
+> **Notes:**
+>
+> - **Polling:** Repeat the request with each next_cursor until next_cursor is `null`.
 
 ### Revoke a proxy token
 
 Revoke a proxy token to stop the region proxy from authenticating with it. Revocation ends the validity of a credential before it would expire on its own.
 
-A revocation of a proxy token of a BYOC region disconnects the region proxy that holds it.
+A revocation of a proxy token of a BYOC region disconnects the region proxy that holds it. The other proxy tokens of the region keep working.
 
-Revoke a token if it may have leaked. To keep the proxy connected, [rotate it](#rotate-a-proxy-token) instead.
+Revoke a token if it may have leaked, or once the region proxy no longer uses it. To keep the region proxy connected, [rotate the token](#rotate-a-proxy-token) instead.
 
 1. Go to [Daytona Regions ↗](https://app.daytona.com/dashboard/regions)
 2. Click the region
 3. Open the **Tokens** tab
-4. In **Proxy tokens**, open the actions of the token
+4. Open the actions of the token in **Proxy tokens**
 5. Click **Revoke**
-6. Click **Revoke**
 
 **API:**
 
@@ -568,31 +643,60 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/proxy-toke
 
 List hosts to see the machines that run the sandboxes of a region. A paginated list returns a large collection in pages, and each page continues where the previous one ended.
 
-A list of hosts covers one BYOC region and holds each host with its Kubernetes node name, its connection status, and its number of sandboxes.
+A list of hosts covers one BYOC region and holds each host with its Kubernetes node name and its state. The API and the dashboard call a host a runner.
 
-List hosts to check that each node enrolled after an install. A host is online, offline, or lost, and active or cordoned.
+List hosts to check that each node enrolled after an install and that each one is connected. A node that enrolled but has not connected yet still appears in the list.
 
-1. Go to [Daytona Runners ↗](https://app.daytona.com/dashboard/runners)
+| **State**    | **Description**                                                                   |
+| ------------ | --------------------------------------------------------------------------------- |
+| **Online**   | The host is connected to the platform.                                            |
+| **Offline**  | The host is not connected, or has not connected since it enrolled.                |
+| **Lost**     | The host has been out of contact long enough that the platform treats it as gone. |
+| **Active**   | The host takes new sandboxes.                                                     |
+| **Cordoned** | The host keeps its sandboxes running and takes no new ones.                       |
 
 **API:**
 
 ```bash
-curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/runners?limit=50' \
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/runners?limit=20' \
   --header 'Authorization: Bearer YOUR_ORG_API_KEY'
 ```
 
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `limit` | Sets the number of items per page.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `100` |
+
+##### Iterate over all hosts
+
+Iterate over all hosts to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
+
+Iteration over the hosts of a region yields the hosts of every page in turn. Each page continues where the previous one ended, and the iteration ends after the last page.
+
+Use iteration when a script needs every host of a region rather than one page. The API returns one page for each request, so the script follows the cursor itself.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/runners?cursor={next_cursor}' \
+  --header 'Authorization: Bearer YOUR_ORG_API_KEY'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `cursor` | Continues from a previous page. |
+
+> **Notes:**
+>
+> - **Polling:** Repeat the request with each next_cursor until next_cursor is `null`.
 
 ### Get a host
 
 Get a host to read its current status and its number of sandboxes by ID. A get reads one resource by its identifier and changes nothing on the server.
 
-A get of a host of a BYOC region returns the same details as its entry in the list of hosts, including the time that the platform last heard from that host.
+A get of a host of a BYOC region returns the same details as its entry in the list of hosts. These include the time that the platform last heard from the host.
 
-Get a host to check whether it has connected before you cordon it, or whether all of its sandboxes have ended before you remove it from the region.
+Get a host to check that it has connected before you cordon it, or that its sandboxes have ended before you remove it. Check again just before the removal, because sandboxes can start until the host is cordoned.
 
 **API:**
 
@@ -607,12 +711,11 @@ Remove a host to take a machine out of a region for good. Removal revokes the cr
 
 A removal of a host of a BYOC region revokes its credentials, and its ID is never used again. A host that still has sandboxes cannot be removed.
 
-[Cordon the host](#cordon-a-host) and wait until its sandboxes end before you remove it. A removed node enrolls again, as a new host, only after you delete the file /etc/daytona/byoc-enrollment.json on that node and restart its installer pod.
+[Cordon the host](#cordon-a-host) and wait until its sandboxes end before you remove it. A removed node can join the region again only as a new host.
 
 1. Go to [Daytona Runners ↗](https://app.daytona.com/dashboard/runners)
 2. Open the actions of the host
 3. Click **Remove**
-4. Click **Remove**
 
 **API:**
 
@@ -621,6 +724,10 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/runners/{r
   --request DELETE \
   --header 'Authorization: Bearer YOUR_ORG_API_KEY'
 ```
+
+> **Notes:**
+>
+> - **Order:** Delete `/etc/daytona/byoc-enrollment.json` on the node and restart its installer pod to enroll the node again as a new host.
 
 ## Permissions
 

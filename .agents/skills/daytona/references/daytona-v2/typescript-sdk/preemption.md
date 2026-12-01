@@ -4,7 +4,7 @@ Discounted spot sandboxes that Daytona can reclaim when it needs capacity.
 
 Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. Capacity that can be reclaimed, known as spot capacity, sells at a lower price than capacity that cannot. A preemptible sandbox trades a guarantee of continuous running for a lower price, which suits work that can stop and start again.
 
-Sandboxes run on reserved capacity by default: once placed, a sandbox keeps its resources until it is deleted. A spot sandbox is preemptible: it is billed at a discount, and the platform can reclaim it at any time to free capacity for full-price sandboxes. The tier of a sandbox is set when the sandbox is created and cannot be changed afterwards.
+Sandboxes run on on-demand capacity by default: once placed, a sandbox keeps its resources until it is deleted. A spot sandbox is preemptible: it is billed at a discount, and the platform can reclaim it at any time to free capacity for full-price sandboxes. The tier of a sandbox is set when the sandbox is created and cannot be changed afterwards.
 
 Use spot sandboxes for work that tolerates an interruption in exchange for a lower price, and keep results in storage outside the sandbox, such as your own object storage. A reclaimed ephemeral spot sandbox is deleted, with its filesystem, so continue its work in a new sandbox. A reclaimed persistent [Windows](../platform/windows-sandboxes.md) spot sandbox is stopped with its disk kept, and a start of that sandbox boots Windows from the preserved disk.
 
@@ -39,7 +39,7 @@ Spot sandboxes are used for work that tolerates an interruption in exchange for 
 
 - **Results outside the sandbox.** A spot sandbox writes its output to storage outside the sandbox, such as your own object storage, so a reclaim loses only the work in progress. A replacement sandbox continues from the last checkpoint in that storage. The reclaim time on the old sandbox tells a reclaim apart from a delete you requested.
 
-- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price. A reclaim comes with no warning, and an ephemeral sandbox loses its filesystem. GPU sandboxes cannot be spot, so GPU experiments run at full price.
+- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price. A reclaim comes with no warning, and an ephemeral sandbox loses its filesystem.
 
 ## Spot sandboxes
 
@@ -47,7 +47,13 @@ Spot sandboxes are sandboxes on spot capacity, which is sold at a lower price an
 
 A spot sandbox differs from an on-demand sandbox of its type only in price and reclaim.
 
-Create a spot sandbox to run work at a discount when the work can be reclaimed. See [pricing](https://www.daytona.com/pricing) for the spot discount. Linux and Windows sandboxes can be spot, and GPU and macOS sandboxes cannot. A sandbox that is created from a [snapshot](./snapshots.md) is always an on-demand sandbox, including when the snapshot itself was taken from a spot sandbox.
+Create a spot sandbox to run work at a discount when the work can be reclaimed. See [pricing](https://www.daytona.com/pricing) for the spot discount. Linux, Windows, and GPU sandboxes can be spot, and macOS sandboxes cannot. A sandbox that is created from a [snapshot](./snapshots.md) is always an on-demand sandbox, including when the snapshot itself was taken from a spot sandbox.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Open the **Lifecycle** section
+4. Select **Spot**
+5. Click **Create Sandbox**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

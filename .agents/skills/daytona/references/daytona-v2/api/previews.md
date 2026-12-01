@@ -23,7 +23,7 @@ Expose sandbox ports through preview URLs.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `sandbox_id` | path | string | Yes | The sandbox ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses

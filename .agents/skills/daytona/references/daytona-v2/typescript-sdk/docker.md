@@ -40,6 +40,11 @@ Docker in a sandbox comes from the sandbox image, and starts in the background a
 
 Create the sandbox from an image that ships Docker Engine, and wait for Docker to become ready before you run Docker commands. A command sent earlier can fail because Docker is not answering yet. If Docker fails, read the [logs](#docker-logs), fix the configuration, and retry.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -95,6 +100,14 @@ Choose how Docker starts when you create the sandbox. The value is case-insensit
 | `entrypoint`     | The image entrypoint starts Docker. The sandbox only waits for the socket and never starts `dockerd` itself.                                                                                                                 |
 | `off`            | The sandbox neither starts nor waits for Docker, and the state is `disabled`. The image entrypoint still runs, so a recognized Docker entrypoint still starts Docker; the state is then `unmanaged` with owner `entrypoint`. |
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Add variable**
+5. Enter `DAYTONA_DOCKER_START` as the name
+6. Enter the start mode as the value
+7. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -119,10 +132,10 @@ Get the status before you run Docker commands, or after a failure to find its re
 
 | **Field**                                | **Description**                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `state`                              | Where Docker is in its startup. See the table below.                                        |
-| `owner`                              | Who starts Docker: `daemon` (the sandbox), `entrypoint` (the image), or `none`. |
-| `reason`                             | Why the state is what it is, such as a failure cause; `null` when there is nothing to add.  |
-| `processId` (`process_id` in Python) | The process with Docker's output, or `null`.                                                |
+| `state` (`State` in Go) | Where Docker is in its startup. See the table below. |
+| `owner` (`Owner` in Go) | Who starts Docker: `daemon` (the sandbox), `entrypoint` (the image), or `none`. |
+| `reason` (`Reason` in Go) | Why the state is what it is, such as a failure cause; `null`, or empty in Go, when there is nothing to add. |
+| `processId` (`process_id` in Python, `ProcessID` in Go) | The process with Docker's output, or `null`, or empty in Go. |
 
 | **State**             | **Meaning**                                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -134,6 +147,10 @@ Get the status before you run Docker commands, or after a failure to find its re
 | **`disabled`**        | `DAYTONA_DOCKER_START` is `off`.                                                                                                                                         |
 | **`unmanaged`**       | `DOCKER_HOST` points to a non-local engine, or `DAYTONA_DOCKER_START` is `off` and a recognized Docker entrypoint starts Docker. The sandbox does not check that engine. |
 | **`unsupported`**     | Docker storage could not be prepared, for example because the image ships a non-empty `/var/lib/docker`, or the sandbox type has no Docker support.                    |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Read **Engine** under **Docker**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -188,6 +205,10 @@ Docker logs are the output that the Docker daemon writes while it starts and run
 The output of Docker in a sandbox is kept in the logs of the process that runs Docker, and the Docker status of the sandbox names that process.
 
 Read the logs when the Docker status reports a failure. When the sandbox starts Docker itself, the process has the fixed name in the examples below, and its logs stay readable after Docker exits. When the image entrypoint starts Docker, its output is in the entrypoint's logs.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **View Docker logs**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

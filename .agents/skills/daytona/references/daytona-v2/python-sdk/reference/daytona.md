@@ -269,6 +269,7 @@ def create(image: Optional[str] = None,
            volumes: Optional[Sequence[VolumeMount]] = None,
            secrets: Optional[Sequence[str]] = None,
            spot: Optional[bool] = None,
+           persistent: Optional[bool] = None,
            user: Optional[str] = None,
            lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
            network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -290,6 +291,15 @@ fails with `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or
 whitespace-only `image` is still an error, raised before any request.
 Snapshots and image builds have their own methods:
 `create_from_snapshot`, `create_from_build`.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Omitted or `None` uses the server default (false).
+Linux stop/start, pause/resume and fork require persistence;
+forks inherit it. Persistent Linux creation accepts volumes, but attached
+volumes prevent pause and fork (409). When neither a per-create policy nor
+a project lifecycle default overrides it, the platform lifetime timeout
+pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
+delete erases their writable state.
 
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
@@ -318,13 +328,39 @@ arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
 **Visible resources.** `resources` sizes the sandbox (cores and GiB;
-see `Resources`). Burstable sandboxes start with the burst
-ceiling (`resources.cpu_max` / `memory_max`, or the deployment cap
-when omitted), so `nproc` and `/proc/meminfo` report that ceiling,
-not the guaranteed `cpu`. Tools that size themselves from the CPU
-count (`pytest -n auto`, `make -j$(nproc)`) start one worker per
-visible CPU. Pass an explicit worker count when you need the guarantee
-instead of the ceiling.
+see `Resources`). A sandbox boots with its CPU limit,
+`resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
+`nproc` reports that, not the guaranteed `cpu`. Tools that
+size themselves from the CPU count (`pytest -n auto`,
+`make -j$(nproc)`) start one worker per visible CPU; pass an explicit
+worker count when you need the guarantee instead of the limit. Memory
+can instead start small and grow on demand up to `memory_max` (the
+deployment cap when omitted):
+`/proc/meminfo` and `free` then show the memory present now (about
+the guaranteed `memory` plus some headroom at first), not the limit,
+while `Sandbox.metrics` reports the limit as the total.
+Programs that size themselves from total memory at startup (a JVM's
+default heap, for example) see the smaller figure; size them
+explicitly.
+
+**Returned metadata.** The handle holds what the create response
+reports (id, name, state, image, reservation, and the lifecycle policy
+when the response carries one) plus what the request fixed (the class,
+the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
+`memory`, `disk` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. A create returns
+with no wait and no read when its response already reports the sandbox
+started, when `wait_seconds=0`, or when the server's hold
+(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
+its wait reads as every wait does: a wait decided by a target event
+from the sandbox events stream makes no further request; a terminal
+event (`error`, `destroying`) gets one confirming read, except
+after a `destroyed` report or once the budget is spent, and when
+that read is skipped or fails the handle carries the reported state;
+a wait the stream leaves undecided reads the sandbox while it polls.
+So call `Sandbox.refresh_data` before reading them. The same holds
+for `create_from_snapshot`, `create_from_build` and
+`create_macos`.
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
@@ -349,6 +385,7 @@ def create_from_build(builder: ImageBuilder,
                       volumes: Optional[Sequence[VolumeMount]] = None,
                       secrets: Optional[Sequence[str]] = None,
                       spot: Optional[bool] = None,
+                      persistent: Optional[bool] = None,
                       user: Optional[str] = None,
                       lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                       network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -375,10 +412,21 @@ timeout. The build itself is always awaited, bounded by
 24.8 days = no deadline). A failed
 build (image status `failed` or `error`) raises
 `ImageBuildFailedError` and a build that outlasts
-`build_timeout` raises `RequestTimeoutError`; in both cases
-no sandbox exists. Then the sandbox is created exactly as by
-`create` with the same keywords — `wait_seconds` is the create's
+`build_timeout` raises `ImageBuildTimeoutError` (a
+`RequestTimeoutError`); both carry the image's `image_id`, and
+in both cases no sandbox exists (the timed-out build keeps running).
+Then the sandbox is created exactly as by `create` with the same
+keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Linux stop/start, pause/resume and fork
+require persistence; forks inherit it. Persistent Linux creation accepts
+volumes, but pause and fork with attached volumes are refused (409).
+Omitted or `None` uses the server default (false). When neither a
+per-create policy nor a project lifecycle default overrides it, the platform
+lifetime timeout pauses persistent Linux sandboxes after 300 seconds, not
+after 300 idle seconds.
 
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
@@ -527,10 +575,12 @@ shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
 `SearchNotConfiguredError` (501).
 
-`region` scopes the read the way it scopes a create: it is sent as
-the same `x-daytona-region` selector `create*()` sends, and
-`"local"` (or omitting it) means the default region — so the
-lookup uses the same regional API endpoint as the named create.
+`region` selects a region the way it selects one for a create: a
+named region returns only sandboxes in that region (sent as the
+search's `region_ids` filter, alongside the same
+`x-daytona-region` selector `create*()` sends; an unknown region
+is the API's 400). `"local"`, a blank value or omitting it applies no
+region filter: every region is searched, as before.
 
 #### DaytonaV2Client.get
 
@@ -553,8 +603,9 @@ never one read from stored or user-supplied data.
 `access_token` is a sandbox access token the handle sends to sandbox
 services instead of minting its own; the handle never replaces it.
 
-Both are checked before any request: `toolbox_url` must be a
-non-blank string, and `access_token` (sent as a bearer credential)
+Both are checked before any request: `toolbox_url` must be an
+absolute `http`/`https` URL with a host and no query or fragment
+(a `{sandbox_id}` placeholder only in its path), and `access_token` (sent as a bearer credential)
 non-empty printable ASCII with no surrounding whitespace, never
 stripped; `None` omits either.
 
@@ -566,7 +617,8 @@ def get_limits(*, organization_id: Optional[str] = None) -> OrganizationLimits
 
 Return the organization's limits and current usage.
 
-A null `limit` means unlimited. With an API key the organization
+A null `limit` means unlimited, except on the deprecated sandbox and
+storage counts, whose limit is not returned. With an API key the organization
 defaults to the key's own, looked up once and cached; with
 `jwt_token` authentication pass `organization_id`. The credential
 needs the `read:limits` permission. Member counts (`members`) are
@@ -595,6 +647,14 @@ def iter(*,
 ```
 
 Every sandbox, walking `list` page by page (`limit` is the page size).
+
+A page read that fails transiently (a dropped connection, or HTTP
+429 other than `LIMIT_EXCEEDED`, 502, 503 or 504) is tried again,
+up to three reads; a server retry hint above 10 seconds ends the walk
+without a retry. The error the walk itself raises carries
+`page_cursor`, the cursor of the page that failed:
+`iter(cursor=error.page_cursor)` resumes with that page, after the
+items already yielded (`None`: the walk's first page).
 
 #### DaytonaV2Client.list
 
@@ -628,6 +688,14 @@ def pause(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 
 Pause a sandbox by handle or id; see `Sandbox.pause`.
 
+#### DaytonaV2Client.restart
+
+```python
+def restart(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
+```
+
+Restart a sandbox by handle or id; see `Sandbox.restart`.
+
 #### DaytonaV2Client.resume
 
 ```python
@@ -649,6 +717,7 @@ def search(*,
            image_ref: Optional[str] = None,
            image_ref_prefix: Optional[str] = None,
            labels: Optional[Mapping[str, str]] = None,
+           persistent: Optional[bool] = None,
            spot: Optional[bool] = None,
            forked_from: Optional[str] = None,
            min_cores: Optional[float] = None,
@@ -679,7 +748,9 @@ contains other regions (a geo group, or `earth`) matches every
 region inside it. `states` are the
 SDK's sandbox states (`started`, `stopped`, `error`, ...), each
 sent as the API status names it covers; `"unknown"` is refused.
-`labels` is a containment match; the `min_*`/`max_*` bounds are
+`persistent` filters by persistence (`None` omits the filter);
+`spot` filters by spot tier. `labels` is a containment match;
+the `min_*`/`max_*` bounds are
 inclusive, `*_start_at` timestamp bounds are inclusive, and
 `*_end_at` bounds are exclusive. Timestamps accept RFC 3339 timestamps
 without a leap second (year 0001-9999, a real calendar date) or
@@ -751,6 +822,7 @@ async def create(image: Optional[str] = None,
                  volumes: Optional[Sequence[VolumeMount]] = None,
                  secrets: Optional[Sequence[str]] = None,
                  spot: Optional[bool] = None,
+                 persistent: Optional[bool] = None,
                  user: Optional[str] = None,
                  lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                  network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -772,6 +844,15 @@ fails with `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or
 whitespace-only `image` is still an error, raised before any request.
 Snapshots and image builds have their own methods:
 `create_from_snapshot`, `create_from_build`.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Omitted or `None` uses the server default (false).
+Linux stop/start, pause/resume and fork require persistence;
+forks inherit it. Persistent Linux creation accepts volumes, but attached
+volumes prevent pause and fork (409). When neither a per-create policy nor
+a project lifecycle default overrides it, the platform lifetime timeout
+pauses persistent Linux sandboxes after 300 seconds (not an idle timeout);
+delete erases their writable state.
 
 **Waiting.** The server holds this create briefly, so a sandbox that
 reaches `started` within that hold returns in one round trip; the SDK
@@ -800,13 +881,39 @@ arguments is a 409, never a silent replay of the first sandbox's
 parameters. An explicit `idempotency_key` always wins.
 
 **Visible resources.** `resources` sizes the sandbox (cores and GiB;
-see `Resources`). Burstable sandboxes start with the burst
-ceiling (`resources.cpu_max` / `memory_max`, or the deployment cap
-when omitted), so `nproc` and `/proc/meminfo` report that ceiling,
-not the guaranteed `cpu`. Tools that size themselves from the CPU
-count (`pytest -n auto`, `make -j$(nproc)`) start one worker per
-visible CPU. Pass an explicit worker count when you need the guarantee
-instead of the ceiling.
+see `Resources`). A sandbox boots with its CPU limit,
+`resources.cpu_max * 2` vCPUs (the deployment cap when omitted), so
+`nproc` reports that, not the guaranteed `cpu`. Tools that
+size themselves from the CPU count (`pytest -n auto`,
+`make -j$(nproc)`) start one worker per visible CPU; pass an explicit
+worker count when you need the guarantee instead of the limit. Memory
+can instead start small and grow on demand up to `memory_max` (the
+deployment cap when omitted):
+`/proc/meminfo` and `free` then show the memory present now (about
+the guaranteed `memory` plus some headroom at first), not the limit,
+while `AsyncSandbox.metrics` reports the limit as the total.
+Programs that size themselves from total memory at startup (a JVM's
+default heap, for example) see the smaller figure; size them
+explicitly.
+
+**Returned metadata.** The handle holds what the create response
+reports (id, name, state, image, reservation, and the lifecycle policy
+when the response carries one) plus what the request fixed (the class,
+the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
+`memory`, `disk` and their limits, `labels`, `user`, ...) is
+`None` (unknown, not empty) until a detail read. A create returns
+with no wait and no read when its response already reports the sandbox
+started, when `wait_seconds=0`, or when the server's hold
+(`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
+its wait reads as every wait does: a wait decided by a target event
+from the sandbox events stream makes no further request; a terminal
+event (`error`, `destroying`) gets one confirming read, except
+after a `destroyed` report or once the budget is spent, and when
+that read is skipped or fails the handle carries the reported state;
+a wait the stream leaves undecided reads the sandbox while it polls.
+So call `AsyncSandbox.refresh_data` before reading them. The same holds
+for `create_from_snapshot`, `create_from_build` and
+`create_macos`.
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
@@ -934,6 +1041,7 @@ async def create_from_build(builder: ImageBuilder,
                             volumes: Optional[Sequence[VolumeMount]] = None,
                             secrets: Optional[Sequence[str]] = None,
                             spot: Optional[bool] = None,
+                            persistent: Optional[bool] = None,
                             user: Optional[str] = None,
                             lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
                             network_policy: Optional[NetworkPolicyInput] = _UNSET_NETWORK_POLICY,
@@ -960,10 +1068,21 @@ timeout. The build itself is always awaited, bounded by
 24.8 days = no deadline). A failed
 build (image status `failed` or `error`) raises
 `ImageBuildFailedError` and a build that outlasts
-`build_timeout` raises `RequestTimeoutError`; in both cases
-no sandbox exists. Then the sandbox is created exactly as by
-`create` with the same keywords — `wait_seconds` is the create's
+`build_timeout` raises `ImageBuildTimeoutError` (a
+`RequestTimeoutError`); both carry the image's `image_id`, and
+in both cases no sandbox exists (the timed-out build keeps running).
+Then the sandbox is created exactly as by `create` with the same
+keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
+
+`persistent=True` keeps disk across stop/start and memory and processes
+across pause/resume. Linux stop/start, pause/resume and fork
+require persistence; forks inherit it. Persistent Linux creation accepts
+volumes, but pause and fork with attached volumes are refused (409).
+Omitted or `None` uses the server default (false). When neither a
+per-create policy nor a project lifecycle default overrides it, the platform
+lifetime timeout pauses persistent Linux sandboxes after 300 seconds, not
+after 300 idle seconds.
 
 `idle_expiry_seconds` is the anonymous image's idle-retention window
 (see `images.build`). `region` and `cpu_arch` apply to both the
@@ -991,8 +1110,9 @@ never one read from stored or user-supplied data.
 `access_token` is a sandbox access token the handle sends to sandbox
 services instead of minting its own; the handle never replaces it.
 
-Both are checked before any request: `toolbox_url` must be a
-non-blank string, and `access_token` (sent as a bearer credential)
+Both are checked before any request: `toolbox_url` must be an
+absolute `http`/`https` URL with a host and no query or fragment
+(a `{sandbox_id}` placeholder only in its path), and `access_token` (sent as a bearer credential)
 non-empty printable ASCII with no surrounding whitespace, never
 stripped; `None` omits either.
 
@@ -1018,10 +1138,12 @@ shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
 `SearchNotConfiguredError` (501).
 
-`region` scopes the read the way it scopes a create: it is sent as
-the same `x-daytona-region` selector `create*()` sends, and
-`"local"` (or omitting it) means the default region — so the
-lookup uses the same regional API endpoint as the named create.
+`region` selects a region the way it selects one for a create: a
+named region returns only sandboxes in that region (sent as the
+search's `region_ids` filter, alongside the same
+`x-daytona-region` selector `create*()` sends; an unknown region
+is the API's 400). `"local"`, a blank value or omitting it applies no
+region filter: every region is searched, as before.
 
 #### AsyncDaytonaV2Client.list\_audit\_actions
 
@@ -1065,7 +1187,8 @@ async def get_limits(*, organization_id: Optional[str] = None) -> OrganizationLi
 
 Return the organization's limits and current usage.
 
-A null `limit` means unlimited. With an API key the organization
+A null `limit` means unlimited, except on the deprecated sandbox and
+storage counts, whose limit is not returned. With an API key the organization
 defaults to the key's own, looked up once and cached; with
 `jwt_token` authentication pass `organization_id`. The credential
 needs the `read:limits` permission. Member counts (`members`) are
@@ -1100,6 +1223,7 @@ async def search(*,
                  image_ref: Optional[str] = None,
                  image_ref_prefix: Optional[str] = None,
                  labels: Optional[Mapping[str, str]] = None,
+                 persistent: Optional[bool] = None,
                  spot: Optional[bool] = None,
                  forked_from: Optional[str] = None,
                  min_cores: Optional[float] = None,
@@ -1130,7 +1254,9 @@ contains other regions (a geo group, or `earth`) matches every
 region inside it. `states` are the
 SDK's sandbox states (`started`, `stopped`, `error`, ...), each
 sent as the API status names it covers; `"unknown"` is refused.
-`labels` is a containment match; the `min_*`/`max_*` bounds are
+`persistent` filters by persistence (`None` omits the filter);
+`spot` filters by spot tier. `labels` is a containment match;
+the `min_*`/`max_*` bounds are
 inclusive, `*_start_at` timestamp bounds are inclusive, and
 `*_end_at` bounds are exclusive. Timestamps accept RFC 3339 timestamps
 without a leap second (year 0001-9999, a real calendar date) or
@@ -1174,6 +1300,14 @@ async def iter(*,
 
 Every sandbox, walking `list` page by page (`limit` is the page size).
 
+A page read that fails transiently (a dropped connection, or HTTP
+429 other than `LIMIT_EXCEEDED`, 502, 503 or 504) is tried again,
+up to three reads; a server retry hint above 10 seconds ends the walk
+without a retry. The error the walk itself raises carries
+`page_cursor`, the cursor of the page that failed:
+`iter(cursor=error.page_cursor)` resumes with that page, after the
+items already yielded (`None`: the walk's first page).
+
 #### AsyncDaytonaV2Client.start
 
 ```python
@@ -1205,6 +1339,14 @@ async def resume(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -
 ```
 
 Resume a sandbox by handle or id; see `AsyncSandbox.resume`.
+
+#### AsyncDaytonaV2Client.restart
+
+```python
+async def restart(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
+```
+
+Restart a sandbox by handle or id; see `AsyncSandbox.restart`.
 
 #### AsyncDaytonaV2Client.delete
 
@@ -1254,8 +1396,13 @@ out of an inherited idle timeout. Project defaults apply to new sandboxes
 only; `daytona.v2.Sandbox.update_lifecycle_policy` never consults them.
 
 Settings unavailable for the sandbox's class and persistence are rejected before
-sending the request. Linux supports `delete`; persistent macOS sandboxes
-also support `stop`. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
+sending the request. `delete` is available everywhere; `stop` requires
+persistence and is unavailable on GPU sandboxes. `pause` requires a
+persistent Linux sandbox. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
+
+A deadline is the earliest time its action runs, not an exact time: the
+platform acts on it shortly after it passes, so a sandbox can still be
+running for some seconds after `timeout_at` / `idle_timeout_at`.
 
 **Attributes**:
 
@@ -1297,8 +1444,10 @@ class Resources()
 Linux sandbox resources; CPU is cores (1 core = 2 vCPUs), memory and disk are GiB.
 
 `cpu`/`memory`/`disk` are the request: what is reserved and billed as a
-floor. `cpu_max`/`memory_max`/`disk_max` are the limits: the boot shape
-and the ceiling, the system cap when omitted. Set each limit equal to its
+floor. `cpu_max`/`memory_max`/`disk_max` are the limits, the system
+cap when omitted: the sandbox boots with `cpu_max * 2` vCPUs, while its memory can
+start smaller and grow on demand up to `memory_max` (see
+`AsyncDaytona.create`, "Visible resources"). Set each limit equal to its
 request for a fixed shape. Requests below the platform minimums are raised
 to them, so a fixed shape below a minimum is refused. `cpu_max` is a
 multiple of 0.5 cores: the sandbox boots `cpu_max * 2` vCPUs. A memory or
@@ -1552,7 +1701,7 @@ An API key's metadata (`current_api_key()`); the token itself is never returned.
 class UsageLimit()
 ```
 
-A limit and the usage counted against it; `limit` `None` means unlimited.
+A limit and the usage counted against it; `limit` `None` means no limit, except on a count whose limit is not returned.
 
 **Attributes**:
 

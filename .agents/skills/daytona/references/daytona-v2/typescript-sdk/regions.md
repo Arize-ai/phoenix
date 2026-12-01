@@ -25,6 +25,11 @@ Set the region in the create request of a sandbox. A create that names a coverin
 | `      ├─` **Boston** | `us-east-bos-1` | 2.0× |
 | `      └─` **N. Virginia** | `us-east-iad-1` | 2.0× |
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the region in **Region**
+4. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -89,7 +94,11 @@ List region price multipliers to see what a sandbox costs in each region. A pric
 
 The price multiplier of a region applies to every sandbox whose create request named that region, and covers the CPU, memory, and disk of the sandbox.
 
-Use the multipliers to compare the cost of regions before you choose one. The list holds every region with a price of its own, Earth first, then the others by ID, and an unlisted region is billed at Earth's multiplier. A create request that names no region is billed at its default region's multiplier, or at Earth's when no default is set. See [billing](../platform/billing.md#pricing-dimensions) for the other pricing dimensions of a sandbox.
+Use the multipliers to compare the cost of regions before you choose one. The list holds every region with a price of its own, Earth first, then the others by ID, and an unlisted region is billed at Earth's multiplier. A create request that names no region is billed at its default region's multiplier, or at Earth's when no default is set. See [billing](../platform/billing.md#sandbox-billing) for the other pricing dimensions of a sandbox.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Open the **Region** list
 
 **CLI:**
 

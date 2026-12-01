@@ -41,6 +41,13 @@ An exposed port of a sandbox is a preview endpoint with its own URL and a visibi
 
 Expose a sandbox port to create its preview endpoint, or change the visibility of a port that is already exposed. A port is also exposed as a **private** endpoint when you first request its preview URL. Each exposed port is returned with its port, visibility, URL, and creation time. Exposing an already exposed port returns the existing endpoint with the requested visibility.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Previews** tab
+4. Click **Expose port**
+5. Enter the port
+6. Click **Expose**
+
 ```python
 from daytona import Daytona
 
@@ -67,6 +74,11 @@ Create standard preview URLs to reach a service in a sandbox from code that cont
 A standard preview URL of a sandbox holds the bare UUID of the sandbox and the port, under the preview domain of its region. Its sandbox token is bound to the sandbox and grants access to every private endpoint on it. It does not expire and stays the same across restarts.
 
 Use standard preview URLs for programmatic access and API integrations where you control the HTTP headers. The UUID in the URL is not the sandbox ID that the API returns, which is tagged with its [region](./regions.md). The API returns the sandbox token, while the SDKs called with an API key return an access token scoped to the port. The returned token is an empty string for a public endpoint, because that endpoint needs no credential at all.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Previews** tab
+4. Copy the URL of the port
 
 ```python
 import requests
@@ -215,6 +227,10 @@ The list of exposed ports of a sandbox holds one entry per preview endpoint, ord
 
 List the exposed ports to find the URL and visibility of each endpoint. The list returns one page at a time, and each page holds the cursor of the next one. Each endpoint has its port, visibility, URL, and creation time. To find the ports with a listener, see [listening ports](#list-listening-ports).
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Previews** tab
+
 ```python
 from daytona import Daytona
 
@@ -249,6 +265,12 @@ An unexposed port of a sandbox has no preview endpoint. Its preview URL and its 
 
 Unexpose a port when it no longer needs to be reachable from outside the sandbox. Exposing the port again before a [signed preview URL](#create-signed-preview-urls) expires makes that URL work again, so revoke the signed URLs to cut them off for good. The [standard preview token](#create-standard-preview-urls) is not affected and keeps working for the sandbox's other private endpoints.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Previews** tab
+4. Click the trash icon of the port
+5. Click **Remove**
+
 ```python
 from daytona import Daytona
 
@@ -270,6 +292,10 @@ List listening ports to find which ports have a program waiting for connections 
 Listening ports of a sandbox come from its network listeners, not its preview endpoints.
 
 List the ports that have a listener inside the sandbox, or check whether one port has a listener, before you request a preview URL for it. The list covers every TCP port with a listener.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Previews** tab
 
 ```python
 from daytona import Daytona

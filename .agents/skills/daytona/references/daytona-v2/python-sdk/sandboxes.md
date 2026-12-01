@@ -21,10 +21,8 @@ Use sandboxes to run code written by an agent, or to spin up thousands of identi
 ## Contents
 
 - [Create sandboxes](#create-sandboxes)
-- [Hardware virtualization](#hardware-virtualization)
-- [Features](#features)
+- [Hardware](#hardware)
 - [Lifecycle](#lifecycle)
-- [Resources](#resources)
 - [Regions](#regions)
 - [Toolbox](#toolbox)
 - [Operations](#operations)
@@ -48,7 +46,7 @@ sandbox = daytona.v2.create()
 
 ### Linux sandboxes
 
-[Linux sandboxes](./linux-sandboxes.md) are Firecracker microVMs that run their own Linux kernel, and they are the default sandbox type. A Linux sandbox boots from an image or from a snapshot of another Linux sandbox. Each sandbox runs on an amd64 or arm64 CPU.
+[Linux sandboxes](./linux-sandboxes.md) are Firecracker microVMs that run their own Linux kernel, and they are the default sandbox type. A Linux sandbox boots from an image or from a snapshot of another Linux sandbox.
 
 ### Windows sandboxes
 
@@ -62,12 +60,11 @@ sandbox = daytona.v2.create()
 
 [GPU sandboxes](../platform/gpu-sandboxes.md) have one or more dedicated NVIDIA or AMD GPUs attached for GPU acceleration, model inference, training, fine-tuning, and reinforcement learning. A GPU sandbox is ephemeral, and a checkpoint saves its processes, memory, and GPU memory. The checkpoint resumes in a new GPU sandbox.
 
-| **Vendor**  | **GPU models**                                                                                                  |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| **NVIDIA**  | **H100**, **H200**, **B200**, **B300**, **RTX Pro 6000**, **RTX 4090**, **RTX 5090**, **L40S**              |
-| **AMD**     | **Instinct MI355X**                                                                                             |
+## Hardware
 
-## Hardware virtualization
+Hardware is the physical servers, processors, and accelerators that run virtual machines. Each virtual machine gets a share of one host, and the processor of that host decides which compiled programs the virtual machine can run.
+
+### Virtualization
 
 Server processors include instructions for running virtual machines directly on the hardware. A virtual machine monitor uses these instructions to create a guest with its own virtual processors, memory, and devices. The processor rejects any access from a guest to host memory or to another guest's memory.
 
@@ -76,29 +73,81 @@ Server processors include instructions for running virtual machines directly on 
 | [**Linux**](./linux-sandboxes.md)     | Linux with KVM         | Firecracker virtual machine              |
 | [**Windows**](../platform/windows-sandboxes.md) | Linux with KVM         | Cloud Hypervisor virtual machine         |
 | [**macOS**](./macos-sandboxes.md)     | Mac with Apple silicon | Virtualization framework virtual machine |
+| [**GPU**](../platform/gpu-sandboxes.md)         | Linux with KVM         | Cloud Hypervisor virtual machine         |
 
 **Linux** exposes the processor's virtualization through the Kernel-based Virtual Machine (KVM). Linux sandboxes run on Firecracker, a virtual machine monitor built to run many small, short-lived virtual machines on one host. Firecracker provides only the devices a server needs: virtual disks, a network card, and a serial console. Each Linux sandbox runs as one Firecracker process on a host, in its own network namespace, with its own virtual processors and memory.
 
-**Windows** sandboxes also use KVM, but Firecracker does not support Windows guests. Windows sandboxes run on **Cloud Hypervisor**, a virtual machine monitor with a small device model that can start an operating system from firmware. Each Windows sandbox runs as one Cloud Hypervisor process in its own network namespace, with its own virtual processors and memory.
+**Windows** sandboxes also use KVM, but Firecracker does not support Windows guests. Windows sandboxes run on Cloud Hypervisor, a virtual machine monitor with a small device model that can start an operating system from firmware. Each Windows sandbox runs as one Cloud Hypervisor process in its own network namespace, with its own virtual processors and memory.
 
 **macOS** sandboxes run on Macs, because Apple's license allows macOS virtual machines only on Apple hardware. Apple silicon includes hardware support for virtual machines, which macOS exposes through Apple's Virtualization framework. Each macOS sandbox runs as its own virtual machine on its Mac, with its own virtual processors, memory, disk, and network card.
 
-## Features
+**GPU** sandboxes also run on Cloud Hypervisor under KVM, because their GPUs attach to the virtual machine as devices of the host. The GPUs of a running GPU sandbox are its own, and no other sandbox uses them at the same time.
 
-Features are the capabilities that a sandbox provides on top of its compute. They extend what an agent, a program, or a person can do with the code that runs inside it. Which features a sandbox has depends on its type.
+### CPU architectures
 
-| **Feature**                | [**Linux**](./linux-sandboxes.md) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md) | [**GPU**](../platform/gpu-sandboxes.md) |
-| -------------------------- | --------- | ----------- | --------- | ------- |
-| **Desktop**                | ✓         | ✓           | ✓         | ✗       |
-| **File system**            | ✓         | ✓         | ✓         | ✓         |
-| **Filesystem snapshot**    | ✓         | ✓           | ✓         | ✗       |
-| **Git**                    | ✓         | ✓         | ✓         | ✓         |
-| **Memory snapshot**        | ✓         | ✗           | ✗         | ✓       |
-| **Network policy**         | ✓         | ✗           | ✓         | ✗       |
-| **Process execution**      | ✓         | ✓         | ✓         | ✓         |
-| **PTY**                    | ✓         | ✓         | ✓         | ✓         |
-| **SSH**                    | ✓         | ✓         | ✓         | ✓         |
-| **Web terminal**           | ✓         | ✓         | ✓         | ✓         |
+CPU architectures are the instruction sets that processors run, and a program compiled for one architecture does not run on another.
+
+| **CPU architecture**  | **Sandbox**                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| **amd64 (x86-64)**    | [Linux](./linux-sandboxes.md#cpu-architectures)                                                  |
+| **arm64 (AArch64)**   | [Linux](./linux-sandboxes.md#cpu-architectures), [macOS](./macos-sandboxes.md) on Apple silicon |
+
+### CPU types
+
+[CPU types](./linux-sandboxes.md#cpu-types) are the processor models that hosts are built with. Models of the same architecture run the same programs but differ in speed and in the instructions they support.
+
+| **CPU type**           | **CPU architecture** |
+| ---------------------- | -------------------- |
+| **AMD Zen 3**          | amd64                |
+| **AMD Zen 4**          | amd64                |
+| **AMD Zen 5**          | amd64                |
+| **AMD Zen 5c**         | amd64                |
+| **AWS Graviton3**      | arm64                |
+| **AWS Graviton4**      | arm64                |
+| **Graviton**           | arm64                |
+| **Intel Arrow Lake 1** | amd64                |
+| **Intel Arrow Lake 2** | amd64                |
+
+### GPU models
+
+[GPU sandboxes](../platform/gpu-sandboxes.md) have one or more dedicated NVIDIA or AMD GPUs attached for GPU acceleration, model inference, training, fine-tuning, and reinforcement learning.
+
+| **Vendor**  | **GPU models**                                                                                     |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| **NVIDIA**  | H100, H200, B200, B300, RTX Pro 6000, RTX 4090, RTX 5090, L40S                                     |
+| **AMD**     | Instinct MI355X                                                                                    |
+
+### Mac models
+
+[Mac models](./macos-sandboxes.md#mac-models) are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware one reservation holds and what it costs.
+
+| **Model**        | **Cores** | **Memory** | **Disk**   | **Sandboxes per Mac**   |
+| ---------------- | --------- | ---------- | ---------- | ----------------------- |
+| **Apple M4**     | 10        | 16 GiB     | 80 GiB     | 1                       |
+| **Apple M4 Pro** | 12        | 24 GiB     | 276 GiB    | Up to 2                 |
+| **Apple M4 Pro** | 12        | 48 GiB     | 236 GiB    | Up to 2                 |
+| **Apple M5 Pro** | 15        | 24 GiB     | 287 GiB    | Up to 2                 |
+
+### Storage
+
+Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. Every sandbox writes to a disk of its own that is discarded when the sandbox is deleted, and persistent sandboxes keep that disk across stop and start. [Volumes](./volumes.md) keep files beyond any one sandbox.
+
+| **Storage**                                                   | [**Linux**](./linux-sandboxes.md#volumes) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md#persistence) | [**GPU**](../platform/gpu-sandboxes.md) |
+| ------------------------------------------------------------- | --------- | ----------- | --------- | ------- |
+| **Ephemeral disk**                                            | ✓         | ✓           | ✓         | ✓       |
+| [**Persistent disk**](./persistence.md#filesystem-persistence) | ✓       | ✓           | ✓         | ✗       |
+| [**Disk volumes**](./volumes.md)                             | ✓         | ✗           | ✓         | ✗       |
+| [**Bucket volumes**](./volumes.md)                           | ✓         | ✗           | ✗         | ✗       |
+
+### Capacity
+
+Capacity is the hardware that is kept ready to run virtual machines, sold in tiers that differ in price and in whether a virtual machine keeps its hardware until it is deleted. Linux, Windows, and GPU sandboxes run on on-demand capacity unless they are created as preemptible, and macOS sandboxes run on a Mac that one organization reserves for 24 hours.
+
+| **Capacity**                                         | [**Linux**](./linux-sandboxes.md#spot) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md#reserve-a-mac) | [**GPU**](../platform/gpu-sandboxes.md) |
+| ---------------------------------------------------- | --------- | ----------- | --------- | ------- |
+| **On-demand**                                        | ✓         | ✓           | ✗         | ✓       |
+| [**Preemptible**](./preemption.md#spot-sandboxes)   | ✓         | ✓           | ✗         | ✓       |
+| [**Reservation**](./macos-sandboxes.md#reserve-a-mac) | ✗       | ✗           | ✓         | ✗       |
 
 ## Lifecycle
 
@@ -106,44 +155,25 @@ A sandbox lifecycle is the set of states that a sandbox moves through from creat
 
 | **Lifecycle**              | [**Linux**](./linux-sandboxes.md#lifecycle) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md#lifecycle) | [**GPU**](../platform/gpu-sandboxes.md) |
 | -------------------------- | --------- | ----------- | --------- | ------- |
-| **Stop and start**         | ✗         | ✓           | ✓         | ✗       |
-| **Pause and resume**       | ✗         | ✗           | ✓         | ✗       |
-| **Fork**                   | ✗         | ✗           | ✓         | ✗       |
+| **Stop and start**         | ✓         | ✓           | ✓         | ✗       |
+| **Pause and resume**       | ✓         | ✗           | ✓         | ✗       |
+| **Fork**                   | ✓         | ✗           | ✓         | ✗       |
 | **Delete**                 | ✓         | ✓           | ✓         | ✓       |
-| **Filesystem persistence** | ✗         | ✓           | ✓         | ✗       |
-| **Memory persistence**     | ✗         | ✗           | ✓         | ✗       |
-| **Spot**                   | ✓         | ✓           | ✗         | ✗       |
-
-## Resources
-
-Resources are the processor cores, memory, and disk space that a sandbox reserves to run code.
-
-| [**Linux**](./linux-sandboxes.md#resources) | **Default** | **Minimum** | **Maximum** |
-| --- | --- | --- | --- |
-| **CPU** | 0.5 cores | 0.125 cores | [Limits](./limits.md#sandbox-limits) |
-| **Memory** | 1 GiB (1024 MiB) | 0.5 GiB (512 MiB) | [Limits](./limits.md#sandbox-limits) |
-| **Disk** | 0.5 GiB (512 MiB)<br />or 10 GiB (10240 MiB) when CPU or memory is set | 10 GiB (10240 MiB) | [Limits](./limits.md#sandbox-limits) |
-| **GPU** | None | 1 | [Limits](./limits.md#sandbox-limits) |
-
-| [**macOS**](./macos-sandboxes.md#resources) | **ID** | **Default** | **Minimum** | **Maximum** |
-| --- | --- | --- | --- | --- |
-| **Apple M4** | `m4-10c-16g` | 10 cores<br />16 GiB memory<br />80 GiB disk | 4 cores<br />4 GiB memory<br />80 GiB disk | 10 cores<br />16 GiB memory<br />80 GiB disk |
-| **Apple M4 Pro** | `m4pro-12c-24g` | 6 cores<br />12 GiB memory<br />122 GiB disk | 4 cores<br />4 GiB memory<br />80 GiB disk | 12 cores<br />24 GiB memory<br />276 GiB disk |
-| **Apple M4 Pro** | `m4pro-12c-48g` | 6 cores<br />24 GiB memory<br />102 GiB disk | 4 cores<br />4 GiB memory<br />80 GiB disk | 12 cores<br />48 GiB memory<br />236 GiB disk |
-| **Apple M5 Pro** | `m5pro-15c-24g` | 7 cores<br />12 GiB memory<br />127 GiB disk | 4 cores<br />4 GiB memory<br />80 GiB disk | 15 cores<br />24 GiB memory<br />287 GiB disk |
+| **Filesystem persistence** | ✓         | ✓           | ✓         | ✗       |
+| **Memory persistence**     | ✓         | ✗           | ✓         | ✗       |
 
 ## Regions
 
 [Regions](./regions.md) are geographic or logical areas in which sandboxes run. Every sandbox runs in a region. A create request can name one, and Daytona places the sandbox on capacity there.
 
-| **Region** | **ID** | **Multiplier** |
-| --- | --- | --- |
-| **Earth** | `earth` | 1.0× |
-| `└─` **United States** | `us` | 1.15× |
-| `   └─` **US East** | `us-east` | 1.75× |
-| `      ├─` **Ashburn** | `us-east-ash-1` | 2.0× |
-| `      ├─` **Boston** | `us-east-bos-1` | 2.0× |
-| `      └─` **N. Virginia** | `us-east-iad-1` | 2.0× |
+| **Region** | **Multiplier** |
+| --- | --- |
+| **Earth** | 1.0× |
+| `└─` **United States** | 1.15× |
+| `   └─` **US East** | 1.75× |
+| `      ├─` **Ashburn** | 2.0× |
+| `      ├─` **Boston** | 2.0× |
+| `      └─` **N. Virginia** | 2.0× |
 
 ## Toolbox
 
@@ -155,7 +185,7 @@ A toolbox is the set of services inside a running sandbox that a program outside
 | [**Code execution**](./code-execution.md)               | Runs Python, TypeScript, and JavaScript code through language kernels.            |
 | [**File system**](./file-system-operations.md)          | Reads, writes, and manages files and directories.                                 |
 | [**Git**](./git-operations.md)                          | Clones repositories and runs Git operations on them.                              |
-| [**PTY**](./pty.md)                                     | Opens interactive pseudo terminal sessions.                                       |
+| [**Pseudo terminal**](./pty.md)                         | Opens interactive pseudo terminal sessions.                                       |
 | [**Log streaming**](./log-streaming.md)                 | Streams the output of a process while the process runs.                           |
 | [**Computer use**](./computer-use.md)                   | Controls the desktop of the sandbox with the mouse, keyboard, and screenshots.   |
 
@@ -218,7 +248,7 @@ Search sandboxes to find the ones that match a text query or a set of filters. A
 
 A search of sandboxes covers the project in every region and reads an eventually consistent central index, not the sandboxes themselves. Deleted sandboxes are left out of the results.
 
-Use a search to find sandboxes by text, or by their state, class, or labels. Filters combine with AND. A create, update, or delete becomes searchable about 2 to 3 seconds after it is committed, so a sandbox created a moment ago may be missing. To read your own writes, use [get](#get-a-sandbox).
+Use a search to find sandboxes by text, or by their state, class, labels, or persistence. Filters combine with AND. A create, update, or delete becomes searchable about 2 to 3 seconds after it is committed, so a sandbox created a moment ago may be missing. To read your own writes, use [get](#get-a-sandbox).
 
 ```python
 from daytona import Daytona
@@ -236,6 +266,7 @@ for sandbox in page.items:
 | `cursor` | Continues from a previous page.<br />**Format:** the next_cursor of a previous page with the same filters and sort |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `order` | Sets the sort order.<br />**Default:** `desc`<br />**Value:** `asc` or `desc`<br />**Example:** `"asc"` |
+| `persistent` | Filters by persistence.<br />**Value:** `True` for persistent sandboxes, `False` for ephemeral ones |
 | `q` | Matches free text against the name and image, or one sandbox ID exactly.<br />**Example:** `"my-sandbox"` |
 | `sort` | Sets the sort field.<br />**Default:** `created_at`<br />**Value:** `created_at`, `updated_at`, `last_activity_at`, `name`, `cores`, `memory_mib`, or `disk_mib`<br />**Example:** `"name"` |
 | `states` | Filters by state.<br />**Format:** one state or a list of states<br />**Value:** `queued`, `creating`, `starting`, `started`, `pausing`, `paused`, `stopping`, `stopped`, `destroying`, `destroyed`, or `error`<br />**Example:** `"started"` |
@@ -296,9 +327,14 @@ print(sandbox.state, sandbox.labels)
 
 Find sandboxes by name to look them up without their IDs. A name lookup returns every resource whose name matches exactly, because a name, unlike an ID, need not be unique.
 
-The name of a sandbox is the name label it was created with. A sandbox whose labels no longer include the name label drops out of name lookups and of searches that filter on that label.
+The name of a sandbox is the name label it was created with. A sandbox whose labels no longer include the name label drops out of name lookups and of searches that filter on that label. The dashboard matches the start of a name, so it also lists sandboxes with longer names.
 
 Find a sandbox by name to reuse it instead of creating a new one. The result is a list, newest first, and is empty when no sandbox matches. The lookup reads the [search](#search-sandboxes) index, so a sandbox created a moment ago can be missing. The SDKs and the CLI keep the name label when they replace labels, and an API label update without it removes it.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the search match mode
+3. Select **Name starts with**
+4. Enter the sandbox name
 
 ```python
 from daytona import Daytona
@@ -366,6 +402,10 @@ print(labels)
 ### Metrics
 
 Metrics are measurements of how much CPU, memory, and disk is in use at one moment. They show whether a sandbox has spare capacity or is close to its limits.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Metrics** tab
 
 ```python
 from daytona import Daytona
