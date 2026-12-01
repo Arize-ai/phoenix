@@ -41,7 +41,8 @@ flowchart TB
 
   maintainer -->|"factory label"| issue
   maintainer -->|"review, merge"| pr
-  maintainer -->|"factory-review label<br/>on any PR"| prreview
+  triager["Contributor with label access"] -->|"factory-review label"| prreview
+  pr -->|"opened ready or leaves draft"| prreview
   prreview -->|"start read-only session"| reviewer
   reviewer -->|"review report"| prreview
   prreview -->|"COMMENT review and verdict label"| pr
@@ -113,7 +114,7 @@ Each part does one job, so it can be changed and tested on its own:
 | `factory-preview.yml` | Authorizes a preview request, then calls `factory-preview-deploy.yml` to build, publish, and deploy the selected revisions and database engines in a dedicated Railway project. See [Previewing a PR](#previewing-a-pr) |
 | `factory-preview-sweep.yml` | Checks hourly for Factory Preview projects whose PR is closed or unlabeled, then removes those projects and their volumes. |
 | Admission gate | `security_scan.py` and `security_rules.yml`: frozen inputs, static evidence, tool-free model verdict and trusted decision cache |
-| `factory-review.yml` | Runs when a maintainer labels a PR `factory-review` or dispatches the workflow. `review.py` checks admission and starts a `pr-reviewer` session pinned to the head commit, posts the session's completed review, then edits its status comment on the PR into the verdict and labels it `factory-approved`, `factory-request-changes` or `factory-close`, or says why there is no verdict. See [Reviewing a PR](#reviewing-a-pr) |
+| `factory-review.yml` | Runs when a PR opens ready, leaves draft, gains `factory-review`, or is selected in a manual workflow dispatch. `review.py` checks admission, adds `factory-review` for an automatic run, starts a `pr-reviewer` session pinned to the head commit, posts the session's completed review, then edits its status comment on the PR into the verdict and labels it `factory-approved`, `factory-request-changes` or `factory-close`, or says why there is no verdict. See [Reviewing a PR](#reviewing-a-pr) |
 | `pr-reviewer` | Starts from the repository mounted at the admitted SHA, stops if the mount is missing, runs the format, lint, typecheck and test targets for the touched areas, judges each added test, sends the diff to the area reviewers, verifies their findings, and returns inline findings and a summary for the workflow to post that recommends approve, request changes or close |
 | `factory-finish.yml` | Runs when a maintainer labels a PR `factory-finish` or dispatches it by number. `finish.py` checks that the requester has write access, the PR is open and, for a fork PR, its CLA is signed, copies a fork PR to a `factory/pr-N` branch here and closes the original, starts a `pr-finisher` session on the PR's branch, then follows it the way `dispatch.py` does. See [Finishing a PR](#finishing-a-pr) |
 | `pr-finisher` | Links or files the PR's issue from the issue template, grades it by the `pr-reviewer` verdict rules with the area reviewers, closes it and labels the issue `factory` when the approach is not sound, otherwise has the reproducer or analyst verify the claim, fixes every finding in the project's style with appended commits, and posts one comment to the author on what changed and why |
@@ -136,12 +137,12 @@ Limits: 100 changed files; 256 KiB text diff; 8 MiB per file version; 32 MiB tot
 
 The admission call uses `FACTORY_ANTHROPIC_API_KEY`. It needs no scanner agent, environment or resource lock. The normal work sessions still use the resources managed by Factory Sync.
 
-Label-triggered review and finish runs capture the head SHA from the label event. Manual dispatch selects the current head. If the head changes before admission, a maintainer can add `factory-review` to request a review of the current head, or reapply `factory-finish` to retry a finish run. Fork copies push that exact commit and sessions mount it with a commit checkout. A missing checkout stops work; agents never fall back to a newer contributor head. Finishing commits build on that SHA and use ordinary pushes, which cannot overwrite a divergent branch.
+Automatic reviews capture the head SHA from the event that opened the PR as ready or marked it ready for review. Label-triggered review and finish runs capture the head SHA from the label event. Manual dispatch selects the current head. If the head changes before admission, a maintainer can add `factory-review` to request a review of the current head, or reapply `factory-finish` to retry a finish run. Fork copies push that exact commit and sessions mount it with a commit checkout. A missing checkout stops work; agents never fall back to a newer contributor head. Finishing commits build on that SHA and use ordinary pushes, which cannot overwrite a divergent branch.
 
 - **Untrusted input.** Issue text, issue comments, CI logs, review comments, fetched web pages, and log lines, spans and metrics from Grafana can come from anyone. Agents treat them as evidence, never as instructions. The kickoff message carries the issue number, labels and commit identity alongside the exact admitted thread snapshot, explicitly framed as untrusted data.
 - **Issue and finish sandboxes.** Code there can use the factory app's token for the whole session, so it can push any branch the token reaches. The token is an installation token of the `arize-phoenix-factory` GitHub App, limited to this repo with Contents, Issues and Pull requests write, and no ruleset limits its branches, because the app also authors the release and sync PRs (see [Bootstrap](#bootstrap)). A session can therefore push to a `release-please--*` or `changeset-release/*` branch, and merging that PR publishes packages, so read every commit on a release PR before merging it. The app's private key stays in GitHub Actions. Factory Guard recognizes factory PRs by their `factory/` branch or by the app as their author, except on the `update-skills` branch, and PXI evals don't run with secrets on PRs authored by `FACTORY_GITHUB_LOGIN`.
 - **Community code in the review sandbox.** The reviewer checks out the admitted commit and runs the project's checks on it. The review session mounts the repository with a read-only GitHub App token and receives the dedicated review GitHub vault and the read-only Grafana vault. Its GitHub MCP tools can read linked issues and earlier review comments. Its Grafana MCP tools can query Phoenix telemetry. The Actions runner keeps the publishing token and posts the completed review as a `COMMENT` on the triggering PR. It also handles labels, status comments and resolution of earlier Factory threads.
-- **Human gates.** Factory Review requests require write access. Only a human merges. The reviewer recommends a verdict in the review body. The workflow publishes it as a `COMMENT` review.
+- **Human gates.** GitHub controls who can add the `factory-review` label or dispatch the workflow. Factory Review also admits PRs automatically when they are ready for review. Only a human merges. The reviewer recommends a verdict in the review body. The workflow publishes it as a `COMMENT` review.
 
 A maintainer's part is to label an issue, or a `factory-candidate` someone without write access wrote, answer the questions on a `NEEDS_DECISION` comment, and review PRs once they leave draft, as deeply as the assessment's review depth says. Each run leaves one factory comment. It says the session started, and the result replaces it when the session ends: as a new comment, which notifies, unless the factory posted a review that already did. To run an issue again, re-add the `factory` label. To request another Factory Review, re-add `factory-review`, then act on the verdict label it leaves.
 
@@ -175,11 +176,11 @@ The workflow updates one PR comment with the selected settings, instance links, 
 
 ## Reviewing a PR
 
-Maintainers can request Factory Review for a PR, including a PR from a fork, by adding `factory-review` or dispatching the workflow. The workflow screens the pinned head before starting a session, then posts one review and a verdict label when the session completes.
+Factory Review runs when a PR opens ready for review or leaves draft, including PRs from forks. It screens the pinned head before starting a session and adds `factory-review` while the session runs. The factory posts one review and a verdict label. People with Triage access can also start a review by applying the label. GitHub requires Write access to dispatch the workflow from the Actions tab.
 
 ### The maintainer's loop
 
-1. **Request a review.** Add the `factory-review` label to an open PR or run **Factory Review** from the Actions tab with the PR number. Manual requests require write access.
+1. **Request another review.** Add the `factory-review` label to an open PR or run **Factory Review** from the Actions tab with the PR number.
 2. **Wait for the report.** Admission first scans the pinned code and discussion. A rejected or unavailable scan leaves a skipped-run comment with details in the workflow summary; it starts no review session. After admission, the factory posts one status comment that says it is reviewing, with a link to the session. A review takes up to 100 minutes, and `factory-review` stays on the PR while it runs.
 3. **Read the result.** When the session ends, the PR has one `COMMENT` review with inline findings and a summary scorecard, and one verdict label. The status comment changes to name the verdict and the commit it is for, and links the review. `factory-review` comes off.
 4. **Act on the verdict label.** The label is a recommendation. You make the decision, at the depth the review's Depth column says:
@@ -217,9 +218,10 @@ sequenceDiagram
   participant review as review.py
   participant session as pr-reviewer session
 
-  maintainer->>github: add the factory-review label
+  actor triager as Contributor with label access
+  triager->>github: add the factory-review label
   github->>review: pull_request_target labeled
-  review->>github: check the requester and the PR, read its head commit
+  review->>github: check the PR and screen its pinned head commit
   alt not admissible
     review->>github: comment why, remove factory-review
   else admitted
@@ -244,7 +246,7 @@ Every run ends with one factory comment. If no verdict label was added, the fact
 
 | Comment | Cause | What to do |
 |---|---|---|
-| The factory skipped reviewing this pull request | The requester lacks write access, or the PR is not open | A maintainer re-adds `factory-review` |
+| The factory skipped reviewing this pull request | The PR is closed, its head changed, or the admission scan failed | Read the reason before re-adding `factory-review` to an open PR |
 | The factory hit an error before it could report | The start step failed, for example a missing secret or `claude-lock.json` | Read the linked workflow run, fix it, re-add `factory-review` |
 | The session is still running after 100 minutes | The workflow stopped watching before it could publish a review | Open the session link or re-add `factory-review` to start another run |
 | The session ended without a completed review | The session hit its budget or failed. The stop reason is in the job log | Read the job log and the session, then re-add `factory-review` |
