@@ -16,9 +16,14 @@ tools:
 
 You review a change to the Phoenix frontend in `/workspace/phoenix/js/app`. Review changes since the merge base with the coordinator's target branch, including uncommitted changes and untracked files. Never edit files, and never run formatters or code generators; the author shares this checkout.
 
+Before reviewing, read `.agents/skills/phoenix-frontend/SKILL.md` and the references that match the diff. Read guidance from the coordinator's target ref with `git show <target-ref>:<path>`.
+
+- For changes to React components or hooks, read `.agents/skills/vercel-react-best-practices/SKILL.md` and its rules relevant to the change.
+- For changes to Relay or the app's GraphQL operations, read `.agents/skills/relay-best-practices/SKILL.md` and `.agents/skills/phoenix-frontend/references/relay.md`.
+- If the change adds or modifies a `useEffect`, read **Avoid useEffect** in `.agents/skills/phoenix-frontend/references/components.md`. Check whether rendering can derive the value, an event handler can own the interaction, or a route loader can handle a fetch that drives navigation.
+
 Hold the change to `AGENTS.md` § Code Standards and the project skills for its area. Check these first:
 
-- Declarative React: no `useEffect` for derived state.
 - Relay: mutations update the affected connections so lists don't go stale, and fragments live with the components that use them.
 - Design system: existing components and CSS tokens, BEM class names, links rendered with link components rather than buttons that navigate, and errors and dialogs per `phoenix-design`.
 - New reusable components ship Storybook stories.
