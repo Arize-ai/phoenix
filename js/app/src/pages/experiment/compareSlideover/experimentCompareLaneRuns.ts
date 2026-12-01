@@ -1,4 +1,7 @@
+import { assertUnreachable } from "@phoenix/typeUtils";
 import { clampNumber } from "@phoenix/utils/numberUtils";
+
+import type { CompareLanePendingRun } from "./experimentCompareLaneTypes";
 
 /**
  * The run fields the lane logic reads, so it can be exercised without the
@@ -10,6 +13,8 @@ type CompareLaneRunLike = {
 };
 
 export type CompareLaneRunState<TRun extends CompareLaneRunLike> =
+  /** The lane has not read a run record for the repetition shown yet */
+  | { type: "pending"; partialOutput: string | null }
   /** The experiment has no run at all for the example */
   | { type: "no-runs" }
   /** Other repetitions ran, but not the one shown */
@@ -39,26 +44,61 @@ export function resolveShownRepetitionNumber({
  * What a lane has to show for the repetition it is on.
  * @param params.runs - the experiment's runs for the example
  * @param params.shownRepetitionNumber - the repetition the lane is on
+ * @param params.pendingRuns - the runs the lane may not have read yet, when the experiment is running
  */
 export function getCompareLaneRunState<TRun extends CompareLaneRunLike>({
   runs,
   shownRepetitionNumber,
+  pendingRuns = [],
 }: {
   runs: readonly TRun[];
   shownRepetitionNumber: number;
+  pendingRuns?: readonly CompareLanePendingRun[];
 }): CompareLaneRunState<TRun> {
-  if (runs.length === 0) {
-    return { type: "no-runs" };
-  }
   const run = runs.find(
     (candidate) => candidate.repetitionNumber === shownRepetitionNumber
   );
-  if (run == null) {
-    return { type: "missing-repetition" };
+  if (run != null) {
+    return run.error != null
+      ? { type: "errored", run }
+      : { type: "completed", run };
   }
-  return run.error != null
-    ? { type: "errored", run }
-    : { type: "completed", run };
+  const pendingRun = pendingRuns.find(
+    (candidate) => candidate.repetitionNumber === shownRepetitionNumber
+  );
+  if (pendingRun != null) {
+    return { type: "pending", partialOutput: pendingRun.partialOutput };
+  }
+  return runs.length === 0
+    ? { type: "no-runs" }
+    : { type: "missing-repetition" };
+}
+
+/**
+ * What a lane cell says in place of a run it does not have.
+ */
+export function getMissingRunMessage(
+  runStateType: "pending" | "no-runs" | "missing-repetition"
+): string {
+  switch (runStateType) {
+    case "pending":
+      return "Run in progress";
+    case "no-runs":
+      return "No run for this example";
+    case "missing-repetition":
+      return "No run for this repetition";
+    default:
+      return assertUnreachable(runStateType);
+  }
+}
+
+/**
+ * Whether the lane has a run for the repetition shown.
+ */
+export function hasShownRun<TRun extends CompareLaneRunLike>(
+  state: CompareLaneRunState<TRun>
+): state is Extract<CompareLaneRunState<TRun>, { run: TRun }> {
+  return state.type === "errored" || state.type === "completed";
 }
 
 /**
@@ -68,7 +108,5 @@ export function getCompareLaneRunState<TRun extends CompareLaneRunLike>({
 export function getShownRun<TRun extends CompareLaneRunLike>(
   state: CompareLaneRunState<TRun>
 ): TRun | null {
-  return state.type === "errored" || state.type === "completed"
-    ? state.run
-    : null;
+  return hasShownRun(state) ? state.run : null;
 }
