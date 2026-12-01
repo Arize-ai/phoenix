@@ -1,6 +1,8 @@
 import type { Selection } from "react-aria-components";
 
+import type { ProjectEvaluatorCreationPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import type { ProjectEvaluatorTemplate } from "@phoenix/pages/project/evaluators/projectEvaluatorTemplates";
+import { assertUnreachable } from "@phoenix/typeUtils";
 
 export type CustomEvaluator = {
   readonly __typename: "LLMEvaluator" | "CodeEvaluator" | "DecisionEvaluator";
@@ -18,6 +20,25 @@ export type CustomEvaluator = {
     }>;
   };
 };
+
+export type CustomEvaluatorKind = "LLM" | "CODE" | "DECISION";
+
+const CUSTOM_EVALUATOR_KINDS = {
+  LLMEvaluator: "LLM",
+  CodeEvaluator: "CODE",
+  DecisionEvaluator: "DECISION",
+} satisfies Record<CustomEvaluator["__typename"], CustomEvaluatorKind>;
+
+export const getCustomEvaluatorKind = (
+  evaluator: Pick<CustomEvaluator, "__typename">
+): CustomEvaluatorKind => CUSTOM_EVALUATOR_KINDS[evaluator.__typename];
+
+/** Whether the gallery offers an evaluator: built-in ones it does not. */
+export function isGalleryCustomEvaluator<
+  TEvaluator extends { readonly __typename: string },
+>(evaluator: TEvaluator): evaluator is TEvaluator & CustomEvaluator {
+  return Object.hasOwn(CUSTOM_EVALUATOR_KINDS, evaluator.__typename);
+}
 
 export type GalleryItem =
   | { kind: "custom"; evaluator: CustomEvaluator }
@@ -69,4 +90,50 @@ export function resolveGallerySelection(
       ? getCustomEvaluatorItemKey(selection.evaluatorId)
       : getTemplateItemKey(selection.templateName)
   );
+}
+
+/** Where copying a custom evaluator goes: a new evaluator of its kind seeded from it. */
+export function getCustomEvaluatorCopyPath({
+  evaluator,
+  creationPaths,
+}: {
+  evaluator: Pick<CustomEvaluator, "__typename" | "id">;
+  creationPaths: ProjectEvaluatorCreationPaths;
+}): string {
+  const kind = getCustomEvaluatorKind(evaluator);
+  switch (kind) {
+    case "LLM":
+      return creationPaths.copyLlm(evaluator.id);
+    case "CODE":
+      return creationPaths.copyCode(evaluator.id);
+    case "DECISION":
+      return creationPaths.copyDecision(evaluator.id);
+    default:
+      return assertUnreachable(kind);
+  }
+}
+
+/**
+ * Where pressing a gallery card goes: a template opens the LLM form from it,
+ * a custom code evaluator its attach form, and a custom LLM or decision one a
+ * copy of it.
+ */
+export function getGalleryItemCreationPath({
+  item,
+  creationPaths,
+}: {
+  item:
+    | { kind: "template"; template: Pick<ProjectEvaluatorTemplate, "name"> }
+    | {
+        kind: "custom";
+        evaluator: Pick<CustomEvaluator, "__typename" | "id">;
+      };
+  creationPaths: ProjectEvaluatorCreationPaths;
+}): string {
+  if (item.kind === "template") {
+    return creationPaths.newLlmFromTemplate(item.template.name);
+  }
+  return getCustomEvaluatorKind(item.evaluator) === "CODE"
+    ? creationPaths.attach(item.evaluator.id)
+    : getCustomEvaluatorCopyPath({ evaluator: item.evaluator, creationPaths });
 }

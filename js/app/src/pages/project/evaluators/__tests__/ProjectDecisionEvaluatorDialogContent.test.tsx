@@ -10,6 +10,7 @@ import {
   createDecisionQuestion,
   createDecisionStateDraft,
 } from "@phoenix/components/playground/decisionUtils";
+import { AgentContext } from "@phoenix/contexts/AgentContext";
 import {
   EvaluatorStoreProvider,
   useEvaluatorStoreInstance,
@@ -20,6 +21,7 @@ import {
   DEFAULT_EVALUATION_DELAY_SECONDS,
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 import { createDecisionTaskInstance } from "@phoenix/store/playground";
 
@@ -181,35 +183,39 @@ describe("Project decision evaluator forms", () => {
     container.remove();
   });
 
+  const agentStore = createAgentStore();
+  agentStore.getState().setPermissions({ edits: "bypass" });
   async function render(children: ReactNode) {
     await act(async () =>
       root.render(
-        <ThemeContext.Provider
-          value={{
-            theme: "light",
-            themeMode: "light",
-            systemTheme: "light",
-            setThemeMode: vi.fn(),
-          }}
-        >
-          <Dialog aria-label="Decision evaluator">
-            <EvaluatorStoreProvider
-              initialState={{
-                ...DEFAULT_STORE_VALUES,
-                evaluator: {
-                  ...DEFAULT_STORE_VALUES.evaluator,
-                  kind: "DECISION",
-                  isBuiltin: false,
-                  globalName: "relevance",
-                  description: "",
-                  inputMapping: { pathMapping: {}, literalMapping: {} },
-                },
-              }}
-            >
-              {children}
-            </EvaluatorStoreProvider>
-          </Dialog>
-        </ThemeContext.Provider>
+        <AgentContext.Provider value={agentStore}>
+          <ThemeContext.Provider
+            value={{
+              theme: "light",
+              themeMode: "light",
+              systemTheme: "light",
+              setThemeMode: vi.fn(),
+            }}
+          >
+            <Dialog aria-label="Decision evaluator">
+              <EvaluatorStoreProvider
+                initialState={{
+                  ...DEFAULT_STORE_VALUES,
+                  evaluator: {
+                    ...DEFAULT_STORE_VALUES.evaluator,
+                    kind: "DECISION",
+                    isBuiltin: false,
+                    globalName: "relevance",
+                    description: "",
+                    inputMapping: { pathMapping: {}, literalMapping: {} },
+                  },
+                }}
+              >
+                {children}
+              </EvaluatorStoreProvider>
+            </Dialog>
+          </ThemeContext.Provider>
+        </AgentContext.Provider>
       )
     );
   }
