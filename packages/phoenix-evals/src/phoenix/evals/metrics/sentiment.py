@@ -43,7 +43,7 @@ class SentimentEvaluator(ClassificationEvaluator):
 
         from phoenix.evals.metrics.sentiment import SentimentEvaluator
         from phoenix.evals import LLM
-        llm = LLM(provider="openai", model="gpt-4o-mini")
+        llm = LLM(provider="openai", model="gpt-6-luna")
 
         # Default usage
         sentiment_eval = SentimentEvaluator(llm=llm)
