@@ -7,7 +7,6 @@ description: >
   that eliminate the need for introspection; (2) when the user asks for help writing
   GraphQL queries for their own scripts, tools, or integrations against Phoenix —
   it covers the endpoint, authentication, and client examples.
-summary: Answer data questions with efficient GraphQL queries, or get working GraphQL for your own scripts and integrations against the Phoenix API.
 ---
 
 ### Two modes

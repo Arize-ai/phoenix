@@ -63,9 +63,11 @@ from phoenix.server.mcp.skills import (
     SKILL_TOOL_NAMES,
     SKILL_TOOLS_TAG,
     Skill,
+    build_skill_catalog,
     get_skill_instructions,
     load_skills,
     merge_skills,
+    register_skill_catalog,
     register_skill_tools,
 )
 from phoenix.server.mcp_code_mode import MontyPoolSandboxProvider
@@ -491,6 +493,7 @@ def build_phoenix_mcp_server(
     graphql_mutations: bool = False,
     skills_roots: Sequence[Path] = (),
     external_skills: Sequence[Skill] = (),
+    skills_extension: bool = False,
 ) -> tuple[FastMCP, Optional[MontyPoolSandboxProvider]]:
     """Derive an MCP server from ``app``'s REST API.
 
@@ -517,6 +520,10 @@ def build_phoenix_mcp_server(
             Empty by default: no skill tools, and no skill instructions
             advertised.
         external_skills: User-configured skills.
+        skills_extension: Also serve the skills through the MCP Skills
+            extension (``skills/list``, ``skills/get`` and ``skill://``
+            resources), for hosts that load MCP skills natively. The skill
+            tools stay for hosts that do not.
 
     Returns:
         The server, and — when code mode is enabled — the sandbox adapter backed
@@ -532,7 +539,11 @@ def build_phoenix_mcp_server(
         base_url=_INTERNAL_BASE_URL,
     )
     openapi_spec = app.openapi()
-    skills = merge_skills(load_skills(tuple(skills_roots)), external_skills)
+    builtin_skills = load_skills(tuple(skills_roots))
+    skills = merge_skills(builtin_skills, external_skills)
+    skill_catalog = (
+        build_skill_catalog(builtin_skills, external_skills) if skills_extension else None
+    )
     with _without_change_notifications():
         mcp: FastMCP = FastMCP.from_openapi(
             openapi_spec=openapi_spec,
@@ -541,7 +552,11 @@ def build_phoenix_mcp_server(
             # Without this the server advertises the FastMCP library version, which
             # tells a client nothing about the Phoenix it is talking to.
             version=phoenix_version,
-            instructions=get_skill_instructions(skills) if skills else None,
+            instructions=(
+                get_skill_instructions(skills, skills_extension=skills_extension)
+                if skills
+                else None
+            ),
             route_maps=[
                 # Expose every REST endpoint under /v1 as a tool; exclude everything
                 # else (GraphQL is mounted separately; health/version routes are not
@@ -582,6 +597,8 @@ def build_phoenix_mcp_server(
         register_graphql_tools(mcp, app=app, allow_mutations=graphql_mutations)
     if skills:
         register_skill_tools(mcp, skills)
+        if skill_catalog is not None:
+            register_skill_catalog(mcp, skill_catalog)
     return mcp, sandbox_provider
 
 
@@ -610,6 +627,7 @@ def create_phoenix_mcp_app(
         graphql_mutations=not read_only,
         skills_roots=(MCP_SKILLS_ROOT,),
         external_skills=external_skills,
+        skills_extension=True,
     )
     # path="/" because the app is mounted at MCP_MOUNT_PATH; the endpoint then
     # resolves to MCP_MOUNT_PATH itself rather than MCP_MOUNT_PATH + "/mcp".

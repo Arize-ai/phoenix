@@ -1,7 +1,6 @@
 ---
 name: playground
 description: Author, edit, or iterate on prompts in the Phoenix prompt playground, including running experiments over a dataset. Load before any playground `ui.*` operation call, including single-shot prompt rewrites.
-summary: Author, edit, run, compare, and improve prompts in the Phoenix playground.
 ---
 
 # Prompt Playground
