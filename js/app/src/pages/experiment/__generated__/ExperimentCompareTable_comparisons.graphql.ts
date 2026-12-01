@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7927687515f48cc9e1bd987fe0aa9bbb>>
+ * @generated SignedSource<<2a8589de23ac4faebefe8fc3d32acc7c>>
  * @lightSyntaxTransform
  */
 
@@ -135,6 +135,7 @@ export type ExperimentCompareTable_comparisons$data = {
             readonly lowerBound: number | null;
             readonly name: string;
             readonly optimizationDirection: OptimizationDirection;
+            readonly threshold: number | null;
             readonly upperBound: number | null;
           } | {
             readonly __typename: "FreeformAnnotationConfig";
@@ -379,6 +380,13 @@ v21 = {
   "args": null,
   "kind": "ScalarField",
   "name": "upperBound",
+  "storageKey": null
+},
+v22 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "threshold",
   "storageKey": null
 };
 return {
@@ -1232,7 +1240,8 @@ return {
                                 (v6/*:: as any*/),
                                 (v19/*:: as any*/),
                                 (v20/*:: as any*/),
-                                (v21/*:: as any*/)
+                                (v21/*:: as any*/),
+                                (v22/*:: as any*/)
                               ],
                               "type": "ContinuousAnnotationConfig",
                               "abstractKey": null
@@ -1242,13 +1251,7 @@ return {
                               "selections": [
                                 (v6/*:: as any*/),
                                 (v19/*:: as any*/),
-                                {
-                                  "alias": null,
-                                  "args": null,
-                                  "kind": "ScalarField",
-                                  "name": "threshold",
-                                  "storageKey": null
-                                },
+                                (v22/*:: as any*/),
                                 (v20/*:: as any*/),
                                 (v21/*:: as any*/)
                               ],
@@ -1280,6 +1283,6 @@ return {
 };
 })();
 
-(node as any).hash = "1cc4c44ec0a8648157a6ee128ef30ccb";
+(node as any).hash = "fcf33eec4b86a09aec99d0f4928a4d61";
 
 export default node;
