@@ -1471,7 +1471,7 @@ def evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic dataframe evaluation::
@@ -1534,10 +1534,9 @@ def evaluate_dataframe(
             )
 
             # Check for evaluation errors
-            import json
             for idx, row in results_df.iterrows():
-                details = json.loads(row['word_count_execution_details'])
-                if details['status'] != 'success':
+                details = row['word_count_execution_details']
+                if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                     print(f"Row {idx} failed: {details['exceptions']}")
 
     Notes:
@@ -1625,7 +1624,7 @@ async def async_evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic async evaluation::
@@ -1653,7 +1652,7 @@ async def async_evaluate_dataframe(
                 results_df = await async_evaluate_dataframe(
                     dataframe=df,
                     evaluators=[text_analysis],
-                    concurrency=5  # Process up to 5 rows concurrently
+                    concurrency=5,  # Process up to 5 rows concurrently
                     hide_tqdm_bar=True,
                 )
                 return results_df
@@ -1706,11 +1705,10 @@ async def async_evaluate_dataframe(
                 )
 
                 # Check for failures
-                import json
                 failed_rows = []
                 for idx, row in results_df.iterrows():
-                    details = json.loads(row['sentiment_execution_details'])
-                    if details['status'] != 'success':
+                    details = row['sentiment_execution_details']
+                    if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                         failed_rows.append(idx)
 
                 print(f"Failed evaluations: {len(failed_rows)} out of {len(results_df)}")
