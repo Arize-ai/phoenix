@@ -46,6 +46,47 @@ By instrumenting LangGraph, spans will be created whenever an agent is invoked a
 
 Now that you have tracing setup, all invocations of chains will be streamed to your running Phoenix for observability and evaluation.
 
+## Recording Human Approvals (Interrupt & Resume)
+
+When a LangGraph agent pauses on `interrupt()` for human-in-the-loop review and later resumes with `Command(resume=...)`, the paused invocation and the resumed invocation are recorded as **separate traces**. Passing the same `thread_id` in `config={"configurable": {"thread_id": ...}}` groups both traces under the same [Phoenix Session](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions) (via `session.id`), and capturing the paused `TOOL` span ID lets you attach the human decision directly to the tool call that triggered the interrupt.
+
+Record the decision as a `HUMAN` span annotation named `approval` with `label` set to `"approved"`, `"edited"`, or `"rejected"`:
+
+```python expandable
+from openinference.instrumentation import capture_span_context
+from phoenix.client import Client
+
+client = Client()
+config = {"configurable": {"thread_id": "thread-123"}}
+
+# 1. Run until interrupt() and capture the paused span ID (the last span before the pause)
+with capture_span_context() as capture:
+    paused_state = agent.invoke(
+        {"messages": [{"role": "user", "content": "Send the weekly report."}]},
+        config=config,
+    )
+    paused_span_id = capture.get_last_span_id()
+
+# 2. Record the human decision on the paused span: "approved", "edited", or "rejected"
+decision = "edited"  # or "approved" / "rejected"
+if paused_span_id:
+    client.spans.add_span_annotation(
+        span_id=paused_span_id,
+        annotation_name="approval",
+        annotator_kind="HUMAN",
+        label=decision,
+        explanation="Updated recipient list before sending." if decision == "edited" else None,
+        metadata={"edited_args": {"to": ["team@example.com"]}} if decision == "edited" else None,
+    )
+
+# 3. Resume the graph on the same thread_id (creates a second trace in the same session)
+# agent.invoke(Command(resume={"decision": decision}), config=config)
+```
+
+<Tip>
+In Phoenix, filter spans by annotation `approval` (for example, `label == "rejected"` or `label == "edited"`) to inspect human overrides and calculate override rates per tool.
+</Tip>
+
 ## Resources
 
 * [Example notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/tracing/langgraph_agent_tracing_tutorial.ipynb)
