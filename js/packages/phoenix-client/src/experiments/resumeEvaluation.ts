@@ -156,7 +156,7 @@ function buildIncompleteEvaluation(
 
 /**
  * Determines if an evaluator should run for an incomplete evaluation: when any
- * evaluation it records is missing or failed for the run.
+ * evaluation it records is missing or errored for the run.
  */
 function shouldRunEvaluator(
   evaluator: EvaluationRunner,
@@ -262,7 +262,9 @@ function setupEvaluationTracer({
  *
  * A criteria classification evaluator from phoenix-evals records one evaluation per
  * criterion, named after the criterion. It runs for a run when any of its criteria's
- * evaluations is missing or failed, and re-records every criterion.
+ * evaluations is missing or errored, and re-records every criterion. A criterion the
+ * model could not classify is recorded with no score rather than as an error, so it
+ * is not re-run.
  *
  * **Note:** Other multi-output evaluators (evaluators that return an array of results)
  * are not supported for resume operations. Each evaluator should produce a single

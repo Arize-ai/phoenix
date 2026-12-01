@@ -48,14 +48,11 @@ function toCriteriaEvaluationRunner(
     evaluate: async (params) => {
       const criterionResults = await evaluator.evaluate(params);
       return criterionResults.map(
-        ({ name, score, label, explanation, metadata, failure }) =>
-          failure === undefined
-            ? {
-                name,
-                result: { score, label, explanation, metadata },
-                error: null,
-              }
-            : { name, result: null, error: failure.reason }
+        ({ name, score, label, explanation, metadata }) => ({
+          name,
+          result: { score, label, explanation, metadata },
+          error: null,
+        })
       );
     },
   };

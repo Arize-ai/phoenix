@@ -160,7 +160,7 @@ describe("criteria classification with @ai-sdk/openai decision models", () => {
     expect(results[1]).toEqual({
       name: "toxicity",
       explanation: "The decision model refused to answer criterion 'toxicity'.",
-      metadata: { modelId: "gpt-6-luna" },
+      metadata: { modelId: "gpt-6-luna", failure_kind: "refusal" },
       failure: {
         kind: "refusal",
         reason: "The decision model refused to answer criterion 'toxicity'.",

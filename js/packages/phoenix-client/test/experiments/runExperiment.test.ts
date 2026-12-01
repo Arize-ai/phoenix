@@ -12,7 +12,7 @@ import type { EvaluatorParams } from "../../src/types/experiments";
 import {
   createCriteriaEvaluator,
   SENTIMENT_ONLY_REPLY,
-  TOXICITY_INVALID_LABEL_ERROR,
+  TOXICITY_INVALID_LABEL_REASON,
 } from "./criteriaEvaluatorFixture";
 
 const mockDataset = {
@@ -358,9 +358,10 @@ describe("runExperiment (dryRun)", () => {
     }
     expect(evaluationsByName.toxicity).toHaveLength(2);
     for (const evaluationRun of evaluationsByName.toxicity ?? []) {
-      expect(evaluationRun).toMatchObject({
-        result: null,
-        error: TOXICITY_INVALID_LABEL_ERROR,
+      expect(evaluationRun.error).toBeNull();
+      expect(evaluationRun.result).toEqual({
+        explanation: TOXICITY_INVALID_LABEL_REASON,
+        metadata: { failure_kind: "invalid_label" },
       });
     }
   });

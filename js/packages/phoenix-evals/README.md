@@ -178,13 +178,14 @@ single decision call, with label probabilities instead of an explanation.
 
 A criterion that can't be classified doesn't discard the others: its result
 has a `failure` (`refusal`, `invalid_label` or `error`), the reason as its
-`explanation`, and no label or score. When a decision model refuses some
+`explanation`, the kind as `metadata.failure_kind`, and no label or score, the
+same shape phoenix-evals for Python records. When a decision model refuses some
 questions, the refused criteria fail and the rest are asked again in a second
 request.
 
 Pass the evaluator to `runExperiment` like any other evaluator: each criterion
-is recorded as its own evaluation, named after the criterion, and a failed
-criterion is recorded as an errored evaluation.
+is recorded as its own evaluation, named after the criterion. A failed
+criterion is recorded with no score, so it is never averaged as a 0.
 
 See the complete example in
 [`examples/multiple_criteria_classification_example.ts`](examples/multiple_criteria_classification_example.ts).

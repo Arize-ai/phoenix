@@ -186,6 +186,12 @@ interface FailedCriterionResult extends EvaluationResult {
    * The failure's reason.
    */
   explanation: string;
+  /**
+   * The backend's metadata, plus the failure's kind as `failure_kind`.
+   */
+  metadata: Record<string, unknown> & {
+    failure_kind: ClassificationFailureKind;
+  };
   optimizationDirection?: OptimizationDirection;
   /**
    * Why the criterion could not be classified.
@@ -196,6 +202,8 @@ interface FailedCriterionResult extends EvaluationResult {
 /**
  * One criterion's result. A criterion that could not be classified carries a
  * `failure` and no label or score, so it is never aggregated as a score of 0.
+ * Its reason is the explanation and its kind is `metadata.failure_kind`, the
+ * same shape phoenix-evals for Python records.
  */
 export type CriterionResult = ClassifiedCriterionResult | FailedCriterionResult;
 

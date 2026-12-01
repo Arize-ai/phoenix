@@ -52,5 +52,5 @@ export const SENTIMENT_ONLY_REPLY = {
   toxicity: { explanation: "unsure", label: "maybe" },
 };
 
-export const TOXICITY_INVALID_LABEL_ERROR =
+export const TOXICITY_INVALID_LABEL_REASON =
   "The model answered criterion 'toxicity' with 'maybe', which is not one of its labels: toxic, non_toxic.";

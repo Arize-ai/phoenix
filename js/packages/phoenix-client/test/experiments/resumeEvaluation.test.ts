@@ -21,7 +21,7 @@ import { createTestClient } from "../testUtils";
 import {
   createCriteriaEvaluator,
   SENTIMENT_ONLY_REPLY,
-  TOXICITY_INVALID_LABEL_ERROR,
+  TOXICITY_INVALID_LABEL_REASON,
 } from "./criteriaEvaluatorFixture";
 
 vi.mock("@arizeai/phoenix-otel", async (importOriginal) => ({
@@ -340,19 +340,34 @@ describe("resumeEvaluation", () => {
 
     expect(receivedEvaluationNames).toEqual([["sentiment", "toxicity"]]);
     expect(
-      evaluationPosts.receivedBodies.map(({ name, result, error }) => ({
-        name,
-        label: result?.label ?? null,
-        score: result?.score ?? null,
-        error,
-      }))
+      evaluationPosts.receivedBodies.map(
+        ({ name, result, metadata, error }) => ({
+          name,
+          result,
+          metadata,
+          error,
+        })
+      )
     ).toEqual([
-      { name: "sentiment", label: "positive", score: 1, error: null },
+      {
+        name: "sentiment",
+        result: {
+          label: "positive",
+          score: 1,
+          explanation: "friendly greeting",
+        },
+        metadata: null,
+        error: null,
+      },
       {
         name: "toxicity",
-        label: null,
-        score: null,
-        error: TOXICITY_INVALID_LABEL_ERROR,
+        result: {
+          label: null,
+          score: null,
+          explanation: TOXICITY_INVALID_LABEL_REASON,
+        },
+        metadata: { failure_kind: "invalid_label" },
+        error: null,
       },
     ]);
   });

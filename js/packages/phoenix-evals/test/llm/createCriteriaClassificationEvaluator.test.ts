@@ -189,6 +189,7 @@ describe("createClassificationEvaluator with a list of criteria", () => {
       name: "toxicity",
       explanation:
         "The model answered criterion 'toxicity' with 'maybe', which is not one of its labels: toxic, non_toxic.",
+      metadata: { failure_kind: "invalid_label" },
       optimizationDirection: "MINIMIZE",
       failure: {
         kind: "invalid_label",
@@ -210,6 +211,7 @@ describe("createClassificationEvaluator with a list of criteria", () => {
     expect(results[0]).toMatchObject({ name: "sentiment", score: 1 });
     expect(results[1]).toMatchObject({
       name: "toxicity",
+      metadata: { failure_kind: "error" },
       failure: { kind: "error" },
     });
     expect(results[1]?.score).toBeUndefined();
