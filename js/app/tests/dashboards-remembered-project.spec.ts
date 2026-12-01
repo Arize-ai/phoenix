@@ -32,41 +32,39 @@ async function selectDashboardProject({
 }
 
 test.describe("Dashboards remembered project", () => {
-  test("returns to the remembered project when it still exists", async ({
-    page,
-  }) => {
-    const projectName = `dashboards-kept-${randomUUID()}`;
-    const projectId = await createProject({ page, projectName });
-
-    await page.goto("/dashboards");
-    await selectDashboardProject({ page, projectName });
-    await expect(page).toHaveURL(
-      new RegExp(`/dashboards/projects/${projectId}`)
-    );
-
-    await page.goto("/dashboards");
-    await expect(page).toHaveURL(
-      new RegExp(`/dashboards/projects/${projectId}`)
-    );
-    await expect(
-      page.getByRole("button", { name: `Project: ${projectName}` })
-    ).toBeVisible();
-  });
-
   test("forgets the remembered project after it is deleted", async ({
     page,
   }) => {
-    const projectName = `dashboards-deleted-${randomUUID()}`;
-    const projectId = await createProject({ page, projectName });
+    const keptProjectName = `dashboards-kept-${randomUUID()}`;
+    const keptProjectId = await createProject({
+      page,
+      projectName: keptProjectName,
+    });
+    const deletedProjectName = `dashboards-deleted-${randomUUID()}`;
+    const deletedProjectId = await createProject({
+      page,
+      projectName: deletedProjectName,
+    });
 
     await page.goto("/dashboards");
-    await selectDashboardProject({ page, projectName });
+    await selectDashboardProject({ page, projectName: keptProjectName });
     await expect(page).toHaveURL(
-      new RegExp(`/dashboards/projects/${projectId}`)
+      new RegExp(`/dashboards/projects/${keptProjectId}`)
     );
+    await page.goto("/dashboards");
+    await expect(page).toHaveURL(
+      new RegExp(`/dashboards/projects/${keptProjectId}`)
+    );
+    await expect(
+      page.getByRole("button", { name: `Project: ${keptProjectName}` })
+    ).toBeVisible();
 
+    await selectDashboardProject({ page, projectName: deletedProjectName });
+    await expect(page).toHaveURL(
+      new RegExp(`/dashboards/projects/${deletedProjectId}`)
+    );
     const deleteResponse = await page.request.delete(
-      `/v1/projects/${encodeURIComponent(projectName)}`
+      `/v1/projects/${encodeURIComponent(deletedProjectName)}`
     );
     expect(deleteResponse.ok()).toBeTruthy();
 
