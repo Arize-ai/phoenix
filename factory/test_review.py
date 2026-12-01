@@ -114,7 +114,12 @@ def test_review_only_mounts_read_credentials(
     review.run_start(args=start_args())
 
     assert github_and_session.create_app_token.call_args_list == [
-        call(client=client, repo="Arize-ai/phoenix", vault_lock_key=None),
+        call(
+            client=client,
+            repo="Arize-ai/phoenix",
+            vault_lock_key=None,
+            permissions={"pull_requests": "write"},
+        ),
         call(
             client=client,
             repo="Arize-ai/phoenix",
@@ -237,7 +242,9 @@ def test_token_minting_scopes_the_review_credential_and_keeps_publisher_out_of_v
     reviewer = github_app.GitHubAppToken(
         **common, vault_id="review-vault", permissions=review.REVIEW_PERMISSIONS
     )
-    publisher = github_app.GitHubAppToken(**common, vault_id=None)
+    publisher = github_app.GitHubAppToken(
+        **common, vault_id=None, permissions=review.REPORTING_PERMISSIONS
+    )
 
     assert reviewer.refresh() == "scoped-token"
     assert publisher.refresh() == "publishing-token"
@@ -245,6 +252,10 @@ def test_token_minting_scopes_the_review_credential_and_keeps_publisher_out_of_v
     assert request.call_args_list[1].kwargs["body"] == {
         "repositories": ["phoenix"],
         "permissions": {"contents": "read", "issues": "read", "pull_requests": "read"},
+    }
+    assert request.call_args_list[3].kwargs["body"] == {
+        "repositories": ["phoenix"],
+        "permissions": {"pull_requests": "write"},
     }
     assert client.beta.vaults.credentials.create.call_args_list == [
         call(

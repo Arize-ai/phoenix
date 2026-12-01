@@ -53,6 +53,7 @@ REVIEW_LABEL = "factory-review"
 REVIEW_AGENT_LOCK_KEY = "./agents/pr-reviewer.md"
 REVIEW_VAULT_LOCK_KEY = "./vaults/review-github.yaml"
 REVIEW_PERMISSIONS = {"contents": "read", "issues": "read", "pull_requests": "read"}
+REPORTING_PERMISSIONS = {"pull_requests": "write"}
 REVIEW_REPORT_PREFIX = "FACTORY_REVIEW="
 
 
@@ -604,6 +605,12 @@ def watch_session(
     ), verdict
 
 
+def create_reporting_token(*, client: anthropic.Anthropic, repo: str) -> GitHubAppToken:
+    return create_app_token(
+        client=client, repo=repo, vault_lock_key=None, permissions=REPORTING_PERMISSIONS
+    )
+
+
 def run_start(*, args: argparse.Namespace) -> None:
     pr = read_pr(pr_number=args.pr)
     requester_login = args.requested_by
@@ -622,14 +629,14 @@ def run_start(*, args: argparse.Namespace) -> None:
     if args.dry_run:
         return
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo, vault_lock_key=None)
+    reporting_token = create_reporting_token(client=client, repo=args.repo)
     if admission_problem is not None:
         comment_on_pr(
             pr_number=args.pr,
             body=f"The factory skipped reviewing this pull request: {admission_problem}.",
-            token=app_token.refresh(),
+            token=reporting_token.refresh(),
         )
-        remove_review_label(pr_number=args.pr, token=app_token.refresh())
+        remove_review_label(pr_number=args.pr, token=reporting_token.refresh())
         write_github_outputs(started="false")
         return
 
@@ -642,13 +649,13 @@ def run_start(*, args: argparse.Namespace) -> None:
         permissions=REVIEW_PERMISSIONS,
     )
     # A verdict from an earlier review describes an older commit, so drop it until this one ends.
-    set_verdict_label(pr_number=args.pr, verdict=None, token=app_token.refresh())
+    set_verdict_label(pr_number=args.pr, verdict=None, token=reporting_token.refresh())
     session_id = start_session(
         client=client,
         repo=args.repo,
         pr=pr,
         github_token=review_token.refresh(),
-        reporting_token=app_token.refresh(),
+        reporting_token=reporting_token.refresh(),
         factory_login=factory_login,
         budget_cents=args.budget_cents,
     )
@@ -660,7 +667,7 @@ def run_start(*, args: argparse.Namespace) -> None:
             f"(session {format_session_link(session_id=session_id)}). "
             f"It reports back here when the session ends."
         ),
-        token=app_token.refresh(),
+        token=reporting_token.refresh(),
     )
     write_github_outputs(
         started="true",
@@ -678,10 +685,10 @@ def run_watch(*, args: argparse.Namespace) -> None:
     )
     verdict: Optional[str] = None
     client = anthropic.Anthropic()
-    app_token: Optional[GitHubAppToken] = None
+    reporting_token: Optional[GitHubAppToken] = None
     try:
         factory_login = read_factory_login()
-        app_token = create_app_token(client=client, repo=args.repo, vault_lock_key=None)
+        reporting_token = create_reporting_token(client=client, repo=args.repo)
         review_token = create_app_token(
             client=client,
             repo=args.repo,
@@ -692,7 +699,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
         report, verdict = watch_session(
             client=client,
             review_token=review_token,
-            reporting_token=app_token,
+            reporting_token=reporting_token,
             repo=args.repo,
             session_id=args.session_id,
             pr_number=args.pr,
@@ -705,7 +712,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
         # credentials are what failed, report with GITHUB_TOKEN instead.
         report_token: Optional[str] = None
         try:
-            report_token = app_token.refresh() if app_token is not None else None
+            report_token = reporting_token.refresh() if reporting_token is not None else None
         except Exception as error:
             print(f"::warning::Reporting with GITHUB_TOKEN; the app token failed: {error}")
         try:
