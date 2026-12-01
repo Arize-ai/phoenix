@@ -315,6 +315,11 @@ def get_func_name(func: Callable[..., Any]) -> str:
     return getattr(func, "__name__", str(func))
 
 
+# NumPy dtype kinds whose tolist() gives JSON values: bool, int, uint, float, str and object.
+# Datetimes are left out because tolist() turns nanosecond datetimes into integers.
+_NUMPY_KINDS_TO_LIST = frozenset("biufUO")
+
+
 def jsonify(obj: Any) -> Any:
     """Convert object to JSON-serializable format.
 
@@ -334,6 +339,12 @@ def jsonify(obj: Any) -> Any:
         return [jsonify(item) for item in obj]  # pyright: ignore[reportUnknownVariableType]
     elif isinstance(obj, dict):
         return {str(k): jsonify(v) for k, v in obj.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    elif (
+        type(obj).__module__ == "numpy"
+        and getattr(getattr(obj, "dtype", None), "kind", None) in _NUMPY_KINDS_TO_LIST
+    ):
+        # str() would store NumPy values as text and shorten large arrays with "...".
+        return jsonify(obj.tolist())
     elif hasattr(obj, "__dict__"):
         return jsonify(obj.__dict__)
     else:

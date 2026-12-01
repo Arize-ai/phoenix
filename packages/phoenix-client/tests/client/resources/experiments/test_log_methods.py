@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+import numpy as np
 import pytest
 
 from phoenix.client.resources.experiments import AsyncExperiments, Experiments
@@ -43,6 +44,39 @@ def test_log_run_posts_and_returns_server_id() -> None:
     assert captured["url"].endswith("/v1/experiments/Experiment%3A1/runs")
     assert captured["body"]["dataset_example_id"] == "DatasetExample:9"
     assert captured["body"]["output"] == {"answer": "42"}
+
+
+def test_log_run_posts_numpy_output_as_json_values() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"data": {"id": "ExperimentRun:server-1"}})
+
+    exp = Experiments(client=_client(handler))
+    now = datetime.now(timezone.utc)
+    exp.log_run(
+        experiment_id="Experiment:1",
+        dataset_example_id="DatasetExample:9",
+        output={
+            "label": np.int64(1),
+            "score": np.float32(0.5),
+            "correct": np.bool_(True),
+            "labels": np.array(["cat", "dog"]),
+            "embedding": np.zeros(1001),
+        },
+        start_time=now,
+        end_time=now,
+    )
+    assert captured["body"]["output"] == {
+        "label": 1,
+        "score": 0.5,
+        "correct": True,
+        "labels": ["cat", "dog"],
+        "embedding": [0.0] * 1001,
+    }
 
 
 def test_log_run_raises_on_409() -> None:
