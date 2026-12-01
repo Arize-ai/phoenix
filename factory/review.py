@@ -769,7 +769,7 @@ def main() -> None:
 
     start_parser = subparsers.add_parser("start", help="Check the PR and start its review")
     start_parser.add_argument(
-        "--budget-cents", type=int, default=1000, help="Session spend cap, USD cents"
+        "--budget-cents", type=int, default=1500, help="Session spend cap, USD cents"
     )
     start_parser.add_argument(
         "--automatic", action="store_true", help="Start from a trusted PR-ready workflow event"
