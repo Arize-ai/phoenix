@@ -169,7 +169,11 @@ OpenAI and Azure OpenAI support two API types: **Chat Completions** (`chat.compl
 
 ## Custom Headers
 
-Add custom HTTP headers to the requests that Phoenix sends to AI providers. Use them for additional credentials, routing, or cost tracking with custom LLM proxies.
+Add custom HTTP headers to the requests that Phoenix sends to AI providers. Use them for routing or cost tracking with custom LLM proxies.
+
+<Warning>
+Phoenix does not treat header values as secrets and does not redact them. Do not put credentials in custom headers. Use the API key field for credentials.
+</Warning>
 
 ### Configuring Custom Headers
 
