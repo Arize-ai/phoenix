@@ -1020,3 +1020,23 @@ class TestStringVariableJsonSerialization:
         assert (
             template.render({"obj": {"nested": Weird()}})[0]["content"] == "Obj: {'nested': weird!}"
         )
+
+
+class TestJsonCoercionKeepsStructuredVariables:
+    def test_fstring_variable_types_unchanged_for_lookups_and_specs(self) -> None:
+        template = PromptTemplate(
+            template="{doc} {doc!r} {other.k}", template_format=TemplateFormat.F_STRING
+        )
+        assert set(template.variable_types.values()) == {"string"}
+
+    def test_fstring_conversion_keeps_native_value_but_plain_use_is_json(self) -> None:
+        template = PromptTemplate(template="{plain}", template_format=TemplateFormat.F_STRING)
+        assert template.render({"plain": {"a": 1}})[0]["content"] == '{"a": 1}'
+        mixed = PromptTemplate(template="{doc} / {doc!r}", template_format=TemplateFormat.F_STRING)
+        assert mixed.render({"doc": {"a": 1}})[0]["content"] == "{'a': 1} / {'a': 1}"
+
+    def test_mustache_nested_dotted_lookup_inside_section_is_preserved(self) -> None:
+        template = PromptTemplate(
+            template="{{doc}} {{#flag}}{{doc.t}}{{/flag}}", template_format=TemplateFormat.MUSTACHE
+        )
+        assert template.render({"doc": {"t": "hi"}, "flag": True})[0]["content"] == "{'t': 'hi'} hi"

@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from enum import Enum
 from string import Formatter
 from textwrap import dedent
-from typing import Any, Dict, List, Literal, Optional, Protocol, TypedDict, Union
+from typing import Any, Dict, List, Literal, Optional, Protocol, Set, TypedDict, Union
 
 import pystache  # type: ignore
 from opentelemetry.trace import Tracer
@@ -275,6 +275,15 @@ class TemplateFormatter(ABC):
         """
         return {var: "string" for var in self.extract_variables(template)}
 
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names whose values must keep their Python type when rendered.
+
+        These are variables the template reaches into (lookups, format specs,
+        conversions, nested sections). They are not JSON-serialized on render.
+        The default implementation reports none.
+        """
+        return set()
+
 
 class MustacheFormatter(TemplateFormatter):
     """Formatter for mustache-style templates using pystache.
@@ -362,6 +371,31 @@ class MustacheFormatter(TemplateFormatter):
                         variables.setdefault(root, "string")
         return variables
 
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names used as sections or dotted lookups at any depth."""
+        parsed = pystache.parse(template)
+        parse_tree: List[Any] = []
+        if hasattr(parsed, "_parse_tree"):
+            parse_tree = parsed._parse_tree
+        elif isinstance(parsed, list):
+            parse_tree = parsed
+
+        roots: Set[str] = set()
+
+        def visit(nodes: List[Any]) -> None:
+            for node in nodes:
+                key = getattr(node, "key", None)
+                is_section = isinstance(node, (_SectionNode, _InvertedNode))
+                if key and isinstance(key, str) and (is_section or ("." in key and key != ".")):
+                    roots.add(key if key == "." else key.split(".")[0])
+                child = getattr(node, "parsed", None)
+                child_tree = getattr(child, "_parse_tree", None)
+                if isinstance(child_tree, list):
+                    visit(child_tree)
+
+        visit(parse_tree)
+        return roots
+
 
 class FStringFormatter(TemplateFormatter):
     """Formatter for f-string style templates using standard Python string formatting."""
@@ -404,17 +438,16 @@ class FStringFormatter(TemplateFormatter):
 
         return field_names
 
-    def extract_variables_with_types(
-        self, template: str
-    ) -> Dict[str, Literal["string", "section"]]:
-        variables = super().extract_variables_with_types(template)
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names used with lookups, format specs, or conversions."""
+        roots: Set[str] = set()
         for _, field_name, format_spec, conversion in Formatter().parse(template):
             if field_name is None:
                 continue
             root = re.split(r"[.\[]", field_name, maxsplit=1)[0]
             if field_name != root or format_spec or conversion:
-                variables[root] = "section"
-        return variables
+                roots.add(root)
+        return roots
 
 
 def detect_template_format(template: str) -> TemplateFormat:
@@ -735,6 +768,12 @@ class MessageTemplate:
             raise TypeError(f"Content must be str or list, got {type(content).__name__}")
 
         self._variable_types = self.variable_types()
+        self._structured_variables: Set[str] = set()
+        for content_template in self._content_templates:
+            if isinstance(content_template, TextContentPartTemplate):
+                self._structured_variables.update(
+                    content_template._formatter.extract_structured_variables(content_template.text)
+                )
 
     @property
     def content(self) -> Union[str, List[Dict[str, Any]]]:
@@ -788,6 +827,7 @@ class MessageTemplate:
             key: (
                 _json_serialize_variable(value)
                 if self._variable_types.get(key) == "string"
+                and key not in self._structured_variables
                 else value
             )
             for key, value in variables.items()
