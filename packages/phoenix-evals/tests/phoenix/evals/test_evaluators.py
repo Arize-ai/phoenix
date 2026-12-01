@@ -2,7 +2,7 @@
 import json
 import warnings
 from typing import Any, Dict, List, Optional
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pandas as pd
@@ -538,6 +538,42 @@ class TestClassificationEvaluator:
         assert isinstance(evaluator.criteria[0], dict)
         assert evaluator.criteria[0]["name"] == "clarity"
         assert _criterion_label_score_map(evaluator.criteria[0]) == {"no": 0, "yes": 1}
+
+    def test_explicit_method_override_is_forwarded(self, openai_api_key):
+        llm = LLM(provider="openai", model="gpt-4o", client="openai")
+        llm._sync_adapter = MagicMock()
+        llm._sync_adapter.generate_object.return_value = {"quality": {"label": "good"}}
+
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=llm,
+            prompt_template="Rate this: {input}",
+            choices=["good", "bad"],
+            method=ObjectGenerationMethod.TOOL_CALLING,
+        )
+        evaluator.evaluate({"input": "some text"})
+
+        _, kwargs = llm._sync_adapter.generate_object.call_args
+        assert kwargs["method"] is ObjectGenerationMethod.TOOL_CALLING
+
+    async def test_explicit_method_override_is_forwarded_async(self, openai_api_key):
+        llm = LLM(provider="openai", model="gpt-4o", client="openai")
+        llm._async_adapter = MagicMock()
+        llm._async_adapter.async_generate_object = AsyncMock(
+            return_value={"quality": {"label": "good"}}
+        )
+
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=llm,
+            prompt_template="Rate this: {input}",
+            choices=["good", "bad"],
+            method=ObjectGenerationMethod.TOOL_CALLING,
+        )
+        await evaluator.async_evaluate({"input": "some text"})
+
+        _, kwargs = llm._async_adapter.async_generate_object.call_args
+        assert kwargs["method"] is ObjectGenerationMethod.TOOL_CALLING
 
     @pytest.mark.parametrize(
         "criterion,match",
