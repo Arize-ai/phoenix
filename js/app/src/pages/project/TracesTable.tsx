@@ -1125,6 +1125,7 @@ export function TracesTable(props: TracesTableProps) {
     features: appTableFeatures,
     columns,
     data: tableData,
+    getRowId: (row) => row.id,
     onExpandedChange: setExpanded,
     // v9 resets expansion whenever `data` changes (load-more, sort, refetch)
     autoResetExpanded: false,
