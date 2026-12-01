@@ -20,23 +20,6 @@ CREATE TABLE public.annotation_configs (
 );
 
 
--- Table: cleanup_failures
--- -----------------------
-CREATE TABLE public.cleanup_failures (
-    target_kind VARCHAR NOT NULL,
-    target_id BIGINT NOT NULL,
-    failure_count BIGINT NOT NULL DEFAULT '0'::bigint,
-    retry_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    CONSTRAINT pk_cleanup_failures PRIMARY KEY (target_kind, target_id),
-    CONSTRAINT "ck_cleanup_failures_`valid_cleanup_target_kind`"
-        CHECK (((target_kind)::text = ANY ((ARRAY[
-            'PROJECT'::character varying,
-            'PROJECT_EVALUATOR'::character varying,
-            'DATASET_EVALUATOR'::character varying
-        ])::text[])))
-);
-
-
 -- Table: decision_labels
 -- ----------------------
 CREATE TABLE public.decision_labels (
@@ -191,6 +174,7 @@ CREATE TABLE public.projects (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     trace_retention_policy_id INTEGER,
     deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_projects PRIMARY KEY (id),
     CONSTRAINT fk_projects_trace_retention_policy_id_project_trace_ret_aa47
         FOREIGN KEY (trace_retention_policy_id)
@@ -929,6 +913,7 @@ CREATE TABLE public.dataset_evaluators (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_dataset_evaluators PRIMARY KEY (id),
     CONSTRAINT "ck_dataset_evaluators_`valid_lifecycle`" CHECK ((((deleted_at IS NULL) AND (dataset_id IS NOT NULL) AND (evaluator_id IS NOT NULL)) OR ((deleted_at IS NOT NULL) AND (evaluator_id IS NULL)))),
     CONSTRAINT fk_dataset_evaluators_dataset_id_datasets
@@ -1706,6 +1691,7 @@ CREATE TABLE public.project_evaluators (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_project_evaluators PRIMARY KEY (id),
     CONSTRAINT "ck_project_evaluators_`valid_evaluation_delay_seconds`" CHECK (((((evaluation_target)::text = 'SPAN'::text) AND (evaluation_delay_seconds = 0)) OR (((evaluation_target)::text <> 'SPAN'::text) AND (evaluation_delay_seconds >= 10)))),
     CONSTRAINT "ck_project_evaluators_`valid_evaluation_target`"

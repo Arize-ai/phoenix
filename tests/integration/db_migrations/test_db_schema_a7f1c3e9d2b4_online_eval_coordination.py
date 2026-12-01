@@ -229,6 +229,7 @@ class TestProjectEvaluators(_OnlineEvalSchemaTest):
             "created_at",
             "updated_at",
             "deleted_at",
+            "cleanup_retry_at",
         }
         index_names = {
             "ix_project_evaluators_project_id",
@@ -258,7 +259,9 @@ class TestProjectEvaluators(_OnlineEvalSchemaTest):
             column_names=frozenset(column_names),
             index_names=frozenset(index_names),
             constraint_names=frozenset(constraint_names),
-            nullable_column_names=frozenset(["input_mapping", "evaluator_id", "deleted_at"]),
+            nullable_column_names=frozenset(
+                ["input_mapping", "evaluator_id", "deleted_at", "cleanup_retry_at"]
+            ),
         )
 
 
