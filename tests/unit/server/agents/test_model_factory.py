@@ -8,6 +8,7 @@ import pytest
 from phoenix.db.types.model_provider import (
     AnthropicCustomProviderConfig,
     AzureOpenAICustomProviderConfig,
+    GoogleGenAICustomProviderConfig,
     ModelProvider,
     OpenAICustomProviderConfig,
 )
@@ -82,6 +83,23 @@ class TestBuildModel:
         model = await build_model(params, db=db, decrypt=lambda value: value)
 
         assert str(cast(Any, model)._provider.client.base_url) == "https://api.minimaxi.com/v1/"
+
+    async def test_builtin_google_pins_v1beta(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        params = BuiltInProviderModelSelection(
+            provider_type="builtin",
+            provider=ModelProvider.GOOGLE,
+            model_name="gemini-2.5-flash",
+        )
+
+        model = await build_model(params, db=db, decrypt=lambda value: value)
+
+        client = cast(Any, model)._provider.client
+        assert client._api_client._http_options.api_version == "v1beta"
 
 
 class TestCustomProviderModels:
@@ -185,6 +203,19 @@ class TestCustomProviderModels:
             decrypt=lambda value: value,
         )
         assert cast(Any, anthropic_model)._provider.client.kwargs["max_retries"] == 0
+
+    async def test_google_custom_provider_pins_v1beta(self) -> None:
+        config = GoogleGenAICustomProviderConfig(
+            google_genai_authentication_method={"type": "api_key", "api_key": "test-key"},
+        )
+        model = await _get_pydantic_ai_model_from_generative_model_custom_provider(
+            provider_record=_ProviderRecord(config=config.model_dump_json().encode()),
+            model_name="gemini-2.5-flash",
+            decrypt=lambda value: value,
+        )
+
+        client = cast(Any, model)._provider.client
+        assert client._api_client._http_options.api_version == "v1beta"
 
 
 class TestSecretResolutionErrorTranslation:

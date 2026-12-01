@@ -3577,6 +3577,7 @@ async def _get_builtin_provider_client(
     elif provider_key == GenerativeProviderKey.GOOGLE:
         try:
             from google.genai.client import Client as GoogleGenAIClient
+            from google.genai.types import HttpOptions
         except ImportError:
             raise BadRequest("Google GenAI package not installed. Run: pip install google-genai")
 
@@ -3605,7 +3606,9 @@ async def _get_builtin_provider_client(
         # AbstractAsyncContextManager (returns None instead of bool | None).
         @asynccontextmanager
         async def create_google_client() -> "AsyncIterator[GoogleAsyncClient]":
-            async with GoogleGenAIClient(api_key=api_key).aio as client:
+            async with GoogleGenAIClient(
+                api_key=api_key, http_options=HttpOptions(api_version="v1beta")
+            ).aio as client:
                 yield client
 
         google_client_factory = cast(
