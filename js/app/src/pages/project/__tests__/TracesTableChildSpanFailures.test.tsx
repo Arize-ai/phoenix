@@ -287,6 +287,22 @@ function readRowNames() {
   );
 }
 
+function readCheckedRowNames() {
+  return [...container.querySelectorAll("tbody tr")]
+    .filter(
+      (row) =>
+        row.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked
+    )
+    .map((row) => row.querySelector("a")?.textContent);
+}
+
+async function checkRow(name: string) {
+  const row = [...container.querySelectorAll("tbody tr")].find(
+    (tableRow) => tableRow.querySelector("a")?.textContent === name
+  );
+  await act(async () => row?.querySelector<HTMLElement>("td div")?.click());
+}
+
 /** Whether the load-more sentinel is in view; observers report it on observe. */
 const sentinel = { isVisible: false };
 const observers = new Set<MockIntersectionObserver>();
@@ -478,6 +494,39 @@ describe("TracesTable child span failures", () => {
 
     expect(authFetchMock).toHaveBeenCalledTimes(3);
     expect(await readFailedTraces()).toEqual(["trace-2"]);
+  });
+});
+
+describe("TracesTable row selection while the stream advances", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+    streamState.setFetchKey(0);
+    sentinel.isVisible = false;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the checked trace checked when a refresh adds rows above it", async () => {
+    const load = createStreamingMultipartResponse();
+    const refetch = createStreamingMultipartResponse();
+    authFetchMock
+      .mockResolvedValueOnce(load.response)
+      .mockResolvedValueOnce(refetch.response);
+    await renderTable();
+    load.sendPart(makeRowsPart({ root: "project", indexes: [1, 2] }));
+    load.sendPart(NAMES_PART);
+    load.sendPart(makeChildSpansPart([1, 2], false));
+    load.end();
+    await settle();
+    await checkRow("trace-2");
+
+    await act(async () => streamState.setFetchKey(1));
+    refetch.sendPart(makeRowsPart({ root: "node", indexes: [3, 1, 2] }));
+    await settle();
+
+    expect(readRowNames()).toEqual(["trace-3", "trace-1", "trace-2"]);
+    expect(readCheckedRowNames()).toEqual(["trace-2"]);
   });
 });
 
