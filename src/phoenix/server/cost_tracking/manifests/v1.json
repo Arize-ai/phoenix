@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-01T13:10:51Z",
-  "models_sha256": "f95fbea94a43e6adb503c5e0cc98bc58ea65e4ebc31b4638ed129d0f81d909d3",
+  "generated_at": "2026-12-02T13:09:33Z",
+  "models_sha256": "3e94b888730a59f7df81871260b1183eee15d0b72fd33d60f428e31562878d5d",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -5260,6 +5260,57 @@
       ]
     },
     {
+      "name": "global.openai.gpt-6-cyber",
+      "name_pattern": "global\\.openai\\.gpt-6-cyber",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 0.00002,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00004
+          }
+        },
+        {
+          "base_rate": 0.0001,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00015
+          }
+        },
+        {
+          "base_rate": 2e-6,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-6
+          }
+        },
+        {
+          "base_rate": 0.000025,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00005
+          }
+        }
+      ]
+    },
+    {
       "name": "global.openai.gpt-6-luna",
       "name_pattern": "global\\.openai\\.gpt-6-luna",
       "source": "litellm",
@@ -5612,6 +5663,108 @@
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
             "new_rate": 0.00001
+          }
+        }
+      ]
+    },
+    {
+      "name": "global.openai.gpt-daybreak-blue-6-luna",
+      "name_pattern": "global\\.openai\\.gpt-daybreak-blue-6-luna",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1e-7,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2e-7
+          }
+        },
+        {
+          "base_rate": 5e-7,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 7.5e-7
+          }
+        },
+        {
+          "base_rate": 1e-8,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2e-8
+          }
+        },
+        {
+          "base_rate": 1.25e-7,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.5e-7
+          }
+        }
+      ]
+    },
+    {
+      "name": "global.openai.gpt-daybreak-blue-6-sol",
+      "name_pattern": "global\\.openai\\.gpt-daybreak-blue-6-sol",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2e-6,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-6
+          }
+        },
+        {
+          "base_rate": 0.00001,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000015
+          }
+        },
+        {
+          "base_rate": 2e-7,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-7
+          }
+        },
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 5e-6
           }
         }
       ]
@@ -12084,6 +12237,57 @@
       ]
     },
     {
+      "name": "us.openai.gpt-6-cyber",
+      "name_pattern": "us\\.openai\\.gpt-6-cyber",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 0.000022,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000044
+          }
+        },
+        {
+          "base_rate": 0.00011,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000165
+          }
+        },
+        {
+          "base_rate": 2.2e-6,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-6
+          }
+        },
+        {
+          "base_rate": 0.0000275,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000055
+          }
+        }
+      ]
+    },
+    {
       "name": "us.openai.gpt-6-luna",
       "name_pattern": "us\\.openai\\.gpt-6-luna",
       "source": "litellm",
@@ -12436,6 +12640,108 @@
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
             "new_rate": 0.000011
+          }
+        }
+      ]
+    },
+    {
+      "name": "us.openai.gpt-daybreak-blue-6-luna",
+      "name_pattern": "us\\.openai\\.gpt-daybreak-blue-6-luna",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.1e-7,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.2e-7
+          }
+        },
+        {
+          "base_rate": 5.5e-7,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 8.25e-7
+          }
+        },
+        {
+          "base_rate": 1.1e-8,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.2e-8
+          }
+        },
+        {
+          "base_rate": 1.375e-7,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.75e-7
+          }
+        }
+      ]
+    },
+    {
+      "name": "us.openai.gpt-daybreak-blue-6-sol",
+      "name_pattern": "us\\.openai\\.gpt-daybreak-blue-6-sol",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2.2e-6,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-6
+          }
+        },
+        {
+          "base_rate": 0.000011,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.0000165
+          }
+        },
+        {
+          "base_rate": 2.2e-7,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-7
+          }
+        },
+        {
+          "base_rate": 2.75e-6,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 5.5e-6
           }
         }
       ]
@@ -13849,6 +14155,29 @@
       ]
     },
     {
+      "name": "mistral/glm-5-latest",
+      "name_pattern": "glm-5-latest",
+      "source": "litellm",
+      "provider": "mistralai",
+      "token_prices": [
+        {
+          "base_rate": 1.4e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.4e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.4e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
       "name": "mistral/labs-leanstral-1-5",
       "name_pattern": "labs-leanstral-1-5",
       "source": "litellm",
@@ -14696,7 +15025,7 @@
           "token_type": "input"
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 3e-7,
           "is_prompt": false,
           "token_type": "output"
         },
@@ -14719,7 +15048,7 @@
           "token_type": "input"
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 3e-7,
           "is_prompt": false,
           "token_type": "output"
         },
