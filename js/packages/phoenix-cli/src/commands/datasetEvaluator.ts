@@ -1,4 +1,9 @@
-import type { componentsV1, PhoenixClient } from "@arizeai/phoenix-client";
+import {
+  type componentsV1,
+  CREATE_DATASET_EVALUATOR,
+  ensureServerCapability,
+  type PhoenixClient,
+} from "@arizeai/phoenix-client";
 import {
   createDatasetEvaluator,
   deleteDatasetEvaluator,
@@ -321,6 +326,10 @@ async function datasetEvaluatorCreateHandler(
       noProgress: !options.progress,
     });
 
+    await ensureServerCapability({
+      client,
+      requirement: CREATE_DATASET_EVALUATOR,
+    });
     const { type: evaluatorType } = await getEvaluator({
       client,
       evaluatorId: options.evaluatorId,

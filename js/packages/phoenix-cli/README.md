@@ -539,7 +539,7 @@ HTTP error messages include the server's JSON or plain-text detail when availabl
 
 ### `px dataset evaluator list <dataset-identifier>`
 
-List the evaluators bound to a dataset. Requires Phoenix server >= 21.0.0.
+List the evaluators bound to a dataset. Requires Phoenix server >= 23.0.0.
 
 ```bash
 px dataset evaluator list golden-questions

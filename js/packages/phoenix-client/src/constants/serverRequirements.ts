@@ -401,42 +401,42 @@ export const CREATE_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "POST",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_DATASET_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const GET_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const PATCH_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "PATCH",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_DATASET_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const CREATE_PROJECT_EVALUATOR: RouteRequirement = {

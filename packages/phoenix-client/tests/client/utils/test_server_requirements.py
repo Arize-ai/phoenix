@@ -2,6 +2,14 @@
 import httpx
 import pytest
 
+from phoenix.client.constants.server_requirements import (
+    CREATE_DATASET_EVALUATOR,
+    DELETE_DATASET_EVALUATOR,
+    DELETE_DATASET_EVALUATORS,
+    GET_DATASET_EVALUATOR,
+    LIST_DATASET_EVALUATORS,
+    PATCH_DATASET_EVALUATOR,
+)
 from phoenix.client.exceptions import PhoenixException
 from phoenix.client.utils.server_requirements import (
     ParameterRequirement,
@@ -60,6 +68,24 @@ class TestCheckVersion:
     def test_error_uses_route_str(self) -> None:
         with pytest.raises(PhoenixException, match=r"The GET /v1/sessions/\{session_id\}"):
             _check_version(Version(0, 0, 0), ROUTE)
+
+    @pytest.mark.parametrize(
+        "requirement",
+        [
+            CREATE_DATASET_EVALUATOR,
+            LIST_DATASET_EVALUATORS,
+            GET_DATASET_EVALUATOR,
+            PATCH_DATASET_EVALUATOR,
+            DELETE_DATASET_EVALUATOR,
+            DELETE_DATASET_EVALUATORS,
+        ],
+    )
+    def test_dataset_evaluator_routes_require_the_first_release(
+        self, requirement: RouteRequirement
+    ) -> None:
+        with pytest.raises(PhoenixException, match=r"requires Phoenix >= 23\.0\.0"):
+            _check_version(Version(22, 1, 0), requirement)
+        _check_version(Version(23, 0, 0), requirement)
 
     def test_error_uses_parameter_str(self) -> None:
         with pytest.raises(PhoenixException, match="'trace_id' query parameter"):

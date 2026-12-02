@@ -105,7 +105,7 @@ const EVALUATOR_DEFINITIONS: Record<string, EvaluatorDefinition> = {
 beforeEach(() => {
   mock.server.use(
     http.get("/arize_phoenix_version", ({ response }) =>
-      response.untyped(new Response("21.0.0", { status: 200 }))
+      response.untyped(new Response("23.0.0", { status: 200 }))
     ),
     http.get("/v1/evaluators/{evaluator_id}", ({ params, response }) => {
       const definition = EVALUATOR_DEFINITIONS[params.evaluator_id];
@@ -438,6 +438,39 @@ describe("dataset evaluator create", () => {
       evaluator_id: LLM_EVALUATOR_ID,
       input_mapping: INPUT_MAPPING,
     });
+  });
+
+  it("rejects an older server before looking up the evaluator", async () => {
+    mock.server.use(
+      http.get("/arize_phoenix_version", ({ response }) =>
+        response.untyped(new Response("22.1.0", { status: 200 }))
+      )
+    );
+    const requests = recordRequests(mock.server);
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetEvaluatorCommand().parseAsync(
+        [
+          "create",
+          "golden-questions",
+          "--name",
+          "exact-match",
+          "--evaluator-id",
+          BINDING.evaluator_id,
+          "--input-mapping",
+          JSON.stringify(INPUT_MAPPING),
+          ...BASE_ARGS,
+        ],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(requests).toEqual(["GET /arize_phoenix_version"]);
+    expect(io.stderr).toHaveBeenCalledWith(
+      expect.stringContaining("requires Phoenix server >= 23.0.0")
+    );
   });
 
   it("creates nothing when the evaluator lookup finds no evaluator", async () => {
