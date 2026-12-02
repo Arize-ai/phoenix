@@ -2567,6 +2567,76 @@ class TestApplyChatTemplate:
         assert "Missing template variable(s)" in response.errors[0].message
         assert "place" in response.errors[0].message
 
+    @pytest.mark.parametrize(
+        "text, template_variables, input_mapping, expected_message",
+        [
+            pytest.param(
+                "Reply with JSON: {answer}}",
+                {"answer": "42"},
+                None,
+                "Invalid f-string template: Single '}' encountered in format string. "
+                "To include a literal brace, double it: '{{' or '}}'.",
+                id="stray-brace",
+            ),
+            pytest.param(
+                "Reply with JSON: {answer}}",
+                {"answer": "42"},
+                {"literalMapping": {"answer": "42"}, "pathMapping": {}},
+                "Invalid f-string template: Single '}' encountered in format string. "
+                "To include a literal brace, double it: '{{' or '}}'.",
+                id="stray-brace-with-input-mapping",
+            ),
+            pytest.param(
+                "Hello {user.missing}",
+                {"user": {"name": "Alice"}},
+                None,
+                "Template variable 'user.missing' could not be resolved",
+                id="unresolved-path",
+            ),
+            pytest.param(
+                "Score: {score:d}",
+                {"score": "high"},
+                None,
+                "Format spec ':d' is not supported for the value of template variable 'score'",
+                id="unsupported-format-spec",
+            ),
+        ],
+    )
+    async def test_apply_invalid_f_string_template_returns_client_error(
+        self,
+        gql_client: AsyncGraphQLClient,
+        text: str,
+        template_variables: dict[str, Any],
+        input_mapping: Optional[dict[str, Any]],
+        expected_message: str,
+    ) -> None:
+        query = """
+          query (
+            $template: PromptChatTemplateInput!,
+            $templateOptions: PromptTemplateOptions!,
+            $inputMapping: EvaluatorInputMappingInput
+          ) {
+            applyChatTemplate(
+              template: $template,
+              templateOptions: $templateOptions,
+              inputMapping: $inputMapping
+            ) {
+              messages {
+                role
+              }
+            }
+          }
+        """
+        variables = {
+            "template": {"messages": [{"role": "USER", "content": [{"text": {"text": text}}]}]},
+            "templateOptions": {"format": "F_STRING", "variables": template_variables},
+            "inputMapping": input_mapping,
+        }
+
+        response = await gql_client.execute(query=query, variables=variables)
+        assert response.errors is not None
+        assert [error.message for error in response.errors] == [expected_message]
+
 
 @pytest.fixture
 async def evaluators_for_querying(
