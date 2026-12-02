@@ -53,6 +53,10 @@ That does not guarantee we will want the PR, but it gives us a chance to align b
 
 An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
 
+### Integration Documentation
+
+We do not accept documentation for a new third-party integration, such as a model provider, a gateway or a framework, unless an issue proposes it and a maintainer has confirmed on that issue that we will support the integration's documentation. Open an issue that proposes the integration, and wait for that confirmation before you open a PR.
+
 ## Expectations
 
 Opening a PR does not create an obligation on our side. We may close it, ask you to shrink it, or reimplement the idea ourselves later.
