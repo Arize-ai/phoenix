@@ -684,6 +684,9 @@ gh api graphql -f query='
 
 ## Standard Issues
 
+When new work belongs to a clear parent issue, create it as a GitHub sub-issue using the parent’s **Add sub-issue** menu or the `addSubIssue` API. Preserve the parent’s checklist if it uses one. For an ongoing feature branch, label the umbrella `feature branch` and add its standalone `Target branch: <branch>` line. The Factory propagates the label to GitHub sub-issues.
+
+
 ### Bug Report
 
 ```bash
@@ -738,7 +741,5 @@ gh issue list --repo Arize-ai/phoenix --state open \
 project field values** (Sprint, Status, Points). Anything that depends on those
 needs the full board snapshot — use `scripts/snapshot.sh`.
 
-Epics group their child issues as a markdown checklist in the body (often
-bucketed by Phoenix surface — Datasets, Prompts, Playground, Experiments,
-Evals — with a `## ✅ Completed` section). When filing a sub-issue, link it back
-from the parent's checklist.
+Some epics also maintain a checklist grouped by Phoenix surface. Keep that
+checklist in sync with the GitHub sub-issues.
