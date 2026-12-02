@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d7a018180fcbacc8b188042ff2470ea2>>
+ * @generated SignedSource<<9611387ea0036a76af38dec1d36b0306>>
  * @lightSyntaxTransform
  */
 
@@ -1025,6 +1025,18 @@ return {
                       }
                     ],
                     "storageKey": null
+                  },
+                  {
+                    "kind": "ClientExtension",
+                    "selections": [
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "__id",
+                        "storageKey": null
+                      }
+                    ]
                   }
                 ],
                 "storageKey": null
