@@ -14,6 +14,7 @@ import {
   RecordSource,
   Store,
 } from "relay-runtime";
+import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
@@ -43,7 +44,13 @@ const PAGE_TIME_RANGE: OpenTimeRangeWithKey = {
 
 vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
   ...(await importOriginal<typeof DateTimeModule>()),
-  useTimeRange: () => ({ timeRange: PAGE_TIME_RANGE }),
+  useTimeRange: () => ({
+    timeRange: PAGE_TIME_RANGE,
+    timeRangeISOStrings: {
+      start: PAGE_TIME_RANGE.start?.toISOString(),
+      end: PAGE_TIME_RANGE.end?.toISOString(),
+    },
+  }),
 }));
 
 const streamState = vi.hoisted(() => ({ fetchKey: 0 }));
@@ -442,12 +449,14 @@ function makeFailedCostPart({ indexes }: { indexes: number[] }) {
 
 function TableOwner({
   queryRef,
+  filter,
   timeRange,
   initialTimeRange,
   initialScoreWindow,
   onTableCommit,
 }: {
   queryRef: PreloadedQuery<projectEvaluatorsLoaderQuery>;
+  filter: string;
   timeRange: typeof TIME_RANGE;
   initialTimeRange: typeof TIME_RANGE;
   initialScoreWindow: EvaluatorScoreWindow;
@@ -465,9 +474,9 @@ function TableOwner({
       <ProjectEvaluatorsTable
         project={data.project}
         projectId={PROJECT_ID}
-        filter=""
+        filter={filter}
         timeRange={timeRange}
-        initialFilter=""
+        initialFilter={filter}
         initialTimeRange={initialTimeRange}
         initialScoreWindow={initialScoreWindow}
         initialIncludeMeanScore
@@ -508,10 +517,13 @@ afterEach(() => {
 });
 
 async function renderTable({
+  filter = "",
   initialTimeRange = TIME_RANGE,
   initialScoreWindow = SCORE_WINDOW,
   onTableCommit = () => {},
 }: {
+  /** The search the page loaded the rows with. */
+  filter?: string;
   initialTimeRange?: typeof TIME_RANGE;
   initialScoreWindow?: EvaluatorScoreWindow;
   onTableCommit?: () => void;
@@ -525,7 +537,7 @@ async function renderTable({
     projectEvaluatorsLoaderGQL,
     {
       projectId: PROJECT_ID,
-      filter: null,
+      filter: filter ? { col: "name", value: filter } : null,
       timeRange: initialTimeRange,
       scoreTimeRange: initialScoreWindow.timeRange,
       scorePreviousTimeRange: initialScoreWindow.previousTimeRange,
@@ -553,6 +565,7 @@ async function renderTable({
                       <Suspense fallback="loading">
                         <TableOwner
                           queryRef={queryRef}
+                          filter={filter}
                           timeRange={timeRange}
                           initialTimeRange={initialTimeRange}
                           initialScoreWindow={ownerScoreWindow}
@@ -1131,5 +1144,92 @@ describe("ProjectEvaluatorsTable cost columns", () => {
     await settle();
 
     expect(readCostCells()["evaluator-4"]).toEqual(["loading", "loading"]);
+  });
+});
+
+describe("ProjectEvaluatorsTable deletes", () => {
+  /** A JSON response for the GraphQL operation whose text names `name`. */
+  function respondToOperations(
+    responses: Record<string, unknown>
+  ): (url: string, init: RequestInit) => Promise<Response> {
+    return async (_url, init) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      const name = Object.keys(responses).find((operationName) =>
+        query.includes(operationName)
+      );
+      if (name == null) {
+        throw new Error(`unexpected request: ${query.slice(0, 80)}`);
+      }
+      return new Response(JSON.stringify(responses[name]), {
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+  }
+
+  function readRowNames() {
+    return [...container.querySelectorAll("tbody tr")].map(
+      (row) => row.querySelector("td")?.textContent ?? ""
+    );
+  }
+
+  it("removes a row deleted from its menu from the searched list", async () => {
+    localStorage.setItem(
+      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnVisibility: Object.fromEntries(
+            HIDDEN_COLUMN_IDS.filter((columnId) => columnId !== "actions").map(
+              (columnId) => [columnId, false]
+            )
+          ),
+        },
+        version: 1,
+      })
+    );
+    const load = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(load.response);
+    await renderTable({ filter: "evaluator-1" });
+    load.sendPart(makeInitialPart({ root: "project", indexes: [1, 10] }));
+    load.sendPart(
+      makeCostPart({ costs: { 1: null, 10: null }, hasNext: true })
+    );
+    load.sendPart(makeScoresPart({ indexes: [1, 10], meanScore: 0.75 }));
+    load.end();
+    await settle();
+    expect(readRowNames()).toEqual(["evaluator-1", "evaluator-10"]);
+
+    authFetchMock.mockImplementation(
+      respondToOperations({
+        useDeleteProjectEvaluatorsMutation: {
+          data: {
+            deleteProjectEvaluators: {
+              projectEvaluatorIds: ["ProjectEvaluator:1"],
+            },
+          },
+        },
+        refetchEvaluatorCountsQuery: {
+          data: { projectEvaluatorCount: 2, datasetEvaluatorCount: 0 },
+        },
+        refetchProjectEvaluatorsQuery: {
+          data: makeInitialPart({ root: "project", indexes: [2, 10] }).data,
+        },
+      })
+    );
+    const user = userEvent.setup();
+    const [firstRow] = container.querySelectorAll("tbody tr");
+    await user.click(
+      firstRow.querySelector<HTMLElement>('[aria-label="Evaluator actions"]')!
+    );
+    const deleteItem = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ].find((item) => item.textContent === "Delete");
+    await user.click(deleteItem!);
+    const confirmButton = [
+      ...document.querySelectorAll<HTMLElement>('[role="dialog"] button'),
+    ].find((button) => button.textContent?.startsWith("Delete"));
+    await user.click(confirmButton!);
+    await settle();
+
+    expect(readRowNames()).toEqual(["evaluator-10"]);
   });
 });

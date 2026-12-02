@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ac8a4da84dbe09d94da4ca615ec00903>>
+ * @generated SignedSource<<ae0fe50a0a8882674f86228732cf3990>>
  * @lightSyntaxTransform
  */
 
@@ -8,22 +8,22 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type DeleteDatasetEvaluatorsInput = {
-  datasetEvaluatorIds: ReadonlyArray<string>;
+export type DeleteProjectEvaluatorsInput = {
   deleteAssociatedPromptOrDecision?: boolean;
+  projectEvaluatorIds: ReadonlyArray<string>;
 };
-export type DeleteDatasetEvaluatorDialogMutation$variables = {
+export type useDeleteProjectEvaluatorsMutation$variables = {
   connectionIds: ReadonlyArray<string>;
-  input: DeleteDatasetEvaluatorsInput;
+  input: DeleteProjectEvaluatorsInput;
 };
-export type DeleteDatasetEvaluatorDialogMutation$data = {
-  readonly deleteDatasetEvaluators: {
-    readonly datasetEvaluatorIds: ReadonlyArray<string>;
+export type useDeleteProjectEvaluatorsMutation$data = {
+  readonly deleteProjectEvaluators: {
+    readonly projectEvaluatorIds: ReadonlyArray<string>;
   };
 };
-export type DeleteDatasetEvaluatorDialogMutation = {
-  response: DeleteDatasetEvaluatorDialogMutation$data;
-  variables: DeleteDatasetEvaluatorDialogMutation$variables;
+export type useDeleteProjectEvaluatorsMutation = {
+  response: useDeleteProjectEvaluatorsMutation$data;
+  variables: useDeleteProjectEvaluatorsMutation$variables;
 };
 
 const node: ConcreteRequest = (function(){
@@ -48,7 +48,7 @@ v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "datasetEvaluatorIds",
+  "name": "projectEvaluatorIds",
   "storageKey": null
 };
 return {
@@ -59,14 +59,14 @@ return {
     ],
     "kind": "Fragment",
     "metadata": null,
-    "name": "DeleteDatasetEvaluatorDialogMutation",
+    "name": "useDeleteProjectEvaluatorsMutation",
     "selections": [
       {
         "alias": null,
         "args": (v2/*:: as any*/),
-        "concreteType": "DeleteDatasetEvaluatorsPayload",
+        "concreteType": "DeleteProjectEvaluatorsPayload",
         "kind": "LinkedField",
-        "name": "deleteDatasetEvaluators",
+        "name": "deleteProjectEvaluators",
         "plural": false,
         "selections": [
           (v3/*:: as any*/)
@@ -84,14 +84,14 @@ return {
       (v0/*:: as any*/)
     ],
     "kind": "Operation",
-    "name": "DeleteDatasetEvaluatorDialogMutation",
+    "name": "useDeleteProjectEvaluatorsMutation",
     "selections": [
       {
         "alias": null,
         "args": (v2/*:: as any*/),
-        "concreteType": "DeleteDatasetEvaluatorsPayload",
+        "concreteType": "DeleteProjectEvaluatorsPayload",
         "kind": "LinkedField",
-        "name": "deleteDatasetEvaluators",
+        "name": "deleteProjectEvaluators",
         "plural": false,
         "selections": [
           (v3/*:: as any*/),
@@ -102,7 +102,7 @@ return {
             "handle": "deleteEdge",
             "key": "",
             "kind": "ScalarHandle",
-            "name": "datasetEvaluatorIds",
+            "name": "projectEvaluatorIds",
             "handleArgs": [
               {
                 "kind": "Variable",
@@ -117,16 +117,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "40463c8c4e8cc53acfe00c18546b1ef5",
+    "cacheID": "e61ad20b361cc2b00405efb7fda21f5c",
     "id": null,
     "metadata": {},
-    "name": "DeleteDatasetEvaluatorDialogMutation",
+    "name": "useDeleteProjectEvaluatorsMutation",
     "operationKind": "mutation",
-    "text": "mutation DeleteDatasetEvaluatorDialogMutation(\n  $input: DeleteDatasetEvaluatorsInput!\n) {\n  deleteDatasetEvaluators(input: $input) {\n    datasetEvaluatorIds\n  }\n}\n"
+    "text": "mutation useDeleteProjectEvaluatorsMutation(\n  $input: DeleteProjectEvaluatorsInput!\n) {\n  deleteProjectEvaluators(input: $input) {\n    projectEvaluatorIds\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "0582ebbd666459d823c25e83b5ee7ffc";
+(node as any).hash = "b839aa18ca9888d1f8f01cb8a44e4651";
 
 export default node;

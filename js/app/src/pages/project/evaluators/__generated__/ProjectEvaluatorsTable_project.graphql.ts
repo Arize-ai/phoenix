@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<92c643f683577bb4d526e76b719472f3>>
+ * @generated SignedSource<<8cc96db86fe4cc284cd173ecad31ac2c>>
  * @lightSyntaxTransform
  */
 
@@ -11,6 +11,7 @@ import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorsTable_project$data = {
   readonly evaluators: {
+    readonly __id: string;
     readonly edges: ReadonlyArray<{
       readonly node: {
         readonly " $fragmentSpreads": FragmentRefs<"ProjectEvaluatorCost_cost" | "ProjectEvaluatorMeanScoreCell_scores" | "ProjectEvaluatorsTable_failures" | "ProjectEvaluatorsTable_lag" | "ProjectEvaluatorsTable_row">;
@@ -766,6 +767,18 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "kind": "ClientExtension",
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "__id",
+              "storageKey": null
+            }
+          ]
         }
       ],
       "storageKey": null
@@ -777,6 +790,6 @@ return {
 };
 })();
 
-(node as any).hash = "f5cd52af4f06382a6cadd9b7f55835c0";
+(node as any).hash = "b238557c0f25eee9667af69a705e3e58";
 
 export default node;
