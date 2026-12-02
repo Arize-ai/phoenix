@@ -90,6 +90,14 @@ function findDetachButton() {
   );
 }
 
+function getDetachButton() {
+  const detachButton = findDetachButton();
+  if (!detachButton) {
+    throw new Error("Expected the detach prompt button to render");
+  }
+  return detachButton;
+}
+
 describe("PromptMenu", () => {
   it("does not offer to detach when no prompt is loaded", async () => {
     await renderPromptMenu({ value: null, onChange: vi.fn() });
@@ -110,14 +118,34 @@ describe("PromptMenu", () => {
     });
 
     expect(container.textContent).toContain("my-prompt");
-    const detachButton = findDetachButton();
-    expect(detachButton).not.toBeNull();
 
     await act(async () => {
-      detachButton!.click();
+      getDetachButton().click();
     });
 
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      promptId: null,
+      promptVersionId: null,
+      promptTagName: null,
+    });
+  });
+
+  it("offers to detach a loaded prompt missing from the prompt list", async () => {
+    const onChange = vi.fn();
+    await renderPromptMenu({
+      value: {
+        promptId: "UHJvbXB0OjI1MA==",
+        promptVersionId: "UHJvbXB0VmVyc2lvbjoyNTA=",
+        promptTagName: null,
+      },
+      onChange,
+    });
+
+    await act(async () => {
+      getDetachButton().click();
+    });
+
     expect(onChange).toHaveBeenCalledWith({
       promptId: null,
       promptVersionId: null,

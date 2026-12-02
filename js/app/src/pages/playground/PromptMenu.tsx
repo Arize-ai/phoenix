@@ -186,7 +186,9 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
     });
   };
 
-  if (selectedPrompt) {
+  // The prompt list is capped, so a loaded prompt may not resolve in it; it
+  // must stay detachable either way
+  if (promptId) {
     return (
       <div css={promptMenuContainerCSS}>
         <CompositeField>
@@ -195,13 +197,15 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
             selectedPrompt={selectedPrompt}
             onSelectPrompt={handleSelectPrompt}
           />
-          <PromptVersionSelector
-            prompt={selectedPrompt}
-            selectedVersionInfo={selectedVersionInfo}
-            selectedTagName={promptTagName}
-            onSelectVersion={handleSelectVersion}
-            onSelectTag={handleSelectTag}
-          />
+          {selectedPrompt ? (
+            <PromptVersionSelector
+              prompt={selectedPrompt}
+              selectedVersionInfo={selectedVersionInfo}
+              selectedTagName={promptTagName}
+              onSelectVersion={handleSelectVersion}
+              onSelectTag={handleSelectTag}
+            />
+          ) : null}
           <TooltipTrigger>
             <Button
               size="S"
