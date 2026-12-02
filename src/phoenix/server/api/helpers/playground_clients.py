@@ -139,6 +139,7 @@ if TYPE_CHECKING:
         ConverseStreamResponseTypeDef,
         MessageOutputTypeDef,
         MessageTypeDef,
+        TokenUsageTypeDef,
     )
 
     from phoenix.trace.attributes import AttributeValue
@@ -1728,20 +1729,32 @@ class BedrockClient(PlaygroundClient["BedrockRuntimeClient"]):
 
         return request
 
+    def _converse_apply_usage_to_span(self, *, span: OTelSpan, usage: "TokenUsageTypeDef") -> None:
+        # Converse counts cached prompt tokens apart from inputTokens, while totalTokens
+        # includes them. Like the other clients, count them in the prompt and record the
+        # cached part as prompt details.
+        num_cache_read_tokens = usage.get("cacheReadInputTokens", 0)
+        num_cache_write_tokens = usage.get("cacheWriteInputTokens", 0)
+        token_counts: dict[str, AttributeValue] = {
+            LLM_TOKEN_COUNT_PROMPT: usage.get("inputTokens", 0)
+            + num_cache_read_tokens
+            + num_cache_write_tokens,
+            LLM_TOKEN_COUNT_COMPLETION: usage.get("outputTokens", 0),
+            LLM_TOKEN_COUNT_TOTAL: usage.get("totalTokens", 0),
+        }
+        if num_cache_read_tokens:
+            token_counts[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ] = num_cache_read_tokens
+        if num_cache_write_tokens:
+            token_counts[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE] = num_cache_write_tokens
+        span.set_attributes(token_counts)
+
     def _chunks_from_converse_response(
         self,
         response: "ConverseResponseTypeDef",
         span: OTelSpan,
     ) -> Iterator[ChatCompletionChunk]:
-        usage = response.get("usage") or {}
-        if usage:
-            span.set_attributes(
-                {
-                    LLM_TOKEN_COUNT_PROMPT: usage.get("inputTokens", 0),
-                    LLM_TOKEN_COUNT_COMPLETION: usage.get("outputTokens", 0),
-                    LLM_TOKEN_COUNT_TOTAL: usage.get("totalTokens", 0),
-                }
-            )
+        if usage := response.get("usage"):
+            self._converse_apply_usage_to_span(span=span, usage=usage)
         output = response.get("output") or {}
         optional_message: MessageOutputTypeDef | None = output.get("message")
         for block in optional_message["content"] if optional_message else []:
@@ -1881,19 +1894,8 @@ class BedrockClient(PlaygroundClient["BedrockRuntimeClient"]):
                         del active_tool_calls[stop_index]
 
                 elif "metadata" in event:
-                    span.set_attributes(
-                        {
-                            LLM_TOKEN_COUNT_PROMPT: event.get("metadata")
-                            .get("usage", {})
-                            .get("inputTokens", 0),
-                            LLM_TOKEN_COUNT_COMPLETION: event.get("metadata")
-                            .get("usage", {})
-                            .get("outputTokens", 0),
-                            LLM_TOKEN_COUNT_TOTAL: event.get("metadata")
-                            .get("usage", {})
-                            .get("totalTokens", 0),
-                        }
-                    )
+                    if usage := event["metadata"].get("usage"):
+                        self._converse_apply_usage_to_span(span=span, usage=usage)
         if text_chunks or tool_call_chunks:
             span.set_attributes(dict(_llm_output_messages(text_chunks, tool_call_chunks)))
             if output_attrs := _output_attributes(text_chunks, tool_call_chunks):
