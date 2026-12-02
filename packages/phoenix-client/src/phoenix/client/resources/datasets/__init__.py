@@ -2290,8 +2290,10 @@ def _prepare_csv(path: Path, keys: DatasetKeys) -> tuple[str, BinaryIO, str, dic
 
     keys.check_differences(frozenset(column_headers))
 
+    # Upload the header the client validated: servers before arize-phoenix
+    # v21.1.0 keep a UTF-8 BOM in the first column name.
     with open(path, "rb") as f:
-        content = f.read()
+        content = f.read().removeprefix(b"\xef\xbb\xbf")
 
     compressed = BytesIO()
     compressed.write(gzip.compress(content))

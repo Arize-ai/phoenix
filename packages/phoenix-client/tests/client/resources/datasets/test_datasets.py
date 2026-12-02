@@ -295,7 +295,10 @@ class TestHelperFunctions:
 
         assert _get_csv_column_headers(path) == ("question", "answer")
 
-        _prepare_csv(path, DatasetKeys(frozenset({"question"}), frozenset({"answer"}), frozenset()))
+        _, file, _, _ = _prepare_csv(
+            path, DatasetKeys(frozenset({"question"}), frozenset({"answer"}), frozenset())
+        )
+        assert gzip.decompress(file.read()).startswith(b"question,answer")
 
     def test_get_csv_column_headers_errors(self) -> None:
         # Test empty file
