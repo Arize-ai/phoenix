@@ -1,3 +1,5 @@
+import json
+import subprocess
 from unittest.mock import Mock, call
 
 import feature_branch_prs
@@ -7,6 +9,16 @@ REPO = "Arize-ai/phoenix"
 PULL = f"repos/{REPO}/pulls/42"
 COMMENTS = f"repos/{REPO}/issues/42/comments"
 PERMISSION = f"repos/{REPO}/collaborators/contributor/permission"
+
+
+def graphql_failure(*, error_type: str) -> subprocess.CalledProcessError:
+    output = json.dumps(
+        {
+            "data": {"repository": {"issue": None}},
+            "errors": [{"type": error_type, "path": ["repository", "issue"]}],
+        }
+    )
+    return subprocess.CalledProcessError(1, ["gh", "api", "graphql"], output=output)
 
 
 def test_explicit_issue_links_ignore_unrelated_references_and_examples() -> None:
@@ -37,7 +49,7 @@ def test_closes_external_pr_linked_to_an_unlabeled_sub_issue(
     pull = {
         "state": "open",
         "user": {"type": "User", "login": "contributor"},
-        "body": "Addresses #11",
+        "body": "Fixes #9\nAddresses #11",
         "base": {"ref": base},
     }
     labels = {"nodes": [{"name": "feature-branch"}]}
@@ -69,6 +81,8 @@ def test_closes_external_pr_linked_to_an_unlabeled_sub_issue(
                         }
                     }
                 ]
+            if args[-1] == "number=9":
+                raise graphql_failure(error_type="NOT_FOUND")
             return {"data": {"repository": {"issue": issues[args[-1]]}}}
         return {
             PULL: pull,
@@ -173,3 +187,13 @@ def test_leaves_organization_member_prs_open(monkeypatch: pytest.MonkeyPatch) ->
 
     assert not feature_branch_prs.close_feature_branch_pr(repo=REPO, number=42)
     github.assert_called_once_with(PULL)
+
+
+def test_raises_when_an_issue_lookup_fails_for_another_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    github = Mock(side_effect=graphql_failure(error_type="FORBIDDEN"))
+    monkeypatch.setattr(feature_branch_prs, "github_api", github)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        feature_branch_prs.is_feature_branch_issue(repo=REPO, number=10)

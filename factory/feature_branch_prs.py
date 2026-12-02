@@ -1,6 +1,8 @@
 import argparse
+import json
 import os
 import re
+import subprocess
 
 from feature_branches import FEATURE_BRANCH_LABEL, github_api
 
@@ -66,23 +68,31 @@ def is_feature_branch_issue(*, repo: str, number: int) -> bool:
     visited: set[int] = set()
     while number not in visited:
         visited.add(number)
-        response = github_api(
-            "graphql",
-            "-f",
-            "query=query($owner:String!,$name:String!,$number:Int!) { "
-            "repository(owner:$owner,name:$name) { issue(number:$number) { "
-            "labels(first:100) { nodes { name } } parent { number repository { nameWithOwner } } "
-            "} } }",
-            "-f",
-            f"owner={owner}",
-            "-f",
-            f"name={name}",
-            "-F",
-            f"number={number}",
-        )
+        try:
+            response = github_api(
+                "graphql",
+                "-f",
+                "query=query($owner:String!,$name:String!,$number:Int!) { "
+                "repository(owner:$owner,name:$name) { issue(number:$number) { "
+                "labels(first:100) { nodes { name } } "
+                "parent { number repository { nameWithOwner } } } } }",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"name={name}",
+                "-F",
+                f"number={number}",
+            )
+        except subprocess.CalledProcessError as error:
+            # gh exits 1 when the number is a pull request or does not exist.
+            errors = json.loads(error.output or "{}").get("errors", [])
+            if errors and all(
+                entry.get("type") == "NOT_FOUND" and entry.get("path") == ["repository", "issue"]
+                for entry in errors
+            ):
+                return False
+            raise
         issue = response["data"]["repository"]["issue"]
-        if issue is None:
-            return False
         if any(label["name"] == FEATURE_BRANCH_LABEL for label in issue["labels"]["nodes"]):
             return True
         parent = issue["parent"]
