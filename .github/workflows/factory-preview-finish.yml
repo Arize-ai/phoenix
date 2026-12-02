@@ -1,0 +1,34 @@
+name: Factory Preview Finish
+
+on:
+  # zizmor: ignore[dangerous-triggers] Runs default-branch code without consuming upstream artifacts or caches.
+  workflow_run:
+    workflows: [Factory Preview]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+jobs:
+  reconcile:
+    name: Close out an unfinished preview comment
+    if: github.event.workflow_run.path == '.github/workflows/factory-preview.yml' && github.event.workflow_run.event == 'pull_request_target'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: pyproject.toml
+          python-version: "3.12"
+          enable-cache: false
+      - name: Update the completed run's comment
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --script factory/preview/deploy.py reconcile
