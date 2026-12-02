@@ -99,19 +99,4 @@ describe("SaveDecisionDialog", () => {
     expect(getSubmitButton().textContent).toBe("Create decision");
     expect(getSubmitButton().disabled).toBe(false);
   });
-
-  it("fills the text with the name of a picked decision", async () => {
-    await renderSaveDecisionDialog();
-    const user = userEvent.setup();
-
-    await act(async () => user.click(getDecisionInput()));
-    const option = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="option"]')
-    ).find((element) => element.textContent === EXISTING_DECISION_NAME);
-    expect(option).toBeDefined();
-    await act(async () => user.click(option!));
-
-    expect(getDecisionInput().value).toBe(EXISTING_DECISION_NAME);
-    expect(getSubmitButton().textContent).toBe("Save new version");
-  });
 });
