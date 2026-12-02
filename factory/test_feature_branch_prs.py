@@ -40,7 +40,7 @@ def test_closes_external_pr_linked_to_an_unlabeled_sub_issue(
         "body": "Addresses #11",
         "base": {"ref": base},
     }
-    labels = {"nodes": [{"name": "feature branch"}]}
+    labels = {"nodes": [{"name": "feature-branch"}]}
     parent = {"number": 10, "repository": {"nameWithOwner": REPO}}
     issues = {
         "number=11": {"labels": {"nodes": []}, "parent": parent},
