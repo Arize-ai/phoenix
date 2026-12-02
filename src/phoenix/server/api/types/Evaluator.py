@@ -30,6 +30,9 @@ from phoenix.server.api.dataloaders.project_evaluator_latest_outcomes import (
     ProjectEvaluatorLatestOutcomes,
 )
 from phoenix.server.api.dataloaders.project_evaluator_run_counts import ProjectEvaluatorRunCounts
+from phoenix.server.api.dataloaders.project_evaluator_scheduling import (
+    ProjectEvaluatorScheduling,
+)
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBucketSpec
 from phoenix.server.api.input_types.TimeRange import TimeRange
@@ -141,6 +144,13 @@ class ProjectEvaluatorRunStatus(Enum):
         "NEVER_RUN",
         description="No evaluation on record has completed or is waiting to run.",
     )
+    NO_MATCHES = strawberry.enum_value(
+        "NO_MATCHES",
+        description=(
+            "Nothing it could evaluate was selected: everything that arrived was outside its "
+            "filter or not sampled."
+        ),
+    )
     STARTING = strawberry.enum_value(
         "STARTING",
         description="Evaluations are waiting to run and none has completed yet.",
@@ -164,6 +174,13 @@ class ProjectEvaluatorRunStatus(Enum):
         "DISABLED",
         description="Turned off. No new evaluations are scheduled.",
     )
+    BLOCKED = strawberry.enum_value(
+        "BLOCKED",
+        description=(
+            "A CODE evaluator whose sandbox config was removed, or whose sandbox config or "
+            "provider is turned off. No new evaluations are scheduled until it is available."
+        ),
+    )
 
 
 @strawberry.type(
@@ -179,11 +196,13 @@ class ProjectEvaluatorRunSummary:
     status: ProjectEvaluatorRunStatus = strawberry.field(
         description=(
             "From this evaluator's own evaluations only; the shared queue's status does not "
-            "affect it. DISABLED when turned off. Otherwise ERROR when the newest completed "
+            "affect it. DISABLED when turned off. Otherwise BLOCKED when its sandbox is "
+            "unavailable, ERROR when the newest completed "
             "run was given up on, DEGRADED when its oldest evaluation waiting to run, "
             "including ones awaiting a retry, has waited over "
             f"{_DEGRADED_QUEUE_WAIT_MINUTES} minutes, HEALTHY when the newest completed run "
             "produced an annotation, STARTING when work is waiting but none has completed, "
+            "NO_MATCHES when everything that arrived was outside its filter or not sampled, "
             "NEVER_RUN otherwise."
         )
     )
@@ -250,13 +269,16 @@ def _project_evaluator_run_summary(
     enabled: bool,
     outcomes: ProjectEvaluatorLatestOutcomes,
     queued: ProjectEvaluatorQueue,
+    scheduling: ProjectEvaluatorScheduling,
 ) -> ProjectEvaluatorRunSummary:
     last_evaluated_at, last_failed_at = outcomes.last_evaluated_at, outcomes.last_failed_at
     status = project_evaluator_run_status(
         enabled=enabled,
+        blocked=scheduling.blocked,
         last_evaluated_at=last_evaluated_at,
         last_failed_at=last_failed_at,
         queued=queued,
+        has_no_matches=scheduling.has_no_matches,
         now=datetime.now(timezone.utc),
     )
     return ProjectEvaluatorRunSummary(
@@ -1650,15 +1672,17 @@ class ProjectEvaluator(Node):
     async def run_summary(self, info: Info[Context, None]) -> ProjectEvaluatorRunSummary:
         record = await self._get_record(info)
         loaders = info.context.data_loaders
-        outcomes, queued = await asyncio.gather(
+        outcomes, queued, scheduling = await asyncio.gather(
             loaders.project_evaluator_latest_outcomes.load(self.id),
             loaders.project_evaluator_queues.load(self.id),
+            loaders.project_evaluator_scheduling.load(self.id),
         )
         return _project_evaluator_run_summary(
             project_evaluator_id=self.id,
             enabled=record.enabled,
             outcomes=outcomes,
             queued=queued,
+            scheduling=scheduling,
         )
 
     @strawberry.field(  # type: ignore[untyped-decorator]

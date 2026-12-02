@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<8cc96db86fe4cc284cd173ecad31ac2c>>
+ * @generated SignedSource<<430e25da8739654a84d679d81e71e4a0>>
  * @lightSyntaxTransform
  */
 
@@ -238,6 +238,13 @@ return {
                       "args": null,
                       "kind": "ScalarField",
                       "name": "samplingRate",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "evaluationDelaySeconds",
                       "storageKey": null
                     },
                     {

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9d53976a9dd5c7336e14293e6c91686f>>
+ * @generated SignedSource<<a0f31b0907e79c69c3225246b8d3af4e>>
  * @lightSyntaxTransform
  */
 
@@ -9,10 +9,11 @@
 
 import { ReaderFragment } from 'relay-runtime';
 export type EvaluationTarget = "SESSION" | "SPAN" | "TRACE";
-export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
+export type ProjectEvaluatorRunStatus = "BLOCKED" | "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "NO_MATCHES" | "STARTING";
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorStats_projectEvaluator$data = {
   readonly createdAt: string;
+  readonly evaluationDelaySeconds: number;
   readonly evaluationLoad: {
     readonly evaluationCount: number;
     readonly excludesUntracedEvaluators: boolean;
@@ -20,6 +21,7 @@ export type ProjectEvaluatorStats_projectEvaluator$data = {
     readonly shareOfEvaluationTime: number | null;
   };
   readonly evaluationTarget: EvaluationTarget;
+  readonly filterCondition: string;
   readonly id: string;
   readonly project: {
     readonly id: string;
@@ -31,6 +33,7 @@ export type ProjectEvaluatorStats_projectEvaluator$data = {
     readonly queuedCount: number;
     readonly status: ProjectEvaluatorRunStatus;
   };
+  readonly samplingRate: number;
   readonly tracingEnabled: boolean;
   readonly " $fragmentSpreads": FragmentRefs<"useProjectEvaluatorResultAnnotationsFragment">;
   readonly " $fragmentType": "ProjectEvaluatorStats_projectEvaluator";
@@ -67,6 +70,27 @@ return {
       "args": null,
       "kind": "ScalarField",
       "name": "evaluationTarget",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "filterCondition",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "samplingRate",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "evaluationDelaySeconds",
       "storageKey": null
     },
     {
@@ -184,6 +208,6 @@ return {
 };
 })();
 
-(node as any).hash = "abd1f41205b2a074b5164a90390dbd8d";
+(node as any).hash = "79371e902fe5ce786399fcc189b342b5";
 
 export default node;

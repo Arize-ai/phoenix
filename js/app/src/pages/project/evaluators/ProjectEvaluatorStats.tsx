@@ -7,6 +7,8 @@ import { graphql } from "relay-runtime";
 
 import {
   Alert,
+  Flex,
+  Link,
   Skeleton,
   Text,
   Tooltip,
@@ -68,6 +70,9 @@ export function ProjectEvaluatorStats({
         id
         createdAt
         evaluationTarget
+        filterCondition
+        samplingRate
+        evaluationDelaySeconds
         project {
           id
         }
@@ -138,7 +143,7 @@ function ProjectEvaluatorActivityPanel({
   projectEvaluator: ProjectEvaluatorStats_projectEvaluator$data;
 }) {
   const { runSummary } = projectEvaluator;
-  const status = getProjectEvaluatorStatus({ runSummary });
+  const status = getProjectEvaluatorStatus({ projectEvaluator });
   const { shortDateFormatter, fullTimeFormatter } = useTimeFormatters();
   // Held here, outside the suspending rates, so their retries reuse one range and query.
   const [dailyRateTimeRange] = useState(() => {
@@ -153,19 +158,24 @@ function ProjectEvaluatorActivityPanel({
     <ChartPanel title="Activity" subtitle="Status, queue, and load" fillHeight>
       <StatFieldList>
         <StatField label="status">
-          {status.explanation ? (
-            <TooltipTrigger delay={0}>
-              <Focusable>
-                <Badge variant={status.variant}>{status.label}</Badge>
-              </Focusable>
-              <Tooltip>
-                <TooltipArrow />
-                <Text size="XS">{status.explanation}</Text>
-              </Tooltip>
-            </TooltipTrigger>
-          ) : (
-            <Badge variant={status.variant}>{status.label}</Badge>
-          )}
+          <Flex direction="row" gap="size-100" alignItems="center">
+            {status.explanation ? (
+              <TooltipTrigger delay={0}>
+                <Focusable>
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                </Focusable>
+                <Tooltip>
+                  <TooltipArrow />
+                  <Text size="XS">{status.explanation}</Text>
+                </Tooltip>
+              </TooltipTrigger>
+            ) : (
+              <Badge variant={status.variant}>{status.label}</Badge>
+            )}
+            {runSummary.status === "BLOCKED" ? (
+              <Link to="/settings/sandboxes">Sandbox settings</Link>
+            ) : null}
+          </Flex>
         </StatField>
         <StatField label="last evaluated">
           {runSummary.lastRunAt == null ? (

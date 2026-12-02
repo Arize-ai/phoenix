@@ -11,15 +11,21 @@ import {
   formatRelativeOrNever,
   formatRetainedOutcomeCounts,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
-import type { ProjectEvaluatorStatusFields } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
+import type {
+  ProjectEvaluatorStatusFields,
+  ProjectEvaluatorStatusSource,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import { getProjectEvaluatorStatus } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 
 export function ProjectEvaluatorStatusCell({
-  runSummary,
+  projectEvaluator,
 }: {
-  runSummary: ProjectEvaluatorStatusFields;
+  projectEvaluator: ProjectEvaluatorStatusSource & {
+    runSummary: ProjectEvaluatorStatusFields;
+  };
 }) {
-  const status = getProjectEvaluatorStatus({ runSummary });
+  const { runSummary } = projectEvaluator;
+  const status = getProjectEvaluatorStatus({ projectEvaluator });
   const counts = formatRetainedOutcomeCounts(runSummary);
   return (
     <TooltipTrigger delay={0}>

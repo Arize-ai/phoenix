@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a59f87e3e4e790bda55384fef758157b>>
+ * @generated SignedSource<<fa2a8f42244e08f3db3c15589398ceee>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
+export type ProjectEvaluatorRunStatus = "BLOCKED" | "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "NO_MATCHES" | "STARTING";
 export type ProjectEvaluatorEnabledSwitchRunSummaryQuery$variables = {
   id: string;
 };

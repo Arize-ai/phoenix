@@ -5242,6 +5242,11 @@ enum ProjectEvaluatorRunStatus {
   """No evaluation on record has completed or is waiting to run."""
   NEVER_RUN
 
+  """
+  Nothing it could evaluate was selected: everything that arrived was outside its filter or not sampled.
+  """
+  NO_MATCHES
+
   """Evaluations are waiting to run and none has completed yet."""
   STARTING
 
@@ -5258,6 +5263,11 @@ enum ProjectEvaluatorRunStatus {
 
   """Turned off. No new evaluations are scheduled."""
   DISABLED
+
+  """
+  A CODE evaluator whose sandbox config was removed, or whose sandbox config or provider is turned off. No new evaluations are scheduled until it is available.
+  """
+  BLOCKED
 }
 
 """
@@ -5265,7 +5275,7 @@ The state of a project evaluator's scheduled work, derived from the evaluation r
 """
 type ProjectEvaluatorRunSummary {
   """
-  From this evaluator's own evaluations only; the shared queue's status does not affect it. DISABLED when turned off. Otherwise ERROR when the newest completed run was given up on, DEGRADED when its oldest evaluation waiting to run, including ones awaiting a retry, has waited over 10 minutes, HEALTHY when the newest completed run produced an annotation, STARTING when work is waiting but none has completed, NEVER_RUN otherwise.
+  From this evaluator's own evaluations only; the shared queue's status does not affect it. DISABLED when turned off. Otherwise BLOCKED when its sandbox is unavailable, ERROR when the newest completed run was given up on, DEGRADED when its oldest evaluation waiting to run, including ones awaiting a retry, has waited over 10 minutes, HEALTHY when the newest completed run produced an annotation, STARTING when work is waiting but none has completed, NO_MATCHES when everything that arrived was outside its filter or not sampled, NEVER_RUN otherwise.
   """
   status: ProjectEvaluatorRunStatus!
 

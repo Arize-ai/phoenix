@@ -138,6 +138,9 @@ export function ProjectEvaluatorsTabTable({
               name
               enabled
               evaluationTarget
+              filterCondition
+              samplingRate
+              evaluationDelaySeconds
               project {
                 id
                 name
@@ -270,7 +273,7 @@ export function ProjectEvaluatorsTabTable({
       size: 120,
       accessorFn: (row) => row.runSummary.status,
       cell: ({ row }) => (
-        <ProjectEvaluatorStatusCell runSummary={row.original.runSummary} />
+        <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
       ),
     },
     {

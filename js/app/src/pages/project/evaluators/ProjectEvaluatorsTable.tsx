@@ -138,6 +138,7 @@ const readRow = (
         evaluationTarget
         filterCondition
         samplingRate
+        evaluationDelaySeconds
         enabled
         updatedAt
         runSummary {
@@ -553,7 +554,7 @@ export function ProjectEvaluatorsTable({
         header: "status",
         size: 130,
         cell: ({ row }) => (
-          <ProjectEvaluatorStatusCell runSummary={row.original.runSummary} />
+          <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
         ),
       },
       {
