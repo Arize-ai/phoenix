@@ -102,14 +102,23 @@ def _bind_evaluator_signature(sig: inspect.Signature, **kwargs: Any) -> inspect.
     }
 
     params = sig.parameters
-    if len(params) == 1:
-        parameter_name = next(iter(params))
-        if parameter_name in parameter_mapping:
-            return sig.bind(parameter_mapping[parameter_name])
-        else:
-            return sig.bind(parameter_mapping["output"])
+    accepts_extra_keywords = any(
+        param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()
+    )
+    if len(params) == 1 and not accepts_extra_keywords:
+        parameter = next(iter(params.values()))
+        value = parameter_mapping.get(parameter.name, parameter_mapping["output"])
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
+            return sig.bind(**{parameter.name: value})
+        return sig.bind(value)
+
     return sig.bind_partial(
-        **{name: parameter_mapping[name] for name in set(parameter_mapping).intersection(params)}
+        **{
+            name: value
+            for name, value in parameter_mapping.items()
+            if (name in params and params[name].kind is not inspect.Parameter.VAR_KEYWORD)
+            or (accepts_extra_keywords and name in kwargs)
+        }
     )
 
 
@@ -157,9 +166,7 @@ def create_evaluator(
     """
     A decorator that configures a sync or async function to be used as an experiment evaluator.
 
-    If the `evaluator` is a function of one argument then that argument will be
-    bound to the `output` of an experiment task. Alternatively, the `evaluator` can be a function
-    of any combination of specific argument names that will be bound to special values:
+    The evaluator can declare any combination of these experiment fields:
         `input`: The input field of the dataset example
         `output`: The output of an experiment task
         `expected`: The expected or reference output of the dataset example
@@ -167,6 +174,10 @@ def create_evaluator(
         `metadata`: Metadata associated with the dataset example
         `example`: The dataset `Example` object with all associated fields
         `trace_id`: The trace ID from the experiment task run, if available
+
+    A single parameter with a custom name receives the task output.
+    A `**kwargs` parameter receives supplied experiment fields that the evaluator does
+    not declare explicitly.
 
     Args:
         kind (str | AnnotatorKind): Broadly indicates how the evaluator scores an experiment run.
