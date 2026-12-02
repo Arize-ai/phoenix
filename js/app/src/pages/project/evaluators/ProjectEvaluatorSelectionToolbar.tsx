@@ -10,6 +10,7 @@ export function ProjectEvaluatorSelectionToolbar({
   projectId,
   selection,
   evaluatorsById,
+  connectionIds,
   onClearSelection,
 }: {
   projectId: string;
@@ -17,6 +18,8 @@ export function ProjectEvaluatorSelectionToolbar({
   selection: ProjectEvaluatorSelection;
   /** The rows the table has loaded, which limit the count and Delete. */
   evaluatorsById: ProjectEvaluatorSelection;
+  /** The table's connections, which deleted rows are removed from. */
+  connectionIds: ReadonlyArray<string>;
   onClearSelection: () => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -39,6 +42,7 @@ export function ProjectEvaluatorSelectionToolbar({
         isOpen={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         onDeleted={onClearSelection}
+        updateConnectionIds={connectionIds}
       />
     </>
   );

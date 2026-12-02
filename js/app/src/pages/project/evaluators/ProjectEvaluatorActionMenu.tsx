@@ -25,12 +25,15 @@ export function ProjectEvaluatorActionMenu({
   projectId,
   evaluatorKind,
   evaluatorName,
+  connectionIds,
   onEdit,
 }: {
   projectEvaluatorId: string;
   projectId: string;
   evaluatorKind: EvaluatorKind;
   evaluatorName: string;
+  /** The table's connections, which a deleted row is removed from. */
+  connectionIds: ReadonlyArray<string>;
   /** Passed in by the table, so the edit path is derived once per render and
    * not once per row. */
   onEdit: (projectEvaluatorId: string) => void;
@@ -96,6 +99,7 @@ export function ProjectEvaluatorActionMenu({
         projectId={projectId}
         isOpen={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
+        updateConnectionIds={connectionIds}
       />
     </StopPropagation>
   );

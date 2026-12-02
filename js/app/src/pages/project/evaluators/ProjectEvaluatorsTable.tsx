@@ -325,6 +325,7 @@ export function ProjectEvaluatorsTable({
       ) {
         evaluators(first: $first, after: $after, filter: $filter)
           @connection(key: "ProjectEvaluatorsTable_evaluators") {
+          __id
           edges {
             node {
               ...ProjectEvaluatorsTable_row
@@ -349,6 +350,7 @@ export function ProjectEvaluatorsTable({
     `,
     project
   );
+  const connectionId = data.evaluators.__id;
   const trimmedFilter = filter.trim();
   const { timeRange: pageTimeRange } = useTimeRange();
   const utcOffsetMinutes = useUTCOffsetMinutes();
@@ -822,13 +824,14 @@ export function ProjectEvaluatorsTable({
               projectId={projectId}
               evaluatorKind={row.original.evaluator.kind}
               evaluatorName={row.original.name}
+              connectionIds={[connectionId]}
               onEdit={openEditSlideover}
             />
           </Flex>
         ),
       },
     ],
-    [projectId, openEditSlideover, paths, selectRow]
+    [projectId, connectionId, openEditSlideover, paths, selectRow]
   );
   const columnVisibility = useProjectEvaluatorsTableContext(
     (state) => state.columnVisibility
@@ -1039,6 +1042,7 @@ export function ProjectEvaluatorsTable({
           projectId={projectId}
           selection={selection}
           evaluatorsById={evaluatorsById}
+          connectionIds={[connectionId]}
           onClearSelection={() => onSelectionChange({})}
         />
       ) : null}

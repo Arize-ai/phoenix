@@ -5,7 +5,8 @@ import type { useDeleteProjectEvaluatorsMutation } from "@phoenix/pages/project/
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
 /**
- * Deletes project evaluators. Lists showing them must be refetched.
+ * Deletes project evaluators and removes them from the given connections.
+ * Other lists showing them must be refetched.
  *
  * @returns `deleteProjectEvaluators`, which resolves once the evaluators are
  * deleted and rejects with the server's error messages, and `isDeleting`.
@@ -16,19 +17,22 @@ export function useDeleteProjectEvaluators() {
     useMutation<useDeleteProjectEvaluatorsMutation>(graphql`
       mutation useDeleteProjectEvaluatorsMutation(
         $input: DeleteProjectEvaluatorsInput!
+        $connectionIds: [ID!]!
       ) {
         deleteProjectEvaluators(input: $input) {
-          projectEvaluatorIds
+          projectEvaluatorIds @deleteEdge(connections: $connectionIds)
         }
       }
     `);
   const deleteProjectEvaluators = ({
     projectEvaluatorIds,
     deleteAssociatedPromptOrDecision,
+    connectionIds = [],
     refetchCounts = true,
   }: {
     projectEvaluatorIds: ReadonlyArray<string>;
     deleteAssociatedPromptOrDecision: boolean;
+    connectionIds?: ReadonlyArray<string>;
     /**
      * Refetches the evaluator counts once deleted. Pass false when the
      * caller refetches them after several deletes.
@@ -42,6 +46,7 @@ export function useDeleteProjectEvaluators() {
             projectEvaluatorIds,
             deleteAssociatedPromptOrDecision,
           },
+          connectionIds,
         },
         onCompleted: (_response, errors) => {
           if (errors?.length) {

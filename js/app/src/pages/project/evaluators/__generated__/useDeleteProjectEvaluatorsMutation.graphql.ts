@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4ccb2495dc824c50228a110f3db30b19>>
+ * @generated SignedSource<<ae0fe50a0a8882674f86228732cf3990>>
  * @lightSyntaxTransform
  */
 
@@ -13,6 +13,7 @@ export type DeleteProjectEvaluatorsInput = {
   projectEvaluatorIds: ReadonlyArray<string>;
 };
 export type useDeleteProjectEvaluatorsMutation$variables = {
+  connectionIds: ReadonlyArray<string>;
   input: DeleteProjectEvaluatorsInput;
 };
 export type useDeleteProjectEvaluatorsMutation$data = {
@@ -26,55 +27,94 @@ export type useDeleteProjectEvaluatorsMutation = {
 };
 
 const node: ConcreteRequest = (function(){
-var v0 = [
+var v0 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "connectionIds"
+},
+v1 = {
+  "defaultValue": null,
+  "kind": "LocalArgument",
+  "name": "input"
+},
+v2 = [
   {
-    "defaultValue": null,
-    "kind": "LocalArgument",
-    "name": "input"
+    "kind": "Variable",
+    "name": "input",
+    "variableName": "input"
   }
 ],
-v1 = [
-  {
-    "alias": null,
-    "args": [
-      {
-        "kind": "Variable",
-        "name": "input",
-        "variableName": "input"
-      }
-    ],
-    "concreteType": "DeleteProjectEvaluatorsPayload",
-    "kind": "LinkedField",
-    "name": "deleteProjectEvaluators",
-    "plural": false,
-    "selections": [
-      {
-        "alias": null,
-        "args": null,
-        "kind": "ScalarField",
-        "name": "projectEvaluatorIds",
-        "storageKey": null
-      }
-    ],
-    "storageKey": null
-  }
-];
+v3 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "projectEvaluatorIds",
+  "storageKey": null
+};
 return {
   "fragment": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v0/*:: as any*/),
+      (v1/*:: as any*/)
+    ],
     "kind": "Fragment",
     "metadata": null,
     "name": "useDeleteProjectEvaluatorsMutation",
-    "selections": (v1/*:: as any*/),
+    "selections": [
+      {
+        "alias": null,
+        "args": (v2/*:: as any*/),
+        "concreteType": "DeleteProjectEvaluatorsPayload",
+        "kind": "LinkedField",
+        "name": "deleteProjectEvaluators",
+        "plural": false,
+        "selections": [
+          (v3/*:: as any*/)
+        ],
+        "storageKey": null
+      }
+    ],
     "type": "Mutation",
     "abstractKey": null
   },
   "kind": "Request",
   "operation": {
-    "argumentDefinitions": (v0/*:: as any*/),
+    "argumentDefinitions": [
+      (v1/*:: as any*/),
+      (v0/*:: as any*/)
+    ],
     "kind": "Operation",
     "name": "useDeleteProjectEvaluatorsMutation",
-    "selections": (v1/*:: as any*/)
+    "selections": [
+      {
+        "alias": null,
+        "args": (v2/*:: as any*/),
+        "concreteType": "DeleteProjectEvaluatorsPayload",
+        "kind": "LinkedField",
+        "name": "deleteProjectEvaluators",
+        "plural": false,
+        "selections": [
+          (v3/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "filters": null,
+            "handle": "deleteEdge",
+            "key": "",
+            "kind": "ScalarHandle",
+            "name": "projectEvaluatorIds",
+            "handleArgs": [
+              {
+                "kind": "Variable",
+                "name": "connections",
+                "variableName": "connectionIds"
+              }
+            ]
+          }
+        ],
+        "storageKey": null
+      }
+    ]
   },
   "params": {
     "cacheID": "e61ad20b361cc2b00405efb7fda21f5c",
@@ -87,6 +127,6 @@ return {
 };
 })();
 
-(node as any).hash = "b496ee7131da52874920109f3f28fa5c";
+(node as any).hash = "b839aa18ca9888d1f8f01cb8a44e4651";
 
 export default node;

@@ -17,6 +17,7 @@ export type DeleteProjectEvaluatorDialogProps = {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   onDeleted?: () => void;
+  updateConnectionIds?: ReadonlyArray<string>;
 };
 
 export function DeleteProjectEvaluatorDialog({
@@ -25,6 +26,7 @@ export function DeleteProjectEvaluatorDialog({
   isOpen,
   onOpenChange,
   onDeleted,
+  updateConnectionIds,
 }: DeleteProjectEvaluatorDialogProps) {
   const environment = useRelayEnvironment();
   const { timeRangeISOStrings } = useTimeRange();
@@ -40,6 +42,7 @@ export function DeleteProjectEvaluatorDialog({
         await deleteProjectEvaluators({
           projectEvaluatorIds: projectEvaluators.map(({ id }) => id),
           deleteAssociatedPromptOrDecision,
+          connectionIds: updateConnectionIds,
         });
         if (projectId) {
           await refetchProjectEvaluators({
