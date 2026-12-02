@@ -92,12 +92,18 @@ export interface FormatDatasetUploadOutputOptions {
    * Output format. Defaults to `"pretty"`.
    */
   format?: OutputFormat;
+  /**
+   * Line appended to pretty output, such as why an append changed nothing.
+   * JSON output is left unchanged.
+   */
+  note?: string;
 }
 
 export function formatDatasetUploadOutput({
   data,
   datasetName,
   format,
+  note,
 }: FormatDatasetUploadOutputOptions): string {
   const selected = format || "pretty";
   if (selected === "raw") {
@@ -112,6 +118,7 @@ export function formatDatasetUploadOutput({
     `Examples created: ${data.num_created_examples}`,
     `Examples updated: ${data.num_updated_examples}`,
     `Examples deleted: ${data.num_deleted_examples}`,
+    ...(note ? ["", note] : []),
   ].join("\n");
 }
 

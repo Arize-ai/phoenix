@@ -714,7 +714,7 @@ px dataset get query_response --format raw | jq '.examples[].input'
 
 ### `px dataset upload <file>`
 
-Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add the examples to the dataset named by `--name`, and create it if needed. A `.json` file must contain an array of row objects. An `.arrow` file must be in the Arrow IPC stream format. The command prints the dataset ID, the version ID, and the number of examples created, updated, and deleted.
+Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add the examples to the dataset named by `--name`, and create it if needed. Rows identical to examples already in the dataset are skipped, so appending an unchanged file creates nothing, and the output says so. A file with no rows is refused instead of creating an empty dataset. A `.json` file must contain an array of row objects. An `.arrow` file must be in the Arrow IPC stream format. The command prints the dataset ID, the version ID, and the number of examples created, updated, and deleted. Progress output shows the row count and file size before the upload and the elapsed time after it.
 
 ```bash
 px dataset upload examples.csv --name qa --input-keys question --output-keys answer
@@ -731,7 +731,7 @@ px dataset upload examples.csv --name qa --input-keys question --format raw --no
 | `--metadata-keys <column>` | Metadata column (repeat for each column) | — |
 | `--split-key <column>` | Column whose values are split names or JSON lists of split names | — |
 | `--file-format <format>` | `csv`, `jsonl`, `json`, or `arrow` | From extension |
-| `--append` | Add to the dataset named by `--name`, and create it if needed | — |
+| `--append` | Add to the dataset named by `--name`, and create it if needed. Rows already in the dataset are skipped | — |
 | `--format <format>` | `pretty`, `json`, or `raw` | `pretty` |
 | `--endpoint <url>` | Phoenix API endpoint | From env |
 | `--api-key <key>` | Phoenix API key | From env |

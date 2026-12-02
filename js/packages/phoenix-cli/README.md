@@ -480,10 +480,14 @@ Use `px dataset-versions list <dataset-identifier>` to discover version IDs for
 ### `px dataset upload <file>`
 
 Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add
-the examples to the dataset named by `--name`, creating it if needed. The format
-is detected from the extension; use `--file-format` to override it. A `.json`
-file must contain an array of row objects, and an `.arrow` file must be in the
-Arrow IPC stream format.
+the examples to the dataset named by `--name`, creating it if needed. Rows
+identical to examples already in the dataset are skipped, so appending an
+unchanged file creates nothing, and the output says so. A file with no rows is
+refused instead of creating an empty dataset. The format is detected from the
+extension; use `--file-format` to override it. A `.json` file must contain an
+array of row objects, and an `.arrow` file must be in the Arrow IPC stream
+format. Progress output shows the row count and file size before the upload and
+the elapsed time after it.
 
 ```bash
 px dataset upload examples.csv --name qa --input-keys question --output-keys answer

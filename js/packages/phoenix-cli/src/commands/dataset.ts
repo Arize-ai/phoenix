@@ -23,6 +23,12 @@ import {
 import { writeError, writeOutput, writeProgress } from "../io";
 import { collectString } from "../optionParsers";
 import {
+  countArrowStreamRows,
+  countCsvDataRows,
+  countJsonlRows,
+  formatFileSize,
+} from "./datasetUploadRows";
+import {
   type DatasetExamplesData,
   formatDatasetExamplesOutput,
   formatDatasetUploadOutput,
@@ -32,6 +38,7 @@ import { formatDatasetsOutput } from "./formatDatasets";
 import type { CommonOptions, DeleteOptions } from "./options";
 
 type Dataset = componentsV1["schemas"]["Dataset"];
+type UploadDatasetResult = componentsV1["schemas"]["UploadDatasetData"];
 
 /**
  * Options for `px dataset get <dataset-identifier>`. Without `--version`,
@@ -142,7 +149,8 @@ interface DatasetUploadOptions extends CommonOptions<OutputFormat> {
   fileFormat?: string;
   /**
    * `--append`: Add the examples to the dataset named by `--name`, creating
-   * it if needed. Without it, the upload fails if the name is taken.
+   * it if needed. Rows identical to examples already in the dataset are
+   * skipped. Without it, the upload fails if the name is taken.
    *
    * @example true
    */
@@ -187,8 +195,12 @@ function isRowObject(value: unknown): value is Record<string, unknown> {
 /**
  * Convert a JSON file holding an array of row objects to JSONL, the line
  * format the upload endpoint accepts.
+ * @returns the JSONL content and the number of rows it holds
  */
-function convertJsonRowsToJsonl(fileContent: string): string {
+function convertJsonRowsToJsonl(fileContent: string): {
+  content: string;
+  rowCount: number;
+} {
   let parsedContent: unknown;
   try {
     // JSON.parse rejects a leading byte order mark.
@@ -203,7 +215,204 @@ function convertJsonRowsToJsonl(fileContent: string): string {
       "A .json file must contain an array of row objects"
     );
   }
-  return parsedContent.map((row) => JSON.stringify(row)).join("\n");
+  return {
+    content: parsedContent.map((row) => JSON.stringify(row)).join("\n"),
+    rowCount: parsedContent.length,
+  };
+}
+
+/**
+ * Count the rows the server will read from an upload file, or undefined when
+ * the file cannot be read here (a malformed Arrow stream), in which case the
+ * server validates it.
+ * @param params.fileFormat - resolved format of the file
+ * @param params.fileBytes - the file's contents as read from disk
+ * @param params.jsonRowCount - row count of a converted .json file
+ */
+function countUploadRows({
+  fileFormat,
+  fileBytes,
+  jsonRowCount,
+}: {
+  fileFormat: UploadFileFormat;
+  fileBytes: Buffer;
+  jsonRowCount?: number;
+}): number | undefined {
+  if (fileFormat === "csv") {
+    return countCsvDataRows(fileBytes.toString("utf-8"));
+  }
+  if (fileFormat === "jsonl") {
+    return countJsonlRows(fileBytes.toString("utf-8"));
+  }
+  if (fileFormat === "json") {
+    return jsonRowCount;
+  }
+  return countArrowStreamRows(fileBytes);
+}
+
+/**
+ * A file read from disk and checked, ready to upload.
+ */
+interface UploadFile {
+  fileFormat: UploadFileFormat;
+  /** Size of the file on disk, in bytes. */
+  byteLength: number;
+  /** What is sent: the file's bytes, or JSONL converted from a .json file. */
+  content: Buffer<ArrayBuffer> | string;
+  /** Rows the server will read, or undefined when it can't be counted here. */
+  rowCount: number | undefined;
+}
+
+/**
+ * Read an upload file and reject, before any request, a file the server would
+ * refuse or one with no rows to upload.
+ * @param params.filePath - path of the file to upload
+ * @param params.formatOverride - value of `--file-format`, if passed
+ */
+function readUploadFile({
+  filePath,
+  formatOverride,
+}: {
+  filePath: string;
+  formatOverride?: string;
+}): UploadFile {
+  const fileStats = fs.statSync(filePath, { throwIfNoEntry: false });
+  if (!fileStats) {
+    throw new InvalidArgumentError(`File not found: ${filePath}`);
+  }
+  if (!fileStats.isFile()) {
+    throw new InvalidArgumentError(`Not a file: ${filePath}`);
+  }
+  const fileFormat = resolveUploadFileFormat({ filePath, formatOverride });
+  const fileBytes = fs.readFileSync(filePath);
+  const isArrowIpcFile =
+    fileFormat === "arrow" &&
+    fileBytes.subarray(0, ARROW_IPC_FILE_MAGIC.length).toString("latin1") ===
+      ARROW_IPC_FILE_MAGIC;
+  if (isArrowIpcFile) {
+    throw new InvalidArgumentError(
+      `${filePath} is in the Arrow IPC file format, but the upload endpoint reads the Arrow IPC stream format. Write it with pyarrow.ipc.new_stream instead.`
+    );
+  }
+  const convertedJson =
+    fileFormat === "json"
+      ? convertJsonRowsToJsonl(fileBytes.toString("utf-8"))
+      : undefined;
+  const rowCount = countUploadRows({
+    fileFormat,
+    fileBytes,
+    jsonRowCount: convertedJson?.rowCount,
+  });
+  if (rowCount === 0) {
+    // Uploading anyway would create an empty dataset, or leave an existing one
+    // unchanged, and exit 0, which hides a truncated or mistyped file.
+    const headerHint =
+      fileFormat === "csv" ? " (a header alone is not a row)" : "";
+    throw new InvalidArgumentError(
+      `${filePath} has no rows to upload${headerHint}`
+    );
+  }
+  return {
+    fileFormat,
+    byteLength: fileBytes.byteLength,
+    content: convertedJson?.content ?? fileBytes,
+    rowCount,
+  };
+}
+
+/**
+ * Describe an upload file for progress output, such as
+ * `csv, 50,000 rows, 13.1 MB`.
+ */
+function describeUploadFile(file: UploadFile): string {
+  const rowDescription =
+    file.rowCount === undefined
+      ? []
+      : [
+          `${file.rowCount.toLocaleString("en-US")} ${file.rowCount === 1 ? "row" : "rows"}`,
+        ];
+  return [file.fileFormat, ...rowDescription, formatFileSize(file.byteLength)]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * Build the multipart body for `POST /v1/datasets/upload`.
+ */
+function buildUploadFormData({
+  filePath,
+  file,
+  options,
+}: {
+  filePath: string;
+  file: UploadFile;
+  options: DatasetUploadOptions;
+}): FormData {
+  const formData = new FormData();
+  formData.append(
+    "file",
+    new Blob([file.content], { type: UPLOAD_CONTENT_TYPES[file.fileFormat] }),
+    path.basename(filePath)
+  );
+  formData.append("action", options.append ? "append" : "create");
+  formData.append("name", options.name);
+  options.inputKeys.forEach((key) => formData.append("input_keys[]", key));
+  options.outputKeys?.forEach((key) => formData.append("output_keys[]", key));
+  options.metadataKeys?.forEach((key) =>
+    formData.append("metadata_keys[]", key)
+  );
+  if (options.splitKey) {
+    formData.append("split_key", options.splitKey);
+  }
+  return formData;
+}
+
+/**
+ * Turn a failed upload request into an error with an actionable message and
+ * the right exit code.
+ */
+async function toUploadError(error: unknown): Promise<Error> {
+  if (!(error instanceof HttpError)) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+  // The server explains rejected uploads (a taken name, an unknown column) in
+  // a plain-text body; the status line alone isn't actionable.
+  const errorDetail =
+    (await error.response.text().catch(() => "")).trim() || error.message;
+  if (error.status === 401 || error.status === 403) {
+    return new AuthRequiredError(errorDetail);
+  }
+  if (error.status === 409) {
+    return new InvalidArgumentError(
+      `${errorDetail} Pass --append to add to it, or choose another --name.`
+    );
+  }
+  if (error.status === 422) {
+    return new InvalidArgumentError(errorDetail);
+  }
+  return new Error(errorDetail);
+}
+
+/**
+ * Explain an append that changed nothing. The server skips rows identical to
+ * examples already in the dataset, so appending an unchanged file creates no
+ * examples and keeps the same version, which otherwise looks like a failure.
+ */
+function getUnchangedAppendNote({
+  options,
+  result,
+}: {
+  options: DatasetUploadOptions;
+  result: UploadDatasetResult;
+}): string | undefined {
+  const changedNothing =
+    result.num_created_examples === 0 &&
+    result.num_updated_examples === 0 &&
+    result.num_deleted_examples === 0;
+  if (!options.append || !changedNothing) {
+    return undefined;
+  }
+  return `No new examples: every row is already in dataset ${options.name}, so it was not changed.`;
 }
 
 /**
@@ -530,56 +739,18 @@ async function datasetUploadHandler(
       process.exit(ExitCode.INVALID_ARGUMENT);
     }
 
-    const fileStats = fs.statSync(filePath, { throwIfNoEntry: false });
-    if (!fileStats) {
-      throw new InvalidArgumentError(`File not found: ${filePath}`);
-    }
-    if (!fileStats.isFile()) {
-      throw new InvalidArgumentError(`Not a file: ${filePath}`);
-    }
-    const fileFormat = resolveUploadFileFormat({
+    const file = readUploadFile({
       filePath,
       formatOverride: options.fileFormat,
     });
-    const fileBytes = fs.readFileSync(filePath);
-    const isArrowIpcFile =
-      fileFormat === "arrow" &&
-      fileBytes.subarray(0, ARROW_IPC_FILE_MAGIC.length).toString("latin1") ===
-        ARROW_IPC_FILE_MAGIC;
-    if (isArrowIpcFile) {
-      throw new InvalidArgumentError(
-        `${filePath} is in the Arrow IPC file format, but the upload endpoint reads the Arrow IPC stream format. Write it with pyarrow.ipc.new_stream instead.`
-      );
-    }
-    const fileContent =
-      fileFormat === "json"
-        ? convertJsonRowsToJsonl(fileBytes.toString("utf-8"))
-        : fileBytes;
-
-    const formData = new FormData();
-    formData.append(
-      "file",
-      new Blob([fileContent], { type: UPLOAD_CONTENT_TYPES[fileFormat] }),
-      path.basename(filePath)
-    );
-    formData.append("action", options.append ? "append" : "create");
-    formData.append("name", options.name);
-    options.inputKeys.forEach((key) => formData.append("input_keys[]", key));
-    options.outputKeys?.forEach((key) => formData.append("output_keys[]", key));
-    options.metadataKeys?.forEach((key) =>
-      formData.append("metadata_keys[]", key)
-    );
-    if (options.splitKey) {
-      formData.append("split_key", options.splitKey);
-    }
-
+    const formData = buildUploadFormData({ filePath, file, options });
     const client = createPhoenixClient({ config });
 
     writeProgress({
-      message: `Uploading ${filePath} (${fileFormat}) to dataset ${options.name}...`,
+      message: `Uploading ${filePath} (${describeUploadFile(file)}) to dataset ${options.name}...`,
       noProgress: !options.progress,
     });
-
+    const uploadStartTime = Date.now();
     const response = await client
       .POST("/v1/datasets/upload", {
         params: { query: { sync: true } },
@@ -588,38 +759,30 @@ async function datasetUploadHandler(
         bodySerializer: () => formData,
       })
       .catch(async (error: unknown) => {
-        if (!(error instanceof HttpError)) {
-          throw error;
-        }
-        // The server explains rejected uploads (a taken name, an unknown
-        // column) in a plain-text body; the status line alone isn't actionable.
-        const errorDetail =
-          (await error.response.text().catch(() => "")).trim() || error.message;
-        if (error.status === 401 || error.status === 403) {
-          throw new AuthRequiredError(errorDetail);
-        }
-        if (error.status === 409) {
-          throw new InvalidArgumentError(
-            `${errorDetail} Pass --append to add to it, or choose another --name.`
-          );
-        }
-        if (error.status === 422) {
-          throw new InvalidArgumentError(errorDetail);
-        }
-        throw new Error(errorDetail);
+        throw await toUploadError(error);
       });
-
     if (!response.data) {
       throw new Error("The server returned no upload result");
     }
+    writeProgress({
+      message: `Uploaded in ${((Date.now() - uploadStartTime) / 1000).toFixed(1)}s`,
+      noProgress: !options.progress,
+    });
 
+    const result = response.data.data;
+    const unchangedNote = getUnchangedAppendNote({ options, result });
     writeOutput({
       message: formatDatasetUploadOutput({
-        data: response.data.data,
+        data: result,
         datasetName: options.name,
         format: options.format,
+        note: unchangedNote,
       }),
     });
+    if (unchangedNote && (options.format ?? "pretty") !== "pretty") {
+      // JSON output stays machine-readable, so the note goes to stderr.
+      writeProgress({ message: unchangedNote, noProgress: !options.progress });
+    }
   } catch (error) {
     writeError({
       message: `Error uploading dataset: ${error instanceof Error ? error.message : String(error)}`,
@@ -733,7 +896,7 @@ export function createDatasetUploadCommand(): Command {
     )
     .option(
       "--append",
-      "Add to the dataset named by --name, creating it if needed"
+      "Add to the dataset named by --name, creating it if needed; rows already in it are skipped"
     )
     .option("--endpoint <url>", "Phoenix API endpoint")
     .option("--api-key <key>", "Phoenix API key for authentication")
@@ -748,7 +911,8 @@ export function createDatasetUploadCommand(): Command {
       [
         "",
         "A .json file must contain an array of row objects. An .arrow file must be",
-        "an Arrow IPC stream.",
+        "an Arrow IPC stream. A file with no rows is refused. With --append, rows",
+        "identical to examples already in the dataset are skipped.",
         "",
         "Examples:",
         "  px dataset upload examples.csv --name qa --input-keys question --input-keys context --output-keys answer",

@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import type { componentsV1 } from "@arizeai/phoenix-testing";
-import { HttpResponse } from "@arizeai/phoenix-testing";
+import { DEFAULT_MOCK_BASE_URL, HttpResponse } from "@arizeai/phoenix-testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createDatasetCommand } from "../src/commands/dataset";
@@ -607,6 +607,51 @@ describe("dataset upload", () => {
       extraArgs: [],
       expectedError: "Write it with pyarrow.ipc.new_stream",
     },
+    {
+      case: "an empty file",
+      fileName: "rows.jsonl",
+      content: "",
+      extraArgs: [],
+      expectedError: "rows.jsonl has no rows to upload",
+    },
+    {
+      case: "a JSONL file of blank lines",
+      fileName: "rows.jsonl",
+      content: "\n  \n\r\n",
+      extraArgs: [],
+      expectedError: "rows.jsonl has no rows to upload",
+    },
+    {
+      case: "a CSV file with only a header",
+      fileName: "examples.csv",
+      content: "question,answer\n",
+      extraArgs: [],
+      expectedError:
+        "examples.csv has no rows to upload (a header alone is not a row)",
+    },
+    {
+      case: "a .json file holding an empty array",
+      fileName: "rows.json",
+      content: "[]",
+      extraArgs: [],
+      expectedError: "rows.json has no rows to upload",
+    },
+    {
+      case: "an Arrow stream with no rows",
+      fileName: "examples.arrow",
+      content: fs.readFileSync(
+        path.join(__dirname, "fixtures", "upload-0-rows.arrow")
+      ),
+      extraArgs: [],
+      expectedError: "examples.arrow has no rows to upload",
+    },
+    {
+      case: "an empty file passed with --append",
+      fileName: "rows.jsonl",
+      content: "",
+      extraArgs: ["--append"],
+      expectedError: "rows.jsonl has no rows to upload",
+    },
   ])(
     "exits INVALID_ARGUMENT without uploading for $case",
     async ({ fileName, content, extraArgs, expectedError }) => {
@@ -642,6 +687,210 @@ describe("dataset upload", () => {
       expect(String(io.stderr.mock.calls[0]?.[0])).toContain(expectedError);
     }
   );
+
+  function useUploadResult(result: UploadDatasetData): void {
+    mock.server.use(
+      http.post("/v1/datasets/upload", ({ response }) =>
+        response(200).json({ data: result })
+      )
+    );
+  }
+
+  const UNCHANGED_RESULT: UploadDatasetData = {
+    ...UPLOAD_RESULT,
+    num_created_examples: 0,
+  };
+  const UNCHANGED_NOTE =
+    "No new examples: every row is already in dataset qa, so it was not changed.";
+
+  it("explains an append that changed nothing in pretty output", async () => {
+    const filePath = writeUploadFile({
+      fileName: "examples.csv",
+      content: "question\nWhat?\n",
+    });
+    useUploadResult(UNCHANGED_RESULT);
+    const io = captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      [
+        "upload",
+        filePath,
+        "--name",
+        "qa",
+        "--input-keys",
+        "question",
+        "--append",
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(String(io.stdout.mock.calls[0]?.[0])).toBe(
+      [
+        `Dataset: qa (${DATASET_ID})`,
+        "Version: RGF0YXNldFZlcnNpb246MQ==",
+        "Examples created: 0",
+        "Examples updated: 0",
+        "Examples deleted: 0",
+        "",
+        UNCHANGED_NOTE,
+      ].join("\n")
+    );
+  });
+
+  it("keeps JSON output unchanged and writes the unchanged-append note to stderr", async () => {
+    const filePath = writeUploadFile({
+      fileName: "examples.csv",
+      content: "question\nWhat?\n",
+    });
+    useUploadResult(UNCHANGED_RESULT);
+    const io = captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      [
+        "upload",
+        filePath,
+        "--name",
+        "qa",
+        "--input-keys",
+        "question",
+        "--append",
+        "--format",
+        "json",
+        "--endpoint",
+        DEFAULT_MOCK_BASE_URL,
+      ],
+      { from: "user" }
+    );
+
+    expect(io.stdout).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(io.stdout.mock.calls[0]?.[0]))).toEqual(
+      UNCHANGED_RESULT
+    );
+    expect(io.stderr.mock.calls.map((call) => String(call[0]))).toContain(
+      UNCHANGED_NOTE
+    );
+  });
+
+  it.each([
+    {
+      case: "an append that created examples",
+      result: UPLOAD_RESULT,
+      extraArgs: ["--append"],
+    },
+    {
+      case: "a create, which has no existing rows to match",
+      result: UNCHANGED_RESULT,
+      extraArgs: [],
+    },
+  ])(
+    "adds no unchanged-append note for $case",
+    async ({ result, extraArgs }) => {
+      const filePath = writeUploadFile({
+        fileName: "examples.csv",
+        content: "question\nWhat?\n",
+      });
+      useUploadResult(result);
+      const io = captureCliOutput();
+
+      await createDatasetCommand().parseAsync(
+        [
+          "upload",
+          filePath,
+          "--name",
+          "qa",
+          "--input-keys",
+          "question",
+          ...extraArgs,
+          "--endpoint",
+          DEFAULT_MOCK_BASE_URL,
+        ],
+        { from: "user" }
+      );
+
+      const allOutput = [...io.stdout.mock.calls, ...io.stderr.mock.calls]
+        .map((call) => String(call[0]))
+        .join("\n");
+      expect(allOutput).not.toContain("No new examples");
+    }
+  );
+
+  it.each([
+    {
+      fileName: "examples.csv",
+      content: "question\nWhat?\nWhy?\n",
+      expectedDetails: "csv, 2 rows, 20 B",
+    },
+    {
+      fileName: "rows.json",
+      content: '[{"question":"What?"}]',
+      expectedDetails: "json, 1 row, 22 B",
+    },
+    {
+      fileName: "examples.arrow",
+      content: fs.readFileSync(
+        path.join(__dirname, "fixtures", "upload-3-rows.arrow")
+      ),
+      expectedDetails: "arrow, 3 rows, 720 B",
+    },
+    {
+      // Bytes that aren't a readable stream are left for the server to check.
+      fileName: "examples.arrow",
+      content: Buffer.from([0xff, 0xff, 0xff, 0xff, 0x00, 0x01]),
+      expectedDetails: "arrow, 6 B",
+    },
+  ])(
+    "reports $expectedDetails before uploading and the elapsed time after",
+    async ({ fileName, content, expectedDetails }) => {
+      const filePath = writeUploadFile({ fileName, content });
+      captureUploadRequest();
+      const io = captureCliOutput();
+
+      await createDatasetCommand().parseAsync(
+        [
+          "upload",
+          filePath,
+          "--name",
+          "qa",
+          "--input-keys",
+          "question",
+          "--endpoint",
+          DEFAULT_MOCK_BASE_URL,
+        ],
+        { from: "user" }
+      );
+
+      const progressLines = io.stderr.mock.calls.map((call) => String(call[0]));
+      expect(progressLines[0]).toBe(
+        `Uploading ${filePath} (${expectedDetails}) to dataset qa...`
+      );
+      expect(progressLines[1]).toMatch(/^Uploaded in \d+\.\ds$/);
+    }
+  );
+
+  it("writes no progress with --no-progress", async () => {
+    const filePath = writeUploadFile({
+      fileName: "examples.csv",
+      content: "question\nWhat?\n",
+    });
+    captureUploadRequest();
+    const io = captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      [
+        "upload",
+        filePath,
+        "--name",
+        "qa",
+        "--input-keys",
+        "question",
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(io.stderr).not.toHaveBeenCalled();
+  });
 
   it.each([
     {
