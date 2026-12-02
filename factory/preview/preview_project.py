@@ -203,31 +203,6 @@ def find_run_comment(*, pr_number: int, run_id: int) -> Optional[PreviewComment]
     )
 
 
-def find_building_comment_pr(*, run_id: int, since: str) -> Optional[int]:
-    marker = run_comment_marker(run_id=run_id, is_building=True)
-    pages = json.loads(
-        run_gh(
-            "api",
-            "--method",
-            "GET",
-            "--paginate",
-            "--slurp",
-            "repos/{owner}/{repo}/issues/comments",
-            "-f",
-            f"since={since}",
-            "-F",
-            "per_page=100",
-        )
-    )
-    for page in pages:
-        for comment in page:
-            author = (comment.get("user") or {}).get("login")
-            first_line = comment["body"].partition("\n")[0]
-            if author == "github-actions[bot]" and first_line == marker:
-                return int(comment["issue_url"].rsplit("/", 1)[1])
-    return None
-
-
 def write_comment(*, pr_number: int, comment_id: Optional[str], body: str) -> None:
     if comment_id is not None:
         run_gh(

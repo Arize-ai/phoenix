@@ -20,12 +20,10 @@ from tempfile import TemporaryDirectory
 from typing import Any, Optional
 
 import seed_log
-from gh import gh_api
 from preview_project import (
     PreviewProject,
     RailwayError,
     create_project,
-    find_building_comment_pr,
     find_project,
     preview_wanted,
     railway,
@@ -496,39 +494,14 @@ def run_announce(args: argparse.Namespace) -> int:
     return 0
 
 
-def format_incomplete_comment(*, head_sha: str, run_url: str) -> str:
-    return (
-        f"### Preview of {head_sha[:7]} was not completed\n\n"
-        "The run failed, was cancelled, or was replaced by a newer preview. "
-        f"See the [workflow run]({run_url})."
-    )
-
-
 def run_finish(args: argparse.Namespace) -> int:
     resolve_building_comment(
         pr_number=args.pr,
         run_id=workflow_run_id(),
-        body=format_incomplete_comment(head_sha=args.head_sha, run_url=args.run_url),
-    )
-    return 0
-
-
-def run_reconcile(_args: argparse.Namespace) -> int:
-    completed_run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
-    run_id = int(completed_run["id"])
-    pr_number = find_building_comment_pr(run_id=run_id, since=completed_run["created_at"])
-    if pr_number is None:
-        return 0
-
-    current_run = gh_api(f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}")
-    if current_run["run_attempt"] != completed_run["run_attempt"]:
-        return 0
-
-    resolve_building_comment(
-        pr_number=pr_number,
-        run_id=run_id,
-        body=format_incomplete_comment(
-            head_sha=completed_run["head_sha"], run_url=completed_run["html_url"]
+        body=(
+            f"### Preview of {args.head_sha[:7]} was not completed\n\n"
+            "The run failed, was cancelled, or was replaced by a newer preview. "
+            f"See the [workflow run]({args.run_url})."
         ),
     )
     return 0
@@ -627,7 +600,6 @@ def main() -> int:
             command_parser.add_argument("--seed", required=True)
             command_parser.add_argument("--baseline", choices=BASELINE_OPTIONS, default="on")
             command_parser.add_argument("--database", choices=DATABASE_OPTIONS, default="both")
-    subparsers.add_parser("reconcile").set_defaults(run=run_reconcile)
     args = parser.parse_args()
     try:
         return int(args.run(args))

@@ -233,6 +233,7 @@ jobs:
   finish:
     name: Close out the PR comment
     needs: [announce, deploy]
+    # Covers failed, cancelled and superseded runs, which never reach the deploy script's comment.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

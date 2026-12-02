@@ -1,11 +1,9 @@
 import argparse
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import deploy
-import gh
 import preview_project
 import pytest
 from settings import PreviewSettings
@@ -216,87 +214,3 @@ def test_sweep_notice_replaces_the_newest_preview_comment(
     preview_project.replace_latest_comment(pr_number=17, body="removed")
     assert "first links" in comments.bodies["1"]
     assert comments.bodies["2"].endswith("removed")
-
-
-@pytest.mark.parametrize(
-    ("current_attempt", "expected_heading"),
-    [(1, "was not completed"), (2, "Building preview")],
-)
-def test_reconcile_cancelled_run_without_pr_in_event(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    current_attempt: int,
-    expected_heading: str,
-) -> None:
-    comments = FakeIssueComments()
-    created_at = "2026-12-02T18:41:56Z"
-    issue_url = "https://api.github.com/repos/Arize-ai/phoenix/issues/17"
-    event_path = tmp_path / "event.json"
-    event_path.write_text(
-        json.dumps(
-            {
-                "workflow_run": {
-                    "id": 100,
-                    "conclusion": "cancelled",
-                    "run_attempt": 1,
-                    "created_at": created_at,
-                    "head_sha": "cccccccc",
-                    "html_url": "https://github.com/Arize-ai/phoenix/actions/runs/100",
-                    "pull_requests": [],
-                }
-            }
-        )
-    )
-    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_path))
-    monkeypatch.setenv("GITHUB_RUN_ID", "200")
-
-    def run_gh(*args: str, input_text: str = "") -> str:
-        if "repos/{owner}/{repo}/issues/comments" in args:
-            assert "--paginate" in args
-            assert f"since={created_at}" in args
-            return json.dumps(
-                [
-                    [
-                        {
-                            "user": {"login": "pr-author"},
-                            "body": comments.bodies["1"],
-                            "issue_url": issue_url.rsplit("/", 1)[0] + "/18",
-                        },
-                        {
-                            "user": {"login": "github-actions[bot]"},
-                            "body": comments.bodies["2"],
-                            "issue_url": issue_url,
-                        },
-                    ],
-                    [
-                        {
-                            "user": {"login": "github-actions[bot]"},
-                            "body": comments.bodies["1"],
-                            "issue_url": issue_url,
-                        },
-                    ],
-                ]
-            )
-        if "repos/{owner}/{repo}/actions/runs/100" in args:
-            return json.dumps({"run_attempt": current_attempt})
-        if "--paginate" in args:
-            assert "repos/{owner}/{repo}/issues/17/comments" in args
-        return comments.run_gh(*args, input_text=input_text)
-
-    monkeypatch.setattr(preview_project, "run_gh", run_gh)
-    monkeypatch.setattr(gh, "run_gh", run_gh)
-    preview_project.upsert_run_comment(
-        pr_number=17, run_id=100, is_building=True, body="Building preview"
-    )
-    preview_project.upsert_run_comment(
-        pr_number=17, run_id=101, is_building=True, body="Another build"
-    )
-
-    assert deploy.run_reconcile(argparse.Namespace()) == 0
-    assert expected_heading in comments.bodies["1"]
-    assert comments.bodies["2"].endswith("Another build")
-
-    preview_project.upsert_run_comment(pr_number=17, run_id=100, body="Ready with links")
-    assert deploy.run_reconcile(argparse.Namespace()) == 0
-    assert comments.bodies["1"].endswith("Ready with links")
-    assert len(comments.bodies) == 2
