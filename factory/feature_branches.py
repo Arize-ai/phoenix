@@ -5,7 +5,7 @@ import subprocess
 from typing import Any
 from urllib.parse import quote
 
-FEATURE_BRANCH_LABEL = "feature branch"
+FEATURE_BRANCH_LABEL = "feature-branch"
 
 
 def github_api(*arguments: str) -> Any:

@@ -5,7 +5,7 @@ import pytest
 
 REPO = "Arize-ai/phoenix"
 ISSUES = f"repos/{REPO}/issues"
-ROOTS = f"{ISSUES}?state=open&labels=feature%20branch&per_page=100"
+ROOTS = f"{ISSUES}?state=open&labels=feature-branch&per_page=100"
 LABEL = feature_branches.FEATURE_BRANCH_LABEL
 
 

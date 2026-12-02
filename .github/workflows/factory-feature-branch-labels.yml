@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   label:
-    if: github.event_name != 'issues' || github.event.label.name == 'feature branch'
+    if: github.event_name != 'issues' || github.event.label.name == 'feature-branch'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
