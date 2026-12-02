@@ -309,8 +309,8 @@ px trace list --no-error --limit 20              # only traces with no ERROR spa
 | `--include-notes`           | Include trace and span notes                                 | —        |
 
 ```bash
-# Find ERROR traces
-px trace list --limit 50 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find ERROR traces (filtered on the server; Phoenix >= 20.12.0)
+px trace list --error --limit 50 --format raw --no-progress | jq .
 
 # Sort by duration, take top 5 slowest
 px trace list --limit 20 --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'

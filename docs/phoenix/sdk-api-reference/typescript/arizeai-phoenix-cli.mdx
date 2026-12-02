@@ -1206,7 +1206,7 @@ Spans include [OpenInference](https://github.com/Arize-ai/openinference) semanti
 ### Debug failed traces
 
 ```bash
-px trace list --limit 20 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+px trace list --error --limit 20 --format raw --no-progress | jq .
 ```
 
 ### Find slowest traces
@@ -1237,7 +1237,7 @@ px trace list --limit 50 --format raw --no-progress | \
 ### Count errors
 
 ```bash
-px trace list --limit 100 --format raw --no-progress | jq '[.[] | select(.status == "ERROR")] | length'
+px trace list --error --limit 100 --format raw --no-progress | jq length
 ```
 
 ### List datasets and experiments
