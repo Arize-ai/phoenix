@@ -287,7 +287,7 @@ function SaveDecisionForm({
             name="name"
             control={control}
             rules={{ validate: validateIdentifier }}
-            render={({ field: { onBlur, onChange }, fieldState }) => (
+            render={({ field: { onBlur, onChange, value }, fieldState }) => (
               <ComboBox
                 label="Decision"
                 description="The decision to add a version to, or a new decision's name"
@@ -298,7 +298,11 @@ function SaveDecisionForm({
                 width="100%"
                 defaultItems={decisions}
                 selectedKey={selectedDecisionId}
-                defaultInputValue={selectedDecision?.name ?? ""}
+                // Control the text as well as the key. With only selectedKey
+                // controlled, the combo box resets the text whenever the key
+                // changes, so typing past a decision's name clears the field.
+                // onSelectionChange sets the text when an option is picked.
+                inputValue={value}
                 onBlur={onBlur}
                 onInputChange={(value) => {
                   onChange(value);
