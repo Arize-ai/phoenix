@@ -85,9 +85,9 @@
     "./agents/pr-reviewer.md": {
       "kind": "agent",
       "id": "agent_01PjZ8vnrD9MoDyngXbvp2Si",
-      "version": "17",
-      "hash": "04f97feb5fe7914d6ae35d5a78c442ac",
-      "remote_hash": "6e191737f39a04f3249ca1f7994ad55e"
+      "version": "18",
+      "hash": "6e1c293f9b52d0e539c0222140263cd7",
+      "remote_hash": "284f9f1c1e0432c0b4c5d7c60b78e518"
     },
     "./agents/railway-triage.md": {
       "kind": "agent",
