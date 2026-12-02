@@ -358,7 +358,7 @@ px project get my-project --format raw --no-progress | jq -r '.id'  # Resolve na
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project.
+Fetch recent traces from the configured project. With `--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # Output to stdout

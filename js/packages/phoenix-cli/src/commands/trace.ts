@@ -688,6 +688,35 @@ async function traceGetHandler(
 }
 
 /**
+ * Describe `--error` / `--no-error` for progress output, so the message
+ * confirms which filter took effect.
+ */
+function describeErrorFilter(error: boolean | undefined): string {
+  if (error === undefined) {
+    return "";
+  }
+  return error ? "errored " : "error-free ";
+}
+
+/**
+ * Write the output for a trace list with no matches. JSON and raw output are
+ * an empty array rather than nothing, so a pipeline such as `| jq length`
+ * prints 0 instead of an empty line. Pretty output and a directory get only
+ * the "No traces found" progress message.
+ */
+function writeEmptyTraceList({
+  directory,
+  format,
+}: {
+  directory: string | undefined;
+  format: TraceListOptions["format"];
+}): void {
+  if (!directory && (format === "json" || format === "raw")) {
+    writeOutput({ message: formatTracesOutput({ traces: [], format }) });
+  }
+}
+
+/**
  * Handler for `trace list`
  */
 async function traceListHandler(
@@ -736,7 +765,7 @@ async function traceListHandler(
     const limit = options.limit || 10;
 
     writeProgress({
-      message: `Fetching last ${limit} trace(s)...`,
+      message: `Fetching last ${limit} ${describeErrorFilter(options.error)}trace(s)...`,
       noProgress: !options.progress,
     });
 
@@ -752,6 +781,7 @@ async function traceListHandler(
         message: "No traces found",
         noProgress: !options.progress,
       });
+      writeEmptyTraceList({ directory, format: options.format });
       return;
     }
 

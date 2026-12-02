@@ -1,5 +1,5 @@
 import type { componentsV1 } from "@arizeai/phoenix-testing";
-import { HttpResponse } from "@arizeai/phoenix-testing";
+import { DEFAULT_MOCK_BASE_URL, HttpResponse } from "@arizeai/phoenix-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTraceCommand } from "../src/commands/trace";
@@ -176,6 +176,33 @@ describe("trace list", () => {
       expect(typeof trace.traceId).toBe("string");
     }
   });
+
+  it.each([
+    { format: "raw", expected: ["[]"] },
+    { format: "json", expected: ["[]"] },
+    { format: "pretty", expected: [] },
+  ])(
+    "writes $expected to stdout in $format mode when no traces match",
+    async ({ format, expected }) => {
+      mock.server.use(
+        http.get("/v1/projects/{project_identifier}/spans", ({ response }) =>
+          response(200).json({ data: [], next_cursor: null })
+        )
+      );
+      const io = captureCliOutput();
+      const exitSpy = mockProcessExit();
+
+      await createTraceCommand().parseAsync(
+        ["list", "--format", format, ...PROJECT_ARGS, ...BASE_ARGS],
+        { from: "user" }
+      );
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(io.stdout.mock.calls.map((call) => String(call[0]))).toEqual(
+        expected
+      );
+    }
+  );
 });
 
 describe("trace list --error / --no-error", () => {
@@ -321,7 +348,122 @@ describe("trace list --error / --no-error", () => {
     expect(exitSpy).not.toHaveBeenCalled();
     expect(tracesQueries).toHaveLength(1);
     expect(spansQueries).toHaveLength(0);
-    expect(io.stdout).not.toHaveBeenCalled();
+    expect(io.stdout.mock.calls.map((call) => String(call[0]))).toEqual(["[]"]);
+  });
+
+  it.each([
+    { flag: "--error", expected: "Fetching last 5 errored trace(s)..." },
+    { flag: "--no-error", expected: "Fetching last 5 error-free trace(s)..." },
+  ])(
+    "says which filter is applied in progress for $flag",
+    async ({ flag, expected }) => {
+      useTraceAndSpanHandlers([ERRORED_TRACE_ID]);
+      const io = captureCliOutput();
+
+      await createTraceCommand().parseAsync(
+        [
+          "list",
+          flag,
+          "--limit",
+          "5",
+          "--format",
+          "raw",
+          ...PROJECT_ARGS,
+          "--endpoint",
+          DEFAULT_MOCK_BASE_URL,
+        ],
+        { from: "user" }
+      );
+
+      expect(io.stderr.mock.calls.map((call) => String(call[0]))).toContain(
+        expected
+      );
+    }
+  );
+
+  it("pages through traces, caps each page at 1000, and fetches spans in batches of 50", async () => {
+    // 1500 errored traces on the server; --limit 1200 needs two pages.
+    const allTraceIds = Array.from({ length: 1500 }, (_, index) =>
+      index.toString(16).padStart(32, "0")
+    );
+    const tracesQueries: URLSearchParams[] = [];
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      serverVersionHandler("20.12.0"),
+      http.get(
+        "/v1/projects/{project_identifier}/traces",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          tracesQueries.push(query);
+          const pageLimit = Number(query.get("limit"));
+          if (pageLimit > 1000) {
+            // The live server rejects limits above 1000.
+            return response.untyped(new Response(null, { status: 422 }));
+          }
+          const start = Number(query.get("cursor") ?? 0);
+          const end = Math.min(start + pageLimit, allTraceIds.length);
+          return response(200).json({
+            data: allTraceIds.slice(start, end).map(traceData),
+            next_cursor: end < allTraceIds.length ? String(end) : null,
+          });
+        }
+      ),
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          return response(200).json({
+            data: query.getAll("trace_id").map((traceId, index) => ({
+              ...ROOT_SPAN,
+              id: `span-${traceId}`,
+              context: {
+                trace_id: traceId,
+                span_id: index.toString(16).padStart(16, "0"),
+              },
+            })),
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      [
+        "list",
+        "--error",
+        "--limit",
+        "1200",
+        "--format",
+        "raw",
+        ...PROJECT_ARGS,
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    // Two pages: a full page of 1000, then the 200 still needed. The loop
+    // stops at --limit even though the server has another page.
+    expect(
+      tracesQueries.map((query) => [query.get("limit"), query.get("cursor")])
+    ).toEqual([
+      ["1000", null],
+      ["200", "1000"],
+    ]);
+    // Spans are fetched for every matched trace, at most 50 IDs per request.
+    const requestedTraceIds = spansQueries.flatMap((query) =>
+      query.getAll("trace_id")
+    );
+    expect(spansQueries).toHaveLength(24);
+    expect(
+      spansQueries.every((query) => query.getAll("trace_id").length <= 50)
+    ).toBe(true);
+    expect(new Set(requestedTraceIds)).toEqual(
+      new Set(allTraceIds.slice(0, 1200))
+    );
+    const traces = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(traces).toHaveLength(1200);
   });
 
   it("does not call the traces endpoint when neither flag is passed", async () => {

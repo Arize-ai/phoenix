@@ -281,7 +281,8 @@ Automatic updates are supported for global `npm`, `pnpm`, `bun`, and standard
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project. All output is JSON.
+Fetch recent traces from the configured project. All output is JSON. With
+`--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # stdout (pretty)
