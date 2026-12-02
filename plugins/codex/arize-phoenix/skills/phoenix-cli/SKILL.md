@@ -255,6 +255,10 @@ px project create --name my-project                        # prints "Created pro
 substring. Use it instead of piping `list` through `grep` when you only know part
 of a project's name.
 
+Project names are unique: `project create` with a name that exists fails with
+`Failed to create project (HTTP 409): Project with name '<name>' already exists`.
+To create a project only when it is missing, check with `px project get <name>` first.
+
 `project get` exits with `ExitCode.FAILURE` (1) on a name miss and writes a `StructuredError` `{error, code: "FAILURE", hint}` to stderr in `--format json|raw`.
 
 ## Traces
@@ -338,11 +342,13 @@ px span add-note <span-id> --text "verified by agent" --identifier "<coding-anno
 px span-annotations delete --identifier "<coding-annotation-id>" --all -y           # nuke every annotation tied to this coding annotation identifier
 ```
 
-`span list` orders by ingestion (newest first), not `start_time`; they diverge for late-arriving spans (backfills, replays). To sort by `start_time` (server >= 20.16.0), call REST and keep `sort`/`order` fixed across `next_cursor` pages:
+`span list` orders by ingestion (newest first), not `start_time`; they diverge for late-arriving spans (backfills, replays). To sort on the server, for example the slowest or most token-heavy spans, call REST and keep `sort`/`order` fixed across `next_cursor` pages. `sort` accepts `id` (default), `start_time` (server >= 20.16.0), and `end_time`, `latency_ms`, `name`, `cumulative_llm_token_count_total`, `status_code` (server newer than 22.1.0); `order` is `asc` or `desc` (default). Every sort except `id` breaks ties by span id. The `/spans/otlpv1` endpoint takes the same `sort` and `order` parameters.
 
 ```bash
 curl -s -H "Authorization: Bearer $PHOENIX_API_KEY" \
   "$PHOENIX_ENDPOINT/v1/projects/my-project/spans?sort=start_time&order=desc&limit=20"
+curl -s -H "Authorization: Bearer $PHOENIX_API_KEY" \
+  "$PHOENIX_ENDPOINT/v1/projects/my-project/spans?sort=latency_ms&order=desc&limit=10"
 ```
 
 ### Span JSON shape
