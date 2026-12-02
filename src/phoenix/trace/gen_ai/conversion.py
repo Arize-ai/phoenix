@@ -487,17 +487,11 @@ def _flatten_message(
             tool_response_parts.append(part)
 
     if tool_response_parts:
-        finish_reason = None
-        if isinstance(message, OutputMessage):
-            finish_reason = _enum_value(message.finish_reason)
-
         for offset, tool_response in enumerate(tool_response_parts):
             base = f"{prefix}.{start_index + offset}"
             flat[f"{base}.{MessageAttributes.MESSAGE_ROLE}"] = _enum_value(message.role)
             if message.name:
                 flat[f"{base}.{MessageAttributes.MESSAGE_NAME}"] = message.name
-            if finish_reason:
-                flat[f"{base}.message.finish_reason"] = finish_reason
             if tool_response.id:
                 flat[f"{base}.{MessageAttributes.MESSAGE_TOOL_CALL_ID}"] = tool_response.id
             if tool_response.response is not None:
@@ -511,13 +505,6 @@ def _flatten_message(
 
     if message.name:
         flat[f"{base}.{MessageAttributes.MESSAGE_NAME}"] = message.name
-
-    if isinstance(message, OutputMessage):
-        # Streaming chunks can carry an empty finish_reason mid-stream; skip rather
-        # than render ``llm.{...}.message.finish_reason = ""`` in the OI surface.
-        finish_reason = _enum_value(message.finish_reason)
-        if finish_reason:
-            flat[f"{base}.message.finish_reason"] = finish_reason
 
     has_non_text_content = any(not isinstance(part, TextPart) for part in content_parts)
 

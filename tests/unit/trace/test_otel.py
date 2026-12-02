@@ -531,6 +531,10 @@ def test_decode_otlp_span_synthesizes_oi_attrs_from_gen_ai() -> None:
             KeyValue(key="gen_ai.usage.output_tokens", value=AnyValue(int_value=25)),
             KeyValue(key="gen_ai.input.messages", value=AnyValue(string_value=input_messages)),
             KeyValue(key="gen_ai.output.messages", value=AnyValue(string_value=output_messages)),
+            KeyValue(
+                key="gen_ai.response.finish_reasons",
+                value=AnyValue(array_value=ArrayValue(values=[AnyValue(string_value="stop")])),
+            ),
         ],
     )
 
@@ -547,7 +551,8 @@ def test_decode_otlp_span_synthesizes_oi_attrs_from_gen_ai() -> None:
     assert decoded.attributes["llm"]["input_messages"][0]["message"]["content"] == "Hello"
     assert decoded.attributes["llm"]["output_messages"][0]["message"]["role"] == "assistant"
     assert decoded.attributes["llm"]["output_messages"][0]["message"]["content"] == "Hi!"
-    assert decoded.attributes["llm"]["output_messages"][0]["message"]["finish_reason"] == "stop"
+    assert "finish_reason" not in decoded.attributes["llm"]["output_messages"][0]["message"]
+    assert decoded.attributes["llm"]["finish_reason"] == "stop"
 
 
 def test_decode_otlp_span_existing_oi_attrs_win_over_gen_ai() -> None:
