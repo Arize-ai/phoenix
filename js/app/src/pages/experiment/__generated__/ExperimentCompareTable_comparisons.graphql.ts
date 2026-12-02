@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<89c83deaae2dd159e07756dc90b7251a>>
+ * @generated SignedSource<<e24cb3ad3fe16056e984f36819474f9b>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ReaderFragment } from 'relay-runtime';
-export type ExperimentRunAnnotatorKind = "CODE" | "HUMAN" | "LLM";
+export type ExperimentRunAnnotatorKind = "AGENT" | "CODE" | "DECISION" | "HUMAN" | "LLM";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 import { FragmentRefs } from "relay-runtime";
 export type ExperimentCompareTable_comparisons$data = {
@@ -74,15 +74,30 @@ export type ExperimentCompareTable_comparisons$data = {
         readonly node: {
           readonly name: string;
           readonly outputConfigs: ReadonlyArray<{
-            readonly lowerBound?: number | null;
-            readonly name?: string;
-            readonly optimizationDirection?: OptimizationDirection;
-            readonly threshold?: number | null;
-            readonly upperBound?: number | null;
-            readonly values?: ReadonlyArray<{
+            readonly __typename: "CategoricalAnnotationConfig";
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly values: ReadonlyArray<{
               readonly label: string;
               readonly score: number | null;
             }>;
+          } | {
+            readonly __typename: "ContinuousAnnotationConfig";
+            readonly lowerBound: number | null;
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly upperBound: number | null;
+          } | {
+            readonly __typename: "FreeformAnnotationConfig";
+            readonly lowerBound: number | null;
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly threshold: number | null;
+            readonly upperBound: number | null;
+          } | {
+            // This will never be '%other', but we need some
+            // value in case none of the concrete values match.
+            readonly __typename: "%other";
           }>;
         };
       }>;
@@ -104,6 +119,7 @@ export type ExperimentCompareTable_comparisons$data = {
           readonly datasetVersion: {
             readonly id: string;
           };
+          readonly expectedRunCount: number;
           readonly id: string;
           readonly isBaseline: boolean;
           readonly isEphemeral: boolean;
@@ -223,24 +239,31 @@ v9 = {
   "name": "metadata",
   "storageKey": null
 },
-v10 = [
+v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "__typename",
+  "storageKey": null
+},
+v11 = [
   (v1/*:: as any*/)
 ],
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v13 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -563,13 +586,7 @@ return {
               "name": "node",
               "plural": false,
               "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "__typename",
-                  "storageKey": null
-                }
+                (v10/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -688,7 +705,7 @@ return {
                           "kind": "LinkedField",
                           "name": "datasetVersion",
                           "plural": false,
-                          "selections": (v10/*:: as any*/),
+                          "selections": (v11/*:: as any*/),
                           "storageKey": null
                         },
                         {
@@ -698,7 +715,7 @@ return {
                           "kind": "LinkedField",
                           "name": "project",
                           "plural": false,
-                          "selections": (v10/*:: as any*/),
+                          "selections": (v11/*:: as any*/),
                           "storageKey": null
                         },
                         {
@@ -737,6 +754,13 @@ return {
                           "args": null,
                           "kind": "ScalarField",
                           "name": "runCount",
+                          "storageKey": null
+                        },
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "expectedRunCount",
                           "storageKey": null
                         },
                         {
@@ -804,11 +828,12 @@ return {
                           "name": "outputConfigs",
                           "plural": true,
                           "selections": [
+                            (v10/*:: as any*/),
                             {
                               "kind": "InlineFragment",
                               "selections": [
                                 (v6/*:: as any*/),
-                                (v11/*:: as any*/),
+                                (v12/*:: as any*/),
                                 {
                                   "alias": null,
                                   "args": null,
@@ -830,9 +855,9 @@ return {
                               "kind": "InlineFragment",
                               "selections": [
                                 (v6/*:: as any*/),
-                                (v11/*:: as any*/),
                                 (v12/*:: as any*/),
-                                (v13/*:: as any*/)
+                                (v13/*:: as any*/),
+                                (v14/*:: as any*/)
                               ],
                               "type": "ContinuousAnnotationConfig",
                               "abstractKey": null
@@ -841,7 +866,7 @@ return {
                               "kind": "InlineFragment",
                               "selections": [
                                 (v6/*:: as any*/),
-                                (v11/*:: as any*/),
+                                (v12/*:: as any*/),
                                 {
                                   "alias": null,
                                   "args": null,
@@ -849,8 +874,8 @@ return {
                                   "name": "threshold",
                                   "storageKey": null
                                 },
-                                (v12/*:: as any*/),
-                                (v13/*:: as any*/)
+                                (v13/*:: as any*/),
+                                (v14/*:: as any*/)
                               ],
                               "type": "FreeformAnnotationConfig",
                               "abstractKey": null
@@ -880,6 +905,6 @@ return {
 };
 })();
 
-(node as any).hash = "bc7d16b07e75d7362393b5acf3c80db2";
+(node as any).hash = "1527c6c8100d1591110d9cd5355a29f0";
 
 export default node;

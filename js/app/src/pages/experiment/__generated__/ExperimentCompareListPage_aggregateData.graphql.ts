@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5bd4d51e2d4f3c339ac530b0a4d61cf2>>
+ * @generated SignedSource<<e3edbad885fe782daab80478dac87a2f>>
  * @lightSyntaxTransform
  */
 
@@ -17,15 +17,30 @@ export type ExperimentCompareListPage_aggregateData$data = {
         readonly node: {
           readonly name: string;
           readonly outputConfigs: ReadonlyArray<{
-            readonly lowerBound?: number | null;
-            readonly name?: string;
-            readonly optimizationDirection?: OptimizationDirection;
-            readonly threshold?: number | null;
-            readonly upperBound?: number | null;
-            readonly values?: ReadonlyArray<{
+            readonly __typename: "CategoricalAnnotationConfig";
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly values: ReadonlyArray<{
               readonly label: string;
               readonly score: number | null;
             }>;
+          } | {
+            readonly __typename: "ContinuousAnnotationConfig";
+            readonly lowerBound: number | null;
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly upperBound: number | null;
+          } | {
+            readonly __typename: "FreeformAnnotationConfig";
+            readonly lowerBound: number | null;
+            readonly name: string;
+            readonly optimizationDirection: OptimizationDirection;
+            readonly threshold: number | null;
+            readonly upperBound: number | null;
+          } | {
+            // This will never be '%other', but we need some
+            // value in case none of the concrete values match.
+            readonly __typename: "%other";
           }>;
         };
       }>;
@@ -48,9 +63,6 @@ export type ExperimentCompareListPage_aggregateData$data = {
               readonly cost: number | null;
               readonly tokens: number | null;
             };
-          };
-          readonly datasetVersion: {
-            readonly id: string;
           };
           readonly id: string;
           readonly repetitions: number;
@@ -220,18 +232,6 @@ return {
                         {
                           "alias": null,
                           "args": null,
-                          "concreteType": "DatasetVersion",
-                          "kind": "LinkedField",
-                          "name": "datasetVersion",
-                          "plural": false,
-                          "selections": [
-                            (v0/*:: as any*/)
-                          ],
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
                           "kind": "ScalarField",
                           "name": "averageRunLatencyMs",
                           "storageKey": null
@@ -347,6 +347,13 @@ return {
                           "plural": true,
                           "selections": [
                             {
+                              "alias": null,
+                              "args": null,
+                              "kind": "ScalarField",
+                              "name": "__typename",
+                              "storageKey": null
+                            },
+                            {
                               "kind": "InlineFragment",
                               "selections": [
                                 (v3/*:: as any*/),
@@ -434,6 +441,6 @@ return {
 };
 })();
 
-(node as any).hash = "55fa0b830f6820a171d27356bcb89c63";
+(node as any).hash = "4fb545ae5be9c8085a5a75a171cac025";
 
 export default node;

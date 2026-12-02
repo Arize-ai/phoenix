@@ -65,6 +65,10 @@ const viewportModalOverlayCSS = css`
 
 const viewportModalCSS = css`
   ${centeredModalCSS};
+  // The viewport modal plane spans the top navigation, and the assistant
+  // control there paints above viewport modals. Every size keeps the
+  // fullscreen block margin so a tall dialog never starts under the nav.
+  --modal-block-margin: var(--global-dimension-size-600);
   position: absolute;
   inset: 0;
   pointer-events: none;

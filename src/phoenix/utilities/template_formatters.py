@@ -237,6 +237,8 @@ class NoOpFormatter(TemplateFormatter):
 
 _FIELD_NAME_PART_RE = re.compile(r"\.([^.\[\]]+)|\[([^\[\]]+)\]")
 
+_LITERAL_BRACE_HINT = "To include a literal brace, double it: '{{' or '}}'."
+
 
 class _SafeFieldFormatter(Formatter):
     """
@@ -254,18 +256,78 @@ class _SafeFieldFormatter(Formatter):
     def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
         first = re.match(r"^[^.\[\]]*", field_name).group(0)  # type: ignore[union-attr]
         rest = field_name[len(first) :]
-        key: Any = int(first) if first.isdigit() else first
-        obj = self.get_value(key, args, kwargs)
-        for attr, index in _FIELD_NAME_PART_RE.findall(rest):
-            if attr:
-                if attr.startswith("_"):
-                    raise TemplateFormatterError(
-                        f"Access to attribute '{attr}' is not permitted in templates"
-                    )
-                obj = getattr(obj, attr)
-            else:
-                obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+        if not first or first.isdigit():
+            raise TemplateFormatterError(
+                f"Positional field '{{{field_name}}}' is not supported in templates; "
+                f"use a named variable. {_LITERAL_BRACE_HINT}"
+            )
+        try:
+            obj = self.get_value(first, args, kwargs)
+            for attr, index in _FIELD_NAME_PART_RE.findall(rest):
+                if attr:
+                    if attr.startswith("_"):
+                        raise TemplateFormatterError(
+                            f"Access to attribute '{attr}' is not permitted in templates"
+                        )
+                    obj = getattr(obj, attr)
+                else:
+                    obj = obj[int(index) if index.lstrip("-").isdigit() else index]
+        except (AttributeError, IndexError, KeyError, TypeError) as exc:
+            # The exception text names wrapper classes such as DotDict, so it is not reused.
+            raise TemplateFormatterError(
+                f"Template variable '{field_name}' could not be resolved"
+            ) from exc
         return obj, first
+
+    def render(self, *, template: str, variables: Mapping[str, Any], nesting_depth: int = 0) -> str:
+        """
+        Render the template the way ``str.format`` does, raising TemplateFormatterError
+        that names the offending field for unresolved paths, positional fields, and
+        unsupported conversions or format specs.
+        """
+        rendered_parts: list[str] = []
+        for literal_text, field_name, format_spec, conversion in _parse_f_string(template):
+            rendered_parts.append(literal_text)
+            if field_name is None:
+                continue
+            if nesting_depth > 1:
+                # Same limit as str.format: a format spec may contain fields, theirs may not.
+                raise TemplateFormatterError(
+                    f"Template variable '{field_name}' is nested too deeply in a format spec"
+                )
+            value, _ = self.get_field(field_name, (), variables)
+            try:
+                value = self.convert_field(value, conversion)
+            except ValueError as exc:
+                raise TemplateFormatterError(
+                    f"Conversion '!{conversion}' on template variable '{field_name}' "
+                    "is not supported"
+                ) from exc
+            rendered_format_spec = (
+                self.render(
+                    template=format_spec, variables=variables, nesting_depth=nesting_depth + 1
+                )
+                if format_spec
+                else ""
+            )
+            try:
+                rendered_parts.append(self.format_field(value, rendered_format_spec))
+            except (TypeError, ValueError) as exc:
+                # Name the spec as written in the template, not as substituted.
+                raise TemplateFormatterError(
+                    f"Format spec ':{format_spec}' is not supported for the value of "
+                    f"template variable '{field_name}'"
+                ) from exc
+        return "".join(rendered_parts)
+
+
+def _parse_f_string(template: str) -> list[tuple[str, str | None, str | None, str | None]]:
+    try:
+        return list(Formatter().parse(template))
+    except ValueError as exc:
+        raise TemplateFormatterError(
+            f"Invalid f-string template: {exc}. {_LITERAL_BRACE_HINT}"
+        ) from exc
 
 
 class FStringTemplateFormatter(TemplateFormatter):
@@ -297,7 +359,7 @@ class FStringTemplateFormatter(TemplateFormatter):
     """
 
     def parse(self, template: str) -> set[str]:
-        return set(field_name for _, field_name, _, _ in Formatter().parse(template) if field_name)
+        return set(field_name for _, field_name, _, _ in _parse_f_string(template) if field_name)
 
     # Shared formatter that blocks traversal into "private"/dunder attributes,
     # preventing format-string injection (e.g. {x.__class__.__init__.__globals__}).
@@ -306,7 +368,7 @@ class FStringTemplateFormatter(TemplateFormatter):
     def _format(self, template: str, variable_names: Iterable[str], **variables: Any) -> str:
         # Wrap dict and list variables to support attribute access (e.g., {user.name})
         wrapped_variables = {key: _wrap_value(value) for key, value in variables.items()}
-        return self._formatter.vformat(template, (), wrapped_variables)
+        return self._formatter.render(template=template, variables=wrapped_variables)
 
 
 class MustacheTemplateFormatter(TemplateFormatter):

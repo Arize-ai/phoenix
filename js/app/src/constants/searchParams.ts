@@ -30,6 +30,14 @@ export const SESSION_VIEW_PARAM = "sessionView";
 export const SELECTED_TRACE_ID_PARAM = "selectedTraceId";
 
 /**
+ * The repeated search param that lists the OpenTelemetry trace IDs shown side
+ * by side in the compare traces view, in display order (left to right), e.g.
+ * `?traceId=a&traceId=b`. Each compared trace's selected span is carried by
+ * the matching position of the repeated {@link SELECTED_SPAN_NODE_ID_PARAM}.
+ */
+export const COMPARE_TRACE_ID_PARAM = "traceId";
+
+/**
  * Search params scoped to a specific selection within trace/session detail
  * views. These are dropped when navigating away from a selection while
  * recreatable params (such as the time range) are preserved.
@@ -37,6 +45,7 @@ export const SELECTED_TRACE_ID_PARAM = "selectedTraceId";
 export const SELECTION_SCOPED_SEARCH_PARAMS = [
   SELECTED_TRACE_ID_PARAM,
   SELECTED_SPAN_NODE_ID_PARAM,
+  COMPARE_TRACE_ID_PARAM,
 ] as const;
 
 /**
@@ -66,3 +75,31 @@ export const LABEL_ID_PARAM = "labelId";
 export const CREATE_CODE_EVALUATOR_PARAM = "createCodeEvaluator";
 
 export const CREATE_LLM_EVALUATOR_PARAM = "createLlmEvaluator";
+
+/**
+ * The dataset example open in the experiment compare slideover. Absent means
+ * the slideover is closed.
+ */
+export const SELECTED_EXAMPLE_ID_PARAM = "selectedExampleId";
+
+/**
+ * The compared experiment shown in the slideover's right lane. Absent, or no
+ * longer one of the compared experiments, falls back to the first of them.
+ */
+export const COMPARE_LANE_EXPERIMENT_ID_PARAM = "compareLaneExperimentId";
+
+/**
+ * The experiment compare slideover's mode, `details` or `traces`. Absent
+ * means `details`.
+ */
+export const EXPERIMENT_COMPARE_DETAILS_MODE_PARAM = "detailsMode";
+
+/**
+ * The 1-based repetition shown in the slideover's base lane. Absent means 1.
+ */
+export const BASE_LANE_REPETITION_PARAM = "baseRepetition";
+
+/**
+ * The 1-based repetition shown in the slideover's compare lane. Absent means 1.
+ */
+export const COMPARE_LANE_REPETITION_PARAM = "compareRepetition";

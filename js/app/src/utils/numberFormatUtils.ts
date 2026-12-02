@@ -14,9 +14,14 @@ type MaybeNumberFormatFn = (maybeNumber: MaybeNumber) => string;
 // specifiers are compiled once at module load.
 const commaFormat = format(",");
 const siPrefixFormat = format("0.2s");
+const threeSignificantSIPrefixFormat = format(".3~s");
 const twoDecimalFormat = format("0.2f");
+const groupedTwoDecimalFormat = format(",.2f");
 const exponentFormat = format(".2e");
 const percentDecimalFormat = format(".2f");
+const oneDecimalFormat = format(".1f");
+const integerFormat = format(".0f");
+const fourDecimalFormat = format("0.4f");
 
 /**
  * Formats ints cleanly across different sizes.
@@ -41,6 +46,24 @@ export function formatIntShort(int: number): string {
   // "0.2s" pads small ints with a misleading decimal (3 -> "3.0")
   if (absInt < 1000) return commaFormat(int);
   return siPrefixFormat(int).replace("G", "B").replace("k", "K");
+}
+
+/**
+ * Formats an int in full with thousands separators (1,234,567).
+ */
+export function formatIntGrouped(int: number): string {
+  return commaFormat(int);
+}
+
+/**
+ * Formats an int to at most three significant digits with the app's
+ * K/M/B suffixes (1.23K, 12.3M, 1.2B), and in full below 1,000.
+ */
+export function formatIntCompact(int: number): string {
+  if (Math.abs(int) < 1000) return commaFormat(int);
+  return threeSignificantSIPrefixFormat(int)
+    .replace("G", "B")
+    .replace("k", "K");
 }
 
 /**
@@ -76,6 +99,23 @@ export function formatPercent(float: number): string {
 }
 
 /**
+ * Formats a percentage in as few characters as still tell shares apart: one
+ * decimal under 10%, whole numbers above, and a floor for traces of a share
+ * that would otherwise round to nothing. For the tight "%" column beside a
+ * value, where `formatPercent`'s two decimals would crowd the number out.
+ * @param float - The percentage, e.g. 84 for 84%
+ */
+export function formatPercentShort(float: number): string {
+  if (float === 0) return "0%";
+  if (Math.abs(float) < 0.1) return "<0.1%";
+  // Judged after rounding, so 9.96 reads "10%" like 10 does, not "10.0%"
+  if (Math.abs(Math.round(float * 10) / 10) < 10) {
+    return oneDecimalFormat(float) + "%";
+  }
+  return integerFormat(float) + "%";
+}
+
+/**
  * Formats a number to be displayed cleanly across different sizes.
  * NB: this may not work for every type of number but can be used when you want to display a number
  * without knowing the range of the number
@@ -102,8 +142,29 @@ export function formatCost(cost: number): string {
   }
   // Show 2 decimal places for small costs under 100
   if (cost < 100) return `$${twoDecimalFormat(cost)}`;
-  if (cost < 10000) return `$${commaFormat(cost)}`;
+  if (cost < 10000) return `$${groupedTwoDecimalFormat(cost)}`;
   return `$${siPrefixFormat(cost).replace("G", "B").replace("k", "K")}`;
+}
+
+/**
+ * Formats a cost in dollars with the precision a breakdown needs: the parts
+ * of a cent that `formatCost` rounds away are the whole difference between
+ * the token types of one LLM call. Four decimals under a dollar, then as
+ * `formatCost`.
+ * @param cost The cost value in dollars
+ */
+export function formatCostPrecise(cost: number): string {
+  if (cost === 0) {
+    return "$0";
+  }
+  if (cost < 0.0001) {
+    return "<$0.0001";
+  }
+  // Judged after rounding, so 0.99996 reads "$1.00" like 1 does, not "$1.0000"
+  if (Math.round(cost * 10_000) / 10_000 < 1) {
+    return `$${fourDecimalFormat(cost)}`;
+  }
+  return formatCost(cost);
 }
 
 /**
@@ -150,7 +211,12 @@ export const floatShortFormatter = createNumberFormatter(formatFloatShort);
 export const floatFormatter = createNumberFormatter(formatFloat);
 export const numberFormatter = createNumberFormatter(formatNumber);
 export const percentFormatter = createNumberFormatter(formatPercent);
+/** Formats a rate given as a fraction, e.g. `0.125` → `12.50%`. */
+export const errorRateFormatter = createNumberFormatter((rate) =>
+  formatPercent(rate * 100)
+);
 export const costFormatter = createNumberFormatter(formatCost);
+export const costPreciseFormatter = createNumberFormatter(formatCostPrecise);
 export const latencyMsFormatter = createNumberFormatter(formatLatencyMs);
 
 /**
