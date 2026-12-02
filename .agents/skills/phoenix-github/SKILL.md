@@ -684,7 +684,7 @@ gh api graphql -f query='
 
 ## Standard Issues
 
-When new work belongs to a clear parent issue, create it as a GitHub sub-issue using the parent’s **Add sub-issue** menu or the `addSubIssue` API. Preserve the parent’s checklist if it uses one. For an ongoing feature branch, label the umbrella `feature branch` and add its standalone `Target branch: <branch>` line. The Factory propagates the label to GitHub sub-issues.
+When new work belongs to a clear parent issue, create it as a GitHub sub-issue using the parent’s **Add sub-issue** menu or the `addSubIssue` API. Preserve the parent’s checklist if it uses one. For an ongoing feature branch, label the umbrella `feature branch` and add its standalone `Target branch: <branch>` line. The Factory propagates the label to GitHub sub-issues. When the branch lands in `main`, clear the label from the umbrella and its sub-issues and remove the entry from `CONTRIBUTING.md`.
 
 
 ### Bug Report
