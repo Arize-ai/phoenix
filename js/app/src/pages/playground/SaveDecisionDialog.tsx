@@ -287,7 +287,7 @@ function SaveDecisionForm({
             name="name"
             control={control}
             rules={{ validate: validateIdentifier }}
-            render={({ field: { onBlur, onChange }, fieldState }) => (
+            render={({ field: { onBlur, onChange, value }, fieldState }) => (
               <ComboBox
                 label="Decision"
                 description="The decision to add a version to, or a new decision's name"
@@ -298,7 +298,7 @@ function SaveDecisionForm({
                 width="100%"
                 defaultItems={decisions}
                 selectedKey={selectedDecisionId}
-                defaultInputValue={selectedDecision?.name ?? ""}
+                inputValue={value}
                 onBlur={onBlur}
                 onInputChange={(value) => {
                   onChange(value);
