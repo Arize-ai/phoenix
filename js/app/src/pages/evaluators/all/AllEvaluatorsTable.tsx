@@ -166,9 +166,18 @@ export function AllEvaluatorsTable({
               }
               evaluator {
                 kind
+                ... on CodeEvaluator {
+                  sandboxConfig {
+                    enabled
+                    provider {
+                      enabled
+                    }
+                  }
+                }
               }
               runSummary {
                 status
+                allArrivalsDeclined
                 lastRunAt
                 queuedCount
                 evaluatedCount

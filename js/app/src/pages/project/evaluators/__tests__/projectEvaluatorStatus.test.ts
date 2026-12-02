@@ -15,8 +15,10 @@ function buildProjectEvaluator(
     filterCondition: "",
     samplingRate: 1,
     evaluationDelaySeconds: 0,
+    evaluator: { kind: "LLM" },
     ...scope,
     runSummary: {
+      allArrivalsDeclined: false,
       queuedCount: 0,
       oldestWaitingOrRetryingAt: null,
       ...runSummary,
@@ -30,7 +32,6 @@ describe("getProjectEvaluatorStatus", () => {
     ["DISABLED", "Disabled", "default"],
     ["DEGRADED", "Degraded", "warning"],
     ["ERROR", "Error", "danger"],
-    ["BLOCKED", "Blocked", "danger"],
   ] as const)("labels %s as %s", (status, label, variant) => {
     expect(
       getProjectEvaluatorStatus({
@@ -40,15 +41,42 @@ describe("getProjectEvaluatorStatus", () => {
     ).toMatchObject({ label, variant });
   });
 
-  it("names what a blocked evaluator is waiting on", () => {
+  it.each([
+    ["was removed", null],
+    ["is turned off", { enabled: false, provider: { enabled: true } }],
+    ["provider is turned off", { enabled: true, provider: { enabled: false } }],
+  ] as const)(
+    "labels an erroring CODE evaluator whose sandbox %s as blocked",
+    (_reason, sandboxConfig) => {
+      expect(
+        getProjectEvaluatorStatus({
+          projectEvaluator: buildProjectEvaluator({
+            evaluator: { kind: "CODE", sandboxConfig },
+            runSummary: { status: "ERROR" },
+          }),
+          now: NOW,
+        })
+      ).toMatchObject({
+        label: "Blocked",
+        variant: "danger",
+        explanation: "Its sandbox is turned off or was removed",
+      });
+    }
+  );
+
+  it("labels an erroring CODE evaluator with an available sandbox as an error", () => {
     expect(
       getProjectEvaluatorStatus({
         projectEvaluator: buildProjectEvaluator({
-          runSummary: { status: "BLOCKED" },
+          evaluator: {
+            kind: "CODE",
+            sandboxConfig: { enabled: true, provider: { enabled: true } },
+          },
+          runSummary: { status: "ERROR" },
         }),
         now: NOW,
-      }).explanation
-    ).toBe("Its sandbox is turned off or was removed");
+      })
+    ).toMatchObject({ label: "Error", explanation: "Last evaluation failed" });
   });
 
   it("counts what a starting evaluator has queued and how long it waited", () => {
@@ -116,7 +144,7 @@ describe("getProjectEvaluatorStatus", () => {
           projectEvaluator: buildProjectEvaluator({
             filterCondition,
             samplingRate,
-            runSummary: { status: "NO_MATCHES" },
+            runSummary: { status: "NEVER_RUN", allArrivalsDeclined: true },
           }),
           now: NOW,
         })

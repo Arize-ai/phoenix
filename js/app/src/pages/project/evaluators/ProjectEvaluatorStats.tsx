@@ -40,7 +40,10 @@ import {
   StatField,
   StatFieldList,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatFields";
-import { getProjectEvaluatorStatus } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
+import {
+  getProjectEvaluatorStatus,
+  isProjectEvaluatorSandboxUnavailable,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 
 /** Matches the height of the metric chart strips above the tables. */
@@ -76,8 +79,20 @@ export function ProjectEvaluatorStats({
         project {
           id
         }
+        evaluator {
+          kind
+          ... on CodeEvaluator {
+            sandboxConfig {
+              enabled
+              provider {
+                enabled
+              }
+            }
+          }
+        }
         runSummary {
           status
+          allArrivalsDeclined
           lastRunAt
           queuedCount
           oldestWaitingOrRetryingAt
@@ -172,7 +187,8 @@ function ProjectEvaluatorActivityPanel({
             ) : (
               <Badge variant={status.variant}>{status.label}</Badge>
             )}
-            {runSummary.status === "BLOCKED" ? (
+            {runSummary.status === "ERROR" &&
+            isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (
               <Link to="/settings/sandboxes">Sandbox settings</Link>
             ) : null}
           </Flex>

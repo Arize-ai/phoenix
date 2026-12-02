@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<070c268a628ffdea10d36de0868a64d4>>
+ * @generated SignedSource<<acb4a56d34fa70d71eed52a5791bc36c>>
  * @lightSyntaxTransform
  */
 
@@ -15,7 +15,7 @@ export type GenerativeProviderKey = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CERE
 export type Language = "PYTHON" | "TYPESCRIPT";
 export type ModelProvider = "ANTHROPIC" | "AWS" | "AZURE_OPENAI" | "CEREBRAS" | "DEEPSEEK" | "FIREWORKS" | "GOOGLE" | "GROQ" | "META" | "MINIMAX" | "MOONSHOT" | "OLLAMA" | "OPENAI" | "PERPLEXITY" | "TOGETHER" | "TYPESAFE" | "XAI" | "ZAI";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
-export type ProjectEvaluatorRunStatus = "BLOCKED" | "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "NO_MATCHES" | "STARTING";
+export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
 export type SandboxBackendType = "DAYTONA" | "DENO" | "DOCKER" | "E2B" | "MODAL" | "MONTY" | "VERCEL" | "WASM";
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorsTable_row$data = {
@@ -68,10 +68,12 @@ export type ProjectEvaluatorsTable_row$data = {
       readonly name: string;
     } | null;
     readonly sandboxConfig?: {
+      readonly enabled: boolean;
       readonly id: string;
       readonly name: string;
       readonly provider: {
         readonly backendType: SandboxBackendType;
+        readonly enabled: boolean;
       };
     } | null;
   };
@@ -79,6 +81,7 @@ export type ProjectEvaluatorsTable_row$data = {
   readonly id: string;
   readonly name: string;
   readonly runSummary: {
+    readonly allArrivalsDeclined: boolean;
     readonly clearedCount: number;
     readonly evaluatedCount: number;
     readonly failedCount: number;
@@ -103,6 +106,6 @@ const node: ReaderInlineDataFragment = {
   "name": "ProjectEvaluatorsTable_row"
 };
 
-(node as any).hash = "ab07ea2104ea5fe716a767f7b0679d4b";
+(node as any).hash = "49cc32510dd0c75f81eade7ad29ecdad";
 
 export default node;

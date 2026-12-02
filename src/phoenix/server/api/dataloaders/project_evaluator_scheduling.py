@@ -32,7 +32,7 @@ class ProjectEvaluatorScheduling:
     blocked: bool = False
     """A CODE evaluator whose sandbox config was removed, or whose sandbox config or provider
     is turned off, so the producers schedule none of its work."""
-    has_no_matches: bool = False
+    all_arrivals_declined: bool = False
     """It has no work other than work its filter or sampling rate declined, and declined
     something: a SPAN evaluator's project has spans above its start that the span producer
     has scanned, or a TRACE or SESSION evaluator has declined targets."""
@@ -62,7 +62,7 @@ class ProjectEvaluatorSchedulingDataLoader(
         project_evaluator_ids = sorted(set(keys))
         async with self._db.read() as session:
             blocked_ids = await _load_blocked_ids(session, project_evaluator_ids)
-            no_matches_ids = await _load_no_matches_ids(
+            all_declined_ids = await _load_all_declined_ids(
                 session,
                 [
                     project_evaluator_id
@@ -73,7 +73,7 @@ class ProjectEvaluatorSchedulingDataLoader(
         return [
             ProjectEvaluatorScheduling(
                 blocked=key in blocked_ids,
-                has_no_matches=key in no_matches_ids,
+                all_arrivals_declined=key in all_declined_ids,
             )
             for key in keys
         ]
@@ -107,7 +107,7 @@ async def _load_blocked_ids(
     return set(await session.scalars(stmt))
 
 
-async def _load_no_matches_ids(
+async def _load_all_declined_ids(
     session: AsyncSession, project_evaluator_ids: list[ProjectEvaluatorId]
 ) -> set[ProjectEvaluatorId]:
     if not project_evaluator_ids:
@@ -154,31 +154,31 @@ async def _load_no_matches_ids(
             models.EvalSpanCursor.id == models.SPAN_CURSOR_ID
         )
     )
-    no_matches_by_id: dict[ProjectEvaluatorId, sa.ColumnElement[bool]] = {}
+    all_declined_by_id: dict[ProjectEvaluatorId, sa.ColumnElement[bool]] = {}
     for row in rows:
         if row.evaluation_target == "SPAN":
             # Every scanned span gets a work row, so none can have been declined.
             if row.selects_every_span or produced_through_id is None:
                 continue
-            no_matches_by_id[row.project_evaluator_id] = _span_evaluator_has_no_matches(
+            all_declined_by_id[row.project_evaluator_id] = _span_evaluator_declined_all(
                 row, produced_through_id=produced_through_id
             )
         elif row.evaluation_target == "TRACE":
-            no_matches_by_id[row.project_evaluator_id] = _only_declined_work(
+            all_declined_by_id[row.project_evaluator_id] = _only_declined_work(
                 models.EvalTraceWorkUnit, row.project_evaluator_id
             )
         elif row.evaluation_target == "SESSION":
-            no_matches_by_id[row.project_evaluator_id] = _only_declined_work(
+            all_declined_by_id[row.project_evaluator_id] = _only_declined_work(
                 models.EvalSessionWorkUnit, row.project_evaluator_id
             )
-    if not no_matches_by_id:
+    if not all_declined_by_id:
         return set()
-    project_evaluator_ids_with_checks = list(no_matches_by_id)
+    project_evaluator_ids_with_checks = list(all_declined_by_id)
     results = (
         await session.execute(
             sa.select(
                 *(
-                    no_matches_by_id[project_evaluator_id]
+                    all_declined_by_id[project_evaluator_id]
                     for project_evaluator_id in project_evaluator_ids_with_checks
                 )
             )
@@ -186,12 +186,12 @@ async def _load_no_matches_ids(
     ).one()
     return {
         project_evaluator_id
-        for project_evaluator_id, has_no_matches in zip(project_evaluator_ids_with_checks, results)
-        if has_no_matches
+        for project_evaluator_id, all_declined in zip(project_evaluator_ids_with_checks, results)
+        if all_declined
     }
 
 
-def _span_evaluator_has_no_matches(
+def _span_evaluator_declined_all(
     row: _ProjectEvaluatorRow, *, produced_through_id: int
 ) -> sa.ColumnElement[bool]:
     span_start_rowid = row.span_start_rowid or 0

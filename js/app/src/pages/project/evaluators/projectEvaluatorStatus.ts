@@ -1,6 +1,7 @@
 import type { BadgeVariant } from "@phoenix/components/core/badge";
 import type {
   EvaluationTarget,
+  EvaluatorKind,
   ProjectEvaluatorRunStatus,
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
@@ -15,6 +16,7 @@ import { assertUnreachable } from "@phoenix/typeUtils";
 /** The run summary fields a status cell reads. */
 export type ProjectEvaluatorStatusFields = {
   status: ProjectEvaluatorRunStatus;
+  allArrivalsDeclined: boolean;
   lastRunAt: string | null;
   queuedCount: number;
   evaluatedCount: number;
@@ -23,15 +25,29 @@ export type ProjectEvaluatorStatusFields = {
   oldestWaitingOrRetryingAt?: string | null;
 };
 
+/** The evaluator fields that say whether a CODE evaluator's sandbox can run it. */
+export type ProjectEvaluatorSandboxSource = {
+  kind: EvaluatorKind;
+  /** Absent for evaluators that are not CODE; null when the config was removed. */
+  sandboxConfig?: {
+    enabled: boolean;
+    provider: { enabled: boolean };
+  } | null;
+};
+
 /** The fields of a project evaluator its status reads. */
 export type ProjectEvaluatorStatusSource = {
   evaluationTarget: EvaluationTarget;
   filterCondition: string;
   samplingRate: number;
   evaluationDelaySeconds: number;
+  evaluator: ProjectEvaluatorSandboxSource;
   runSummary: Pick<
     ProjectEvaluatorStatusFields,
-    "status" | "queuedCount" | "oldestWaitingOrRetryingAt"
+    | "status"
+    | "allArrivalsDeclined"
+    | "queuedCount"
+    | "oldestWaitingOrRetryingAt"
   >;
 };
 
@@ -51,6 +67,24 @@ const STATUS_COLOR_BY_VARIANT: Record<BadgeVariant, string> = {
   info: "var(--global-color-info)",
   default: "var(--global-color-gray-300)",
 };
+
+/**
+ * The server reports an unavailable sandbox as ERROR; this tells it apart from a
+ * failed evaluation.
+ */
+export function isProjectEvaluatorSandboxUnavailable(
+  evaluator: ProjectEvaluatorSandboxSource
+): boolean {
+  if (evaluator.kind !== "CODE") {
+    return false;
+  }
+  const { sandboxConfig } = evaluator;
+  return (
+    sandboxConfig == null ||
+    !sandboxConfig.enabled ||
+    !sandboxConfig.provider.enabled
+  );
+}
 
 /** The one status a row reports, as the server derives it. */
 export function getProjectEvaluatorStatus({
@@ -76,18 +110,18 @@ function describeProjectEvaluatorStatus({
   switch (runSummary.status) {
     case "DISABLED":
       return { label: "Disabled", variant: "default", explanation: null };
-    case "BLOCKED":
-      return {
-        label: "Blocked",
-        variant: "danger",
-        explanation: "Its sandbox is turned off or was removed",
-      };
     case "ERROR":
-      return {
-        label: "Error",
-        variant: "danger",
-        explanation: "Last evaluation failed",
-      };
+      return isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator)
+        ? {
+            label: "Blocked",
+            variant: "danger",
+            explanation: "Its sandbox is turned off or was removed",
+          }
+        : {
+            label: "Error",
+            variant: "danger",
+            explanation: "Last evaluation failed",
+          };
     case "DEGRADED":
       return {
         label: "Degraded",
@@ -107,13 +141,14 @@ function describeProjectEvaluatorStatus({
             : `None finished yet. Oldest waited ${formatDurationShort(now - new Date(oldestWaitingOrRetryingAt).getTime())}`,
       };
     }
-    case "NO_MATCHES":
-      return {
-        label: `No matching ${targets}`,
-        variant: "default",
-        explanation: explainNoMatches({ projectEvaluator, targets }),
-      };
     case "NEVER_RUN":
+      if (runSummary.allArrivalsDeclined) {
+        return {
+          label: `No matching ${targets}`,
+          variant: "default",
+          explanation: explainNoMatches({ projectEvaluator, targets }),
+        };
+      }
       return {
         label: `Waiting for ${targets}`,
         variant: "default",

@@ -207,6 +207,7 @@ type EvaluatorNodeFixtureOptions = {
   evaluationTarget?: "SPAN" | "TRACE" | "SESSION";
   filterCondition?: string;
   status?: ProjectEvaluatorRunStatus;
+  allArrivalsDeclined?: boolean;
 };
 
 function makeEvaluatorNode({
@@ -216,6 +217,7 @@ function makeEvaluatorNode({
   evaluationTarget = "SPAN",
   filterCondition = "",
   status = "HEALTHY",
+  allArrivalsDeclined = false,
 }: { index: number } & EvaluatorNodeFixtureOptions) {
   return {
     __typename: "ProjectEvaluator",
@@ -229,6 +231,7 @@ function makeEvaluatorNode({
     updatedAt: "2026-07-01T00:00:00+00:00",
     runSummary: {
       status,
+      allArrivalsDeclined,
       lastRunAt: null,
       queuedCount: 0,
       runningCount: 0,
@@ -943,18 +946,24 @@ describe("ProjectEvaluatorsTable status column", () => {
     );
   });
 
-  it("says what an evaluator that has not run is waiting on", async () => {
+  it("says what an evaluator that has not run is waiting on or why it errs", async () => {
     const stream = createStreamingMultipartResponse();
     authFetchMock.mockResolvedValueOnce(stream.response);
     await renderTable();
     stream.sendPart(
       makeInitialPart({
         root: "project",
-        indexes: [1, 2, 3],
+        indexes: [1, 2, 3, 4],
         nodes: {
           1: { evaluationTarget: "TRACE", status: "NEVER_RUN" },
-          2: { filterCondition: "span_kind == 'TOOL'", status: "NO_MATCHES" },
-          3: { status: "BLOCKED" },
+          2: {
+            filterCondition: "span_kind == 'TOOL'",
+            status: "NEVER_RUN",
+            allArrivalsDeclined: true,
+          },
+          // The CODE fixture's sandbox config was removed.
+          3: { kind: "CODE", status: "ERROR" },
+          4: { kind: "LLM", status: "ERROR" },
         },
       })
     );
@@ -967,6 +976,7 @@ describe("ProjectEvaluatorsTable status column", () => {
       expect.stringContaining("Waiting for traces"),
       expect.stringContaining("No matching spans"),
       expect.stringContaining("Blocked"),
+      expect.stringContaining("Error"),
     ]);
   });
 });

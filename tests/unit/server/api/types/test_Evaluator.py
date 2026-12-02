@@ -2391,12 +2391,15 @@ async def test_project_evaluator_run_summary_is_degraded_while_its_own_evaluatio
     assert response.data["b"]["runSummary"]["status"] == "HEALTHY"
 
 
-_RUN_STATUS_FRAGMENT = "fragment RunStatus on ProjectEvaluator { runSummary { status } }"
+_RUN_STATUS_FRAGMENT = (
+    "fragment RunStatus on ProjectEvaluator { runSummary { status allArrivalsDeclined } }"
+)
 
 
 async def _query_run_statuses(
     gql_client: AsyncGraphQLClient, project_evaluator_ids: dict[str, int]
-) -> dict[str, str]:
+) -> dict[str, tuple[str, bool]]:
+    """Each project evaluator's run status and whether everything that arrived was declined."""
     variables = ", ".join(f"${alias}: ID!" for alias in project_evaluator_ids)
     nodes = " ".join(
         f"{alias}: node(id: ${alias}) {{ ...RunStatus }}" for alias in project_evaluator_ids
@@ -2409,7 +2412,10 @@ async def _query_run_statuses(
         },
     )
     assert not response.errors and response.data
-    return {alias: node["runSummary"]["status"] for alias, node in response.data.items()}
+    return {
+        alias: (node["runSummary"]["status"], node["runSummary"]["allArrivalsDeclined"])
+        for alias, node in response.data.items()
+    }
 
 
 def _code_evaluator(sandbox_config_id: Optional[int]) -> models.CodeEvaluator:
@@ -2425,7 +2431,7 @@ def _code_evaluator(sandbox_config_id: Optional[int]) -> models.CodeEvaluator:
     )
 
 
-async def test_project_evaluator_run_status_is_blocked_while_its_sandbox_is_unavailable(
+async def test_project_evaluator_run_status_is_error_while_its_sandbox_is_unavailable(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
     sandbox_config: models.SandboxConfig,
@@ -2463,9 +2469,9 @@ async def test_project_evaluator_run_status_is_blocked_while_its_sandbox_is_unav
     }
 
     assert await _query_run_statuses(gql_client, project_evaluator_ids) == {
-        "available": "HEALTHY",
-        "configTurnedOff": "BLOCKED",
-        "configRemoved": "BLOCKED",
+        "available": ("HEALTHY", False),
+        "configTurnedOff": ("ERROR", False),
+        "configRemoved": ("ERROR", False),
     }
 
     async with db() as session:
@@ -2475,16 +2481,16 @@ async def test_project_evaluator_run_status_is_blocked_while_its_sandbox_is_unav
             .values(enabled=False)
         )
 
-    assert (await _query_run_statuses(gql_client, {"available": available}))["available"] == (
-        "BLOCKED"
-    )
+    assert await _query_run_statuses(gql_client, {"available": available}) == {
+        "available": ("ERROR", False)
+    }
 
 
-async def test_project_evaluator_run_status_has_no_matches_once_scanned_spans_were_declined(
+async def test_project_evaluator_run_summary_declined_all_once_scanned_spans_were_declined(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
 ) -> None:
-    """A filtered span evaluator reads NO_MATCHES only for spans above its start that the
+    """A filtered span evaluator declined everything only for spans above its start that the
     span producer has scanned, and only while it has no work at all."""
     now = datetime.now(timezone.utc)
     declined, declined_spans = await _seed_span_project_evaluator(
@@ -2528,15 +2534,15 @@ async def test_project_evaluator_run_status_has_no_matches_once_scanned_spans_we
             "unscanned": unscanned,
         },
     ) == {
-        "declined": "NO_MATCHES",
-        "unfiltered": "NEVER_RUN",
-        "cleared": "NEVER_RUN",
-        "beforeStart": "NEVER_RUN",
-        "unscanned": "NEVER_RUN",
+        "declined": ("NEVER_RUN", True),
+        "unfiltered": ("NEVER_RUN", False),
+        "cleared": ("NEVER_RUN", False),
+        "beforeStart": ("NEVER_RUN", False),
+        "unscanned": ("NEVER_RUN", False),
     }
 
 
-async def test_project_evaluator_run_status_has_no_matches_when_only_declined_traces_exist(
+async def test_project_evaluator_run_summary_declined_all_when_only_declined_traces_exist(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
 ) -> None:
@@ -2582,10 +2588,10 @@ async def test_project_evaluator_run_status_has_no_matches_when_only_declined_tr
                 )
 
     assert await _query_run_statuses(gql_client, project_evaluator_ids) == {
-        "filteredOut": "NO_MATCHES",
-        "sampledOut": "NO_MATCHES",
-        "declinedThenEvaluated": "HEALTHY",
-        "declinedThenCleared": "NEVER_RUN",
+        "filteredOut": ("NEVER_RUN", True),
+        "sampledOut": ("NEVER_RUN", True),
+        "declinedThenEvaluated": ("HEALTHY", False),
+        "declinedThenCleared": ("NEVER_RUN", False),
     }
 
 

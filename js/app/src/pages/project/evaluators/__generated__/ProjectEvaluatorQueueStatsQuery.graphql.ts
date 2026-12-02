@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<20b01cb46762d70d19fb795117359739>>
+ * @generated SignedSource<<c4a2aef87e8bdd429a3c0db6d0187863>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ConcreteRequest } from 'relay-runtime';
 export type EvaluationQueueStatus = "DEGRADED" | "HEALTHY";
 export type EvaluationTarget = "SESSION" | "SPAN" | "TRACE";
-export type ProjectEvaluatorRunStatus = "BLOCKED" | "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "NO_MATCHES" | "STARTING";
+export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
 export type ProjectEvaluatorQueueStatsQuery$variables = {
   projectId: string;
 };

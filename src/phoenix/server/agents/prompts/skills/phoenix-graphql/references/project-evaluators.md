@@ -15,7 +15,7 @@ Below, each page under `/projects/<projectId>/evaluators` with the fields that b
 | Column | Field |
 | --- | --- |
 | enabled switch | `enabled` |
-| status | `runSummary.status`: `HEALTHY`, `DEGRADED` (oldest waiting evaluation over 10 minutes), `ERROR` (newest completed run was given up on), `STARTING`, `NO_MATCHES` (everything that arrived was outside the filter or not sampled), `NEVER_RUN` (nothing new has arrived), `BLOCKED` (a CODE evaluator's sandbox is turned off or removed), `DISABLED` |
+| status | `runSummary.status`: `HEALTHY`, `DEGRADED` (oldest waiting evaluation over 10 minutes), `ERROR` (newest completed run was given up on, or a CODE evaluator's sandbox is turned off or removed), `STARTING`, `NEVER_RUN` (`allArrivalsDeclined` when everything that arrived was outside the filter or not sampled), `DISABLED` |
 | in queue | `runSummary.queuedCount` (queued + running, retries included); `runningCount`, `oldestWaitingOrRetryingAt` |
 | results (mean score / labels; can be hidden under Columns) | `annotationScoreMetrics(timeRange, previousTimeRange, timeBinConfig) { annotationName summary { meanScore count labelFractions { label fraction } } previousSummary { meanScore } }`, over the page range capped at 30 days |
 | failure rate | `failureSummary(timeRange) { failureRate failedCount evaluatedCount lastFailedAt lastError }` |

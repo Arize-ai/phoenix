@@ -143,6 +143,7 @@ const readRow = (
         updatedAt
         runSummary {
           status
+          allArrivalsDeclined
           lastRunAt
           queuedCount
           runningCount
@@ -220,8 +221,10 @@ const readRow = (
             sandboxConfig {
               id
               name
+              enabled
               provider {
                 backendType
+                enabled
               }
             }
           }

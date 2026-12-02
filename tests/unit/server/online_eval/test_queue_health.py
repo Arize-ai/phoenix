@@ -146,7 +146,6 @@ async def test_queue_counts_stop_at_the_limit(
             last_evaluated_at=None,
             last_failed_at=None,
             queued=evaluators[stuck],
-            has_no_matches=False,
             now=datetime.now(timezone.utc),
         )
         == "DEGRADED"
@@ -232,41 +231,17 @@ async def test_oldest_wait_is_the_earliest_queued_not_the_lowest_id(
 
 
 @pytest.mark.parametrize(
-    ("enabled", "blocked", "evaluated_ago", "failed_ago", "waited", "has_no_matches", "expected"),
+    ("enabled", "blocked", "evaluated_ago", "failed_ago", "waited", "expected"),
     [
-        (
-            False,
-            True,
-            timedelta(seconds=5),
-            timedelta(seconds=1),
-            timedelta(hours=1),
-            False,
-            "DISABLED",
-        ),
-        (
-            True,
-            True,
-            timedelta(minutes=5),
-            timedelta(seconds=1),
-            timedelta(hours=1),
-            False,
-            "BLOCKED",
-        ),
-        (
-            True,
-            False,
-            timedelta(minutes=5),
-            timedelta(seconds=1),
-            timedelta(hours=1),
-            False,
-            "ERROR",
-        ),
+        (False, True, timedelta(seconds=5), timedelta(seconds=1), timedelta(hours=1), "DISABLED"),
+        (True, False, timedelta(minutes=5), timedelta(seconds=1), timedelta(hours=1), "ERROR"),
+        # Its sandbox is unavailable, so it is an error even though its last run succeeded.
+        (True, True, timedelta(seconds=5), None, timedelta(hours=1), "ERROR"),
         # Its own oldest queued evaluation, a retry, has waited an hour.
-        (True, False, timedelta(seconds=5), None, timedelta(hours=1), False, "DEGRADED"),
-        (True, False, timedelta(seconds=5), timedelta(minutes=5), timedelta(0), False, "HEALTHY"),
-        (True, False, None, None, timedelta(0), True, "STARTING"),
-        (True, False, None, None, None, True, "NO_MATCHES"),
-        (True, False, None, None, None, False, "NEVER_RUN"),
+        (True, False, timedelta(seconds=5), None, timedelta(hours=1), "DEGRADED"),
+        (True, False, timedelta(seconds=5), timedelta(minutes=5), timedelta(0), "HEALTHY"),
+        (True, False, None, None, timedelta(0), "STARTING"),
+        (True, False, None, None, None, "NEVER_RUN"),
     ],
 )
 def test_project_evaluator_run_status_precedence(
@@ -275,7 +250,6 @@ def test_project_evaluator_run_status_precedence(
     evaluated_ago: Optional[timedelta],
     failed_ago: Optional[timedelta],
     waited: Optional[timedelta],
-    has_no_matches: bool,
     expected: ProjectEvaluatorRunStatus,
 ) -> None:
     now = datetime.now(timezone.utc)
@@ -290,7 +264,6 @@ def test_project_evaluator_run_status_precedence(
         last_evaluated_at=None if evaluated_ago is None else now - evaluated_ago,
         last_failed_at=None if failed_ago is None else now - failed_ago,
         queued=queued,
-        has_no_matches=has_no_matches,
         now=now,
     )
     assert status == expected

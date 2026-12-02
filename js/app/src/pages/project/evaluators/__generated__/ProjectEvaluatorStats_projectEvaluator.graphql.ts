@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a0f31b0907e79c69c3225246b8d3af4e>>
+ * @generated SignedSource<<dcb3c5eea14ea44f36b7aef22d53a4de>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,8 @@
 
 import { ReaderFragment } from 'relay-runtime';
 export type EvaluationTarget = "SESSION" | "SPAN" | "TRACE";
-export type ProjectEvaluatorRunStatus = "BLOCKED" | "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "NO_MATCHES" | "STARTING";
+export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
+export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorStats_projectEvaluator$data = {
   readonly createdAt: string;
@@ -21,12 +22,22 @@ export type ProjectEvaluatorStats_projectEvaluator$data = {
     readonly shareOfEvaluationTime: number | null;
   };
   readonly evaluationTarget: EvaluationTarget;
+  readonly evaluator: {
+    readonly kind: EvaluatorKind;
+    readonly sandboxConfig?: {
+      readonly enabled: boolean;
+      readonly provider: {
+        readonly enabled: boolean;
+      };
+    } | null;
+  };
   readonly filterCondition: string;
   readonly id: string;
   readonly project: {
     readonly id: string;
   };
   readonly runSummary: {
+    readonly allArrivalsDeclined: boolean;
     readonly lastError: string | null;
     readonly lastRunAt: string | null;
     readonly oldestWaitingOrRetryingAt: string | null;
@@ -49,6 +60,13 @@ var v0 = {
   "args": null,
   "kind": "ScalarField",
   "name": "id",
+  "storageKey": null
+},
+v1 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "enabled",
   "storageKey": null
 };
 return {
@@ -108,6 +126,55 @@ return {
     {
       "alias": null,
       "args": null,
+      "concreteType": null,
+      "kind": "LinkedField",
+      "name": "evaluator",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "kind",
+          "storageKey": null
+        },
+        {
+          "kind": "InlineFragment",
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "SandboxConfig",
+              "kind": "LinkedField",
+              "name": "sandboxConfig",
+              "plural": false,
+              "selections": [
+                (v1/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "concreteType": "SandboxProvider",
+                  "kind": "LinkedField",
+                  "name": "provider",
+                  "plural": false,
+                  "selections": [
+                    (v1/*:: as any*/)
+                  ],
+                  "storageKey": null
+                }
+              ],
+              "storageKey": null
+            }
+          ],
+          "type": "CodeEvaluator",
+          "abstractKey": null
+        }
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
       "concreteType": "ProjectEvaluatorRunSummary",
       "kind": "LinkedField",
       "name": "runSummary",
@@ -118,6 +185,13 @@ return {
           "args": null,
           "kind": "ScalarField",
           "name": "status",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "allArrivalsDeclined",
           "storageKey": null
         },
         {
@@ -208,6 +282,6 @@ return {
 };
 })();
 
-(node as any).hash = "79371e902fe5ce786399fcc189b342b5";
+(node as any).hash = "7a5b454543364cf63f436f91add81da7";
 
 export default node;

@@ -144,13 +144,6 @@ class ProjectEvaluatorRunStatus(Enum):
         "NEVER_RUN",
         description="No evaluation on record has completed or is waiting to run.",
     )
-    NO_MATCHES = strawberry.enum_value(
-        "NO_MATCHES",
-        description=(
-            "Nothing it could evaluate was selected: everything that arrived was outside its "
-            "filter or not sampled."
-        ),
-    )
     STARTING = strawberry.enum_value(
         "STARTING",
         description="Evaluations are waiting to run and none has completed yet.",
@@ -161,7 +154,11 @@ class ProjectEvaluatorRunStatus(Enum):
     )
     ERROR = strawberry.enum_value(
         "ERROR",
-        description="The most recent evaluation run failed and will not be retried.",
+        description=(
+            "The most recent evaluation run failed and will not be retried, or it is a CODE "
+            "evaluator whose sandbox config was removed, or whose sandbox config or provider "
+            "is turned off, so no new evaluations are scheduled."
+        ),
     )
     DEGRADED = strawberry.enum_value(
         "DEGRADED",
@@ -173,13 +170,6 @@ class ProjectEvaluatorRunStatus(Enum):
     DISABLED = strawberry.enum_value(
         "DISABLED",
         description="Turned off. No new evaluations are scheduled.",
-    )
-    BLOCKED = strawberry.enum_value(
-        "BLOCKED",
-        description=(
-            "A CODE evaluator whose sandbox config was removed, or whose sandbox config or "
-            "provider is turned off. No new evaluations are scheduled until it is available."
-        ),
     )
 
 
@@ -196,13 +186,12 @@ class ProjectEvaluatorRunSummary:
     status: ProjectEvaluatorRunStatus = strawberry.field(
         description=(
             "From this evaluator's own evaluations only; the shared queue's status does not "
-            "affect it. DISABLED when turned off. Otherwise BLOCKED when its sandbox is "
-            "unavailable, ERROR when the newest completed "
-            "run was given up on, DEGRADED when its oldest evaluation waiting to run, "
+            "affect it. DISABLED when turned off. Otherwise ERROR when the newest completed "
+            "run was given up on or its sandbox is unavailable, DEGRADED when its oldest "
+            "evaluation waiting to run, "
             "including ones awaiting a retry, has waited over "
             f"{_DEGRADED_QUEUE_WAIT_MINUTES} minutes, HEALTHY when the newest completed run "
             "produced an annotation, STARTING when work is waiting but none has completed, "
-            "NO_MATCHES when everything that arrived was outside its filter or not sampled, "
             "NEVER_RUN otherwise."
         )
     )
@@ -225,6 +214,12 @@ class ProjectEvaluatorRunSummary:
         description=(
             "When this evaluator's longest-waiting evaluation, including ones awaiting a "
             "retry, was queued, or null if none is waiting. Running evaluations are not waiting."
+        )
+    )
+    all_arrivals_declined: bool = strawberry.field(
+        description=(
+            "True when the status is NEVER_RUN and everything that arrived since it was "
+            "created, turned on, or rescoped was outside its filter or not sampled."
         )
     )
     project_evaluator_id: strawberry.Private[int]
@@ -278,7 +273,6 @@ def _project_evaluator_run_summary(
         last_evaluated_at=last_evaluated_at,
         last_failed_at=last_failed_at,
         queued=queued,
-        has_no_matches=scheduling.has_no_matches,
         now=datetime.now(timezone.utc),
     )
     return ProjectEvaluatorRunSummary(
@@ -287,6 +281,7 @@ def _project_evaluator_run_summary(
         queued_count=queued.queued_count,
         running_count=queued.running_count,
         oldest_waiting_or_retrying_at=queued.oldest_waiting_or_retrying_at,
+        all_arrivals_declined=status == "NEVER_RUN" and scheduling.all_arrivals_declined,
         project_evaluator_id=project_evaluator_id,
     )
 
