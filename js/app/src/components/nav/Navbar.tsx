@@ -207,7 +207,7 @@ export function ArizeAXLink({ isExpanded }: { isExpanded: boolean }) {
   return (
     <ExternalLink
       href="https://app.arize.com/auth/join?signup_product=phoenix&utm_source=phoenix&utm_medium=product&utm_campaign=px_local_try_ax&utm_content=side_nav"
-      leadingVisual={<Icon svg={<Icons.CloudUpload />} />}
+      leadingVisual={<Icon svg={<Icons.ExternalLink />} />}
       text="Try Arize AX"
       isExpanded={isExpanded}
     />
