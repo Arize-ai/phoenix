@@ -198,6 +198,17 @@ def test_language_detection_returns_label_with_no_score() -> None:
         "hindi",
         "spanish",
         "french",
+        "arabic",
+        "portuguese",
+        "russian",
+        "japanese",
+        "german",
+        "korean",
+        "italian",
+        "indonesian",
+        "bengali",
+        "turkish",
+        "mixed",
         "other",
     ]
     assert evaluator.label_score_map is None
