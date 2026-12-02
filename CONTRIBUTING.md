@@ -84,10 +84,6 @@ We reserve work on ongoing feature branches and milestones for the Phoenix team.
 
 Code that lands in `main` must be compatible with the latest stable release. It may contain additional features but no breaking changes. We should be able to release a new minor version from the tip of `main` at any time.
 
-### Active feature branches
-
-- [Project Evaluators / Online Evals (#11650)](https://github.com/Arize-ai/phoenix/issues/11650) uses `version-online-evals`.
-
 ## Bugs
 
 We use GitHub issues to track bugs. We keep a close eye on this and try to make it clear when we have an internal fix in progress. Before filing a new task, try to make sure your problem doesn't already exist.

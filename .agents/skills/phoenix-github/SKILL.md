@@ -684,8 +684,11 @@ gh api graphql -f query='
 
 ## Standard Issues
 
-When new work belongs to a clear parent issue, create it as a GitHub sub-issue using the parent’s **Add sub-issue** menu or the `addSubIssue` API. Preserve the parent’s checklist if it uses one. For an ongoing feature branch, label the umbrella `feature branch` and add its standalone `Target branch: <branch>` line. The Factory propagates the label to GitHub sub-issues. When the branch lands in `main`, clear the label from the umbrella and its sub-issues and remove the entry from `CONTRIBUTING.md`.
+When new work belongs to a clear parent issue, create it as a GitHub sub-issue using the parent’s **Add sub-issue** menu or the `addSubIssue` API. Preserve the parent’s checklist if it uses one. For an ongoing feature branch, label the umbrella `feature branch` and add its standalone `Target branch: <branch>` line. The Factory propagates the label to GitHub sub-issues. When the branch lands in `main`, clear the label from the umbrella and its sub-issues and remove its entry from the list below.
 
+### Active Feature-Branch Milestones
+
+- For any issue associated with Online Evals (`version-online-evals`), create it as a GitHub sub-issue of [Project Evaluators #11650](https://github.com/Arize-ai/phoenix/issues/11650).
 
 ### Bug Report
 
