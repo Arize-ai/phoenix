@@ -83,12 +83,11 @@ function isCriteriaClassificationEvaluatorArgs<
     | CreateCriteriaClassificationEvaluatorArgs<RecordType>
 ): args is CreateCriteriaClassificationEvaluatorArgs<RecordType> {
   // A plain label list (readonly string[]) is label-only classification, not
-  // criteria. Criteria are objects ({ name, instruction, labels, ... }), so
-  // only an array whose elements are objects is a criteria list.
-  return (
-    Array.isArray(args.choices) &&
-    args.choices.length > 0 &&
-    typeof args.choices[0] === "object" &&
-    args.choices[0] !== null
-  );
+  // criteria. Criteria are objects ({ name, instruction, labels, ... }). Treat
+  // any array as criteria unless it is a non-empty list of strings, so an empty
+  // array still routes to the criteria path and is rejected as "no criteria".
+  if (!Array.isArray(args.choices)) {
+    return false;
+  }
+  return !(args.choices.length > 0 && typeof args.choices[0] === "string");
 }
