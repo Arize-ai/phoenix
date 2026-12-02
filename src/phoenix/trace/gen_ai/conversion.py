@@ -178,25 +178,25 @@ def get_openinference_message_attributes(
     )
     if sys_parts:
         sys_msg = ChatMessage.model_construct(role=Role.system, parts=list(sys_parts))
-        msg_flat, num_emitted_messages = _flatten_message(
+        message_attributes, num_emitted_messages = _flatten_message(
             sys_msg, SpanAttributes.LLM_INPUT_MESSAGES, next_input_index
         )
-        oi_attributes.update(msg_flat)
+        oi_attributes.update(message_attributes)
         next_input_index += num_emitted_messages
 
     for in_msg in _validate_root_list(attributes.get(gen_ai.GEN_AI_INPUT_MESSAGES), InputMessages):
-        msg_flat, num_emitted_messages = _flatten_message(
+        message_attributes, num_emitted_messages = _flatten_message(
             in_msg, SpanAttributes.LLM_INPUT_MESSAGES, next_input_index
         )
-        oi_attributes.update(msg_flat)
+        oi_attributes.update(message_attributes)
         next_input_index += num_emitted_messages
 
     next_output_index = 0
     for out_msg in _validate_output_messages(attributes.get(gen_ai.GEN_AI_OUTPUT_MESSAGES)):
-        msg_flat, num_emitted_messages = _flatten_message(
+        message_attributes, num_emitted_messages = _flatten_message(
             out_msg, SpanAttributes.LLM_OUTPUT_MESSAGES, next_output_index
         )
-        oi_attributes.update(msg_flat)
+        oi_attributes.update(message_attributes)
         next_output_index += num_emitted_messages
 
     return oi_attributes
