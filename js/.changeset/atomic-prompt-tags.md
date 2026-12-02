@@ -2,4 +2,5 @@
 "@arizeai/phoenix-client": patch
 ---
 
-Update generated API types to support atomic prompt creation with tags.
+Add the optional `tags` field to the generated prompt creation API types.
+The `createPrompt()` helper does not yet expose tags.

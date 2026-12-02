@@ -130,6 +130,8 @@ Manage prompt templates and versions:
 
 Pass tag names to `prompts.create()` to save the version and its tags atomically.
 This requires Phoenix 22.2.0 or later. Duplicate tag names are applied once.
+The `tags` argument accepts names only. To set tag descriptions, use a separate
+`prompts.tags.create()` call.
 
 ```python
 from phoenix.client import Client

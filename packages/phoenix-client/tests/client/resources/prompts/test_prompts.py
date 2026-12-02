@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping, Sequence
+from collections.abc import Iterable
+from typing import Any, Literal, Mapping, Sequence
 
 import httpx
 import pytest
@@ -187,11 +188,18 @@ class TestAsyncPromptsCreate:
 @pytest.mark.parametrize("is_async", [False, True])
 class TestPromptsCreateWithTags:
     @pytest.mark.parametrize(
+        "tag_container",
+        ["list", "tuple", "set", "generator", "dict_keys"],
+    )
+    @pytest.mark.parametrize(
         "tags", [None, [], ["production"], ("staging", "production"), ["production", "production"]]
     )
     @pytest.mark.asyncio
     async def test_create_assigns_tags_to_created_version(
-        self, is_async: bool, tags: Sequence[str] | None
+        self,
+        is_async: bool,
+        tags: Sequence[str] | None,
+        tag_container: Literal["list", "tuple", "set", "generator", "dict_keys"],
     ) -> None:
         created_version = _make_prompt_version()
         requests: list[httpx.Request] = []
@@ -202,16 +210,29 @@ class TestPromptsCreateWithTags:
 
         transport = httpx.MockTransport(handler)
         version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        tag_names: Iterable[str] | None
+        if tags is None:
+            tag_names = None
+        elif tag_container == "list":
+            tag_names = list(tags)
+        elif tag_container == "tuple":
+            tag_names = tuple(tags)
+        elif tag_container == "set":
+            tag_names = set(tags)
+        elif tag_container == "generator":
+            tag_names = (tag for tag in tags)
+        else:
+            tag_names = dict.fromkeys(tags).keys()
         if is_async:
             async with httpx.AsyncClient(
                 transport=transport, base_url="http://test"
             ) as async_client:
                 result = await AsyncPrompts(async_client).create(
-                    version=version, name="my-prompt", tags=tags
+                    version=version, name="my-prompt", tags=tag_names
                 )
         else:
             with httpx.Client(transport=transport, base_url="http://test") as client:
-                result = Prompts(client).create(version=version, name="my-prompt", tags=tags)
+                result = Prompts(client).create(version=version, name="my-prompt", tags=tag_names)
 
         assert result.id == created_version["id"]
         assert [(request.method, request.url.path) for request in requests] == [
@@ -219,7 +240,9 @@ class TestPromptsCreateWithTags:
         ]
         body = json.loads(requests[0].content)
         if tags:
-            assert body["tags"] == [{"name": tag} for tag in dict.fromkeys(tags)]
+            assert sorted(body["tags"], key=lambda tag: tag["name"]) == [
+                {"name": tag} for tag in sorted(set(tags))
+            ]
         else:
             assert "tags" not in body
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from typing import Any, Optional, Union, cast
 
 import httpx
@@ -25,9 +25,9 @@ from phoenix.client.utils.server_requirements import (
 logger = logging.getLogger(__name__)
 
 
-def _build_prompt_tags(*, tags: Optional[Sequence[str]]) -> list[v1.PromptVersionTagData]:
+def _build_prompt_tags(*, tags: Optional[Iterable[str]]) -> list[v1.PromptVersionTagData]:
     if isinstance(tags, str):
-        raise TypeError("tags must be a sequence of tag names, not a string")
+        raise TypeError("tags must be an iterable of tag names, not a string")
     return [v1.PromptVersionTagData(name=tag) for tag in dict.fromkeys(tags or ())]
 
 
@@ -169,7 +169,7 @@ class Prompts:
         name: str,
         prompt_description: Optional[str] = None,
         prompt_metadata: Optional[dict[str, Any]] = None,
-        tags: Optional[Sequence[str]] = None,
+        tags: Optional[Iterable[str]] = None,
     ) -> PromptVersion:
         """
         Creates a new version for the prompt under the name specified. The prompt will
@@ -184,14 +184,15 @@ class Prompts:
                 If prompt already exists, this value is ignored by the server.
             prompt_metadata (Optional[dict[str, Any]]): An optional metadata dictionary
                 for the prompt. If prompt already exists, this value is ignored by the server.
-            tags (Optional[Sequence[str]]): Tag names to assign to the created version.
+            tags (Optional[Iterable[str]]): Tag names to assign to the created version.
                 Existing tags with these names on this prompt move to the new version.
+                To set tag descriptions, use a separate prompts.tags.create() call.
 
         Returns:
             PromptVersion: The created prompt version data.
 
         Raises:
-            TypeError: If tags is a string instead of a sequence of tag names.
+            TypeError: If tags is a string instead of an iterable of tag names.
             phoenix.client.exceptions.PhoenixException: If tags are provided and the server
                 is older than Phoenix 22.2.0.
             httpx.HTTPStatusError: If creating the version or assigning a tag fails.
@@ -568,7 +569,7 @@ class AsyncPrompts:
         name: str,
         prompt_description: Optional[str] = None,
         prompt_metadata: Optional[dict[str, Any]] = None,
-        tags: Optional[Sequence[str]] = None,
+        tags: Optional[Iterable[str]] = None,
     ) -> PromptVersion:
         """
         Creates a new version for the prompt under the name specified. The prompt will
@@ -583,14 +584,15 @@ class AsyncPrompts:
                 If prompt already exists, this value is ignored by the server.
             prompt_metadata (Optional[dict[str, Any]]): An optional metadata dictionary
                 for the prompt. If prompt already exists, this value is ignored by the server.
-            tags (Optional[Sequence[str]]): Tag names to assign to the created version.
+            tags (Optional[Iterable[str]]): Tag names to assign to the created version.
                 Existing tags with these names on this prompt move to the new version.
+                To set tag descriptions, use a separate prompts.tags.create() call.
 
         Returns:
             PromptVersion: The created prompt version data.
 
         Raises:
-            TypeError: If tags is a string instead of a sequence of tag names.
+            TypeError: If tags is a string instead of an iterable of tag names.
             phoenix.client.exceptions.PhoenixException: If tags are provided and the server
                 is older than Phoenix 22.2.0.
             httpx.HTTPStatusError: If creating the version or assigning a tag fails.
