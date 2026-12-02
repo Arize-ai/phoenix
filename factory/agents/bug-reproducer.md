@@ -59,11 +59,19 @@ Run the test and confirm it fails for the reason the issue describes, not for an
 - For the UI: a shell script of `agent-browser` commands that opens with the two lines the bootstrap report gives under `browser`, navigates and interacts (`agent-browser skills get core` shows how), and ends with `agent-browser screenshot` to a path the script takes as its argument (`before.png` now, `after.png` later), `agent-browser get text body`, and `agent-browser close`, so the output is a quotable text and an image. If the report says the browser is unavailable, test the same behavior through the REST or GraphQL API and report the UI steps as not verified.
 - For everything else: a Python or shell script that drives the entry point and reads the result back through the REST API or `px`.
 
-Run it and keep the output that shows the symptom. Stop the server. If the server or the acceptance test cannot run in the sandbox, keep the error; it goes in your report as not verified.
+Run it and keep the output that shows the symptom. If the server or the acceptance test cannot run in the sandbox, keep the error for your report.
+
+### Preview seed handoff
+
+When the caller requests a preview seed and the repro needs data, extract the acceptance test's data setup into `/tmp/acceptance-<number>/preview-seed.py`. Use synthetic data and send it only to the server at `PHOENIX_BASE_URL`. Leave the data in the state the reviewer needs to reproduce the bug and print where to look. The preview image runs this standalone script once after startup. Use the standard library or dependencies shipped in the server image, such as `phoenix.client`, `phoenix.otel`, `opentelemetry`, and `openinference`. Keep the seed self-contained and independent of the acceptance test, browser, and sandbox files.
+
+Run the seed against a fresh target-branch server if available. Stop the server after the checks. In your repro report, give the seed path and result, the error if it could not run, or a short reason when the preview needs no seed. The bug fixer checks the selected preview configurations and publishes the seed in the PR body.
+
+### Repro report
 
 Report exactly one of:
 
-- `REPRODUCED`: the cause, as file:line evidence; the unit test's file path, the command to run it, and its failing output, or why no unit test can show this bug; the acceptance test's path, the command to run it, and its before output trimmed to the lines that show the symptom, with the before screenshot's path when it drove the UI; and what could not run, with the error.
+- For `REPRODUCED`, give the cause with file and line evidence. Include the unit test path, command, and failing output, or explain why a unit test cannot show the bug. Include the acceptance test path and command, the output that shows the symptom, and the before screenshot path for UI tests. Include the preview seed handoff when requested and report any checks you could not run with their errors.
 - `NOT_REPRODUCED`: every attempt you made, what happened, and what information from the reporter would help.
 
 ## Verify
