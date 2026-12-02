@@ -40,11 +40,13 @@ export class ClassificationEvaluator<
    */
   readonly choices: ChoicesType;
 
-  constructor(args: CreateClassificationEvaluatorArgs<RecordType>) {
+  constructor(
+    args: CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
+  ) {
     super(args);
     this.promptTemplate = args.promptTemplate;
     this.model = args.model;
-    this.choices = args.choices as ChoicesType;
+    this.choices = args.choices;
     this.evaluatorFn = createClassifierFn<RecordType>({
       ...args,
     });

@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "language_detection",
   description: "Detect the primary natural language used throughout a conversation session. This eval is purely descriptive — it does not judge whether the language used was correct, expected, or consistent with anything else.",
   optimizationDirection: "NEUTRAL",
@@ -65,4 +65,4 @@ In the explanation, go through the source text and note the language of each sub
   "french",
   "other"
 ],
-};
+} satisfies ClassificationEvaluatorConfig;

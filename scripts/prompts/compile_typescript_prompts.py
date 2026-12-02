@@ -31,7 +31,7 @@ CLASSIFICATION_EVALUATOR_CONFIG_FILE_TEMPLATE = """\
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const {{ config_name }}: ClassificationEvaluatorConfig = {
+export const {{ config_name }} = {
   name: "{{ evaluator_name }}",
   description: "{{ description }}",
   optimizationDirection: "{{ optimization_direction }}",
@@ -44,7 +44,7 @@ export const {{ config_name }}: ClassificationEvaluatorConfig = {
     },
   ],
   choices: {{ choices_json }},
-};
+} satisfies ClassificationEvaluatorConfig;
 """
 
 INDEX_TEMPLATE = """\

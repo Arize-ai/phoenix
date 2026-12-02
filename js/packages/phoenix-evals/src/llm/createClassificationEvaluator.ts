@@ -9,7 +9,7 @@ export function createClassificationEvaluator<
   RecordType extends Record<string, unknown>,
   ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >(
-  args: CreateClassificationEvaluatorArgs<RecordType>
+  args: CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
 ): ClassificationEvaluator<RecordType, ChoicesType> {
   return new ClassificationEvaluator<RecordType, ChoicesType>(args);
 }

@@ -1,5 +1,13 @@
 import { openai } from "@ai-sdk/openai";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from "vitest";
 
 import { createLanguageDetectionEvaluator } from "../../src/llm/createLanguageDetectionEvaluator";
 import * as generateClassificationModule from "../../src/llm/generateClassification";
@@ -70,5 +78,30 @@ describe("createLanguageDetectionEvaluator", () => {
     });
     expect(result.label).toBe("yes");
     expect(result.score).toBe(1);
+  });
+
+  it("carries the choices type through to .choices", () => {
+    const defaultEval = createLanguageDetectionEvaluator({ model });
+    expectTypeOf(defaultEval.choices).toEqualTypeOf<readonly string[]>();
+    // A label list has .map; this is the shape the default produces.
+    expectTypeOf(defaultEval.choices.map).toBeFunction();
+
+    const arrayEval = createLanguageDetectionEvaluator({
+      model,
+      choices: ["english", "other"],
+    });
+    expectTypeOf(arrayEval.choices).toEqualTypeOf<string[]>();
+
+    const scoreMapEval = createLanguageDetectionEvaluator({
+      model,
+      choices: { yes: 1, no: 0 },
+    });
+    expectTypeOf(scoreMapEval.choices).toEqualTypeOf<{
+      yes: number;
+      no: number;
+    }>();
+    // Regression guard for the bug this fix closes: a score map is not an array,
+    // so .choices must not expose array members like `map` at the type level.
+    expectTypeOf(scoreMapEval.choices).not.toHaveProperty("map");
   });
 });

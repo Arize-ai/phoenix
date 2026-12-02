@@ -85,7 +85,9 @@ export type ClassificationChoices =
 /**
  * The arguments for creating a classification-based evaluator
  */
-export interface CreateClassifierArgs extends WithTelemetry {
+export interface CreateClassifierArgs<
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
+> extends WithTelemetry {
   /*
    * The model to use for classification / evaluation
    */
@@ -95,7 +97,7 @@ export interface CreateClassifierArgs extends WithTelemetry {
    * A map attaches a score to each label, e.g. { "correct": 1, "incorrect": 0 }.
    * A list of labels returns the label and no score.
    */
-  choices: ClassificationChoices;
+  choices: ChoicesType;
   /**
    * The prompt template to use for classification
    */
@@ -130,8 +132,11 @@ export type CreateLLMEvaluatorArgs<RecordType extends Record<string, unknown>> =
 
 export interface CreateClassificationEvaluatorArgs<
   RecordType extends Record<string, unknown>,
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >
-  extends CreateClassifierArgs, CreateLLMEvaluatorArgs<RecordType> {
+  extends
+    CreateClassifierArgs<ChoicesType>,
+    CreateLLMEvaluatorArgs<RecordType> {
   /**
    * The prompt template to use for classification
    */

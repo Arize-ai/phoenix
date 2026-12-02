@@ -38,7 +38,9 @@ function choicesToLabels(
  */
 export function createClassifierFn<
   RecordToEvaluate extends Record<string, unknown>,
->(args: CreateClassifierArgs): EvaluatorFn<RecordToEvaluate> {
+>(
+  args: CreateClassifierArgs<ClassificationChoices>
+): EvaluatorFn<RecordToEvaluate> {
   const { model, choices, promptTemplate, ...rest } = args;
 
   return async (args: RecordToEvaluate): Promise<EvaluationResult> => {

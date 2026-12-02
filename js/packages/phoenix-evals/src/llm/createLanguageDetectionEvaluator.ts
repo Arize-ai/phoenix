@@ -1,18 +1,22 @@
 import { LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG } from "../__generated__/default_templates";
-import type { CreateClassificationEvaluatorArgs } from "../types/evals";
+import type {
+  ClassificationChoices,
+  CreateClassificationEvaluatorArgs,
+} from "../types/evals";
 import type { ClassificationEvaluator } from "./ClassificationEvaluator";
 import { createClassificationEvaluator } from "./createClassificationEvaluator";
 
 export interface LanguageDetectionEvaluatorArgs<
   RecordType extends Record<string, unknown> =
     LanguageDetectionEvaluationRecord,
+  ChoicesType extends ClassificationChoices = readonly string[],
 > extends Omit<
-  CreateClassificationEvaluatorArgs<RecordType>,
+  CreateClassificationEvaluatorArgs<RecordType, ChoicesType>,
   "promptTemplate" | "choices" | "optimizationDirection" | "name"
 > {
   optimizationDirection?: CreateClassificationEvaluatorArgs<RecordType>["optimizationDirection"];
   name?: CreateClassificationEvaluatorArgs<RecordType>["name"];
-  choices?: CreateClassificationEvaluatorArgs<RecordType>["choices"];
+  choices?: ChoicesType;
   promptTemplate?: CreateClassificationEvaluatorArgs<RecordType>["promptTemplate"];
 }
 
@@ -52,20 +56,25 @@ export type LanguageDetectionEvaluationRecord = {
 export function createLanguageDetectionEvaluator<
   RecordType extends Record<string, unknown> =
     LanguageDetectionEvaluationRecord,
+  ChoicesType extends ClassificationChoices = readonly string[],
 >(
-  args: LanguageDetectionEvaluatorArgs<RecordType>
-): ClassificationEvaluator<RecordType, readonly string[]> {
+  args: LanguageDetectionEvaluatorArgs<RecordType, ChoicesType>
+): ClassificationEvaluator<RecordType, ChoicesType> {
   const {
-    choices = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.choices,
+    choices,
     promptTemplate = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.template,
     optimizationDirection = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.optimizationDirection,
     name = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.name,
     ...rest
   } = args;
-  return createClassificationEvaluator<RecordType, readonly string[]>({
+  return createClassificationEvaluator<RecordType, ChoicesType>({
     ...rest,
     promptTemplate,
-    choices,
+    // The default label list is only reached when `choices` is absent, in which
+    // case ChoicesType is its `readonly string[]` default; an override keeps its
+    // own inferred type end to end.
+    choices: (choices ??
+      LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.choices) as ChoicesType,
     optimizationDirection,
     name,
   });
