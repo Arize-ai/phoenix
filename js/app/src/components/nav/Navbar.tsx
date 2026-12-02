@@ -195,6 +195,25 @@ export function GitHubLink({ isExpanded }: { isExpanded: boolean }) {
   );
 }
 
+/**
+ * Quiet exit ramp from self-hosted Phoenix to Arize AX Free signup.
+ * Hidden on managed deployments (`managementUrl` set), same heuristic as
+ * {@link VersionUpdateNotice}. Peer of Star on GitHub — not a promo banner.
+ */
+export function ArizeAXLink({ isExpanded }: { isExpanded: boolean }) {
+  if (window.Config.managementUrl) {
+    return null;
+  }
+  return (
+    <ExternalLink
+      href="https://app.arize.com/auth/signup?signup_product=phoenix&utm_source=phoenix&utm_medium=product&utm_campaign=px_local_try_ax&utm_content=side_nav"
+      leadingVisual={<Icon svg={<Icons.CloudUpload />} />}
+      text="Arize AX"
+      isExpanded={isExpanded}
+    />
+  );
+}
+
 export function Brand() {
   return (
     <Link

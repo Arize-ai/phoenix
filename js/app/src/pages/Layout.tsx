@@ -24,6 +24,7 @@ import { ToastRegion } from "@phoenix/components/core/toast/ToastRegion";
 import { APP_FLOATING_Z_INDEX } from "@phoenix/components/core/zIndex";
 import {
   AccountMenu,
+  ArizeAXLink,
   Brand,
   GitHubLink,
   NavBreadcrumb,
@@ -402,6 +403,11 @@ function SideNavContent({
           <li key="github">
             <GitHubLink isExpanded={isExpanded} />
           </li>
+          {!window.Config.managementUrl ? (
+            <li key="arize-ax">
+              <ArizeAXLink isExpanded={isExpanded} />
+            </li>
+          ) : null}
           <li key="settings">
             <NavLink
               to="/settings"
