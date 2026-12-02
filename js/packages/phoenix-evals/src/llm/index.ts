@@ -15,5 +15,7 @@ export * from "./createToolResponseHandlingEvaluator";
 export * from "./createToolSelectionEvaluator";
 export * from "./createToxicityEvaluator";
 export * from "./createUserFrictionEvaluator";
+export * from "./CriteriaClassificationEvaluator";
 export * from "./generateClassification";
+export * from "./generateClassifications";
 export * from "./LLMEvaluator";

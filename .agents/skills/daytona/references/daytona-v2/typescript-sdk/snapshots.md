@@ -2,7 +2,7 @@
 
 Captures of the memory and disk of a running sandbox that new sandboxes resume from.
 
-Snapshots are captures of the complete state of a running sandbox at one point in time: its memory, its running processes, and its disk. A sandbox restored from a snapshot continues from that point instead of booting and repeating its setup. The same snapshot can be restored many times, and each restore produces an identical copy of the captured state.
+Snapshots are saved copies of a sandbox at one point in time. A new sandbox starts from a snapshot instead of a clean install, so the setup that many sandboxes share runs only once.
 
 Daytona saves a snapshot as a running sandbox frozen at one moment, under a name and apart from the sandbox it came from. A sandbox restored from it is a new sandbox that picks up the captured processes and memory where they stopped, with the CPU, memory, and disk of the source. The snapshot outlives its source, so deleting the source sandbox leaves it in place.
 
@@ -30,7 +30,7 @@ Snapshots let a new sandbox resume a running state without booting and repeating
 
 - **Checkpoints of running work.** A full snapshot saves the memory and disk of a running sandbox. A restore resumes the captured processes instead of starting them again. The capture runs in the background, and the source sandbox keeps running if the capture fails.
 
-- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, served from a warm template, or restored from a memory snapshot.
+- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
 
 - **Evaluation and reinforcement learning (RL).** Each test case or episode resumes from the same snapshot. Results do not depend on another run. Every restored sandbox keeps the CPU, memory, and disk of the source, so each run gets the same resources.
 
@@ -44,14 +44,19 @@ Create a snapshot to copy the memory and disk of a running sandbox at one point 
 
 A snapshot is taken from a running sandbox. The sandbox is paused while its memory and disk are captured and resumes afterwards, so a failed capture leaves the source running as before.
 
-Create a snapshot of a running sandbox and wait until it is ready, then [restore it](#restore-snapshots) into new sandboxes. Deleting the source sandbox during the capture fails the snapshot. The source can be a persistent sandbox, one served from a warm template, or one restored from a memory snapshot. The snapshot starts as pending, is building while the host captures the sandbox, and becomes ready when the capture of the sandbox finishes.
+Create a snapshot of a running sandbox and wait until it is ready, then [restore it](#restore-snapshots) into new sandboxes. Deleting the source sandbox during the capture fails the snapshot. The source can be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. The snapshot starts as pending, is building while the host captures the sandbox, and becomes ready when the capture of the sandbox finishes.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Snapshot**
+4. Enter the name in **Snapshot name**
+5. Click **Create snapshot**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
 const daytona = new Daytona()
-// Snapshot capture needs a sandbox that is persistent, served from a warm template,
-// or restored from a memory snapshot
+// A sandbox created from the default image can be captured
 const sandbox = await daytona.v2.create()
 
 const snapshot = await sandbox.createSnapshot('my-snapshot')
@@ -64,13 +69,13 @@ console.log(snapshot.id, snapshot.kind, snapshot.status)
 
 > **Notes:**
 >
-> - **Prerequisites:** The sandbox must be running. The sandbox must be persistent, served from a warm template, or restored from a memory snapshot.
-> - **Compatibility:** A sandbox created from a filesystem snapshot, or an ephemeral sandbox with volumes attached, cannot be captured. Windows and macOS sandboxes cannot be captured.
+> - **Prerequisites:** The sandbox must be running. The sandbox must be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
+> - **Compatibility:** A sandbox that is not persistent and was created from a filesystem snapshot, or a sandbox with volumes attached, cannot be captured. Windows and macOS sandboxes cannot be captured.
 > - **Polling:** Repeat daytona.v2.snapshots.get() with wait set to `'ready'` until the status is `ready` or `failed`.
 
 | **Kind**         | **Captures**                                         | **Restore behavior**                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`full`**       | Memory and disk of a Linux sandbox                   | Resumes the captured processes and memory. Requires a sandbox that is persistent, served from a warm template, or restored from a memory snapshot. Restores in its home region. Where cross-region restore is enabled, a snapshot of a sandbox that is not persistent also restores in a region whose hosts have the same CPU model and hypervisor version. |
+| **`full`**       | Memory and disk of a Linux sandbox                   | Resumes the captured processes and memory. Requires a sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. Restores in its home region. Where cross-region restore is enabled, a snapshot of a sandbox that is not persistent also restores in a region whose hosts have the same CPU model and hypervisor version. |
 | **`checkpoint`** | Processes, memory, and GPU memory of a GPU sandbox   | Resumes in a new GPU sandbox. See [GPU sandboxes](../platform/gpu-sandboxes.md).                                                                                          |
 
 | **Status**      | **Meaning**                                                                                                                                                                 |
@@ -88,6 +93,11 @@ A restored sandbox is a new sandbox that continues the processes and memory of t
 
 Restore a snapshot once for a fast start, or many times to branch several sandboxes from one state. The restore runs on the capturing host when that host can take it, and otherwise on another host of the region with the same CPU model and hypervisor version. Where cross-region restore is enabled, a restore in another region waits while the snapshot is copied.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the snapshot in **Source**
+4. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -99,18 +109,19 @@ const sandbox = await daytona.v2.createFromSnapshot('my-snapshot')
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshot` | Sets the snapshot to restore from.<br />**Required**<br />**Format:** a snapshot name or ID<br />**Example:** `'my-snapshot'` |
-| `name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_<br />**Example:** `'my-sandbox'` |
+| `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum<br />**Example:** `600` |
+| `idempotencyKey` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'run-42-restore'` |
 | `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each<br />**Example:** `{ team: 'research' }` |
-| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp`<br />**Example:** `[{ port: 8080 }]` |
 | `lifecyclePolicy` | Sets the timeouts of the sandbox.<br />**Format:** timeoutSeconds and onTimeout, and idleExpirySeconds and onIdleTimeout<br />**Example:** `{ timeoutSeconds: 3600, onTimeout: 'delete' }` |
-| `region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Format:** a listed region ID<br />**Example:** `'earth'` |
-| `idempotencyKey` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'run-42-restore'` |
+| `name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_<br />**Example:** `'my-sandbox'` |
+| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp`<br />**Example:** `[{ port: 8080 }]` |
+| `region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization<br />**Example:** `'earth'` |
 | `waitSeconds` | Sets how many seconds the call waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait<br />**Example:** `120` |
-| `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum<br />**Example:** `600` |
 
 > **Notes:**
 >
 > - **Prerequisites:** The snapshot must be ready.
+> - **Recovery:** When no host of the region with the same CPU model and hypervisor version can take the restore, the restore is refused, so retry it later.
 
 ## Operations
 
@@ -160,10 +171,10 @@ for (const snapshot of page.items) {
 
 | **Parameter** | **Description** |
 | --- | --- |
+| `cursor` | Continues from a previous page. |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `name` | Filters by exact snapshot name.<br />**Example:** `'my-snapshot'` |
 | `sandboxId` | Filters by the sandbox the snapshots were captured from.<br />**Format:** a sandbox ID<br />**Example:** `sandbox.id` |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `cursor` | Continues from a previous page. |
 
 > **Notes:**
 >
@@ -195,6 +206,9 @@ A get of a snapshot returns the same details as a list, for one snapshot. The st
 
 Use a get to follow a capture: repeat it with wait set to ready until the status is ready or failed. The name search cannot get a snapshot, and a value that matches the ID of one snapshot and the name of another is refused. A ready snapshot can be restored, and a failed one holds the reason in its error.
 
+1. Go to [Daytona Snapshots ↗](https://app.daytona.com/dashboard/snapshots)
+2. Click the snapshot
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -216,9 +230,9 @@ A snapshot cannot be deleted while a sandbox restored from it exists, including 
 
 Delete the sandboxes restored from a snapshot first, then delete the snapshot from the dashboard or programmatically. The [audit logs](./audit-logs.md) record each snapshot delete.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/snapshots)
-2. Open the actions menu of a snapshot and click **Delete**
-3. Click **Delete** to confirm
+1. Go to [Daytona Snapshots ↗](https://app.daytona.com/dashboard/snapshots)
+2. Open the actions menu of the snapshot
+3. Click **Delete**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

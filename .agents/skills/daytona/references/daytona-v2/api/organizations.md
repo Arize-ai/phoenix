@@ -34,6 +34,10 @@ Manage organizations, their members, and invitations. Members join by invitation
 - [Update the preview warning setting](#update-the-preview-warning-setting)
 - [List single sign-on connections](#list-single-sign-on-connections)
 - [Create a single sign-on setup link](#create-a-single-sign-on-setup-link)
+- [Get the organization's webhook status](#get-the-organizations-webhook-status)
+- [Create the organization's webhook application](#create-the-organizations-webhook-application)
+- [Create a webhook portal session](#create-a-webhook-portal-session)
+- [Look up whether the organization has webhook endpoints](#look-up-whether-the-organization-has-webhook-endpoints)
 
 ## Accept an invitation
 
@@ -59,8 +63,8 @@ Adds the current user to the organization with the invitation's roles. An existi
 | 400 | The request body is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Invitation not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The roles the invitation grants no longer exist (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The roles the invitation grants no longer exist (`CONFLICT`). Membership changes in the organization are paused (`MEMBERSHIP_EDITS_FROZEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -128,7 +132,7 @@ Looks up a pending invitation before the invitee accepts or declines it.
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -164,7 +168,7 @@ Creates a non-personal organization and adds the current user as its initial adm
 | 201 | The created organization | [Organization](./schemas.md#organization) (`application/json`) |
 | 400 | The request body is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -248,7 +252,7 @@ Deletes an organization after confirming that no active resources block removal.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The organization is a personal organization (`CONFLICT`). The organization still has a Mac reservation that has not ended (`CONFLICT`). The organization still owns live sandboxes, volumes, images or snapshots (`CONFLICT`). The organization still has sandboxes or operations winding down (`CONFLICT`). The organization still has sandbox creates in flight (`CONFLICT`). The organization owns a dedicated region or macro region (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The organization is a personal organization (`CONFLICT`). The organization still has a Mac reservation that has not ended (`CONFLICT`). The organization still owns live sandboxes, volumes, images or snapshots (`CONFLICT`). The organization still has sandboxes or operations winding down (`CONFLICT`). The organization still has sandbox creates in flight (`CONFLICT`). The organization owns a dedicated region or macro region (`CONFLICT`). Membership changes in the organization are paused (`MEMBERSHIP_EDITS_FROZEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -267,7 +271,7 @@ Returns audit logs newest first. The `actor_created_by` field is `null` when the
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 | `action` | query | string | No | The action filter |
 | `target_type` | query | string | No | The target resource type filter |
@@ -276,6 +280,7 @@ Returns audit logs newest first. The `actor_created_by` field is `null` when the
 | `status` | query | integer (int32) | No | The response status code filter |
 | `start_at` | query | string (date-time) | No | The inclusive start of the time range |
 | `end_at` | query | string (date-time) | No | The exclusive end of the time range |
+| `actor_partner` | query | string | No | The partner application filter |
 
 ### Responses
 
@@ -407,7 +412,7 @@ Returns pending, declined, and expired invitations newest first.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -456,7 +461,7 @@ Creates an invitation or re-issues an existing invitation for the same email add
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The organization is a personal organization, which cannot have invitations (`CONFLICT`). The email address already belongs to a member (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -490,7 +495,7 @@ Invalidates an invitation that has not been accepted.
 
 `GET /orgs/{org_id}/limits`
 
-Returns effective limits and current usage. A null limit means unlimited.
+Returns effective limits and current usage. A null limit means unlimited, except on a count whose limit is not returned.
 
 **Auth:** `user_jwt` (`read:organization`), `api_key` (`read:limits`), `platform_token` (`read:limits`)
 
@@ -578,7 +583,7 @@ Returns effective limits and current usage. A null limit means unlimited.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -625,7 +630,7 @@ Replaces the member's complete role set.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Member not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | The update would leave the organization without an administrator (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | The update would leave the organization without an administrator (`CONFLICT`). Membership changes in the organization are paused (`MEMBERSHIP_EDITS_FROZEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -650,7 +655,7 @@ Replaces the member's complete role set.
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Member not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 409 | Removal would leave the organization without an administrator (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | Removal would leave the organization without an administrator (`CONFLICT`). Membership changes in the organization are paused (`MEMBERSHIP_EDITS_FROZEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---
 
@@ -848,7 +853,7 @@ Lists the single sign-on connections configured for the organization. An organiz
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -899,5 +904,114 @@ Creates a short-lived link for configuring single sign-on or directory sync. The
 | 409 | The organization is a personal organization, which cannot use single sign-on (`CONFLICT`). The organization is not set up for single sign-on (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | The single sign-on provider could not complete the request (`BAD_GATEWAY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Single sign-on setup is temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Get the organization's webhook status
+
+`GET /orgs/{org_id}/webhooks`
+
+Returns whether webhooks are initialized for the organization and whether its webhook application has endpoints. An organization that already has a webhook application from Daytona v1 is reported as initialized.
+
+**Auth:** `user_jwt` (`read:organization`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The organization's webhook status | [WebhooksStatus](./schemas.md#webhooksstatus) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 501 | Webhooks are not configured on this deployment (`WEBHOOKS_NOT_CONFIGURED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Create the organization's webhook application
+
+`POST /orgs/{org_id}/webhooks/initialize`
+
+Creates the organization's webhook application, or finds the existing one. Idempotent.
+
+**Auth:** `user_jwt` (`write:organization`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The organization's webhook status | [WebhooksStatus](./schemas.md#webhooksstatus) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 501 | Webhooks are not configured on this deployment (`WEBHOOKS_NOT_CONFIGURED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 502 | The webhook provider failed or timed out (`WEBHOOKS_PROVIDER_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Create a webhook portal session
+
+`POST /orgs/{org_id}/webhooks/portal-access`
+
+Returns a short-lived URL and token for the webhook portal, where endpoints, event-type filters, signing secrets and deliveries are managed.
+
+**Auth:** `user_jwt` (`write:organization`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 200 | The portal session | [WebhookPortalAccess](./schemas.md#webhookportalaccess) (`application/json`) |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | Webhooks are not initialized for the organization (`WEBHOOKS_NOT_INITIALIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 501 | Webhooks are not configured on this deployment (`WEBHOOKS_NOT_CONFIGURED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 502 | The webhook provider failed or timed out (`WEBHOOKS_PROVIDER_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+
+---
+
+## Look up whether the organization has webhook endpoints
+
+`POST /orgs/{org_id}/webhooks/refresh-endpoints`
+
+Checks now whether the organization's webhook application has endpoints, so a newly added endpoint starts receiving events without waiting for the periodic check.
+
+**Auth:** `user_jwt` (`write:organization`)
+
+### Parameters
+
+| Name | In | Type | Required | Description |
+|------|----|------|----------|-------------|
+| `org_id` | path | string (uuid) | Yes | The organization ID |
+
+### Responses
+
+| Status | Description | Schema |
+|--------|-------------|--------|
+| 204 | Webhook endpoint status updated |  |
+| 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 404 | Organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 409 | Webhooks are not initialized for the organization (`WEBHOOKS_NOT_INITIALIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 501 | Webhooks are not configured on this deployment (`WEBHOOKS_NOT_CONFIGURED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 502 | The webhook provider failed or timed out (`WEBHOOKS_PROVIDER_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

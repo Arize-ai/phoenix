@@ -6,7 +6,7 @@ The TypeScript SDK is a TypeScript and JavaScript library for managing sandboxes
 
 Daytona provides the TypeScript SDK as one asynchronous root client. The root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
 
-Use the TypeScript SDK to run sandboxes from Node.js or a browser, or use the [Python SDK](../python-sdk/README.md), the [CLI](../cli/README.md), or the [API](../api/README.md) from other languages. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import the v2 resource types, builders, and errors from @daytona/sdk/v2.
+Use the TypeScript SDK to run sandboxes from Node.js or a browser. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import the v2 resource types, builders, and errors from @daytona/sdk/v2.
 
 | **Concept**              | **Description**                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- |
@@ -33,10 +33,10 @@ Install the package with npm or yarn. The package requires Node.js 22.15 or late
 
 ```bash
 # npm
-npm install @daytona/sdk@2.0.0-alpha.13
+npm install @daytona/sdk@2
 
 # yarn
-yarn add @daytona/sdk@2.0.0-alpha.13
+yarn add @daytona/sdk@2
 ```
 
 > **Notes:**

@@ -50,11 +50,11 @@ Store a credential for each private registry host that images come from, from th
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
-3. Enter the registry host, as `host[:port]`, in **Host**
-4. Select the registry kind in **Kind**: **Basic (username + password)**, **GitHub Container Registry**, **Google Container Registry**, **Amazon ECR (access keys)**, or **Amazon ECR (IAM role)**
-5. Enter the registry username in **Username**
-6. Enter the registry password or token in **Password / Token**
-7. Enter an optional description in **Description**
+3. Enter the host in **Host**
+4. Select the kind in **Kind**
+5. Enter the username in **Username**
+6. Enter the password or token in **Password / Token**
+7. Enter the description in **Description**
 8. Click **Add**
 
 **CLI:**
@@ -68,11 +68,11 @@ printf %s 'YOUR_REGISTRY_PASSWORD' | daytona registry set YOUR_REGISTRY_HOST \
 | **Flag** | **Description** |
 | --- | --- |
 | `<host>` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
-| `--username` | Sets the registry username.<br />**Default:** the stored username<br />**Rules:** required for a new credential<br />**Rules:** the IAM role ARN for the ecr_role kind |
-| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password, except for the ecr_role kind, which takes no password |
-| `--password` | Sets the password or token on the command line.<br />**Rules:** exactly one of --password-stdin or --password, except for the ecr_role kind, which takes no password |
-| `--kind` | Sets the authentication kind.<br />**Default:** `basic`, or the stored kind<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `ghcr` |
 | `--description` | Sets the description.<br />**Default:** the stored description<br />**Value:** an empty string for no description<br />**Example:** `'CI pull credential'` |
+| `--kind` | Sets the authentication kind.<br />**Default:** `basic`, or the stored kind<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `ghcr` |
+| `--password` | Sets the password or token on the command line.<br />**Rules:** exactly one of --password-stdin or --password, except for the ecr_role kind, which takes no password |
+| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password, except for the ecr_role kind, which takes no password |
+| `--username` | Sets the registry username.<br />**Default:** the stored username<br />**Rules:** required for a new credential<br />**Rules:** the IAM role ARN for the ecr_role kind |
 
 > **Notes:**
 >
@@ -93,11 +93,11 @@ curl 'https://api.daytona.com/registries/YOUR_REGISTRY_HOST' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
 | `username` | Sets the registry username, or the IAM role ARN for the ecr_role kind.<br />**Required** |
-| `password` | Sets the password or token.<br />**Maximum:** 64 KiB |
-| `kind` | Sets the authentication kind.<br />**Default:** `basic`<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `"ghcr"` |
 | `description` | Sets the description.<br />**Default:** no description<br />**Example:** `"CI pull credential"` |
+| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
+| `kind` | Sets the authentication kind.<br />**Default:** `basic`<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `"ghcr"` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 > **Notes:**
 >
@@ -121,6 +121,14 @@ A Docker Hub credential covers every host name of Docker Hub, and image referenc
 
 Store a credential for Docker Hub to import private Docker Hub images into the project. Set it under docker.io from the CLI or the API, with the Docker Hub username, a token as the password, and the default `basic` kind. The credential is stored under `index.docker.io`. The hosts `docker.io`, `registry-1.docker.io`, and `registry.hub.docker.com` share the credential, as do image references without a registry host, such as `python:3.12`.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter `docker.io` in **Host**
+4. Select **Basic (username + password)** in **Kind**
+5. Enter the Docker Hub username in **Username**
+6. Enter the token in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -132,8 +140,8 @@ printf %s 'YOUR_DOCKERHUB_TOKEN' | daytona registry set docker.io \
 | **Flag** | **Description** |
 | --- | --- |
 | `<host>` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `docker.io` |
-| `--username` | Sets the registry username.<br />**Default:** the stored username |
 | `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
+| `--username` | Sets the registry username.<br />**Default:** the stored username |
 
 > **Notes:**
 >
@@ -154,9 +162,9 @@ curl 'https://api.daytona.com/registries/docker.io' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `docker.io` |
 | `username` | Sets the registry username.<br />**Required** |
-| `password` | Sets the password or token.<br />**Maximum:** 64 KiB |
+| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `docker.io` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 > **Notes:**
 >
@@ -171,6 +179,14 @@ A Google Artifact Registry credential is accepted only for a host of Google's re
 
 Store a credential for Google Artifact Registry to import private images. In the dashboard, choose the **Google Container Registry** kind. The JSON key of the service account is the password.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter the registry host in **Host**
+4. Select **Google Container Registry** in **Kind**
+5. Enter `_json_key` in **Username**
+6. Enter the service account JSON key in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -184,9 +200,9 @@ daytona registry set us-docker.pkg.dev \
 | **Flag** | **Description** |
 | --- | --- |
 | `<host>` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Rules:** a `gcr.io`, `*.gcr.io`, or `*-docker.pkg.dev` host with the kind `gcr`<br />**Example:** `us-docker.pkg.dev` |
-| `--username` | Sets the registry username.<br />**Default:** the stored username<br />**Value:** `_json_key` |
-| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
 | `--kind` | Sets the authentication kind.<br />**Default:** `basic`, or the stored kind<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `gcr` |
+| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
+| `--username` | Sets the registry username.<br />**Default:** the stored username<br />**Value:** `_json_key` |
 
 > **Notes:**
 >
@@ -208,10 +224,10 @@ curl 'https://api.daytona.com/registries/us-docker.pkg.dev' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Rules:** a `gcr.io`, `*.gcr.io`, or `*-docker.pkg.dev` host with the kind `gcr`<br />**Example:** `us-docker.pkg.dev` |
 | `username` | Sets the registry username.<br />**Required**<br />**Value:** `_json_key` |
-| `password` | Sets the password or token.<br />**Maximum:** 64 KiB |
+| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Rules:** a `gcr.io`, `*.gcr.io`, or `*-docker.pkg.dev` host with the kind `gcr`<br />**Example:** `us-docker.pkg.dev` |
 | `kind` | Sets the authentication kind.<br />**Default:** `basic`<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `"gcr"` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 > **Notes:**
 >
@@ -226,6 +242,14 @@ A GitHub Container Registry credential is accepted only for the registry host of
 
 Store a GitHub Container Registry credential once to import private images. To replace a leaked or expired token, store a credential for ghcr.io again. In the dashboard, choose the **GitHub Container Registry** kind. The credential uses the `ghcr` kind, which requires the host `ghcr.io`.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter `ghcr.io` in **Host**
+4. Select **GitHub Container Registry** in **Kind**
+5. Enter the GitHub username in **Username**
+6. Enter the personal access token in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -238,9 +262,9 @@ printf %s 'YOUR_GITHUB_PAT' | daytona registry set ghcr.io \
 | **Flag** | **Description** |
 | --- | --- |
 | `<host>` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
-| `--username` | Sets the registry username.<br />**Default:** the stored username |
-| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
 | `--kind` | Sets the authentication kind.<br />**Default:** `basic`, or the stored kind<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `ghcr` |
+| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
+| `--username` | Sets the registry username.<br />**Default:** the stored username |
 
 > **Notes:**
 >
@@ -262,10 +286,10 @@ curl 'https://api.daytona.com/registries/ghcr.io' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
 | `username` | Sets the registry username.<br />**Required** |
-| `password` | Sets the password or token.<br />**Maximum:** 64 KiB |
+| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `ghcr.io` |
 | `kind` | Sets the authentication kind.<br />**Default:** `basic`<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `"ghcr"` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 > **Notes:**
 >
@@ -280,6 +304,14 @@ An Amazon ECR credential covers the private registry of one AWS account in one r
 
 Store a credential for Amazon ECR to import its private images. The `ecr` kind takes the AWS access key ID as the username and the secret access key as the password. AWS STS checks the keys when they are stored and refuses keys that AWS rejects or that belong to an AWS account other than the host's. A failed check leaves any existing credential for the host unchanged.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter the registry host in **Host**
+4. Select **Amazon ECR (access keys)** in **Kind**
+5. Enter the AWS access key ID in **Username**
+6. Enter the secret access key in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -292,9 +324,9 @@ printf %s 'YOUR_AWS_SECRET_ACCESS_KEY' | daytona registry set AWS_ACCOUNT_ID.dkr
 | **Flag** | **Description** |
 | --- | --- |
 | `<host>` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `123456789012.dkr.ecr.us-east-1.amazonaws.com` |
-| `--username` | Sets the registry username.<br />**Default:** the stored username |
-| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
 | `--kind` | Sets the authentication kind.<br />**Default:** `basic`, or the stored kind<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `ecr` |
+| `--password-stdin` | Reads the password or token from standard input.<br />**Rules:** exactly one of --password-stdin or --password |
+| `--username` | Sets the registry username.<br />**Default:** the stored username |
 
 > **Notes:**
 >
@@ -316,10 +348,10 @@ curl 'https://api.daytona.com/registries/AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazo
 
 | **Field** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `123456789012.dkr.ecr.us-east-1.amazonaws.com` |
 | `username` | Sets the registry username.<br />**Required** |
-| `password` | Sets the password or token.<br />**Maximum:** 64 KiB |
+| `host` | Sets the registry host.<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `123456789012.dkr.ecr.us-east-1.amazonaws.com` |
 | `kind` | Sets the authentication kind.<br />**Default:** `basic`<br />**Value:** `basic`, `ghcr`, `gcr`, `ecr`, or `ecr_role`<br />**Example:** `"ecr"` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 > **Notes:**
 >
@@ -333,6 +365,17 @@ Use a private registry image to boot sandboxes from an image that its registry s
 A sandbox never reads a private registry itself. The import into the project authenticates with the credential stored for the host in the image reference, and sandboxes boot from the registered [image](./images.md) that the import has produced inside the project.
 
 Store the credential for the host as in [container registries](#container-registries), import the private image, then create sandboxes from it by name. A Linux or GPU sandbox create takes the registered image name or ID, which must be ready first. Windows and macOS sandboxes ignore stored credentials.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Enter the name in **Image Name**
+4. Enter the image reference in **Registry Reference**
+5. Click **Create**
+6. Wait until the image shows **Ready**
+7. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+8. Click **Create**
+9. Select the image in **Source**
+10. Click **Create Sandbox**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -375,8 +418,8 @@ daytona registry list
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `--all` | Lists every page. |
+| `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 > **Notes:**
 >
@@ -391,8 +434,8 @@ curl 'https://api.daytona.com/registries' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `cursor` | Continues from a previous page. |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 > **Notes:**
 >
@@ -405,6 +448,9 @@ Get a registry credential to read the stored values for one registry host. A get
 A get names the credential by its registry host and returns its stored details. The password or token is write-only: it is encrypted at rest and never returned by a get.
 
 Use a get to check a credential's kind and username after you store it. To change a value, store one for the host again to replace it. The host is bare, with an optional port and no scheme or path. A get returns the host, kind, username, description, creation time, and last update time.
+
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click the registry
 
 **CLI:**
 
@@ -442,6 +488,10 @@ Delete a registry credential to stop imports from authenticating against its reg
 A registry credential is the only credential for its host in the project, so after a delete, later pulls from that host can reach only the images that the host serves publicly.
 
 Delete a credential when the project no longer imports private images from its host. To replace a leaked or expired token, store a new credential instead. The [audit logs](./audit-logs.md) record credential deletes.
+
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Open the actions menu of the registry
+3. Click **Delete**
 
 **CLI:**
 

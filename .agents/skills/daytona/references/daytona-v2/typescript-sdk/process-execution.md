@@ -81,8 +81,8 @@ console.log(response.output)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `user` | Sets the OS user that runs the command.<br />**Example:** `'nobody'` |
 | `shell` | Sets the shell that runs the command.<br />**Default:** `bash`, or `sh` if bash is not installed<br />**Format:** a path, or a name looked up on PATH<br />**Example:** `'sh'` |
+| `user` | Sets the OS user that runs the command.<br />**Example:** `'nobody'` |
 
 > **Notes:**
 >
@@ -168,7 +168,7 @@ Use process control for servers, workers, and long jobs that run while the appli
 
 Start a background process to run a program without waiting for it to exit. A background process runs alongside the program that started it, which goes on with other work.
 
-A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy.
+A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy. The process counts as sandbox activity only while a request for it is open, so the [idle timeout](./linux-sandboxes.md#timeouts) of the sandbox can elapse while the process still runs.
 
 Use a background process for servers, workers, and long builds. The SDKs return a handle that waits for the process, reads its logs, and stops it. Give related processes a tag to [list](#list-processes) them and [stop them by tag](#stop-processes-by-tag) as one group. The CLI does not start background processes, and its process commands take the ID of an existing process, which [list processes](#list-processes) returns.
 
@@ -318,9 +318,9 @@ await handle.kill()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `signal` | Sets the signal to send.<br />**Default:** `'TERM'`<br />**Value:** `'TERM'`, `'KILL'`, `'INT'`, `'HUP'`, `'QUIT'`, `'USR1'`, or `'USR2'`<br />**Example:** `'INT'` |
-| `escalateAfterSeconds` | Sets how many seconds to wait before sending the escalation signal to a process that still runs.<br />**Maximum:** `600`<br />**Example:** `5` |
+| `escalateAfterSeconds` | Sets how many seconds to wait before sending the escalation signal to a process that still runs.<br />**Minimum:** `0`<br />**Maximum:** `600`<br />**Example:** `5` |
 | `escalateTo` | Sets the escalation signal.<br />**Default:** `'KILL'`<br />**Value:** `'TERM'`, `'KILL'`, `'INT'`, `'HUP'`, `'QUIT'`, `'USR1'`, or `'USR2'`<br />**Example:** `'QUIT'` |
+| `signal` | Sets the signal to send.<br />**Default:** `'TERM'`<br />**Value:** `'TERM'`, `'KILL'`, `'INT'`, `'HUP'`, `'QUIT'`, `'USR1'`, or `'USR2'`<br />**Example:** `'INT'` |
 
 ### Stop processes by tag
 
@@ -393,6 +393,11 @@ The entrypoint of a sandbox is a system process, read like any other process but
 
 Get the details and logs of the entrypoint process to see what the sandbox started with and what it wrote. The entrypoint process cannot be signaled, written to, or deleted. The SDKs, the CLI, and the API also read the entrypoint logs that the control plane stores.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Logs** tab
+4. Open the **Entrypoint** tab
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -443,9 +448,9 @@ console.log(session.id)
 | --- | --- |
 | `cwd` | Sets the working directory of the shell.<br />**Default:** the sandbox's default working directory<br />**Example:** `'/tmp'` |
 | `env` | Sets environment variables for the shell.<br />**Example:** `{ CI: '1' }` |
-| `shell` | Sets the shell of the session.<br />**Default:** `bash`, or `sh` if bash is not installed<br />**Format:** a path or name of a POSIX shell<br />**Value:** `bash`, `sh`, `dash`, `zsh`, or `ksh`<br />**Example:** `'zsh'` |
 | `login` | Starts the shell as a login shell. |
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `'build-session'` |
+| `shell` | Sets the shell of the session.<br />**Default:** `bash`, or `sh` if bash is not installed<br />**Format:** a path or name of a POSIX shell<br />**Value:** `bash`, `sh`, `dash`, `zsh`, or `ksh`<br />**Example:** `'zsh'` |
 | `tag` | Sets the tag that every command in the session takes.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period<br />**Example:** `'build'` |
 
 > **Notes:**
@@ -480,9 +485,9 @@ await command.kill({ signal: 'INT' })
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `timeoutSeconds` | Sets how many seconds run() waits for the command to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `60` |
 | `executionTimeoutSeconds` | Sets how many seconds the command can run before Daytona stops it.<br />**Value:** `0` for no limit<br />**Example:** `30` |
 | `name` | Sets a name for the command process.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `'print-stage'` |
+| `timeoutSeconds` | Sets how many seconds run() waits for the command to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `60` |
 
 ### Reconnect to a session
 
@@ -637,8 +642,8 @@ try {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets a name that replaces the process ID in requests while the process runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"my-process"` |
 | `keepLogs` | Sets how long the record and logs are kept after the process exits.<br />**Default:** `"on_exit_ttl"`<br />**Value:** `"until_cleanup"`, `"on_exit_ttl"`, or `"none"`<br />**Example:** `"until_cleanup"` |
+| `name` | Sets a name that replaces the process ID in requests while the process runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"my-process"` |
 
 ## Permissions
 

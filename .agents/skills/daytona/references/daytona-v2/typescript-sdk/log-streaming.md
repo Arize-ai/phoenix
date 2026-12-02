@@ -260,7 +260,7 @@ Read frames by channel to handle errors apart from regular output, and join the 
 | `cursor`    | Opaque position of this frame. Pass it as `cursor` to read strictly after this frame. `""` and `start` mean the beginning. |
 | `channel`   | Which stream the frame came from. See the channel table below.                                                           |
 | `data`      | The payload, as UTF-8 text or as a standard base64 string with padding when `encoding` is `base64`.                     |
-| `timestamp` | When the daemon recorded the frame, in Unix milliseconds. The SDKs name this field `timestamp_ms` (Python) and `timestampMs` (TypeScript). |
+| `timestamp` | When the daemon recorded the frame, in Unix milliseconds. The SDKs name this field `timestamp_ms` (Python), `timestampMs` (TypeScript), and `Timestamp` (Go, as a time.Time). |
 
 | **Channel**   | **Emitted by**                                                                            | **Content**                                                                                                                                     |
 | ------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -319,8 +319,8 @@ await handle.delete()
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `keepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `on_exit_ttl`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none`<br />**Example:** `"until_cleanup"` |
 | `cursor`      | Starts the page strictly after this cursor. A read from an evicted position fails with an error that names the oldest retained position, and a stream warns and continues from there.<br />**Default:** the first frame, and the read fails the same way once that frame is evicted |
+| `keepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `on_exit_ttl`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none`<br />**Example:** `"until_cleanup"` |
 
 > **Notes:**
 >

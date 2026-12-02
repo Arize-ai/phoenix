@@ -56,7 +56,12 @@ state that cannot become `ready` (`failed`, `not_present`,
 `DockerWaitTimeoutError` when the budget runs out while Docker
 is still `starting` or `deferred` — including
 when a status request is still unanswered at the deadline. No request
-runs more than a fraction of a second past the deadline.
+runs more than a fraction of a second past the deadline. A status read
+that fails transiently (no response, a stalled read, HTTP 429 other
+than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
+back-off within the budget, never sooner than the 0.5 s poll spacing;
+the timeout then carries the last failure as its cause. Other failures
+are raised at once.
 
 ## AsyncDockerService
 
@@ -106,7 +111,12 @@ state that cannot become `ready` (`failed`, `not_present`,
 `DockerWaitTimeoutError` when the budget runs out while Docker
 is still `starting` or `deferred` — including
 when a status request is still unanswered at the deadline. No request
-runs more than a fraction of a second past the deadline.
+runs more than a fraction of a second past the deadline. A status read
+that fails transiently (no response, a stalled read, HTTP 429 other
+than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
+back-off within the budget, never sooner than the 0.5 s poll spacing;
+the timeout then carries the last failure as its cause. Other failures
+are raised at once.
 
 ## DockerStatus
 

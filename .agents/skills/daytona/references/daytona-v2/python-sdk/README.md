@@ -6,7 +6,7 @@ The Python SDK is a Python library for managing sandboxes from code. It lets a P
 
 Daytona provides the Python SDK as a synchronous root client and an asynchronous root client with the same methods. Each root client reaches the platform through a version namespace, one for the v2 platform and one for the v0 platform, and builds every namespace client itself. The client holds one credential for both namespaces. It keeps its network connections open until the program closes it.
 
-Use the Python SDK to run sandboxes from Python 3.10 or later, or use the [TypeScript SDK](../typescript-sdk/README.md), the [CLI](../cli/README.md), or the [API](../api/README.md) from other languages. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import resource types, such as Sandbox and ImageBuilder, from daytona.v2.
+Use the Python SDK to run sandboxes from Python 3.10 or later. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import resource types, such as Sandbox and ImageBuilder, from daytona.v2.
 
 | **Concept**              | **Description**                                                                       |
 | ------------------------ | ------------------------------------------------------------------------------------- |
@@ -34,13 +34,13 @@ Install the package with pip into Python 3.10 or later. Add the otel extra to em
 
 ```bash
 # The SDK
-pip install daytona==2.0.0a13
+pip install "daytona>=2,<3"
 
 # With OpenTelemetry request spans
-pip install 'daytona[otel]==2.0.0a13'
+pip install "daytona[otel]>=2,<3"
 
 # With the v0 namespace
-pip install 'daytona[v0-sdk]==2.0.0a13'
+pip install "daytona[v0-sdk]>=2,<3"
 ```
 
 ## Configure the client

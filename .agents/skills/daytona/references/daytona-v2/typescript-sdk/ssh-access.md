@@ -68,9 +68,9 @@ An SSH connection to a sandbox runs through the gateway of its region and stays 
 Connect to a running sandbox from the dashboard or programmatically. The dashboard builds an SSH command that carries an access token, which allows SSH to the sandbox and expires after 15 minutes. A new token is created each time the **SSH** tab opens, and the token stays masked until you reveal it. The CLI resolves the SSH gateway and runs the system SSH client, and the API returns the host and port of the gateway for the sandbox's region.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Locate the sandbox you want to connect to
-3. Select **SSH access** in the options menu (**⋮**), or the sandbox's **SSH** tab
-4. Click **Reveal token** to show it, or copy the SSH command, which always holds the full token
+2. Click the sandbox
+3. Open the **SSH** tab
+4. Copy the SSH command
 5. Run the SSH command in your terminal
 
 **CLI:**
@@ -121,6 +121,12 @@ An SSH token is a sandbox access token for one sandbox whose only operation is S
 
 Give a token instead of a project API key to a person, a CI job, or another tool that needs SSH access. Create a new token when the old one expires.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **SSH** tab
+4. Click **New token**
+5. Click **Reveal token**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -133,7 +139,7 @@ console.log(`ssh -p 2222 '${sandbox.id}#${token.accessToken}'@<sshGatewayHost>`)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `operations` | Sets the operations the token allows.<br />**Default:** every operation the caller can grant<br />**Value:** `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `toolbox:lsp`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, or `sandbox:delete`<br />**Example:** `['ssh']` |
+| `operations` | Sets the operations the token allows.<br />**Default:** every operation the caller can grant<br />**Value:** `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, or `sandbox:delete`<br />**Example:** `['ssh']` |
 | `ports` | Sets the private preview ports the token reaches.<br />**Default:** every private preview port of the sandbox<br />**Format:** a list of up to 128 port numbers from 1 to 65535, other than 2280, 2281, and 22220<br />**Value:** `[]` for no private preview port<br />**Example:** `[]` |
 | `ttlSeconds` | Sets the token lifetime in seconds.<br />**Default:** the deployment default, `3600` unless the deployment overrides it<br />**Minimum:** `1`<br />**Maximum:** the deployment cap, `86400` by default |
 
@@ -192,9 +198,9 @@ ssh -p 2222 -N -L 8080:localhost:8080 '<sandboxId>#<token>'@<sshGatewayHost>
 
 | **Flag** | **Description** |
 | --- | --- |
-| `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
-| `-N` | Runs no remote command, so the connection only forwards ports. |
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT<br />**Example:** `8080:localhost:8080` |
+| `-N` | Runs no remote command, so the connection only forwards ports. |
+| `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
 
 > **Notes:**
 >
@@ -218,7 +224,7 @@ Connect VS Code to a sandbox with the Remote - SSH extension. For more informati
 
 1. Install the [Remote - SSH extension ↗](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh)
 2. Add a new SSH connection
-3. When prompted for the SSH connection URL, paste the [SSH command](#connect-to-a-sandbox)
+3. Paste the [SSH command](#connect-to-a-sandbox) as the connection URL
 
 ### JetBrains IDEs
 
@@ -230,7 +236,7 @@ Connect a JetBrains IDE with JetBrains Gateway and the [SSH command](#connect-to
 
 1. Download [JetBrains Gateway ↗](https://www.jetbrains.com/remote-development/gateway/)
 2. Add a new connection
-3. When prompted for the SSH connection URL, paste the [SSH command](#connect-to-a-sandbox)
+3. Paste the [SSH command](#connect-to-a-sandbox) as the connection URL
 4. Select the IDE to install in your sandbox
 
 ## Session environment
@@ -264,9 +270,9 @@ ssh -p 2222 -o ServerAliveInterval=3 -o ServerAliveCountMax=2 '<sandboxId>#<toke
 
 | **Flag** | **Description** |
 | --- | --- |
-| `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
-| `-o ServerAliveInterval` | Sets the seconds without data from the gateway before the client sends a keepalive message. Set it with ServerAliveCountMax so that the client detects a dead connection quickly.<br />**Example:** `3` |
 | `-o ServerAliveCountMax` | Sets the number of unanswered keepalive messages before the client closes the connection.<br />**Example:** `2` |
+| `-o ServerAliveInterval` | Sets the seconds without data from the gateway before the client sends a keepalive message. Set it with ServerAliveCountMax so that the client detects a dead connection quickly.<br />**Example:** `3` |
+| `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
 
 ## Host keys
 

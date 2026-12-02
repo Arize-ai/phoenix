@@ -10,7 +10,7 @@ Scale a single sandbox up by bursting beyond its guaranteed resources. Scale a f
 
 | **Dimension**          | **What scales**                              | **Methods**                                                                                                                                                                                           |
 | ---------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox** <br /> (vertical)     | vCPU, RAM, and disk of a single sandbox      | [**Custom resources**](./sandboxes.md#resources) <br /> [**Resource limits**](./limits.md#sandbox-limits)                                                                          |
+| **Sandbox** <br /> (vertical)     | vCPU, RAM, and disk of a single sandbox      | [**Custom resources**](./linux-sandboxes.md#resources) <br /> [**Resource limits**](./limits.md#sandbox-limits)                                                                          |
 | **Fleet** <br /> (horizontal)     | Number of sandboxes running simultaneously | [**Snapshot fan-out**](./snapshots.md)                                                                                                             |
 | **Workload** <br /> (concurrency) | Concurrent processes in a sandbox | [**Sessions**](./process-execution.md#session-operations) <br /> [**Background commands**](./process-execution.md#start-a-background-process) <br /> [**PTY sessions**](./pty.md) |
 
@@ -27,7 +27,14 @@ Sandbox scaling, or vertical scaling, is the sizing of a single sandbox: how muc
 
 The resources of a sandbox are fixed when the sandbox is created, and no operation resizes them. The requested resources are a guaranteed floor that is reserved when the sandbox is placed. Beyond that floor, the sandbox uses idle host capacity up to its resource limits.
 
-Size the guarantee for the average use of the sandbox, and let bursting absorb the peaks. For a fixed shape with no bursting, make every limit equal to its guarantee. The resources of a sandbox are **vCPU**, **memory**, and **disk**. Without set [limits](./limits.md#sandbox-limits), its CPU and memory burst up to the platform maximum or your plan cap, whichever is lower, and its disk up to the platform maximum.
+Size the guarantee for the average use of the sandbox, and let bursting absorb the peaks. For a fixed shape with no bursting, make every limit equal to its guarantee. The resources of a sandbox are **vCPU**, **memory**, and **disk**. Without set [limits](./limits.md#sandbox-limits), its CPU, memory, and disk burst up to the [sandbox limits](./limits.md#sandbox-limits) of your plan.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Enter the **Cores**
+4. Enter the **Memory**
+5. Enter the **Disk**
+6. Click **Create Sandbox**
 
 **Custom resources:**
 
@@ -47,9 +54,9 @@ const sandbox = await daytona.v2.create({
 | **Parameter** | **Description** |
 | --- | --- |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `{ cpu: 2, memory: 4, disk: 16 }` |
-| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit, at most `16` |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit, at most `32` |
-| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`<br />**Minimum:** `10`<br />**Maximum:** the disk limit, at most `256` |
+| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
+| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
 
 > **Notes:**
 >
@@ -59,7 +66,7 @@ const sandbox = await daytona.v2.create({
 
 **Burst ceilings:**
 
-A sandbox bursts beyond its guarantee up to the [plan caps](./limits.md#sandbox-limits) of your organization: **4** cores (8 vCPUs) and **16** GiB of memory on Starter, **8** cores (16 vCPUs) and **32** GiB on Team, and the platform caps of **16** cores (32 vCPUs) and **32** GiB on Enterprise. The ranges below are the platform caps; a value above the plan cap is rejected. The per-sandbox core and memory limits lower those ceilings and cannot raise them. CPU guarantees can be fractional, as small as 0.125 cores. Usage above the guarantee is billed as measured; see [billing](../platform/billing.md).
+A sandbox bursts beyond its guarantee up to the [sandbox limits](./limits.md#sandbox-limits) of your plan; a value above them is rejected. The per-sandbox core and memory limits lower those ceilings and cannot raise them. CPU guarantees can be fractional, as small as 0.125 cores. Usage above the guarantee is billed as measured; see [billing](../platform/billing.md).
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -74,10 +81,10 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit, at most `16` |
-| `cpuMax` | Sets the CPU limit in cores.<br />**Default:** the platform maximum or the plan cap, whichever is lower<br />**Minimum:** `0.5`<br />**Maximum:** `16`<br />**Format:** a multiple of `0.5` |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit, at most `32` |
-| `memoryMax` | Sets the memory limit in GiB.<br />**Default:** the platform maximum or the plan cap, whichever is lower<br />**Minimum:** `0.25`<br />**Maximum:** `32` |
+| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `cpuMax` | Sets the CPU limit in cores.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
+| `memoryMax` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 
 > **Notes:**
 >
@@ -176,11 +183,11 @@ Capacity is the amount of compute a system can hand out, and throughput is the r
 
 The size of a fleet of sandboxes is limited per sandbox and per organization. Each sandbox is held to platform and plan caps. An organization is held to a maximum number of concurrent sandboxes, and its spending is held to its credit balance.
 
-Plan a fleet within the [resources](./sandboxes.md#resources) of each sandbox and the [organization limits](./limits.md#organization-limits) and [credit balance](../platform/billing.md) of your organization. Creates are rejected when the balance is exhausted. Release capacity as [reclaim capacity](#reclaim-capacity) describes, and keep creates efficient as [operate at scale](#operate-at-scale) describes.
+Plan a fleet within the [resources](./linux-sandboxes.md#resources) of each sandbox and the [organization limits](./limits.md#organization-limits) and [credit balance](../platform/billing.md) of your organization. Creates are rejected when the balance is exhausted. Release capacity as [reclaim capacity](#reclaim-capacity) describes, and keep creates efficient as [operate at scale](#operate-at-scale) describes.
 
 | **Control**                                   | **What it limits**                                                            | **Scope**    |
 | --------------------------------------------- | ----------------------------------------------------------------------------- | ------------ |
-| [**Resources**](./sandboxes.md#resources) | Maximum vCPU, memory, and disk of a single sandbox                            | Sandbox      |
+| [**Resources**](./linux-sandboxes.md#resources) | Maximum vCPU, memory, and disk of a single sandbox                            | Sandbox      |
 | [**Concurrent sandboxes**](./limits.md#organization-limits) | Sandboxes that hold or are about to hold compute: `100` on Starter, `5000` on Team | Organization |
 | [**Credits**](../platform/billing.md)               | Spending across sandboxes; creates are rejected when the balance is exhausted | Organization |
 
@@ -191,6 +198,10 @@ Reclaim capacity to make compute and storage available to new work. A sandbox th
 A sandbox holds its compute and storage until it is deleted. The platform reclaims a spot sandbox automatically whenever it needs the capacity.
 
 Delete sandboxes when their work is done to release compute and storage. See [preemption](./preemption.md) for how and when the platform reclaims [spot sandboxes](./preemption.md#spot-sandboxes).
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Delete**
 
 ### Operate at scale
 
@@ -226,6 +237,6 @@ done
 
 | **Field** | **Description** |
 | --- | --- |
-| `wait` | Sets the state to wait for.<br />**Example:** `running` |
 | `ids` | Sets the sandboxes that the batch wait waits on. The response lists each of them that belongs to the project with its current status, and leaves out other IDs.<br />**Required**<br />**Format:** a comma-separated list of up to 200 sandbox IDs |
 | `timeout_ms` | Sets the time in milliseconds that one batch wait request blocks.<br />**Example:** `60000` |
+| `wait` | Sets the state to wait for.<br />**Example:** `running` |

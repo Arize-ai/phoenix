@@ -53,12 +53,17 @@ Forward the sandbox telemetry of an organization to your OpenTelemetry collector
 
 Get the telemetry forwarding configuration. The response lists the names of the configured request headers; header values are write-only and never returned.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Navigate to the **OpenTelemetry** section
+
 **API:**
 
 ```bash
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+**Response:**
 
 ```json
 {
@@ -81,6 +86,14 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 Set telemetry forwarding. Each write replaces the whole configuration, including headers.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Click **Configure** in the **OpenTelemetry** section
+3. Enter the endpoint
+4. Optionally, click **Add header**
+5. Optionally, enter the header name
+6. Optionally, enter the header value
+7. Click **Save**
+
 **API:**
 
 ```bash
@@ -96,9 +109,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `org_id` | Sets the organization to configure.<br />**Format:** an organization ID |
 | `endpoint` | Sets the OTLP/HTTP endpoint that sandbox telemetry is forwarded to.<br />**Required**<br />**Maximum:** 2048 bytes<br />**Format:** an https URL without user info, query, or fragment that resolves only to public IP addresses<br />**Example:** `"https://otel.example.com"` |
 | `headers` | Sets the request headers sent to the endpoint.<br />**Default:** no headers<br />**Maximum:** 16 headers and 16 KiB of names and values<br />**Format:** a map of header names of 1 to 128 bytes, other than transport headers, User-Agent, and names that start with Proxy-, to values of 1 to 4096 bytes of visible ASCII, space, or tab<br />**Value:** `"********"` for the stored value of the header<br />**Example:** `{"Authorization": "Bearer YOUR_COLLECTOR_TOKEN"}` |
+| `org_id` | Sets the organization to configure.<br />**Format:** an organization ID |
 
 > **Notes:**
 >
@@ -108,6 +121,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 ### Delete the configuration
 
 Delete the telemetry forwarding configuration. Sandbox telemetry stops being forwarded.
+
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Click **Disable** in the **OpenTelemetry** section
 
 **API:**
 
@@ -130,7 +146,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 Turn on SDK tracing to emit a client span for each request the SDK sends to Daytona. Each span is named after the HTTP method and the route template, such as daytona.post /sandboxes for a create request, and the SDK adds W3C trace context headers to the request. The spans go to the tracer provider that your application registers; without one, they are not exported.
 
 ```bash
-npm install @daytona/sdk@2.0.0-alpha.13 @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-proto
+npm install @daytona/sdk@2 @opentelemetry/sdk-node @opentelemetry/exporter-trace-otlp-proto
 ```
 
 ```typescript
@@ -150,8 +166,8 @@ await otel.shutdown()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `otelEnabled` | Emits a client span for each SDK request.<br />**Default:** `false`, or `true` when DAYTONA_OTEL_ENABLED is `1` or `true` |
 | `otelApi` | Passes the @opentelemetry/api module of the application.<br />**Default:** the @opentelemetry/api module that the SDK loads in Node.js<br />**Example:** `api` |
+| `otelEnabled` | Emits a client span for each SDK request.<br />**Default:** `false`, or `true` when DAYTONA_OTEL_ENABLED is `1` or `true` |
 
 > **Notes:**
 >

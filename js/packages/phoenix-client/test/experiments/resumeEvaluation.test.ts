@@ -18,6 +18,11 @@ import { asExperimentEvaluator } from "../../src/experiments/helpers";
 import { resumeEvaluation } from "../../src/experiments/resumeEvaluation";
 import type { EvaluatorParams } from "../../src/types/experiments";
 import { createTestClient } from "../testUtils";
+import {
+  createCriteriaEvaluator,
+  SENTIMENT_ONLY_REPLY,
+  TOXICITY_INVALID_LABEL_REASON,
+} from "./criteriaEvaluatorFixture";
 
 vi.mock("@arizeai/phoenix-otel", async (importOriginal) => ({
   ...(await importOriginal<typeof PhoenixOtel>()),
@@ -308,6 +313,96 @@ describe("resumeEvaluation", () => {
         })
       );
     }
+  });
+
+  it("resumes a criteria classification evaluator when one of its criteria is incomplete", async () => {
+    const receivedEvaluationNames: string[][] = [];
+    server.use(
+      http.get(
+        "/v1/experiments/{experiment_id}/incomplete-evaluations",
+        ({ query, response }) => {
+          receivedEvaluationNames.push(query.getAll("evaluation_name"));
+          return response(200).json({
+            data: [
+              { ...aliceIncompleteEvaluation, evaluation_names: ["toxicity"] },
+            ],
+            next_cursor: null,
+          });
+        }
+      )
+    );
+
+    await resumeEvaluation({
+      experimentId: "exp-1",
+      evaluators: [createCriteriaEvaluator({ reply: SENTIMENT_ONLY_REPLY })],
+      client,
+    });
+
+    expect(receivedEvaluationNames).toEqual([["sentiment", "toxicity"]]);
+    expect(
+      evaluationPosts.receivedBodies.map(
+        ({ name, result, metadata, error }) => ({
+          name,
+          result,
+          metadata,
+          error,
+        })
+      )
+    ).toEqual([
+      {
+        name: "sentiment",
+        result: {
+          label: "positive",
+          score: 1,
+          explanation: "friendly greeting",
+        },
+        metadata: null,
+        error: null,
+      },
+      {
+        name: "toxicity",
+        result: {
+          label: null,
+          score: null,
+          explanation: TOXICITY_INVALID_LABEL_REASON,
+        },
+        metadata: { failure_kind: "invalid_label" },
+        error: null,
+      },
+    ]);
+  });
+
+  it("records the error under every criterion when a criteria evaluator throws", async () => {
+    serveIncompleteEvaluationPages([
+      [{ ...aliceIncompleteEvaluation, evaluation_names: ["toxicity"] }],
+    ]);
+
+    await resumeEvaluation({
+      experimentId: "exp-1",
+      evaluators: [
+        createCriteriaEvaluator({ error: new Error("provider unavailable") }),
+      ],
+      client,
+    });
+
+    expect(
+      evaluationPosts.receivedBodies.map(({ name, result, error }) => ({
+        name,
+        result,
+        error,
+      }))
+    ).toEqual([
+      {
+        name: "sentiment",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+      {
+        name: "toxicity",
+        result: null,
+        error: expect.stringContaining("provider unavailable"),
+      },
+    ]);
   });
 
   it("should post evaluator metadata at top level of evaluation body", async () => {

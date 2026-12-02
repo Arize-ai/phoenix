@@ -56,6 +56,13 @@ def _coerce_to_str(value: Any) -> str:
 EnforcedString = Annotated[str, BeforeValidator(_coerce_to_str)]
 
 
+def _convert_numpy_scalar(value: Any) -> Any:
+    """Convert a NumPy scalar (np.int64, np.float32, np.bool_, ...) to its Python type."""
+    if type(value).__module__ == "numpy" and hasattr(value, "item"):
+        return value.item()
+    return value
+
+
 def _smart_string_coerce(value: Any) -> str:
     """Coerce a value to string using JSON serialisation for non-strings.
 
@@ -732,6 +739,9 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
             **kwargs,
         )
 
+        if not choices:
+            raise ValueError("Labels must be a non-empty list or dictionary.")
+
         self.include_explanation = include_explanation
         score_map: Optional[Dict[str, Union[float, int]]] = None
         labels: Union[List[str], Dict[str, str]]
@@ -975,11 +985,17 @@ def create_evaluator(
             f"tuples of numbers, booleans, and strings. "
             f"Got: {repr(result)}"
         )
+        # NumPy scalars (e.g. np.int64, np.float32, np.bool_) are not int/float/bool instances
+        result = _convert_numpy_scalar(result)
+        if isinstance(result, tuple):
+            result = tuple(_convert_numpy_scalar(item) for item in result)
+        elif isinstance(result, dict) and "score" in result:
+            result = {**result, "score": _convert_numpy_scalar(result["score"])}
         # If already a Score object, ensure name, kind, and direction are set correctly
         if isinstance(result, Score):
             # Create a new Score with the correct name, kind, and direction
             return Score(
-                score=result.score,
+                score=_convert_numpy_scalar(result.score),
                 name=name,
                 label=result.label,
                 explanation=result.explanation,
@@ -1455,7 +1471,7 @@ def evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic dataframe evaluation::
@@ -1518,10 +1534,9 @@ def evaluate_dataframe(
             )
 
             # Check for evaluation errors
-            import json
             for idx, row in results_df.iterrows():
-                details = json.loads(row['word_count_execution_details'])
-                if details['status'] != 'success':
+                details = row['word_count_execution_details']
+                if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                     print(f"Row {idx} failed: {details['exceptions']}")
 
     Notes:
@@ -1609,7 +1624,7 @@ async def async_evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic async evaluation::
@@ -1637,7 +1652,7 @@ async def async_evaluate_dataframe(
                 results_df = await async_evaluate_dataframe(
                     dataframe=df,
                     evaluators=[text_analysis],
-                    concurrency=5  # Process up to 5 rows concurrently
+                    concurrency=5,  # Process up to 5 rows concurrently
                     hide_tqdm_bar=True,
                 )
                 return results_df
@@ -1690,11 +1705,10 @@ async def async_evaluate_dataframe(
                 )
 
                 # Check for failures
-                import json
                 failed_rows = []
                 for idx, row in results_df.iterrows():
-                    details = json.loads(row['sentiment_execution_details'])
-                    if details['status'] != 'success':
+                    details = row['sentiment_execution_details']
+                    if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                         failed_rows.append(idx)
 
                 print(f"Failed evaluations: {len(failed_rows)} out of {len(results_df)}")

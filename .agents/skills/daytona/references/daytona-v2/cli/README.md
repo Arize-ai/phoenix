@@ -6,7 +6,7 @@ The Daytona CLI is a command-line program for managing sandboxes from a terminal
 
 Daytona provides the CLI as one binary for Linux, macOS, and Windows. At a terminal it asks for confirmation before destructive actions, and when its output is piped or redirected it never prompts and writes JSON unless another output format is selected. It acts with one credential at a time, and the server decides what that credential may do. Its login and profiles are saved in a configuration directory on the local computer.
 
-Use the CLI to manage sandboxes from a terminal or a shell script, or use the [Python SDK](../python-sdk/README.md), the [TypeScript SDK](../typescript-sdk/README.md), or the [API](../api/README.md) from code. Run any command with --help or -h to print its description and flags. This reference is generated from the source of the CLI and lists every command and flag.
+Use the CLI to manage sandboxes from a terminal or a shell script. Run any command with --help or -h to print its description and flags. This reference is generated from the source of the CLI and lists every command and flag.
 
 | **Concept** | **Description**                                                                       |
 | ----------- | ------------------------------------------------------------------------------------- |
@@ -26,18 +26,18 @@ Install the Daytona CLI to run its commands on a local computer. An installation
 
 An installation of the CLI is one binary for the operating system and architecture of the computer. The installer checks that a new binary runs before it replaces the installed one.
 
-Install the CLI with Homebrew on macOS, or with the install script on Linux, macOS, and Windows. The v2 CLI is released as 2.0.0-alpha.N versions, and the daytona Homebrew formula and the latest GitHub release install the v0 CLI. The scripts verify the release checksum before they install it.
+Install the CLI with Homebrew on macOS, or with the install script on Linux, macOS, and Windows. The daytona Homebrew formula and the latest GitHub release install the v2 CLI. The scripts verify the release checksum before they install it.
 
 **Homebrew:**
 
 ```bash
-brew install daytonaio/cli/daytona-alpha
+brew install daytonaio/cli/daytona
 
 # Keep brew upgrade from skipping the tap
 brew trust daytonaio/cli
 
 # Upgrade to the latest release
-brew upgrade daytonaio/cli/daytona-alpha
+brew upgrade daytonaio/cli/daytona
 ```
 
 > **Notes:**
@@ -47,12 +47,12 @@ brew upgrade daytonaio/cli/daytona-alpha
 **Linux and macOS:**
 
 ```bash
-curl -fsSL https://github.com/daytona/clients/releases/download/v2.0.0/install.sh | sh -s -- --version 2.0.0
+curl -fsSL https://github.com/daytona/clients/releases/latest/download/install.sh | sh
 ```
 
 | **Flag**    | **Description** |
 | ----------- | --------------- |
-| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.0.0-alpha.12` |
+| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
 | `--dir`     | Sets the directory to install to.<br />**Default:** the value of DAYTONA_INSTALL_DIR, otherwise /usr/local/bin when it is writable, otherwise ~/.local/bin<br />**Example:** `~/bin` |
 
 > **Notes:**
@@ -62,12 +62,12 @@ curl -fsSL https://github.com/daytona/clients/releases/download/v2.0.0/install.s
 **Windows:**
 
 ```powershell
-$env:DAYTONA_VERSION = "2.0.0"; irm https://github.com/daytona/clients/releases/download/v2.0.0/install.ps1 | iex
+irm https://github.com/daytona/clients/releases/latest/download/install.ps1 | iex
 ```
 
 | **Variable**          | **Description** |
 | --------------------- | --------------- |
-| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.0.0-alpha.12` |
+| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
 | `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin<br />**Example:** `C:\Tools\Daytona` |
 
 > **Notes:**
@@ -96,7 +96,8 @@ destructive actions. When piped, redirected or run with --output json it is a
 strict tool: no prompts, --yes required for destructive verbs, JSON on stdout,
 diagnostics on stderr, and an error is one JSON object on stderr.
 Authorization is decided by the server; the CLI only presents the credential
-you give it.
+you give it, except that commands that need a login session refuse an API key
+before sending it.
 
 Get started:
 

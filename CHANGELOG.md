@@ -1,5 +1,111 @@
 # Changelog
 
+## [22.1.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.0.1...arize-phoenix-v22.1.0) (2026-11-26)
+
+
+### Features
+
+* **api:** add GET /spans/{span_identifier} endpoint to fetch a single span ([#18229](https://github.com/Arize-ai/phoenix/issues/18229)) ([88ad514](https://github.com/Arize-ai/phoenix/commit/88ad5143b577ba19613fcb1dcabb8952965eb95e))
+* **cli:** add px project create command ([#17052](https://github.com/Arize-ai/phoenix/issues/17052)) ([d3eafcb](https://github.com/Arize-ai/phoenix/commit/d3eafcb16f9100a10847fd8cabfdc1a99f251650)), closes [#12031](https://github.com/Arize-ai/phoenix/issues/12031)
+* **cli:** add px setup doctor to diagnose connection problems ([#18069](https://github.com/Arize-ai/phoenix/issues/18069)) ([697aaca](https://github.com/Arize-ai/phoenix/commit/697aaca4c8efd573eedbb3d6dc6b79c541bf45e9))
+* **client:** add model-provider listing helper ([#15744](https://github.com/Arize-ai/phoenix/issues/15744)) ([da8995e](https://github.com/Arize-ai/phoenix/commit/da8995e3d462c745eca305d8ca4d158ed848c1a2))
+* **datasets:** permanently delete dataset examples ([#17968](https://github.com/Arize-ai/phoenix/issues/17968)) ([c822820](https://github.com/Arize-ai/phoenix/commit/c82282015373353bd9813dc3447094308e628e29))
+* **harbor:** add eval-workflows tasks built on seeded Phoenix state ([#17952](https://github.com/Arize-ai/phoenix/issues/17952)) ([8f1dd1e](https://github.com/Arize-ai/phoenix/commit/8f1dd1e77daee69dfb28cda6042133ff90cf2fe2))
+* make playground task timeout configurable via PHOENIX_PLAYGROUND_TIMEOUT_SECONDS ([#16545](https://github.com/Arize-ai/phoenix/issues/16545)) ([d54adfb](https://github.com/Arize-ai/phoenix/commit/d54adfba1a1cec77a1bed2f181d0ba3f72feb0bf))
+* **skills:** split phoenix-evals into evals, experiments, and judge alignment ([#18077](https://github.com/Arize-ai/phoenix/issues/18077)) ([aa88873](https://github.com/Arize-ai/phoenix/commit/aa888730e9aa9ed621050aa87317e049646b012c))
+
+
+### Bug Fixes
+
+* **api:** run dataset deletion cleanup as background tasks ([#17969](https://github.com/Arize-ai/phoenix/issues/17969)) ([e2e8a83](https://github.com/Arize-ai/phoenix/commit/e2e8a83239538adfa87a1e479c84524068212c64))
+* **deps:** patch vulnerable transitive deps in Java ADK example ([#18240](https://github.com/Arize-ai/phoenix/issues/18240)) ([f6e4a7f](https://github.com/Arize-ai/phoenix/commit/f6e4a7fe9f41de4e6ef5d09b44cc4570c1c3c8c3))
+* **deps:** update arize-phoenix-client to 3.8.0 ([#18172](https://github.com/Arize-ai/phoenix/issues/18172)) ([0db3fbc](https://github.com/Arize-ai/phoenix/commit/0db3fbc94e42a32158e213fb9a7fc126f63ef907))
+* **evaluators:** bind nan/inf so the code evaluator harness doesn't crash ([#15158](https://github.com/Arize-ai/phoenix/issues/15158)) ([97e2a7b](https://github.com/Arize-ai/phoenix/commit/97e2a7b1989dba279f51a30d7c27d837f689ee80))
+* **factory:** deploy Railway previews from Docker Hub ([#18106](https://github.com/Arize-ai/phoenix/issues/18106)) ([99c5e99](https://github.com/Arize-ai/phoenix/commit/99c5e99647753110d0cb94d0eba063775161dbbf))
+* **playground:** send replayed tool calls to AWS Bedrock as toolUse blocks ([#16433](https://github.com/Arize-ai/phoenix/issues/16433)) ([f7e0f9d](https://github.com/Arize-ai/phoenix/commit/f7e0f9d5555d30143d2553739abb523d941d0a84))
+* **playground:** sync built-in model prices and model lists ([#18134](https://github.com/Arize-ai/phoenix/issues/18134)) ([2a37210](https://github.com/Arize-ai/phoenix/commit/2a372100db49c3d91dfdc726651a5a3cee0c4e2e))
+* **playground:** sync built-in model prices and model lists ([#18192](https://github.com/Arize-ai/phoenix/issues/18192)) ([631f177](https://github.com/Arize-ai/phoenix/commit/631f177a2e7d80160e163fb451ef1956019ec602))
+* **playground:** sync built-in model prices and model lists ([#18247](https://github.com/Arize-ai/phoenix/issues/18247)) ([6fad54b](https://github.com/Arize-ai/phoenix/commit/6fad54bb2aac65090427d645efc7eeb9bc8175a1))
+* **playground:** tolerate null function in Anthropic tool call content ([#18158](https://github.com/Arize-ai/phoenix/issues/18158)) ([150398e](https://github.com/Arize-ai/phoenix/commit/150398edff6c703924c8baceb6d8c919bfcefc80))
+* **prompts:** return 409/Conflict when deleting prompt used by an LLM evaluator ([#18184](https://github.com/Arize-ai/phoenix/issues/18184)) ([2639a86](https://github.com/Arize-ai/phoenix/commit/2639a8608ef4094d730def6cc723a0153b75e003))
+* **server:** keep an explicit Chat Completions API type without a base URL ([#18213](https://github.com/Arize-ai/phoenix/issues/18213)) ([8d654b6](https://github.com/Arize-ai/phoenix/commit/8d654b6528aea9dcc7b510ef9aeb4ff410c0dbe4))
+* **server:** keep gen_ai output messages without per-message finish_reason ([#18252](https://github.com/Arize-ai/phoenix/issues/18252)) ([f5520da](https://github.com/Arize-ai/phoenix/commit/f5520dabe4586776f456ab6f113b9f2675be0ea6)), closes [#18187](https://github.com/Arize-ai/phoenix/issues/18187)
+* **server:** return 409 when creating a project with an existing name via REST ([#18246](https://github.com/Arize-ai/phoenix/issues/18246)) ([97b94d2](https://github.com/Arize-ai/phoenix/commit/97b94d2fbc9cbe32d8d424f89e267ea5919dc463)), closes [#18245](https://github.com/Arize-ai/phoenix/issues/18245)
+
+
+### Documentation
+
+* add Phoenix release notes ([#18248](https://github.com/Arize-ai/phoenix/issues/18248)) ([37cf0bc](https://github.com/Arize-ai/phoenix/commit/37cf0bcf3e6537a9effe7c339ad785bc7fdde570))
+* **skills:** weekly audit — 2026-11-25 ([#18256](https://github.com/Arize-ai/phoenix/issues/18256)) ([2d237a6](https://github.com/Arize-ai/phoenix/commit/2d237a67ff8da88c82237a1f20642ed78f879df6))
+* tighten community PR and UI evidence rules in contributing guide ([#18142](https://github.com/Arize-ai/phoenix/issues/18142)) ([940e11a](https://github.com/Arize-ai/phoenix/commit/940e11a3173962d933ea9772ebbaafa0adb6c0d0))
+
+## [22.0.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.0.0...arize-phoenix-v22.0.1) (2026-11-21)
+
+
+### Bug Fixes
+
+* **server:** stop cancelled loader batches from freezing the server ([#18111](https://github.com/Arize-ai/phoenix/issues/18111)) ([d561e7d](https://github.com/Arize-ai/phoenix/commit/d561e7d806319a72ed458a284edd1c3c4cc818e3))
+
+## [22.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v21.3.0...arize-phoenix-v22.0.0) (2026-11-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* add type column to generative_models
+
+### Features
+
+* add type column to generative_models ([3047aab](https://github.com/Arize-ai/phoenix/commit/3047aab652910595d2969ab8efbd961400edc055))
+* **cost-tracking:** calculate costs for DECISION spans ([#17764](https://github.com/Arize-ai/phoenix/issues/17764)) ([0f83453](https://github.com/Arize-ai/phoenix/commit/0f8345311d78de4955ad514edf9041f1cb4e56eb))
+* **cost-tracking:** calculate costs for EMBEDDING spans ([#17788](https://github.com/Arize-ai/phoenix/issues/17788)) ([0f39d64](https://github.com/Arize-ai/phoenix/commit/0f39d64b8b7e7f187023afd0c5c7a0a05edc59b8))
+* **cost-tracking:** expose generative model type in GraphQL ([#17766](https://github.com/Arize-ai/phoenix/issues/17766)) ([6b3ef74](https://github.com/Arize-ai/phoenix/commit/6b3ef7426d09beec1af27d76cf5814785daefc29))
+* **cost-tracking:** model types in the cost manifest and LiteLLM sync ([#17765](https://github.com/Arize-ai/phoenix/issues/17765)) ([3639718](https://github.com/Arize-ai/phoenix/commit/36397181756c9b44902158668dc4b09b7f6f218d))
+* **cost-tracking:** sync embedding model prices into the cost manifest ([#17787](https://github.com/Arize-ai/phoenix/issues/17787)) ([77f564d](https://github.com/Arize-ai/phoenix/commit/77f564df0f2eab5550a9ba929b83e50fb204ea81))
+* **cost-tracking:** sync Gemini models that LiteLLM lists only under gemini/ ([8a0c3ae](https://github.com/Arize-ai/phoenix/commit/8a0c3ae00b46031b0d218141348e794c4c9da8ee))
+
+
+### Bug Fixes
+
+* **api:** make a generative model's type immutable ([5c5a706](https://github.com/Arize-ai/phoenix/commit/5c5a7066142b147f30e18ea973399bbb43ac5665))
+* **db:** drop ix_cumulative_llm_token_count_total on spans ([#18018](https://github.com/Arize-ai/phoenix/issues/18018)) ([3fb99ed](https://github.com/Arize-ai/phoenix/commit/3fb99ed5b0b5a4fc582a90607a45e1682e4a0d28))
+* **db:** run SQLite migrations in an explicit transaction ([28a5155](https://github.com/Arize-ai/phoenix/commit/28a5155bdaf8cce43d53aa5400a023527d7dcfa0))
+
+
+### Documentation
+
+* add v21 to v22 migration notes ([7309c07](https://github.com/Arize-ai/phoenix/commit/7309c077f3085d3a4c8292992462efadc18e7c45))
+* tighten comments and docstrings in cost tracking ([e832d6c](https://github.com/Arize-ai/phoenix/commit/e832d6cea6e41e9cc48df5f8bbfd42d2cf5536bf))
+
+## [21.3.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v21.2.1...arize-phoenix-v21.3.0) (2026-11-20)
+
+
+### Features
+
+* **brand:** set the Arize Phoenix wordmark in Geist ([#18086](https://github.com/Arize-ai/phoenix/issues/18086)) ([b176371](https://github.com/Arize-ai/phoenix/commit/b1763711d88ac3767b710e92e1f61bede61e3f45))
+* **cli:** add dataset label assignment commands ([#17973](https://github.com/Arize-ai/phoenix/issues/17973)) ([0b821b2](https://github.com/Arize-ai/phoenix/commit/0b821b2ff030b4cf90e88096fee35f4363e3671a))
+* **pxi:** refresh recommended models and preserve chat transcripts ([#18101](https://github.com/Arize-ai/phoenix/issues/18101)) ([4270bce](https://github.com/Arize-ai/phoenix/commit/4270bcecd2b488691f871c877b8ec18d51acff1b))
+
+
+### Bug Fixes
+
+* **build:** let the publish wheel check allow duplicate skill files ([#18076](https://github.com/Arize-ai/phoenix/issues/18076)) ([9670b20](https://github.com/Arize-ai/phoenix/commit/9670b20cb9ed2e73e0941c195b793a99ef25fb0c))
+* **cost:** update built-in model token prices ([#17762](https://github.com/Arize-ai/phoenix/issues/17762)) ([74c52b3](https://github.com/Arize-ai/phoenix/commit/74c52b3013aaf22f9fcde4de1eeba23ad5c78eaf))
+* **pxi:** keep view filters out of analytics SQL and narrow experiments skill trigger ([#17730](https://github.com/Arize-ai/phoenix/issues/17730)) ([3df033a](https://github.com/Arize-ai/phoenix/commit/3df033a6637b5460d6bf7c1f6537ed6567472e2b))
+* **server:** price Bedrock regional Claude ids at Bedrock's rate ([#18052](https://github.com/Arize-ai/phoenix/issues/18052)) ([e792adc](https://github.com/Arize-ai/phoenix/commit/e792adcaed53e8ddfe3300ff5286a00f2ecb1fe2))
+* **server:** trim PHOENIX_CSRF_TRUSTED_ORIGINS entries before validation ([7183c98](https://github.com/Arize-ai/phoenix/commit/7183c9813cec7c31aa16d226db2d59b40c45df9b)), closes [#18100](https://github.com/Arize-ai/phoenix/issues/18100)
+
+
+### Performance Improvements
+
+* **traces:** read a project's newest root spans from its own traces ([#18120](https://github.com/Arize-ai/phoenix/issues/18120)) ([77e5e3b](https://github.com/Arize-ai/phoenix/commit/77e5e3b8682d0a328717f99be24cf5b1d7165b2c))
+
+
+### Documentation
+
+* remove Slack community links from READMEs ([#18109](https://github.com/Arize-ai/phoenix/issues/18109)) ([02ed180](https://github.com/Arize-ai/phoenix/commit/02ed1808d9fb82263e85479e6ae80310883fcc2b))
+* **skills:** add phoenix-social skill for grounded social posts staged in Typefully ([#18078](https://github.com/Arize-ai/phoenix/issues/18078)) ([465be9a](https://github.com/Arize-ai/phoenix/commit/465be9a24d40bae1108d80356f69d087bbc51c5c))
+* **skills:** weekly audit — 2026-11-18 ([#18043](https://github.com/Arize-ai/phoenix/issues/18043)) ([9649308](https://github.com/Arize-ai/phoenix/commit/9649308f9e88de1e111b1b0a4a8fa4104897d55a))
+
 ## [21.2.1](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v21.2.0...arize-phoenix-v21.2.1) (2026-11-19)
 
 

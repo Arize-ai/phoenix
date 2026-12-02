@@ -169,6 +169,24 @@ no default is configured the create fails with
 `DEFAULT_IMAGE_NOT_CONFIGURED` (400). An empty or whitespace-only image is
 still an error, thrown before any request.
 
+**Returned metadata.** The handle holds what the create response reports
+(id, name, state, image, reservation, and the lifecycle policy when the
+response carries one) plus what the request fixed (the class, the region,
+an `img_` / `snap_` id you passed). The rest (`cpu`, `memory`, `disk` and their limits, `labels`,
+`user`, ...) is `undefined` (unknown, not empty) until a detail read.
+A create returns with no wait and no read when its response already
+reports the sandbox started, when `waitSeconds` is 0, or when the server's
+hold (`wait_cap_seconds`) used up a finite `waitSeconds`. Otherwise its
+wait reads as every wait does: a wait decided by a target event from the
+sandbox events stream makes no further request; a terminal event
+(`error`, `destroying`) gets one confirming read, except after a
+`destroyed` report or once the budget is spent, and when that read is
+skipped or fails the handle carries the reported state; a wait the stream
+leaves undecided reads the sandbox while it polls. So call
+`sandbox.refreshData()` before reading them. The
+same holds for `createFromSnapshot`, `createFromBuild` and
+`createMacos`.
+
 When Linux sandboxes are not enabled for the organization, the API answers
 `403` `FEATURE_NOT_ENABLED` (thrown as `FeatureNotEnabledError`).
 
@@ -348,8 +366,11 @@ search, where a new sandbox appears shortly after its create, and a
 deployment without search answers `SearchNotConfiguredError` (501).
 
 This all-matches lookup is the exception to the one-page list rule.
-`region` scopes the read the way it scopes a create; omit it or pass
-`'local'` to use the default region.
+`region` selects a region the way it selects one for a create: a named
+region returns only sandboxes in that region (sent as the search's
+`region_ids` filter, alongside the selector a create sends; an unknown
+region is the API's 400). Omitting it, a blank value or `'local'`
+applies no region filter: every region is searched.
 
 **Parameters**:
 
@@ -384,7 +405,8 @@ getLimits(options: GetLimitsOptions = {}): Promise<OrganizationLimits>;
 ```
 
 Return the organization's limits and current usage. An undefined `limit` means
-unlimited. With an API key the organization defaults to the key's own,
+unlimited, except on the deprecated sandbox and storage counts, whose limit is
+not returned. With an API key the organization defaults to the key's own,
 looked up once and cached; with `jwtToken` authentication pass
 `organizationId`. The credential needs `read:limits`. Member counts
 (`members`) are not included: they are served to signed-in members only.
@@ -468,6 +490,21 @@ Return the actions the audit log can record for each target type.
 
 ```ts
 pause(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
+```
+
+**Parameters**:
+
+- `sandbox` _Sandbox \| string_
+- `options` _LifecycleWaitOptions = \{\}_
+
+**Returns**:
+
+- `Promise<void>`
+
+#### restart()
+
+```ts
+restart(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
 **Parameters**:
@@ -697,8 +734,10 @@ own module resolution (required in bundled browser apps).
 
 Sandbox resources; CPU is cores (1 core = 2 vCPUs), memory and disk are GiB.
 `cpu`/`memory`/`disk` are the request: what is reserved and
-billed as a floor. `cpuMax`/`memoryMax`/`diskMax` are the limits: the boot
-shape and the ceiling, the system cap when omitted. Set each limit equal to
+billed as a floor. `cpuMax`/`memoryMax`/`diskMax` are the limits, the
+system cap when omitted: the sandbox boots with `cpuMax * 2` vCPUs, while its memory
+can start smaller and grow on demand up to `memoryMax` (see
+`CreateSandboxOptions`, "Visible resources"). Set each limit equal to
 its request for a fixed shape. Requests below the platform minimums are
 raised to them, so a fixed shape below a minimum is refused.
 
@@ -781,13 +820,18 @@ type SnapshotClass = 'linux' | 'unknown'
 
 Options for `Daytona.create`.
 
-**Visible resources.** Burstable sandboxes expose the burst
-ceiling (`resources.cpuMax` / `memoryMax`, or the deployment cap when
-omitted), so `nproc` and `/proc/meminfo` report that ceiling, not the
-guaranteed `cpu`. Tools that size themselves from the CPU count
-(`pytest -n auto`, `make -j$(nproc)`) start one worker per visible CPU.
-Pass an explicit worker count when you need the guarantee instead of the
-ceiling.
+**Visible resources.** A sandbox boots with its CPU limit,
+`resources.cpuMax * 2` vCPUs (the deployment cap when omitted), so `nproc`
+reports that, not the guaranteed `cpu`. Tools that size themselves
+from the CPU count (`pytest -n auto`, `make -j$(nproc)`) start one worker
+per visible CPU; pass an explicit worker count when you need the guarantee
+instead of the limit. Memory can instead start small and grow on demand up
+to `memoryMax` (the deployment cap when omitted): `/proc/meminfo` and
+`free` then show the memory present now
+(about the guaranteed `memory` plus some headroom at first), not the limit,
+while `sandbox.metrics()` reports the limit as the total. Programs that
+size themselves from total memory at startup (a JVM's default heap, for
+example) see the smaller figure; size them explicitly.
 
 **Properties**:
 
@@ -815,6 +859,13 @@ ceiling.
   verbatim; the server rejects a blank key, a key longer than 256 characters,
   or one with characters outside printable ASCII with `400 BAD_REQUEST` (it
   travels as an HTTP header).
+- `persistent?` _boolean_ - Preserve disk across stop/start and memory and processes across pause/resume.
+  Linux stop, start, pause, resume and fork require persistence.
+  Persistent Linux creation accepts volumes, but attached volumes prevent
+  pause and fork (409). Forks inherit persistence. When neither a per-create
+  policy nor a project lifecycle default overrides it, the platform lifetime
+  timeout pauses after 300 seconds instead of deleting.
+  Omitted or null uses the server default (false).
 - `volumes?` _readonly VolumeMount\[\]_
 - `env?` _Readonly\<Record\<string, string\>\>_
 - `resources?` _Resources_
@@ -835,8 +886,8 @@ type LifecycleAction = 'stop' | 'pause' | 'delete'
 
 The action a lifecycle trigger fires: `onTimeout` / `onIdleTimeout`.
 
-`delete` is available for every sandbox; `stop` requires a persistent macOS
-sandbox. Pause a macOS sandbox with its explicit `pause()` operation.
+`delete` is available for every sandbox; `stop` requires persistence and
+is unavailable on GPU sandboxes. `pause` requires a persistent Linux sandbox.
 
 ***
 
@@ -899,6 +950,10 @@ inherited idle timeout. Project defaults apply to new sandboxes only;
 Rejected before posting when inapplicable to the sandbox class: see
 `LifecycleAction` for the supported actions.
 
+A deadline is the earliest time its action runs, not an exact time: the
+platform acts on it shortly after it passes, so a sandbox can still be
+running for some seconds after `timeoutAt` / `idleTimeoutAt`.
+
 **Properties**:
 
 - `timeoutSeconds?` _number_
@@ -916,7 +971,12 @@ Rejected before posting when inapplicable to the sandbox class: see
   The SDK sends this sandbox's toolbox credential there (the API key, a
   project token, or a minted sandbox token), so pass only a URL you trust —
   never one read from stored or user-supplied data. Omit it to use the URL
-  the API returns.
+  the API returns. It must be an absolute `http` / `https` URL with a host,
+  an optional port up to 65535 and no query or fragment; a `{sandboxId}` or
+  `{sandbox_id}` placeholder may appear only in its path. Whitespace and
+  control characters are refused anywhere, and the host must be an IPv6
+  literal or a name of ASCII letters, digits, `-._~!$&'()*+,;=` and
+  non-ASCII characters. The URL is checked before any request.
 - `accessToken?` _string_ - Token override for this sandbox's toolbox requests. A caller-supplied token is
   used verbatim and never silently replaced: its expiry surfaces as a 401.
   Without one, a handle with an API key or a JWT client's project token mints and refreshes
@@ -1064,6 +1124,8 @@ type CpuArch = 'amd64' | 'arm64'
 
 ## SandboxResourceLimits
 
+Per-sandbox maximums for Linux sandboxes: `maxCores` in cores and `maxMemoryMib` in MiB.
+
 **Properties**:
 
 - `maxCores` _number_
@@ -1159,6 +1221,13 @@ One page of `Daytona.list()`; filtering belongs to `search()`.
   verbatim; the server rejects a blank key, a key longer than 256 characters,
   or one with characters outside printable ASCII with `400 BAD_REQUEST` (it
   travels as an HTTP header).
+- `persistent?` _boolean_ - Preserve disk across stop/start and memory and processes across pause/resume.
+  Linux stop, start, pause, resume and fork require persistence.
+  Persistent Linux creation accepts volumes, but attached volumes prevent
+  pause and fork (409). Forks inherit persistence. When neither a per-create
+  policy nor a project lifecycle default overrides it, the platform lifetime
+  timeout pauses after 300 seconds instead of deleting.
+  Omitted or null uses the server default (false).
 - `volumes?` _readonly VolumeMount\[\]_
 - `env?` _Readonly\<Record\<string, string\>\>_
 - `resources?` _Resources_

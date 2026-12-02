@@ -3,7 +3,7 @@
 An installation token lasts an hour and a session can run for several, so GitHubAppToken
 mints a new token before the old one expires and writes it to the GitHub vault, which the
 GitHub MCP server and `gh` in the sandbox read, and to the repo mount of every session it
-follows, which `git push` uses. Whatever holds the token acts as the app's bot account.
+follows. Whatever holds the token acts as the app's bot account.
 """
 
 import json
@@ -61,15 +61,17 @@ class GitHubAppToken:
         *,
         client: anthropic.Anthropic,
         repo: str,
-        vault_id: str,
+        vault_id: Optional[str],
         app_client_id: str,
         app_private_key: str,
+        permissions: Optional[dict[str, str]] = None,
     ) -> None:
         self.client = client
         self.repo = repo
         self.vault_id = vault_id
         self.app_client_id = app_client_id
         self.app_private_key = app_private_key
+        self.permissions = TOKEN_PERMISSIONS if permissions is None else permissions
         self.token: Optional[str] = None
         self.expires_at = datetime.min.replace(tzinfo=timezone.utc)
         # Session ID to the ID of its github_repository resource.
@@ -86,7 +88,8 @@ class GitHubAppToken:
         if self.token is not None and datetime.now(timezone.utc) < self.expires_at - REFRESH_MARGIN:
             return self.token
         token, expires_at = self.mint()
-        self.write_vault_credentials(token=token)
+        if self.vault_id is not None:
+            self.write_vault_credentials(vault_id=self.vault_id, token=token)
         for session_id, resource_id in list(self.repo_resource_ids.items()):
             try:
                 self.client.beta.sessions.resources.update(
@@ -103,7 +106,7 @@ class GitHubAppToken:
         return token
 
     def mint(self) -> tuple[str, datetime]:
-        """Mint an installation token limited to this repo and TOKEN_PERMISSIONS."""
+        """Mint an installation token limited to this repo and the requested permissions."""
         now = int(time.time())
         app_jwt = jwt.encode(
             {"iat": now - 60, "exp": now + 540, "iss": self.app_client_id},
@@ -117,18 +120,18 @@ class GitHubAppToken:
             method="POST",
             path=f"/app/installations/{installation['id']}/access_tokens",
             bearer=app_jwt,
-            body={"repositories": [self.repo.split("/")[1]], "permissions": TOKEN_PERMISSIONS},
+            body={"repositories": [self.repo.split("/")[1]], "permissions": self.permissions},
         )
         token = access["token"]
         # Mask it in the Actions log, which is public, before anything can echo it.
         print(f"::add-mask::{token}", flush=True)
         return token, datetime.fromisoformat(access["expires_at"].replace("Z", "+00:00"))
 
-    def write_vault_credentials(self, *, token: str) -> None:
+    def write_vault_credentials(self, *, vault_id: str, token: str) -> None:
         """Write the token to the vault's GitHub MCP and GH_TOKEN credentials, or create them."""
         mcp_credential_id = None
         gh_token_credential_id = None
-        for credential in self.client.beta.vaults.credentials.list(self.vault_id):
+        for credential in self.client.beta.vaults.credentials.list(vault_id):
             auth = credential.auth
             # The vault matches MCP URLs without regard to a trailing slash.
             if auth.type == "static_bearer" and (
@@ -140,7 +143,7 @@ class GitHubAppToken:
 
         if mcp_credential_id is None:
             self.client.beta.vaults.credentials.create(
-                self.vault_id,
+                vault_id,
                 display_name="GitHub MCP",
                 auth={
                     "type": "static_bearer",
@@ -151,14 +154,14 @@ class GitHubAppToken:
         else:
             self.client.beta.vaults.credentials.update(
                 mcp_credential_id,
-                vault_id=self.vault_id,
+                vault_id=vault_id,
                 auth={"type": "static_bearer", "token": token},
             )
         # Header injection only, so `gh` in the sandbox can call GitHub but the token is never
         # substituted into a request body the agent wrote.
         if gh_token_credential_id is None:
             self.client.beta.vaults.credentials.create(
-                self.vault_id,
+                vault_id,
                 display_name="gh CLI",
                 auth={
                     "type": "environment_variable",
@@ -171,6 +174,6 @@ class GitHubAppToken:
         else:
             self.client.beta.vaults.credentials.update(
                 gh_token_credential_id,
-                vault_id=self.vault_id,
+                vault_id=vault_id,
                 auth={"type": "environment_variable", "secret_value": token},
             )

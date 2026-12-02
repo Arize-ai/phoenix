@@ -354,6 +354,8 @@ class Query:
                     models.GenerativeModel.is_built_in.asc(),  # display custom models first
                     models.GenerativeModel.provider.nullslast(),
                     models.GenerativeModel.name,
+                    models.GenerativeModel.type,
+                    models.GenerativeModel.id,
                 )
             )
             data = [GenerativeModel(id=model.id, db_record=model) for model in result.unique()]
@@ -1078,6 +1080,11 @@ class Query:
         if type_name == "Dimension" or type_name == "EmbeddingDimension":
             raise NotFound(f"Unknown node type: {type_name}")
         if type_name == Project.__name__:
+            if (
+                await info.context.data_loaders.project_fields.load((node_id, models.Project.name))
+                is None
+            ):
+                raise NotFound(f"Unknown node: {id}")
             return Project(id=node_id)
         elif type_name == Trace.__name__:
             return Trace(id=node_id)
@@ -1882,10 +1889,13 @@ class Query:
             raise BadRequest("Variables must be a dictionary or a string")
 
         if input_mapping:
-            input_schema = infer_input_schema_from_template(
-                template=template,
-                template_format=template_options.format,
-            )
+            try:
+                input_schema = infer_input_schema_from_template(
+                    template=template,
+                    template_format=template_options.format,
+                )
+            except TemplateFormatterError as error:
+                raise BadRequest(str(error))
 
             try:
                 variables = apply_input_mapping(

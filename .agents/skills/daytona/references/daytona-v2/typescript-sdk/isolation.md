@@ -10,7 +10,7 @@ Use the three boundaries to decide what code in a sandbox can reach. Runtime iso
 
 | **Boundary** | **What is separated**                                        | **Methods**                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Runtime**  | Kernel, processes, filesystem, and memory of each sandbox    | [**Sandboxes**](./sandboxes.md) <br /> [**Resources**](./sandboxes.md#resources)                                                                      |
+| **Runtime**  | Kernel, processes, filesystem, and memory of each sandbox    | [**Sandboxes**](./sandboxes.md) <br /> [**Resources**](./linux-sandboxes.md#resources)                                                                      |
 | **Network**  | Traffic entering (ingress) and leaving (egress) each sandbox | [**Network policy**](./network-limits.md) <br /> [**Preview**](./preview.md) <br /> [**Ports**](./linux-sandboxes.md#create-a-linux-sandbox) |
 | **Project**  | Access to sandboxes, data, and credentials                   | [**Projects**](./projects.md) <br /> [**API keys**](./api-keys.md#scopes) <br /> [**Secrets**](./secrets.md)                       |
 
@@ -26,7 +26,7 @@ Runtime isolation is the separation of what runs inside one sandbox from the hos
 
 Runtime isolation of a sandbox is enforced by the hypervisor, not by the guest. Each sandbox runs as a virtual machine with its own kernel, filesystem, and network stack, and code inside it cannot observe or interfere with other sandboxes or the host. Resources are part of the runtime boundary, and the guest kernel sees only the resources of its own virtual machine.
 
-Size the resources of a sandbox for the tools that run inside it, because those tools see only its own [**vCPU**, **memory**, and **disk**](./sandboxes.md#resources). Linux sandboxes run on Firecracker, Windows and GPU sandboxes on Cloud Hypervisor, and macOS sandboxes on Apple's Virtualization framework, as [hardware virtualization](./sandboxes.md#hardware-virtualization) describes. Raise the memory guarantee to give tools that size themselves from total memory at startup more memory when they start.
+Size the resources of a sandbox for the tools that run inside it, because those tools see only its own [**vCPU**, **memory**, and **disk**](./linux-sandboxes.md#resources). Linux sandboxes run on Firecracker, Windows and GPU sandboxes on Cloud Hypervisor, and macOS sandboxes on Apple's Virtualization framework, as [hardware virtualization](./sandboxes.md#virtualization) describes. Raise the memory guarantee to give tools that size themselves from total memory at startup more memory when they start.
 
 | **Resource**             | **What the guest reports**                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,14 +84,14 @@ const cidrRestricted = await daytona.v2.create({
 | **Parameter** | **Description** |
 | --- | --- |
 | `networkPolicy` | Sets the outbound network policy.<br />**Format:** blockAll, allowDomains, and allowCidrs<br />**Example:** `{ blockAll: true }` |
-| `blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false` |
-| `allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format)<br />**Example:** `['example.com', '*.daytona.io']` |
-| `allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format)<br />**Example:** `['1.1.1.1/32', '208.80.152.0/22']` |
+| `blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false`<br />**Rules:** not `false` with allowDomains |
+| `allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format)<br />**Rules:** not with blockAll set to `false`<br />**Example:** `['example.com', '*.daytona.io']` |
+| `allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format)<br />**Rules:** only with blockAll set to `true` or with allowDomains<br />**Example:** `['1.1.1.1/32', '208.80.152.0/22']` |
 
 > **Notes:**
 >
 > - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Compatibility:** Network policies work on Linux and macOS sandboxes only.
+> - **Compatibility:** Network policies work on Linux, GPU, and macOS sandboxes, and not on Windows sandboxes.
 
 **Inbound:**
 
@@ -149,10 +149,10 @@ daytona key mint --project PROJECT_ID \
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--project` | Selects the project that the key belongs to.<br />**Format:** a project ID or name<br />**Example:** `default` |
-| `--name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `tenant-a-key` |
 | `--permission` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names, comma-separated or one per flag<br />**Example:** `write:sandboxes,delete:sandboxes` |
 | `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** a Go duration in whole seconds, counted from now, or an RFC 3339 timestamp<br />**Example:** `720h` |
+| `--name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `tenant-a-key` |
+| `--project` | Selects the project that the key belongs to.<br />**Format:** a project ID or name<br />**Example:** `default` |
 
 > **Notes:**
 >
@@ -177,9 +177,9 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `"tenant-a-key"` |
 | `project_permissions` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names<br />**Example:** `["write:sandboxes", "delete:sandboxes"]` |
 | `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp<br />**Example:** `"2027-01-01T00:00:00Z"` |
+| `name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `"tenant-a-key"` |
 
 > **Notes:**
 >
@@ -214,9 +214,9 @@ console.log(result.stdout) // dtns_..., the placeholder
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret name.<br />**Required**<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores<br />**Example:** `'MY_API_KEY'` |
-| `value` | Sets the secret value.<br />**Required**<br />**Maximum:** 64 KiB<br />**Example:** `'secret-value'` |
-| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host<br />**Example:** `['api.example.com']` |
+| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores<br />**Example:** `'MY_API_KEY'` |
+| `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Example:** `'secret-value'` |
+| `allowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `['*']` for any verified host<br />**Example:** `['api.example.com']` |
 | `secrets` | Attaches project secrets by name.<br />**Example:** `['MY_API_KEY']` |
 
 > **Notes:**

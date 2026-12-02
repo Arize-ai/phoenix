@@ -50,7 +50,7 @@ List audit logs from the dashboard to inspect single entries, or programmaticall
 | [**Outcomes**](#outcomes) | The result of the action.                      |
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Select a row to open the full log entry, including its metadata
+2. Click a row
 
 **CLI:**
 
@@ -72,6 +72,8 @@ daytona audit list --org {organizationId}
 curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
+
+**Response:**
 
 ```json
 {
@@ -117,8 +119,11 @@ Filters narrow the audit log of one organization to the entries that match every
 Filter audit logs by action, target, actor, status code, and time range to find the entries of one incident. Filters match exactly unless they name an operator. A request takes up to 10 filters.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Select a time range in the date range picker in the top-left corner of the page
-3. Add filters on action, target type, target ID, actor, or status code from the filter menu
+2. Click **Select date range**
+3. Select a time range
+4. Click **Filter**
+5. Select **Action**
+6. Select an action
 
 **CLI:**
 
@@ -128,17 +133,17 @@ daytona audit list --org {organizationId} --limit 100 --action create --target-t
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `--cursor` | Continues from a previous page. |
-| `--all` | Lists every page. |
 | `--action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
 | `--action-not-in` | Leaves out entries with any of the listed actions.<br />**Format:** a comma-separated list<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `stop,start` |
-| `--target-type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-| `--target-id` | Filters by the ID of the affected resource. |
 | `--actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
-| `--status` | Filters by HTTP status code.<br />**Example:** `500` |
-| `--start-at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
+| `--all` | Lists every page. |
+| `--cursor` | Continues from a previous page. |
 | `--end-at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
+| `--limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `--start-at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
+| `--status` | Filters by HTTP status code.<br />**Example:** `500` |
+| `--target-id` | Filters by the ID of the affected resource. |
+| `--target-type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
 
 > **Notes:**
 >
@@ -153,15 +158,15 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs?limit=100&action=
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `cursor` | Continues from a previous page. |
 | `action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
-| `target_type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-| `target_id` | Filters by the ID of the affected resource. |
 | `actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
-| `status` | Filters by HTTP status code.<br />**Example:** `500` |
-| `start_at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
+| `cursor` | Continues from a previous page. |
 | `end_at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+| `start_at` | Filters out entries recorded before this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
+| `status` | Filters by HTTP status code.<br />**Example:** `500` |
+| `target_id` | Filters by the ID of the affected resource. |
+| `target_type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
 
 > **Notes:**
 >
@@ -178,8 +183,9 @@ Auto-refresh in the dashboard repeats the refresh at an interval, so new entries
 Refresh the list once before you read it, or turn on auto-refresh to watch activity as it happens. Auto-refresh stays off until you choose an interval.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Click the refresh icon in the top-right corner of the page to fetch the current page
-3. Select **10s**, **30s**, **1m**, **5m**, or **Auto**, which refreshes every 30 seconds, in the refresh control to refresh the list automatically
+2. Click **Refresh now**
+3. Click **Off**
+4. Select **Every 30s**
 
 ## List audit actions
 
@@ -326,6 +332,9 @@ The audit logging setting belongs to the organization and covers its workload-pl
 
 Turn capture off when the organization needs no record of sandbox activity. Audit logging is on by default, and every change to the setting is recorded as an update on the organization target. Turning capture off is not retroactive, so earlier entries stay readable until their 365-day retention ends. Both requests return the current state.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Turn off **Capture organization activity**
+
 **API:**
 
 ```bash
@@ -341,6 +350,8 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs/config' \
   --data '{ "disabled": true }'
 ```
 
+**Response:**
+
 ```json
 {
   "disabled": true
@@ -349,8 +360,8 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs/config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `org_id` | Sets the organization.<br />**Format:** an organization ID |
 | `disabled` | Turns workload-plane capture off.<br />**Required** |
+| `org_id` | Sets the organization.<br />**Format:** an organization ID |
 
 > **Notes:**
 >

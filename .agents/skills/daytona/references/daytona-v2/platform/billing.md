@@ -15,27 +15,40 @@ Billing covers your [wallet](#wallet) and [spending](#spending). It is pay-as-yo
 
 ## Sandbox billing
 
-Daytona meters each sandbox per second for three resources, from the moment the sandbox starts until it is stopped, paused, or deleted. An ephemeral Linux sandbox cannot be stopped or paused, so it is metered until it is deleted. Each resource is priced per hour. macOS sandboxes are not metered; their [Mac reservation](../python-sdk/macos-sandboxes.md#mac-reservations) is charged instead.
+Daytona bills the compute, memory, GPUs, and operating system of each running sandbox per second. It bills storage for the data that volumes, snapshots, images, and stopped or paused sandboxes hold. Each rate is priced per hour, and [pricing](https://www.daytona.com/pricing) lists the prices.
 
-| **Resource** | **Unit**  | **Billed quantity**                                                                          |
-| ------------ | --------- | -------------------------------------------------------------------------------------------- |
-| **CPU**      | core-hour | The greater of measured CPU time and the guaranteed `cpu` reservation over the same window   |
-| **Memory**   | GiB-hour  | The greater of measured memory and the guaranteed `memory_mib` reservation over the same window |
-| **Disk**     | GiB-hour  | Measured disk in use                                                                         |
+| **Rate** | **Unit** | **Billed for** |
+| --- | --- | --- |
+| **Compute** | Core per hour | The CPU guarantee, or the CPU the sandbox uses when it uses more, at the price of its CPU type |
+| **Memory** | GiB per hour | The memory guarantee, or the memory the sandbox uses when it uses more |
+| **Ephemeral disk** | GiB per hour | Nothing, since the NVMe SSD disk of a sandbox is free |
+| [**Volumes**](../python-sdk/volumes.md) | GiB per hour | The data stored, at the on-demand price only |
+| [**Snapshots**](../python-sdk/snapshots.md) | GiB per hour | The memory and disk each snapshot holds |
+| [**Images**](../python-sdk/images.md) | GiB per hour | The size of each image in the project, including the captured disk of an image captured from a sandbox, and nothing for platform images |
+| [**Stopped or paused sandboxes**](../python-sdk/persistence.md) | GiB per hour | The data on the disk of a persistent sandbox beyond its image, measured when it stops, and the saved memory of a paused one |
+| **GPU** | GPU per hour | Each GPU attached to the sandbox |
+| **Operating system** | Core per hour | Nothing on Linux, and each core on macOS and Windows |
+| [**Mac reservation**](../python-sdk/macos-sandboxes.md#reserve-a-mac) | Mac per 24 hours | Each reserved Mac, paid when each 24-hour period starts |
 
-CPU and memory usage within the guarantee is billed at the guarantee; usage above it, up to the sandbox's [resource limits](../python-sdk/limits.md#sandbox-limits), is billed as measured. A sandbox with a fixed shape, where every limit equals its request, is billed for its full CPU and memory reservation, since usage never exceeds it. Disk, unlike CPU and memory, is always billed as measured. Stopped, paused, and deleted sandboxes are not metered for CPU, memory, or disk. [Bucket volume](../python-sdk/volumes.md) traffic is billed per uploaded GiB, downloaded GiB, and 1,000 requests, independent of sandbox class.
-
-### Pricing dimensions
-
-Each resource's price depends on what you requested at creation: the region, spot capacity, and the CPU type. The CPU type applies to CPU usage only. See [pricing](https://www.daytona.com/pricing) for the prices.
-
-A sandbox that omits a hardware preference is billed at the baseline for that dimension, even if placement lands on premium hardware. Forked and restored sandboxes inherit the preferences of their source. See [Linux sandbox parameters](../python-sdk/linux-sandboxes.md#create-a-linux-sandbox) for how to set these values.
+| **Factor** | **Effect on the bill** |
+| --- | --- |
+| **Running** | Billed per second for every rate except Mac reservations |
+| **Stopped or paused** | Not billed for compute, memory, GPUs, or the operating system, while its volumes, its disk data, and the saved memory of a paused sandbox stay billed as storage |
+| **Deleted** | Not billed |
+| [**Preemptible**](../python-sdk/preemption.md#spot-sandboxes) | A lower price than on demand for every rate except volumes and Mac reservations |
+| [**CPU type**](../python-sdk/linux-sandboxes.md#cpu-types) | One of three compute price tiers, set by the CPU type the create requests and not by the host the sandbox runs on: AMD Zen 3, AWS Graviton3, AWS Graviton4, Graviton, Intel Arrow Lake 1, Apple M4, and a Linux sandbox created without a CPU type; AMD Zen 4, Intel Arrow Lake 2, and Apple M4 Pro; AMD Zen 5, AMD Zen 5c, and Apple M5 Pro |
+| [**Region**](../python-sdk/regions.md#list-region-price-multipliers) | Set by the price multiplier of the region you request, for every rate except the storage of snapshots, images, and stopped or paused sandboxes |
+| **Core** | 2 vCPUs where SMT is available and enabled, and 1 vCPU otherwise |
+| [**Free credits**](#credit-balances) | Used before paid credits for every rate except GPUs, with a one-time grant on Starter and a monthly grant on Team that expires at the end of each billing period |
 
 ## Plan
 
 ### Get the plan
 
 Get the plan: the organization's current plan, its limits and entitlements, and any pending change. The plan catalog lists the plans an organization can choose.
+
+1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
+2. Click **Change plan**
 
 **CLI:**
 
@@ -68,6 +81,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plans' \
 ### Change the plan
 
 Change the plan. Self-serve changes switch between the Starter and Team plans; the Enterprise plan is arranged with sales. The Team plan has a monthly fee, billed in advance, and includes monthly credits that expire at the end of the billing period. See [pricing](https://www.daytona.com/pricing) for the amounts. A change to Team applies immediately; a pre-paid organization needs a payment method on file first. A change to Starter takes effect at the end of the billing period and shows as pending until then.
+
+1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
+2. Click **Change plan**
+3. Click **Upgrade to Team**
+4. Click **Upgrade**
 
 **CLI:**
 
@@ -112,9 +130,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plan' \
 Redeem a coupon to add free credits to your wallet. Each coupon can be redeemed once per organization. Coupon credits may carry an expiration date, shown in [credit balances](#credit-balances).
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Redeem coupon** section
-3. Enter the coupon code
-4. Click **Redeem**
+2. Enter the coupon code
+3. Click **Redeem**
 
 **CLI:**
 
@@ -163,7 +180,7 @@ Balance displays the credit balances available to your organization.
 The balance of an organization is its free credits and its paid credits, and free credits are consumed first. When both are exhausted, the paid balance shows the amount due as a negative number.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Balance** section
+2. Open the **Overview** tab
 
 **CLI:**
 
@@ -181,6 +198,8 @@ daytona billing wallet --org ORGANIZATION_ID
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/wallet' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+**Response:**
 
 ```json
 {
@@ -213,8 +232,8 @@ Credit balances itemizes every credit grant and top-up.
 | **Applies to** | The products the credit can pay for. |
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Credit Balances** section
-3. Click **Show**
+2. Open the **Overview** tab
+3. Click **Breakdown and expiration**
 
 **CLI:**
 
@@ -225,9 +244,9 @@ daytona billing balances --org ORGANIZATION_ID --limit 25
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--limit` | Sets the page size.<br />**Default:** `25`<br />**Minimum:** `1`<br />**Maximum:** `100` |
-| `--cursor` | Continues from a previous page. |
 | `--all` | Reads every page. |
+| `--cursor` | Continues from a previous page. |
+| `--limit` | Sets the page size.<br />**Default:** `25`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 
 > **Notes:**
 >
@@ -243,8 +262,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balances?limit=25' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `100`<br />**Example:** `25` |
 | `cursor` | Continues from a previous page. |
+| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `100`<br />**Example:** `25` |
 
 > **Notes:**
 >
@@ -255,9 +274,10 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balances?limit=25' \
 Balance notification emails the organization's billing contact when the balance drops below a threshold, or the creator when none is set.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Balance notification** section
-3. Enable the notification and set the threshold
-4. Click **Save**
+2. Open the **Overview** tab
+3. Turn on **Notify when balance is low**
+4. Enter the threshold
+5. Click **Save**
 
 **CLI:**
 
@@ -333,8 +353,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balance-notification'
 Billing information displays the name, email, phone number, and address on file with the payment provider. It is read-only in the dashboard; edit it through the billing portal.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Billing info** section
-3. Click **Edit** to open the billing portal
+2. Open the **Overview** tab
+3. Click **Edit** in **Billing info**
 
 **CLI:**
 
@@ -362,9 +382,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/profile' \
 Payment method connects your wallet to a card, allowing you to add funds to your balance and pay invoices. Payment methods are managed through the hosted billing portal. Personal organizations receive a one-time grant of free credits when the first card is connected, and another when the creator verifies their email address.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Payment methods** section
-3. Click **Add payment method**, or **Edit** if a card is already on file
-4. Follow the prompts in the billing portal
+2. Open the **Overview** tab
+3. Click **Add payment method** or **Edit**
+4. Enter the card details in the billing portal
 
 **CLI:**
 
@@ -408,9 +428,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/portal-sessions' \
 Automatic top-up adds credits to your wallet when the balance drops below a threshold. Automatic top-up is available for pre-paid organizations and is disabled after a failed payment; update the payment method and enable it again.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Automatic top-up** section
-3. Add or update the **when balance is low** and **bring balance to** values
-4. Click **Save**
+2. Open the **Overview** tab
+3. Turn on **Automatic top-up**
+4. Enter the **When balance is below** amount
+5. Enter the **Bring balance to** amount
+6. Click **Save**
 
 **CLI:**
 
@@ -469,8 +491,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/automatic-top-up' \
 One time top-up buys wallet credits by card on a hosted checkout page. A payment method must be on file.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **One-time top-up** section
-3. Select a preset amount or enter a custom amount
+2. Click **Top up**
+3. Enter the amount in **Custom**
 4. Click **Top up**
 5. Complete the payment on the checkout page
 
@@ -524,8 +546,8 @@ Invoices are generated per billing period and for each top-up.
 An unpaid invoice shows a warning with a **Pay** button. If a pre-paid organization leaves an invoice unpaid past the grace period, the organization is [suspended](#suspension) until it is paid. Post-paid organizations with a contract are never suspended for unpaid invoices.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
-2. Navigate to the **Invoices** section
-3. Click **View** to open the invoice PDF, or **Pay** for an open invoice
+2. Open the **Invoices** tab
+3. Click **View** or **Pay** on the invoice
 
 **CLI:**
 
@@ -542,8 +564,8 @@ daytona billing invoice payment-session INVOICE_ID --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--unpaid` | Lists only unpaid invoices. |
 | `--out` | Writes the PDF to a file in place of standard output.<br />**Example:** `invoice.pdf` |
+| `--unpaid` | Lists only unpaid invoices. |
 
 > **Notes:**
 >
@@ -570,8 +592,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/invoices/INVOICE_ID/p
 
 | **Field** | **Description** |
 | --- | --- |
-| `unpaid` | Lists only unpaid invoices.<br />**Default:** `false` |
 | `cursor` | Continues from a previous page. |
+| `unpaid` | Lists only unpaid invoices.<br />**Default:** `false` |
 
 > **Notes:**
 >
@@ -587,6 +609,9 @@ Charges displays all payment attempts made on your organization, including attem
 | **Description** | The description of the charge.     |
 | **Amount**      | The amount of the charge.          |
 | **Status**      | The status of the charge.          |
+
+1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
+2. Open the **Charges** tab
 
 **CLI:**
 
@@ -629,7 +654,10 @@ Resource usage summarizes the selected project's measured usage over a date rang
 | **Disk (peak)** | The highest disk usage observed. |
 
 1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
-2. Select a project and a date range
+2. Click the project in the header
+3. Select the project
+4. Click the date range
+5. Select **Last 7 days**
 
 **API:**
 
@@ -645,13 +673,17 @@ curl 'https://api.daytona.com/usage/report?start_at=2026-09-01T00:00:00Z&end_at=
 
 | **Field** | **Description** |
 | --- | --- |
-| `start_at` | Sets the inclusive start of the window.<br />**Default:** 24 hours before end_at<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
 | `end_at` | Sets the exclusive end of the window.<br />**Default:** the current time<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-08T00:00:00Z` |
 | `resolution` | Sets the interval that usage is grouped by.<br />**Default:** `hour`<br />**Value:** `hour` or `day`<br />**Example:** `day` |
+| `start_at` | Sets the inclusive start of the window.<br />**Default:** 24 hours before end_at<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
 
 ### Usage timeline
 
 Usage timeline charts one metric over the selected range: CPU, memory, or network.
+
+1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
+2. Click the metric menu in **Billed Usage Timeline**
+3. Select **Memory GiB-hours**
 
 ### Per-sandbox usage
 
@@ -689,9 +721,9 @@ curl 'https://api.daytona.com/sandboxes/SANDBOX_ID/usage/history?resolution=hour
 
 | **Field** | **Description** |
 | --- | --- |
+| `end_at` | Sets the exclusive end of the window.<br />**Default:** the current time<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
 | `resolution` | Sets the interval that usage history is grouped by.<br />**Default:** `minute`<br />**Value:** `minute` or `hour`<br />**Example:** `hour` |
 | `start_at` | Sets the inclusive start of the window.<br />**Default:** 24 hours before end_at<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `end_at` | Sets the exclusive end of the window.<br />**Default:** the current time<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
 
 ### Billing period
 
@@ -699,6 +731,10 @@ Billing period shows the amount owed per product for the current and past period
 
 - **Metric**, **Product**, **Units**, **Cost**: the current period's charges per resource and sandbox class
 - **Period**, **Issued**, **Total**: the closed past periods
+
+1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
+2. Open the **Billing periods** tab
+3. Click **Show**
 
 **CLI:**
 
@@ -725,6 +761,8 @@ daytona billing usage-periods --org ORGANIZATION_ID --limit 3
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/usage-periods?limit=3' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
+
+**Response:**
 
 ```json
 {
@@ -756,8 +794,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/usage-periods?limit=3
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `60`<br />**Example:** `3` |
 | `cursor` | Continues from a previous page. |
+| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `60`<br />**Example:** `3` |
 
 > **Notes:**
 >

@@ -96,6 +96,7 @@ from phoenix.server.agents.capabilities import MintlifyDocsMCPServer
 from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
+from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
     AgentSessionConflict,
@@ -162,6 +163,7 @@ from phoenix.server.middleware.anonymous_cors import (
     AnonymousPaths,
     anonymous_paths,
 )
+from phoenix.server.middleware.client_disconnect import ClientDisconnectMiddleware
 from phoenix.server.middleware.gzip import GZipMiddleware
 from phoenix.server.middleware.js_sandbox_worker_csp import JSSandboxWorkerCSPMiddleware
 from phoenix.server.monty_runtime import MontyRuntime
@@ -1103,6 +1105,7 @@ def create_app(
     if grpc_host is None:
         grpc_host = get_env_host()
     verify_server_environment_variables()
+    install_cancellation_tracking_batch()
     _validate_oauth2_idp_names(oauth2_client_configs or [])
     bulk_inserter_factory = bulk_inserter_factory or BulkInserter
     startup_callbacks_list: list[_Callback] = list(startup_callbacks)
@@ -1243,6 +1246,8 @@ def create_app(
         from phoenix.server.prometheus import PrometheusMiddleware
 
         middlewares.append(Middleware(PrometheusMiddleware))
+    # Innermost, so every BaseHTTPMiddleware above gets a response (see its docstring).
+    middlewares.append(Middleware(ClientDisconnectMiddleware))
     grpc_interceptors: list[ServerInterceptor] = []
     grpc_interceptors.append(DbDiskUsageInterceptor(db))
     docs_mcp_server = (

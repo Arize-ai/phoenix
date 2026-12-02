@@ -33,6 +33,8 @@ curl 'https://api.daytona.com/migration/v0/summary' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
+**Response:**
+
 ```json
 {
   "from_v0": true,
@@ -53,9 +55,10 @@ curl 'https://api.daytona.com/migration/v0/summary' \
 
 List the organization's Daytona v0 sandboxes, one page at a time. Daytona reads the list from Daytona v0 on each request, so it reflects the current state of each sandbox. Each entry reports whether the sandbox can be imported now and, when it cannot, why. A sandbox that was already imported carries the ID of the sandbox the import created.
 
-1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes?version=v0)
-2. Select the default project
-3. Select **Daytona v0** in the version toggle
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the project in the header
+3. Select the default project
+4. Select **Daytona v0**
 
 The version toggle appears only for an organization migrated from Daytona v0.
 
@@ -69,6 +72,8 @@ curl 'https://api.daytona.com/migration/v0/sandboxes?limit=100' \
 curl 'https://api.daytona.com/migration/v0/sandboxes?limit=100&cursor={nextCursor}' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
+
+**Response:**
 
 ```json
 {
@@ -92,8 +97,8 @@ curl 'https://api.daytona.com/migration/v0/sandboxes?limit=100&cursor={nextCurso
 
 | **Field** | **Description** |
 | --- | --- |
-| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `cursor` | Continues from a previous page. |
+| `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 > **Notes:**
 >
@@ -107,9 +112,11 @@ Import an archived Daytona v0 sandbox as a new persistent sandbox in the default
 
 A repeat import of the same sandbox returns the existing import instead of creating another sandbox, unless the request forces a new import. When the sandbox an earlier import created was deleted or failed, the next import creates a new one.
 
-1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes?version=v0) and select **Daytona v0** in the version toggle
-2. Click **Import** on the row of an importable sandbox
-3. Click **Import** to confirm
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the project in the header
+3. Select the default project
+4. Select **Daytona v0**
+5. Click **Import** on the row of the sandbox
 
 **API:**
 
@@ -128,6 +135,8 @@ curl 'https://api.daytona.com/migration/v0/sandboxes/{v0Id}/import' \
 }'
 ```
 
+**Response:**
+
 ```json
 {
   "sandbox_id": "sbx_4kQm9TzVb2LxWp7R",
@@ -144,8 +153,8 @@ curl 'https://api.daytona.com/migration/v0/sandboxes/{v0Id}/import' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `v0_id` | Sets the Daytona v0 sandbox to import.<br />**Format:** a Daytona v0 sandbox ID, a UUID<br />**Example:** `0b6c5c43-7a52-4c1f-9a42-3f0c3d7f2a11` |
 | `force` | Creates another sandbox even when a live import of the sandbox exists.<br />**Default:** `false` |
+| `v0_id` | Sets the Daytona v0 sandbox to import.<br />**Format:** a Daytona v0 sandbox ID, a UUID<br />**Example:** `0b6c5c43-7a52-4c1f-9a42-3f0c3d7f2a11` |
 
 > **Notes:**
 >
@@ -163,7 +172,7 @@ The import carries the following settings from the Daytona v0 sandbox to the new
 | **Labels**                                          | Kept, except labels Daytona v2 refuses and labels beyond the per-sandbox label limit. The `daytona.io/migrated-to` label is not copied.                          |
 | **CPU, memory, and disk**                           | Kept, rounded up to whole units. Values above the per-sandbox limit are lowered to it.                                                                             |
 | **OS user**                                         | Kept when it is a valid user name; otherwise the sandbox runs as the image's default user.                                                                         |
-| **Auto-stop interval**                              | Becomes an idle timeout that stops the sandbox. An auto-stop interval of `0` disables the idle timeout.                                                            |
+| **Auto-stop interval**                              | Becomes an [idle timeout](../python-sdk/linux-sandboxes.md#timeouts) that stops the sandbox. An auto-stop interval of `0` disables the idle timeout.                                                            |
 | **Network restrictions**                            | Become a [network policy](../python-sdk/network-limits.md) that blocks all egress except the allowed CIDRs and domains. Refused entries and entries over the limit are dropped. |
 | **Auto-archive and auto-delete intervals**          | Not carried. Daytona v2 has no archive state and no delete-after-stop timer.                                                                                       |
 | **Volumes, sandbox ID, preview URLs, memory state** | Not carried.                                                                                                                                                        |
