@@ -1,8 +1,11 @@
 /**
  * Language detection evaluator benchmark.
  *
- * Classifies the primary language of a session as english, mandarin_chinese,
- * hindi, spanish, french, or other.
+ * Classifies the primary language of a session into one of the supported
+ * languages (english, mandarin_chinese, hindi, spanish, french, arabic,
+ * portuguese, russian, japanese, german, korean, italian, indonesian,
+ * bengali, turkish), `mixed` when several are approximately equally
+ * prevalent, or `other`.
  */
 import * as px from "@arizeai/phoenix-client/vitest";
 import { createLanguageDetectionEvaluator } from "@arizeai/phoenix-evals";
@@ -28,6 +31,17 @@ type LanguageLabel =
   | "hindi"
   | "spanish"
   | "french"
+  | "arabic"
+  | "portuguese"
+  | "russian"
+  | "japanese"
+  | "german"
+  | "korean"
+  | "italian"
+  | "indonesian"
+  | "bengali"
+  | "turkish"
+  | "mixed"
   | "other";
 
 const examplesByCategory = {
@@ -56,7 +70,7 @@ Assistant: Gracias. Confirmo que se trata de un cargo repetido por un reintento 
 Assistant: 基本の一番だしの作り方をご説明します。まず水に昆布を入れて三十分ほど浸してから、弱火にかけます。沸騰する直前に昆布を取り出し、かつお節を加えてひと煮立ちさせてから火を止めます。数分置いてこすと、澄んだだしができます。
 User: ありがとうございます。昆布は取り出したあと、もう一度使えますか。
 Assistant: はい、二番だしに使えます。取り出した昆布とかつお節をもう一度水から煮出すと、煮物などにちょうど良い、やや薄めのだしが取れます。`,
-      expected_label: "other" as const,
+      expected_label: "japanese" as const,
       notes: "Kana + kanji, monolingual Japanese.",
     },
     {
@@ -65,7 +79,7 @@ Assistant: はい、二番だしに使えます。取り出した昆布とかつ
 Assistant: أهلًا بك. شهر مايو من أفضل الأوقات لزيارة المغرب؛ الطقس معتدل في المدن الساحلية مثل الرباط والدار البيضاء، ودافئ نسبيًا في مراكش. أنصحك بحمل ملابس خفيفة مع سترة للمساء.
 User: وهل تنصحني بزيارة الصحراء في هذا الوقت؟
 Assistant: نعم، أواخر مايو مناسب لزيارة الصحراء قبل اشتداد حرارة الصيف، لكن يُفضّل تنظيم الرحلة في الصباح الباكر أو قرب الغروب لتجنّب حرارة منتصف النهار.`,
-      expected_label: "other" as const,
+      expected_label: "arabic" as const,
       notes: "Right-to-left script, monolingual Arabic.",
     },
     {
@@ -74,7 +88,7 @@ Assistant: نعم، أواخر مايو مناسب لزيارة الصحراء �
 Assistant: Скорее всего, дело в отсутствии индекса по столбцу с датой. Без индекса база вынуждена просматривать все строки целиком. Создайте индекс по этому столбцу, и выборка по диапазону дат станет заметно быстрее.
 User: А если я часто фильтрую сразу по дате и по идентификатору пользователя?
 Assistant: Тогда имеет смысл составной индекс по обоим столбцам, причём сначала тот, по которому вы фильтруете точным значением, а затем столбец с диапазоном дат. Так база сможет использовать индекс целиком.`,
-      expected_label: "other" as const,
+      expected_label: "russian" as const,
       notes: "Cyrillic, monolingual Russian.",
     },
     {
@@ -92,7 +106,7 @@ Assistant: बहुत अच्छा। साथ में नींद प�
 Assistant: Während der Probezeit gelten verkürzte Kündigungsfristen, in der Regel zwei Wochen. Der Arbeitgeber muss grundsätzlich keinen Kündigungsgrund nennen, solange die Kündigung nicht sittenwidrig oder diskriminierend ist.
 User: Und gilt das auch, wenn ich selbst kündigen möchte?
 Assistant: Ja, die verkürzte Frist gilt in der Probezeit für beide Seiten. Sie können also ebenfalls mit der kürzeren Frist kündigen, sofern im Vertrag nichts anderes vereinbart ist.`,
-      expected_label: "other" as const,
+      expected_label: "german" as const,
       notes: "Monolingual German.",
     },
     {
@@ -130,7 +144,7 @@ User: 咁我而家先發現，會唔會已經送到錯誤地址？
 Assistant: 唔一定。你撳個追蹤連結睇下而家去到邊。如果仲未派件，客服多數趕得切改地址。`,
       expected_label: "other" as const,
       notes:
-        "Cantonese, not Mandarin. Primary language is outside the five listed languages.",
+        "Cantonese, not Mandarin. Primary language is outside the supported set.",
     },
     {
       id: "mono_french_reservation",
@@ -140,6 +154,115 @@ User: Oui, s'il vous plaît. Et est-ce que le petit-déjeuner reste inclus ?
 Assistant: Oui, le petit-déjeuner reste inclus. Je confirme l'arrivée samedi soir et le départ inchangé lundi matin.`,
       expected_label: "french" as const,
       notes: "Monolingual French.",
+    },
+    {
+      id: "mono_korean_banking",
+      session: `User: 안녕하세요, 모바일 앱에서 계좌 이체가 자꾸 실패해요. 금액을 입력하고 확인을 누르면 오류가 납니다.
+Assistant: 불편을 드려 죄송합니다. 이체 실패는 보통 일일 이체 한도를 초과했거나 보안 인증이 만료되었을 때 발생합니다. 오늘 이미 이체하신 내역이 있으신가요?
+User: 아니요, 오늘 첫 이체예요. 한도는 넉넉할 텐데요.
+Assistant: 그렇다면 공동인증서나 앱 보안 모듈이 만료되었을 가능성이 높습니다. 앱을 최신 버전으로 업데이트하신 뒤 인증서를 재등록하고 다시 시도해 보세요.`,
+      expected_label: "korean" as const,
+      notes: "Monolingual Korean (Hangul).",
+    },
+    {
+      id: "mono_italian_support",
+      session: `User: Buongiorno, ho un problema con l'ordine che ho effettuato ieri. Ho ricevuto un'email di conferma ma l'importo addebitato è diverso da quello indicato nel carrello.
+Assistant: Buongiorno. Mi dispiace per l'inconveniente. Una differenza di importo è spesso dovuta alle spese di spedizione calcolate solo al momento del pagamento. Può indicarmi il numero dell'ordine così verifico i dettagli?
+User: Certo, è l'ordine numero 48213. La differenza è di circa otto euro.
+Assistant: Grazie. Confermo che gli otto euro corrispondono alla spedizione espressa selezionata durante il pagamento. Se preferisce la spedizione standard, posso modificarla e rimborsarle la differenza.`,
+      expected_label: "italian" as const,
+      notes: "Monolingual Italian.",
+    },
+    {
+      id: "mono_indonesian_travel",
+      session: `User: Halo, saya berencana liburan ke Yogyakarta bulan depan. Kira-kira tiga hari cukup untuk mengunjungi tempat-tempat utama?
+Assistant: Halo! Tiga hari cukup untuk melihat tempat-tempat utama seperti Candi Borobudur, Candi Prambanan, dan Keraton Yogyakarta. Hari pertama untuk candi, hari kedua untuk pusat kota dan Malioboro, dan hari ketiga untuk wisata alam di selatan.
+User: Bagus. Apakah lebih baik menyewa kendaraan atau menggunakan transportasi umum?
+Assistant: Untuk candi yang lokasinya agak jauh, menyewa kendaraan dengan sopir lebih praktis dan hemat waktu. Di dalam kota, transportasi umum dan ojek online sudah sangat memadai.`,
+      expected_label: "indonesian" as const,
+      notes: "Monolingual Indonesian.",
+    },
+    {
+      id: "mono_turkish_account",
+      session: `User: Merhaba, hesabıma giriş yapamıyorum. Şifremi doğru girdiğimden eminim ama sürekli hata veriyor.
+Assistant: Merhaba. Birkaç kez hatalı giriş denendiğinde hesap geçici olarak kilitlenebilir. Son girişlerinizde şifrenizi yanlış girmiş olabilir misiniz? Dilerseniz şifre sıfırlama bağlantısı gönderebilirim.
+User: Evet, birkaç kez denedim. Sıfırlama bağlantısı gönderebilir misiniz?
+Assistant: Tabii, kayıtlı e-posta adresinize sıfırlama bağlantısını gönderdim. Bağlantı otuz dakika geçerli olacak; yeni şifrenizi belirledikten sonra tekrar giriş yapabilirsiniz.`,
+      expected_label: "turkish" as const,
+      notes: "Monolingual Turkish.",
+    },
+    {
+      id: "mono_bengali_health",
+      session: `User: আমার কয়েক দিন ধরে গলা ব্যথা করছে আর সামান্য জ্বরও আছে। এটা কি সাধারণ ঠান্ডা লাগা, নাকি ডাক্তার দেখানো দরকার?
+Assistant: বেশিরভাগ ক্ষেত্রে গলা ব্যথা আর হালকা জ্বর সাধারণ ঠান্ডা লাগার লক্ষণ, যা কয়েক দিনে নিজে থেকেই ভালো হয়ে যায়। প্রচুর পানি পান করুন এবং বিশ্রাম নিন। তবে জ্বর তিন দিনের বেশি থাকলে বা শ্বাস নিতে কষ্ট হলে ডাক্তার দেখানো উচিত।
+User: ঠিক আছে, ধন্যবাদ। আমি আরও এক-দুই দিন অপেক্ষা করে দেখি।
+Assistant: ভালো সিদ্ধান্ত। এর মধ্যে গরম পানি দিয়ে গার্গল করলে আর আদা-চা খেলে গলা ব্যথায় আরাম পাবেন।`,
+      expected_label: "bengali" as const,
+      notes: "Monolingual Bengali.",
+    },
+    {
+      id: "mono_arabic_cooking",
+      session: `User: أريد تحضير طبق الكبسة لأول مرة في المنزل. ما المكوّنات الأساسية التي أحتاجها؟
+Assistant: لتحضير الكبسة تحتاج إلى أرز بسمتي، ولحم دجاج أو خروف، وبصل، وطماطم، ومعجون طماطم، وبهارات الكبسة مثل الهيل والقرفة والقرنفل وورق الغار. تُطهى اللحوم مع البصل والبهارات أولًا، ثم يُطبخ الأرز في المرق الناتج.
+User: كم من الوقت يحتاج الأرز حتى ينضج جيدًا؟
+Assistant: بعد إضافة الأرز إلى المرق المغلي، يُترك على نار هادئة ومغطى لمدة عشرين إلى خمس وعشرين دقيقة تقريبًا، حتى يتشرب السائل وينضج تمامًا دون أن يلتصق.`,
+      expected_label: "arabic" as const,
+      notes: "Monolingual Arabic (second example, cooking domain).",
+    },
+    {
+      id: "mono_portuguese_support",
+      session: `User: Bom dia, não estou a conseguir aceder à minha conta pela aplicação. Introduzo os dados corretos mas aparece sempre uma mensagem de erro.
+Assistant: Bom dia. Esse erro costuma acontecer quando a sessão anterior não foi terminada corretamente ou quando a aplicação está desatualizada. Pode atualizar a aplicação e, de seguida, reiniciar o telemóvel?
+User: Já atualizei e reiniciei, mas o problema continua exatamente igual.
+Assistant: Nesse caso, vamos repor a palavra-passe por precaução. Enviei um link de recuperação para o seu email; depois de definir uma nova palavra-passe, tente iniciar sessão novamente.`,
+      expected_label: "portuguese" as const,
+      notes:
+        "Monolingual European Portuguese (second example). Portuguese is not Spanish.",
+    },
+    {
+      id: "mono_russian_travel",
+      session: `User: Планирую поездку в Санкт-Петербург на четыре дня. Что обязательно стоит посмотреть, чтобы успеть главное?
+Assistant: За четыре дня вы успеете увидеть основное. Обязательно посетите Эрмитаж, Петропавловскую крепость и Исаакиевский собор. Один день стоит выделить на поездку в Петергоф с его фонтанами.
+User: А как лучше передвигаться по городу — на метро или на автобусах?
+Assistant: В центре удобнее всего ходить пешком, а на большие расстояния — на метро: оно быстрое и не стоит в пробках. Автобусы пригодятся там, куда метро не доходит, например до некоторых пригородов.`,
+      expected_label: "russian" as const,
+      notes: "Monolingual Russian (second example, travel domain).",
+    },
+    {
+      id: "mono_italian_travel",
+      session: `User: Sto pianificando un weekend a Roma e ho solo due giorni. Cosa mi consigli di vedere senza correre troppo?
+Assistant: Con due giorni ti conviene concentrarti sul centro storico. Il primo giorno: Colosseo, Fori Imperiali e Fontana di Trevi. Il secondo giorno: i Musei Vaticani al mattino, poi il Pantheon e Piazza Navona nel pomeriggio.
+User: Per muovermi, è meglio la metropolitana o conviene camminare?
+Assistant: Nel centro conviene camminare, perché le attrazioni sono vicine e le strade sono piacevoli. La metropolitana è utile soprattutto per raggiungere il Vaticano o per tornare in albergo la sera.`,
+      expected_label: "italian" as const,
+      notes: "Monolingual Italian (second example, travel domain).",
+    },
+    {
+      id: "mono_turkish_cooking",
+      session: `User: İlk kez evde mercimek çorbası yapmak istiyorum. Temel malzemeler neler olmalı?
+Assistant: Klasik mercimek çorbası için kırmızı mercimek, soğan, havuç, patates, biraz salça, tuz ve karabiber yeterli. İsterseniz üzerine kızdırılmış tereyağı ve pul biber de ekleyebilirsiniz.
+User: Çorbayı pürüzsüz yapmak için blenderdan mı geçirmeliyim?
+Assistant: Evet, malzemeler iyice yumuşadıktan sonra el blenderıyla pürüzsüz hale getirebilirsiniz. Ardından kıvamını ayarlamak için biraz sıcak su veya et suyu ekleyip bir taşım daha kaynatın.`,
+      expected_label: "turkish" as const,
+      notes: "Monolingual Turkish (second example, cooking domain).",
+    },
+    {
+      id: "mono_indonesian_cooking",
+      session: `User: Saya ingin membuat nasi goreng yang enak di rumah, tapi hasilnya selalu lembek. Apa yang salah?
+Assistant: Nasi goreng yang lembek biasanya karena nasinya terlalu baru atau terlalu basah. Gunakan nasi yang sudah dingin, sebaiknya nasi sisa semalam, dan masak dengan api besar supaya airnya cepat menguap.
+User: Oh begitu. Kalau bumbunya, apa yang wajib ada selain bawang dan kecap?
+Assistant: Selain bawang merah, bawang putih, dan kecap manis, tambahkan sedikit garam, merica, dan cabai sesuai selera. Banyak orang juga menambahkan terasi untuk aroma yang lebih kuat.`,
+      expected_label: "indonesian" as const,
+      notes: "Monolingual Indonesian (second example, cooking domain).",
+    },
+    {
+      id: "mono_bengali_banking",
+      session: `User: আমি একটি নতুন সঞ্চয়ী হিসাব খুলতে চাই। এর জন্য কী কী কাগজপত্র লাগবে?
+Assistant: সাধারণত একটি সঞ্চয়ী হিসাব খুলতে জাতীয় পরিচয়পত্র, সাম্প্রতিক একটি ছবি এবং ঠিকানার প্রমাণ হিসেবে কোনো ইউটিলিটি বিলের কপি লাগে। কিছু ব্যাংক প্রাথমিক জমা হিসেবে একটি ন্যূনতম পরিমাণ অর্থও চায়।
+User: অনলাইনে কি হিসাব খোলা যায়, নাকি শাখায় যেতেই হবে?
+Assistant: অনেক ব্যাংক এখন অনলাইনেই হিসাব খোলার সুবিধা দেয়; আপনি অ্যাপ বা ওয়েবসাইটে কাগজপত্র আপলোড করে শুরু করতে পারেন। তবে কিছু ক্ষেত্রে যাচাইয়ের জন্য একবার শাখায় যেতে হতে পারে।`,
+      expected_label: "bengali" as const,
+      notes: "Monolingual Bengali (second example, banking domain).",
     },
   ],
   code_switching: [
@@ -201,7 +324,7 @@ Assistant: "Bonjour" is perfectly appropriate for a hotel email — polite and s
 Assistant: Gern. Hier ist die italienische Übersetzung: "La nostra macchina da caffè unisce un design moderno a una grande facilità d'uso. Grazie al macinacaffè integrato potrete gustare in qualsiasi momento un caffè macinato fresco, e la funzione di pulizia automatica vi farà risparmiare tempo ogni giorno."
 User: Danke! Klingt der letzte Satz natürlich auf Italienisch?
 Assistant: Ja, der Satz klingt natürlich. "Vi farà risparmiare tempo ogni giorno" ist eine gebräuchliche und flüssige Formulierung im Italienischen.`,
-      expected_label: "other" as const,
+      expected_label: "german" as const,
       notes:
         "Request + meta-discussion in German; Italian is the translated target. German primary.",
     },
@@ -217,7 +340,7 @@ User: ok thanks
 Assistant: Sure.
 User: Pronto. Então, deixa eu te explicar a situação com calma. Eu montei uma pequena loja online para vender produtos artesanais, e desde a semana passada os clientes estão reclamando que, na hora de finalizar a compra, o site trava exatamente quando eles clicam no botão de pagamento. Já testei em três navegadores diferentes, limpei o cache, e mesmo assim o problema continua. O mais estranho é que, no meu computador de desenvolvimento, tudo funciona perfeitamente. Desconfio que seja alguma coisa relacionada ao ambiente de produção, talvez uma variável de configuração do gateway de pagamento que não foi definida corretamente no servidor. Você consegue me ajudar a descobrir por onde começar a investigar?
 Assistant: Claro. Pelo que você descreve, o fato de funcionar em desenvolvimento e falhar em produção realmente aponta para uma diferença de configuração. Comece verificando as variáveis de ambiente do gateway no servidor de produção e os registros de erro no momento exato do clique.`,
-      expected_label: "other" as const,
+      expected_label: "portuguese" as const,
       notes:
         "Many short English turns, but one long substantive Portuguese turn carries most content. Portuguese primary despite fewer turns.",
     },
@@ -253,7 +376,7 @@ User: Grazie mille, sei stato davvero gentile e molto paziente con me. Buona ser
 Assistant: 스페인어 속담 중에 이런 말이 있습니다: "Poco a poco se anda lejos." 직역하면 "조금씩 가다 보면 멀리 간다"는 뜻으로, 꾸준함의 힘을 잘 담고 있습니다. 발표 마무리에 잘 어울릴 것 같습니다.
 User: 좋네요. 그 문구를 슬라이드에 넣고 아래에 한국어 해석을 같이 적어야겠어요.
 Assistant: 좋은 생각입니다. 원문과 해석을 함께 보여주면 청중에게 더 인상 깊게 전달될 것입니다.`,
-      expected_label: "other" as const,
+      expected_label: "korean" as const,
       notes:
         "Korean session; a genuine Spanish proverb is quoted and discussed — Spanish counts. Korean primary.",
     },
@@ -275,7 +398,7 @@ Assistant: Entendido. Si la CPU se dispara y la app se cierra, parece un bloqueo
 Assistant: なるほど。Wi-Fi には接続できていてもページが開かない場合は、ルーターかDNSの設定が原因のことが多いです。まずはルーターを再起動してみてください。それでも直らなければ、DNSサーバーの設定を確認しましょう。OK ですか？
 User: はい、ルーターを再起動したら直りました。ありがとうございます。Google も普通に開けます。
 Assistant: よかったです。今後また同じ症状が出たら、まずルーターの再起動を試すと早く解決できますよ。`,
-      expected_label: "other" as const,
+      expected_label: "japanese" as const,
       notes:
         "Katakana loanwords (ノートパソコン, インターネット, ブラウザ, ルーター), acronyms (Wi-Fi, DNS, OK), brand (Google). All embedded in Japanese — Japanese only.",
     },
@@ -287,7 +410,7 @@ Assistant: よかったです。今後また同じ症状が出たら、まずル
 Assistant: Das ist ein bekanntes Muster. Wenn die ganze Komponente bei jeder Eingabe neu rendert, lohnt es sich, das Formular in kleinere Komponenten aufzuteilen oder die Eingabefelder mit useRef unkontrolliert zu lassen. Mit welchem Framework deployst du — Docker, oder direkt über GitHub Actions?
 User: Über GitHub Actions. Aber das Rendern ist das eigentliche Problem, nicht das Deployment.
 Assistant: Verstanden. Dann konzentrieren wir uns auf das Rendern: Lagere die teure Berechnung mit useMemo aus und stelle sicher, dass du nicht bei jedem Tastendruck neue Objekt-Props an Kindkomponenten übergibst.`,
-      expected_label: "other" as const,
+      expected_label: "german" as const,
       notes:
         "The tokens React, useState, useRef, useMemo, Docker, GitHub Actions are library/tool/API identifiers and brand names, not English prose. German only.",
     },
@@ -388,7 +511,7 @@ Assistant: Done: "Wrap-up (9:15): roadmap and open items. Same room as always." 
 Assistant: Bei einem drei Jahre alten, gut gepflegten Fahrrad kannst du in der Regel etwa die Hälfte des Neupreises verlangen. Kennst du noch den ursprünglichen Kaufpreis?
 User: No.
 Assistant: Kein Problem. Dann orientiere dich an vergleichbaren Angeboten für dasselbe Modell und denselben Zustand; so bekommst du schnell ein realistisches Gefühl für den Marktpreis.`,
-      expected_label: "other" as const,
+      expected_label: "german" as const,
       notes:
         'The one-word "No." is ambiguous (English/interjection) and too short to establish a language. Default exclude. German only.',
     },
@@ -402,9 +525,45 @@ User: Bien. Maintenant la version française : "Bienvenue au sommet annuel. Nous
 Assistant: La version française est fluide et naturelle. "Nous sommes ravis de vous compter parmi nous" est une formule d'accueil élégante et courante.
 User: Perfecto. Y por último la versión en español: "Bienvenidos a la cumbre anual. Estamos encantados de contar con su presencia."
 Assistant: La versión en español también suena natural y cordial. "Estamos encantados de contar con su presencia" es una fórmula de bienvenida muy adecuada para un evento formal.`,
+      expected_label: "mixed" as const,
+      notes:
+        "A genuinely trilingual session with roughly equal substantive content in English, French, and Spanish; none clearly predominates -> mixed.",
+    },
+  ],
+  clear_leader_below_half: [
+    {
+      id: "clear_leader_english_below_half",
+      session: `User: We're drafting the release announcement in three languages and I want a second opinion on each. Here's the English, the version most of our readers will see: "Version 3 ships faster cold starts, a redesigned dashboard, and single sign-on for enterprise customers. Existing projects upgrade automatically with no downtime, and the migration guide covers the few breaking changes in the plugin API."
+Assistant: The English reads clearly and leads with the benefits. "Ships faster cold starts" is punchy; consider adding one concrete number, since release notes land better with a measurable claim like "40% faster cold starts," and spell out that single sign-on is available on enterprise plans so expectations are set.
+User: Bon point. Voici la version française, plus courte : "La version 3 arrive avec des démarrages plus rapides et un nouveau tableau de bord."
+Assistant: La version française est correcte mais plus succincte ; pensez à mentionner aussi l'authentification unique pour rester cohérent.
+User: Y aquí la española, igual de breve: "La versión 3 llega con inicios más rápidos y un nuevo panel."
+Assistant: La versión española está bien redactada y es coherente con la francesa.`,
       expected_label: "english" as const,
       notes:
-        "A genuinely trilingual session with substantive content in each; English opens and slightly leads. All three count.",
+        "Three substantive languages. English carries the most content (the long announcement plus the detailed English discussion) but under half of the total. It is still the clear leader, so english — not mixed.",
+    },
+  ],
+  mixed_balanced: [
+    {
+      id: "mixed_balanced_english_french",
+      session: `User: Let's outline the product launch plan together. I'll write in English and you respond in French so we end up with both versions. To start, I think the launch should happen in three phases: a private beta for existing customers, then a public beta open to everyone, and finally general availability with a pricing page and complete documentation.
+Assistant: Très bien, je reprends exactement votre structure en français. Le lancement se déroulera en trois phases : une bêta privée réservée aux clients actuels, puis une bêta publique ouverte à tout le monde, et enfin la disponibilité générale accompagnée d'une page tarifaire et d'une documentation complète.
+User: For the private beta, let's invite around fifty customers, collect structured feedback through a weekly survey, and watch activation and retention closely before we widen access to the general public.
+Assistant: Pour la bêta privée, invitons une cinquantaine de clients, recueillons des retours structurés au moyen d'un sondage hebdomadaire, et surveillons de près l'activation et la rétention avant d'élargir l'accès au grand public.`,
+      expected_label: "mixed" as const,
+      notes:
+        "Two substantive English user turns, each mirrored by a French assistant turn of equal length and content. Neither language predominates -> mixed.",
+    },
+    {
+      id: "mixed_balanced_spanish_portuguese",
+      session: `User: Quiero organizar un viaje de una semana por el norte de Portugal y me gustaría tu ayuda para armar el itinerario. Pienso empezar en Oporto dos días, seguir por el valle del Duero, y terminar en Braga y Guimarães antes de regresar a casa.
+Assistant: Parece um ótimo roteiro e com um ritmo equilibrado. Dois dias no Porto dão para conhecer a Ribeira e as caves de vinho; no vale do Douro vale a pena um cruzeiro pelo rio e a visita a uma quinta; e Braga e Guimarães fecham bem a viagem pela história e pelos centros históricos.
+User: Me preocupa el transporte entre esas zonas. ¿Crees que conviene alquilar un coche para todo el recorrido, o es mejor combinar el tren para los trayectos largos y el coche solo dentro del valle?
+Assistant: Eu combinaria as duas opções: o comboio é confortável e rápido entre as cidades, mas no vale do Douro um carro dá muito mais liberdade para parar nas quintas e nos miradouros, que costumam ficar longe das estações.`,
+      expected_label: "mixed" as const,
+      notes:
+        "Two substantive Spanish user turns, each mirrored by a Portuguese assistant turn of equal length and content. Neither predominates -> mixed. Also exercises the Spanish/Portuguese confusable pair.",
     },
   ],
 };
@@ -465,7 +624,7 @@ px.describe(
   },
   {
     description:
-      "Language detection across monolingual sessions, code-switching, translation requests, substance-over-turn-count, loanword exclusion, code and structured data, sessions with no natural language, and languages outside the supported set.",
+      "Language detection across monolingual sessions in the supported languages, code-switching, translation requests, substance-over-turn-count, a clear leader below half, approximately balanced sessions labeled mixed, loanword exclusion, code and structured data, sessions with no natural language, and languages outside the supported set.",
     metadata: { model: evalModelName },
     acceptanceCriteria: [
       { annotationName: "accuracy", metric: "average", threshold: 0.8 },

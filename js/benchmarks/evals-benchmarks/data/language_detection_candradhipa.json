@@ -1,13 +1,19 @@
 {
   "source": "https://huggingface.co/datasets/candradhipa/Language-Detection",
   "split": "train",
-  "note": "The 'other' slice is one passage from each of ten languages outside English, Spanish, French, and Hindi. Each session is the dataset Text field; the evaluator's primary-language label is expected_label.",
+  "note": "Passages from candradhipa/Language-Detection. Each session is the dataset Text field; expected_label is the evaluator's primary-language label. The non-English/French/Spanish/Hindi slice has one passage per language; those now in the supported set carry their own label, and Swedish, Dutch, Greek, and Tamil remain other.",
   "counts": {
     "english": 10,
     "french": 10,
     "spanish": 10,
     "hindi": 10,
-    "other": 10
+    "portuguese": 1,
+    "italian": 1,
+    "russian": 1,
+    "arabic": 1,
+    "turkish": 1,
+    "german": 1,
+    "other": 4
   },
   "examples": [
     {
@@ -294,21 +300,21 @@
       "id": "other_portuguese",
       "source_row": 2511,
       "source_language": "Portugeese",
-      "expected_label": "other",
+      "expected_label": "portuguese",
       "session": "Nature é uma revista científica interdisciplinar britânica, publicada pela primeira vez em 4 de novembro de 1869."
     },
     {
       "id": "other_italian",
       "source_row": 7114,
       "source_language": "Italian",
-      "expected_label": "other",
+      "expected_label": "italian",
       "session": "Nature è una delle più antiche ed importanti riviste scientifiche esistenti, forse in assoluto quella considerata di maggior prestigio nell'ambito della comunità scientifica internazionale (insieme a Science)."
     },
     {
       "id": "other_russian",
       "source_row": 5995,
       "source_language": "Russian",
-      "expected_label": "other",
+      "expected_label": "russian",
       "session": "— «Природа») — один из самых старых и авторитетных общенаучных журналов."
     },
     {
@@ -329,21 +335,21 @@
       "id": "other_arabic",
       "source_row": 8963,
       "source_language": "Arabic",
-      "expected_label": "other",
+      "expected_label": "arabic",
       "session": "ويكيبيديا هي موسوعة يمكن لأي مستخدم تعديل وتحرير وإنشاء مقالات جديدة فيها."
     },
     {
       "id": "other_turkish",
       "source_row": 7812,
       "source_language": "Turkish",
-      "expected_label": "other",
+      "expected_label": "turkish",
       "session": "Nature (Fransızca ve İngilizce: Nature = doğa) Vikipedi, kullanıcıları tarafından ortaklaşa olarak birçok dilde hazırlanan; özgür, bağımsız, ücretsiz, reklamsız, kâr amacı gütmeyen bir internet ansiklopedisi."
     },
     {
       "id": "other_german",
       "source_row": 9498,
       "source_language": "German",
-      "expected_label": "other",
+      "expected_label": "german",
       "session": ".Wir sind alle auf der Suche nach schnellen Wegen, um fließender Englisch zu sprechen."
     },
     {

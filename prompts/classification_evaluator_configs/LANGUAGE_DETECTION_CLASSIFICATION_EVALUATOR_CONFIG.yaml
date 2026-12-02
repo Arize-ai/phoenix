@@ -16,7 +16,7 @@ messages:
 
       <rubric>
 
-      The supported set below is an initial set of languages, not a ranking of popularity. Use the language's English name.
+      The supported set below is an initial set of languages, not a ranking of popularity. Use the language's English name. These are the only language labels available; whenever the predominant language is one of them, you MUST return its label and MUST NOT fall back to other.
 
       english, mandarin_chinese, hindi, spanish, french, arabic, portuguese, russian, japanese, german, korean, italian, indonesian, bengali, turkish.
 
@@ -24,9 +24,9 @@ messages:
 
       Choose the label this way:
 
-      - Choose the language carrying the most substantive natural-language content across the conversation, when it belongs to the supported set above.
-      - Choose mixed when multiple languages are approximately equally prevalent and none clearly predominates.
-      - Choose other when the language carrying the most content is outside the supported set above, or when the session contains no identifiable natural-language content at all (only code, structured data, emoji, numbers, or URLs).
+      - Choose the language carrying the most substantive natural-language content across the conversation, whenever that language is in the supported set above. A monolingual session in a supported language always takes that language's label.
+      - Choose mixed only when several languages are genuinely, approximately equally prevalent and none clearly predominates. If one language carries even somewhat more substantive content than the rest, choose that language, not mixed.
+      - Choose other only when the language carrying the most content is not in the supported set above, or when the session contains no identifiable natural-language content at all (only code, structured data, emoji, numbers, or URLs).
 
       </rubric>
 

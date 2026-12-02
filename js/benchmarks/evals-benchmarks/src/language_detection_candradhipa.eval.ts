@@ -1,9 +1,11 @@
 /**
  * Language detection benchmark on candradhipa/Language-Detection.
  *
- * 10 passages each for English, French, Spanish, and Hindi, plus 10 passages
- * from languages outside that set (expected label: other). Mandarin Chinese
- * is not in the source dataset.
+ * 10 passages each for English, French, Spanish, and Hindi, plus one passage
+ * each from ten further languages: Portuguese, Italian, Russian, Arabic,
+ * Turkish, and German are now in the supported set and carry their own label,
+ * while Swedish, Dutch, Greek, and Tamil remain other. Mandarin Chinese is not
+ * in the source dataset.
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,6 +28,17 @@ type LanguageLabel =
   | "hindi"
   | "spanish"
   | "french"
+  | "arabic"
+  | "portuguese"
+  | "russian"
+  | "japanese"
+  | "german"
+  | "korean"
+  | "italian"
+  | "indonesian"
+  | "bengali"
+  | "turkish"
+  | "mixed"
   | "other";
 
 interface DatasetExample {
@@ -107,7 +120,7 @@ px.describe(
   },
   {
     description:
-      "Language detection on 50 passages from candradhipa/Language-Detection: English, French, Spanish, Hindi, and ten other languages.",
+      "Language detection on 50 passages from candradhipa/Language-Detection: English, French, Spanish, Hindi, six further supported languages (Portuguese, Italian, Russian, Arabic, Turkish, German), and four outside the supported set (Swedish, Dutch, Greek, Tamil).",
     metadata: { model: evalModelName },
     acceptanceCriteria: [
       { annotationName: "accuracy", metric: "average", threshold: 0.8 },
