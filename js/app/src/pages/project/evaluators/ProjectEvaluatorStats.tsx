@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
   TriggerWrap,
 } from "@phoenix/components";
+import { CanViewSandboxes } from "@phoenix/components/auth";
 import {
   CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS,
   ChartPanel,
@@ -189,7 +190,9 @@ function ProjectEvaluatorActivityPanel({
             )}
             {runSummary.status === "ERROR" &&
             isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (
-              <Link to="/settings/sandboxes">Sandbox settings</Link>
+              <CanViewSandboxes>
+                <Link to="/settings/sandboxes">Sandbox settings</Link>
+              </CanViewSandboxes>
             ) : null}
           </Flex>
         </StatField>

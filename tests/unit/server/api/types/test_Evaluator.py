@@ -37,6 +37,7 @@ from phoenix.server import app as server_app
 from phoenix.server.api.dataloaders import (
     CacheForDataLoaders,
     project_evaluator_run_counts,
+    project_evaluator_scheduling,
 )
 from phoenix.server.api.dataloaders.record_counts import RecordCountDataLoader
 from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
@@ -2554,6 +2555,7 @@ async def test_project_evaluator_run_summary_declined_all_when_only_declined_tra
         "sampledOut": ["SAMPLED_OUT"],
         "declinedThenEvaluated": ["FILTERED_OUT", "DONE"],
         "declinedThenCleared": ["SAMPLED_OUT", "DROPPED"],
+        "declinedThenRescoped": ["FILTERED_OUT"],
     }.items():
         project_evaluator_id, _ = await _seed_span_project_evaluator(
             db, span_start_time=now, span_count=0, evaluation_target="TRACE"
@@ -2562,10 +2564,12 @@ async def test_project_evaluator_run_summary_declined_all_when_only_declined_tra
         statuses_by_project_evaluator_id[project_evaluator_id] = statuses
     async with db() as session:
         for project_evaluator_id, statuses in statuses_by_project_evaluator_id.items():
+            rescoped = project_evaluator_id == project_evaluator_ids["declinedThenRescoped"]
             project_id = await session.scalar(
-                select(models.ProjectEvaluator.project_id).where(
-                    models.ProjectEvaluator.id == project_evaluator_id
-                )
+                update(models.ProjectEvaluator)
+                .where(models.ProjectEvaluator.id == project_evaluator_id)
+                .values(updated_at=now + timedelta(minutes=1) if rescoped else now)
+                .returning(models.ProjectEvaluator.project_id)
             )
             for status in statuses:
                 trace = models.Trace(
@@ -2592,6 +2596,7 @@ async def test_project_evaluator_run_summary_declined_all_when_only_declined_tra
         "sampledOut": ("NEVER_RUN", True),
         "declinedThenEvaluated": ("HEALTHY", False),
         "declinedThenCleared": ("NEVER_RUN", False),
+        "declinedThenRescoped": ("NEVER_RUN", False),
     }
 
 
@@ -2601,7 +2606,8 @@ async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The evaluators page polls the status and queue fields, which don't count the
-    evaluator's history. A failure at the same time as a success reads ERROR."""
+    evaluator's history, and checks for declined arrivals only for an evaluator that never ran.
+    A failure at the same time as a success reads ERROR."""
     now = datetime.now(timezone.utc)
     finished_at = now - timedelta(minutes=1)
     project_evaluator_id, span_ids = await _seed_span_project_evaluator(
@@ -2634,13 +2640,26 @@ async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
         return await load_run_counts(*args)
 
     monkeypatch.setattr(project_evaluator_run_counts, "_load_run_counts", _counting_load_run_counts)
+    load_all_declined_ids = project_evaluator_scheduling._load_all_declined_ids
+    declined_reads: list[Any] = []
+
+    async def _counting_load_all_declined_ids(*args: Any) -> Any:
+        declined_reads.append(args)
+        return await load_all_declined_ids(*args)
+
+    monkeypatch.setattr(
+        project_evaluator_scheduling, "_load_all_declined_ids", _counting_load_all_declined_ids
+    )
     variables = {"id": str(GlobalID("ProjectEvaluator", str(project_evaluator_id)))}
 
     polled = await gql_client.execute(
         """query ($id: ID!) {
             node(id: $id) {
                 ... on ProjectEvaluator {
-                    runSummary { status lastRunAt queuedCount runningCount oldestWaitingOrRetryingAt }
+                    runSummary {
+                        status lastRunAt queuedCount runningCount oldestWaitingOrRetryingAt
+                        allArrivalsDeclined
+                    }
                 }
             }
         }""",
@@ -2651,7 +2670,9 @@ async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
     run_summary = polled.data["node"]["runSummary"]
     assert run_summary["status"] == "ERROR"
     assert datetime.fromisoformat(run_summary["lastRunAt"]) == finished_at
+    assert run_summary["allArrivalsDeclined"] is False
     assert count_reads == []
+    assert declined_reads == []
 
     counted = await gql_client.execute(
         """query ($id: ID!) {

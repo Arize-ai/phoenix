@@ -5292,7 +5292,7 @@ type ProjectEvaluatorRunSummary {
   oldestWaitingOrRetryingAt: DateTime
 
   """
-  True when the status is NEVER_RUN and everything that arrived since it was created, turned on, or rescoped was outside its filter or not sampled.
+  True when the status is NEVER_RUN and everything that arrived since its settings last changed was outside its filter or not sampled.
   """
   allArrivalsDeclined: Boolean!
 

@@ -30,9 +30,6 @@ from phoenix.server.api.dataloaders.project_evaluator_latest_outcomes import (
     ProjectEvaluatorLatestOutcomes,
 )
 from phoenix.server.api.dataloaders.project_evaluator_run_counts import ProjectEvaluatorRunCounts
-from phoenix.server.api.dataloaders.project_evaluator_scheduling import (
-    ProjectEvaluatorScheduling,
-)
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBucketSpec
 from phoenix.server.api.input_types.TimeRange import TimeRange
@@ -216,13 +213,20 @@ class ProjectEvaluatorRunSummary:
             "retry, was queued, or null if none is waiting. Running evaluations are not waiting."
         )
     )
-    all_arrivals_declined: bool = strawberry.field(
+    project_evaluator_id: strawberry.Private[int]
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
         description=(
-            "True when the status is NEVER_RUN and everything that arrived since it was "
-            "created, turned on, or rescoped was outside its filter or not sampled."
+            "True when the status is NEVER_RUN and everything that arrived since its settings "
+            "last changed was outside its filter or not sampled."
         )
     )
-    project_evaluator_id: strawberry.Private[int]
+    async def all_arrivals_declined(self, info: Info[Context, None]) -> bool:
+        if self.status != ProjectEvaluatorRunStatus.NEVER_RUN:
+            return False
+        return await info.context.data_loaders.project_evaluator_all_arrivals_declined.load(
+            self.project_evaluator_id
+        )
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="Evaluations that produced an annotation."
@@ -264,12 +268,12 @@ def _project_evaluator_run_summary(
     enabled: bool,
     outcomes: ProjectEvaluatorLatestOutcomes,
     queued: ProjectEvaluatorQueue,
-    scheduling: ProjectEvaluatorScheduling,
+    blocked: bool,
 ) -> ProjectEvaluatorRunSummary:
     last_evaluated_at, last_failed_at = outcomes.last_evaluated_at, outcomes.last_failed_at
     status = project_evaluator_run_status(
         enabled=enabled,
-        blocked=scheduling.blocked,
+        blocked=blocked,
         last_evaluated_at=last_evaluated_at,
         last_failed_at=last_failed_at,
         queued=queued,
@@ -281,7 +285,6 @@ def _project_evaluator_run_summary(
         queued_count=queued.queued_count,
         running_count=queued.running_count,
         oldest_waiting_or_retrying_at=queued.oldest_waiting_or_retrying_at,
-        all_arrivals_declined=status == "NEVER_RUN" and scheduling.all_arrivals_declined,
         project_evaluator_id=project_evaluator_id,
     )
 
@@ -1667,17 +1670,17 @@ class ProjectEvaluator(Node):
     async def run_summary(self, info: Info[Context, None]) -> ProjectEvaluatorRunSummary:
         record = await self._get_record(info)
         loaders = info.context.data_loaders
-        outcomes, queued, scheduling = await asyncio.gather(
+        outcomes, queued, blocked = await asyncio.gather(
             loaders.project_evaluator_latest_outcomes.load(self.id),
             loaders.project_evaluator_queues.load(self.id),
-            loaders.project_evaluator_scheduling.load(self.id),
+            loaders.project_evaluator_blocked.load(self.id),
         )
         return _project_evaluator_run_summary(
             project_evaluator_id=self.id,
             enabled=record.enabled,
             outcomes=outcomes,
             queued=queued,
-            scheduling=scheduling,
+            blocked=blocked,
         )
 
     @strawberry.field(  # type: ignore[untyped-decorator]

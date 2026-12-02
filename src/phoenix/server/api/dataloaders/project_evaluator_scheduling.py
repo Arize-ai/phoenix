@@ -28,17 +28,6 @@ _TargetWorkUnitModel: TypeAlias = Union[
 
 
 @dataclass(frozen=True)
-class ProjectEvaluatorScheduling:
-    blocked: bool = False
-    """A CODE evaluator whose sandbox config was removed, or whose sandbox config or provider
-    is turned off, so the producers schedule none of its work."""
-    all_arrivals_declined: bool = False
-    """It has no work other than work its filter or sampling rate declined, and declined
-    something: a SPAN evaluator's project has spans above its start that the span producer
-    has scanned, or a TRACE or SESSION evaluator has declined targets."""
-
-
-@dataclass(frozen=True)
 class _ProjectEvaluatorRow:
     project_evaluator_id: int
     project_id: int
@@ -48,35 +37,41 @@ class _ProjectEvaluatorRow:
     span_start_rowid: Optional[int]
 
 
-class ProjectEvaluatorSchedulingDataLoader(
-    DataLoader[ProjectEvaluatorId, ProjectEvaluatorScheduling]
-):
+class ProjectEvaluatorBlockedDataLoader(DataLoader[ProjectEvaluatorId, bool]):
+    """Whether a project evaluator is a CODE evaluator whose sandbox config was removed, or
+    whose sandbox config or provider is turned off, so the producers schedule none of its
+    work."""
+
     def __init__(self, db: DbSessionFactory) -> None:
         super().__init__(load_fn=self._load_fn)
         self._db = db
 
-    async def _load_fn(
-        self, keys: Iterable[ProjectEvaluatorId]
-    ) -> list[ProjectEvaluatorScheduling]:
+    async def _load_fn(self, keys: Iterable[ProjectEvaluatorId]) -> list[bool]:
         keys = list(keys)
-        project_evaluator_ids = sorted(set(keys))
         async with self._db.read() as session:
-            blocked_ids = await _load_blocked_ids(session, project_evaluator_ids)
-            all_declined_ids = await _load_all_declined_ids(
-                session,
-                [
-                    project_evaluator_id
-                    for project_evaluator_id in project_evaluator_ids
-                    if project_evaluator_id not in blocked_ids
-                ],
-            )
-        return [
-            ProjectEvaluatorScheduling(
-                blocked=key in blocked_ids,
-                all_arrivals_declined=key in all_declined_ids,
-            )
-            for key in keys
-        ]
+            blocked_ids = await _load_blocked_ids(session, sorted(set(keys)))
+        return [key in blocked_ids for key in keys]
+
+
+class ProjectEvaluatorAllArrivalsDeclinedDataLoader(DataLoader[ProjectEvaluatorId, bool]):
+    """Whether a project evaluator has no work other than work its filter or sampling rate
+    declined since its settings last changed, and declined something: a SPAN evaluator's
+    project has spans above its start that the span producer has scanned, or a TRACE or
+    SESSION evaluator has declined targets.
+
+    It assumes the producers scan the evaluator. A filtered or sampled SPAN evaluator the
+    span producer skips, because it has no resolvable version, also reads as declined.
+    """
+
+    def __init__(self, db: DbSessionFactory) -> None:
+        super().__init__(load_fn=self._load_fn)
+        self._db = db
+
+    async def _load_fn(self, keys: Iterable[ProjectEvaluatorId]) -> list[bool]:
+        keys = list(keys)
+        async with self._db.read() as session:
+            all_declined_ids = await _load_all_declined_ids(session, sorted(set(keys)))
+        return [key in all_declined_ids for key in keys]
 
 
 async def _load_blocked_ids(
@@ -165,11 +160,11 @@ async def _load_all_declined_ids(
             )
         elif row.evaluation_target == "TRACE":
             all_declined_by_id[row.project_evaluator_id] = _only_declined_work(
-                models.EvalTraceWorkUnit, row.project_evaluator_id
+                models.EvalTraceWorkUnit, row
             )
         elif row.evaluation_target == "SESSION":
             all_declined_by_id[row.project_evaluator_id] = _only_declined_work(
-                models.EvalSessionWorkUnit, row.project_evaluator_id
+                models.EvalSessionWorkUnit, row
             )
     if not all_declined_by_id:
         return set()
@@ -211,14 +206,14 @@ def _span_evaluator_declined_all(
 
 
 def _only_declined_work(
-    model: _TargetWorkUnitModel, project_evaluator_id: ProjectEvaluatorId
+    model: _TargetWorkUnitModel, row: _ProjectEvaluatorRow
 ) -> sa.ColumnElement[bool]:
-    declined = sa.exists().where(
-        model.project_evaluator_id == project_evaluator_id,
-        model.status.in_(DECLINED_STATUSES),
+    # Declined rows are final and outlive a rescope or a disable, so only rows decided since
+    # the settings last changed count.
+    current_work = sa.and_(
+        model.project_evaluator_id == row.project_evaluator_id,
+        model.created_at >= row.updated_at,
     )
-    other_work = sa.exists().where(
-        model.project_evaluator_id == project_evaluator_id,
-        model.status.not_in(DECLINED_STATUSES),
-    )
+    declined = sa.exists().where(current_work, model.status.in_(DECLINED_STATUSES))
+    other_work = sa.exists().where(current_work, model.status.not_in(DECLINED_STATUSES))
     return sa.and_(declined, sa.not_(other_work))

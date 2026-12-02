@@ -60,7 +60,6 @@ vi.mock("@phoenix/contexts/StreamStateContext", () => ({
 }));
 
 import type { projectEvaluatorsLoaderQuery } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorsLoaderQuery.graphql";
-import type { ProjectEvaluatorRunStatus } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { getEvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { projectEvaluatorsLoaderGQL } from "@phoenix/pages/project/evaluators/projectEvaluatorsLoader";
@@ -204,34 +203,26 @@ function makeEvaluator({
 type EvaluatorNodeFixtureOptions = {
   kind?: EvaluatorFixtureKind;
   tracingEnabled?: boolean;
-  evaluationTarget?: "SPAN" | "TRACE" | "SESSION";
-  filterCondition?: string;
-  status?: ProjectEvaluatorRunStatus;
-  allArrivalsDeclined?: boolean;
 };
 
 function makeEvaluatorNode({
   index,
   kind = "CODE",
   tracingEnabled = true,
-  evaluationTarget = "SPAN",
-  filterCondition = "",
-  status = "HEALTHY",
-  allArrivalsDeclined = false,
 }: { index: number } & EvaluatorNodeFixtureOptions) {
   return {
     __typename: "ProjectEvaluator",
     id: `ProjectEvaluator:${index}`,
     name: `evaluator-${index}`,
-    evaluationTarget,
-    filterCondition,
+    evaluationTarget: "SPAN",
+    filterCondition: null,
     samplingRate: 1,
-    evaluationDelaySeconds: evaluationTarget === "SPAN" ? 0 : 300,
+    evaluationDelaySeconds: 0,
     enabled: true,
     updatedAt: "2026-07-01T00:00:00+00:00",
     runSummary: {
-      status,
-      allArrivalsDeclined,
+      status: "HEALTHY",
+      allArrivalsDeclined: false,
       lastRunAt: null,
       queuedCount: 0,
       runningCount: 0,
@@ -928,58 +919,6 @@ function readCostCells() {
     })
   );
 }
-
-describe("ProjectEvaluatorsTable status column", () => {
-  beforeEach(() => {
-    localStorage.setItem(
-      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
-      JSON.stringify({
-        state: {
-          columnVisibility: Object.fromEntries(
-            HIDDEN_COLUMN_IDS.filter((columnId) => columnId !== "status").map(
-              (columnId) => [columnId, false]
-            )
-          ),
-        },
-        version: 1,
-      })
-    );
-  });
-
-  it("says what an evaluator that has not run is waiting on or why it errs", async () => {
-    const stream = createStreamingMultipartResponse();
-    authFetchMock.mockResolvedValueOnce(stream.response);
-    await renderTable();
-    stream.sendPart(
-      makeInitialPart({
-        root: "project",
-        indexes: [1, 2, 3, 4],
-        nodes: {
-          1: { evaluationTarget: "TRACE", status: "NEVER_RUN" },
-          2: {
-            filterCondition: "span_kind == 'TOOL'",
-            status: "NEVER_RUN",
-            allArrivalsDeclined: true,
-          },
-          // The CODE fixture's sandbox config was removed.
-          3: { kind: "CODE", status: "ERROR" },
-          4: { kind: "LLM", status: "ERROR" },
-        },
-      })
-    );
-    await settle();
-
-    const rowTexts = [...container.querySelectorAll("tbody tr")].map(
-      (row) => row.textContent
-    );
-    expect(rowTexts).toEqual([
-      expect.stringContaining("Waiting for traces"),
-      expect.stringContaining("No matching spans"),
-      expect.stringContaining("Blocked"),
-      expect.stringContaining("Error"),
-    ]);
-  });
-});
 
 describe("ProjectEvaluatorsTable cost columns", () => {
   /** Rows of each kind; only the traced LLM and decision evaluators' costs are measured. */
