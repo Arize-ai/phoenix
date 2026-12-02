@@ -89,6 +89,7 @@ export function ExperimentSelectionToolbar(
   }, [singleSelectedExperiment, setExperimentBaseline, notifyError]);
 
   const handleDelete = useCallback(() => {
+    setDeleteError(null);
     deleteExperiments({
       variables: {
         input: {

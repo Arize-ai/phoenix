@@ -117,6 +117,7 @@ export function ProjectActionMenu({
       <MenuTrigger>
         <Button
           size="S"
+          aria-label="Project action menu"
           leadingVisual={<Icon svg={<Icons.MoreHorizontal />} />}
         />
         <Popover placement="bottom end">
@@ -218,9 +219,13 @@ export function ProjectActionMenu({
                 borderTopColor="default"
                 borderTopWidth="thin"
               >
-                <Flex direction="row" justifyContent="end">
+                <Flex direction="row" justifyContent="end" gap="size-100">
+                  <Button size="S" onPress={() => setShowDeleteDialog(false)}>
+                    Cancel
+                  </Button>
                   <Button
                     variant="danger"
+                    size="S"
                     onPress={() => {
                       handleDelete();
                       setShowDeleteDialog(false);
@@ -256,9 +261,13 @@ export function ProjectActionMenu({
                 borderTopColor="default"
                 borderTopWidth="thin"
               >
-                <Flex direction="row" justifyContent="end">
+                <Flex direction="row" justifyContent="end" gap="size-100">
+                  <Button size="S" onPress={() => setShowClearDialog(false)}>
+                    Cancel
+                  </Button>
                   <Button
                     variant="danger"
+                    size="S"
                     onPress={() => {
                       handleClear();
                       setShowClearDialog(false);
@@ -287,6 +296,7 @@ export function ProjectActionMenu({
               </DialogHeader>
               <RemoveProjectDataForm
                 projectId={projectId}
+                onCancel={() => setShowRemoveDataDialog(false)}
                 onComplete={() => {
                   onProjectRemoveData();
                   setShowRemoveDataDialog(false);

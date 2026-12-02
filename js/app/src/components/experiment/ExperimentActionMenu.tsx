@@ -149,6 +149,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
 
   const onDeleteExperiment = useCallback(
     (experimentId: string) => {
+      setError(null);
       commitDeleteExperiment({
         variables: {
           input: {
@@ -474,6 +475,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
                 <View paddingX="size-200" paddingTop="size-100">
                   <Alert
                     variant="danger"
+                    banner
                     dismissable
                     onDismissClick={() => setError(null)}
                   >
@@ -501,6 +503,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
                   <Button
                     variant="danger"
                     size="S"
+                    isDisabled={isDeletingExperiment}
                     onPress={() => onDeleteExperiment(props.experimentId)}
                   >
                     Delete Experiment

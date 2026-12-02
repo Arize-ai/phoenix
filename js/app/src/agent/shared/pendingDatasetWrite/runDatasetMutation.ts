@@ -2,6 +2,7 @@ import { commitMutation, type GraphQLTaggedNode } from "react-relay";
 import type { MutationParameters, VariablesOf } from "relay-runtime";
 
 import RelayEnvironment from "@phoenix/RelayEnvironment";
+import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
 import type { DatasetWriteApplyResult } from "./types";
 
@@ -41,7 +42,12 @@ export function runDatasetMutation<T extends MutationParameters>({
             })
         );
       },
-      onError: (error) => resolve({ ok: false, error: error.message }),
+      onError: (error) =>
+        resolve({
+          ok: false,
+          error:
+            getErrorMessagesFromRelayMutationError(error)?.[0] ?? error.message,
+        }),
     });
   });
 }

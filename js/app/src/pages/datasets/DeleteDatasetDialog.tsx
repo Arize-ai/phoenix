@@ -51,6 +51,7 @@ export function DeleteDatasetDialog({
     `);
 
   const handleDelete = useCallback(() => {
+    setError(null);
     startTransition(() => {
       commitDelete({
         variables: {
