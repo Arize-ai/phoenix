@@ -21,8 +21,8 @@ def test_cleanup_ignores_matching_name_without_ownership_marker(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     railway = Mock()
-    monkeypatch.setattr(sweep, "railway", railway)
-    monkeypatch.setattr(sweep, "preview_wanted", lambda pr: False)
+    monkeypatch.setattr(preview_project, "railway", railway)
+    monkeypatch.setattr(sweep, "preview_wanted", lambda pr, **state: False)
     monkeypatch.setattr(
         preview_project,
         "list_workspace_projects",
@@ -46,11 +46,11 @@ def test_cleanup_ignores_matching_name_without_ownership_marker(
     railway.assert_not_called()
 
 
-def test_cleanup_rechecks_label_after_resolving_project(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cleanup_preserves_projects_with_a_current_label(monkeypatch: pytest.MonkeyPatch) -> None:
     railway = Mock()
-    monkeypatch.setattr(sweep, "railway", railway)
-    monkeypatch.setattr(sweep, "preview_wanted", Mock(side_effect=[False, True]))
-    monkeypatch.setattr(sweep, "find_owned_project", lambda pr: {"id": "owned"})
+    monkeypatch.setattr(preview_project, "railway", railway)
+    monkeypatch.setattr(sweep, "preview_wanted", lambda pr, **state: True)
+    monkeypatch.setattr(sweep, "find_owned_project", lambda pr: owned_project(pr_number=pr))
 
     assert sweep.run_cleanup(argparse.Namespace(pr=17)) == 0
     railway.assert_not_called()
@@ -91,14 +91,14 @@ def test_sweep_finds_abandoned_projects_without_a_deployment(
 
 
 def test_cleanup_retries_interrupted_project_deletion(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sweep, "preview_wanted", lambda pr: False)
+    monkeypatch.setattr(sweep, "preview_wanted", lambda pr, **state: False)
     monkeypatch.setattr(
         preview_project, "list_workspace_projects", lambda: [owned_project(pr_number=17)]
     )
     railway = Mock(
         side_effect=[preview_project.RailwayError("connection failed"), {"projectDelete": True}]
     )
-    monkeypatch.setattr(sweep, "railway", railway)
+    monkeypatch.setattr(preview_project, "railway", railway)
     comment = Mock()
     monkeypatch.setattr(sweep, "replace_latest_comment", comment)
 
@@ -111,3 +111,32 @@ def test_cleanup_retries_interrupted_project_deletion(monkeypatch: pytest.Monkey
     comment.assert_called_once_with(
         pr_number=17, body="The Factory Preview Railway project was removed."
     )
+
+
+def test_sweep_removes_a_fork_preview_when_its_approved_commit_changes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    approved_head = "a" * 40
+    pr_number = 17
+    project = owned_project(pr_number=pr_number)
+    project["description"] = f"{project['description']}@{approved_head}"
+    monkeypatch.setattr(sweep, "list_workspace_projects", lambda: [project])
+    monkeypatch.setattr(preview_project, "list_workspace_projects", lambda: [project])
+    pr = {
+        "state": "OPEN",
+        "labels": [{"name": "factory-preview"}],
+        "headRefOid": approved_head,
+    }
+    monkeypatch.setattr(preview_project, "run_gh", lambda *args: json.dumps(pr))
+    railway = Mock(return_value={"projectDelete": True})
+    monkeypatch.setattr(preview_project, "railway", railway)
+    monkeypatch.setattr(sweep, "replace_latest_comment", Mock())
+
+    assert sweep.run_discover_cleanup(argparse.Namespace()) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    pr["headRefOid"] = "b" * 40
+    assert sweep.run_discover_cleanup(argparse.Namespace()) == 0
+    assert json.loads(capsys.readouterr().out) == [pr_number]
+
+    assert sweep.run_cleanup(argparse.Namespace(pr=pr_number)) == 0
+    assert railway.call_args.kwargs["id"] == project["id"]

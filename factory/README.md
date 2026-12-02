@@ -148,7 +148,11 @@ A maintainer's part is to label an issue, or a `factory-candidate` someone witho
 
 ## Previewing a PR
 
-When a factory bug or feature PR leaves draft, `dispatch.py` adds `factory-preview`. A maintainer can also add the label to a same-repository PR opened by a user with Write, Maintain, or Admin access. Forks and `factory/pr-*` copies are excluded.
+When a factory bug or feature PR leaves draft, `dispatch.py` adds `factory-preview`. A maintainer can also add the label to a same-repository PR opened by a user with Write, Maintain, or Admin access. The label-triggered workflow excludes forks and `factory/pr-*` copies.
+
+For an open fork PR, add `factory-preview` and run **Factory Fork Preview** from the default branch in Actions. Enter the PR number and the full head SHA you reviewed. The workflow checks that the requester has Write, Maintain, or Admin access and the PR still matches that exact commit before building, publishing, and deploying. A new head requires another dispatch. The hourly sweep removes fork preview projects when the approved commit changes, the label is removed, or the PR closes.
+
+A fork preview builds on a disposable runner without registry logins or shared build caches. It deploys a single SQLite service in a dedicated Railway project with a factory-owned example trace. The fork path ignores preview settings and seed scripts from the PR body. Its status comment identifies the fork code and links to the workflow run.
 
 Add optional settings on separate lines in the PR body. These lines select a Postgres preview for the PR commit.
 

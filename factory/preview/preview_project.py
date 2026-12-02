@@ -56,8 +56,15 @@ class PreviewProject:
     environment_id: str
 
 
-def project_marker(pr_number: int) -> str:
-    return f"factory-preview:{os.environ['GH_REPO']}#{pr_number}"
+def project_marker(pr_number: int, *, fork_head_sha: Optional[str] = None) -> str:
+    marker = f"factory-preview:{os.environ['GH_REPO']}#{pr_number}"
+    return marker if fork_head_sha is None else f"{marker}@{fork_head_sha}"
+
+
+def project_fork_head(project: dict[str, Any]) -> Optional[str]:
+    description = project.get("description") or ""
+    _, _, head_sha = description.rpartition("@")
+    return head_sha if re.fullmatch(r"[0-9a-f]{40}", head_sha) else None
 
 
 def list_workspace_projects() -> list[dict[str, Any]]:
@@ -97,7 +104,12 @@ def owned_pr_number(project: dict[str, Any]) -> Optional[int]:
     if not re.fullmatch(r"[1-9][0-9]*", suffix):
         return None
     pr_number = int(suffix)
-    return pr_number if project["description"] == project_marker(pr_number) else None
+    return (
+        pr_number
+        if project["description"]
+        == project_marker(pr_number, fork_head_sha=project_fork_head(project))
+        else None
+    )
 
 
 def find_owned_project(pr_number: int) -> Optional[dict[str, Any]]:
@@ -109,9 +121,16 @@ def find_owned_project(pr_number: int) -> Optional[dict[str, Any]]:
     return matches[0] if matches else None
 
 
-def find_project(pr_number: int) -> Optional[PreviewProject]:
-    if not (project := find_owned_project(pr_number)):
-        return None
+def get_or_create_project(pr_number: int, *, fork_head_sha: Optional[str] = None) -> PreviewProject:
+    project = find_owned_project(pr_number)
+    if not project:
+        return create_project(pr_number, fork_head_sha=fork_head_sha)
+    existing_fork_head = project_fork_head(project)
+    if existing_fork_head != fork_head_sha:
+        if fork_head_sha is None or existing_fork_head is None:
+            raise RailwayError(f"Preview project for PR #{pr_number} has a different approval type")
+        delete_owned_project(project)
+        return create_project(pr_number, fork_head_sha=fork_head_sha)
     environments = [
         edge["node"]["id"]
         for edge in project["environments"]["edges"]
@@ -122,7 +141,13 @@ def find_project(pr_number: int) -> Optional[PreviewProject]:
     return PreviewProject(project["id"], environments[0])
 
 
-def create_project(pr_number: int) -> PreviewProject:
+def delete_owned_project(project: dict[str, Any]) -> None:
+    deleted = railway("mutation($id: String!) { projectDelete(id: $id) }", id=project["id"])
+    if not deleted.get("projectDelete"):
+        raise RailwayError("Railway did not delete the owned preview project")
+
+
+def create_project(pr_number: int, *, fork_head_sha: Optional[str] = None) -> PreviewProject:
     project = railway(
         """
         mutation($input: ProjectCreateInput!) {
@@ -134,7 +159,7 @@ def create_project(pr_number: int) -> PreviewProject:
         input={
             "workspaceId": str(UUID(os.environ["RAILWAY_WORKSPACE_ID"])),
             "name": f"{PREVIEW_PROJECT_PREFIX}{pr_number}",
-            "description": project_marker(pr_number),
+            "description": project_marker(pr_number, fork_head_sha=fork_head_sha),
             "defaultEnvironmentName": "production",
         },
     )["projectCreate"]
@@ -149,7 +174,10 @@ def create_project(pr_number: int) -> PreviewProject:
 def preview_wanted(
     pr_number: int, *, head_sha: Optional[str] = None, settings: Optional[PreviewSettings] = None
 ) -> bool:
-    pr = json.loads(run_gh("pr", "view", str(pr_number), "--json", "state,labels,headRefOid,body"))
+    fields = "state,labels,headRefOid"
+    if settings is not None:
+        fields += ",body"
+    pr = json.loads(run_gh("pr", "view", str(pr_number), "--json", fields))
     if (
         pr["state"] != "OPEN"
         or (head_sha is not None and pr["headRefOid"] != head_sha)
