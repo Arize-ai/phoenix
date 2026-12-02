@@ -14,7 +14,10 @@ permissions:
 jobs:
   reconcile:
     name: Close out an unfinished preview comment
-    if: github.event.workflow_run.path == '.github/workflows/factory-preview.yml' && github.event.workflow_run.event == 'pull_request_target'
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/factory-preview.yml' &&
+      github.event.workflow_run.event == 'pull_request_target' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
