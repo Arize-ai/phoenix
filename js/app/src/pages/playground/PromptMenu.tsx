@@ -52,6 +52,7 @@ export type PromptData = {
 
 export type PromptMenuValue = {
   promptId: string;
+  promptName: string;
   promptVersionId: string;
   promptTagName: string | null;
 };
@@ -71,7 +72,7 @@ export type PromptMenuProps = {
  * - Right dropdown: Version/tag selector. Defaults to "latest", allows switching versions.
  */
 export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
-  const { promptId, promptVersionId, promptTagName } = value || {};
+  const { promptId, promptName, promptVersionId, promptTagName } = value || {};
   const fetchKey = promptVersionId
     ? `PromptMenu:${promptId}:${promptVersionId}`
     : (promptId ?? undefined);
@@ -194,7 +195,14 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
         <CompositeField>
           <PromptSelector
             prompts={prompts}
-            selectedPrompt={selectedPrompt}
+            selectedPrompt={
+              selectedPrompt ?? {
+                id: promptId,
+                name: promptName ?? "",
+                versionTags: [],
+                versions: [],
+              }
+            }
             onSelectPrompt={handleSelectPrompt}
           />
           {selectedPrompt ? (

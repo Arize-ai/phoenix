@@ -44,6 +44,7 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
   const index = instances.findIndex((instance) => instance.id === instanceId);
   const prompt = instance?.prompt;
   const promptId = prompt?.id;
+  const promptName = prompt?.name;
   const promptVersionId = prompt?.version;
   const promptTagName = prompt?.tag ?? null;
   const dirty = usePlaygroundContext(
@@ -103,13 +104,14 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
   // A prompt is "selected" in the PromptMenu when both a promptId and promptVersionId
   // are available in the instance
   const promptMenuValue = useMemo(() => {
-    if (!promptId || !promptVersionId) return null;
+    if (!promptId || !promptName || !promptVersionId) return null;
     return {
       promptId,
+      promptName,
       promptVersionId,
       promptTagName,
     };
-  }, [promptId, promptVersionId, promptTagName]);
+  }, [promptId, promptName, promptVersionId, promptTagName]);
 
   const { disablePromptMenu, disablePromptSave, disableAlphabeticIndex } =
     props;

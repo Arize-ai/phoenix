@@ -111,6 +111,7 @@ describe("PromptMenu", () => {
     await renderPromptMenu({
       value: {
         promptId: PROMPT_ID,
+        promptName: "my-prompt",
         promptVersionId: PROMPT_VERSION_ID,
         promptTagName: null,
       },
@@ -136,11 +137,15 @@ describe("PromptMenu", () => {
     await renderPromptMenu({
       value: {
         promptId: "UHJvbXB0OjI1MA==",
+        promptName: "prompt-250",
         promptVersionId: "UHJvbXB0VmVyc2lvbjoyNTA=",
         promptTagName: null,
       },
       onChange,
     });
+
+    expect(container.textContent).toContain("prompt-250");
+    expect(container.textContent).not.toContain("Select a prompt");
 
     await act(async () => {
       getDetachButton().click();
