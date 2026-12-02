@@ -7,7 +7,7 @@ import {
 } from "react-relay";
 import { createMockEnvironment, MockPayloadGenerator } from "relay-test-utils";
 import { userEvent } from "storybook/test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { ThemeProvider } from "@phoenix/contexts";
@@ -53,7 +53,7 @@ afterEach(() => {
   container.remove();
 });
 
-async function renderTable() {
+async function renderTable(initialOnEditAnnotationConfig?: () => void) {
   const environment = createMockEnvironment();
   /** Renders the table, or re-renders it, with the given edit handler */
   const render = (onEditAnnotationConfig?: () => void) =>
@@ -70,7 +70,7 @@ async function renderTable() {
         </RelayEnvironmentProvider>
       );
     });
-  await render();
+  await render(initialOnEditAnnotationConfig);
   await act(async () => {
     environment.mock.resolveMostRecentOperation((operation) =>
       MockPayloadGenerator.generate(operation, {
@@ -147,5 +147,30 @@ describe("AnnotationConfigTable", () => {
     await rerender(() => {});
 
     expect(document.body.textContent).toContain("Edit Annotation Config");
+  });
+
+  it("saves a row's edits with the latest edit handler", async () => {
+    const firstHandler = vi.fn();
+    const latestHandler = vi.fn();
+    const { rerender } = await renderTable(firstHandler);
+    const user = userEvent.setup();
+
+    await user.click(
+      container.querySelector<HTMLButtonElement>(
+        "button[aria-label='Edit correctness']"
+      )!
+    );
+    await rerender(latestHandler);
+    const saveButton = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("button[type='submit']")
+    ).find((button) => button.textContent === "Update Annotation Config");
+    await user.click(saveButton!);
+
+    await vi.waitFor(() => expect(latestHandler).toHaveBeenCalledTimes(1));
+    expect(latestHandler.mock.calls[0][0]).toMatchObject({
+      id: "config-1",
+      name: "correctness",
+    });
+    expect(firstHandler).not.toHaveBeenCalled();
   });
 });
