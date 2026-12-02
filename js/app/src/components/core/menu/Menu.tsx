@@ -18,6 +18,7 @@ import { Heading, Text } from "../content";
 import { Icon, Icons } from "../icon";
 import { Flex } from "../layout";
 import { Popover, type PopoverProps } from "../overlay";
+import { insertWordBreakOpportunities } from "../utils/insertWordBreakOpportunities";
 
 const menuCSS = css`
   --menu-min-width: 250px;
@@ -122,9 +123,18 @@ const menuItemCss = css`
   text-decoration: none;
   position: relative;
   display: flex;
+  /* Long items wrap within the menu instead of being clipped by it. They
+     prefer the break points the content offers (spaces, hyphens, and the
+     identifier separators MenuItem marks in plain-text items) and break
+     between any two characters only when a segment is longer than a line. */
+  overflow-wrap: anywhere;
 
   align-items: center;
   justify-content: space-between;
+
+  & > .icon-wrap {
+    flex: none;
+  }
 
   &[data-open],
   &[data-focused],
@@ -192,6 +202,10 @@ export const MenuItem = <T extends object>({
     >
       {(renderProps) => {
         const { hasSubmenu, isSelected, selectionMode } = renderProps;
+        const content =
+          typeof props.children === "function"
+            ? props.children(renderProps)
+            : props.children;
         return (
           <>
             {isSelected && <Icon svg={<Icons.Checkmark />} />}
@@ -207,9 +221,9 @@ export const MenuItem = <T extends object>({
               trailingContent={trailingContent}
               leadingContent={leadingContent}
             >
-              {typeof props.children === "function"
-                ? props.children(renderProps)
-                : props.children}
+              {typeof content === "string"
+                ? insertWordBreakOpportunities(content)
+                : content}
             </MenuItemContent>
             {/* TODO: this doesn't have a good way to reserve space for the chevron
             in menus where only some items are nestable */}
@@ -249,7 +263,20 @@ const MenuItemContent = ({
       ) : (
         children
       )}
-      {trailingContent}
+      {trailingContent ? (
+        // A long label wraps, while trailing content such as a count or a
+        // shortcut keeps its size.
+        <span
+          className="menu-item__trailing-content"
+          css={css`
+            display: flex;
+            align-items: center;
+            flex: none;
+          `}
+        >
+          {trailingContent}
+        </span>
+      ) : null}
     </Flex>
   );
 };
