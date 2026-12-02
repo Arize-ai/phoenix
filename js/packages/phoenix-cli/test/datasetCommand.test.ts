@@ -383,6 +383,7 @@ describe("dataset upload", () => {
         "qa",
         "--input-keys",
         "question",
+        "--input-keys",
         "context",
         "--output-keys",
         "answer",
@@ -412,6 +413,36 @@ describe("dataset upload", () => {
     expect(JSON.parse(String(io.stdout.mock.calls[0]?.[0]))).toEqual(
       UPLOAD_RESULT
     );
+  });
+
+  it("reads a file path written after the key options as the file argument", async () => {
+    const filePath = writeUploadFile({
+      fileName: "examples.csv",
+      content: "question,answer\nWhat?,That\n",
+    });
+    const capture = captureUploadRequest();
+    captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      [
+        "upload",
+        "--name",
+        "qa",
+        "--format",
+        "raw",
+        ...BASE_ARGS,
+        "--output-keys",
+        "answer",
+        "--input-keys",
+        "question",
+        filePath,
+      ],
+      { from: "user" }
+    );
+
+    expect(capture.getUploadedFile().name).toBe("examples.csv");
+    expect(capture.getFormData()?.getAll("input_keys[]")).toEqual(["question"]);
+    expect(capture.getFormData()?.getAll("output_keys[]")).toEqual(["answer"]);
   });
 
   it("converts a JSON array of rows to JSONL, appends with --append, and prints indented JSON", async () => {

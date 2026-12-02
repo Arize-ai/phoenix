@@ -40,7 +40,7 @@ px session delete <session-id>
 px session-annotations delete
 px dataset list
 px dataset get <name>
-px dataset upload <file> --name <name> --input-keys <columns...>
+px dataset upload <file> --name <name> --input-keys <column>
 px dataset-versions list <dataset-identifier>
 px dataset delete <dataset-identifier>
 px dataset-labels list --dataset <name-or-id>

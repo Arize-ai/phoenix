@@ -106,21 +106,22 @@ interface DatasetUploadOptions extends CommonOptions<OutputFormat> {
    */
   name: string;
   /**
-   * `--input-keys <columns...>`: Columns that make up each example's input.
+   * `--input-keys <column>`: Columns that make up each example's input.
+   * Repeat the flag for each column.
    *
    * @example ["question", "context"]
    */
   inputKeys: string[];
   /**
-   * `--output-keys <columns...>`: Columns that make up each example's
-   * expected output.
+   * `--output-keys <column>`: Columns that make up each example's
+   * expected output. Repeat the flag for each column.
    *
    * @example ["answer"]
    */
   outputKeys?: string[];
   /**
-   * `--metadata-keys <columns...>`: Columns stored as each example's
-   * metadata.
+   * `--metadata-keys <column>`: Columns stored as each example's
+   * metadata. Repeat the flag for each column.
    *
    * @example ["source", "difficulty"]
    */
@@ -686,6 +687,18 @@ export function createDatasetDeleteCommand(): Command {
 }
 
 /**
+ * Collect a repeatable column option. The flags take one value each, rather
+ * than a variadic list, so a file path written after them is still read as
+ * the `<file>` argument instead of as another column name.
+ */
+function collectColumn(
+  value: string,
+  previous: string[] | undefined
+): string[] {
+  return collectString(value, previous ?? []);
+}
+
+/**
  * Create the `dataset upload` command
  */
 export function createDatasetUploadCommand(): Command {
@@ -696,13 +709,19 @@ export function createDatasetUploadCommand(): Command {
     .argument("<file>", "Path to the file to upload")
     .requiredOption("--name <name>", "Dataset name")
     .requiredOption(
-      "--input-keys <columns...>",
-      "Columns to use as example inputs"
+      "--input-keys <column>",
+      "Column to use as an example input (repeat for each column)",
+      collectColumn
     )
-    .option("--output-keys <columns...>", "Columns to use as example outputs")
     .option(
-      "--metadata-keys <columns...>",
-      "Columns to store as example metadata"
+      "--output-keys <column>",
+      "Column to use as an example output (repeat for each column)",
+      collectColumn
+    )
+    .option(
+      "--metadata-keys <column>",
+      "Column to store as example metadata (repeat for each column)",
+      collectColumn
     )
     .option(
       "--split-key <column>",
@@ -732,7 +751,7 @@ export function createDatasetUploadCommand(): Command {
         "an Arrow IPC stream.",
         "",
         "Examples:",
-        "  px dataset upload examples.csv --name qa --input-keys question context --output-keys answer",
+        "  px dataset upload examples.csv --name qa --input-keys question --input-keys context --output-keys answer",
         "  px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append",
         "  px dataset upload rows.txt --name qa --input-keys question --file-format jsonl --format raw --no-progress",
       ].join("\n")

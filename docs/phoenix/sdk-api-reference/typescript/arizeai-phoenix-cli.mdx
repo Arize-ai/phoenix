@@ -726,9 +726,9 @@ px dataset upload examples.csv --name qa --input-keys question --format raw --no
 | Option | Description | Default |
 |--------|-------------|---------|
 | `--name <name>` | Dataset name (required) | — |
-| `--input-keys <columns...>` | Input columns (required) | — |
-| `--output-keys <columns...>` | Output columns | — |
-| `--metadata-keys <columns...>` | Metadata columns | — |
+| `--input-keys <column>` | Input column (required; repeat for each column) | — |
+| `--output-keys <column>` | Output column (repeat for each column) | — |
+| `--metadata-keys <column>` | Metadata column (repeat for each column) | — |
 | `--split-key <column>` | Column whose values are split names or JSON lists of split names | — |
 | `--file-format <format>` | `csv`, `jsonl`, `json`, or `arrow` | From extension |
 | `--append` | Add to the dataset named by `--name`, and create it if needed | — |

@@ -488,7 +488,7 @@ Arrow IPC stream format.
 ```bash
 px dataset upload examples.csv --name qa --input-keys question --output-keys answer
 px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append
-px dataset upload rows.json --name qa --input-keys question context --metadata-keys source --format raw --no-progress | jq .dataset_id
+px dataset upload rows.json --name qa --input-keys question --input-keys context --metadata-keys source --format raw --no-progress | jq .dataset_id
 ```
 
 ---
