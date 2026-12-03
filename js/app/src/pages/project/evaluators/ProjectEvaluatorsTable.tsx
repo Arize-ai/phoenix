@@ -138,10 +138,12 @@ const readRow = (
         evaluationTarget
         filterCondition
         samplingRate
+        evaluationDelaySeconds
         enabled
         updatedAt
         runSummary {
           status
+          allArrivalsDeclined
           lastRunAt
           queuedCount
           runningCount
@@ -219,8 +221,10 @@ const readRow = (
             sandboxConfig {
               id
               name
+              enabled
               provider {
                 backendType
+                enabled
               }
             }
           }
@@ -553,7 +557,7 @@ export function ProjectEvaluatorsTable({
         header: "status",
         size: 130,
         cell: ({ row }) => (
-          <ProjectEvaluatorStatusCell runSummary={row.original.runSummary} />
+          <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
         ),
       },
       {

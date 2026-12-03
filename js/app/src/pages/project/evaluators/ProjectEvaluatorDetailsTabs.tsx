@@ -139,7 +139,10 @@ export function ProjectEvaluatorTracesTab() {
       <ProjectEvaluatorTraces
         projectId={projectEvaluator.traceProject.id}
         projectEvaluatorId={projectEvaluator.id}
-        hasEverRun={projectEvaluator.runSummary.status !== "NEVER_RUN"}
+        hasEverRun={
+          projectEvaluator.runSummary.lastRunAt != null ||
+          projectEvaluator.runSummary.queuedCount > 0
+        }
         isTracingEnabled={projectEvaluator.tracingEnabled}
       />
       <TabOverlayOutlet />
