@@ -522,7 +522,7 @@ export function createDatasetEvaluatorListCommand(): Command {
   return addCommonReadOptions(
     new Command("list")
       .description(
-        "List the evaluators bound to a dataset. Requires Phoenix server >= 21.0.0."
+        "List the evaluators bound to a dataset. Requires Phoenix server >= 23.0.0."
       )
       .argument("<dataset-identifier>", "Dataset name or ID")
       .option(
@@ -544,7 +544,7 @@ export function createDatasetEvaluatorGetCommand(): Command {
   return addCommonReadOptions(
     new Command("get")
       .description(
-        "Show a dataset evaluator binding. Requires Phoenix server >= 21.0.0."
+        "Show a dataset evaluator binding. Requires Phoenix server >= 23.0.0."
       )
       .argument("<dataset-evaluator-id>", "Dataset evaluator ID")
       .addHelpText(
@@ -561,7 +561,7 @@ export function createDatasetEvaluatorCreateCommand(): Command {
     addBindingFieldOptions(
       new Command("create")
         .description(
-          "Bind an existing evaluator definition to a dataset. Create definitions with px evaluator create. Requires Phoenix server >= 21.0.0."
+          "Bind an existing evaluator definition to a dataset. Create definitions with px evaluator create. Requires Phoenix server >= 23.0.0."
         )
         .argument("<dataset-identifier>", "Dataset name or ID")
         .option(
@@ -589,7 +589,7 @@ export function createDatasetEvaluatorUpdateCommand(): Command {
     addBindingFieldOptions(
       new Command("update")
         .description(
-          "Update a dataset evaluator binding; only the flags you pass are changed. Requires Phoenix server >= 21.0.0."
+          "Update a dataset evaluator binding; only the flags you pass are changed. Requires Phoenix server >= 23.0.0."
         )
         .argument("<dataset-evaluator-id>", "Dataset evaluator ID")
         .option(
@@ -615,7 +615,7 @@ export function createDatasetEvaluatorUpdateCommand(): Command {
 export function createDatasetEvaluatorDeleteCommand(): Command {
   return new Command("delete")
     .description(
-      "Delete one or more dataset evaluator bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Requires Phoenix server >= 21.0.0."
+      "Delete one or more dataset evaluator bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Requires Phoenix server >= 23.0.0."
     )
     .argument("<dataset-evaluator-id...>", "Dataset evaluator ID(s)")
     .option(

@@ -539,7 +539,7 @@ HTTP error messages include the server's JSON or plain-text detail when availabl
 
 ### `px dataset evaluator list <dataset-identifier>`
 
-List the evaluators bound to a dataset. Requires Phoenix server >= 21.0.0.
+List the evaluators bound to a dataset. Requires Phoenix server >= 23.0.0.
 
 ```bash
 px dataset evaluator list golden-questions
@@ -764,7 +764,7 @@ px decision delete ticket-triage --yes
 
 ### `px evaluator list`
 
-List shared evaluator definitions, newest first. Every definition is listed whether or not a project or dataset uses it. Requires Phoenix server >= 21.0.0.
+List shared evaluator definitions, newest first. Every definition is listed whether or not a project or dataset uses it. Requires Phoenix server >= 23.0.0.
 
 ```bash
 px evaluator list
@@ -779,7 +779,7 @@ px evaluator list --name exact-match --format raw --no-progress | jq -r '.[0].id
 
 ### `px evaluator get <evaluator-id>`
 
-Show a shared evaluator definition. Output is a single record; `type` is `llm`, `code`, or `builtin`. Built-in definitions are read-only. Requires Phoenix server >= 21.0.0.
+Show a shared evaluator definition. Output is a single record; `type` is `llm`, `code`, or `builtin`. Built-in definitions are read-only. Requires Phoenix server >= 23.0.0.
 
 ```bash
 px evaluator get Q29kZUV2YWx1YXRvcjoy
@@ -945,7 +945,7 @@ px project create --name my-project --no-progress
 
 ### `px project evaluator list <project-identifier>`
 
-List the evaluators bound to a project. Requires Phoenix server >= 21.0.0.
+List the evaluators bound to a project. Requires Phoenix server >= 23.0.0.
 
 ```bash
 px project evaluator list support-bot

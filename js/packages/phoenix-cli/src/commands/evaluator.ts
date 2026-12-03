@@ -952,7 +952,7 @@ export function createEvaluatorListCommand(): Command {
   return addCommonReadOptions(
     new Command("list")
       .description(
-        "List shared evaluator definitions, newest first. Requires Phoenix server >= 21.0.0."
+        "List shared evaluator definitions, newest first. Requires Phoenix server >= 23.0.0."
       )
       .option(
         "--type <type>",
@@ -980,7 +980,7 @@ export function createEvaluatorGetCommand(): Command {
   return addCommonReadOptions(
     new Command("get")
       .description(
-        "Show a shared evaluator definition. Requires Phoenix server >= 21.0.0."
+        "Show a shared evaluator definition. Requires Phoenix server >= 23.0.0."
       )
       .argument("<evaluator-id>", "Evaluator ID")
   )
@@ -999,7 +999,7 @@ export function createEvaluatorCreateCommand(): Command {
   return addCommonReadOptions(
     new Command("create")
       .description(
-        "Create an LLM or code evaluator that nothing binds yet. An LLM evaluator runs an existing prompt version; a code evaluator is created with its first version. Requires Phoenix server >= 21.0.0."
+        "Create an LLM or code evaluator that nothing binds yet. An LLM evaluator runs an existing prompt version; a code evaluator is created with its first version. Requires Phoenix server >= 23.0.0."
       )
       .option("--type <type>", "Evaluator type: llm or code")
       .option("--name <name>", "Name, unique among evaluators")
@@ -1049,7 +1049,7 @@ export function createEvaluatorUpdateCommand(): Command {
   return addCommonReadOptions(
     new Command("update")
       .description(
-        "Update a shared evaluator definition; the change applies to every project and dataset that uses it. Requires Phoenix server >= 21.0.0."
+        "Update a shared evaluator definition; the change applies to every project and dataset that uses it. Requires Phoenix server >= 23.0.0."
       )
       .argument("<evaluator-id>", "Evaluator ID")
       .option("--type <type>", "Evaluator type: llm or code")
@@ -1093,7 +1093,7 @@ export function createEvaluatorUpdateCommand(): Command {
 export function createEvaluatorDeleteCommand(): Command {
   return new Command("delete")
     .description(
-      "Delete an LLM or code evaluator that nothing binds. A code evaluator's version history is deleted with it; an LLM evaluator's prompt is kept. Requires Phoenix server >= 21.0.0."
+      "Delete an LLM or code evaluator that nothing binds. A code evaluator's version history is deleted with it; an LLM evaluator's prompt is kept. Requires Phoenix server >= 23.0.0."
     )
     .argument("<evaluator-id>", "Evaluator ID")
     .option("--endpoint <url>", "Phoenix API endpoint")
@@ -1119,7 +1119,7 @@ export function createEvaluatorVersionListCommand(): Command {
   return addCommonReadOptions(
     new Command("list")
       .description(
-        "List a code evaluator's versions, newest first. Requires Phoenix server >= 21.0.0."
+        "List a code evaluator's versions, newest first. Requires Phoenix server >= 23.0.0."
       )
       .argument("<evaluator-id>", "Code evaluator ID")
       .option(
@@ -1143,7 +1143,7 @@ export function createEvaluatorVersionCreateCommand(): Command {
   return addCommonReadOptions(
     new Command("create")
       .description(
-        "Append a new immutable version of a code evaluator's source, optionally with the configuration it needs. Requires Phoenix server >= 21.0.0."
+        "Append a new immutable version of a code evaluator's source, optionally with the configuration it needs. Requires Phoenix server >= 23.0.0."
       )
       .argument("<evaluator-id>", "Code evaluator ID")
       .option("--source-code <text>", "Full source of the new version, inline")

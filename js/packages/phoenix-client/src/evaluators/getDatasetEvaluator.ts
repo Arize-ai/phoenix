@@ -25,7 +25,7 @@ export interface GetDatasetEvaluatorParams extends ClientFn {
  * @returns The binding. A null `description` or `output_configs` means the
  * binding inherits the shared definition's value.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function getDatasetEvaluator({
   client: _client,

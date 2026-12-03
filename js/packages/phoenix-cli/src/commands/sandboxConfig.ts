@@ -106,7 +106,7 @@ async function sandboxConfigListHandler(
 export function createSandboxConfigListCommand(): Command {
   return new Command("list")
     .description(
-      "List the sandbox configurations code evaluators can run in, newest first. Pass an id as --sandbox-config-id. Requires Phoenix server >= 21.0.0."
+      "List the sandbox configurations code evaluators can run in, newest first. Pass an id as --sandbox-config-id. Requires Phoenix server >= 23.0.0."
     )
     .option(
       "--language <language>",

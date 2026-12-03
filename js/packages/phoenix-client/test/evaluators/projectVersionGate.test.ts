@@ -40,10 +40,10 @@ afterAll(() => {
 });
 
 describe("project evaluator methods gate on the server version", () => {
-  it("refuses a server older than 21.0.0 before sending the request", async () => {
+  it("refuses a server older than 23.0.0 before sending the request", async () => {
     let listed = false;
     server.use(
-      serverVersionHandler("20.9.0"),
+      serverVersionHandler("22.1.0"),
       http.get(
         "/v1/projects/{project_identifier}/evaluators",
         ({ response }) => {
@@ -58,13 +58,13 @@ describe("project evaluator methods gate on the server version", () => {
         client: createTestClient(),
         project: { project: "support-bot" },
       })
-    ).rejects.toThrow(/21\.0\.0/);
+    ).rejects.toThrow(/23\.0\.0/);
     expect(listed).toBe(false);
   });
 
-  it("proceeds against a 21.0.0 server", async () => {
+  it("proceeds against a 23.0.0 server", async () => {
     server.use(
-      serverVersionHandler("21.0.0"),
+      serverVersionHandler("23.0.0"),
       http.get("/v1/projects/{project_identifier}/evaluators", ({ response }) =>
         response(200).json({ data: [], next_cursor: null })
       )
