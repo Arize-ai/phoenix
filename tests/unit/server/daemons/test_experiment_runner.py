@@ -4,6 +4,7 @@ import heapq
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from secrets import token_hex
 from typing import Any, AsyncIterator, Hashable, Sequence, cast
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -274,6 +275,7 @@ def _make_eval_work_item(
     evaluator.annotator_kind = "CODE"
     evaluator.name = "test-evaluator"
     evaluator.qualifies_single_output = False
+    evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
     output_configs = []
     for output_name in output_names:
         output_config = MagicMock()
@@ -484,6 +486,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=91,
             name="quality-evaluator",
@@ -514,6 +518,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=92,
             name="quality-evaluator",
@@ -763,6 +769,8 @@ class TestRunningExperimentQueueLogic:
         output_config_b.name = "conciseness"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=42,
             name="quality-evaluator",
@@ -799,6 +807,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=77,
             name="quality-evaluator",
@@ -834,6 +844,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=88,
             name="quality-evaluator",
@@ -872,6 +884,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=89,
             name="quality-evaluator",
@@ -915,6 +929,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=95,
             name="quality-evaluator",
@@ -969,6 +985,8 @@ class TestRunningExperimentQueueLogic:
         output_config.name = "accuracy"
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
+        evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=90,
             name="quality-evaluator",
@@ -2005,6 +2023,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         evaluator.evaluate = AsyncMock(return_value=[])
         work_item = EvaluatorTaskWorkItem(
             running_experiment=exp,
@@ -2177,6 +2196,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         evaluator.evaluate = AsyncMock(side_effect=RuntimeError("sandbox exploded"))
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()
@@ -2230,6 +2250,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
+        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
         evaluator.evaluate = AsyncMock(return_value=[error_result])
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()

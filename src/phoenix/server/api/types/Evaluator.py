@@ -67,9 +67,9 @@ from phoenix.server.evaluators.input_descriptions import (
 )
 from phoenix.server.evaluators.results.annotations import (
     result_annotation,
+    stored_annotation_names,
     stored_output_configs,
 )
-from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
 )
@@ -1440,10 +1440,8 @@ class DatasetEvaluator(Node):
         evaluator = await self._get_evaluator(info, record)
         output_configs = _binding_output_configs(record=record, evaluator=evaluator)
         return _to_gql_result_annotations(
-            names=result_annotation_names(
-                record.name.root,
-                output_configs,
-                qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+            names=stored_annotation_names(
+                binding_name=record.name.root, evaluator=evaluator, output_configs=output_configs
             ),
             output_configs=output_configs,
             id_prefix="DatasetEvaluator",
@@ -1628,10 +1626,8 @@ class ProjectEvaluator(Node):
         )
         output_configs = stored_output_configs(evaluator)
         return _to_gql_result_annotations(
-            names=result_annotation_names(
-                record.name.root,
-                output_configs,
-                qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+            names=stored_annotation_names(
+                binding_name=record.name.root, evaluator=evaluator, output_configs=output_configs
             ),
             output_configs=output_configs,
             id_prefix="ProjectEvaluator",
@@ -1883,11 +1879,8 @@ class ProjectEvaluator(Node):
         if kind is None or record.evaluator_id is None:
             return []
         evaluator = await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
-        output_configs = stored_output_configs(evaluator)
-        annotation_names = result_annotation_names(
-            record.name.root,
-            output_configs,
-            qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+        annotation_names = stored_annotation_names(
+            binding_name=record.name.root, evaluator=evaluator
         )
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         if isinstance(previous_time_range, TimeRange):

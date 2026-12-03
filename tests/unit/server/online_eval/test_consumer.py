@@ -63,6 +63,7 @@ from phoenix.server.dml_event import (
 )
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.evaluators import resolution as resolution_module
+from phoenix.server.evaluators.runtime.base import BaseEvaluator
 from phoenix.server.evaluators.runtime.code import CodeEvaluatorRunner
 from phoenix.server.evaluators.services.project_bindings import (
     ProjectEvaluatorPatch,
@@ -199,6 +200,7 @@ class _StubSandboxSessionManager:
 
 class _StubEvaluator:
     qualifies_single_output = False
+    annotation_names = BaseEvaluator.annotation_names
 
     def __init__(self, results: list[dict[str, Any]]) -> None:
         self._results = results
@@ -2606,6 +2608,7 @@ class _SteppedEvaluator(_StubEvaluator):
 
 class _SteppedRaisingEvaluator:
     qualifies_single_output = False
+    annotation_names = BaseEvaluator.annotation_names
 
     def __init__(self, advance_clock: Callable[[], None]) -> None:
         self._advance_clock = advance_clock
@@ -2617,6 +2620,7 @@ class _SteppedRaisingEvaluator:
 
 class _HangingEvaluator:
     qualifies_single_output = False
+    annotation_names = BaseEvaluator.annotation_names
 
     def __init__(self) -> None:
         self.started = asyncio.Event()

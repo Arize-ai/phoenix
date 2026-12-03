@@ -65,15 +65,17 @@ def _response() -> DecisionResponse:
     )
 
 
-async def _seed_judge(db: DbSessionFactory, *, threshold: float = 0.8) -> int:
-    """A saved TypeSafe judge asking three questions about a span's output."""
+async def _seed_judge(
+    db: DbSessionFactory, *, threshold: float = 0.8, num_questions: int = 3
+) -> int:
+    """A saved TypeSafe judge asking questions about a span's output, three by default."""
     async with db() as session:
         decision = models.Decision(name=Identifier(f"decision-{token_hex(4)}"), metadata_={})
         version = models.DecisionVersion(
             decision=decision,
             template_format=PromptTemplateFormat.MUSTACHE,
             state=JsonState(type="json", template="{{output}}"),
-            questions=questions(),
+            questions=questions()[:num_questions],
             model_provider=ModelProvider.TYPESAFE,
             model_name="jev-latest",
             metadata_={},
@@ -192,6 +194,36 @@ async def test_a_judge_annotates_a_span_with_one_call_per_span(
     assert by_name[f"{name}.quality"].score == 1.5
     source = correct.metadata_["decision"]["source"]
     assert (source["evaluator_id"], source["project_evaluator_id"]) == (judge_id, binding_id)
+
+
+async def test_a_one_question_judge_annotates_under_its_binding_and_question(
+    db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_id, span_rowid = await _span_with_output(db)
+    judge_id = await _seed_judge(db, num_questions=1)
+    binding_id = await _bind(db, project_id, judge_id)
+    await _queue_span_work(db, span_rowid, binding_id)
+    response = _response()
+    monkeypatch.setattr(
+        TypeSafeDecisionClient,
+        "invoke",
+        AsyncMock(
+            return_value=DecisionResponse(
+                model=response.model,
+                answers={"correct": response.answers["correct"]},
+                input_tokens=1,
+                output_tokens=1,
+            )
+        ),
+    )
+
+    await _cycle_to_completion(EvaluationConsumer(db, decrypt=lambda value: value))
+
+    async with db() as session:
+        binding = await session.get(models.ProjectEvaluator, binding_id)
+        assert binding is not None
+        name = binding.name.root
+    assert {annotation.name for annotation in await _annotations(db)} == {f"{name}.correct"}
 
 
 async def test_a_judge_annotates_a_trace(
