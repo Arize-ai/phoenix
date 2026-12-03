@@ -3466,7 +3466,7 @@ export interface components {
             decision: components["schemas"]["DecisionEvaluatorDecisionInput"];
             /** Description */
             description?: string | null;
-            scoring_policy?: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
         };
         /** CreateDecisionRequestBody */
         CreateDecisionRequestBody: {
@@ -4162,7 +4162,7 @@ export interface components {
             /** Description */
             description: string | null;
             decision: components["schemas"]["DecisionEvaluatorDecision"];
-            scoring_policy: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config: components["schemas"]["DecisionScoringConfig"];
             /** Output Configs */
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
         };
@@ -4286,10 +4286,10 @@ export interface components {
             levels: components["schemas"]["DecisionScaleLevel"][];
         };
         /**
-         * DecisionScoringPolicy
+         * DecisionScoringConfig
          * @description Question thresholds, choice scores, scale labels, and comparison direction.
          */
-        DecisionScoringPolicy: {
+        DecisionScoringConfig: {
             /** Questions */
             questions?: {
                 [key: string]: components["schemas"]["PredicateScoring"] | components["schemas"]["ChoiceScoring"] | components["schemas"]["ScaleScoring"];
@@ -5841,7 +5841,7 @@ export interface components {
             decision?: components["schemas"]["DecisionEvaluatorDecisionInput"];
             /** Description */
             description?: string | null;
-            scoring_policy?: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
         };
         /**
          * PatchDecisionLabelRequestBody

@@ -12,6 +12,7 @@ from asgi_lifespan import LifespanManager
 from sqlalchemy import select, update
 from strawberry.relay import GlobalID
 
+from phoenix.config import get_env_online_eval_retention_seconds
 from phoenix.db import models
 from phoenix.db.eval_work import MAX_ATTEMPTS
 from phoenix.db.helpers import SupportedSQLDialect
@@ -21,7 +22,7 @@ from phoenix.db.types.annotation_configs import (
     ContinuousOutputConfig,
     OptimizationDirection,
 )
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy, PredicateScoring
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig, PredicateScoring
 from phoenix.db.types.decisions import JsonState
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
@@ -37,6 +38,7 @@ from phoenix.server import app as server_app
 from phoenix.server.api.dataloaders import (
     CacheForDataLoaders,
     project_evaluator_run_counts,
+    project_evaluator_scheduling,
 )
 from phoenix.server.api.dataloaders.record_counts import RecordCountDataLoader
 from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
@@ -2186,18 +2188,26 @@ async def test_project_evaluator_run_summary_reports_error_when_failure_is_newes
 
 
 async def _seed_span_project_evaluator(
-    db: DbSessionFactory, *, span_start_time: datetime, span_count: int = 1
+    db: DbSessionFactory,
+    *,
+    span_start_time: datetime,
+    span_count: int = 1,
+    evaluator: Optional[models.Evaluator] = None,
+    evaluation_target: models.EvaluationTarget = "SPAN",
+    filter_condition: str = "",
 ) -> tuple[int, list[int]]:
-    """A SPAN project evaluator and spans in its project: (project evaluator, span) ids."""
+    """A project evaluator and spans in its project, ingested at ``span_start_time``:
+    (project evaluator, span) ids."""
     async with db() as session:
         project = models.Project(name=f"project-{token_hex(4)}")
-        evaluator = models.BuiltinEvaluator(
-            name=Identifier(f"evaluator-{token_hex(4)}"),
-            kind="BUILTIN",
-            key=token_hex(8),
-            input_schema={},
-            output_configs=[],
-        )
+        if evaluator is None:
+            evaluator = models.BuiltinEvaluator(
+                name=Identifier(f"evaluator-{token_hex(4)}"),
+                kind="BUILTIN",
+                key=token_hex(8),
+                input_schema={},
+                output_configs=[],
+            )
         session.add_all([project, evaluator])
         await session.flush()
         project_evaluator = models.ProjectEvaluator(
@@ -2205,8 +2215,8 @@ async def _seed_span_project_evaluator(
             project_id=project.id,
             evaluator_id=evaluator.id,
             name=Identifier(f"project-evaluator-name-{token_hex(4)}"),
-            evaluation_target="SPAN",
-            filter_condition="",
+            evaluation_target=evaluation_target,
+            filter_condition=filter_condition,
             sampling_rate=1.0,
         )
         trace = models.Trace(
@@ -2214,6 +2224,7 @@ async def _seed_span_project_evaluator(
             project_rowid=project.id,
             start_time=span_start_time,
             end_time=span_start_time,
+            last_span_ingested_at=span_start_time,
         )
         session.add_all([project_evaluator, trace])
         await session.flush()
@@ -2382,13 +2393,255 @@ async def test_project_evaluator_run_summary_is_degraded_while_its_own_evaluatio
     assert response.data["b"]["runSummary"]["status"] == "HEALTHY"
 
 
+_RUN_STATUS_FRAGMENT = (
+    "fragment RunStatus on ProjectEvaluator { runSummary { status allArrivalsDeclined } }"
+)
+
+
+async def _query_run_statuses(
+    gql_client: AsyncGraphQLClient, project_evaluator_ids: dict[str, int]
+) -> dict[str, tuple[str, bool]]:
+    """Each project evaluator's run status and whether everything that arrived was declined."""
+    variables = ", ".join(f"${alias}: ID!" for alias in project_evaluator_ids)
+    nodes = " ".join(
+        f"{alias}: node(id: ${alias}) {{ ...RunStatus }}" for alias in project_evaluator_ids
+    )
+    response = await gql_client.execute(
+        f"query ({variables}) {{ {nodes} }} {_RUN_STATUS_FRAGMENT}",
+        variables={
+            alias: str(GlobalID("ProjectEvaluator", str(project_evaluator_id)))
+            for alias, project_evaluator_id in project_evaluator_ids.items()
+        },
+    )
+    assert not response.errors and response.data
+    return {
+        alias: (node["runSummary"]["status"], node["runSummary"]["allArrivalsDeclined"])
+        for alias, node in response.data.items()
+    }
+
+
+def _code_evaluator(sandbox_config_id: Optional[int]) -> models.CodeEvaluator:
+    return models.CodeEvaluator(
+        name=Identifier(f"code-{token_hex(4)}"),
+        description=None,
+        kind="CODE",
+        language="PYTHON",
+        sandbox_config_id=sandbox_config_id,
+        input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+        output_configs=[],
+        versions=[models.CodeEvaluatorVersion(source_code="def evaluate(): return 1")],
+    )
+
+
+async def test_project_evaluator_run_status_is_error_while_its_sandbox_is_unavailable(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+    sandbox_config: models.SandboxConfig,
+) -> None:
+    now = datetime.now(timezone.utc)
+    async with db() as session:
+        turned_off_config = models.SandboxConfig(
+            backend_type=sandbox_config.backend_type,
+            language="PYTHON",
+            name=Identifier(f"turned-off-{token_hex(4)}"),
+            config={},
+            timeout=30,
+            enabled=False,
+        )
+        session.add(turned_off_config)
+        await session.flush()
+        turned_off_config_id = turned_off_config.id
+    available, (available_span,) = await _seed_span_project_evaluator(
+        db, span_start_time=now, evaluator=_code_evaluator(sandbox_config.id)
+    )
+    config_turned_off, _ = await _seed_span_project_evaluator(
+        db, span_start_time=now, evaluator=_code_evaluator(turned_off_config_id)
+    )
+    config_removed, _ = await _seed_span_project_evaluator(
+        db, span_start_time=now, evaluator=_code_evaluator(None)
+    )
+    async with db() as session:
+        session.add(
+            _span_work_unit(available, available_span, "DONE", queued_at=now, updated_at=now)
+        )
+    project_evaluator_ids = {
+        "available": available,
+        "configTurnedOff": config_turned_off,
+        "configRemoved": config_removed,
+    }
+
+    assert await _query_run_statuses(gql_client, project_evaluator_ids) == {
+        "available": ("HEALTHY", False),
+        "configTurnedOff": ("ERROR", False),
+        "configRemoved": ("ERROR", False),
+    }
+
+    async with db() as session:
+        await session.execute(
+            update(models.SandboxProvider)
+            .where(models.SandboxProvider.backend_type == sandbox_config.backend_type)
+            .values(enabled=False)
+        )
+
+    assert await _query_run_statuses(gql_client, {"available": available}) == {
+        "available": ("ERROR", False)
+    }
+
+
+async def test_project_evaluator_run_summary_declined_all_once_scanned_spans_were_declined(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """A filtered span evaluator declined everything only for spans above its start that the
+    span producer has scanned, and only while it has no work at all."""
+    now = datetime.now(timezone.utc)
+    declined, declined_spans = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    unfiltered, unfiltered_spans = await _seed_span_project_evaluator(db, span_start_time=now)
+    cleared, (cleared_span,) = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    before_start, before_start_spans = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    produced_through_id = max(before_start_spans)
+    unscanned, _ = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    async with db() as session:
+        session.add(models.EvalSpanCursor(id=1, produced_through_id=produced_through_id))
+        session.add_all(
+            [
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=declined, span_start_rowid=min(declined_spans) - 1
+                ),
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=unfiltered, span_start_rowid=min(unfiltered_spans) - 1
+                ),
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=before_start, span_start_rowid=max(before_start_spans)
+                ),
+                _span_work_unit(cleared, cleared_span, "DROPPED", queued_at=now, updated_at=now),
+            ]
+        )
+
+    assert await _query_run_statuses(
+        gql_client,
+        {
+            "declined": declined,
+            "unfiltered": unfiltered,
+            "cleared": cleared,
+            "beforeStart": before_start,
+            "unscanned": unscanned,
+        },
+    ) == {
+        "declined": ("NEVER_RUN", True),
+        "unfiltered": ("NEVER_RUN", False),
+        "cleared": ("NEVER_RUN", False),
+        "beforeStart": ("NEVER_RUN", False),
+        "unscanned": ("NEVER_RUN", False),
+    }
+
+
+async def test_project_evaluator_run_summary_not_declined_for_spans_older_than_work_retention(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Retention deletes finished span work but keeps the traces, so spans that arrived before
+    the retention window say nothing about whether the filter declined them."""
+    now = datetime.now(timezone.utc)
+    before_retention = (
+        now - timedelta(seconds=get_env_online_eval_retention_seconds()) - timedelta(days=1)
+    )
+    project_evaluator_id, span_ids = await _seed_span_project_evaluator(
+        db, span_start_time=before_retention, filter_condition="span_kind == 'TOOL'"
+    )
+    async with db() as session:
+        await session.execute(
+            update(models.ProjectEvaluator)
+            .where(models.ProjectEvaluator.id == project_evaluator_id)
+            .values(updated_at=before_retention)
+        )
+        session.add_all(
+            [
+                models.EvalSpanCursor(id=1, produced_through_id=max(span_ids)),
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=project_evaluator_id, span_start_rowid=min(span_ids) - 1
+                ),
+            ]
+        )
+
+    assert await _query_run_statuses(gql_client, {"reaped": project_evaluator_id}) == {
+        "reaped": ("NEVER_RUN", False),
+    }
+
+
+async def test_project_evaluator_run_summary_declined_all_when_only_declined_traces_exist(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    now = datetime.now(timezone.utc)
+    statuses_by_project_evaluator_id: dict[int, list[str]] = {}
+    project_evaluator_ids: dict[str, int] = {}
+    for alias, statuses in {
+        "filteredOut": ["FILTERED_OUT"],
+        "sampledOut": ["SAMPLED_OUT"],
+        "declinedThenEvaluated": ["FILTERED_OUT", "DONE"],
+        "declinedThenCleared": ["SAMPLED_OUT", "DROPPED"],
+        "declinedThenRescoped": ["FILTERED_OUT"],
+    }.items():
+        project_evaluator_id, _ = await _seed_span_project_evaluator(
+            db, span_start_time=now, span_count=0, evaluation_target="TRACE"
+        )
+        project_evaluator_ids[alias] = project_evaluator_id
+        statuses_by_project_evaluator_id[project_evaluator_id] = statuses
+    async with db() as session:
+        for project_evaluator_id, statuses in statuses_by_project_evaluator_id.items():
+            rescoped = project_evaluator_id == project_evaluator_ids["declinedThenRescoped"]
+            project_id = await session.scalar(
+                update(models.ProjectEvaluator)
+                .where(models.ProjectEvaluator.id == project_evaluator_id)
+                .values(updated_at=now + timedelta(minutes=1) if rescoped else now)
+                .returning(models.ProjectEvaluator.project_id)
+            )
+            for status in statuses:
+                trace = models.Trace(
+                    trace_id=token_hex(8),
+                    project_rowid=project_id,
+                    start_time=now,
+                    end_time=now,
+                )
+                session.add(trace)
+                await session.flush()
+                session.add(
+                    models.EvalTraceWorkUnit(
+                        trace_rowid=trace.id,
+                        project_evaluator_id=project_evaluator_id,
+                        decided_through=now,
+                        status=status,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+
+    assert await _query_run_statuses(gql_client, project_evaluator_ids) == {
+        "filteredOut": ("NEVER_RUN", True),
+        "sampledOut": ("NEVER_RUN", True),
+        "declinedThenEvaluated": ("HEALTHY", False),
+        "declinedThenCleared": ("NEVER_RUN", False),
+        "declinedThenRescoped": ("NEVER_RUN", False),
+    }
+
+
 async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The evaluators page polls the status and queue fields, which don't count the
-    evaluator's history. A failure at the same time as a success reads ERROR."""
+    evaluator's history, and checks for declined arrivals only for an evaluator that never ran.
+    A failure at the same time as a success reads ERROR."""
     now = datetime.now(timezone.utc)
     finished_at = now - timedelta(minutes=1)
     project_evaluator_id, span_ids = await _seed_span_project_evaluator(
@@ -2421,13 +2674,26 @@ async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
         return await load_run_counts(*args)
 
     monkeypatch.setattr(project_evaluator_run_counts, "_load_run_counts", _counting_load_run_counts)
+    load_all_declined_ids = project_evaluator_scheduling._load_all_declined_ids
+    declined_reads: list[Any] = []
+
+    async def _counting_load_all_declined_ids(*args: Any) -> Any:
+        declined_reads.append(args)
+        return await load_all_declined_ids(*args)
+
+    monkeypatch.setattr(
+        project_evaluator_scheduling, "_load_all_declined_ids", _counting_load_all_declined_ids
+    )
     variables = {"id": str(GlobalID("ProjectEvaluator", str(project_evaluator_id)))}
 
     polled = await gql_client.execute(
         """query ($id: ID!) {
             node(id: $id) {
                 ... on ProjectEvaluator {
-                    runSummary { status lastRunAt queuedCount runningCount oldestWaitingOrRetryingAt }
+                    runSummary {
+                        status lastRunAt queuedCount runningCount oldestWaitingOrRetryingAt
+                        allArrivalsDeclined
+                    }
                 }
             }
         }""",
@@ -2438,7 +2704,9 @@ async def test_project_evaluator_run_summary_reads_counts_only_when_selected(
     run_summary = polled.data["node"]["runSummary"]
     assert run_summary["status"] == "ERROR"
     assert datetime.fromisoformat(run_summary["lastRunAt"]) == finished_at
+    assert run_summary["allArrivalsDeclined"] is False
     assert count_reads == []
+    assert declined_reads == []
 
     counted = await gql_client.execute(
         """query ($id: ID!) {
@@ -2896,7 +3164,7 @@ async def test_project_evaluator_cost_is_measured_only_for_traced_model_evaluato
                 decision=decision,
                 decision_version=decision_version,
             ),
-            scoring_policy=DecisionScoringPolicy(
+            scoring_config=DecisionScoringConfig(
                 questions={"correct": PredicateScoring(type="predicate", threshold=0.8)}
             ),
         )

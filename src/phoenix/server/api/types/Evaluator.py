@@ -22,7 +22,7 @@ from phoenix.db.types.annotation_configs import (
     OutputConfigType,
     as_output_configs,
 )
-from phoenix.db.types.decision_evaluators import adapt_scoring_policy
+from phoenix.db.types.decision_evaluators import adapt_scoring_config
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.context import Context
 from phoenix.server.api.dataloaders.annotation_summaries import Key as AnnotationSummaryKey
@@ -41,7 +41,7 @@ from phoenix.server.api.types.AnnotationConfig import (
 )
 from phoenix.server.api.types.AnnotationSummary import AnnotationSummary
 from phoenix.server.api.types.CostBreakdown import CostBreakdown
-from phoenix.server.api.types.DecisionScoringPolicy import DecisionScoringPolicy
+from phoenix.server.api.types.DecisionScoringConfig import DecisionScoringConfig
 from phoenix.server.api.types.EvaluationActivity import (
     EVALUATION_ACTIVITY_RETENTION_NOTE,
     EvaluationLag,
@@ -151,7 +151,11 @@ class ProjectEvaluatorRunStatus(Enum):
     )
     ERROR = strawberry.enum_value(
         "ERROR",
-        description="The most recent evaluation run failed and will not be retried.",
+        description=(
+            "The most recent evaluation run failed and will not be retried, or it is a CODE "
+            "evaluator whose sandbox config was removed, or whose sandbox config or provider "
+            "is turned off, so no new evaluations are scheduled."
+        ),
     )
     DEGRADED = strawberry.enum_value(
         "DEGRADED",
@@ -180,7 +184,8 @@ class ProjectEvaluatorRunSummary:
         description=(
             "From this evaluator's own evaluations only; the shared queue's status does not "
             "affect it. DISABLED when turned off. Otherwise ERROR when the newest completed "
-            "run was given up on, DEGRADED when its oldest evaluation waiting to run, "
+            "run was given up on or its sandbox is unavailable, DEGRADED when its oldest "
+            "evaluation waiting to run, "
             "including ones awaiting a retry, has waited over "
             f"{_DEGRADED_QUEUE_WAIT_MINUTES} minutes, HEALTHY when the newest completed run "
             "produced an annotation, STARTING when work is waiting but none has completed, "
@@ -209,6 +214,19 @@ class ProjectEvaluatorRunSummary:
         )
     )
     project_evaluator_id: strawberry.Private[int]
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "True when the status is NEVER_RUN and everything that arrived since its settings "
+            "last changed was outside its filter or not sampled."
+        )
+    )
+    async def all_arrivals_declined(self, info: Info[Context, None]) -> bool:
+        if self.status != ProjectEvaluatorRunStatus.NEVER_RUN:
+            return False
+        return await info.context.data_loaders.project_evaluator_all_arrivals_declined.load(
+            self.project_evaluator_id
+        )
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="Evaluations that produced an annotation."
@@ -250,10 +268,12 @@ def _project_evaluator_run_summary(
     enabled: bool,
     outcomes: ProjectEvaluatorLatestOutcomes,
     queued: ProjectEvaluatorQueue,
+    blocked: bool,
 ) -> ProjectEvaluatorRunSummary:
     last_evaluated_at, last_failed_at = outcomes.last_evaluated_at, outcomes.last_failed_at
     status = project_evaluator_run_status(
         enabled=enabled,
+        blocked=blocked,
         last_evaluated_at=last_evaluated_at,
         last_failed_at=last_failed_at,
         queued=queued,
@@ -834,11 +854,11 @@ class DecisionEvaluator(Evaluator, Node):
         )
 
     @strawberry.field
-    async def scoring_policy(self, info: Info[Context, None]) -> DecisionScoringPolicy:
+    async def scoring_config(self, info: Info[Context, None]) -> DecisionScoringConfig:
         record = await self._record(info)
         questions = record.selected_version.questions
-        return DecisionScoringPolicy.from_orm(
-            adapt_scoring_policy(questions, record.scoring_policy), questions
+        return DecisionScoringConfig.from_orm(
+            adapt_scoring_config(questions, record.scoring_config), questions
         )
 
     @strawberry.field
@@ -1650,15 +1670,17 @@ class ProjectEvaluator(Node):
     async def run_summary(self, info: Info[Context, None]) -> ProjectEvaluatorRunSummary:
         record = await self._get_record(info)
         loaders = info.context.data_loaders
-        outcomes, queued = await asyncio.gather(
+        outcomes, queued, blocked = await asyncio.gather(
             loaders.project_evaluator_latest_outcomes.load(self.id),
             loaders.project_evaluator_queues.load(self.id),
+            loaders.project_evaluator_blocked.load(self.id),
         )
         return _project_evaluator_run_summary(
             project_evaluator_id=self.id,
             enabled=record.enabled,
             outcomes=outcomes,
             queued=queued,
+            blocked=blocked,
         )
 
     @strawberry.field(  # type: ignore[untyped-decorator]

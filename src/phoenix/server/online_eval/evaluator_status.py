@@ -15,6 +15,7 @@ ProjectEvaluatorRunStatus = Literal[
 def project_evaluator_run_status(
     *,
     enabled: bool,
+    blocked: bool,
     last_evaluated_at: Optional[datetime],
     last_failed_at: Optional[datetime],
     queued: ProjectEvaluatorQueue,
@@ -23,14 +24,17 @@ def project_evaluator_run_status(
     """A project evaluator's one status, from its own work only, by precedence:
     DISABLED > ERROR > DEGRADED > HEALTHY > STARTING > NEVER_RUN.
 
+    A blocked evaluator, one whose work cannot be scheduled, is an ERROR.
+
     Its own oldest waiting or retrying evaluation degrades it. The queue's status is not an
     input: the queue is shared, so it would mark every evaluator of every project alike,
     including ones with nothing queued.
     """
     if not enabled:
         return "DISABLED"
-    if last_failed_at is not None and (
-        last_evaluated_at is None or last_failed_at >= last_evaluated_at
+    if blocked or (
+        last_failed_at is not None
+        and (last_evaluated_at is None or last_failed_at >= last_evaluated_at)
     ):
         return "ERROR"
     if waited_too_long(queued.oldest_waiting_or_retrying_at, now):

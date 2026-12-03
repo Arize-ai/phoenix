@@ -708,7 +708,7 @@ export function createProjectEvaluatorListCommand(): Command {
   return addCommonReadOptions(
     new Command("list")
       .description(
-        "List the evaluators bound to a project. Requires Phoenix server >= 21.0.0."
+        "List the evaluators bound to a project. Requires Phoenix server >= 23.0.0."
       )
       .argument("<project-identifier>", "Project name or ID")
       .option(
@@ -730,7 +730,7 @@ export function createProjectEvaluatorGetCommand(): Command {
   return addCommonReadOptions(
     new Command("get")
       .description(
-        "Show a project evaluator binding. Requires Phoenix server >= 21.0.0."
+        "Show a project evaluator binding. Requires Phoenix server >= 23.0.0."
       )
       .argument("<project-evaluator-id>", "Project evaluator ID")
       .addHelpText(
@@ -747,7 +747,7 @@ export function createProjectEvaluatorCreateCommand(): Command {
     addSchedulingOptions(
       new Command("create")
         .description(
-          "Bind an existing evaluator definition to a project so it runs on incoming traces. Create definitions with px evaluator create. Requires Phoenix server >= 21.0.0."
+          "Bind an existing evaluator definition to a project so it runs on incoming traces. Create definitions with px evaluator create. Requires Phoenix server >= 23.0.0."
         )
         .argument("<project-identifier>", "Project name or ID")
         .option(
@@ -786,7 +786,7 @@ export function createProjectEvaluatorUpdateCommand(): Command {
     addSchedulingOptions(
       new Command("update")
         .description(
-          "Update a project evaluator binding; only the flags you pass are changed. Requires Phoenix server >= 21.0.0."
+          "Update a project evaluator binding; only the flags you pass are changed. Requires Phoenix server >= 23.0.0."
         )
         .argument("<project-evaluator-id>", "Project evaluator ID")
         .option(
@@ -825,7 +825,7 @@ export function createProjectEvaluatorUpdateCommand(): Command {
 export function createProjectEvaluatorDeleteCommand(): Command {
   return new Command("delete")
     .description(
-      "Delete one or more project evaluator bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Requires Phoenix server >= 21.0.0."
+      "Delete one or more project evaluator bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Requires Phoenix server >= 23.0.0."
     )
     .argument("<project-evaluator-id...>", "Project evaluator ID(s)")
     .option(

@@ -267,7 +267,7 @@ def upgrade() -> None:
             nullable=True,
             index=True,
         ),
-        sa.Column("scoring_policy", JSON_, nullable=False),
+        sa.Column("scoring_config", JSON_, nullable=False),
         sa.Column(
             "updated_at",
             sa.TIMESTAMP(timezone=True),

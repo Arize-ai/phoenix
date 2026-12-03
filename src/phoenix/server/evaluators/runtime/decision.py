@@ -15,10 +15,10 @@ from phoenix.db.types.annotation_configs import OutputConfigType
 from phoenix.db.types.decision_evaluators import (
     ChoiceScoring,
     DecisionQuestionScoring,
-    DecisionScoringPolicy,
+    DecisionScoringConfig,
     PredicateScoring,
     ScaleScoring,
-    adapt_scoring_policy,
+    adapt_scoring_config,
     derive_decision_output_configs,
 )
 from phoenix.db.types.decisions import (
@@ -134,9 +134,9 @@ def project_decision_response(
     start_time: datetime,
     end_time: datetime,
     annotation_names: Optional[Sequence[str]] = None,
-    scoring_policy: Optional[DecisionScoringPolicy] = None,
+    scoring_config: Optional[DecisionScoringConfig] = None,
 ) -> list[EvaluationResult]:
-    policy = scoring_policy or adapt_scoring_policy(definition.questions, definition.scoring_policy)
+    policy = scoring_config or adapt_scoring_config(definition.questions, definition.scoring_config)
     names = annotation_names or result_annotation_names(
         name, derive_decision_output_configs(definition.questions, policy)
     )
@@ -199,9 +199,9 @@ class DecisionEvaluator(BaseEvaluator):
         definition: InlineDecisionEvaluatorDefinition,
         client: DecisionClient,
     ):
-        self._scoring_policy = adapt_scoring_policy(definition.questions, definition.scoring_policy)
+        self._scoring_config = adapt_scoring_config(definition.questions, definition.scoring_config)
         self._output_configs = tuple(
-            derive_decision_output_configs(definition.questions, self._scoring_policy)
+            derive_decision_output_configs(definition.questions, self._scoring_config)
         )
         self._input_schema = infer_input_schema_from_decision(
             template_format=definition.template_format,
@@ -290,7 +290,7 @@ class DecisionEvaluator(BaseEvaluator):
                     start_time=started,
                     end_time=datetime.now(timezone.utc),
                     annotation_names=annotation_names,
-                    scoring_policy=self._scoring_policy,
+                    scoring_config=self._scoring_config,
                 )
                 span.set_attributes(
                     oi.get_output_attributes(

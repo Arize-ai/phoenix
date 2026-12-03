@@ -11,7 +11,7 @@ import { DecisionPromptEditor } from "@phoenix/components/decision/DecisionPromp
 import { DecisionVersionSelector } from "@phoenix/components/decision/DecisionVersionSelector";
 import { DECISION_EVALUATOR_DRAFT_INSTANCE_ID } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import { DecisionMenu } from "@phoenix/components/evaluators/decision/DecisionMenu";
-import { DecisionScoringPolicyEditor } from "@phoenix/components/evaluators/decision/DecisionScoringPolicyEditor";
+import { DecisionScoringConfigEditor } from "@phoenix/components/evaluators/decision/DecisionScoringConfigEditor";
 import { DecisionVersionPicker } from "@phoenix/components/evaluators/decision/DecisionVersionPicker";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
 import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
@@ -154,7 +154,7 @@ export function DecisionEvaluatorForm({
                 title="Scoring"
                 description={scoringDescription}
               />
-              <DecisionScoringPolicyEditor
+              <DecisionScoringConfigEditor
                 questions={draft.questions}
                 value={draft.policy}
                 onChange={draft.setPolicy}

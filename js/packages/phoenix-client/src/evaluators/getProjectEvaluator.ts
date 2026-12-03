@@ -25,7 +25,7 @@ export interface GetProjectEvaluatorParams extends ClientFn {
  * @returns The binding. A null `input_mapping` means the binding uses the
  * shared definition's mapping.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function getProjectEvaluator({
   client: _client,

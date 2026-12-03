@@ -720,13 +720,13 @@ def dataset_binding_overrides(
 ) -> Optional[list[OutputConfigType]]:
     """The output configs a dataset binding of this evaluator stores when it is given these;
     None inherits the evaluator's. A decision evaluator's outputs follow its questions and
-    scoring policy, so its binding always inherits them."""
+    scoring config, so its binding always inherits them."""
     if output_configs is None:
         return None
     if isinstance(evaluator, models.DecisionEvaluator):
         raise BadRequest(
-            "Decision outputs are derived from the questions and scoring policy. "
-            "Edit the evaluator's scoring policy to change scoring."
+            "Decision outputs are derived from the questions and scoring config. "
+            "Edit the evaluator's scoring config to change scoring."
         )
     if isinstance(evaluator, models.LLMEvaluator):
         return list(check_output_configs("LLM", output_configs))

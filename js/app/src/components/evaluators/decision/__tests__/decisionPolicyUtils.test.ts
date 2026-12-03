@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type {
-  DecisionScoringPolicyValue,
+  DecisionScoringConfigValue,
   DecisionQuestionDefinition,
 } from "../decisionPolicyUtils";
 import {
@@ -21,7 +21,7 @@ const questions: DecisionQuestionDefinition[] = [
   { type: "scale", name: "clarity", levels: ["low", "high"] },
 ];
 
-const base: DecisionScoringPolicyValue = {
+const base: DecisionScoringConfigValue = {
   questions: [
     {
       predicate: {
@@ -253,7 +253,7 @@ describe("decisionPolicyUtils", () => {
 });
 
 describe("deriveDecisionOutputConfigs", () => {
-  const policy: DecisionScoringPolicyValue = {
+  const policy: DecisionScoringConfigValue = {
     questions: [
       {
         predicate: {
@@ -325,7 +325,7 @@ describe("deriveDecisionOutputConfigs", () => {
 
 describe("withoutOptimizationDirections", () => {
   it("drops only the directions", () => {
-    const flipped: DecisionScoringPolicyValue = {
+    const flipped: DecisionScoringConfigValue = {
       questions: [
         {
           predicate: {
@@ -336,7 +336,7 @@ describe("withoutOptimizationDirections", () => {
         },
       ],
     };
-    const original: DecisionScoringPolicyValue = {
+    const original: DecisionScoringConfigValue = {
       questions: [
         {
           predicate: {

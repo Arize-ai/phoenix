@@ -35,7 +35,7 @@ export interface UpdateDatasetEvaluatorParams extends ClientFn {
  * @param params.client - An optional Phoenix client instance.
  * @returns The updated binding.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  *
  * @example
  * ```ts

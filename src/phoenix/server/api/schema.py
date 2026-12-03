@@ -36,7 +36,7 @@ from phoenix.server.api.types.CronExpression import (
     cron_expression_scalar_definition,
 )
 from phoenix.server.api.types.DecisionAnswer import DecisionAnswer
-from phoenix.server.api.types.DecisionScoringPolicy import DecisionQuestionScoring
+from phoenix.server.api.types.DecisionScoringConfig import DecisionQuestionScoring
 from phoenix.server.api.types.Evaluator import (
     Evaluator,
 )

@@ -106,7 +106,7 @@ describe("ProjectEvaluatorGalleryModal", () => {
       evaluator: {
         ...decisionEvaluator,
         inputSchema: { properties: { output: {} } },
-        scoringPolicy: {
+        scoringConfig: {
           questions: [
             {
               __typename: "DecisionPredicateScoring",

@@ -22,7 +22,7 @@ from .test_saved_decision_mutations import CREATE_VERSION, create, version_input
 CREATE_EVALUATOR = """
 mutation ($input: CreateDecisionEvaluatorInput!) {
   createDecisionEvaluator(input: $input) { evaluator {
-    id name kind scoringPolicy {
+    id name kind scoringConfig {
       questions { __typename name optimizationDirection
         ... on DecisionPredicateScoring { threshold }
         ... on DecisionChoiceScoring { scores { choice score } }
@@ -43,7 +43,7 @@ async def saved_evaluator(gql_client: AsyncGraphQLClient) -> tuple[dict[str, Any
             "input": {
                 "name": "triage-judge",
                 "decisionVersionId": decision["version"]["id"],
-                "scoringPolicy": {
+                "scoringConfig": {
                     "questions": [{"predicate": {"name": "urgent", "threshold": 0.8}}],
                 },
             }
@@ -195,7 +195,7 @@ async def test_unbound_repin_carries_the_judges_policy_to_the_new_questions(
     gql_client: AsyncGraphQLClient,
 ) -> None:
     decision, evaluator = await saved_evaluator(gql_client)
-    policy_query = """query($id:ID!){node(id:$id){... on DecisionEvaluator{scoringPolicy{
+    policy_query = """query($id:ID!){node(id:$id){... on DecisionEvaluator{scoringConfig{
       questions{name ... on DecisionPredicateScoring{threshold}}}}}}"""
 
     async def move_to(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -219,7 +219,7 @@ async def test_unbound_repin_carries_the_judges_policy_to_the_new_questions(
         assert result.data and not result.errors, result.errors
         result = await gql_client.execute(policy_query, variables={"id": evaluator["id"]})
         assert result.data and not result.errors, result.errors
-        policy: list[dict[str, Any]] = result.data["node"]["scoringPolicy"]["questions"]
+        policy: list[dict[str, Any]] = result.data["node"]["scoringConfig"]["questions"]
         return policy
 
     urgent = {"predicate": {"name": "urgent", "instructions": "Is the ticket urgent?"}}
@@ -301,7 +301,7 @@ async def test_a_decision_shared_with_another_judge_survives_the_delete_option(
             "input": {
                 "name": "second-judge",
                 "decisionVersionId": decision["version"]["id"],
-                "scoringPolicy": {
+                "scoringConfig": {
                     "questions": [{"predicate": {"name": "urgent", "threshold": 0.5}}],
                 },
             }
@@ -443,7 +443,7 @@ async def test_binding_input_mapping_rejects_undeclared_keys(
             "input": {
                 "name": "context-judge",
                 "decisionVersionId": context_decision["version"]["id"],
-                "scoringPolicy": {"questions": []},
+                "scoringConfig": {"questions": []},
             }
         },
     )
@@ -519,7 +519,7 @@ async def test_preview_as_binding_uses_binding_name_and_judge_scoring(
             "input": {
                 "name": "other-judge",
                 "decisionVersionId": decision["version"]["id"],
-                "scoringPolicy": {"questions": []},
+                "scoringConfig": {"questions": []},
             }
         },
     )
@@ -578,7 +578,7 @@ async def test_typed_scoring_variants_and_frozen_definition(
             "input": {
                 "name": "typed-judge",
                 "decisionVersionId": decision["version"]["id"],
-                "scoringPolicy": {
+                "scoringConfig": {
                     "questions": [
                         {
                             "predicate": {
@@ -605,7 +605,7 @@ async def test_typed_scoring_variants_and_frozen_definition(
     )
     assert result.data and not result.errors, result.errors
     evaluator = result.data["createDecisionEvaluator"]["evaluator"]
-    policy = evaluator["scoringPolicy"]
+    policy = evaluator["scoringConfig"]
     # Declared order, not the order sent or the stored map's key order.
     expected_policy: dict[str, Any] = {
         "questions": [
@@ -657,7 +657,7 @@ async def test_typed_scoring_variants_and_frozen_definition(
         """
       query($id: ID!) { node(id:$id) { ... on ExperimentJob { taskConfig {
         ... on EvaluatorTaskConfig { definition { ... on InlineDecisionEvaluatorDefinition {
-          scoringPolicy { questions { __typename name optimizationDirection
+          scoringConfig { questions { __typename name optimizationDirection
             ... on DecisionPredicateScoring { threshold }
             ... on DecisionChoiceScoring { scores { choice score } }
             ... on DecisionScaleScoring { includeLabel }
@@ -668,7 +668,7 @@ async def test_typed_scoring_variants_and_frozen_definition(
         variables={"id": str(GlobalID("ExperimentJob", str(experiment.id)))},
     )
     assert result.data and not result.errors, result.errors
-    assert result.data["node"]["taskConfig"]["definition"]["scoringPolicy"] == policy
+    assert result.data["node"]["taskConfig"]["definition"]["scoringConfig"] == policy
 
 
 @pytest.mark.parametrize(
@@ -723,7 +723,7 @@ async def test_invalid_typed_policy_does_not_create_an_evaluator(
             "input": {
                 "name": "invalid-policy",
                 "decisionVersionId": decision["version"]["id"],
-                "scoringPolicy": policy,
+                "scoringConfig": policy,
             }
         },
     )
@@ -744,7 +744,7 @@ PATCH_EVALUATOR = """
 mutation ($input: PatchDecisionEvaluatorInput!) {
   patchDecisionEvaluator(input: $input) { evaluator {
     name decisionVersion { id }
-    scoringPolicy { questions { name ... on DecisionPredicateScoring { threshold } } }
+    scoringConfig { questions { name ... on DecisionPredicateScoring { threshold } } }
   } }
 }
 """
@@ -759,26 +759,26 @@ async def test_patch_decision_evaluator(gql_client: AsyncGraphQLClient) -> None:
         )
 
     def threshold(patched: Any) -> float:
-        questions = patched.data["patchDecisionEvaluator"]["evaluator"]["scoringPolicy"][
+        questions = patched.data["patchDecisionEvaluator"]["evaluator"]["scoringConfig"][
             "questions"
         ]
         return float(next(q["threshold"] for q in questions if q["name"] == "urgent"))
 
     result = await patch(
-        scoringPolicy={"questions": [{"predicate": {"name": "urgent", "threshold": 0.3}}]}
+        scoringConfig={"questions": [{"predicate": {"name": "urgent", "threshold": 0.3}}]}
     )
     assert result.data and not result.errors, result.errors
     assert threshold(result) == 0.3
     result = await patch(name="renamed-judge")
     assert result.data and not result.errors, result.errors
     assert threshold(result) == 0.3, "omitting the policy keeps it"
-    result = await patch(scoringPolicy=None)
+    result = await patch(scoringConfig=None)
     assert result.errors and "cannot be null" in result.errors[0].message
     other = await create(gql_client, name="other-decision")
     result = await patch(decisionVersionId=other["version"]["id"])
     assert result.errors and "its own decision" in result.errors[0].message
     result = await patch(
-        scoringPolicy={"questions": [{"predicate": {"name": "urgent", "threshold": 1.5}}]}
+        scoringConfig={"questions": [{"predicate": {"name": "urgent", "threshold": 1.5}}]}
     )
     assert result.errors
     message = result.errors[0].message
@@ -1088,7 +1088,7 @@ mutation($input: EvaluatorPreviewInput!) {
                                 }
                             ]
                         ),
-                        "scoringPolicy": {
+                        "scoringConfig": {
                             "questions": [{"predicate": {"name": "relevant", "threshold": 0.8}}]
                         },
                     }

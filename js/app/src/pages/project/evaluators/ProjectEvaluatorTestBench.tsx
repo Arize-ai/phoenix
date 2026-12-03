@@ -783,11 +783,11 @@ export function fingerprintDefinition(
     evaluator != null && "inlineDecisionEvaluator" in evaluator
       ? evaluator.inlineDecisionEvaluator
       : null;
-  const fingerprinted = decision?.scoringPolicy
+  const fingerprinted = decision?.scoringConfig
     ? {
         inlineDecisionEvaluator: {
           ...decision,
-          scoringPolicy: withoutOptimizationDirections(decision.scoringPolicy),
+          scoringConfig: withoutOptimizationDirections(decision.scoringConfig),
         },
       }
     : evaluator;

@@ -7,6 +7,8 @@ import { graphql } from "relay-runtime";
 
 import {
   Alert,
+  Flex,
+  Link,
   Skeleton,
   Text,
   Tooltip,
@@ -14,6 +16,7 @@ import {
   TooltipTrigger,
   TriggerWrap,
 } from "@phoenix/components";
+import { CanViewSandboxes } from "@phoenix/components/auth";
 import {
   CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS,
   ChartPanel,
@@ -38,7 +41,10 @@ import {
   StatField,
   StatFieldList,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatFields";
-import { getProjectEvaluatorStatus } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
+import {
+  getProjectEvaluatorStatus,
+  isProjectEvaluatorSandboxUnavailable,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 
 /** Matches the height of the metric chart strips above the tables. */
@@ -68,11 +74,26 @@ export function ProjectEvaluatorStats({
         id
         createdAt
         evaluationTarget
+        filterCondition
+        samplingRate
+        evaluationDelaySeconds
         project {
           id
         }
+        evaluator {
+          kind
+          ... on CodeEvaluator {
+            sandboxConfig {
+              enabled
+              provider {
+                enabled
+              }
+            }
+          }
+        }
         runSummary {
           status
+          allArrivalsDeclined
           lastRunAt
           queuedCount
           oldestWaitingOrRetryingAt
@@ -138,7 +159,7 @@ function ProjectEvaluatorActivityPanel({
   projectEvaluator: ProjectEvaluatorStats_projectEvaluator$data;
 }) {
   const { runSummary } = projectEvaluator;
-  const status = getProjectEvaluatorStatus({ runSummary });
+  const status = getProjectEvaluatorStatus({ projectEvaluator });
   const { shortDateFormatter, fullTimeFormatter } = useTimeFormatters();
   // Held here, outside the suspending rates, so their retries reuse one range and query.
   const [dailyRateTimeRange] = useState(() => {
@@ -153,19 +174,27 @@ function ProjectEvaluatorActivityPanel({
     <ChartPanel title="Activity" subtitle="Status, queue, and load" fillHeight>
       <StatFieldList>
         <StatField label="status">
-          {status.explanation ? (
-            <TooltipTrigger delay={0}>
-              <Focusable>
-                <Badge variant={status.variant}>{status.label}</Badge>
-              </Focusable>
-              <Tooltip>
-                <TooltipArrow />
-                <Text size="XS">{status.explanation}</Text>
-              </Tooltip>
-            </TooltipTrigger>
-          ) : (
-            <Badge variant={status.variant}>{status.label}</Badge>
-          )}
+          <Flex direction="row" gap="size-100" alignItems="center">
+            {status.explanation ? (
+              <TooltipTrigger delay={0}>
+                <Focusable>
+                  <Badge variant={status.variant}>{status.label}</Badge>
+                </Focusable>
+                <Tooltip>
+                  <TooltipArrow />
+                  <Text size="XS">{status.explanation}</Text>
+                </Tooltip>
+              </TooltipTrigger>
+            ) : (
+              <Badge variant={status.variant}>{status.label}</Badge>
+            )}
+            {runSummary.status === "ERROR" &&
+            isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (
+              <CanViewSandboxes>
+                <Link to="/settings/sandboxes">Sandbox settings</Link>
+              </CanViewSandboxes>
+            ) : null}
+          </Flex>
         </StatField>
         <StatField label="last evaluated">
           {runSummary.lastRunAt == null ? (

@@ -78,7 +78,7 @@ from phoenix.db.types.data_stream_protocol import (
     PhoenixUIMessage,
     PhoenixUIMessageAdapter,
 )
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig
 from phoenix.db.types.decisions import (
     DecisionQuestion,
     DecisionState,
@@ -735,9 +735,9 @@ class _DecisionTaskConfig(_PydanticJSON[DecisionTaskConfig]):
     _label = "Decision task config"
 
 
-class _DecisionScoringPolicy(_PydanticJSON[DecisionScoringPolicy]):
-    _adapter = TypeAdapter(DecisionScoringPolicy)
-    _label = "Decision scoring policy"
+class _DecisionScoringConfig(_PydanticJSON[DecisionScoringConfig]):
+    _adapter = TypeAdapter(DecisionScoringConfig)
+    _label = "Decision scoring config"
 
 
 class _InputMapping(TypeDecorator[InputMapping]):
@@ -3565,8 +3565,8 @@ class DecisionEvaluator(Evaluator):
         ForeignKey("decision_version_tags.id", ondelete="SET NULL"),
         index=True,
     )
-    scoring_policy: Mapped[DecisionScoringPolicy] = mapped_column(
-        _DecisionScoringPolicy, nullable=False
+    scoring_config: Mapped[DecisionScoringConfig] = mapped_column(
+        _DecisionScoringConfig, nullable=False
     )
     updated_at: Mapped[datetime] = mapped_column(
         UtcTimeStamp, server_default=func.now(), onupdate=func.now()
@@ -3594,13 +3594,13 @@ class DecisionEvaluator(Evaluator):
     @property
     def output_configs(self) -> list[OutputConfigType]:
         from phoenix.db.types.decision_evaluators import (
-            adapt_scoring_policy,
+            adapt_scoring_config,
             derive_decision_output_configs,
         )
 
         questions = self.selected_version.questions
         return derive_decision_output_configs(
-            questions, adapt_scoring_policy(questions, self.scoring_policy)
+            questions, adapt_scoring_config(questions, self.scoring_config)
         )
 
     __mapper_args__ = {"polymorphic_identity": "DECISION"}
