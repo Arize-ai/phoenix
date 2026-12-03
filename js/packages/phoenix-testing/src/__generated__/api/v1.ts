@@ -719,7 +719,8 @@ export interface paths {
          *
          *     The dataset identifier is decoded as a GlobalID first and otherwise treated as a name.
          *     Binding descriptions and output configurations override the shared definition; null
-         *     inherits it. Input mappings are always dataset-specific. A name the dataset already uses
+         *     inherits it. Decision bindings always inherit their output configurations.
+         *     Input mappings are always dataset-specific. A name the dataset already uses
          *     is refused with 409 `already_exists` and that binding's `existing_id`. This registers an
          *     evaluator and does not run an experiment.
          */
@@ -767,9 +768,8 @@ export interface paths {
          * Patch Dataset Evaluator
          * @description Update only the binding. Dataset and evaluator references are immutable.
          *
-         *     LLM output overrides must remain consistent with the prompt the evaluator runs, and a
-         *     later change to that prompt is refused while it would invalidate them. Use
-         *     /evaluators/{evaluator_id} to modify a shared definition instead.
+         *     LLM output overrides must be categorical. Decision bindings always inherit their
+         *     output configs. Use /evaluators/{evaluator_id} to modify a shared definition.
          */
         patch: operations["patchDatasetEvaluator"];
         trace?: never;
@@ -3394,7 +3394,7 @@ export interface components {
             description?: string | null;
             /**
              * Output Configs
-             * @description Null inherits the shared output configs. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored.
+             * @description Omit or set to null to inherit the evaluator's output configs. An override needs at least one config with a unique name for each output. LLM bindings accept only categorical configs. Decision bindings always inherit their configs and reject non-null overrides.
              */
             output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
         };
@@ -5825,7 +5825,7 @@ export interface components {
             description?: string | null;
             /**
              * Output Configs
-             * @description Omit to preserve; null restores inheritance. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored.
+             * @description Omit to keep the current setting. Null restores inheritance. An override needs at least one config with a unique name for each output. LLM bindings accept only categorical configs. Decision bindings always inherit their configs and reject non-null overrides.
              */
             output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
         };

@@ -195,17 +195,28 @@ async def test_patch_llm_binding_overrides_with_tagged_and_untagged_prompt(
         await session.flush()
         dataset_id = dataset.id
     route = f"v1/datasets/{GlobalID('Dataset', str(dataset_id))}/evaluators"
-    created = await httpx_client.post(
-        route,
-        json={
-            "name": f"llm-binding-{token_hex(4)}",
-            "input_mapping": {"literal_mapping": {}, "path_mapping": {}},
-            "evaluator_id": str(GlobalID("LLMEvaluator", str(correctness_llm_evaluator.id))),
-        },
+    create_body = {
+        "name": f"llm-binding-{token_hex(4)}",
+        "input_mapping": {"literal_mapping": {}, "path_mapping": {}},
+        "evaluator_id": str(GlobalID("LLMEvaluator", str(correctness_llm_evaluator.id))),
+    }
+    non_categorical_override = {"output_configs": [{"type": "FREEFORM", "name": "notes"}]}
+    rejected_create = await httpx_client.post(
+        route, json={**create_body, **non_categorical_override}
     )
+    assert rejected_create.status_code == 422, rejected_create.text
+    assert (
+        "LLM evaluators only support categorical output configs" in rejected_create.json()["detail"]
+    )
+    created = await httpx_client.post(route, json=create_body)
     assert created.status_code == 201, created.text
     binding_id = created.json()["data"]["id"]
     binding_route = f"v1/dataset_evaluators/{binding_id}"
+    rejected_patch = await httpx_client.patch(binding_route, json=non_categorical_override)
+    assert rejected_patch.status_code == 422, rejected_patch.text
+    assert (
+        "LLM evaluators only support categorical output configs" in rejected_patch.json()["detail"]
+    )
     output_configs = [
         config.model_dump(mode="json") for config in correctness_llm_evaluator.output_configs
     ]
