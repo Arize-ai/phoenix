@@ -26,7 +26,7 @@ export interface DeleteEvaluatorParams extends ClientFn {
  * @param params.evaluatorId - The evaluator GlobalID.
  * @param params.client - An optional Phoenix client instance.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function deleteEvaluator({
   client: _client,

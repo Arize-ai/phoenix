@@ -10,7 +10,7 @@ const mock = setupMockPhoenixServer();
 beforeEach(() => {
   mock.server.use(
     http.get("/arize_phoenix_version", ({ response }) =>
-      response.untyped(new Response("21.0.0", { status: 200 }))
+      response.untyped(new Response("23.0.0", { status: 200 }))
     )
   );
 });

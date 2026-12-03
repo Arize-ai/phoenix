@@ -144,7 +144,7 @@ print(prompt.custom_provider_id)
 ```
 
 <Note>
-Creating a version with `custom_provider_id` requires Phoenix server 21.0.0 or later. The client checks the server version first and raises against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
+Creating a version with `custom_provider_id` requires Phoenix server 23.0.0 or later. The client checks the server version first and raises against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
 </Note>
 
 ## Datasets
@@ -290,7 +290,7 @@ print(f"Created project with ID: {new_project['id']}")
 Manage shared evaluator definitions and the bindings that run them. A definition is shared by every dataset and project binding that references it, so an update applies everywhere it is used. `client.evaluators` manages definitions, `client.evaluators.dataset_evaluators` binds them to datasets, and `client.evaluators.project_evaluators` runs them on a project's incoming traces.
 
 <Note>
-The evaluator helpers require Phoenix server 21.0.0 or later. Each method checks the server version first and raises against an older server.
+The evaluator helpers require Phoenix server 23.0.0 or later. Each method checks the server version first and raises against an older server.
 </Note>
 
 | Kind | How it is created | Dataset bindings | Project bindings | Edit and delete |
