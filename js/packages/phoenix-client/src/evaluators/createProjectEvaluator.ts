@@ -89,7 +89,7 @@ export type CreateProjectEvaluatorParams = ClientFn & {
  * targets. A name the project already uses is refused with 409; the thrown
  * `HttpError` has `problem.code` `already_exists` and `problem.existing_id`.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  *
  * @example
  * ```ts

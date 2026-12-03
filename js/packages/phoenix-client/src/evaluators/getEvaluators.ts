@@ -44,7 +44,7 @@ const DEFAULT_PAGE_SIZE = 100;
  * @param params.client - An optional Phoenix client instance.
  * @returns The definitions.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  *
  * @example
  * ```ts

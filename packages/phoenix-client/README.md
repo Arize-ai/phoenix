@@ -189,7 +189,7 @@ prompt = client.prompts.create(
 print(prompt.custom_provider_id)
 ```
 
-Creating a version with `custom_provider_id` requires Phoenix server >= 21.0.0. The client checks the server version first and raises against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
+Creating a version with `custom_provider_id` requires Phoenix server >= 23.0.0. The client checks the server version first and raises against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
 
 ### Datasets
 
@@ -614,7 +614,7 @@ await async_client.secrets.upsert_or_delete(secrets={"OPENAI_API_KEY": None})
 
 ### Evaluators
 
-Read and edit shared evaluator definitions. A definition is shared by every project and dataset that binds it, so an update applies everywhere it is used. Requires Phoenix server >= 21.0.0:
+Read and edit shared evaluator definitions. A definition is shared by every project and dataset that binds it, so an update applies everywhere it is used. Requires Phoenix server >= 23.0.0:
 
 ```python
 from phoenix.client import Client

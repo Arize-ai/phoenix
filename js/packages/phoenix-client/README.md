@@ -140,7 +140,7 @@ await createPrompt({
 });
 ```
 
-Creating a version with `customProviderId` requires Phoenix server `21.0.0` or newer. `createPrompt` checks the server version first and throws against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
+Creating a version with `customProviderId` requires Phoenix server `23.0.0` or newer. `createPrompt` checks the server version first and throws against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without it are not checked.
 
 ### Pulling a Prompt from Phoenix
 
@@ -930,7 +930,7 @@ enabled. Avoid logging the request batch or otherwise retaining its values.
 
 ## Evaluators
 
-The `@arizeai/phoenix-client` package provides an `evaluators` export for working with shared evaluator definitions. A definition is shared by every project and dataset that binds it, so an update applies everywhere it is used. These helpers require Phoenix server `21.0.0` or newer.
+The `@arizeai/phoenix-client` package provides an `evaluators` export for working with shared evaluator definitions. A definition is shared by every project and dataset that binds it, so an update applies everywhere it is used. These helpers require Phoenix server `23.0.0` or newer.
 
 Creating an LLM evaluator against an existing hub prompt version (`createEvaluator({ evaluator: { type: "llm", prompt: { selector: { type: "version", prompt_version_id } } } })`) adds the `evaluator` label to that prompt and creates a tag that pins the version; the prompt is otherwise unchanged.
 
