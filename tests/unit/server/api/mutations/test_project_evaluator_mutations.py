@@ -108,6 +108,14 @@ mutation($input: SetProjectEvaluatorEnabledInput!) {{
 }}
 """
 
+_SET_EVALUATORS_ENABLED = """
+mutation($input: SetProjectEvaluatorsEnabledInput!) {
+  setProjectEvaluatorsEnabled(input: $input) {
+    evaluators { id enabled }
+  }
+}
+"""
+
 _CLEAR_PROJECT_EVALUATOR_QUEUED_EVALUATIONS = """
 mutation($input: ClearProjectEvaluatorQueuedEvaluationsInput!) {
   clearProjectEvaluatorQueuedEvaluations(input: $input) {
@@ -1446,6 +1454,121 @@ async def _set_enabled(
     assert result.data and not result.errors
     evaluator: dict[str, Any] = result.data["setProjectEvaluatorEnabled"]["evaluator"]
     return evaluator
+
+
+async def test_set_project_evaluators_enabled_clears_queues_as_one_toggle_would(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = await _add_project(db)
+    project_evaluator_ids: list[str] = []
+    for name in ("enabling", "disabling-first", "disabling-second"):
+        result = await gql_client.execute(
+            _CREATE_LLM, {"input": _llm_input(project, name=name, text="{{input}}")}
+        )
+        assert result.data and not result.errors
+        project_evaluator_ids.append(result.data["createProjectLlmEvaluator"]["evaluator"]["id"])
+    enabling, disabling_first, disabling_second = project_evaluator_ids
+    enabling_rowid = int(GlobalID.from_id(enabling).node_id)
+    assert (await _set_enabled(gql_client, enabling, False))["enabled"] is False
+    await _queue_work(db, enabling, ["PENDING", "ERROR"])
+    for disabling in (disabling_first, disabling_second):
+        await _queue_work(db, disabling, ["PENDING", "ERROR", "RUNNING"])
+    completed = _count_completed_work(monkeypatch)
+    num_cleared_by_enabling_state: Counter[bool] = Counter()
+    clear = project_bindings._clear_queued_work
+
+    async def recording_clear(session: AsyncSession, *args: Any, **kwargs: Any) -> int:
+        num_cleared: int = await clear(session, *args, **kwargs)
+        enabled = await session.scalar(
+            select(models.ProjectEvaluator.enabled).where(
+                models.ProjectEvaluator.id == enabling_rowid
+            )
+        )
+        num_cleared_by_enabling_state[bool(enabled)] += num_cleared
+        return num_cleared
+
+    monkeypatch.setattr(project_bindings, "_clear_queued_work", recording_clear)
+
+    result = await gql_client.execute(
+        _SET_EVALUATORS_ENABLED,
+        {
+            "input": {
+                "evaluators": [
+                    {"projectEvaluatorId": disabling_first, "enabled": False},
+                    {"projectEvaluatorId": enabling, "enabled": True},
+                    {"projectEvaluatorId": disabling_second, "enabled": False},
+                ]
+            }
+        },
+    )
+
+    assert result.data and not result.errors
+    assert result.data["setProjectEvaluatorsEnabled"]["evaluators"] == [
+        {"id": disabling_first, "enabled": False},
+        {"id": enabling, "enabled": True},
+        {"id": disabling_second, "enabled": False},
+    ]
+    assert await _work_statuses(db, enabling) == ["DROPPED", "DROPPED"]
+    for disabling in (disabling_first, disabling_second):
+        assert await _work_statuses(db, disabling) == ["DROPPED", "DROPPED", "RUNNING"]
+    # The enabling evaluator's queue is cleared while it is still off; the disabled
+    # evaluators' queues are cleared after the write that turns it on has committed.
+    assert num_cleared_by_enabling_state == {False: 2, True: 4}
+    assert completed == {("TRACE", "cleared"): 6}
+
+
+@pytest.mark.parametrize("second_entry", ["unknown", "duplicate"])
+async def test_set_project_evaluators_enabled_refuses_the_batch_and_writes_nothing(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    second_entry: str,
+) -> None:
+    project = await _add_project(db)
+    result = await gql_client.execute(
+        _CREATE_LLM, {"input": _llm_input(project, name="kept", text="{{input}}")}
+    )
+    assert result.data and not result.errors
+    kept = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
+    await _queue_work(db, kept, ["PENDING"])
+    if second_entry == "unknown":
+        other = str(GlobalID("ProjectEvaluator", "999999999"))
+        expected_message = f"Project evaluator not found: {other}"
+    else:
+        other = kept
+        expected_message = f"Project evaluator listed more than once: {kept}"
+
+    result = await gql_client.execute(
+        _SET_EVALUATORS_ENABLED,
+        {
+            "input": {
+                "evaluators": [
+                    {"projectEvaluatorId": kept, "enabled": False},
+                    {"projectEvaluatorId": other, "enabled": False},
+                ]
+            }
+        },
+    )
+
+    assert result.errors
+    assert result.errors[0].message == expected_message
+    async with db() as session:
+        project_evaluator = await session.get(
+            models.ProjectEvaluator, int(GlobalID.from_id(kept).node_id)
+        )
+        assert project_evaluator is not None
+        assert project_evaluator.enabled is True
+    assert await _work_statuses(db, kept) == ["PENDING"]
+
+
+async def test_set_project_evaluators_enabled_with_no_evaluators_changes_nothing(
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    result = await gql_client.execute(_SET_EVALUATORS_ENABLED, {"input": {"evaluators": []}})
+
+    assert result.data and not result.errors
+    assert result.data["setProjectEvaluatorsEnabled"] == {"evaluators": []}
 
 
 def _llm_update_input(

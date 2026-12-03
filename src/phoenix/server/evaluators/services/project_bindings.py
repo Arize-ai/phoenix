@@ -755,30 +755,54 @@ async def clear_queue_after_disabling(
         await clear_queued_work(db, [project_evaluator_id], while_disabled=True)
 
 
-async def set_project_evaluator_enabled(
-    context: EvaluatorServiceContext, input: SetProjectEvaluatorEnabledInput
-) -> models.ProjectEvaluator:
-    """Enable or disable a binding without changing its other settings.
+async def set_project_evaluators_enabled(
+    context: EvaluatorServiceContext, inputs: Sequence[SetProjectEvaluatorEnabledInput]
+) -> list[models.ProjectEvaluator]:
+    """Enable or disable bindings without changing their other settings, in one transaction,
+    and return them in input order. If any is not found, nothing is written.
 
-    Disabling clears its queued evaluations once the write commits. Enabling clears any still
-    queued first, and the evaluator evaluates only what arrives after it is enabled.
+    Disabling clears the evaluator's queued evaluations once the write commits. Enabling clears
+    any still queued first, and the evaluator evaluates only what arrives after it is enabled.
     """
-    try:
-        project_evaluator_id = from_global_id_with_expected_type(
-            input.project_evaluator_id, "ProjectEvaluator"
-        )
-    except ValueError as error:
-        raise BadRequest(str(error))
-    await clear_queue_before_enabling(context.db, project_evaluator_id, input.enabled)
+    enabled_by_id: dict[int, bool] = {}
+    for entry in inputs:
+        try:
+            project_evaluator_id = from_global_id_with_expected_type(
+                entry.project_evaluator_id, "ProjectEvaluator"
+            )
+        except ValueError as error:
+            raise BadRequest(str(error))
+        if project_evaluator_id in enabled_by_id:
+            raise BadRequest(
+                f"Project evaluator listed more than once: {entry.project_evaluator_id}"
+            )
+        enabled_by_id[project_evaluator_id] = entry.enabled
+    await clear_queued_work(
+        context.db,
+        [
+            project_evaluator_id
+            for project_evaluator_id, enabled in enabled_by_id.items()
+            if enabled
+        ],
+        while_disabled=True,
+    )
     async with context.db() as session:
-        project_evaluator = await get_live_project_evaluator(session, project_evaluator_id)
-        if project_evaluator is None:
-            raise NotFound(f"Project evaluator not found: {input.project_evaluator_id}")
-        project_evaluator = await write_project_evaluator(
-            session, project_evaluator.id, ProjectEvaluatorWriteValues(enabled=input.enabled)
-        )
-    await clear_queue_after_disabling(context.db, project_evaluator_id, input.enabled)
-    return project_evaluator
+        project_evaluators = [
+            await write_project_evaluator(
+                session, project_evaluator_id, ProjectEvaluatorWriteValues(enabled=enabled)
+            )
+            for project_evaluator_id, enabled in enabled_by_id.items()
+        ]
+    await clear_queued_work(
+        context.db,
+        [
+            project_evaluator_id
+            for project_evaluator_id, enabled in enabled_by_id.items()
+            if not enabled
+        ],
+        while_disabled=True,
+    )
+    return project_evaluators
 
 
 async def clear_project_evaluator_queued_evaluations(
