@@ -62,7 +62,7 @@ from phoenix.server.online_eval.project_evaluator_state import (
     start_at_database_time,
     start_at_span_cursor,
 )
-from phoenix.server.online_eval.work_tables import WORK_TABLES, WorkUnitModel
+from phoenix.server.online_eval.work_tables import WORK_TABLES
 from phoenix.server.prometheus import ONLINE_EVAL_COMPLETED_WORK_UNITS
 from phoenix.server.types import DbSessionFactory
 
@@ -263,6 +263,7 @@ async def update_project_llm_evaluator(
         raise await project_binding_name_taken(
             context, project_id, name, binding_id=project_evaluator_id
         ) from error
+    await clear_queue_after_disabling(context.db, project_evaluator_id, input.enabled)
     return project_evaluator
 
 
@@ -657,6 +658,7 @@ async def update_project_code_evaluator(
         raise await project_binding_name_taken(
             context, project_id, name, binding_id=project_evaluator_id
         ) from error
+    await clear_queue_after_disabling(context.db, project_evaluator_id, input.enabled)
     return project_evaluator
 
 
@@ -678,7 +680,8 @@ async def write_project_evaluator(
     An evaluator evaluates only what arrives after it is turned on. Enabling one starts it at
     now, and a span evaluator also starts at now when its filter or sampling rate changes.
     A caller that may enable an evaluator first clears its queue with
-    ``clear_queue_before_enabling``, outside this transaction.
+    ``clear_queue_before_enabling``, and one that may disable it clears its queue with
+    ``clear_queue_after_disabling`` once this transaction commits.
 
     The row is handed to resolvers after the session closes, so server-generated values
     such as updated_at must come back with the write instead of being loaded lazily.
@@ -736,32 +739,20 @@ async def clear_queue_before_enabling(
     still disabled, so nothing queued before the disable runs once it is on.
 
     Producers queue nothing for a disabled evaluator and the consumer drops its work, so its
-    queue only shrinks until the enable commits. Each chunk of ``CLEAR_CHUNK_ROWS`` is its
-    own transaction, so a long queue never holds the write lock for long.
+    queue only shrinks until the enable commits.
     """
-    if enabled is not True:
-        return
-    async with db() as session:
-        currently_enabled = await session.scalar(
-            select(models.ProjectEvaluator.enabled).where(
-                models.ProjectEvaluator.id == project_evaluator_id,
-                models.ProjectEvaluator.deleted_at.is_(None),
-            )
-        )
-    if currently_enabled is not False:
-        return
-    for work_table in WORK_TABLES.values():
-        while True:
-            async with db() as session:
-                cleared = await _clear_queued_work(
-                    session,
-                    [project_evaluator_id],
-                    work_unit_models=(work_table.work_unit_model,),
-                    limit=CLEAR_CHUNK_ROWS,
-                )
-            count_cleared_work(cleared)
-            if sum(cleared.values()) < CLEAR_CHUNK_ROWS:
-                break
+    if enabled is True:
+        await clear_queued_work(db, [project_evaluator_id], while_disabled=True)
+
+
+async def clear_queue_after_disabling(
+    db: DbSessionFactory, project_evaluator_id: int, enabled: Optional[bool]
+) -> None:
+    """After a write that disables an evaluator commits, clear its queued work. The clear
+    stops if the evaluator is enabled again meanwhile, so work queued after that enable runs.
+    """
+    if enabled is False:
+        await clear_queued_work(db, [project_evaluator_id], while_disabled=True)
 
 
 async def set_project_evaluator_enabled(
@@ -769,9 +760,8 @@ async def set_project_evaluator_enabled(
 ) -> models.ProjectEvaluator:
     """Enable or disable a binding without changing its other settings.
 
-    Disabling leaves its queued evaluations in place; a disabled evaluator's are cleared,
-    not run, when their turn comes, and enabling it again clears any still queued. Clear them
-    now with ``clear_project_evaluator_queued_evaluations``.
+    Disabling clears its queued evaluations once the write commits. Enabling clears any still
+    queued first, and the evaluator evaluates only what arrives after it is enabled.
     """
     try:
         project_evaluator_id = from_global_id_with_expected_type(
@@ -787,6 +777,7 @@ async def set_project_evaluator_enabled(
         project_evaluator = await write_project_evaluator(
             session, project_evaluator.id, ProjectEvaluatorWriteValues(enabled=input.enabled)
         )
+    await clear_queue_after_disabling(context.db, project_evaluator_id, input.enabled)
     return project_evaluator
 
 
@@ -808,9 +799,7 @@ async def clear_project_evaluator_queued_evaluations(
         project_evaluator = await get_live_project_evaluator(session, project_evaluator_rowid)
         if project_evaluator is None:
             raise NotFound(f"Project evaluator not found: {project_evaluator_id}")
-        cleared = await clear_queued_work(session, [project_evaluator.id])
-    count_cleared_work(cleared)
-    return sum(cleared.values()), project_evaluator
+    return await clear_queued_work(context.db, [project_evaluator.id]), project_evaluator
 
 
 async def clear_project_queued_evaluations(
@@ -836,9 +825,7 @@ async def clear_project_queued_evaluations(
                 )
             )
         )
-        cleared = await clear_queued_work(session, project_evaluator_ids)
-    count_cleared_work(cleared)
-    return sum(cleared.values()), project
+    return await clear_queued_work(context.db, project_evaluator_ids), project
 
 
 async def clear_all_queued_evaluations(context: EvaluatorServiceContext) -> int:
@@ -846,75 +833,85 @@ async def clear_all_queued_evaluations(context: EvaluatorServiceContext) -> int:
 
     Evaluations already running are left alone.
     """
-    async with context.db() as session:
-        cleared = await clear_all_queued_work(session)
-    count_cleared_work(cleared)
-    return sum(cleared.values())
+    return await clear_queued_work(context.db, None)
 
 
 async def clear_queued_work(
-    session: AsyncSession,
-    project_evaluator_ids: Sequence[int],
-) -> dict[models.EvaluationTarget, int]:
-    """Clear the project evaluators' work that has not started, returning how many units of
-    each evaluation target.
+    db: DbSessionFactory,
+    project_evaluator_ids: Optional[Sequence[int]],
+    *,
+    while_disabled: bool = False,
+) -> int:
+    """Clear the work that has not started of these project evaluators, or of every one when
+    ``project_evaluator_ids`` is None, and return how many units were cleared.
 
     Queued work that has not started is PENDING, or ERROR awaiting a retry. RUNNING work is
     left alone: an enabled evaluator's evaluation should finish, and publication refuses a
     disabled one's. The status guard also skips a unit a consumer claims concurrently.
+
+    Each chunk of ``CLEAR_CHUNK_ROWS`` is its own transaction, so a long queue never holds the
+    write lock for long. With ``while_disabled``, a chunk clears only evaluators that are
+    disabled when it runs.
     """
-    return await _clear_queued_work(session, project_evaluator_ids)
-
-
-async def clear_all_queued_work(session: AsyncSession) -> dict[models.EvaluationTarget, int]:
-    """Clear every project evaluator's work that has not started, returning how many units
-    of each evaluation target, as ``clear_queued_work`` does for some."""
-    return await _clear_queued_work(session, None)
+    if project_evaluator_ids is not None and not project_evaluator_ids:
+        return 0
+    num_cleared = 0
+    for evaluation_target in WORK_TABLES:
+        while True:
+            async with db() as session:
+                num_chunk_cleared = await _clear_queued_work(
+                    session,
+                    project_evaluator_ids,
+                    evaluation_target=evaluation_target,
+                    while_disabled=while_disabled,
+                )
+            count_cleared_work({evaluation_target: num_chunk_cleared})
+            num_cleared += num_chunk_cleared
+            if num_chunk_cleared < CLEAR_CHUNK_ROWS:
+                break
+    return num_cleared
 
 
 async def _clear_queued_work(
     session: AsyncSession,
     project_evaluator_ids: Optional[Sequence[int]],
     *,
-    work_unit_models: Optional[Sequence[WorkUnitModel]] = None,
-    limit: Optional[int] = None,
-) -> dict[models.EvaluationTarget, int]:
-    """Clear the work of ``work_unit_models`` (every target's by default), at most ``limit``
-    rows of each."""
-    cleared: dict[models.EvaluationTarget, int] = {}
-    for evaluation_target, work_table in WORK_TABLES.items():
-        work_unit_model = work_table.work_unit_model
-        if work_unit_models is not None and work_unit_model not in work_unit_models:
-            continue
-        clearable: list[Any] = [
-            # SQLite reads a partial index only when the query repeats its predicate.
-            text(queued_index_predicate()),
-            work_unit_model.status.in_(("PENDING", "ERROR")),
-        ]
-        if project_evaluator_ids is not None:
-            if not project_evaluator_ids:
-                cleared[evaluation_target] = 0
-                continue
-            clearable.append(work_unit_model.project_evaluator_id.in_(project_evaluator_ids))
-        else:
-            clearable.append(
-                exists(
-                    select(models.ProjectEvaluator.id).where(
-                        models.ProjectEvaluator.id == work_unit_model.project_evaluator_id,
-                        models.ProjectEvaluator.deleted_at.is_(None),
-                    )
-                )
-            )
-        statement = update(work_unit_model).where(*clearable)
-        if limit is not None:
-            statement = statement.where(
-                work_unit_model.id.in_(
-                    select(work_unit_model.id).where(*clearable).limit(limit).scalar_subquery()
-                )
-            )
-        result = await session.execute(statement.values(status="DROPPED"))
-        cleared[evaluation_target] = result.rowcount  # type: ignore[attr-defined]
-    return cleared
+    evaluation_target: models.EvaluationTarget,
+    while_disabled: bool,
+) -> int:
+    """Clear at most ``CLEAR_CHUNK_ROWS`` units of one target's queued work."""
+    work_unit_model = WORK_TABLES[evaluation_target].work_unit_model
+    project_evaluator = models.ProjectEvaluator
+    live_evaluator: list[Any] = [
+        project_evaluator.id == work_unit_model.project_evaluator_id,
+        project_evaluator.deleted_at.is_(None),
+    ]
+    if while_disabled:
+        # Checked by the UPDATE itself, so an enable that commits mid-clear stops the clear
+        # and the work queued after it survives.
+        live_evaluator.append(project_evaluator.enabled.is_(False))
+    clearable: list[Any] = [
+        # SQLite reads a partial index only when the query repeats its predicate.
+        text(queued_index_predicate()),
+        work_unit_model.status.in_(("PENDING", "ERROR")),
+        exists(select(project_evaluator.id).where(*live_evaluator)),
+    ]
+    if project_evaluator_ids is not None:
+        clearable.append(work_unit_model.project_evaluator_id.in_(project_evaluator_ids))
+    result = await session.execute(
+        update(work_unit_model)
+        .where(
+            *clearable,
+            work_unit_model.id.in_(
+                select(work_unit_model.id)
+                .where(*clearable)
+                .limit(CLEAR_CHUNK_ROWS)
+                .scalar_subquery()
+            ),
+        )
+        .values(status="DROPPED")
+    )
+    return result.rowcount  # type: ignore[attr-defined,no-any-return]
 
 
 def count_cleared_work(cleared: Mapping[models.EvaluationTarget, int]) -> None:
@@ -980,6 +977,7 @@ async def patch_project_evaluator(
         raise await project_binding_name_taken(
             context, project_rowid, patch.name, binding_id=row_id
         ) from error
+    await clear_queue_after_disabling(context.db, row_id, patch.enabled)
     return row
 
 

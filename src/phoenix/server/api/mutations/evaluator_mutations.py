@@ -675,11 +675,9 @@ class EvaluatorMutationMixin:
         permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked],
         description=(
             "Enable or disable a project evaluator, leaving the underlying evaluator "
-            "untouched. A disabled evaluator's queued evaluations are cleared, not run, when "
-            "their turn comes; to remove them now, clear them with "
-            "clearProjectEvaluatorQueuedEvaluations. Enabling drops any still queued, and the "
-            "evaluator evaluates only what arrives after it is enabled. Works for both LLM "
-            "and CODE evaluators."
+            "untouched. Disabling clears its queued evaluations; evaluations already running "
+            "are not affected. Enabling clears any still queued, and the evaluator evaluates "
+            "only what arrives after it is enabled. Works for both LLM and CODE evaluators."
         ),
     )  # type: ignore
     async def set_project_evaluator_enabled(

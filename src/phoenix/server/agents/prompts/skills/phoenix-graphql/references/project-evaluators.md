@@ -46,7 +46,7 @@ query EvaluatorRows($projectId: ID!, $timeRange: TimeRange!, $previous: TimeRang
 
 Row actions:
 
-- **Enable switch**: `setProjectEvaluatorEnabled(input: { projectEvaluatorId, enabled })`. Turning one off with evaluations queued first asks the human to confirm that they will be cleared. The UI then runs `clearProjectEvaluatorQueuedEvaluations(input: { projectEvaluatorId })`, which removes queued, not running, evaluations. Re-enabling evaluates only what arrives afterwards.
+- **Enable switch**: `setProjectEvaluatorEnabled(input: { projectEvaluatorId, enabled })`. Turning one off clears its queued, not running, evaluations; when any are queued, the UI asks the human to confirm first. Re-enabling evaluates only what arrives afterwards.
 - **Delete** (row menu): `deleteProjectEvaluators(input: { projectEvaluatorIds, deleteAssociatedPrompt })` returns `projectEvaluatorIds`. The dialog's checkbox, on by default, also deletes an LLM evaluator's prompt when nothing else uses it. Pass `false` to keep the prompt.
 - Selecting two rows offers **Compare** (below).
 

@@ -398,7 +398,7 @@ async def test_project_code_evaluator_crud_and_connection(
         },
     )
     assert update_result.data and not update_result.errors
-    assert await _work_statuses(db, created["id"]) == ["PENDING"]
+    assert await _work_statuses(db, created["id"]) == ["DROPPED"]
     updated = update_result.data["updateProjectCodeEvaluator"]["evaluator"]
     assert updated["name"] == "updated-code"
     assert updated["evaluationTarget"] == "SPAN"
@@ -1337,7 +1337,7 @@ async def test_set_project_evaluator_enabled_toggles_only_enabled(
     assert disabled["samplingRate"] == created["samplingRate"]
 
 
-async def test_reenabling_drops_evaluations_queued_before_the_disable(
+async def test_disabling_clears_queued_evaluations_and_leaves_running_ones(
     gql_client: AsyncGraphQLClient,
     db: DbSessionFactory,
     monkeypatch: pytest.MonkeyPatch,
@@ -1352,11 +1352,43 @@ async def test_reenabling_drops_evaluations_queued_before_the_disable(
     completed = _count_completed_work(monkeypatch)
 
     assert (await _set_enabled(gql_client, toggled, False))["enabled"] is False
-    assert await _work_statuses(db, toggled) == ["PENDING", "ERROR", "RUNNING"]
-
-    assert (await _set_enabled(gql_client, toggled, True))["enabled"] is True
     assert await _work_statuses(db, toggled) == ["DROPPED", "DROPPED", "RUNNING"]
     assert completed == {("TRACE", "cleared"): 2}
+
+
+async def test_clear_after_disabling_stops_once_the_evaluator_is_enabled_again(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = await _add_project(db)
+    result = await gql_client.execute(
+        _CREATE_LLM, {"input": _llm_input(project, name="toggled", text="{{input}}")}
+    )
+    assert result.data and not result.errors
+    toggled = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
+    toggled_rowid = int(GlobalID.from_id(toggled).node_id)
+    await _queue_work(db, toggled, ["PENDING", "PENDING", "PENDING", "PENDING", "PENDING"])
+    monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
+    clear = project_bindings._clear_queued_work
+    num_chunks_cleared: list[int] = []
+
+    async def enable_after_first_chunk(session: AsyncSession, *args: Any, **kwargs: Any) -> int:
+        num_cleared: int = await clear(session, *args, **kwargs)
+        if num_cleared:
+            num_chunks_cleared.append(num_cleared)
+            await session.execute(
+                update(models.ProjectEvaluator)
+                .where(models.ProjectEvaluator.id == toggled_rowid)
+                .values(enabled=True)
+            )
+        return num_cleared
+
+    monkeypatch.setattr(project_bindings, "_clear_queued_work", enable_after_first_chunk)
+
+    assert (await _set_enabled(gql_client, toggled, False))["enabled"] is False
+    assert num_chunks_cleared == [2]
+    assert Counter(await _work_statuses(db, toggled)) == {"DROPPED": 2, "PENDING": 3}
 
 
 async def test_reenabling_clears_the_queue_in_chunks_before_the_evaluator_is_on(
@@ -1371,25 +1403,23 @@ async def test_reenabling_clears_the_queue_in_chunks_before_the_evaluator_is_on(
     assert result.data and not result.errors
     toggled = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
     toggled_rowid = int(GlobalID.from_id(toggled).node_id)
-    await _queue_work(db, toggled, ["PENDING", "PENDING", "PENDING", "PENDING", "ERROR", "RUNNING"])
     assert (await _set_enabled(gql_client, toggled, False))["enabled"] is False
+    await _queue_work(db, toggled, ["PENDING", "PENDING", "PENDING", "PENDING", "ERROR", "RUNNING"])
     completed = _count_completed_work(monkeypatch)
     monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
     chunks: list[tuple[int, bool]] = []
     clear = project_bindings._clear_queued_work
 
-    async def recording_clear(
-        session: AsyncSession, *args: Any, **kwargs: Any
-    ) -> dict[models.EvaluationTarget, int]:
-        cleared = await clear(session, *args, **kwargs)
+    async def recording_clear(session: AsyncSession, *args: Any, **kwargs: Any) -> int:
+        num_cleared: int = await clear(session, *args, **kwargs)
         enabled = await session.scalar(
             select(models.ProjectEvaluator.enabled).where(
                 models.ProjectEvaluator.id == toggled_rowid
             )
         )
-        if cleared.get("TRACE"):
-            chunks.append((cleared["TRACE"], bool(enabled)))
-        return cleared
+        if num_cleared:
+            chunks.append((num_cleared, bool(enabled)))
+        return num_cleared
 
     monkeypatch.setattr(project_bindings, "_clear_queued_work", recording_clear)
 
@@ -1673,6 +1703,55 @@ async def test_clear_all_queued_evaluations_drops_every_project_and_target(
     for project_evaluator_id in project_evaluator_ids:
         statuses = await _work_statuses(db, project_evaluator_id)
         assert statuses == ["DROPPED", "DROPPED", "RUNNING"]
+
+
+@pytest.mark.parametrize("cleared_scope", ["evaluator", "project", "all"])
+async def test_clearing_queued_evaluations_commits_in_chunks_and_returns_the_total(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    cleared_scope: str,
+) -> None:
+    project = await _add_project(db)
+    result = await gql_client.execute(
+        _CREATE_LLM, {"input": _llm_input(project, name="queued", text="{{input}}")}
+    )
+    assert result.data and not result.errors
+    project_evaluator_id = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
+    await _queue_work(db, project_evaluator_id, ["PENDING", "PENDING", "PENDING", "ERROR", "ERROR"])
+    monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
+    num_cleared_per_commit: list[int] = []
+    monkeypatch.setattr(project_bindings, "get_env_enable_prometheus", lambda: True)
+    monkeypatch.setattr(
+        project_bindings,
+        "ONLINE_EVAL_COMPLETED_WORK_UNITS",
+        SimpleNamespace(
+            labels=lambda **_: SimpleNamespace(
+                inc=lambda count=1: num_cleared_per_commit.append(count)
+            )
+        ),
+    )
+
+    if cleared_scope == "evaluator":
+        result = await gql_client.execute(
+            _CLEAR_PROJECT_EVALUATOR_QUEUED_EVALUATIONS,
+            {"input": {"projectEvaluatorId": project_evaluator_id}},
+        )
+        payload_name = "clearProjectEvaluatorQueuedEvaluations"
+    elif cleared_scope == "project":
+        result = await gql_client.execute(
+            _CLEAR_QUEUED_EVALUATIONS,
+            {"input": {"projectId": str(GlobalID("Project", str(project.id)))}},
+        )
+        payload_name = "clearProjectQueuedEvaluations"
+    else:
+        result = await gql_client.execute(_CLEAR_ALL_QUEUED_EVALUATIONS)
+        payload_name = "clearAllQueuedEvaluations"
+
+    assert result.data and not result.errors
+    assert result.data[payload_name]["clearedCount"] == 5
+    assert num_cleared_per_commit == [2, 2, 1]
+    assert await _work_statuses(db, project_evaluator_id) == ["DROPPED"] * 5
 
 
 async def test_set_project_evaluator_enabled_rejects_unknown_evaluator(

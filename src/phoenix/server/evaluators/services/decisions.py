@@ -51,6 +51,7 @@ from phoenix.server.evaluators.services.project_bindings import (
     apply_project_evaluator_patch,
     bind_project_evaluator,
     check_project_binding,
+    clear_queue_after_disabling,
     clear_queue_before_enabling,
     project_binding_name_taken,
     validate_decision_project_mapping,
@@ -656,4 +657,5 @@ async def update_project_decision_evaluator(
         ) from error
     except ValueError as error:
         raise BadRequest(str(error)) from error
+    await clear_queue_after_disabling(context.db, project_evaluator_id, input.enabled)
     return binding
