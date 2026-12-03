@@ -7,6 +7,7 @@ import {
   AppBridge,
   PostMessageTransport,
   type McpUiHostCapabilities,
+  type McpUiHostContext,
   type McpUiHostStyles,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import {
@@ -225,9 +226,7 @@ export function McpAppFrame({
     await bridge.sendToolResult(mcpAppData.result as CallToolResult);
   });
 
-  const getHostTheme = useEffectEvent(() => theme);
-
-  const getHostStyles = useEffectEvent((): McpUiHostStyles | undefined => {
+  const getHostStyles = (): McpUiHostStyles | undefined => {
     const container = containerRef.current;
     if (!container) {
       return undefined;
@@ -238,7 +237,20 @@ export function McpAppFrame({
         getTokenValue: (token) => computedStyle.getPropertyValue(token),
       }),
     };
-  });
+  };
+
+  // The bridge replaces its whole context on each update, so every update
+  // sends every field.
+  const getHostContext = useEffectEvent(
+    (): McpUiHostContext => ({
+      theme,
+      styles: getHostStyles(),
+      platform: "web",
+      displayMode: "inline",
+      availableDisplayModes: ["inline"],
+      containerDimensions: { maxHeight: MAX_FRAME_HEIGHT_PX },
+    })
+  );
 
   // A layout effect, so the bridge listens before the iframe's page can run
   // and send `ui/initialize`.
@@ -248,14 +260,7 @@ export function McpAppFrame({
       return undefined;
     }
     const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
-      hostContext: {
-        theme: getHostTheme(),
-        styles: getHostStyles(),
-        platform: "web",
-        displayMode: "inline",
-        availableDisplayModes: ["inline"],
-        containerDimensions: { maxHeight: MAX_FRAME_HEIGHT_PX },
-      },
+      hostContext: getHostContext(),
     });
     bridge.oninitialized = () => {
       void sendToolCallToApp(bridge);
@@ -288,7 +293,7 @@ export function McpAppFrame({
   }, [srcDoc]);
 
   useEffect(() => {
-    bridgeRef.current?.setHostContext({ theme, styles: getHostStyles() });
+    bridgeRef.current?.setHostContext(getHostContext());
   }, [theme]);
 
   const resolvePendingApproval = (isApproved: boolean) => {
