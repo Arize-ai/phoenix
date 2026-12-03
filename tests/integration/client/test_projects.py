@@ -242,10 +242,15 @@ async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
             )
             cost = priced.pop("cost")
             assert priced == baseline
-            assert cost["currency"] == "USD"
-            assert cost["prompt"] > 0
-            assert cost["completion"] > 0
-            assert cost["total"] == pytest.approx(cost["prompt"] + cost["completion"])
+            assert set(cost) == {"prompt", "completion", "total"}
+            assert cost["prompt"]["tokens"] == 300
+            assert cost["completion"]["tokens"] == 300
+            assert cost["total"]["tokens"] == 600
+            assert cost["prompt"]["cost"] > 0
+            assert cost["completion"]["cost"] > 0
+            assert cost["total"]["cost"] == pytest.approx(
+                cost["prompt"]["cost"] + cost["completion"]["cost"]
+            )
 
             detail_by_id = (
                 client.get(f"v1/projects/{baseline['id']}", params={"include_cost": "true"})
@@ -283,12 +288,12 @@ async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
             costs = {project["name"]: project["cost"] for project in all_projects}
             assert costs.keys() == expected_names
             assert costs[priced_project] == cost
-            assert costs[other_project]["total"] == pytest.approx(3 * cost["total"])
+            assert costs[other_project]["total"]["tokens"] == 1800
+            assert costs[other_project]["total"]["cost"] == pytest.approx(3 * cost["total"]["cost"])
             assert costs[empty_project] == {
-                "currency": "USD",
-                "total": 0.0,
-                "prompt": 0.0,
-                "completion": 0.0,
+                "prompt": {"tokens": None, "cost": None},
+                "completion": {"tokens": None, "cost": None},
+                "total": {"tokens": None, "cost": None},
             }
         finally:
             for project_name in (empty_project, priced_project, other_project):
