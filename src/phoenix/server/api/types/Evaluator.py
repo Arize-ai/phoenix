@@ -69,10 +69,7 @@ from phoenix.server.evaluators.results.annotations import (
     result_annotation,
     stored_output_configs,
 )
-from phoenix.server.evaluators.runtime.base import (
-    dataset_binding_annotation_names,
-    result_annotation_names,
-)
+from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
 )
@@ -1443,11 +1440,7 @@ class DatasetEvaluator(Node):
         evaluator = await self._get_evaluator(info, record)
         output_configs = _binding_output_configs(record=record, evaluator=evaluator)
         return _to_gql_result_annotations(
-            names=dataset_binding_annotation_names(
-                binding_name=record.name.root,
-                output_configs=output_configs,
-                is_decision_evaluator=isinstance(evaluator, models.DecisionEvaluator),
-            ),
+            names=result_annotation_names(record.name.root, output_configs),
             output_configs=output_configs,
             id_prefix="DatasetEvaluator",
             evaluator_id=self.id,

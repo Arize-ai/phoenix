@@ -2365,7 +2365,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
         llm_chunk = next(
             chunk
             for chunk in evaluation_chunks
-            if chunk["experimentRunEvaluation"]["name"] == "correctness"
+            if chunk["experimentRunEvaluation"]["name"] == "correctness-evaluator"
         )
         assert llm_chunk["__typename"] == EvaluationChunk.__name__
         llm_annotation = llm_chunk["experimentRunEvaluation"]
@@ -2387,7 +2387,9 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             assert len(annotations) == 2
 
             llm_annotation_orm = next(
-                annotation for annotation in annotations if annotation.name == "correctness"
+                annotation
+                for annotation in annotations
+                if annotation.name == "correctness-evaluator"
             )
             assert llm_annotation_orm.annotator_kind == "LLM"
             assert llm_annotation_orm.experiment_run_id is not None
@@ -2462,7 +2464,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             assert llm_parse_span.parent_id == llm_evaluator_span.span_id
 
             # LLM evaluator span
-            assert llm_evaluator_span.name == "Evaluator: correctness"
+            assert llm_evaluator_span.name == "Evaluator: correctness-evaluator"
             assert llm_evaluator_span.span_kind == "EVALUATOR"
             attributes = dict(flatten(llm_evaluator_span.attributes, recurse_on_sequence=True))
             assert attributes.pop(OPENINFERENCE_SPAN_KIND) == "EVALUATOR"
@@ -2737,7 +2739,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             assert output_value == {
                 "results": [
                     {
-                        "name": "correctness",
+                        "name": "correctness-evaluator",
                         "label": "incorrect",
                         "score": 0.0,
                         "explanation": None,
@@ -2965,7 +2967,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             annotations = result.scalars().all()
             assert len(annotations) == 0
 
-    async def test_builtin_evaluator_uses_name(
+    async def test_single_output_annotation_is_named_after_the_binding(
         self,
         gql_client: AsyncGraphQLClient,
         openai_api_key: str,
@@ -2976,7 +2978,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
         custom_vcr: CustomVCR,
         db: DbSessionFactory,
     ) -> None:
-        """Test that builtin evaluators use name for annotation names in dataset runs."""
+        """A one-output binding writes under its own name, not its output config's name."""
         builtin_dataset_evaluator = await assign_exact_match_builtin_evaluator_to_dataset(
             single_example_dataset.id,
             input_mapping=InputMapping(
@@ -3063,21 +3065,19 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
                 if typename == EvaluationChunk.__name__:
                     evaluation_chunks.append(payload["experimentsOverDataset"])
 
-        # Verify we got exactly 1 evaluation chunk with custom display name
         assert len(evaluation_chunks) == 1
         eval_chunk = evaluation_chunks[0]
         eval_annotation = eval_chunk["experimentRunEvaluation"]
-        assert eval_annotation["name"] == custom_name
+        assert eval_annotation["name"] == builtin_dataset_evaluator.name.root
         assert eval_annotation["annotatorKind"] == "CODE"
 
-        # Verify experiment run annotation was persisted with name
         async with db() as session:
             result = await session.execute(select(models.ExperimentRunAnnotation))
             annotations = result.scalars().all()
             assert len(annotations) == 1
 
             annotation = annotations[0]
-            assert annotation.name == custom_name
+            assert annotation.name == builtin_dataset_evaluator.name.root
             assert annotation.annotator_kind == "CODE"
 
 
