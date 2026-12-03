@@ -238,9 +238,9 @@ Hard failures are queryable with zero setup. Phoenix records span status, except
 </Tab>
 <Tab title="CLI (px)" icon="terminal">
 ```bash
-# Find traces with errors in the last hour (--limit defaults to 10, newest-first,
-# so raise it or you'll only scan the 10 most recent traces once volume climbs)
-px trace list --last-n-minutes 60 --limit 200 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find traces with errors in the last hour (filtered on the server, so --limit
+# counts errored traces; requires Phoenix >= 20.12.0)
+px trace list --error --last-n-minutes 60 --limit 200 --format raw --no-progress | jq .
 
 # List all errored spans
 px span list --status-code ERROR --limit 20

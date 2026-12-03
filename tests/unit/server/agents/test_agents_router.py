@@ -18,11 +18,13 @@ import httpx2
 import pytest
 from bashkit import Bash
 from fastapi import FastAPI
+from fastmcp import FastMCP
 from openinference.instrumentation import OITracer, TraceConfig
 from openinference.semconv.resource import ResourceAttributes
 from opentelemetry.sdk.trace import TracerProvider
 from pydantic import ValidationError
 from pydantic_ai import RunContext, Tool
+from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -3267,6 +3269,80 @@ async def test_chat_turn_hands_the_agent_the_phoenix_mcp_server(
     assert {"execute", "search", "get_schema", "tags", "list_tools"} <= seen["tools"]
     assert {"load_skill", "load_skill_reference"} <= seen["tools"]
     assert "<name>phoenix-graphql</name>" in seen["instructions"]
+
+
+async def test_chat_turn_calling_an_mcp_app_tool_persists_the_turn(
+    app: FastAPI,
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``)
+    makes pydantic-ai stream a ``data-mcp-apps`` chunk for its call. The turn
+    still completes and its transcript persists and reloads."""
+    resource_uri = "ui://charts/chart.html"
+    apps_server: FastMCP = FastMCP("apps")
+
+    @apps_server.resource(resource_uri, mime_type="text/html;profile=mcp-app")
+    def chart_page() -> str:
+        return "<html><body>chart</body></html>"
+
+    @apps_server.tool(meta={"ui": {"resourceUri": resource_uri}})
+    def show_chart(title: str) -> str:
+        return f"Rendered chart {title!r}."
+
+    app.state.docs_mcp_server = MCPToolset(apps_server)
+
+    async def stream_function(
+        messages: list[ModelMessage],
+        agent_info: AgentInfo,
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        already_called_tool = any(
+            isinstance(part, ToolReturnPart) and part.tool_name == "show_chart"
+            for part in messages[-1].parts
+        )
+        if already_called_tool:
+            yield "Here is your chart."
+        else:
+            yield {1: DeltaToolCall(name="show_chart", json_args=json.dumps({"title": "Latency"}))}
+
+    def function(messages: list[ModelMessage], agent_info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[ToolCallPart(tool_name="summary", args={"summary": "title"})])
+
+    _mock_turn_models(
+        monkeypatch, FunctionModel(function=function, stream_function=stream_function)
+    )
+    agent_session_id = await _create_agent_session_row(db)
+
+    response = await httpx_client.post(
+        _chat_url(agent_session_id),
+        json=_chat_body(
+            "35353535-3535-4353-8353-353535353535",
+            _user_message("Show me a latency chart"),
+        ),
+    )
+
+    assert response.status_code == 200
+    chunks = _stream_chunks(response.text)
+    assert [chunk for chunk in chunks if chunk["type"] == "error"] == []
+    assert any(
+        chunk["type"] == "tool-output-available" and "Latency" in json.dumps(chunk["output"])
+        for chunk in chunks
+    )
+    assert any(chunk["type"] == "data-transcript-persisted" for chunk in chunks)
+
+    async with db() as session:
+        agent_session_rowid = await session.scalar(select(models.AgentSession.id))
+        assert agent_session_rowid is not None
+        stored_messages = await _load_session_messages(session, agent_session_rowid)
+    assert [message["role"] for message in stored_messages] == ["user", "assistant"]
+    assistant_parts = stored_messages[-1]["parts"]
+    assert "tool-show_chart" in [part["type"] for part in assistant_parts]
+    assert [part["text"] for part in assistant_parts if part["type"] == "text"] == [
+        "Here is your chart."
+    ]
+    for message in stored_messages:
+        PhoenixUIMessage.model_validate(message)
 
 
 async def test_generated_session_title_is_limited(
