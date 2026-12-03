@@ -434,9 +434,9 @@ class LocalUser(LocalUserData):
 class McpAppCallToolRequestBody(TypedDict):
     serverId: str
     name: str
+    credentials: NotRequired[Sequence[ChatRequestCredential]]
     arguments: NotRequired[Mapping[str, Any]]
     isApproved: NotRequired[bool]
-    credentials: NotRequired[Sequence[ChatRequestCredential]]
 
 
 class McpAppReadResourceRequestBody(TypedDict):

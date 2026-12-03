@@ -101,11 +101,9 @@ function buildDeclinedToolResult(toolName: string): CallToolResult {
  */
 export function McpAppFrame({
   sessionId,
-  serverId,
   mcpAppData,
 }: {
   sessionId: string;
-  serverId: string;
   mcpAppData: McpAppData;
 }) {
   const { theme } = useTheme();
@@ -125,7 +123,7 @@ export function McpAppFrame({
     agentsConfig,
     integrationCredentials,
   });
-  const { resourceUri } = mcpAppData;
+  const { resourceUri, serverId } = mcpAppData;
 
   const fetchDocument = useEffectEvent(() =>
     readMcpAppResource({
@@ -175,15 +173,16 @@ export function McpAppFrame({
       toolName: string,
       toolArguments: Record<string, unknown>
     ): Promise<CallToolResult> => {
-      const isBypassingApprovals = editPermission === "bypass";
-      const response = await callMcpAppTool({
-        sessionId,
-        serverId,
-        name: toolName,
-        toolArguments,
-        isApproved: isBypassingApprovals,
-        credentials,
-      });
+      const callTool = (isApproved: boolean) =>
+        callMcpAppTool({
+          sessionId,
+          serverId,
+          name: toolName,
+          toolArguments,
+          isApproved,
+          credentials,
+        });
+      const response = await callTool(editPermission === "bypass");
       if (response.status === "completed") {
         return response.result as CallToolResult;
       }
@@ -191,14 +190,7 @@ export function McpAppFrame({
       if (!isApproved) {
         return buildDeclinedToolResult(toolName);
       }
-      const approvedResponse = await callMcpAppTool({
-        sessionId,
-        serverId,
-        name: toolName,
-        toolArguments,
-        isApproved: true,
-        credentials,
-      });
+      const approvedResponse = await callTool(true);
       if (approvedResponse.status !== "completed") {
         throw new Error(`Phoenix did not run ${toolName}`);
       }

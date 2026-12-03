@@ -15984,6 +15984,14 @@
             "title": "Serverid",
             "description": "The ``serverId`` of the app's ``data-mcp-apps`` part."
           },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRequestCredential"
+            },
+            "type": "array",
+            "title": "Credentials",
+            "description": "Client-held credentials for the server, as on the chat request."
+          },
           "name": {
             "type": "string",
             "title": "Name",
@@ -15999,14 +16007,6 @@
             "title": "Isapproved",
             "description": "Whether the user approved this call. Tools that need the user's approval when the agent calls them need it when a page calls them too.",
             "default": false
-          },
-          "credentials": {
-            "items": {
-              "$ref": "#/components/schemas/ChatRequestCredential"
-            },
-            "type": "array",
-            "title": "Credentials",
-            "description": "Client-held credentials for the server, as on the chat request."
           }
         },
         "type": "object",
@@ -16051,11 +16051,6 @@
             "title": "Serverid",
             "description": "The ``serverId`` of the app's ``data-mcp-apps`` part."
           },
-          "uri": {
-            "type": "string",
-            "title": "Uri",
-            "description": "The ``ui://`` URI of the resource to read."
-          },
           "credentials": {
             "items": {
               "$ref": "#/components/schemas/ChatRequestCredential"
@@ -16063,6 +16058,11 @@
             "type": "array",
             "title": "Credentials",
             "description": "Client-held credentials for the server, as on the chat request."
+          },
+          "uri": {
+            "type": "string",
+            "title": "Uri",
+            "description": "The ``ui://`` URI of the resource to read."
           }
         },
         "type": "object",

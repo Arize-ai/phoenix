@@ -52,7 +52,7 @@ from phoenix.server.agents.exceptions import (
     ProviderCredentialsError,
     SummarizationError,
 )
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 
 
@@ -282,7 +282,7 @@ class TestReadUIMessageStream:
         messages = [
             message
             async for message in read_ui_message_stream(
-                stream=iter_chunks_with_error_parts(
+                stream=apply_phoenix_chunk_extensions(
                     _iter_chunks([ErrorChunk(error_text="subagent failed")])
                 )
             )
