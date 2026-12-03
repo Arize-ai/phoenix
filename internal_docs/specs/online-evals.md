@@ -42,14 +42,15 @@ In the code, schema, and metrics:
   (`eval_span_cursors.produced_through_id`). **High water** is the newest span id it has seen.
 - **Scan window** — the span ids one tick reads, from the span cursor to the window end.
 - **Catch-up scan** — the span producer's hourly re-read behind the span cursor.
-- **Visibility lag** — how long producers wait before relying on new rows, so rows from
-  transactions that commit late are seen (`VISIBILITY_LAG_SECONDS`, 60 s).
+- **Span visibility lag** — how long the span producer waits after observing a new high-water
+  mark to give late transactions time to commit (`PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS`,
+  default 60 s).
 - **Retention floor** and **retention cleanup** — finished span work below the floor and older
   than the retention period is deleted.
 - **Span start** — `project_evaluator_state.span_start_rowid`: a span evaluator evaluates only
   spans above it.
 - **Sweep position** — `project_evaluator_state.swept_through_at`: how far a trace or session
-  evaluator has swept. **Sweep start** is the sweep position minus the visibility lag.
+  evaluator has swept. **Sweep start** is the sweep position minus a 60-second lookback.
 - **Decided through** — `decided_through`, the activity a sweep decision covered.
 - **Scan lease** and **claim lease** — the advisory lease a producer holds while it scans, and
   the lease a consumer holds on a claimed work unit.
@@ -143,9 +144,8 @@ rate changes, so a widened selection does not reach back over spans already pass
 session decisions already made are final, so their selection edits need nothing.
 
 A span evaluator's span start is the span cursor, which trails the newest span by about the
-visibility lag, so spans from a minute or two before the start can still be evaluated. A trace or
-session counts if it has activity after the start, within the 60-second visibility lag. Older data
-belongs to backfill, which is a separate feature.
+visibility lag, so some spans from before the start can still be evaluated. Trace and session
+sweeps use a 60-second lookback. Older data belongs to backfill, which is a separate feature.
 
 Start points are written in the same transaction as the configuration change, through the one
 write path that GraphQL, REST, and the CLI share.

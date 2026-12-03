@@ -112,6 +112,13 @@ The following environment variables will control how your phoenix server runs.
 | --- | ---: | --- |
 | `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of online evaluations one replica runs at the same time. |
 | `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS` | `604800` | How long, in seconds, Phoenix keeps the records of finished span evaluations. |
+| `PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS` | `60` | Seconds the span evaluator scheduler waits after it observes a new span high-water mark. Accepts any finite non-negative number. |
+
+The visibility lag applies to all span project evaluators, including those evaluating PXI's locally recorded turns. Set the same value on all replicas. Restart Phoenix to apply it. With `0`, a new span scan can run on the next scheduler tick. A shorter lag can leave late-committing spans for the hourly catch-up scan.
+
+The span scheduler checks for work every 10 seconds. Idle consumers check for queued work every 5 seconds. Evaluator execution and queue load can add further delay.
+
+For trace and session evaluators, **Evaluation delay (sec)** sets how long to wait after the last span arrives. The default is 300 seconds and the minimum is 10 seconds.
 
 ### Logging
 

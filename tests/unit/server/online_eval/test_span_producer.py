@@ -7,9 +7,12 @@ from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from phoenix.config import ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS
 from phoenix.db import models
 from phoenix.db.eval_work import MAX_ATTEMPTS
+from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.types.annotation_configs import (
     CategoricalAnnotationValue,
     CategoricalOutputConfig,
@@ -246,9 +249,18 @@ async def test_tick_queues_matching_spans_and_advances_the_cursor(
     assert len(await _work_unit_span_rowids(db)) == len(llm_spans)
 
 
-async def test_tick_queues_a_root_span_persisted_by_pxi(
+@pytest.mark.parametrize(("configured_lag", "expected_lag"), [(None, 60), ("2.5", 2.5), ("0", 0)])
+async def test_tick_queues_a_root_span_persisted_by_pxi_after_visibility_lag(
     db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    configured_lag: str | None,
+    expected_lag: float,
 ) -> None:
+    env_name = ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS
+    if configured_lag is None:
+        monkeypatch.delenv(env_name, raising=False)
+    else:
+        monkeypatch.setenv(env_name, configured_lag)
     async with db() as session:
         project = await _add_project(session)
     await _seed_criteria(db, project.id, filter_condition="parent_id is None")
@@ -275,8 +287,23 @@ async def test_tick_queues_a_root_span_persisted_by_pxi(
     assert root_span_rowid is not None
     await _seed_cursor(db)
 
-    await (await _observed_producer(db))._tick()
+    database_now = now
 
+    async def database_time(session: AsyncSession, dialect: SupportedSQLDialect) -> datetime:
+        return database_now
+
+    monkeypatch.setattr(span_producer_module, "current_database_time", database_time)
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+    assert await _work_unit_span_rowids(db) == []
+
+    if expected_lag:
+        database_now = now + timedelta(seconds=expected_lag, microseconds=-1)
+        await producer._tick()
+        assert await _work_unit_span_rowids(db) == []
+
+    database_now = now + timedelta(seconds=expected_lag)
+    await producer._tick()
     assert await _work_unit_span_rowids(db) == [root_span_rowid]
 
 
