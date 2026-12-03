@@ -46,7 +46,7 @@ export type LanguageDetectionEvaluationRecord = {
  *
  * @example
  * ```ts
- * const evaluator = createLanguageDetectionEvaluator({ model: openai("gpt-4o-mini") });
+ * const evaluator = createLanguageDetectionEvaluator({ model: openai("gpt-6-luna") });
  * const result = await evaluator.evaluate({
  *   session: "User: My deploy failed.\\nAssistant: Raise the memory limit.",
  * });

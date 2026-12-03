@@ -34,13 +34,14 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
           than another.
         - This metric is descriptive: it does not judge whether the language used
           was correct or expected.
-        - Requires an LLM that supports tool calling or structured output.
+        - An ``LLM`` judge returns an ``explanation``; a decision model returns a
+          label with probabilities and no explanation.
 
     Examples::
 
         from phoenix.evals.metrics.language_detection import LanguageDetectionEvaluator
         from phoenix.evals import LLM
-        llm = LLM(provider="openai", model="gpt-4o-mini")
+        llm = LLM(provider="openai", model="gpt-6-luna")
 
         language_eval = LanguageDetectionEvaluator(llm=llm)
 
@@ -54,7 +55,7 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
         print(scores)
         [Score(name='language_detection', score=None, label='english',
             explanation='Both turns are substantive English.',
-            metadata={'model': 'gpt-4o-mini'},
+            metadata={'model': 'gpt-6-luna'},
             kind="llm", direction="neutral")]
 
     """
