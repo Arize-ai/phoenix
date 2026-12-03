@@ -147,7 +147,7 @@ For model and provider options, see
 
 ## Benchmarks
 
-On a 48-example synthetic benchmark using `gpt-4o`, the default prompt achieves 0.96 accuracy, 0.97 macro precision, 0.95 macro recall, and 0.95 macro F1. See [language_detection.eval.ts](https://github.com/Arize-ai/phoenix/blob/main/js/benchmarks/evals-benchmarks/src/language_detection.eval.ts) for the categorized example set.
+On a 47-example synthetic benchmark overriding EVAL_MODEL=gpt-4o, the default prompt achieves 0.96 accuracy, 0.97 macro precision, 0.95 macro recall, and 0.95 macro F1. See [language_detection.eval.ts](https://github.com/Arize-ai/phoenix/blob/main/js/benchmarks/evals-benchmarks/src/language_detection.eval.ts) for the categorized example set.
 
 On 50 passages sampled from [candradhipa/Language-Detection](https://huggingface.co/datasets/candradhipa/Language-Detection) — 10 each of English, French, Spanish, and Hindi; one each of Portuguese, Italian, Russian, Arabic, Turkish, and German; and one each of Swedish, Dutch, Greek, and Tamil (reported as `other`) — the same model and prompt achieve 1.00 accuracy, 1.00 macro precision, 1.00 macro recall, and 1.00 macro F1. That dataset has no Mandarin. See [language_detection_candradhipa.eval.ts](https://github.com/Arize-ai/phoenix/blob/main/js/benchmarks/evals-benchmarks/src/language_detection_candradhipa.eval.ts).
 

@@ -30,10 +30,6 @@ async function main() {
   console.log("\n[2] language detection — score-map choices override");
   console.log("  .choices:", mapEval.choices);
   console.log("  Array.isArray(.choices):", Array.isArray(mapEval.choices));
-  // Before this fix, the next line COMPILED (choices was mis-typed as an
-  // array) and then threw at runtime. Uncomment it to watch the compiler
-  // reject it now — this is the bug the fix closes:
-  // mapEval.choices.map((label) => label); // ❌ TS2339: Property 'map' does not exist
 
   // [3] A sibling built-in classifier still works unchanged (score map).
   const toxicity = createToxicityEvaluator({ model });
