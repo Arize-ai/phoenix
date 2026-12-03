@@ -6,7 +6,7 @@ import {
   getAssistantMessageMetadata,
   type AgentUIMessage,
 } from "@phoenix/agent/chat/types";
-import { getMcpAppDataByToolCallId } from "@phoenix/agent/mcpApps/mcpAppParts";
+import { getMcpAppDataByToolCallId } from "@phoenix/agent/mcp/mcpAppParts";
 import {
   Message,
   MessageActions,
