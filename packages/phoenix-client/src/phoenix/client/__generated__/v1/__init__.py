@@ -648,6 +648,13 @@ class ProjectCostBreakdown(TypedDict):
     cost: Optional[float]
 
 
+class ProjectCostDetail(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+    token_type: str
+    is_prompt: bool
+
+
 class ProjectEvaluator(TypedDict):
     id: str
     project_id: str
@@ -2228,6 +2235,7 @@ class ProjectCost(TypedDict):
     prompt: ProjectCostBreakdown
     completion: ProjectCostBreakdown
     total: ProjectCostBreakdown
+    details: NotRequired[Sequence[ProjectCostDetail]]
 
 
 class ProjectWithCost(TypedDict):

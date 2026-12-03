@@ -6202,6 +6202,8 @@ export interface components {
             prompt: components["schemas"]["ProjectCostBreakdown"];
             completion: components["schemas"]["ProjectCostBreakdown"];
             total: components["schemas"]["ProjectCostBreakdown"];
+            /** Details */
+            details?: components["schemas"]["ProjectCostDetail"][];
         };
         /** ProjectCostBreakdown */
         ProjectCostBreakdown: {
@@ -6215,6 +6217,23 @@ export interface components {
              * @description Cost in USD.
              */
             cost: number | null;
+        };
+        /** ProjectCostDetail */
+        ProjectCostDetail: {
+            /**
+             * Tokens
+             * @description Token count recorded in the cost summary.
+             */
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
+            /** Token Type */
+            token_type: string;
+            /** Is Prompt */
+            is_prompt: boolean;
         };
         /** ProjectEvaluator */
         ProjectEvaluator: {
@@ -16137,6 +16156,8 @@ export interface operations {
                 name_contains?: string | null;
                 /** @description Include prompt, completion, and total costs (USD) and token counts. */
                 include_cost?: boolean;
+                /** @description Include the cost summary and details by token type and prompt or completion. */
+                include_cost_details?: boolean;
             };
             header?: never;
             path?: never;
@@ -16229,6 +16250,8 @@ export interface operations {
             query?: {
                 /** @description Include prompt, completion, and total costs (USD) and token counts. */
                 include_cost?: boolean;
+                /** @description Include the cost summary and details by token type and prompt or completion. */
+                include_cost_details?: boolean;
             };
             header?: never;
             path: {
