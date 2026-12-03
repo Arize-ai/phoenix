@@ -1100,7 +1100,10 @@ mutation($input: EvaluatorPreviewInput!) {
     )
     assert result.data and not result.errors, result.errors
     assert result.data["previewEvaluator"]["results"][0]["results"] == [
-        {"error": None, "annotation": {"name": "unsaved", "label": "false", "score": 0.7}}
+        {
+            "error": None,
+            "annotation": {"name": "unsaved.relevant", "label": "false", "score": 0.7},
+        }
     ]
     assert invoke.call_args.args[0].questions[0].instructions == "Use this unsaved instruction"
     assert invoke.call_args.args[0].state == {"text": "An answer"}

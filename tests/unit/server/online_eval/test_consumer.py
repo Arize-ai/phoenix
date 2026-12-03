@@ -198,6 +198,8 @@ class _StubSandboxSessionManager:
 
 
 class _StubEvaluator:
+    qualifies_single_output = False
+
     def __init__(self, results: list[dict[str, Any]]) -> None:
         self._results = results
 
@@ -2603,6 +2605,8 @@ class _SteppedEvaluator(_StubEvaluator):
 
 
 class _SteppedRaisingEvaluator:
+    qualifies_single_output = False
+
     def __init__(self, advance_clock: Callable[[], None]) -> None:
         self._advance_clock = advance_clock
 
@@ -2612,6 +2616,8 @@ class _SteppedRaisingEvaluator:
 
 
 class _HangingEvaluator:
+    qualifies_single_output = False
+
     def __init__(self) -> None:
         self.started = asyncio.Event()
 

@@ -69,12 +69,12 @@ async def _bind_judge(
     [
         pytest.param({}, {"triage", "solo"}, id="nothing-recorded"),
         pytest.param(
-            {"triage.urgent": _OK, "triage.team": _REFUSED, "solo": _OK},
+            {"triage.urgent": _OK, "triage.team": _REFUSED, "solo.urgent": _OK},
             set(),
             id="refusal-is-terminal",
         ),
         pytest.param(
-            {"triage.urgent": _OK, "solo": _OK},
+            {"triage.urgent": _OK, "solo.urgent": _OK},
             {"triage"},
             id="incomplete-multi-question-set-is-queued-once",
         ),
@@ -84,9 +84,9 @@ async def _bind_judge(
             id="errored-and-missing-are-queued",
         ),
         pytest.param(
-            {"triage.urgent": _OK, "triage.team": _OK, "urgent": _OK},
+            {"triage.urgent": _OK, "triage.team": _OK, "solo": _OK, "urgent": _OK},
             {"solo"},
-            id="single-question-judge-writes-under-its-binding",
+            id="single-question-judge-writes-under-its-binding-and-question",
         ),
     ],
 )
@@ -171,7 +171,7 @@ async def test_resume_queues_incomplete_judges_once(
         )
     assert {spec.name: spec.annotation_names for spec in specs} == {
         "triage": ["triage.urgent", "triage.team"],
-        "solo": ["solo"],
+        "solo": ["solo.urgent"],
     }
 
     running = _make_running_experiment(experiment.id, evaluator_run_specs=specs)

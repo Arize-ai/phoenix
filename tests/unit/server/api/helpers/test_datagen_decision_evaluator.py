@@ -167,7 +167,7 @@ async def test_seed_reuses_judge_and_binding_and_repairs_drift(
     assert judge.client._build_request(request)["questions"] == {
         "accuracy": {"type": "noul", "instructions": "is the output accurate"},
     }
-    assert results[0]["name"] == "accuracy" and results[0]["score"] == 0.9
+    assert results[0]["name"] == "accuracy.accuracy" and results[0]["score"] == 0.9
     assert invoke.await_count == 1
 
     # A user publishes a newer decision version with another model and moves the judge onto it.

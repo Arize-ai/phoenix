@@ -265,7 +265,11 @@ class EvaluatorRunSpec:
     def annotation_names(self) -> list[str]:
         """Named after the binding: binding names are unique on a dataset, so two bindings
         never write the same annotation name, even when their output configs share a name."""
-        return result_annotation_names(self.name, self.output_configs)
+        return result_annotation_names(
+            self.name,
+            self.output_configs,
+            qualify_single_output=self.evaluator.qualifies_single_output,
+        )
 
 
 class TokenBucketRegistry(Protocol):
@@ -898,7 +902,11 @@ class EvaluatorTaskWorkItem(ExampleWorkItem):
 
     @cached_property
     def annotation_names(self) -> list[str]:
-        return result_annotation_names(self._evaluator_task.name.root, self.output_configs)
+        return result_annotation_names(
+            self._evaluator_task.name.root,
+            self.output_configs,
+            qualify_single_output=self._evaluator.qualifies_single_output,
+        )
 
     @cached_property
     def debug_identifier(self) -> str:
@@ -1389,7 +1397,11 @@ class EvalWorkItem(WorkItem):
 
     @cached_property
     def annotation_names(self) -> list[str]:
-        return result_annotation_names(self._name, self._output_configs)
+        return result_annotation_names(
+            self._name,
+            self._output_configs,
+            qualify_single_output=self._evaluator.qualifies_single_output,
+        )
 
     @cached_property
     def debug_identifier(self) -> str:

@@ -968,7 +968,11 @@ class OnlineEvalExecutor:
                 **hydrated.context,
                 "metadata": without_own_annotations(
                     hydrated.context.get("metadata", {}),
-                    result_annotation_names(hydrated.annotation_name, hydrated.output_configs),
+                    result_annotation_names(
+                        hydrated.annotation_name,
+                        hydrated.output_configs,
+                        qualify_single_output=hydrated.evaluator.qualifies_single_output,
+                    ),
                 ),
             }
             results = await hydrated.evaluator.evaluate(

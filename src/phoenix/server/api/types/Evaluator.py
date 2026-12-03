@@ -1440,7 +1440,11 @@ class DatasetEvaluator(Node):
         evaluator = await self._get_evaluator(info, record)
         output_configs = _binding_output_configs(record=record, evaluator=evaluator)
         return _to_gql_result_annotations(
-            names=result_annotation_names(record.name.root, output_configs),
+            names=result_annotation_names(
+                record.name.root,
+                output_configs,
+                qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+            ),
             output_configs=output_configs,
             id_prefix="DatasetEvaluator",
             evaluator_id=self.id,
@@ -1624,7 +1628,11 @@ class ProjectEvaluator(Node):
         )
         output_configs = stored_output_configs(evaluator)
         return _to_gql_result_annotations(
-            names=result_annotation_names(record.name.root, output_configs),
+            names=result_annotation_names(
+                record.name.root,
+                output_configs,
+                qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+            ),
             output_configs=output_configs,
             id_prefix="ProjectEvaluator",
             evaluator_id=self.id,
@@ -1876,7 +1884,11 @@ class ProjectEvaluator(Node):
             return []
         evaluator = await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
         output_configs = stored_output_configs(evaluator)
-        annotation_names = result_annotation_names(record.name.root, output_configs)
+        annotation_names = result_annotation_names(
+            record.name.root,
+            output_configs,
+            qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+        )
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         if isinstance(previous_time_range, TimeRange):
             if previous_time_range.start is None or previous_time_range.end is None:

@@ -592,9 +592,7 @@ The deliberation below is kept as the record of the alternatives.
        (just as `LLMEvaluator` does for an unmapped template variable).
   - *Remaining subtleties:* a newly added `choice` question produces labels with
     `score = None` until choice scores are configured in the Evaluator editor;
-    switching between 1 and $K > 1$ questions changes future annotation names
-    between `{binding}` and `{binding}.{question}`; and every evaluator still
-    adds a `{name}-evaluator-{4-hex}` entry to `decision.versionTags`.
+    and every evaluator still adds a `{name}-evaluator-{4-hex}` entry to `decision.versionTags`.
 - **Option 3: Hardened owned tag (`decision_id NOT NULL` +
   `decision_version_tag_id NOT NULL UNIQUE ON DELETE RESTRICT` + tag-move/delete
   `409` guards):**
@@ -1324,12 +1322,14 @@ annotation identity. This is part of the continuity discussion in §16.
 ### 14.5 Answer Mapping
 
 Derive one `OutputConfigType` per question from the selected version, then apply
-the effective scoring config. Annotation names use `result_annotation_names`:
-one question writes under the binding's name, several under
-`{binding}.{question}`. This uses the shared evaluator naming helper; two
-bindings of one judge must not share annotation names.
-Changing between one and several questions changes annotation names, so it is a
-breaking bound update, even if an old question remains.
+the effective scoring config. Annotation names use `result_annotation_names`
+with `qualify_single_output`: every question writes under
+`{binding}.{question}`, however many questions the version has. Two bindings
+of one judge must not share annotation names. Other evaluator kinds write a
+single output under the binding's name. A decision's outputs are its questions,
+so the qualified name keeps a question's annotation series when a version adds
+or removes other questions. Renaming or removing a question still ends its
+series.
 
 | Answer | Derived output config | Annotation |
 |---|---|---|
@@ -1548,14 +1548,11 @@ is in the [appendix](#19-appendix-decision-evaluator-implementation).
   creates a new version of the same decision; how should the UI warn that app
   output keys and comparisons with earlier runs change? Separately, should we
   support explicit migrations of bound evaluators across question changes,
-  including the dataset-edit exception in §14.4? Across all evaluator types,
-  `result_annotation_names` writes a single output under `{binding}` and
-  multiple outputs under `{binding}.{output}`, so changing a bound decision
-  between one and several questions is treated as a breaking update
-  ([Answer Mapping](#145-answer-mapping)). Supporting seamless 1-to-many
-  question evolution in historical metrics and experiment columns would require
-  a cross-evaluator annotation identity or version-aware migration contract,
-  rather than a decision-only naming rule.
+  including the dataset-edit exception in §14.4? A decision always writes
+  under `{binding}.{question}` ([Answer Mapping](#145-answer-mapping)), so
+  adding or removing questions keeps the other questions' names. Other
+  evaluator kinds write a single output under `{binding}`, so for them a change
+  between one and several outputs still renames annotations.
 - **The evaluator error contract.** LLM and decision judges both return
   `error_exc` with failed results, and experiment work items inspect it to route
   retryable failures through the common retry handlers ([Refusals, Errors, and

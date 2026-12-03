@@ -57,7 +57,11 @@ def result_annotation(
     """Resolve the annotation name and output config of the named result, or of the primary
     (first output config's) result when no name is given."""
     configs = as_output_configs(getattr(evaluator, "output_configs", None))
-    names = result_annotation_names(project_evaluator.name.root, configs)
+    names = result_annotation_names(
+        project_evaluator.name.root,
+        configs,
+        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    )
     if annotation_name is None:
         index = 0
     elif annotation_name in names:

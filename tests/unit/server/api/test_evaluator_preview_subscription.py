@@ -89,6 +89,7 @@ class _FakeEvaluator:
     """Stands in for a built evaluator; ``evaluate`` is supplied per test."""
 
     name = "fake"
+    qualifies_single_output = False
     output_configs: list[Any] = []
 
     def __init__(self, evaluate: Any) -> None:
@@ -111,6 +112,7 @@ async def test_preview_hides_every_annotation_under_its_own_name() -> None:
     evaluator = MagicMock()
     evaluator.name = "quality"
     evaluator.output_configs = [MagicMock()]
+    evaluator.qualifies_single_output = False
     evaluator.evaluate = AsyncMock(return_value=[])
     context: dict[str, Any] = {
         "input": {"question": "Hello"},

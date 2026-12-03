@@ -165,7 +165,9 @@ class LLMEvaluator(BaseEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
         start_time = datetime.now(timezone.utc)
-        annotation_names = result_annotation_names(name, output_configs)
+        annotation_names = result_annotation_names(
+            name, output_configs, qualify_single_output=self.qualifies_single_output
+        )
         tracer_ = tracer or NoOpTracer()
 
         with tracer_.start_as_current_span(

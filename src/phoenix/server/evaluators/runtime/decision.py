@@ -138,7 +138,9 @@ def project_decision_response(
 ) -> list[EvaluationResult]:
     policy = scoring_config or adapt_scoring_config(definition.questions, definition.scoring_config)
     names = annotation_names or result_annotation_names(
-        name, derive_decision_output_configs(definition.questions, policy)
+        name,
+        derive_decision_output_configs(definition.questions, policy),
+        qualify_single_output=True,
     )
     results: list[EvaluationResult] = []
     for question, annotation_name in zip(definition.questions, names):
@@ -194,6 +196,8 @@ def project_decision_response(
 
 
 class DecisionEvaluator(BaseEvaluator):
+    qualifies_single_output = True
+
     def __init__(
         self,
         definition: InlineDecisionEvaluatorDefinition,
@@ -258,7 +262,9 @@ class DecisionEvaluator(BaseEvaluator):
         output_configs: Sequence[OutputConfigType],
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
-        annotation_names = result_annotation_names(name, output_configs)
+        annotation_names = result_annotation_names(
+            name, output_configs, qualify_single_output=self.qualifies_single_output
+        )
         started = datetime.now(timezone.utc)
         collector = tracer or NoOpTracer()
         with collector.start_as_current_span(

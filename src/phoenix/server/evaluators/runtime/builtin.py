@@ -77,7 +77,9 @@ class BuiltInEvaluator(BaseEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
         results: list[EvaluationResult] = []
-        annotation_names = result_annotation_names(name, output_configs)
+        annotation_names = result_annotation_names(
+            name, output_configs, qualify_single_output=self.qualifies_single_output
+        )
         for annotation_name, config in zip(annotation_names, output_configs):
             result = await self._evaluate(
                 context=context,

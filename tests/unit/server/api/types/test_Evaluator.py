@@ -4138,7 +4138,7 @@ class TestEvaluatorBindingAnnotationNames:
         assert config_name != "my-contains"
         assert self._pairs(node["resultAnnotations"]) == [("my-contains", config_name)]
 
-    async def test_dataset_decision_always_writes_under_the_binding_name(
+    async def test_dataset_decision_qualifies_every_question(
         self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
     ) -> None:
         one_question = await self._dataset_names(
@@ -4148,7 +4148,7 @@ class TestEvaluatorBindingAnnotationNames:
             binding_name="gate",
             binding_configs=None,
         )
-        assert one_question == [("gate", "correct")]
+        assert one_question == [("gate.correct", "correct")]
         several_questions = await self._dataset_names(
             db,
             gql_client,
@@ -4183,3 +4183,14 @@ class TestEvaluatorBindingAnnotationNames:
             binding_name="rubric",
         )
         assert names == [("rubric.depth", "depth"), ("rubric.clarity", "clarity")]
+
+    async def test_project_decision_qualifies_every_question(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        names = await self._project_names(
+            db,
+            gql_client,
+            evaluator=await _decision_evaluator(db, questions=decision_questions()[:1]),
+            binding_name="gate",
+        )
+        assert names == [("gate.correct", "correct")]

@@ -3339,6 +3339,7 @@ async def project_evaluator_connection(
                 result_annotation_names(
                     record.name.root,
                     as_output_configs(getattr(evaluator, "output_configs", None)),
+                    qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
                 )
             )
         ]

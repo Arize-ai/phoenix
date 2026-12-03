@@ -254,7 +254,11 @@ async def _evaluate(
             **context,
             "metadata": without_own_annotations(
                 context.get("metadata", {}),
-                result_annotation_names(evaluator.name, evaluator.output_configs),
+                result_annotation_names(
+                    evaluator.name,
+                    evaluator.output_configs,
+                    qualify_single_output=evaluator.qualifies_single_output,
+                ),
             ),
         }
         return await evaluator.evaluate(
