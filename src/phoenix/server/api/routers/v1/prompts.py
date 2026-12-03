@@ -979,6 +979,7 @@ async def clone_prompt(
             metadata_=metadata,
             prompt_versions=[
                 models.PromptVersion(
+                    # Copies keep their original authors, as the GraphQL clonePrompt mutation does.
                     user_id=version.user_id,
                     description=version.description,
                     template_type=version.template_type,
@@ -994,7 +995,8 @@ async def clone_prompt(
                     custom_provider_id=version.custom_provider_id,
                     metadata_=version.metadata_,
                 )
-                for version in source_prompt.prompt_versions
+                # Copy in id order so the clone's latest version is the source's latest.
+                for version in sorted(source_prompt.prompt_versions, key=lambda version: version.id)
             ],
         )
         session.add(cloned_prompt)
