@@ -7300,6 +7300,18 @@
               "title": "Name Contains"
             },
             "description": "Return only projects whose name contains this substring (case-insensitive)."
+          },
+          {
+            "name": "include_cost",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include prompt, completion, and total costs in USD across retained traces.",
+              "default": false,
+              "title": "Include Cost"
+            },
+            "description": "Include prompt, completion, and total costs in USD across retained traces."
           }
         ],
         "responses": {
@@ -7415,6 +7427,18 @@
               "title": "Project Identifier"
             },
             "description": "The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters."
+          },
+          {
+            "name": "include_cost",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include prompt, completion, and total costs in USD across retained traces.",
+              "default": false,
+              "title": "Include Cost"
+            },
+            "description": "Include prompt, completion, and total costs in USD across retained traces."
           }
         ],
         "responses": {
@@ -14535,7 +14559,7 @@
       "GetProjectResponseBody": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/Project"
+            "$ref": "#/components/schemas/ProjectWithCost"
           }
         },
         "type": "object",
@@ -14548,7 +14572,7 @@
         "properties": {
           "data": {
             "items": {
-              "$ref": "#/components/schemas/Project"
+              "$ref": "#/components/schemas/ProjectWithCost"
             },
             "type": "array",
             "title": "Data"
@@ -17019,6 +17043,35 @@
         ],
         "title": "Project"
       },
+      "ProjectCost": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "const": "USD",
+            "title": "Currency"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "prompt": {
+            "type": "number",
+            "title": "Prompt"
+          },
+          "completion": {
+            "type": "number",
+            "title": "Completion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "total",
+          "prompt",
+          "completion"
+        ],
+        "title": "ProjectCost"
+      },
       "ProjectRetentionPolicyData": {
         "properties": {
           "project_id": {
@@ -17075,6 +17128,40 @@
           "projectNodeId"
         ],
         "title": "ProjectUIContext"
+      },
+      "ProjectWithCost": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/ProjectCost",
+            "title": "Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "id"
+        ],
+        "title": "ProjectWithCost"
       },
       "Prompt": {
         "properties": {

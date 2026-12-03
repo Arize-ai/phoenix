@@ -1,7 +1,9 @@
-from typing import Optional
+from collections.abc import Sequence
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
@@ -14,6 +16,9 @@ from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.helpers import (
     exclude_dataset_evaluator_projects,
     exclude_experiment_projects,
+)
+from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
+    SpanCostSummaryByProjectDataLoader,
 )
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -28,8 +33,11 @@ from phoenix.server.api.types.ProjectTraceRetentionPolicy import (
     ProjectTraceRetentionPolicy as ProjectTraceRetentionPolicyNodeType,
 )
 from phoenix.server.authorization import is_not_locked, require_admin
+from phoenix.server.types import DbSessionFactory
 
 router = APIRouter(tags=["projects"])
+
+_PROJECT_COST_BATCH_SIZE = 500
 
 
 class ProjectData(V1RoutesBaseModel):
@@ -41,11 +49,22 @@ class Project(ProjectData):
     id: str
 
 
-class GetProjectsResponseBody(PaginatedResponseBody[Project]):
+class ProjectCost(V1RoutesBaseModel):
+    currency: Literal["USD"]
+    total: float
+    prompt: float
+    completion: float
+
+
+class ProjectWithCost(Project):
+    cost: ProjectCost | SkipJsonSchema[None] = None
+
+
+class GetProjectsResponseBody(PaginatedResponseBody[ProjectWithCost]):
     pass
 
 
-class GetProjectResponseBody(ResponseBody[Project]):
+class GetProjectResponseBody(ResponseBody[ProjectWithCost]):
     pass
 
 
@@ -68,6 +87,7 @@ class UpdateProjectResponseBody(ResponseBody[Project]):
 @router.get(
     "/projects",
     operation_id="getProjects",
+    response_model_exclude_unset=True,
     summary="List all projects",  # noqa: E501
     description="Retrieve a paginated list of all projects in the system.",  # noqa: E501
     response_description="A list of projects with pagination information",  # noqa: E501
@@ -98,6 +118,10 @@ async def get_projects(
         default=None,
         description="Return only projects whose name contains this substring (case-insensitive).",  # noqa: E501
     ),
+    include_cost: bool = Query(
+        default=False,
+        description="Include prompt, completion, and total costs in USD across retained traces.",
+    ),
 ) -> GetProjectsResponseBody:
     """
     Retrieve a paginated list of all projects in the system.
@@ -111,6 +135,7 @@ async def get_projects(
         include_dataset_evaluator_projects (bool): Flag to include dataset evaluator projects in the response.
             Dataset evaluator projects are created from running dataset evaluators.
         name_contains (Optional[str]): Case-insensitive substring to filter project names by.
+        include_cost (bool): Include model costs in the response.
 
     Returns:
         GetProjectsResponseBody: Response containing a list of projects and pagination information.
@@ -148,13 +173,16 @@ async def get_projects(
             next_cursor = str(GlobalID(ProjectNodeType.__name__, str(last_project.id)))
             projects = projects[:-1]
 
-        project_responses = [_to_project_response(project) for project in projects]
+    project_responses = await _build_project_read_responses(
+        projects=projects, db=request.app.state.db, include_cost=include_cost
+    )
     return GetProjectsResponseBody(next_cursor=next_cursor, data=project_responses)
 
 
 @router.get(
     "/projects/{project_identifier}",
     operation_id="getProject",
+    response_model_exclude_unset=True,
     summary="Get project by ID or name",  # noqa: E501
     description="Retrieve a specific project using its unique identifier: either project ID or project name. Note: When using a project name as the identifier, it cannot contain slash (/), question mark (?), or pound sign (#) characters.",  # noqa: E501
     response_description="The requested project",  # noqa: E501
@@ -170,6 +198,10 @@ async def get_project(
     project_identifier: str = Path(
         description="The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters.",  # noqa: E501
     ),
+    include_cost: bool = Query(
+        default=False,
+        description="Include prompt, completion, and total costs in USD across retained traces.",
+    ),
 ) -> GetProjectResponseBody:
     """
     Retrieve a specific project by its ID or name.
@@ -178,6 +210,7 @@ async def get_project(
         request (Request): The FastAPI request object.
         project_identifier (str): The project identifier: either project ID or project name.
             If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters.
+        include_cost (bool): Include model costs in the response.
 
     Returns:
         GetProjectResponseBody: Response containing the requested project.
@@ -187,7 +220,9 @@ async def get_project(
     """  # noqa: E501
     async with request.app.state.db() as session:
         project = await get_project_by_identifier(session, project_identifier)
-    data = _to_project_response(project)
+    (data,) = await _build_project_read_responses(
+        projects=[project], db=request.app.state.db, include_cost=include_cost
+    )
     return GetProjectResponseBody(data=data)
 
 
@@ -425,3 +460,28 @@ def _to_project_response(project: models.Project) -> Project:
         name=project.name,
         description=project.description,
     )
+
+
+async def _build_project_read_responses(
+    *, projects: Sequence[models.Project], db: DbSessionFactory, include_cost: bool
+) -> list[ProjectWithCost]:
+    responses = [
+        ProjectWithCost(**_to_project_response(project).model_dump()) for project in projects
+    ]
+    if not include_cost:
+        return responses
+
+    cost_loader = SpanCostSummaryByProjectDataLoader(db)
+    for start in range(0, len(projects), _PROJECT_COST_BATCH_SIZE):
+        end = start + _PROJECT_COST_BATCH_SIZE
+        summaries = await cost_loader.load_many(
+            [(project.id, None, None, None) for project in projects[start:end]]
+        )
+        for response, summary in zip(responses[start:end], summaries, strict=True):
+            response.cost = ProjectCost(
+                currency="USD",
+                total=summary.total.cost or 0.0,
+                prompt=summary.prompt.cost or 0.0,
+                completion=summary.completion.cost or 0.0,
+            )
+    return responses

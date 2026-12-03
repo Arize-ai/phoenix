@@ -508,6 +508,13 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
+class ProjectCost(TypedDict):
+    currency: Literal["USD"]
+    total: float
+    prompt: float
+    completion: float
+
+
 class ProjectRetentionPolicyData(TypedDict):
     project_id: str
     policy_id: Optional[str]
@@ -517,6 +524,13 @@ class ProjectUIContext(TypedDict):
     type: Literal["project"]
     projectNodeId: str
     spanFilter: NotRequired[str]
+
+
+class ProjectWithCost(TypedDict):
+    name: str
+    id: str
+    description: NotRequired[str]
+    cost: NotRequired[ProjectCost]
 
 
 class PromptData(TypedDict):
@@ -1708,11 +1722,11 @@ class GetProjectAnnotationConfigsResponseBody(TypedDict):
 
 
 class GetProjectResponseBody(TypedDict):
-    data: Project
+    data: ProjectWithCost
 
 
 class GetProjectsResponseBody(TypedDict):
-    data: Sequence[Project]
+    data: Sequence[ProjectWithCost]
     next_cursor: Optional[str]
 
 
