@@ -238,7 +238,8 @@ def _output_configs_for_eval_run(
 ) -> list[OutputConfigType]:
     """Configs for EvalWorkItem.evaluate.
 
-    Annotation and subscription chunk names come from each output config's ``name``.
+    Annotation and subscription chunk names come from the binding's name through
+    ``result_annotation_names``; the configs only fix their number and order.
     Prefer ``dataset_evaluators.output_configs`` from the database; fall back to the
     hydrated evaluator only when the row has no stored configs.
     """
