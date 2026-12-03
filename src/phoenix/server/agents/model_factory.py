@@ -320,6 +320,7 @@ async def _get_pydantic_ai_model_from_generative_model_custom_provider(
         http_options = google_kwargs.http_options if google_kwargs else None
         google_client = GoogleGenAIClient(
             api_key=config.google_genai_authentication_method.api_key,
+            vertexai=False,
             http_options=HttpOptions(
                 api_version="v1beta",
                 timeout=1_200_000,
@@ -448,6 +449,7 @@ def _get_pydantic_ai_model_from_builtin_provider(
 
         google_client = GoogleGenAIClient(
             api_key=api_key,
+            vertexai=False,
             http_options=HttpOptions(api_version="v1beta", timeout=1_200_000),
         )
         google_provider = GoogleProvider(client=google_client)

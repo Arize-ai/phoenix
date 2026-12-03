@@ -90,6 +90,7 @@ class TestBuildModel:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
         params = BuiltInProviderModelSelection(
             provider_type="builtin",
             provider=ModelProvider.GOOGLE,
@@ -101,6 +102,7 @@ class TestBuildModel:
         client = cast(Any, model)._provider.client
         assert client._api_client._http_options.api_version == "v1beta"
         assert client._api_client._http_options.timeout == 1_200_000
+        assert client.vertexai is False
 
 
 class TestCustomProviderModels:
@@ -205,7 +207,11 @@ class TestCustomProviderModels:
         )
         assert cast(Any, anthropic_model)._provider.client.kwargs["max_retries"] == 0
 
-    async def test_google_custom_provider_pins_v1beta(self) -> None:
+    async def test_google_custom_provider_pins_v1beta(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
         config = GoogleGenAICustomProviderConfig(
             google_genai_authentication_method={"type": "api_key", "api_key": "test-key"},
         )
@@ -218,6 +224,7 @@ class TestCustomProviderModels:
         client = cast(Any, model)._provider.client
         assert client._api_client._http_options.api_version == "v1beta"
         assert client._api_client._http_options.timeout == 1_200_000
+        assert client.vertexai is False
 
 
 class TestSecretResolutionErrorTranslation:
