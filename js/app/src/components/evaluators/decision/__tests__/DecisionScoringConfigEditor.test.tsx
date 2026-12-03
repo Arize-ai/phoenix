@@ -5,11 +5,11 @@ import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
-  DecisionScoringPolicyValue,
+  DecisionScoringConfigValue,
   DecisionQuestionDefinition,
 } from "../decisionPolicyUtils";
 import { buildDefaultPolicy } from "../decisionPolicyUtils";
-import { DecisionScoringPolicyEditor } from "../DecisionScoringPolicyEditor";
+import { DecisionScoringConfigEditor } from "../DecisionScoringConfigEditor";
 
 const questions: DecisionQuestionDefinition[] = [
   { type: "predicate", name: "accurate" },
@@ -17,7 +17,7 @@ const questions: DecisionQuestionDefinition[] = [
   { type: "scale", name: "clarity", levels: ["low", "high"] },
 ];
 
-const initialPolicy: DecisionScoringPolicyValue = {
+const initialPolicy: DecisionScoringConfigValue = {
   questions: [
     {
       predicate: {
@@ -47,12 +47,12 @@ function Harness({
   initial,
   onChange,
 }: {
-  initial: DecisionScoringPolicyValue;
-  onChange: (value: DecisionScoringPolicyValue) => void;
+  initial: DecisionScoringConfigValue;
+  onChange: (value: DecisionScoringConfigValue) => void;
 }) {
   const [value, setValue] = useState(initial);
   return (
-    <DecisionScoringPolicyEditor
+    <DecisionScoringConfigEditor
       questions={questions}
       value={value}
       onChange={(next) => {
@@ -63,7 +63,7 @@ function Harness({
   );
 }
 
-describe("DecisionScoringPolicyEditor", () => {
+describe("DecisionScoringConfigEditor", () => {
   let container: HTMLDivElement;
   let root: Root;
   const onChange = vi.fn();
@@ -88,7 +88,7 @@ describe("DecisionScoringPolicyEditor", () => {
   const lastValue = () =>
     onChange.mock.calls[
       onChange.mock.calls.length - 1
-    ][0] as DecisionScoringPolicyValue;
+    ][0] as DecisionScoringConfigValue;
 
   const typeInto = async (testId: string, text: string) => {
     const user = userEvent.setup();

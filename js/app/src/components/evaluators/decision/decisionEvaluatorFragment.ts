@@ -6,7 +6,7 @@ export const decisionEvaluatorFragment = graphql`
     id
     name
     inputSchema
-    scoringPolicy {
+    scoringConfig {
       questions {
         __typename
         name

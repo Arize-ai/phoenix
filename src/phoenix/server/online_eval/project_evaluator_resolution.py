@@ -69,7 +69,7 @@ async def resolve_project_evaluators_bulk(
     immutable version identities: the selected PromptVersion id for LLM evaluators, the
     latest CodeEvaluatorVersion id for CODE, (key, synced_at, implementation_version) for
     BUILTIN, and for DECISION the selected DecisionVersion id with the judge's scoring
-    policy, which scores its answers. A custom provider adds (provider id, updated_at) for
+    config, which scores its answers. A custom provider adds (provider id, updated_at) for
     LLM and DECISION. Each unresolved row produces None.
     """
     llm_evaluator_ids: set[int] = set()
@@ -216,7 +216,7 @@ async def resolve_project_evaluators_bulk(
                 provider_ref = [decision_version.custom_provider_id, updated_at]
             version_ref = [
                 decision_version.id,
-                evaluator.scoring_policy.model_dump(mode="json"),
+                evaluator.scoring_config.model_dump(mode="json"),
                 provider_ref,
             ]
         else:

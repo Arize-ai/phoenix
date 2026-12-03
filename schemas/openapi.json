@@ -16280,7 +16280,7 @@
               }
             ],
             "title": "Output Configs",
-            "description": "Null inherits the shared output configs. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored."
+            "description": "Null inherits the shared output configs. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring config, so they are accepted only if they equal the derived ones, and are not stored."
           }
         },
         "additionalProperties": false,
@@ -16427,8 +16427,8 @@
             ],
             "title": "Description"
           },
-          "scoring_policy": {
-            "$ref": "#/components/schemas/DecisionScoringPolicy"
+          "scoring_config": {
+            "$ref": "#/components/schemas/DecisionScoringConfig"
           }
         },
         "additionalProperties": false,
@@ -18069,8 +18069,8 @@
           "decision": {
             "$ref": "#/components/schemas/DecisionEvaluatorDecision"
           },
-          "scoring_policy": {
-            "$ref": "#/components/schemas/DecisionScoringPolicy"
+          "scoring_config": {
+            "$ref": "#/components/schemas/DecisionScoringConfig"
           },
           "output_configs": {
             "items": {
@@ -18105,7 +18105,7 @@
           "name",
           "description",
           "decision",
-          "scoring_policy",
+          "scoring_config",
           "output_configs"
         ],
         "title": "DecisionEvaluatorDefinition"
@@ -18357,7 +18357,7 @@
         "title": "DecisionScaleQuestion",
         "description": "2\u201310 ordered levels; a level's position, from zero, is its value."
       },
-      "DecisionScoringPolicy": {
+      "DecisionScoringConfig": {
         "properties": {
           "questions": {
             "additionalProperties": {
@@ -18387,7 +18387,7 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "DecisionScoringPolicy",
+        "title": "DecisionScoringConfig",
         "description": "Question thresholds, choice scores, scale labels, and comparison direction."
       },
       "DecisionTextState": {
@@ -22461,7 +22461,7 @@
               }
             ],
             "title": "Output Configs",
-            "description": "Omit to preserve; null restores inheritance. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored."
+            "description": "Omit to preserve; null restores inheritance. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring config, so they are accepted only if they equal the derived ones, and are not stored."
           }
         },
         "additionalProperties": false,
@@ -22494,8 +22494,8 @@
             ],
             "title": "Description"
           },
-          "scoring_policy": {
-            "$ref": "#/components/schemas/DecisionScoringPolicy"
+          "scoring_config": {
+            "$ref": "#/components/schemas/DecisionScoringConfig"
           }
         },
         "additionalProperties": false,

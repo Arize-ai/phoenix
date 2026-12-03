@@ -21,7 +21,7 @@ export const readDecisionEvaluatorDraftOperation = defineUIOperation({
     "ready-made `target` for set_model; null when the catalog cannot load), " +
     "`templateFormat`, the `state` template (the evidence the model reads), " +
     "the `questions` (predicate yes/no, choice, or scale), the " +
-    "`scoringPolicy` that turns answers into labels and scores, the " +
+    "`scoringConfig` that turns answers into labels and scores, the " +
     "`variables` the templates read, `inputMapping`, and `definitionErrors` " +
     "that would stop a test or save. The scope is read with " +
     "evaluators.project.scope.read and tests run with " +
@@ -41,7 +41,7 @@ export const editDecisionEvaluatorDraftOperation = defineUIOperation({
     '{"type":"set_state","template":"Request:\\n{{input}}\\n\\nResponse:\\n{{output}}"}; ' +
     '{"type":"set_questions","questions":[{"name":"resolved","type":"predicate",' +
     '"instructions":"Does the response resolve the request?"}]}; ' +
-    '{"type":"set_scoring_policy","scoringPolicy":{"questions":[{"predicate":' +
+    '{"type":"set_scoring_config","scoringConfig":{"questions":[{"predicate":' +
     '{"name":"resolved","threshold":0.5,"optimizationDirection":"MAXIMIZE"}}]}}; ' +
     '{"type":"set_input_mapping","inputMapping":{"pathMapping":{"input":"input"}}}; ' +
     '{"type":"set_model","target":{"type":"builtin","provider":"TYPESAFE","modelName":"jev-1.14.0"}}, ' +

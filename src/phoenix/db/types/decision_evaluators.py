@@ -1,4 +1,4 @@
-"""Versioned scoring policies for native decision evaluators."""
+"""Versioned scoring configs for native decision evaluators."""
 
 import math
 from typing import Annotated, Literal, Union
@@ -46,7 +46,7 @@ DecisionQuestionScoring = Annotated[
 ]
 
 
-class DecisionScoringPolicy(DBBaseModel):
+class DecisionScoringConfig(DBBaseModel):
     """Question thresholds, choice scores, scale labels, and comparison direction."""
 
     questions: dict[str, DecisionQuestionScoring] = Field(default_factory=dict)
@@ -60,10 +60,10 @@ def _default_scoring(question: DecisionQuestion) -> DecisionQuestionScoring:
     return ScaleScoring(type="scale")
 
 
-def resolve_scoring_policy(
-    questions: list[DecisionQuestion], policy: DecisionScoringPolicy
-) -> DecisionScoringPolicy:
-    """Materialize defaults and reject policies inconsistent with their question definitions."""
+def resolve_scoring_config(
+    questions: list[DecisionQuestion], policy: DecisionScoringConfig
+) -> DecisionScoringConfig:
+    """Materialize defaults and reject scoring configs that contradict their questions."""
     if unknown := policy.questions.keys() - {question.name for question in questions}:
         raise ValueError(f"Unknown scoring questions: {', '.join(sorted(unknown))}")
     resolved: dict[str, DecisionQuestionScoring] = {}
@@ -82,13 +82,13 @@ def resolve_scoring_policy(
                     f"{', '.join(sorted(unknown_choices))}"
                 )
         resolved[question.name] = scoring
-    return DecisionScoringPolicy(questions=resolved)
+    return DecisionScoringConfig(questions=resolved)
 
 
-def adapt_scoring_policy(
-    questions: list[DecisionQuestion], policy: DecisionScoringPolicy
-) -> DecisionScoringPolicy:
-    """Carry a saved policy to another version's questions, then materialize defaults.
+def adapt_scoring_config(
+    questions: list[DecisionQuestion], policy: DecisionScoringConfig
+) -> DecisionScoringConfig:
+    """Carry a saved scoring config to another version's questions, then materialize defaults.
 
     Settings for a question that is gone or changed type are dropped, as are scores for
     choices the question no longer offers; a new question gets defaults.
@@ -110,14 +110,14 @@ def adapt_scoring_policy(
                 }
             )
         resolved[question.name] = scoring
-    return DecisionScoringPolicy(questions=resolved)
+    return DecisionScoringConfig(questions=resolved)
 
 
 def derive_decision_output_configs(
-    questions: list[DecisionQuestion], policy: DecisionScoringPolicy
+    questions: list[DecisionQuestion], policy: DecisionScoringConfig
 ) -> list[OutputConfigType]:
     """Derive structural output schemas directly from the selected decision questions."""
-    resolved = resolve_scoring_policy(questions, policy)
+    resolved = resolve_scoring_config(questions, policy)
     configs: list[OutputConfigType] = []
     for question in questions:
         scoring = resolved.questions[question.name]

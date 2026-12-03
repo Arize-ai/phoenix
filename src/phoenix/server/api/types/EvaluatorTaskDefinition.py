@@ -24,7 +24,7 @@ from phoenix.server.api.types.DecisionDefinition import (
     to_gql_decision_question,
     to_gql_decision_state,
 )
-from phoenix.server.api.types.DecisionScoringPolicy import DecisionScoringPolicy
+from phoenix.server.api.types.DecisionScoringConfig import DecisionScoringConfig
 from phoenix.server.api.types.Evaluator import (
     BuiltInEvaluatorOutputConfig,
     _to_gql_output_config,
@@ -226,7 +226,7 @@ class InlineDecisionEvaluatorDefinition:
     model_provider: GenerativeProviderKey
     model_name: str
     custom_provider_id: Optional[GlobalID]
-    scoring_policy: DecisionScoringPolicy
+    scoring_config: DecisionScoringConfig
     output_configs: list[BuiltInEvaluatorOutputConfig]
     source: Optional[EvaluatorTaskSource]
 
@@ -244,9 +244,9 @@ class InlineDecisionEvaluatorDefinition:
             model_provider=GenerativeProviderKey.from_model_provider(obj.model_provider),
             model_name=obj.model_name,
             custom_provider_id=_global_id("GenerativeModelCustomProvider", obj.custom_provider_id),
-            scoring_policy=DecisionScoringPolicy.from_orm(obj.scoring_policy, obj.questions),
+            scoring_config=DecisionScoringConfig.from_orm(obj.scoring_config, obj.questions),
             output_configs=_to_gql_output_configs(
-                derive_decision_output_configs(obj.questions, obj.scoring_policy), evaluator_id
+                derive_decision_output_configs(obj.questions, obj.scoring_config), evaluator_id
             ),
             source=to_gql_evaluator_source(obj.source, "DecisionEvaluator"),
         )

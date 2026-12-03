@@ -59,7 +59,7 @@ class CreateDatasetEvaluatorRequest(EvaluatorRequest):
             "Null inherits the shared output configs. An override needs at least one config, "
             "each with its own name; an LLM binding's configs must be categorical. Nothing "
             "checks them against the prompt. A decision binding's configs are derived from its "
-            "scoring policy, so they are accepted only if they equal the derived ones, and are "
+            "scoring config, so they are accepted only if they equal the derived ones, and are "
             "not stored."
         ),
     )
@@ -80,7 +80,7 @@ class PatchDatasetEvaluatorRequest(EvaluatorRequest):
             "Omit to preserve; null restores inheritance. An override needs at least one "
             "config, each with its own name; an LLM binding's configs must be categorical. "
             "Nothing checks them against the prompt. A decision binding's configs are derived "
-            "from its scoring policy, so they are accepted only if they equal the derived ones, "
+            "from its scoring config, so they are accepted only if they equal the derived ones, "
             "and are not stored."
         ),
     )
