@@ -22,7 +22,7 @@ from phoenix.db.types.annotation_configs import (
     OutputConfigType,
     as_output_configs,
 )
-from phoenix.db.types.decision_evaluators import adapt_scoring_policy
+from phoenix.db.types.decision_evaluators import adapt_scoring_config
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.context import Context
 from phoenix.server.api.dataloaders.annotation_summaries import Key as AnnotationSummaryKey
@@ -41,7 +41,7 @@ from phoenix.server.api.types.AnnotationConfig import (
 )
 from phoenix.server.api.types.AnnotationSummary import AnnotationSummary
 from phoenix.server.api.types.CostBreakdown import CostBreakdown
-from phoenix.server.api.types.DecisionScoringPolicy import DecisionScoringPolicy
+from phoenix.server.api.types.DecisionScoringConfig import DecisionScoringConfig
 from phoenix.server.api.types.EvaluationActivity import (
     EVALUATION_ACTIVITY_RETENTION_NOTE,
     EvaluationLag,
@@ -854,11 +854,11 @@ class DecisionEvaluator(Evaluator, Node):
         )
 
     @strawberry.field
-    async def scoring_policy(self, info: Info[Context, None]) -> DecisionScoringPolicy:
+    async def scoring_config(self, info: Info[Context, None]) -> DecisionScoringConfig:
         record = await self._record(info)
         questions = record.selected_version.questions
-        return DecisionScoringPolicy.from_orm(
-            adapt_scoring_policy(questions, record.scoring_policy), questions
+        return DecisionScoringConfig.from_orm(
+            adapt_scoring_config(questions, record.scoring_config), questions
         )
 
     @strawberry.field

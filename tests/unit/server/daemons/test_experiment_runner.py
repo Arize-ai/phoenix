@@ -23,7 +23,7 @@ from phoenix.db.types.annotation_configs import (
     OptimizationDirection,
     OutputConfigType,
 )
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy, resolve_scoring_policy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig, resolve_scoring_config
 from phoenix.db.types.decisions import (
     ChoiceOption,
     ChoiceQuestion,
@@ -2311,7 +2311,7 @@ async def _saved_decision_evaluator_task(
     db: DbSessionFactory,
     experiment_id: int,
     questions: list[DecisionQuestion],
-    scoring_policy: DecisionScoringPolicy | None = None,
+    scoring_config: DecisionScoringConfig | None = None,
 ) -> int:
     """Save a decision evaluator and freeze it as the experiment's task, returning its id."""
     async with db() as session:
@@ -2327,8 +2327,8 @@ async def _saved_decision_evaluator_task(
             kind="DECISION",
             decision_id=version.decision_id,
             selected_version=version,
-            scoring_policy=resolve_scoring_policy(
-                questions, scoring_policy or DecisionScoringPolicy()
+            scoring_config=resolve_scoring_config(
+                questions, scoring_config or DecisionScoringConfig()
             ),
         )
         session.add(evaluator)
@@ -2486,7 +2486,7 @@ class TestDecisionEvaluatorTaskWorkItem:
             db,
             experiment.id,
             _TRIAGE_QUESTIONS,
-            scoring_policy=DecisionScoringPolicy.model_validate(
+            scoring_config=DecisionScoringConfig.model_validate(
                 {"questions": {"team": {"type": "choice", "scores": {"billing": 1}}}}
             ),
         )
@@ -2497,7 +2497,7 @@ class TestDecisionEvaluatorTaskWorkItem:
             saved = await session.get(models.DecisionEvaluator, evaluator_id)
             assert saved is not None
             session.add(_triage_version(edited_questions, decision_id=saved.decision_id))
-            saved.scoring_policy = resolve_scoring_policy(edited_questions, DecisionScoringPolicy())
+            saved.scoring_config = resolve_scoring_config(edited_questions, DecisionScoringConfig())
         invoke = AsyncMock(side_effect=_triage_answers)
         monkeypatch.setattr(TypeSafeDecisionClient, "invoke", invoke)
         exp = await _resume_decision_evaluator_experiment(db, experiment)
@@ -2687,7 +2687,7 @@ class TestLoadDatasetEvaluators:
                 kind="DECISION",
                 decision_id=version.decision_id,
                 selected_version=version,
-                scoring_policy=resolve_scoring_policy(_TRIAGE_QUESTIONS, DecisionScoringPolicy()),
+                scoring_config=resolve_scoring_config(_TRIAGE_QUESTIONS, DecisionScoringConfig()),
             )
             binding = models.DatasetEvaluators(
                 dataset_id=experiment.dataset_id,
@@ -2708,8 +2708,8 @@ class TestLoadDatasetEvaluators:
             session.add(edited)
             saved = await session.get(models.DecisionEvaluator, judge.id)
             assert saved is not None
-            saved.scoring_policy = resolve_scoring_policy(
-                _TRIAGE_QUESTIONS[:1], DecisionScoringPolicy()
+            saved.scoring_config = resolve_scoring_config(
+                _TRIAGE_QUESTIONS[:1], DecisionScoringConfig()
             )
         runner = ExperimentRunner(
             db,

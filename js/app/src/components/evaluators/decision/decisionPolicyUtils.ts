@@ -1,11 +1,11 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation/types";
 
 /**
- * Pure helpers for a decision evaluator's scoring policy: the settings that
+ * Pure helpers for a decision evaluator's scoring config: the settings that
  * turn a decision evaluator's answers into annotation labels and scores.
  *
  * The "value" shape used throughout mirrors the GraphQL
- * `DecisionScoringPolicyInput` (each question is a `@oneOf` of `predicate`,
+ * `DecisionScoringConfigInput` (each question is a `@oneOf` of `predicate`,
  * `choice` or `scale`), so a value can be sent to a mutation unchanged.
  */
 
@@ -35,8 +35,8 @@ export type DecisionQuestionScoringValue =
   | { choice: DecisionChoiceScoringValue }
   | { scale: DecisionScaleScoringValue };
 
-/** A policy in the `DecisionScoringPolicyInput` shape. */
-export type DecisionScoringPolicyValue = {
+/** A policy in the `DecisionScoringConfigInput` shape. */
+export type DecisionScoringConfigValue = {
   questions: DecisionQuestionScoringValue[];
 };
 
@@ -51,11 +51,11 @@ export const DEFAULT_DECISION_OPTIMIZATION_DIRECTION: DecisionOptimizationDirect
   "NONE";
 
 /**
- * The GraphQL output shape of a scoring policy, as selected through
+ * The GraphQL output shape of a scoring config, as selected through
  * `... on DecisionPredicateScoring` etc. Structural so any Relay fragment
  * selecting these fields is accepted.
  */
-export type DecisionScoringPolicyOutput = {
+export type DecisionScoringConfigOutput = {
   readonly questions: ReadonlyArray<{
     readonly __typename: string;
     readonly name?: string;
@@ -141,8 +141,8 @@ export function toDecisionQuestionDefinitions(
  * Unknown question variants are dropped.
  */
 export function policyOutputToInput(
-  policy: DecisionScoringPolicyOutput | null | undefined
-): DecisionScoringPolicyValue {
+  policy: DecisionScoringConfigOutput | null | undefined
+): DecisionScoringConfigValue {
   const questions: DecisionQuestionScoringValue[] = [];
   for (const question of policy?.questions ?? []) {
     const name = question.name ?? "";
@@ -217,7 +217,7 @@ export function defaultQuestionScoring(
 /** Default settings for every question of a version, in declared order. */
 export function buildDefaultPolicy(
   questions: readonly DecisionQuestionDefinition[]
-): DecisionScoringPolicyValue {
+): DecisionScoringConfigValue {
   return { questions: questions.map(defaultQuestionScoring) };
 }
 
@@ -265,8 +265,8 @@ export function fitQuestionScoring(
  */
 export function normalizePolicy(
   questions: readonly DecisionQuestionDefinition[],
-  policy: DecisionScoringPolicyValue | null | undefined
-): DecisionScoringPolicyValue {
+  policy: DecisionScoringConfigValue | null | undefined
+): DecisionScoringConfigValue {
   const byName = new Map(
     (policy?.questions ?? []).map((question) => [
       getQuestionScoringName(question),
@@ -330,7 +330,7 @@ export type DecisionPolicyValidation = Record<string, string[]>;
  * scores finite and unique per choice, and question names unique.
  */
 export function validatePolicy(
-  policy: DecisionScoringPolicyValue
+  policy: DecisionScoringConfigValue
 ): DecisionPolicyValidation {
   const messages: DecisionPolicyValidation = {};
   const add = (name: string, message: string) => {
@@ -380,7 +380,7 @@ export function isPolicyValid(validation: DecisionPolicyValidation): boolean {
  */
 export function deriveDecisionOutputConfigs(
   questions: readonly DecisionQuestionDefinition[],
-  policy: DecisionScoringPolicyValue | null | undefined
+  policy: DecisionScoringConfigValue | null | undefined
 ): AnnotationConfig[] {
   const normalized = normalizePolicy(questions, policy);
   return questions.map((question, index): AnnotationConfig => {

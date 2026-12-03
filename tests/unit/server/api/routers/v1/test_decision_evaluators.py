@@ -8,7 +8,7 @@ from strawberry.relay import GlobalID
 from phoenix.db import models
 from phoenix.db.types.decision_evaluators import (
     ChoiceScoring,
-    DecisionScoringPolicy,
+    DecisionScoringConfig,
     PredicateScoring,
 )
 from phoenix.server.types import DbSessionFactory
@@ -57,11 +57,11 @@ async def test_decision_evaluator_and_binding_lifecycle(
         route,
         json={
             "type": "decision",
-            "scoring_policy": {"questions": {"urgent": {"type": "predicate", "threshold": 0.75}}},
+            "scoring_config": {"questions": {"urgent": {"type": "predicate", "threshold": 0.75}}},
         },
     )
     assert response.status_code == 200, response.text
-    assert response.json()["data"]["scoring_policy"]["questions"]["urgent"]["threshold"] == 0.75
+    assert response.json()["data"]["scoring_config"]["questions"]["urgent"]["threshold"] == 0.75
     dataset_route = f"v1/datasets/{GlobalID('Dataset', '1')}/evaluators"
     response = await httpx_client.post(
         dataset_route,
@@ -75,9 +75,9 @@ async def test_decision_evaluator_and_binding_lifecycle(
     binding = response.json()["data"]
     assert binding["evaluator_type"] == "decision"
     # Scoring is the judge's own; a binding has no policy to set.
-    assert "scoring_policy" not in binding
+    assert "scoring_config" not in binding
     response = await httpx_client.patch(
-        f"v1/dataset_evaluators/{binding['id']}", json={"scoring_policy": None}
+        f"v1/dataset_evaluators/{binding['id']}", json={"scoring_config": None}
     )
     assert response.status_code == 422, response.text
     assert (await httpx_client.delete(route)).status_code == 409
@@ -109,13 +109,13 @@ async def test_unbound_judge_can_be_deleted(
     assert (await httpx_client.delete(f"v1/evaluators/{evaluator_id}")).status_code == 204
 
 
-async def test_default_scoring_policy_keeps_discriminators_in_responses(
+async def test_default_scoring_config_keeps_discriminators_in_responses(
     httpx_client: httpx.AsyncClient,
     gql_client: AsyncGraphQLClient,
     empty_dataset: None,
 ) -> None:
     decision = await create(gql_client)
-    expected = DecisionScoringPolicy(
+    expected = DecisionScoringConfig(
         questions={
             "urgent": PredicateScoring(type="predicate"),
             "team": ChoiceScoring(type="choice"),
@@ -135,12 +135,12 @@ async def test_default_scoring_policy_keeps_discriminators_in_responses(
     evaluator_id = response.json()["data"]["id"]
     response = await httpx_client.get(f"v1/evaluators/{evaluator_id}")
     assert response.status_code == 200, response.text
-    policy = response.json()["data"]["scoring_policy"]
+    policy = response.json()["data"]["scoring_config"]
     assert {name: question["type"] for name, question in policy["questions"].items()} == {
         "urgent": "predicate",
         "team": "choice",
     }
-    assert DecisionScoringPolicy.model_validate(policy) == expected
+    assert DecisionScoringConfig.model_validate(policy) == expected
 
 
 async def test_binding_output_configs_must_match_the_derived_outputs(
@@ -178,14 +178,14 @@ async def test_binding_output_configs_must_match_the_derived_outputs(
         },
     )
     assert response.status_code == 422, response.text
-    assert "Decision outputs are derived from the questions and scoring policy" in response.text
+    assert "Decision outputs are derived from the questions and scoring config" in response.text
 
 
 async def _judge_and_newer_version(
     httpx_client: httpx.AsyncClient,
     gql_client: AsyncGraphQLClient,
     db: DbSessionFactory,
-    scoring_policy: dict[str, Any],
+    scoring_config: dict[str, Any],
     questions: list[dict[str, Any]],
 ) -> tuple[str, models.DecisionVersionTag, str]:
     """A judge on a decision's first version, and a newer version with other questions.
@@ -201,7 +201,7 @@ async def _judge_and_newer_version(
             "decision": {
                 "selector": {"type": "version", "decision_version_id": decision["version"]["id"]}
             },
-            "scoring_policy": scoring_policy,
+            "scoring_config": scoring_config,
         },
     )
     assert response.status_code == 201, response.text
@@ -232,7 +232,7 @@ async def test_deleting_the_tag_leaves_the_judge_on_the_newest_version(
         httpx_client,
         gql_client,
         db,
-        scoring_policy={"questions": {}},
+        scoring_config={"questions": {}},
         questions=[{"predicate": {"name": "urgent", "instructions": "Is it urgent today?"}}],
     )
     result = await gql_client.execute(
@@ -259,7 +259,7 @@ async def test_a_moved_tag_adapts_the_judges_scoring_to_the_new_questions(
         httpx_client,
         gql_client,
         db,
-        scoring_policy={
+        scoring_config={
             "questions": {
                 "urgent": {"type": "predicate", "threshold": 0.9},
                 "team": {"type": "choice", "scores": {"billing": 1, "technical": 0}},
@@ -286,7 +286,7 @@ async def test_a_moved_tag_adapts_the_judges_scoring_to_the_new_questions(
     assert response.status_code == 200, response.text
     data = response.json()["data"]
     assert data["decision"]["resolved_decision_version_id"] == newer_id
-    assert DecisionScoringPolicy.model_validate(data["scoring_policy"]) == DecisionScoringPolicy(
+    assert DecisionScoringConfig.model_validate(data["scoring_config"]) == DecisionScoringConfig(
         questions={
             "team": ChoiceScoring(type="choice", scores={"technical": 0}),
             "spam": PredicateScoring(type="predicate"),

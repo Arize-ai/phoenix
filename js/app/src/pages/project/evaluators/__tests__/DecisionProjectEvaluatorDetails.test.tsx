@@ -82,7 +82,7 @@ describe("DecisionProjectEvaluatorDetails", () => {
           }),
           Evaluator: () => ({ __typename: "DecisionEvaluator" }),
           DecisionEvaluator: () => ({
-            scoringPolicy: {
+            scoringConfig: {
               questions: [
                 {
                   __typename: "DecisionPredicateScoring",

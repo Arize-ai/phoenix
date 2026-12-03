@@ -34,7 +34,7 @@ export function DecisionDatasetEvaluatorDetails({
         evaluator {
           __typename
           ... on DecisionEvaluator {
-            scoringPolicy {
+            scoringConfig {
               questions {
                 __typename
                 name
@@ -101,7 +101,7 @@ export function DecisionDatasetEvaluatorDetails({
     );
   }
   const version = evaluator.decisionVersion;
-  const policy = policyOutputToInput(evaluator.scoringPolicy);
+  const policy = policyOutputToInput(evaluator.scoringConfig);
 
   return (
     <Flex direction="column" gap="size-300">

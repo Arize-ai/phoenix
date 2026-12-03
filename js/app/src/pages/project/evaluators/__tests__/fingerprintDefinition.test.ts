@@ -30,7 +30,7 @@ describe("fingerprintDefinition", () => {
           { predicate: { name: "accurate", instructions: "Is it accurate?" } },
         ],
       },
-      scoringPolicy: {
+      scoringConfig: {
         questions: [
           { predicate: { name: "accurate", threshold, optimizationDirection } },
         ],

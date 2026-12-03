@@ -3,10 +3,10 @@ import { useState } from "react";
 
 import type {
   DecisionQuestionDefinition,
-  DecisionScoringPolicyValue,
+  DecisionScoringConfigValue,
 } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
 import { buildDefaultPolicy } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
-import { DecisionScoringPolicyEditor } from "@phoenix/components/evaluators/decision/DecisionScoringPolicyEditor";
+import { DecisionScoringConfigEditor } from "@phoenix/components/evaluators/decision/DecisionScoringConfigEditor";
 
 const questions: DecisionQuestionDefinition[] = [
   { type: "predicate", name: "relevant" },
@@ -14,7 +14,7 @@ const questions: DecisionQuestionDefinition[] = [
   { type: "scale", name: "clarity", levels: ["low", "medium", "high"] },
 ];
 
-const policy: DecisionScoringPolicyValue = {
+const policy: DecisionScoringConfigValue = {
   questions: [
     {
       predicate: {
@@ -43,7 +43,7 @@ const policy: DecisionScoringPolicyValue = {
   ],
 };
 
-const invalidPolicy: DecisionScoringPolicyValue = {
+const invalidPolicy: DecisionScoringConfigValue = {
   questions: [
     {
       predicate: {
@@ -67,12 +67,12 @@ function ScoringEditor({
   initial,
   isDisabled,
 }: {
-  initial: DecisionScoringPolicyValue;
+  initial: DecisionScoringConfigValue;
   isDisabled?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   return (
-    <DecisionScoringPolicyEditor
+    <DecisionScoringConfigEditor
       questions={questions}
       value={value}
       onChange={setValue}
@@ -81,15 +81,15 @@ function ScoringEditor({
   );
 }
 
-const meta: Meta<typeof DecisionScoringPolicyEditor> = {
+const meta: Meta<typeof DecisionScoringConfigEditor> = {
   title: "Domains/Evaluators/Decision Scoring",
-  component: DecisionScoringPolicyEditor,
+  component: DecisionScoringConfigEditor,
   parameters: { layout: "padded", controls: { disable: true } },
 };
 
 export default meta;
 
-type Story = StoryObj<typeof DecisionScoringPolicyEditor>;
+type Story = StoryObj<typeof DecisionScoringConfigEditor>;
 
 export const Default: Story = {
   tags: ["updated", "complete", "unreviewed", "!dev"],

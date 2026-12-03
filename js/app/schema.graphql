@@ -1084,7 +1084,7 @@ input CreateDatasetDecisionEvaluatorInput {
   evaluatorName: Identifier = null
   decisionVersionId: ID = null
   decisionVersion: DecisionVersionInput = null
-  scoringPolicy: DecisionScoringPolicyInput = null
+  scoringConfig: DecisionScoringConfigInput = null
   name: Identifier!
   inputMapping: EvaluatorInputMappingInput!
   description: String = null
@@ -1142,7 +1142,7 @@ input CreateDecisionEvaluatorInput {
   name: Identifier!
   decisionVersionId: ID!
   description: String = null
-  scoringPolicy: DecisionScoringPolicyInput = null
+  scoringConfig: DecisionScoringConfigInput = null
 }
 
 input CreateDecisionInput {
@@ -1258,7 +1258,7 @@ input CreateProjectDecisionEvaluatorInput {
   evaluatorName: Identifier = null
   decisionVersionId: ID = null
   decisionVersion: DecisionVersionInput = null
-  scoringPolicy: DecisionScoringPolicyInput = null
+  scoringConfig: DecisionScoringConfigInput = null
   name: Identifier!
   inputMapping: EvaluatorInputMappingInput!
   samplingRate: Float!
@@ -2037,7 +2037,7 @@ type DecisionEvaluator implements Evaluator & Node {
   datasetEvaluators: [DatasetEvaluator!]!
   user: User
   inputSchema: JSON!
-  scoringPolicy: DecisionScoringPolicy!
+  scoringConfig: DecisionScoringConfig!
   decisionVersion: DecisionVersion!
 
   """
@@ -2220,17 +2220,15 @@ input DecisionScaleScoringInput {
 }
 
 """How a decision evaluator's answers become annotations, by question."""
-type DecisionScoringPolicy {
+type DecisionScoringConfig {
   """
   Settings by question, in the order the decision declares its questions.
   """
   questions: [DecisionQuestionScoring!]!
 }
 
-"""
-Scoring settings by question. A question left out keeps its default, or on a dataset binding, the judge's own setting.
-"""
-input DecisionScoringPolicyInput {
+"""Scoring settings by question. A question left out keeps its default."""
+input DecisionScoringConfigInput {
   questions: [DecisionQuestionScoringInput!]! = []
 }
 
@@ -3198,7 +3196,7 @@ input EvaluatorPreviewInput {
   evaluator: EvaluatorDefinitionInput = null
 
   """
-  Preview a saved decision judge as this dataset evaluator binding: it runs under the binding's name and provenance, using the evaluator's scoring policy. Omit to preview the judge on its own, under its own name and policy.
+  Preview a saved decision judge as this dataset evaluator binding: it runs under the binding's name and provenance, using the evaluator's scoring config. Omit to preview the judge on its own, under its own name and scoring config.
   """
   datasetEvaluatorId: ID = null
   inputMapping: EvaluatorInputMappingInput!
@@ -4073,7 +4071,7 @@ type InlineDecisionEvaluatorDefinition {
   modelProvider: GenerativeProviderKey!
   modelName: String!
   customProviderId: ID
-  scoringPolicy: DecisionScoringPolicy!
+  scoringConfig: DecisionScoringConfig!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
   source: EvaluatorTaskSource
 }
@@ -4081,7 +4079,7 @@ type InlineDecisionEvaluatorDefinition {
 input InlineDecisionEvaluatorInput {
   name: String!
   decisionVersion: DecisionVersionInput!
-  scoringPolicy: DecisionScoringPolicyInput = null
+  scoringConfig: DecisionScoringConfigInput = null
   description: String = null
 }
 
@@ -4438,7 +4436,7 @@ type Mutation {
   createProjectDecisionEvaluator(input: CreateProjectDecisionEvaluatorInput!): ProjectEvaluatorMutationPayload!
 
   """
-  Update a decision project evaluator. Its decision version, scoring policy, and description belong to the underlying evaluator and apply to every project and dataset it is bound to. SPAN evaluators run on matching sampled spans. TRACE and SESSION evaluators decide once per trace or session, at the first quiet period after the evaluation delay: the filter applies first, then deterministic sampling, and admitted work is queued. A filter non-match or sampling miss is permanently declined for that evaluator configuration; later activity does not reopen the decision. A filter is written in the filter language of the target it selects. The evaluation delay applies to TRACE and SESSION evaluators and is rejected for SPAN. The target is fixed at creation.
+  Update a decision project evaluator. Its decision version, scoring config, and description belong to the underlying evaluator and apply to every project and dataset it is bound to. SPAN evaluators run on matching sampled spans. TRACE and SESSION evaluators decide once per trace or session, at the first quiet period after the evaluation delay: the filter applies first, then deterministic sampling, and admitted work is queued. A filter non-match or sampling miss is permanently declined for that evaluator configuration; later activity does not reopen the decision. A filter is written in the filter language of the target it selects. The evaluation delay applies to TRACE and SESSION evaluators and is rejected for SPAN. The target is fixed at creation.
   """
   updateProjectDecisionEvaluator(input: UpdateProjectDecisionEvaluatorInput!): ProjectEvaluatorMutationPayload!
   createSandboxConfig(input: CreateSandboxConfigInput!): CreateSandboxConfigPayload!
@@ -4646,7 +4644,7 @@ input PatchDecisionEvaluatorInput {
   name: Identifier
   description: String
   decisionVersionId: ID
-  scoringPolicy: DecisionScoringPolicyInput
+  scoringConfig: DecisionScoringConfigInput
 }
 
 input PatchDecisionInput {
@@ -7510,7 +7508,7 @@ input UpdateDatasetDecisionEvaluatorInput {
   inputMapping: EvaluatorInputMappingInput
   decisionVersionId: ID
   decisionVersion: DecisionVersionInput = null
-  scoringPolicy: DecisionScoringPolicyInput
+  scoringConfig: DecisionScoringConfigInput
 }
 
 input UpdateDatasetLLMEvaluatorInput {
@@ -7586,7 +7584,7 @@ input UpdateProjectDecisionEvaluatorInput {
   inputMapping: EvaluatorInputMappingInput
   decisionVersionId: ID
   decisionVersion: DecisionVersionInput = null
-  scoringPolicy: DecisionScoringPolicyInput
+  scoringConfig: DecisionScoringConfigInput
   samplingRate: Float!
 
   """The evaluation target is fixed at project evaluator creation."""

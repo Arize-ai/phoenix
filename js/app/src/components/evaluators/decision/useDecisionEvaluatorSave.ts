@@ -42,7 +42,7 @@ export function useDecisionEvaluatorSave(draft: DecisionEvaluatorDraft) {
       name: trimmedName,
       description: store.getState().evaluator.description.trim() || null,
       inputMapping: getInputMapping(),
-      scoringPolicy: draft.policy,
+      scoringConfig: draft.policy,
     };
   };
   return {

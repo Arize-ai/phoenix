@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bd38a1727ffcb35abdaf35da637f2b8d>>
+ * @generated SignedSource<<bdae2ab70ce0c879e6b9583318c9dc2f>>
  * @lightSyntaxTransform
  */
 
@@ -22,7 +22,7 @@ export type CreateDatasetDecisionEvaluatorInput = {
   evaluatorName?: string | null;
   inputMapping: EvaluatorInputMappingInput;
   name: string;
-  scoringPolicy?: DecisionScoringPolicyInput | null;
+  scoringConfig?: DecisionScoringConfigInput | null;
 };
 export type DecisionVersionInput = {
   customProviderId?: string | null;
@@ -81,7 +81,7 @@ export type ScaleLevelInput = {
   description?: string | null;
   label: string;
 };
-export type DecisionScoringPolicyInput = {
+export type DecisionScoringConfigInput = {
   questions?: ReadonlyArray<DecisionQuestionScoringInput>;
 };
 export type DecisionQuestionScoringInput = {

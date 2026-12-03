@@ -1,4 +1,4 @@
-"""Typed scoring policies for saved, dataset-bound, and captured decision evaluators."""
+"""Typed scoring configs for saved, dataset-bound, and captured decision evaluators."""
 
 from typing import Optional, Sequence
 
@@ -63,20 +63,19 @@ class DecisionScaleScoring(DecisionQuestionScoring):
 
 
 @strawberry.type(description="How a decision evaluator's answers become annotations, by question.")
-class DecisionScoringPolicy:
+class DecisionScoringConfig:
     questions: list[DecisionQuestionScoring] = strawberry.field(
         description="Settings by question, in the order the decision declares its questions."
     )
 
     @classmethod
     def from_orm(
-        cls, policy: stored.DecisionScoringPolicy, questions: Sequence[DecisionQuestion]
-    ) -> "DecisionScoringPolicy":
+        cls, policy: stored.DecisionScoringConfig, questions: Sequence[DecisionQuestion]
+    ) -> "DecisionScoringConfig":
         """Expose the stored question map as type-specific objects in declared order.
 
         The stored map's key order is not kept by every database, so the decision's own
-        question and choice lists give the order. A sparse binding override lists only the
-        questions it sets.
+        question and choice lists give the order.
         """
         declared = {question.name: question for question in questions}
         names = [name for name in declared if name in policy.questions] + sorted(

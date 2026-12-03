@@ -53,7 +53,7 @@ class DecisionQuestionScoringInput:
     scale: Optional[DecisionScaleScoringInput] = UNSET
 
     def to_orm(self) -> tuple[str, stored.DecisionQuestionScoring]:
-        """Convert the selected question settings to the stored policy representation."""
+        """Convert the selected question settings to the stored scoring config representation."""
         setting = self.predicate or self.choice or self.scale
         if setting is None:
             raise BadRequest("Exactly one scoring type must be provided")
@@ -90,15 +90,12 @@ class DecisionQuestionScoringInput:
 
 
 @strawberry.input(
-    description=(
-        "Scoring settings by question. A question left out keeps its default, or on a "
-        "dataset binding, the judge's own setting."
-    )
+    description=("Scoring settings by question. A question left out keeps its default.")
 )
-class DecisionScoringPolicyInput:
+class DecisionScoringConfigInput:
     questions: list[DecisionQuestionScoringInput] = strawberry.field(default_factory=list)
 
-    def to_orm(self) -> stored.DecisionScoringPolicy:
+    def to_orm(self) -> stored.DecisionScoringConfig:
         """Validate typed settings without silently dropping duplicate question names."""
         questions: dict[str, stored.DecisionQuestionScoring] = {}
         for value in self.questions:
@@ -106,4 +103,4 @@ class DecisionScoringPolicyInput:
             if name in questions:
                 raise BadRequest(f"Duplicate scoring question '{name}'")
             questions[name] = scoring
-        return stored.DecisionScoringPolicy(questions=questions)
+        return stored.DecisionScoringConfig(questions=questions)

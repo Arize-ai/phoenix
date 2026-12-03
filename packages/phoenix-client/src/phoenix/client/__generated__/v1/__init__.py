@@ -1862,7 +1862,7 @@ class DecisionEvaluatorDecisionInput(TypedDict):
     selector: DecisionVersionSelector
 
 
-class DecisionScoringPolicy(TypedDict):
+class DecisionScoringConfig(TypedDict):
     questions: NotRequired[Mapping[str, Union[PredicateScoring, ChoiceScoring, ScaleScoring]]]
 
 
@@ -2171,7 +2171,7 @@ class PatchDecisionEvaluatorRequest(TypedDict):
     name: NotRequired[str]
     decision: NotRequired[DecisionEvaluatorDecisionInput]
     description: NotRequired[str]
-    scoring_policy: NotRequired[DecisionScoringPolicy]
+    scoring_config: NotRequired[DecisionScoringConfig]
 
 
 class PatchDecisionResponseBody(TypedDict):
@@ -2610,7 +2610,7 @@ class CreateDecisionEvaluatorRequest(TypedDict):
     name: str
     decision: DecisionEvaluatorDecisionInput
     description: NotRequired[str]
-    scoring_policy: NotRequired[DecisionScoringPolicy]
+    scoring_config: NotRequired[DecisionScoringConfig]
 
 
 class CreateDecisionRequestBody(TypedDict):
@@ -2684,7 +2684,7 @@ class DecisionEvaluatorDefinition(TypedDict):
     name: str
     description: Optional[str]
     decision: DecisionEvaluatorDecision
-    scoring_policy: DecisionScoringPolicy
+    scoring_config: DecisionScoringConfig
     output_configs: Sequence[
         Union[
             CategoricalAnnotationConfigData,

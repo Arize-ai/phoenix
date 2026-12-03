@@ -137,7 +137,7 @@ are in [Open Questions](#16-open-questions).
 | [Reference answers in datasets](#54-reference-answers-in-datasets) | No convention; evaluators map paths | The built-in metrics ship (decided with them) |
 | [Translating for apps](#55-translating-for-apps) | Phoenix translates in `format()` | `phoenix-client` ships `format()` |
 | [Evaluator annotation metadata](#56-evaluator-annotation-metadata) | Unversioned `metadata.decision` | A release stores judge results |
-| [Output configs and scoring policies](#57-output-configs-and-scoring-policies) | Accept and check: a decision binding takes `output_configs` only as an echo | The evaluator REST routes ship decision judges |
+| [Output configs and scoring configs](#57-output-configs-and-scoring-configs) | Accept and check: a decision binding takes `output_configs` only as an echo | The evaluator REST routes ship decision judges |
 | [Evaluator version pinning](#58-evaluator-version-pinning) | Each evaluator runs through its own generated tag (`decision_version_tag_id`, nullable, `ON DELETE SET NULL`), or its decision's newest version once the tag is gone; tag moves and deletes aren't checked, and drifted scoring adapts | A release ships `decision_evaluators` and `/v1/evaluators` for decision judges |
 
 The first six choose a format at a boundary: the stored version, the run
@@ -201,7 +201,7 @@ follow both providers without adopting either format. Phoenix avoided the name
 on purpose, though. Every annotation already has a `score`, and a judge's
 annotation carries its answer in `metadata.decision.answer`, so one record would
 use `score` for two different things: the annotation's score, which the
-scoring policy decides, and the answer's expected level. By default the two
+scoring config decides, and the answer's expected level. By default the two
 values happen to match, which makes the shared name easier to misread, not
 safer (see [Questions](#102-questions)).
 
@@ -410,12 +410,12 @@ before this is decided, readers handle forever.
 **Decide before** a release stores judge results, together with [Answer
 Format](#51-answer-format).
 
-### 5.7 Output Configs and Scoring Policies
+### 5.7 Output Configs and Scoring Configs
 
 Every evaluator kind carries `output_configs`, the generic scoring contract that
 the UI, the SDK, and annotation views read. A decision judge also has a scoring
-policy, which says the same thing in more detail (thresholds, choice scores, scale
-labels), and its output configs are derived from the policy and its questions. So
+config, which says the same thing in more detail (thresholds, choice scores, scale
+labels), and its output configs are derived from the scoring config and its questions. So
 for decisions, `output_configs` is read-only in effect.
 
 **Current default:** accept and check.
@@ -423,10 +423,10 @@ for decisions, `output_configs` is read-only in effect.
 | Binding field | REST create and patch | GraphQL |
 |---|---|---|
 | `output_configs` on a decision binding | Accepted only if equal to the derived configs; not stored | Not taken by decision mutations |
-| Reads | A binding returns only what it stores, so a decision binding's `output_configs` is null; `/v1/evaluators` returns the derived configs beside the judge's policy | Derived configs on bindings, and beside the policy on evaluators |
+| Reads | A binding returns only what it stores, so a decision binding's `output_configs` is null; `/v1/evaluators` returns the derived configs beside the judge's scoring config | Derived configs on bindings, and beside the policy on evaluators |
 
 A decision binding's `output_configs` can therefore only repeat the server's own
-answer. Bindings have no `scoring_policy`: scoring is the judge's own (see
+answer. Bindings have no `scoring_config`: scoring is the judge's own (see
 [Bindings](#143-bindings)).
 
 **Alternatives and tradeoffs:**
@@ -452,7 +452,7 @@ answer. Bindings have no `scoring_policy`: scoring is the judge's own (see
 - **Unify:** split every output config into its shape (annotation names, labels,
   score types), which is derived, and its scoring (label scores, direction,
   thresholds), which is authored. A decision already works this way: questions
-  give the shape and the policy holds only scoring. An LLM judge's configs repeat a
+  give the shape and the scoring config holds only scoring. An LLM judge's configs repeat a
   shape the prompt's tool schema already fixes, which is why the server checks
   them against it. Built-in evaluators take their shape from the class. Only code
   evaluators, with nothing to derive from, author a shape. Reads return derived
@@ -490,7 +490,7 @@ selector is `version` or `latest`.
 Tag moves and deletes aren't checked against the evaluators that run through
 the tag, for either kind. A move or delete may leave an evaluator on a version
 that no longer fits it, as with any tag a dependent relies on. A decision
-judge's stored scoring policy is adapted to the version it runs whenever it is
+judge's stored scoring config is adapted to the version it runs whenever it is
 used: scores for removed questions or choices are dropped and new questions get
 defaults. `LLMEvaluator` keeps its original design: `prompt_version_tag_id`
 stays `ON DELETE SET NULL`, and neither the `#16680` tag guards nor an API-level
@@ -558,8 +558,8 @@ The deliberation below is kept as the record of the alternatives.
    `decision @ v{sequenceNumber}` in `DecisionCell` instead of `PromptCell`'s
    `prompt @ {tag | latest}`—even though `DecisionEvaluator` does not store a
    duplicate `output_configs` column or per-dataset overrides (it derives
-   `output_configs` from `DecisionVersion.questions` + `scoring_policy` and has
-   `adapt_scoring_policy` to reconcile question changes).
+   `output_configs` from `DecisionVersion.questions` + `scoring_config` and has
+   `adapt_scoring_config` to reconcile question changes).
 
 **Options on the table:**
 
@@ -587,9 +587,9 @@ The deliberation below is kept as the record of the alternatives.
     (if reverse visibility on `/decisions/:id` is desired, a read-only
     `evaluators` field on `DecisionVersion` shows live evaluator names and links
     without minting fake release tags). Because a `DecisionVersion` only defines
-    `questions` while `DecisionEvaluator` owns `scoring_policy` (thresholds,
+    `questions` while `DecisionEvaluator` owns `scoring_config` (thresholds,
     choice scores, direction), repinning from the Evaluator editor also ensures
-    the user sees `DecisionScoringPolicyEditor` and `Test with an Example`
+    the user sees `DecisionScoringConfigEditor` and `Test with an Example`
     rather than silently applying default scoring from the Playground save modal.
 - **Option 2: Original lightweight tag (`decision_id NOT NULL` + nullable
   `decision_version_tag_id ON DELETE SET NULL`, no 409 tag-move/delete guards):**
@@ -606,15 +606,15 @@ The deliberation below is kept as the record of the alternatives.
        where `tools` can be `None` and crash `assert tools is not None`.
     2. `DecisionEvaluator` stores no duplicate `output_configs` column and has
        no per-dataset `output_configs` overrides; `output_configs` are derived
-       on read from `DecisionVersion.questions` + `scoring_policy`, and calling
-       `adapt_scoring_policy(version.questions, evaluator.scoring_policy)` at
+       on read from `DecisionVersion.questions` + `scoring_config`, and calling
+       `adapt_scoring_config(version.questions, evaluator.scoring_config)` at
        read/capture time automatically preserves matching question/choice
        settings and fills defaults for new questions.
     3. Experiments load attached decision evaluators at each start and resume,
        as they load other evaluators, so moving or deleting a tag changes only
        evaluations that have not run yet; each recorded annotation names the
        decision version that produced it. Online evaluation resolves the tagged
-       (or latest) `decision_version_id` + adapted `scoring_policy` into its
+       (or latest) `decision_version_id` + adapted `scoring_config` into its
        configuration fingerprint.
     4. If a new version adds an unmapped `input`, `DecisionEvaluator.evaluate()`
        catches it and records a normal evaluation error on the span/annotation
@@ -1297,7 +1297,7 @@ app SDK formatters, image inputs, `box`, or online evaluation.
 | Table | `Evaluator` subtype, `kind = 'LLM'` | `Evaluator` subtype, `kind = 'DECISION'` |
 | Runs | A prompt (`prompt_id`, `ON DELETE RESTRICT`) | A decision, with deletion restricted |
 | Version | A prompt version tag the evaluator owns | A pinned `decision_version_id` (`ON DELETE RESTRICT`) |
-| Outputs | Stored categorical `output_configs`, turned into tools | Derived from questions plus a stored scoring policy |
+| Outputs | Stored categorical `output_configs`, turned into tools | Derived from questions plus a stored scoring config |
 | Explanation | The judge may return one | No generated rationale; Phoenix explains terminal refusals |
 | Annotator kind | `LLM` | `LLM` |
 
@@ -1317,24 +1317,24 @@ JSONPath and literal mappings. A project binding does the same for its target co
 One saved judge can serve several datasets or projects with different mappings.
 Mapped values keep their JSON types and go through the same decision rendering.
 
-Store a scoring policy on the evaluator for predicate thresholds,
+Store a scoring config on the evaluator for predicate thresholds,
 choice scores, scale-label mode, and optimization direction. Bindings don't
 override it, dataset and project bindings alike, so a judge scores the same
-wherever it runs, and an edit to its policy reaches every binding. Scoring one
+wherever it runs, and an edit to its scoring config reaches every binding. Scoring one
 judge differently in two places takes two judges. A per-binding override could be
 added later as a nullable binding column without breaking anything. A decision
 binding stores no `output_configs`: they are derived from the judge whenever they
 are read; how requests may still send them is under [Output Configs and
-Scoring Policies](#57-output-configs-and-scoring-policies).
+Scoring Configs](#57-output-configs-and-scoring-configs).
 
-On an update, omitting the scoring policy carries it to the selected version:
+On an update, omitting the scoring config carries it to the selected version:
 settings for removed questions or choices are dropped and new questions receive
-defaults. An explicitly supplied policy must fit that version; explicit null
-is rejected. The policy's GraphQL shape is under [GraphQL](#15-graphql).
+defaults. An explicitly supplied scoring config must fit that version; explicit null
+is rejected. The scoring config's GraphQL shape is under [GraphQL](#15-graphql).
 
 ### 14.4 Compatible Updates
 
-Validate every evaluator version update and policy change against binding
+Validate every evaluator version update and scoring config change against binding
 variables, question identities/types, choice values, and scale meanings. A
 breaking bound change must fail with the affected binding names and require an
 explicit migration or separate evaluator. Reordering variables, questions, or choices
@@ -1353,7 +1353,7 @@ annotation identity. This is part of the continuity discussion in §16.
 ### 14.5 Answer Mapping
 
 Derive one `OutputConfigType` per question from the selected version, then apply
-the effective scoring policy. Annotation names use `result_annotation_names`:
+the effective scoring config. Annotation names use `result_annotation_names`:
 one question writes under the binding's name, several under
 `{binding}.{question}`. This uses the shared evaluator naming helper; two
 bindings of one judge must not share annotation names.
@@ -1419,7 +1419,7 @@ by where a judge runs:
 
 Each annotation records, under `metadata.decision`, its outcome status, the
 question's identity and type, the normalized answer (including native
-uncertainty), the applied scoring policy, and provenance: the selected
+uncertainty), the applied scoring config, and provenance: the selected
 decision and version when available, the requested and resolved model, and a
 non-secret connection identity. Request usage belongs on the DECISION span rather
 than being repeated per annotation. The current shape is provisional; see
@@ -1429,7 +1429,7 @@ than being repeated per annotation. The current shape is provisional; see
 
 When an experiment starts or resumes, it loads each attached decision evaluator
 as it is at that moment, the same way it loads LLM, code, and built-in
-evaluators: the judge's selected version and scoring policy, and the binding's
+evaluators: the judge's selected version and scoring config, and the binding's
 name and input mapping. A binding deleted before a resume is no longer attached,
 so the resume does not run it. A binding deleted while the experiment is running
 keeps scoring until the experiment stops, because the run loaded it at start; the
@@ -1527,14 +1527,14 @@ is in the [appendix](#19-appendix-decision-evaluator-implementation).
   given. Unlike `Prompt.version` it is null when there is no such version, so
   asking for a missing tag doesn't null the rest of the query. `decisions`
   also filters by `labelIds`, and `decisionLabels` lists the labels.
-- Scoring policies are typed objects, on judges and on frozen experiment
-  definitions. `DecisionScoringPolicyInput`
+- Scoring configs are typed objects, on judges and on frozen experiment
+  definitions. `DecisionScoringConfigInput`
   accepts a list of question settings. Each question setting
   selects exactly one of `predicate`, `choice`, or `scale`, following the decision
   question input pattern. For example:
 
   ```graphql
-  scoringPolicy: {
+  scoringConfig: {
     questions: [{ predicate: { name: "accuracy", threshold: 0.8 } }]
   }
   ```
@@ -1545,9 +1545,9 @@ is in the [appendix](#19-appendix-decision-evaluator-implementation).
   select variant fields through inline fragments. Output questions and choice
   scores follow the decision's declared order, since the stored map's key order
   differs across databases. Reject duplicate question names and choice-score
-  entries; a validation error names the question. An omitted patch policy is
+  entries; a validation error names the question. An omitted patch scoring config is
   adapted to the selected version; explicit null is rejected (see §14.3).
-  This GraphQL representation maps to the existing stored policy
+  This GraphQL representation maps to the existing stored scoring config
   format without changing it.
 - Subscriptions: `experimentsOverDataset` takes a `decision` task beside
   `prompt` and `evaluator`; see [Experiments](#13-experiments).
@@ -1802,8 +1802,8 @@ identified. Optional enhancements beyond completing these steps are listed under
 
 | Step | Decision-specific behavior | Built | Missing |
 |---|---|---|---|
-| **Dataset evaluators**, milestone 1 (chat: saved LLM evaluators using prompt versions and tags; dataset bindings) | Projects typed answers into scores and retains probabilities and per-question refusals. | Server: saved decision evaluators with pinned versions, scoring policies, and derived outputs, exposed through GraphQL and REST; dataset input mappings; previews under the evaluator's own name or a binding's name and provenance; evaluation resume and refusals. UI: the global evaluators table; create, attach, edit, mapping, scoring, preview, and details; refusal and uncertainty displays on experiment annotations. | No remaining work identified. |
-| **Online evaluation**, milestone 2 (chat: project bindings; sweeper, producer, executor) | Applies decision questions and scoring policies to live spans, traces, and sessions. | Server: REST project bindings with input validation and compatibility checks; configuration identity pins the decision version, scoring policy, and provider revision. Execution uses server credentials, handles refusals, retries transient provider failures, and records timeouts. GraphQL exposes typed decision results on span, trace, and session annotations. | GraphQL create/update mutations; project evaluator listing, overview, creation, and editing for decisions. Fetch decision metadata in span, trace, and session annotation queries and reuse the existing renderer. |
+| **Dataset evaluators**, milestone 1 (chat: saved LLM evaluators using prompt versions and tags; dataset bindings) | Projects typed answers into scores and retains probabilities and per-question refusals. | Server: saved decision evaluators with pinned versions, scoring configs, and derived outputs, exposed through GraphQL and REST; dataset input mappings; previews under the evaluator's own name or a binding's name and provenance; evaluation resume and refusals. UI: the global evaluators table; create, attach, edit, mapping, scoring, preview, and details; refusal and uncertainty displays on experiment annotations. | No remaining work identified. |
+| **Online evaluation**, milestone 2 (chat: project bindings; sweeper, producer, executor) | Applies decision questions and scoring configs to live spans, traces, and sessions. | Server: REST project bindings with input validation and compatibility checks; configuration identity pins the decision version, scoring config, and provider revision. Execution uses server credentials, handles refusals, retries transient provider failures, and records timeouts. GraphQL exposes typed decision results on span, trace, and session annotations. | GraphQL create/update mutations; project evaluator listing, overview, creation, and editing for decisions. Fetch decision metadata in span, trace, and session annotation queries and reuse the existing renderer. |
 | **Calibration** in the evaluator playground, milestone 3 (chat: evaluator tasks against expected outputs) | Compares projected decision judgments with expected outputs to assess question and scoring choices. | Server: `EvaluatorDefinitionInput` accepts saved decision evaluator references and `inlineDecisionEvaluator` for previews and experiments; experiments capture definitions and reconstruct them on start or resume; GraphQL exposes the captured definitions. | Playground authoring of unsaved evaluators, loading saved decision evaluators, and reopening decision evaluator experiments. Extend evaluator-task source inputs to accept decision evaluator/version IDs and preserve captured decision provenance when a binding source is supplied. Verify decision evaluator-task execution and resume, including refusals and provider failures. |
 
 ### 17.3 Additional Planned Work
@@ -1856,7 +1856,7 @@ first.
    danger zone.
 
 **Evaluators track**, in [three delivery milestones](#141-milestones). Shared runtime,
-derived outputs, scoring policy, and tracing support all three.
+derived outputs, scoring config, and tracing support all three.
 
 1. **Dataset evaluators.** Saved decision evaluators and dataset bindings,
    including UI, preview, experiment evaluation and resume. *Needs:* Saved
@@ -1880,7 +1880,7 @@ explain the integration points and behavior to preserve when changing them;
 [Implementation Status](#17-implementation-status) tracks the remaining work.
 
 - **Persistence.** The evaluator subtype stores a direct version pin and scoring
-  policy. Attached decision judges load from the evaluator and binding at each
+  config. Attached decision judges load from the evaluator and binding at each
   experiment start and resume; calibration tasks store their definitions.
   Definition edits and deletion guards use
   the shared evaluator services and lock ordering. Annotation kind remains
@@ -1911,7 +1911,7 @@ explain the integration points and behavior to preserve when changing them;
   need their own authoring and loading work; reuse those pieces without assuming
   that a decision is a chat prompt or a tool definition.
 
-Online evaluation resolves the selected version, effective policy/configs,
+Online evaluation resolves the selected version, effective scoring config and output configs,
 mapping, and custom-provider revision into its configuration fingerprint. It
 executes that resolved configuration, not a fresh read of the live evaluator.
 Scheduling and publication use the existing sweeper, producer, executor, and
@@ -1932,7 +1932,7 @@ Verify output derivation, threshold/tie behavior, structured mapping, one-call
 multi-question execution, refused siblings, malformed responses, provider retries,
 cancellation, tracing, CRUD/discovery, compatible updates, and
 SQLite/PostgreSQL migrations. Resume tests cover mixed completed/pending judges,
-missing/errored outputs, terminal refusals, incomplete multi-output sets, version/policy/
+missing/errored outputs, terminal refusals, incomplete multi-output sets, version, scoring config and
 mapping edits, live-binding deletion, and crashes around persistence, including
 between the separate trace and annotation transactions. Exercise
 existing LLM/CODE/BUILTIN dataset evaluator flows for regressions.
