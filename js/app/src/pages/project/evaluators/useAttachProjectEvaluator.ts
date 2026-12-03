@@ -33,7 +33,7 @@ export function useAttachProjectEvaluator<
   onSuccess: () => void;
 }) {
   const environment = useRelayEnvironment();
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange } = useTimeRange();
   const [commit, isAttaching] = useMutation<TMutation>(mutation);
   const [error, setError] = useState<string>();
   /**
@@ -73,7 +73,7 @@ export function useAttachProjectEvaluator<
           void refetchProjectEvaluators({
             environment,
             projectId,
-            timeRange: timeRangeISOStrings,
+            timeRange,
           })
             .then(() => {
               resolve({ ok: true, response });
