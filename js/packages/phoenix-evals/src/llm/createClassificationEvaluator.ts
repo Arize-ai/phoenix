@@ -49,6 +49,11 @@ import { CriteriaClassificationEvaluator } from "./CriteriaClassificationEvaluat
  */
 export function createClassificationEvaluator<
   RecordType extends Record<string, unknown>,
+>(
+  args: CreateClassificationEvaluatorArgs<RecordType, readonly string[]>
+): ClassificationEvaluator<RecordType, readonly string[]>;
+export function createClassificationEvaluator<
+  RecordType extends Record<string, unknown>,
   ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >(
   args: CreateClassificationEvaluatorArgs<RecordType, ChoicesType>
