@@ -311,10 +311,13 @@ def test_every_manifest_entry_resolves_to_itself(
     manifest: dict[str, Any], built_in_lookup: CostModelLookup
 ) -> None:
     mismatched = {}
-    for entry in manifest["models"]:
+    for entry in [*manifest["models"], *manifest["non_llm_models"]]:
         model = built_in_lookup.find_model(
             start_time=datetime.now(timezone.utc),
-            attributes={"llm": {"model_name": entry["name"]}},
+            attributes={
+                "openinference": {"span": {"kind": entry.get("type", "LLM")}},
+                "llm": {"model_name": entry["name"]},
+            },
         )
         # The same model ID listed under several providers shares one pattern, and
         # without a provider attribute any of those entries is a correct match.
@@ -356,23 +359,42 @@ def test_version_boundary_keeps_snapshot_and_alias_matches(
     assert model.name == expected_entry
 
 
+def test_every_manifest_pattern_ends_with_the_version_boundary(
+    manifest: dict[str, Any],
+) -> None:
+    # sync_models.py sets name_pattern only when it adds an entry, so an entry added by
+    # hand or carried in by a merge keeps whatever pattern it came with.
+    missing = [
+        entry["name"]
+        for entry in [*manifest["models"], *manifest["non_llm_models"]]
+        if not entry["name_pattern"].endswith(r"(?!-\d{1,2}(?!\d))")
+    ]
+    assert not missing
+
+
 @pytest.mark.parametrize(
-    "span_model_name, unexpected_entry",
+    "span_kind, span_model_name, unexpected_entry",
     [
         # A not-yet-priced model whose ID extends an existing one must not
         # silently bill at the older model's rates (#16405).
-        ("claude-opus-5-7", "claude-opus-5"),
-        ("gpt-6-luna-2", "gpt-6-luna"),
+        ("LLM", "claude-opus-5-7", "claude-opus-5"),
+        ("LLM", "gpt-6-luna-2", "gpt-6-luna"),
+        ("EMBEDDING", "gemini-embedding-2-1", "gemini-embedding-2"),
+        ("DECISION", "gpt-6-luna-2", "gpt-6-luna"),
     ],
 )
 def test_unpriced_model_extending_existing_id_does_not_bill_as_prefix(
     built_in_lookup: CostModelLookup,
+    span_kind: str,
     span_model_name: str,
     unexpected_entry: str,
 ) -> None:
     model = built_in_lookup.find_model(
         start_time=datetime.now(timezone.utc),
-        attributes={"llm": {"model_name": span_model_name}},
+        attributes={
+            "openinference": {"span": {"kind": span_kind}},
+            "llm": {"model_name": span_model_name},
+        },
     )
     assert model is None, f"{span_model_name} billed as {model.name}, not {unexpected_entry}"
 
