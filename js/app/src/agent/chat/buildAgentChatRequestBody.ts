@@ -26,6 +26,31 @@ import type { AgentUIMessage } from "./types";
 export type AgentModelSelection =
   components["schemas"]["ChatRequestBody"]["model"];
 
+type ChatRequestCredential = components["schemas"]["ChatRequestCredential"];
+
+/**
+ * The client-held integration credentials that ride a request to the agent
+ * routes. The user's personal GitHub token rides ephemerally while the GitHub
+ * tools are enabled; it takes precedence server-side over the workspace
+ * token, so GitHub calls act as the user.
+ * @param params.agentsConfig - the server's agent configuration
+ * @param params.integrationCredentials - credentials keyed by secret-key name
+ */
+export function buildChatRequestCredentials({
+  agentsConfig,
+  integrationCredentials,
+}: {
+  agentsConfig: AgentServerConfig;
+  integrationCredentials: Record<string, string>;
+}): ChatRequestCredential[] {
+  const githubToken = agentsConfig.githubEnabled
+    ? integrationCredentials[GITHUB_PAT_CREDENTIAL_KEY]
+    : undefined;
+  return githubToken
+    ? [{ key: GITHUB_PAT_CREDENTIAL_KEY, value: githubToken }]
+    : [];
+}
+
 type BuildAgentChatRequestBodyOptions = {
   /** Existing request body from the AI SDK transport, if any. */
   body: Partial<BuildAgentChatRequestBodyResult> | undefined;
@@ -158,21 +183,15 @@ export function buildAgentChatRequestBody({
     buildSubagentsContext(capabilities),
     ...contexts,
   ];
-  // The user's personal GitHub token rides the request ephemerally while the
-  // GitHub tools are enabled; it takes precedence server-side over the
-  // workspace token, so issues are filed as the user.
-  const githubToken = agentsConfig.githubEnabled
-    ? integrationCredentials[GITHUB_PAT_CREDENTIAL_KEY]
-    : undefined;
+  const credentials = buildChatRequestCredentials({
+    agentsConfig,
+    integrationCredentials,
+  });
   const base = {
     ...body,
     id,
     headless: false,
-    ...(githubToken
-      ? {
-          credentials: [{ key: GITHUB_PAT_CREDENTIAL_KEY, value: githubToken }],
-        }
-      : {}),
+    ...(credentials.length > 0 ? { credentials } : {}),
     recordLocalTraces: traceRecording.ingestTraces,
     exportRemoteTraces: traceRecording.exportRemoteTraces,
     instrumentUserId: getEffectiveAttachUserId({ agentsConfig, observability }),
