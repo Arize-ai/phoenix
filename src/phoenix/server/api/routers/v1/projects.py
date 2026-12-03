@@ -17,9 +17,7 @@ from phoenix.db.helpers import (
     exclude_dataset_evaluator_projects,
     exclude_experiment_projects,
 )
-from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
-    SpanCostSummaryByProjectDataLoader,
-)
+from phoenix.db.project_aggregates import select_project_cost_summary
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
     PaginatedResponseBody,
@@ -471,17 +469,20 @@ async def _build_project_read_responses(
     if not include_cost:
         return responses
 
-    cost_loader = SpanCostSummaryByProjectDataLoader(db)
-    for start in range(0, len(projects), _PROJECT_COST_BATCH_SIZE):
-        end = start + _PROJECT_COST_BATCH_SIZE
-        summaries = await cost_loader.load_many(
-            [(project.id, None, None, None) for project in projects[start:end]]
-        )
-        for response, summary in zip(responses[start:end], summaries, strict=True):
-            response.cost = ProjectCost(
-                currency="USD",
-                total=summary.total.cost or 0.0,
-                prompt=summary.prompt.cost or 0.0,
-                completion=summary.completion.cost or 0.0,
+    empty_cost = ProjectCost(currency="USD", total=0, prompt=0, completion=0)
+    async with db.read() as session:
+        for start in range(0, len(projects), _PROJECT_COST_BATCH_SIZE):
+            end = start + _PROJECT_COST_BATCH_SIZE
+            project_batch = projects[start:end]
+            rows = await session.execute(
+                select_project_cost_summary([project.id for project in project_batch])
             )
+            costs = {
+                project_rowid: ProjectCost(
+                    currency="USD", prompt=prompt, completion=completion, total=total
+                )
+                for project_rowid, prompt, completion, total, *_ in rows
+            }
+            for project, response in zip(project_batch, responses[start:end], strict=True):
+                response.cost = costs.get(project.id, empty_cost)
     return responses
