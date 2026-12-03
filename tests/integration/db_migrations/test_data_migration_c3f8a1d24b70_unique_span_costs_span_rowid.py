@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from secrets import token_hex
+from typing import Any
 
 import pytest
 from alembic.config import Config
@@ -10,7 +11,7 @@ from phoenix.db.models import JSON_
 
 from . import _down, _run_async, _up, _version_num
 
-_BEFORE = "4aad9107d196"
+_BEFORE = "5d472ea4b4be"
 _AFTER = "c3f8a1d24b70"
 
 
@@ -29,7 +30,7 @@ def _reflect(conn: Connection) -> dict[str, Table]:
 
 
 def _insert_cost(conn: Connection, tables: dict[str, Table], span_rowid: int) -> int:
-    span_cost_id: int = conn.scalar(
+    span_cost_id: int = conn.execute(
         insert(tables["span_costs"])
         .values(
             span_rowid=span_rowid,
@@ -40,7 +41,7 @@ def _insert_cost(conn: Connection, tables: dict[str, Table], span_rowid: int) ->
             total_cost=1.0,
         )
         .returning(tables["span_costs"].c.id)
-    )
+    ).scalar_one()
     conn.execute(
         insert(tables["span_cost_details"]).values(
             span_cost_id=span_cost_id, token_type="input", is_prompt=True, cost=1.0
@@ -59,7 +60,7 @@ def _insert_two_spans(conn: Connection, tables: dict[str, Table]) -> list[int]:
         .values(project_rowid=project_rowid, trace_id=token_hex(16), start_time=now, end_time=now)
         .returning(tables["traces"].c.id)
     )
-    span = {
+    span: dict[str, Any] = {
         "trace_rowid": trace_rowid,
         "name": "llm",
         "span_kind": "LLM",
