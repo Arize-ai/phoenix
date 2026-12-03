@@ -1,10 +1,11 @@
-from typing import Any
+from typing import Any, Union
 
 from pydantic import BaseModel, Field
 
 from ..__generated__.classification_evaluator_configs import (
     LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG,
 )
+from ..decision import DecisionModel
 from ..evaluators import ClassificationEvaluator
 from ..llm import LLM
 from ..llm.prompts import PromptTemplate
@@ -15,9 +16,11 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
     An evaluator that detects the primary natural language of a given source text.
 
     Args:
-        llm (LLM): The LLM instance to use for the evaluation.
-        **kwargs: Additional invocation parameters forwarded to the LLM client
-            (e.g., ``temperature=0.0``, ``max_tokens=256``).
+        llm (Union[LLM, DecisionModel]): The LLM or decision model to use for the evaluation.
+        **kwargs: Additional invocation parameters forwarded to the judge. What is accepted
+            depends on the judge: an ``LLM`` accepts generation parameters (e.g.
+            ``temperature``, ``max_tokens``); a decision model accepts request options (e.g.
+            ``timeout``).
 
     Notes:
         - Classifies the language that carries the most substantive content, even
@@ -74,7 +77,7 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
 
     def __init__(
         self,
-        llm: LLM,
+        llm: Union[LLM, DecisionModel],
         **kwargs: Any,
     ):
         super().__init__(
