@@ -21,12 +21,12 @@ import {
   buildMcpAppSrcDoc,
   getMcpAppDocument,
   isOpenableMcpAppLink,
-} from "@phoenix/agent/mcpApps/mcpAppDocument";
-import type { McpAppData } from "@phoenix/agent/mcpApps/mcpAppParts";
+} from "@phoenix/agent/mcp/mcpAppDocument";
+import type { McpAppData } from "@phoenix/agent/mcp/mcpAppParts";
 import {
   callMcpAppTool,
   readMcpAppResource,
-} from "@phoenix/agent/mcpApps/mcpAppsApi";
+} from "@phoenix/agent/mcp/mcpAppsApi";
 import { Alert } from "@phoenix/components";
 import { Loading } from "@phoenix/components/core";
 import { useAgentContext } from "@phoenix/contexts/AgentContext";
