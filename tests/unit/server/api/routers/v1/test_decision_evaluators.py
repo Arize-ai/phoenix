@@ -143,7 +143,7 @@ async def test_default_scoring_config_keeps_discriminators_in_responses(
     assert DecisionScoringConfig.model_validate(policy) == expected
 
 
-async def test_binding_output_configs_must_match_the_derived_outputs(
+async def test_decision_binding_output_configs_only_allow_inheritance(
     httpx_client: httpx.AsyncClient,
     gql_client: AsyncGraphQLClient,
     empty_dataset: None,
@@ -160,25 +160,38 @@ async def test_binding_output_configs_must_match_the_derived_outputs(
         },
     )
     assert response.status_code == 201, response.text
-    response = await httpx_client.post(
-        f"v1/datasets/{GlobalID('Dataset', '1')}/evaluators",
-        json={
-            "name": "judge",
-            "evaluator_id": response.json()["data"]["id"],
-            "input_mapping": {"literal_mapping": {}, "path_mapping": {"ticket": "input.ticket"}},
-            "output_configs": [
-                {
-                    "type": "CONTINUOUS",
-                    "name": "urgent",
-                    "optimization_direction": "NONE",
-                    "lower_bound": 0,
-                    "upper_bound": 5,
-                }
-            ],
-        },
+    evaluator = response.json()["data"]
+    derived_configs = evaluator["output_configs"]
+    assert derived_configs
+    dataset_route = f"v1/datasets/{GlobalID('Dataset', '1')}/evaluators"
+    body = {
+        "name": "judge",
+        "evaluator_id": evaluator["id"],
+        "input_mapping": {"literal_mapping": {}, "path_mapping": {"ticket": "input.ticket"}},
+    }
+    created = await httpx_client.post(dataset_route, json={**body, "output_configs": None})
+    assert created.status_code == 201, created.text
+    binding = created.json()["data"]
+    assert binding["output_configs"] is None
+    binding_route = f"v1/dataset_evaluators/{binding['id']}"
+
+    inherited = await httpx_client.patch(binding_route, json={"output_configs": None})
+    assert inherited.status_code == 200, inherited.text
+    assert inherited.json()["data"]["output_configs"] is None
+
+    rejected_create = await httpx_client.post(
+        dataset_route, json={**body, "name": "echo", "output_configs": derived_configs}
     )
-    assert response.status_code == 422, response.text
-    assert "Decision outputs are derived from the questions and scoring config" in response.text
+    rejected_patch = await httpx_client.patch(
+        binding_route, json={"output_configs": derived_configs}
+    )
+    for rejected in (rejected_create, rejected_patch):
+        assert rejected.status_code == 422, rejected.text
+        assert rejected.json()["code"] == "invalid_argument"
+        assert (
+            "Decision outputs are derived from the questions and scoring config"
+            in (rejected.json()["detail"])
+        )
 
 
 async def _judge_and_newer_version(

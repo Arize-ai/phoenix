@@ -137,7 +137,7 @@ are in [Open Questions](#16-open-questions).
 | [Reference answers in datasets](#54-reference-answers-in-datasets) | No convention; evaluators map paths | The built-in metrics ship (decided with them) |
 | [Translating for apps](#55-translating-for-apps) | Phoenix translates in `format()` | `phoenix-client` ships `format()` |
 | [Evaluator annotation metadata](#56-evaluator-annotation-metadata) | Unversioned `metadata.decision` | A release stores judge results |
-| [Output configs and scoring configs](#57-output-configs-and-scoring-configs) | Accept and check: a decision binding takes `output_configs` only as an echo | The evaluator REST routes ship decision judges |
+| [Output configs and scoring configs](#57-output-configs-and-scoring-configs) | Keep flat requests and reject decision binding overrides | The evaluator REST routes ship decision judges |
 | [Evaluator version pinning](#58-evaluator-version-pinning) | Each evaluator runs through its own generated tag (`decision_version_tag_id`, nullable, `ON DELETE SET NULL`), or its decision's newest version once the tag is gone; tag moves and deletes aren't checked, and drifted scoring adapts | A release ships `decision_evaluators` and `/v1/evaluators` for decision judges |
 
 The first six choose a format at a boundary: the stored version, the run
@@ -412,43 +412,23 @@ Format](#51-answer-format).
 
 ### 5.7 Output Configs and Scoring Configs
 
-Every evaluator kind carries `output_configs`, the generic scoring contract that
-the UI, the SDK, and annotation views read. A decision judge also has a scoring
-config, which says the same thing in more detail (thresholds, choice scores, scale
-labels), and its output configs are derived from the scoring config and its questions. So
-for decisions, `output_configs` is read-only in effect.
+Every evaluator kind exposes `output_configs`. A decision evaluator derives these
+configs from its questions and scoring config. The binding always inherits them.
 
-**Current default:** accept and check.
+Dataset binding create and patch requests use one body shape for all evaluator
+kinds. The server uses the bound evaluator to validate overrides. Decision
+bindings reject any non-null `output_configs` with HTTP 422, and LLM bindings
+accept only categorical configs. On create, omission or explicit null inherits
+the evaluator's configs. On patch, omission keeps the current value and null
+restores inheritance.
 
-| Binding field | REST create and patch | GraphQL |
-|---|---|---|
-| `output_configs` on a decision binding | Accepted only if equal to the derived configs; not stored | Not taken by decision mutations |
-| Reads | A binding returns only what it stores, so a decision binding's `output_configs` is null; `/v1/evaluators` returns the derived configs beside the judge's scoring config | Derived configs on bindings, and beside the policy on evaluators |
+REST binding reads return the stored override or null when the binding inherits.
+To read a decision evaluator's derived configs, use `/v1/evaluators/{evaluator_id}`.
+GraphQL exposes the effective configs on the binding and takes no override on
+decision binding mutations.
 
-A decision binding's `output_configs` can therefore only repeat the server's own
-answer. Bindings have no `scoring_config`: scoring is the judge's own (see
-[Bindings](#143-bindings)).
+A separate design could unify output configuration across evaluator kinds:
 
-**Alternatives and tradeoffs:**
-
-- **Accept and check** (current): one request shape for every kind, and a client
-  can send back derived configs it read from `/v1/evaluators` or GraphQL. (A
-  binding read returns null, which needs no check.) But the field looks writable
-  and isn't.
-- **Type the binding bodies:** make the REST create and patch bodies a union
-  keyed by `type`, as `/v1/evaluators` already is (`CreateDecisionEvaluatorRequest`,
-  `PatchDecisionEvaluatorRequest`). The decision variant has no
-  `output_configs`; the others keep it. The field then exists only where it can
-  be written, the generated schema and SDK types state the rule, and the echo
-  check goes away. It costs three things:
-  - `type` repeats what `evaluator_id` implies, so the server must refuse a
-    mismatch.
-  - Patch bodies need `type` too (`minProperties: 2`, as for decision
-    evaluators).
-  - Existing clients binding LLM evaluators must start sending `type`, unless it
-    stays optional for them, at the price of a looser schema.
-
-  Plain rejection, without the union, gets the clarity but not the types.
 - **Unify:** split every output config into its shape (annotation names, labels,
   score types), which is derived, and its scoring (label scores, direction,
   thresholds), which is authored. A decision already works this way: questions
@@ -459,15 +439,6 @@ answer. Bindings have no `scoring_config`: scoring is the judge's own (see
   configs for every kind; writes take only scoring, except for code. The cleanest
   end state, and the largest change, since it reaches existing evaluators and
   their stored configs.
-
-Typing the bodies doesn't block unifying them later: its decision variant is
-already Unify's end state, and only the other variant would shrink to scoring. So
-the likely path is to type the bodies before release and leave Unify for when LLM
-evaluators are next reworked. Reads keep `output_configs` under every option,
-because annotation names and score types come from it. **Decide before**
-`/v1/evaluators` and `/v1/datasets/{id}/evaluators` ship decision judges in a
-release: the request bodies and the SDK's generated types freeze whichever shape
-ships.
 
 ### 5.8 Evaluator Version Pinning
 
