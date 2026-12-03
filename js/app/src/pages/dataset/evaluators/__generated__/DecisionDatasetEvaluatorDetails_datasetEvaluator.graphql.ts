@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<f702fc24f61700080aa64078fa5acb21>>
+ * @generated SignedSource<<de041fb36ffbaacfab0ac9ac2c4ee9eb>>
  * @lightSyntaxTransform
  */
 
@@ -50,7 +50,7 @@ export type DecisionDatasetEvaluatorDetails_datasetEvaluator$data = {
     readonly decisionVersionTag: {
       readonly name: string;
     } | null;
-    readonly scoringPolicy: {
+    readonly scoringConfig: {
       readonly questions: ReadonlyArray<{
         readonly __typename: string;
         readonly includeLabel?: boolean;
@@ -161,9 +161,9 @@ return {
             {
               "alias": null,
               "args": null,
-              "concreteType": "DecisionScoringPolicy",
+              "concreteType": "DecisionScoringConfig",
               "kind": "LinkedField",
-              "name": "scoringPolicy",
+              "name": "scoringConfig",
               "plural": false,
               "selections": [
                 {
@@ -397,6 +397,6 @@ return {
 };
 })();
 
-(node as any).hash = "56c1404959734beb7c60c2d1679cb4bc";
+(node as any).hash = "9da980b80873b01657b042f4b4e03490";
 
 export default node;

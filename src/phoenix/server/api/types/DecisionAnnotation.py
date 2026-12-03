@@ -8,7 +8,7 @@ from strawberry.relay import GlobalID
 
 from phoenix.server.api.types.DecisionAnswer import DecisionAnswer, to_gql_answer
 from phoenix.server.api.types.DecisionDefinition import DecisionChoiceOption, DecisionScaleLevel
-from phoenix.server.api.types.DecisionScoringPolicy import (
+from phoenix.server.api.types.DecisionScoringConfig import (
     DecisionQuestionScoring,
     to_gql_question_scoring,
 )

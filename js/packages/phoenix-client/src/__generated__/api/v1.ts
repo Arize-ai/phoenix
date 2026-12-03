@@ -3394,7 +3394,7 @@ export interface components {
             description?: string | null;
             /**
              * Output Configs
-             * @description Null inherits the shared output configs. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored.
+             * @description Null inherits the shared output configs. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring config, so they are accepted only if they equal the derived ones, and are not stored.
              */
             output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
         };
@@ -3466,7 +3466,7 @@ export interface components {
             decision: components["schemas"]["DecisionEvaluatorDecisionInput"];
             /** Description */
             description?: string | null;
-            scoring_policy?: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
         };
         /** CreateDecisionRequestBody */
         CreateDecisionRequestBody: {
@@ -4162,7 +4162,7 @@ export interface components {
             /** Description */
             description: string | null;
             decision: components["schemas"]["DecisionEvaluatorDecision"];
-            scoring_policy: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config: components["schemas"]["DecisionScoringConfig"];
             /** Output Configs */
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
         };
@@ -4286,10 +4286,10 @@ export interface components {
             levels: components["schemas"]["DecisionScaleLevel"][];
         };
         /**
-         * DecisionScoringPolicy
+         * DecisionScoringConfig
          * @description Question thresholds, choice scores, scale labels, and comparison direction.
          */
-        DecisionScoringPolicy: {
+        DecisionScoringConfig: {
             /** Questions */
             questions?: {
                 [key: string]: components["schemas"]["PredicateScoring"] | components["schemas"]["ChoiceScoring"] | components["schemas"]["ScaleScoring"];
@@ -5825,7 +5825,7 @@ export interface components {
             description?: string | null;
             /**
              * Output Configs
-             * @description Omit to preserve; null restores inheritance. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring policy, so they are accepted only if they equal the derived ones, and are not stored.
+             * @description Omit to preserve; null restores inheritance. An override needs at least one config, each with its own name; an LLM binding's configs must be categorical. Nothing checks them against the prompt. A decision binding's configs are derived from its scoring config, so they are accepted only if they equal the derived ones, and are not stored.
              */
             output_configs?: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
         };
@@ -5841,7 +5841,7 @@ export interface components {
             decision?: components["schemas"]["DecisionEvaluatorDecisionInput"];
             /** Description */
             description?: string | null;
-            scoring_policy?: components["schemas"]["DecisionScoringPolicy"];
+            scoring_config?: components["schemas"]["DecisionScoringConfig"];
         };
         /**
          * PatchDecisionLabelRequestBody

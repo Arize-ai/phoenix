@@ -104,7 +104,7 @@ const savedEvaluator: DecisionEvaluatorData = {
   id: "evaluator-1",
   name: "saved_relevance",
   inputSchema: { properties: { output: {} } },
-  scoringPolicy: {
+  scoringConfig: {
     questions: [
       {
         __typename: "DecisionPredicateScoring",
@@ -302,7 +302,7 @@ describe("Project decision evaluator forms", () => {
       name: "relevance",
       evaluatorName: "relevance",
       decisionVersionId: "version-1",
-      scoringPolicy: {
+      scoringConfig: {
         questions: [
           {
             predicate: {

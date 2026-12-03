@@ -7,7 +7,7 @@ import {
 } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import {
   type DecisionQuestionDefinition,
-  type DecisionScoringPolicyValue,
+  type DecisionScoringConfigValue,
   isPolicyValid,
   normalizePolicy,
   policyOutputToInput,
@@ -28,7 +28,7 @@ import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 type DecisionVersionInput = ReturnType<typeof toDecisionVersionInput>;
 
-/** The questions of a decision draft as the scoring policy reads them. */
+/** The questions of a decision draft as the scoring config reads them. */
 export function toDecisionQuestionDefinitionsFromDrafts(
   questions: readonly DecisionQuestionDraft[]
 ): DecisionQuestionDefinition[] {
@@ -88,8 +88,8 @@ export function useDecisionEvaluatorDraft({
   );
   const seedEvaluator = initialEvaluator ?? sourceEvaluator;
   const [policyDraft, setPolicyDraft] =
-    useState<DecisionScoringPolicyValue | null>(
-      seedEvaluator ? policyOutputToInput(seedEvaluator.scoringPolicy) : null
+    useState<DecisionScoringConfigValue | null>(
+      seedEvaluator ? policyOutputToInput(seedEvaluator.scoringConfig) : null
     );
   const [selectedTagName, setSelectedTagName] = useState<string | null>(null);
   const [loadedVersionId, setLoadedVersionId] = useState(
@@ -187,13 +187,13 @@ export function useDecisionEvaluatorDraft({
       throw new Error(draftError ?? "Complete the Decision definition.");
     if (!isPolicyValid(validatePolicy(policy)))
       throw new Error("Fix the scoring settings before continuing.");
-    return { name, decisionVersion: current, scoringPolicy: policy };
+    return { name, decisionVersion: current, scoringConfig: policy };
   };
 
   /** The unsaved definition a test runs, without the name a binding gives it. */
   const getTestDefinition = () => {
-    const { decisionVersion, scoringPolicy } = getDefinition("", "test");
-    return { decisionVersion, scoringPolicy };
+    const { decisionVersion, scoringConfig } = getDefinition("", "test");
+    return { decisionVersion, scoringConfig };
   };
 
   const getCreateDecisionSource = () =>

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from phoenix.db import models
 from phoenix.db.helpers import latest_code_evaluator_versions_by_evaluator_id
-from phoenix.db.types.decision_evaluators import adapt_scoring_policy
+from phoenix.db.types.decision_evaluators import adapt_scoring_config
 from phoenix.db.types.evaluator_definition import (
     BuiltInEvaluatorDefinition,
     EvaluatorDefinition,
@@ -43,7 +43,7 @@ def capture_decision_evaluator_definition(
     project_evaluator_id: Optional[int] = None,
 ) -> InlineDecisionEvaluatorDefinition:
     version = evaluator.selected_version
-    policy = adapt_scoring_policy(version.questions, evaluator.scoring_policy)
+    policy = adapt_scoring_config(version.questions, evaluator.scoring_config)
     return InlineDecisionEvaluatorDefinition(
         type="inline_decision_evaluator",
         name=name if name is not None else evaluator.name.root,
@@ -54,7 +54,7 @@ def capture_decision_evaluator_definition(
         model_provider=version.model_provider,
         model_name=version.model_name,
         custom_provider_id=version.custom_provider_id,
-        scoring_policy=policy,
+        scoring_config=policy,
         source=EvaluatorSource(
             evaluator_id=evaluator.id,
             decision_version_id=version.id,

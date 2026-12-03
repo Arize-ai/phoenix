@@ -72,7 +72,7 @@ export function DecisionEvaluatorSummary({
           modelProvider
           modelName
         }
-        scoringPolicy {
+        scoringConfig {
           questions {
             __typename
             name
@@ -96,7 +96,7 @@ export function DecisionEvaluatorSummary({
     evaluator
   );
   const { decisionVersion } = data;
-  const policy = policyOutputToInput(data.scoringPolicy);
+  const policy = policyOutputToInput(data.scoringConfig);
 
   return (
     <Flex

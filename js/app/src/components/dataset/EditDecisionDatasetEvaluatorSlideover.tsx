@@ -93,7 +93,7 @@ const EditDecisionEvaluatorDialog = (
                     datasetEvaluators {
                       id
                     }
-                    scoringPolicy {
+                    scoringConfig {
                       questions {
                         __typename
                         name
@@ -152,7 +152,7 @@ const EditDecisionEvaluatorDialog = (
   const evaluator = datasetEvaluator.evaluator;
   invariant(
     evaluator.__typename === "DecisionEvaluator" &&
-      evaluator.scoringPolicy &&
+      evaluator.scoringConfig &&
       evaluator.decisionVersion,
     "a decision evaluator is required"
   );
@@ -198,7 +198,7 @@ const EditDecisionEvaluatorDialog = (
         initialEvaluator={{
           ...evaluator,
           inputSchema: evaluator.inputSchema,
-          scoringPolicy: evaluator.scoringPolicy,
+          scoringConfig: evaluator.scoringConfig,
           decisionVersion: evaluator.decisionVersion,
         }}
         otherBindingCount={Math.max(

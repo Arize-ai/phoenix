@@ -21,7 +21,7 @@ import type {
   DecisionOptimizationDirection,
   DecisionPolicyValidation,
   DecisionPredicateScoringValue,
-  DecisionScoringPolicyValue,
+  DecisionScoringConfigValue,
   DecisionQuestionDefinition,
   DecisionQuestionScoringValue,
 } from "./decisionPolicyUtils";
@@ -31,13 +31,13 @@ import {
   validatePolicy,
 } from "./decisionPolicyUtils";
 
-export type DecisionScoringPolicyEditorProps = {
+export type DecisionScoringConfigEditorProps = {
   /** The decision version's questions, in declared order. */
   questions: readonly DecisionQuestionDefinition[];
   /** The policy being edited; missing questions show defaults. */
-  value: DecisionScoringPolicyValue | null | undefined;
+  value: DecisionScoringConfigValue | null | undefined;
   /** Receives the next value, listing every question in declared order. */
-  onChange: (value: DecisionScoringPolicyValue) => void;
+  onChange: (value: DecisionScoringConfigValue) => void;
   isDisabled?: boolean;
 };
 
@@ -79,12 +79,12 @@ const fullWidthCSS = css`
  *
  * Controlled.
  */
-export function DecisionScoringPolicyEditor({
+export function DecisionScoringConfigEditor({
   questions,
   value,
   onChange,
   isDisabled,
-}: DecisionScoringPolicyEditorProps) {
+}: DecisionScoringConfigEditorProps) {
   const effective = normalizePolicy(questions, value);
   const validation = validatePolicy(effective);
 
@@ -98,7 +98,7 @@ export function DecisionScoringPolicyEditor({
   };
 
   return (
-    <ul css={listCSS} data-testid="decision-scoring-policy-editor">
+    <ul css={listCSS} data-testid="decision-scoring-config-editor">
       {effective.questions.map((question, index) => {
         const name = getQuestionScoringName(question);
         const definition = questions[index];

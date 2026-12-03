@@ -15,7 +15,7 @@ from pydantic import ConfigDict, Field, RootModel
 
 from phoenix.db.types.annotation_configs import CategoricalOutputConfig, OutputConfigType
 from phoenix.db.types.db_helper_types import DBBaseModel
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig
 from phoenix.db.types.decisions import DecisionQuestion, DecisionState
 from phoenix.db.types.model_provider import ModelProvider
 from phoenix.db.types.prompts import (
@@ -121,7 +121,7 @@ class InlineDecisionEvaluatorDefinition(_FrozenDBModel):
     model_provider: ModelProvider
     model_name: str
     custom_provider_id: int | None = None
-    scoring_policy: DecisionScoringPolicy = Field(default_factory=DecisionScoringPolicy)
+    scoring_config: DecisionScoringConfig = Field(default_factory=DecisionScoringConfig)
     source: EvaluatorSource | None = None
 
 

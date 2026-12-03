@@ -22,7 +22,7 @@ from phoenix.db.types.annotation_configs import (
     ContinuousOutputConfig,
     OptimizationDirection,
 )
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy, PredicateScoring
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig, PredicateScoring
 from phoenix.db.types.decisions import JsonState
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
@@ -3164,7 +3164,7 @@ async def test_project_evaluator_cost_is_measured_only_for_traced_model_evaluato
                 decision=decision,
                 decision_version=decision_version,
             ),
-            scoring_policy=DecisionScoringPolicy(
+            scoring_config=DecisionScoringConfig(
                 questions={"correct": PredicateScoring(type="predicate", threshold=0.8)}
             ),
         )

@@ -31,7 +31,7 @@ const PROMPT: DecisionPromptDraft = {
 const BASE = {
   name: "",
   prompt: PROMPT,
-  scoringPolicy: null,
+  scoringConfig: null,
   inputMapping: { pathMapping: {}, literalMapping: {} },
   templateFormat: TemplateFormats.Mustache,
 };
@@ -130,13 +130,13 @@ describe("applyDecisionDraftOperations", () => {
     expect(!result.ok && result.error).toContain("outcome.choices");
   });
 
-  it("refuses a scoring policy for a question the draft lacks", () => {
+  it("refuses a scoring config for a question the draft lacks", () => {
     const result = applyDecisionDraftOperations({
       ...BASE,
       operations: [
         {
-          type: "set_scoring_policy",
-          scoringPolicy: {
+          type: "set_scoring_config",
+          scoringConfig: {
             questions: [
               {
                 predicate: {
