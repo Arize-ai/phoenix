@@ -100,7 +100,7 @@ function getPageTimeRange(searchParams: URLSearchParams) {
  * table's `columnVisibility["results"] !== false` read; unreadable or
  * missing storage means the default (visible).
  */
-function getStoredIncludeMeanScore(): boolean {
+export function getStoredIncludeMeanScore(): boolean {
   try {
     const persisted = localStorage.getItem(
       PROJECT_EVALUATORS_TABLE_STORAGE_KEY

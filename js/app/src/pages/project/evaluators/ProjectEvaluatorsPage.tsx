@@ -112,7 +112,7 @@ function ProjectEvaluatorsPageContent({
   selection: ProjectEvaluatorSelection;
   onSelectionChange: (selection: ProjectEvaluatorSelection) => void;
 }) {
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange, timeRangeISOStrings } = useTimeRange();
   const environment = useRelayEnvironment();
   // The route loader preloads the owner query (with the filter and time
   // range resolved from the URL). Subsequent toolbar, live, or user-selected
@@ -199,7 +199,7 @@ function ProjectEvaluatorsPageContent({
                   void refetchProjectEvaluators({
                     environment,
                     projectId,
-                    timeRange: timeRangeISOStrings,
+                    timeRange,
                   });
                 }}
               />

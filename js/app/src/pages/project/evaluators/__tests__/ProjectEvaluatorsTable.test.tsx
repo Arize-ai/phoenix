@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import {
   Environment,
   getRequest,
+  type GraphQLTaggedNode,
   Network,
   RecordSource,
   Store,
@@ -60,10 +61,12 @@ vi.mock("@phoenix/contexts/StreamStateContext", () => ({
 }));
 
 import type { projectEvaluatorsLoaderQuery } from "@phoenix/pages/project/evaluators/__generated__/projectEvaluatorsLoaderQuery.graphql";
+import refetchProjectEvaluatorsQueryNode from "@phoenix/pages/project/evaluators/__generated__/refetchProjectEvaluatorsQuery.graphql";
 import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { getEvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { projectEvaluatorsLoaderGQL } from "@phoenix/pages/project/evaluators/projectEvaluatorsLoader";
 import { ProjectEvaluatorsTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsTable";
+import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { fetchRelay } from "@phoenix/RelayEnvironment";
 
 const PROJECT_ID = "UHJvamVjdDox";
@@ -83,24 +86,32 @@ const STALE_SCORE_WINDOW: EvaluatorScoreWindow = {
 /** A range the table does not show, so loading with it makes the table refetch. */
 const STALE_TIME_RANGE = { ...TIME_RANGE, start: "2026-06-30T00:00:00.000Z" };
 /**
- * The label the route query gives the deferred fragment named `fragmentName`.
+ * The label `query` gives the deferred fragment named `fragmentName`.
  * Relay labels a deferred fragment `<parent>$defer$<fragment>`, and a fragment
  * deferred inside another carries the outer one's name as its parent, so only
  * the part after `$defer$` identifies the fragment.
  */
-function getDeferLabel(fragmentName: string) {
-  const text = getRequest(projectEvaluatorsLoaderGQL).params.text ?? "";
+function getDeferLabel({
+  query = projectEvaluatorsLoaderGQL,
+  fragmentName,
+}: {
+  query?: GraphQLTaggedNode;
+  fragmentName: string;
+}) {
+  const text = getRequest(query).params.text ?? "";
   return [...text.matchAll(/@defer\(label: "([^"]+)"\)/g)]
     .map((match) => match[1])
     .find((label) => label.includes(`$defer$${fragmentName}`));
 }
-const SCORES_DEFER_LABEL = getDeferLabel(
-  "ProjectEvaluatorMeanScoreCell_scores"
-);
-const COST_DEFER_LABEL = getDeferLabel("ProjectEvaluatorCost_cost");
-const PREVIOUS_WINDOW_DEFER_LABEL = getDeferLabel(
-  "ProjectEvaluatorMeanScoreCell_previousSummary"
-);
+const SCORES_DEFER_LABEL = getDeferLabel({
+  fragmentName: "ProjectEvaluatorMeanScoreCell_scores",
+});
+const COST_DEFER_LABEL = getDeferLabel({
+  fragmentName: "ProjectEvaluatorCost_cost",
+});
+const PREVIOUS_WINDOW_DEFER_LABEL = getDeferLabel({
+  fragmentName: "ProjectEvaluatorMeanScoreCell_previousSummary",
+});
 
 /** Every column but the name and the results stays hidden. */
 const HIDDEN_COLUMN_IDS = [
@@ -260,12 +271,16 @@ function makeInitialPart({
   indexes,
   hasNextPage = false,
   nodes = {},
+  scoresDeferLabel = SCORES_DEFER_LABEL,
+  costDeferLabel = COST_DEFER_LABEL,
 }: {
   root: "project" | "node";
   indexes: number[];
   hasNextPage?: boolean;
   /** Per-row fixture options, by index; rows default to traced code evaluators. */
   nodes?: Record<number, EvaluatorNodeFixtureOptions>;
+  scoresDeferLabel?: string;
+  costDeferLabel?: string;
 }) {
   return {
     data: {
@@ -290,12 +305,12 @@ function makeInitialPart({
       {
         id: String(index),
         path: [root, "evaluators", "edges", position, "node"],
-        label: SCORES_DEFER_LABEL,
+        label: scoresDeferLabel,
       },
       {
         id: `cost-${index}`,
         path: [root, "evaluators", "edges", position, "node"],
-        label: COST_DEFER_LABEL,
+        label: costDeferLabel,
       },
     ]),
   };
@@ -585,6 +600,7 @@ async function renderTable({
     );
   await act(async () => renderOwner(initialScoreWindow));
   return {
+    environment,
     /**
      * Re-renders the owner, as a parent render or a loader revalidation does,
      * or with the table's time range changed, as picking another range does.
@@ -811,6 +827,78 @@ describe("ProjectEvaluatorsTable results column", () => {
 
     expect(authFetchMock).toHaveBeenCalledTimes(2);
     expect(readResultsCells()).toEqual({ "evaluator-1": "error" });
+  });
+
+  it("shows the results of a row added by refetching the evaluators after a change", async () => {
+    const load = createStreamingMultipartResponse();
+    const refetch = createStreamingMultipartResponse();
+    authFetchMock
+      .mockResolvedValueOnce(load.response)
+      .mockResolvedValueOnce(refetch.response);
+    const { environment } = await renderTable();
+    load.sendPart(makeInitialPart({ root: "project", indexes: [1] }));
+    load.sendPart(makeScoresPart({ indexes: [1], meanScore: 0.75 }));
+    load.end();
+    await settle();
+
+    await act(async () => {
+      void refetchProjectEvaluators({
+        environment,
+        projectId: PROJECT_ID,
+        timeRange: PAGE_TIME_RANGE,
+      });
+    });
+    refetch.sendPart(
+      makeInitialPart({
+        root: "project",
+        indexes: [1, 2],
+        scoresDeferLabel: getDeferLabel({
+          query: refetchProjectEvaluatorsQueryNode,
+          fragmentName: "ProjectEvaluatorMeanScoreCell_scores",
+        }),
+        costDeferLabel: getDeferLabel({
+          query: refetchProjectEvaluatorsQueryNode,
+          fragmentName: "ProjectEvaluatorCost_cost",
+        }),
+      })
+    );
+    refetch.sendPart(
+      makeCostPart({ costs: { 1: null, 2: null }, hasNext: true })
+    );
+    refetch.sendPart({
+      hasNext: false,
+      incremental: [1, 2].map((index) => ({
+        id: String(index),
+        data: {
+          annotationScoreMetrics: [
+            {
+              annotationName: `evaluator-${index}`,
+              summary:
+                index === 1
+                  ? {
+                      meanScore: 0.75,
+                      count: 10,
+                      scoreCount: 10,
+                      labelCount: 0,
+                      labelFractions: [],
+                    }
+                  : null,
+              previousSummary: null,
+              series: [],
+            },
+          ],
+        },
+      })),
+      completed: [{ id: "1" }, { id: "2" }],
+    });
+    refetch.end();
+    await settle();
+
+    expect(authFetchMock).toHaveBeenCalledTimes(2);
+    expect(readResultsCells()).toEqual({
+      "evaluator-1": expect.stringContaining("0.75"),
+      "evaluator-2": "--",
+    });
   });
 
   it("shows the failed state only on the rows whose next page of scores failed", async () => {
