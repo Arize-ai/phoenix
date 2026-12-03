@@ -378,6 +378,7 @@ def test_every_manifest_pattern_ends_with_the_version_boundary(
         # A not-yet-priced model whose ID extends an existing one must not
         # silently bill at the older model's rates (#16405).
         ("LLM", "claude-opus-5-7", "claude-opus-5"),
+        ("LLM", "us.anthropic.claude-opus-5-7", "us.anthropic.claude-opus-5"),
         ("LLM", "gpt-6-luna-2", "gpt-6-luna"),
         ("EMBEDDING", "gemini-embedding-2-1", "gemini-embedding-2"),
         ("DECISION", "gpt-6-luna-2", "gpt-6-luna"),
