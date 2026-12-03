@@ -12,6 +12,7 @@ from asgi_lifespan import LifespanManager
 from sqlalchemy import select, update
 from strawberry.relay import GlobalID
 
+from phoenix.config import get_env_online_eval_retention_seconds
 from phoenix.db import models
 from phoenix.db.eval_work import MAX_ATTEMPTS
 from phoenix.db.helpers import SupportedSQLDialect
@@ -2540,6 +2541,39 @@ async def test_project_evaluator_run_summary_declined_all_once_scanned_spans_wer
         "cleared": ("NEVER_RUN", False),
         "beforeStart": ("NEVER_RUN", False),
         "unscanned": ("NEVER_RUN", False),
+    }
+
+
+async def test_project_evaluator_run_summary_not_declined_for_spans_older_than_work_retention(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Retention deletes finished span work but keeps the traces, so spans that arrived before
+    the retention window say nothing about whether the filter declined them."""
+    now = datetime.now(timezone.utc)
+    before_retention = (
+        now - timedelta(seconds=get_env_online_eval_retention_seconds()) - timedelta(days=1)
+    )
+    project_evaluator_id, span_ids = await _seed_span_project_evaluator(
+        db, span_start_time=before_retention, filter_condition="span_kind == 'TOOL'"
+    )
+    async with db() as session:
+        await session.execute(
+            update(models.ProjectEvaluator)
+            .where(models.ProjectEvaluator.id == project_evaluator_id)
+            .values(updated_at=before_retention)
+        )
+        session.add_all(
+            [
+                models.EvalSpanCursor(id=1, produced_through_id=max(span_ids)),
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=project_evaluator_id, span_start_rowid=min(span_ids) - 1
+                ),
+            ]
+        )
+
+    assert await _query_run_statuses(gql_client, {"reaped": project_evaluator_id}) == {
+        "reaped": ("NEVER_RUN", False),
     }
 
 

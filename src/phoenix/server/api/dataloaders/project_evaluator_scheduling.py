@@ -2,7 +2,7 @@
 declined by its filter or sampling rate."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional, Union
 
 import sqlalchemy as sa
@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
+from phoenix.config import get_env_online_eval_retention_seconds
 from phoenix.db import models
 from phoenix.db.eval_work import DECLINED_STATUSES
 from phoenix.server.types import DbSessionFactory
@@ -149,6 +150,11 @@ async def _load_all_declined_ids(
             models.EvalSpanCursor.id == models.SPAN_CURSOR_ID
         )
     )
+    # Retention deletes finished span work but keeps the traces, so only spans that arrived
+    # inside the retention window show whether the filter declined them.
+    retained_since = datetime.now(timezone.utc) - timedelta(
+        seconds=get_env_online_eval_retention_seconds()
+    )
     all_declined_by_id: dict[ProjectEvaluatorId, sa.ColumnElement[bool]] = {}
     for row in rows:
         if row.evaluation_target == "SPAN":
@@ -156,7 +162,7 @@ async def _load_all_declined_ids(
             if row.selects_every_span or produced_through_id is None:
                 continue
             all_declined_by_id[row.project_evaluator_id] = _span_evaluator_declined_all(
-                row, produced_through_id=produced_through_id
+                row, produced_through_id=produced_through_id, retained_since=retained_since
             )
         elif row.evaluation_target == "TRACE":
             all_declined_by_id[row.project_evaluator_id] = _only_declined_work(
@@ -187,12 +193,13 @@ async def _load_all_declined_ids(
 
 
 def _span_evaluator_declined_all(
-    row: _ProjectEvaluatorRow, *, produced_through_id: int
+    row: _ProjectEvaluatorRow, *, produced_through_id: int, retained_since: datetime
 ) -> sa.ColumnElement[bool]:
     span_start_rowid = row.span_start_rowid or 0
     scanned_span_arrived = sa.exists().where(
         models.Trace.project_rowid == row.project_id,
-        models.Trace.last_span_ingested_at >= row.updated_at - _SPAN_ARRIVAL_LOOKBACK,
+        models.Trace.last_span_ingested_at
+        >= max(row.updated_at - _SPAN_ARRIVAL_LOOKBACK, retained_since),
         sa.exists().where(
             models.Span.trace_rowid == models.Trace.id,
             models.Span.id > span_start_rowid,
