@@ -47,6 +47,7 @@ from phoenix.server.api.routers.v1.prompts import PromptVersionData
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Prompt import Prompt
 from phoenix.server.api.types.PromptVersion import PromptVersion
+from phoenix.server.encryption import EncryptionService
 from phoenix.server.types import DbSessionFactory
 
 fake = Faker()
@@ -401,10 +402,36 @@ class TestPrompts:
         db: DbSessionFactory,
     ) -> None:
         source_prompt, source_versions = await self._insert_prompt_versions(db)
-        source_prompt.description = "Source prompt"
-        source_prompt.metadata_ = {"team": "support"}
         async with db() as session:
+            role_id = await session.scalar(
+                select(models.UserRole.id).where(models.UserRole.name == "MEMBER")
+            )
+            assert role_id is not None
+            user = models.User(
+                user_role_id=role_id,
+                username="prompt-author",
+                email="prompt-author@example.com",
+                password_hash=b"hash",
+                password_salt=b"salt",
+                reset_password=False,
+                auth_method="LOCAL",
+            )
+            custom_provider = models.GenerativeModelCustomProvider(
+                name="prompt-provider",
+                provider="openai",
+                sdk="openai",
+                config=EncryptionService().encrypt(b"{}"),
+            )
+            session.add_all([user, custom_provider])
+            await session.flush()
+            source_prompt.description = "Source prompt"
+            source_prompt.metadata_ = {"team": "support"}
             session.add(source_prompt)
+            for version_index, source_version in enumerate(source_versions):
+                source_version.description = f"Source version {version_index}"
+                source_version.user_id = user.id
+                source_version.custom_provider_id = custom_provider.id
+                session.add(source_version)
         await self._tag_prompt_version(db, source_versions[0])
         identifier = (
             str(GlobalID(Prompt.__name__, str(source_prompt.id)))
@@ -442,12 +469,33 @@ class TestPrompts:
         assert len(cloned_versions) == len(source_versions)
         for cloned, source in zip(cloned_versions, source_versions):
             self._assert_version_content_matches(cloned, source)
-            assert cloned.user_id == source.user_id
-            assert cloned.custom_provider_id == source.custom_provider_id
+            assert cloned.description == source.description
+            assert cloned.user_id == user.id
+            assert cloned.custom_provider_id == custom_provider.id
         assert not cloned_tags
 
-    async def test_clone_prompt_allows_explicit_field_clears(
+    @pytest.mark.parametrize(
+        "explicit_fields, expected_description, expected_metadata",
+        [
+            pytest.param(
+                {"description": None, "metadata": None},
+                None,
+                {},
+                id="nulls-clear-source-values",
+            ),
+            pytest.param(
+                {"description": "  Forked for evaluation  ", "metadata": {"team": "evals"}},
+                "Forked for evaluation",
+                {"team": "evals"},
+                id="values-override-source-values",
+            ),
+        ],
+    )
+    async def test_clone_prompt_uses_explicit_description_and_metadata(
         self,
+        explicit_fields: dict[str, Any],
+        expected_description: Optional[str],
+        expected_metadata: dict[str, Any],
         httpx_client: httpx2.AsyncClient,
         db: DbSessionFactory,
     ) -> None:
@@ -459,20 +507,20 @@ class TestPrompts:
 
         response = await httpx_client.post(
             f"v1/prompts/{quote_plus(source_prompt.name.root)}/clone",
-            json={"name": "cloned-prompt", "description": None, "metadata": None},
+            json={"name": "cloned-prompt", **explicit_fields},
         )
 
         assert response.status_code == 201, response.text
         data = response.json()["data"]
-        assert data["description"] is None
-        assert data["metadata"] == {}
+        assert data["description"] == expected_description
+        assert data["metadata"] == expected_metadata
 
     async def test_clone_prompt_rejects_duplicate_name(
         self,
         httpx_client: httpx2.AsyncClient,
         db: DbSessionFactory,
     ) -> None:
-        source_prompt, _ = await self._insert_prompt_versions(db)
+        source_prompt, source_versions = await self._insert_prompt_versions(db)
 
         response = await httpx_client.post(
             f"v1/prompts/{quote_plus(source_prompt.name.root)}/clone",
@@ -480,6 +528,12 @@ class TestPrompts:
         )
 
         assert response.status_code == 409
+        assert response.text == f"A prompt named '{source_prompt.name.root}' already exists"
+        async with db() as session:
+            prompt_ids = list(await session.scalars(select(models.Prompt.id)))
+            num_versions = len(list(await session.scalars(select(models.PromptVersion.id))))
+        assert prompt_ids == [source_prompt.id]
+        assert num_versions == len(source_versions)
 
     async def test_clone_prompt_not_found(
         self,
@@ -491,6 +545,19 @@ class TestPrompts:
         )
 
         assert response.status_code == 404
+        assert response.text == "Prompt not found"
+
+    async def test_clone_prompt_rejects_invalid_source_identifier(
+        self,
+        httpx_client: httpx2.AsyncClient,
+    ) -> None:
+        response = await httpx_client.post(
+            f"v1/prompts/{quote_plus('invalid prompt!')}/clone",
+            json={"name": "cloned-prompt"},
+        )
+
+        assert response.status_code == 422
+        assert response.text == "Invalid prompt name"
 
     async def test_clone_prompt_rejects_invalid_name(
         self,
