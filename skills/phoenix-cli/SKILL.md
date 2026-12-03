@@ -261,7 +261,8 @@ of a project's name.
 
 ```bash
 px trace list --limit 20 --format raw --no-progress | jq .
-px trace list --last-n-minutes 60 --limit 20 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+px trace list --error --last-n-minutes 60 --limit 20 --format raw --no-progress | jq .  # only traces with an ERROR span (server-side; Phoenix >= 20.12.0)
+px trace list --no-error --limit 20 --format raw --no-progress | jq .  # only traces with no ERROR spans
 px trace list --since 2025-01-15T00:00:00Z --limit 50 --format raw --no-progress | jq .
 px trace list --since 2025-01-15T00:00:00Z --until 2025-01-16T00:00:00Z --limit 50 --format raw --no-progress | jq .  # time range (until is exclusive)
 px trace list --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'

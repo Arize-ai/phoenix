@@ -281,7 +281,8 @@ Automatic updates are supported for global `npm`, `pnpm`, `bun`, and standard
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project. All output is JSON.
+Fetch recent traces from the configured project. All output is JSON. With
+`--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # stdout (pretty)
@@ -290,23 +291,27 @@ px trace list ./my-traces --limit 50             # save as JSON files to directo
 px trace list --last-n-minutes 60 --limit 20     # filter by time window
 px trace list --since 2026-01-13T10:00:00Z       # since ISO timestamp
 px trace list --since 2026-01-13T10:00:00Z --until 2026-01-14T10:00:00Z # time range
+px trace list --error --last-n-minutes 60        # only traces with an ERROR span
+px trace list --no-error --limit 20              # only traces with no ERROR spans
 ```
 
-| Option                      | Description                                                 | Default  |
-| --------------------------- | ----------------------------------------------------------- | -------- |
-| `[directory]`               | Save traces as JSON files to directory                      | stdout   |
-| `-n, --limit <number>`      | Number of traces (newest first)                             | 10       |
-| `--last-n-minutes <number>` | Only traces from the last N minutes                         | —        |
-| `--since <timestamp>`       | Traces since ISO timestamp                                  | —        |
-| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive) | —        |
-| `--format <format>`         | `pretty`, `json`, or `raw`                                  | `pretty` |
-| `--no-progress`             | Suppress progress output                                    | —        |
-| `--include-annotations`     | Include trace and span annotations                          | —        |
-| `--include-notes`           | Include trace and span notes                                | —        |
+| Option                      | Description                                                  | Default  |
+| --------------------------- | ------------------------------------------------------------ | -------- |
+| `[directory]`               | Save traces as JSON files to directory                       | stdout   |
+| `-n, --limit <number>`      | Number of traces (newest first)                              | 10       |
+| `--last-n-minutes <number>` | Only traces from the last N minutes                          | —        |
+| `--since <timestamp>`       | Traces since ISO timestamp                                   | —        |
+| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive)  | —        |
+| `--error`                   | Only traces with at least one ERROR span (server >= 20.12.0) | —        |
+| `--no-error`                | Only traces with no ERROR spans (server >= 20.12.0)          | —        |
+| `--format <format>`         | `pretty`, `json`, or `raw`                                   | `pretty` |
+| `--no-progress`             | Suppress progress output                                     | —        |
+| `--include-annotations`     | Include trace and span annotations                           | —        |
+| `--include-notes`           | Include trace and span notes                                 | —        |
 
 ```bash
-# Find ERROR traces
-px trace list --limit 50 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find ERROR traces (filtered on the server; Phoenix >= 20.12.0)
+px trace list --error --limit 50 --format raw --no-progress | jq .
 
 # Sort by duration, take top 5 slowest
 px trace list --limit 20 --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'
