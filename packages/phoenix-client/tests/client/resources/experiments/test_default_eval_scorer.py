@@ -8,11 +8,13 @@ shared scorer also used by ``run_experiment``. A 2-tuple is (score, label) and a
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from phoenix.client.resources.experiments.evaluators import (
     _default_eval_scorer,  # pyright: ignore[reportPrivateUsage]
 )
+from phoenix.client.resources.experiments.types import ExperimentEvaluation
 
 
 class TestDefaultEvalScorer:
@@ -54,3 +56,40 @@ class TestDefaultEvalScorer:
     def test_unsupported_type_raises(self) -> None:
         with pytest.raises(ValueError):
             _default_eval_scorer(object())
+
+    @pytest.mark.parametrize(
+        "result, expected",
+        [
+            pytest.param(np.bool_(True), {"score": 1.0, "label": "True"}, id="bool"),
+            pytest.param(np.bool_(False), {"score": 0.0, "label": "False"}, id="false-bool"),
+            pytest.param(np.int64(3), {"score": 3.0}, id="int64"),
+            pytest.param(np.float32(0.5), {"score": 0.5}, id="float32"),
+            pytest.param(np.longdouble(0.5), {"score": 0.5}, id="longdouble"),
+            pytest.param({"score": np.float32(0.5)}, {"score": 0.5}, id="dict-score"),
+        ],
+    )
+    def test_numpy_scalars_are_python_values(
+        self, result: object, expected: ExperimentEvaluation
+    ) -> None:
+        scored = _default_eval_scorer(result)
+        assert isinstance(scored, dict)
+        assert scored == expected
+        assert type(scored.get("score")) is float
+
+    def test_numpy_scores_in_list_of_dicts_are_python_values(self) -> None:
+        scored = _default_eval_scorer([{"score": np.float32(0.5)}, {"score": np.int64(3)}])
+        assert not isinstance(scored, dict)
+        assert scored == [{"score": 0.5}, {"score": 3}]
+        assert [type(item.get("score")) for item in scored] == [float, int]
+
+    @pytest.mark.parametrize(
+        "result",
+        [
+            pytest.param(np.array([0.5, 0.25]), id="one-dimensional"),
+            pytest.param(np.array(0.5), id="zero-dimensional"),
+            pytest.param({"score": np.array(0.5)}, id="zero-dimensional-dict-score"),
+        ],
+    )
+    def test_numpy_array_is_unsupported(self, result: object) -> None:
+        with pytest.raises(ValueError, match="Unsupported evaluation result type"):
+            _default_eval_scorer(result)
