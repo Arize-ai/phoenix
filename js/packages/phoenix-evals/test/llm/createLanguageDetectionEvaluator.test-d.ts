@@ -3,9 +3,9 @@ import { expectTypeOf } from "vitest";
 
 import { createLanguageDetectionEvaluator } from "../../src/llm/createLanguageDetectionEvaluator";
 
-// Type-level tests. These are checked by `tsc` (via tsconfig.typecheck.json),
-// not run by vitest. They guard that the evaluator carries the choices type
-// through to `.choices`, so a regression is a compile error, not a silent pass.
+// Type-level tests, checked by `tsc` (via tsconfig.typecheck.json), not run by
+// vitest. They assert that the evaluator carries the choices type through to
+// `.choices`.
 
 const model = openai("gpt-4o-mini");
 
@@ -27,9 +27,8 @@ const scoreMapEval = createLanguageDetectionEvaluator({
 });
 expectTypeOf(scoreMapEval.choices).toEqualTypeOf<{ yes: number; no: number }>();
 
-// Regression guard for the bug this fix closes: a score map is not an array, so
-// `.map` must not exist at the type level. If `.choices` regresses to an array
-// (or `any`), `.map` becomes valid, the expected error disappears, and tsc
-// fails on the now-unused @ts-expect-error directive.
+// A score map is not an array, so `.map` must not exist at the type level. If
+// `.choices` were typed as an array (or `any`), `.map` would be valid and the
+// @ts-expect-error below would itself be flagged as unused.
 // @ts-expect-error - choices is a score map, so it has no array `map` method
 void scoreMapEval.choices.map;

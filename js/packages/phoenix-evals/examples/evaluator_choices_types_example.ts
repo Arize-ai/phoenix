@@ -9,9 +9,8 @@ import {
 const model = openai("gpt-4o-mini");
 
 async function main() {
-  // [1] Language detection with the DEFAULT choices (a plain label list).
-  //     `.choices` is typed as a string list, so array methods both compile
-  //     and run.
+  // [1] Language detection with the default choices (a plain label list).
+  //     `.choices` is typed as a string list, so array methods compile and run.
   const listEval = createLanguageDetectionEvaluator({ model });
   console.log("\n[1] language detection — default label-list choices");
   console.log("  .choices:", listEval.choices);
@@ -21,8 +20,8 @@ async function main() {
     listEval.choices.map((label) => label.toUpperCase())
   );
 
-  // [2] Language detection with a score-MAP override.
-  //     `.choices` is now correctly typed as a score map, NOT an array.
+  // [2] Language detection with a score-map override.
+  //     `.choices` is typed as a score map, not an array.
   const mapEval = createLanguageDetectionEvaluator({
     model,
     choices: { yes: 1, no: 0 },
@@ -31,7 +30,7 @@ async function main() {
   console.log("  .choices:", mapEval.choices);
   console.log("  Array.isArray(.choices):", Array.isArray(mapEval.choices));
 
-  // [3] A sibling built-in classifier still works unchanged (score map).
+  // [3] A sibling built-in classifier with score-map choices.
   const toxicity = createToxicityEvaluator({ model });
   console.log("\n[3] toxicity (sibling evaluator) — score-map choices");
   console.log("  .choices:", toxicity.choices);

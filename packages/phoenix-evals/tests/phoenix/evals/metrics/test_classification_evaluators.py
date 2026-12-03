@@ -171,7 +171,6 @@ class TestKwargsForwarding:
     def test_kwargs_forwarded_to_super(self, EvaluatorClass, eval_input):
         """Constructing with extra kwargs should not raise TypeError."""
         llm = MockLLM()
-        # Just verifying no TypeError is raised — previously this would fail
         ev = EvaluatorClass(llm=llm, temperature=0.0, max_tokens=256)
         assert ev is not None
 
