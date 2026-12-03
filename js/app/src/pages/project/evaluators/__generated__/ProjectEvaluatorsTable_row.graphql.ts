@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<17a11e8c22e0e49a6c0a481b3b2778b8>>
+ * @generated SignedSource<<acb4a56d34fa70d71eed52a5791bc36c>>
  * @lightSyntaxTransform
  */
 
@@ -20,6 +20,7 @@ export type SandboxBackendType = "DAYTONA" | "DENO" | "DOCKER" | "E2B" | "MODAL"
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorsTable_row$data = {
   readonly enabled: boolean;
+  readonly evaluationDelaySeconds: number;
   readonly evaluationLoad: {
     readonly evaluationCount: number;
     readonly excludesUntracedEvaluators: boolean;
@@ -67,10 +68,12 @@ export type ProjectEvaluatorsTable_row$data = {
       readonly name: string;
     } | null;
     readonly sandboxConfig?: {
+      readonly enabled: boolean;
       readonly id: string;
       readonly name: string;
       readonly provider: {
         readonly backendType: SandboxBackendType;
+        readonly enabled: boolean;
       };
     } | null;
   };
@@ -78,6 +81,7 @@ export type ProjectEvaluatorsTable_row$data = {
   readonly id: string;
   readonly name: string;
   readonly runSummary: {
+    readonly allArrivalsDeclined: boolean;
     readonly clearedCount: number;
     readonly evaluatedCount: number;
     readonly failedCount: number;
@@ -102,6 +106,6 @@ const node: ReaderInlineDataFragment = {
   "name": "ProjectEvaluatorsTable_row"
 };
 
-(node as any).hash = "19fef828c1a094c0872ee595e961f36e";
+(node as any).hash = "49cc32510dd0c75f81eade7ad29ecdad";
 
 export default node;

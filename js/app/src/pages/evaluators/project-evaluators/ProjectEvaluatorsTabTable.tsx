@@ -138,15 +138,27 @@ export function ProjectEvaluatorsTabTable({
               name
               enabled
               evaluationTarget
+              filterCondition
+              samplingRate
+              evaluationDelaySeconds
               project {
                 id
                 name
               }
               evaluator {
                 kind
+                ... on CodeEvaluator {
+                  sandboxConfig {
+                    enabled
+                    provider {
+                      enabled
+                    }
+                  }
+                }
               }
               runSummary {
                 status
+                allArrivalsDeclined
                 lastRunAt
                 queuedCount
                 runningCount
@@ -270,7 +282,7 @@ export function ProjectEvaluatorsTabTable({
       size: 120,
       accessorFn: (row) => row.runSummary.status,
       cell: ({ row }) => (
-        <ProjectEvaluatorStatusCell runSummary={row.original.runSummary} />
+        <ProjectEvaluatorStatusCell projectEvaluator={row.original} />
       ),
     },
     {
