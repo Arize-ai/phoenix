@@ -1515,6 +1515,16 @@ class ChatCompletionUsage(TypedDict):
     prompt_tokens_details: NotRequired[ChatCompletionUsagePromptTokensDetails]
 
 
+class ClonePromptRequestBody(TypedDict):
+    name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class ClonePromptResponseBody(TypedDict):
+    data: Prompt
+
+
 class ContinuousAnnotationConfigData(TypedDict):
     type: Literal["CONTINUOUS"]
     name: str
