@@ -78,7 +78,7 @@ from phoenix.server.agents.model_selection import BuiltInProviderModelSelection
 from phoenix.server.agents.prompts import UI_STATE_TEMPLATE
 from phoenix.server.agents.pydantic_ai import OpenInferenceModelWrapper
 from phoenix.server.agents.session_titles import MAX_AGENT_SESSION_TITLE_LENGTH
-from phoenix.server.agents.ui_message_stream import iter_chunks_with_error_parts
+from phoenix.server.agents.ui_message_stream import apply_phoenix_chunk_extensions
 from phoenix.server.agents.vercel_ui_message_stream import read_ui_message_stream
 from phoenix.server.api.helpers.agent_sessions import TURN_LOCK_STALENESS, get_otel_session_id
 from phoenix.server.api.routers.agents import (
@@ -343,7 +343,7 @@ async def _accumulate_streamed_assistant_message(
 
     latest_message: UIMessage | None = None
     async for message in read_ui_message_stream(
-        stream=iter_chunks_with_error_parts(_iter_chunks())
+        stream=apply_phoenix_chunk_extensions(_iter_chunks())
     ):
         latest_message = message
     assert latest_message is not None
@@ -3493,11 +3493,7 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_app_record(
         messages: list[ModelMessage],
         agent_info: AgentInfo,
     ) -> AsyncIterator[str | DeltaToolCalls]:
-        already_called_tool = any(
-            isinstance(part, ToolReturnPart) and part.tool_name == "show_chart"
-            for part in messages[-1].parts
-        )
-        if already_called_tool or len(messages) > 1:
+        if len(messages) > 1:
             yield "Here is your chart."
         else:
             yield {1: DeltaToolCall(name="show_chart", json_args=json.dumps({"title": "Latency"}))}
@@ -3505,11 +3501,8 @@ async def test_chat_turn_calling_an_mcp_app_tool_persists_the_app_record(
     def function(messages: list[ModelMessage], agent_info: AgentInfo) -> ModelResponse:
         return ModelResponse(parts=[ToolCallPart(tool_name="summary", args={"summary": "title"})])
 
-    _mock_turn_models(
-        monkeypatch,
-        FunctionModel(function=function, stream_function=stream_function),
-        FunctionModel(function=function, stream_function=stream_function),
-    )
+    model = FunctionModel(function=function, stream_function=stream_function)
+    _mock_turn_models(monkeypatch, model, model)
     agent_session_id = await _create_agent_session_row(db)
 
     response = await httpx_client.post(

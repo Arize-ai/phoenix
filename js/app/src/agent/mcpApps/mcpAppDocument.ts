@@ -1,4 +1,7 @@
 import type { McpUiResourceCsp } from "@modelcontextprotocol/ext-apps/app-bridge";
+import escape from "lodash/escape";
+
+import { isPlainObject } from "@phoenix/utils/jsonUtils";
 
 /**
  * A CSP source an app may declare: an http(s) or ws(s) origin, optionally with
@@ -14,10 +17,6 @@ export type McpAppDocument = {
   html: string;
   csp: McpUiResourceCsp;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function getStringArray(value: unknown): string[] {
   return Array.isArray(value)
@@ -43,7 +42,7 @@ export function getMcpAppDocument(
     return null;
   }
   for (const content of contents) {
-    if (!isRecord(content)) {
+    if (!isPlainObject(content)) {
       continue;
     }
     const mimeType = content.mimeType;
@@ -61,9 +60,9 @@ export function getMcpAppDocument(
     if (html === null) {
       continue;
     }
-    const meta = isRecord(content._meta) ? content._meta : {};
-    const ui = isRecord(meta.ui) ? meta.ui : {};
-    const csp = isRecord(ui.csp) ? ui.csp : {};
+    const meta = isPlainObject(content._meta) ? content._meta : {};
+    const ui = isPlainObject(meta.ui) ? meta.ui : {};
+    const csp = isPlainObject(ui.csp) ? ui.csp : {};
     return {
       html,
       csp: {
@@ -102,36 +101,22 @@ export function buildMcpAppContentSecurityPolicy(
   csp: McpUiResourceCsp
 ): string {
   const resourceSources = getCspSources(csp.resourceDomains);
-  return [
-    "default-src 'none'",
-    `script-src 'unsafe-inline' ${resourceSources.join(" ")}`.trim(),
-    `style-src 'unsafe-inline' ${resourceSources.join(" ")}`.trim(),
-    `img-src data: blob: ${resourceSources.join(" ")}`.trim(),
-    `font-src data: ${resourceSources.join(" ")}`.trim(),
-    `media-src data: blob: ${resourceSources.join(" ")}`.trim(),
-    buildDirective({
-      name: "connect-src",
-      sources: getCspSources(csp.connectDomains),
-    }),
-    buildDirective({
-      name: "frame-src",
-      sources: getCspSources(csp.frameDomains),
-    }),
-    buildDirective({
-      name: "base-uri",
-      sources: getCspSources(csp.baseUriDomains),
-    }),
-    "form-action 'none'",
-    "object-src 'none'",
-  ].join("; ");
-}
-
-function escapeHtmlAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const directives: Array<[name: string, sources: string[]]> = [
+    ["default-src", []],
+    ["script-src", ["'unsafe-inline'", ...resourceSources]],
+    ["style-src", ["'unsafe-inline'", ...resourceSources]],
+    ["img-src", ["data:", "blob:", ...resourceSources]],
+    ["font-src", ["data:", ...resourceSources]],
+    ["media-src", ["data:", "blob:", ...resourceSources]],
+    ["connect-src", getCspSources(csp.connectDomains)],
+    ["frame-src", getCspSources(csp.frameDomains)],
+    ["base-uri", getCspSources(csp.baseUriDomains)],
+    ["form-action", []],
+    ["object-src", []],
+  ];
+  return directives
+    .map(([name, sources]) => buildDirective({ name, sources }))
+    .join("; ");
 }
 
 /**
@@ -146,9 +131,7 @@ export function buildMcpAppSrcDoc({
 }: {
   document: McpAppDocument;
 }): string {
-  const policy = escapeHtmlAttribute(
-    buildMcpAppContentSecurityPolicy(document.csp)
-  );
+  const policy = escape(buildMcpAppContentSecurityPolicy(document.csp));
   return `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${policy}">${document.html}`;
 }
 

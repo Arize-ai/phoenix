@@ -5549,6 +5549,11 @@ export interface components {
              */
             serverId: string;
             /**
+             * Credentials
+             * @description Client-held credentials for the server, as on the chat request.
+             */
+            credentials?: components["schemas"]["ChatRequestCredential"][];
+            /**
              * Name
              * @description The name of the tool the page called.
              */
@@ -5563,11 +5568,6 @@ export interface components {
              * @default false
              */
             isApproved?: boolean;
-            /**
-             * Credentials
-             * @description Client-held credentials for the server, as on the chat request.
-             */
-            credentials?: components["schemas"]["ChatRequestCredential"][];
         };
         /** McpAppCallToolResponseBody */
         McpAppCallToolResponseBody: {
@@ -5586,15 +5586,15 @@ export interface components {
              */
             serverId: string;
             /**
-             * Uri
-             * @description The ``ui://`` URI of the resource to read.
-             */
-            uri: string;
-            /**
              * Credentials
              * @description Client-held credentials for the server, as on the chat request.
              */
             credentials?: components["schemas"]["ChatRequestCredential"][];
+            /**
+             * Uri
+             * @description The ``ui://`` URI of the resource to read.
+             */
+            uri: string;
         };
         /**
          * McpAppReadResourceResponseBody
