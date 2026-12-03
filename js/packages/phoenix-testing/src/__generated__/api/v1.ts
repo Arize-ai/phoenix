@@ -3590,12 +3590,12 @@ export interface components {
         };
         /** GetProjectResponseBody */
         GetProjectResponseBody: {
-            data: components["schemas"]["Project"];
+            data: components["schemas"]["ProjectWithCost"];
         };
         /** GetProjectsResponseBody */
         GetProjectsResponseBody: {
             /** Data */
-            data: components["schemas"]["Project"][];
+            data: components["schemas"]["ProjectWithCost"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -4539,6 +4539,44 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** ProjectCost */
+        ProjectCost: {
+            prompt: components["schemas"]["ProjectCostBreakdown"];
+            completion: components["schemas"]["ProjectCostBreakdown"];
+            total: components["schemas"]["ProjectCostBreakdown"];
+            /** Details */
+            details?: components["schemas"]["ProjectCostDetail"][];
+        };
+        /** ProjectCostBreakdown */
+        ProjectCostBreakdown: {
+            /**
+             * Tokens
+             * @description Token count recorded in the cost summary.
+             */
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
+        };
+        /** ProjectCostDetail */
+        ProjectCostDetail: {
+            /**
+             * Tokens
+             * @description Token count recorded in the cost summary.
+             */
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
+            /** Token Type */
+            token_type: string;
+            /** Is Prompt */
+            is_prompt: boolean;
+        };
         /** ProjectRetentionPolicyData */
         ProjectRetentionPolicyData: {
             /** Project Id */
@@ -4560,6 +4598,17 @@ export interface components {
             projectNodeId: string;
             /** Spanfilter */
             spanFilter?: string | null;
+        };
+        /** ProjectWithCost */
+        ProjectWithCost: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Cost */
+            cost?: components["schemas"]["ProjectCost"];
         };
         /** Prompt */
         Prompt: {
@@ -11701,6 +11750,10 @@ export interface operations {
                 include_dataset_evaluator_projects?: boolean;
                 /** @description Return only projects whose name contains this substring (case-insensitive). */
                 name_contains?: string | null;
+                /** @description Include prompt, completion, and total costs (USD) and token counts. */
+                include_cost?: boolean;
+                /** @description Include the cost summary and details by token type and prompt or completion. */
+                include_cost_details?: boolean;
             };
             header?: never;
             path?: never;
@@ -11790,7 +11843,12 @@ export interface operations {
     };
     getProject: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include prompt, completion, and total costs (USD) and token counts. */
+                include_cost?: boolean;
+                /** @description Include the cost summary and details by token type and prompt or completion. */
+                include_cost_details?: boolean;
+            };
             header?: never;
             path: {
                 /** @description The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters. */

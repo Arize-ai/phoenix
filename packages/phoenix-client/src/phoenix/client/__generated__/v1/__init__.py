@@ -508,6 +508,18 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
+class ProjectCostBreakdown(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+
+
+class ProjectCostDetail(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+    token_type: str
+    is_prompt: bool
+
+
 class ProjectRetentionPolicyData(TypedDict):
     project_id: str
     policy_id: Optional[str]
@@ -1707,15 +1719,6 @@ class GetProjectAnnotationConfigsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
-class GetProjectResponseBody(TypedDict):
-    data: Project
-
-
-class GetProjectsResponseBody(TypedDict):
-    data: Sequence[Project]
-    next_cursor: Optional[str]
-
-
 class GetPromptVersionTagsResponseBody(TypedDict):
     data: Sequence[PromptVersionTag]
     next_cursor: Optional[str]
@@ -1788,6 +1791,20 @@ class PhoenixUserMessageMetadata(TypedDict):
     isCompactionMessage: NotRequired[bool]
     uiContexts: NotRequired[UIContexts]
     editPermission: NotRequired[Literal["manual", "bypass"]]
+
+
+class ProjectCost(TypedDict):
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
+    details: NotRequired[Sequence[ProjectCostDetail]]
+
+
+class ProjectWithCost(TypedDict):
+    name: str
+    id: str
+    description: NotRequired[str]
+    cost: NotRequired[ProjectCost]
 
 
 class PromptAnthropicInvocationParametersContent(TypedDict):
@@ -2078,6 +2095,15 @@ class GetIncompleteEvaluationsResponseBody(TypedDict):
 
 class GetIncompleteExperimentRunsResponseBody(TypedDict):
     data: Sequence[IncompleteExperimentRun]
+    next_cursor: Optional[str]
+
+
+class GetProjectResponseBody(TypedDict):
+    data: ProjectWithCost
+
+
+class GetProjectsResponseBody(TypedDict):
+    data: Sequence[ProjectWithCost]
     next_cursor: Optional[str]
 
 
