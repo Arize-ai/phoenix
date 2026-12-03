@@ -19,6 +19,7 @@ from tests.unit._helpers import _add_project, _add_span, _add_trace
 from tests.unit.trace.dsl.trace_filter_reference import (
     DIFFERENTIAL_CONDITIONS,
     FIXTURE_TRACES,
+    ReferenceSpan,
     ReferenceTrace,
     matches,
 )
@@ -245,13 +246,6 @@ async def test_span_kind_spellings_agree_on_normalized_data(
     db: DbSessionFactory,
     lowering: FilterLowering,
 ) -> None:
-    """The aggregate and comprehension spellings agree on normalized span-kind storage.
-
-    Mirrors the session grain's test of the same name. The column is compared bare
-    now, so this pins the behaviour that makes that safe: writers normalize
-    ``span_kind`` through ``SpanKind`` before storing it, and the literal side is
-    uppercased by ``uppercase_names``, so a lowercase literal still matches.
-    """
     async with db() as session:
         project = await _add_project(session)
         trace = await _add_trace(session, project)
@@ -276,6 +270,31 @@ async def test_span_kind_spellings_agree_on_normalized_data(
             'any(span.span_kind == "AGENT" for span in spans)',
             'any(span.span_kind == "agent" for span in spans)',
         ):
+            assert (
+                await _matched_rowids(session, TraceFilter(condition), project, lowering) == set()
+            ), condition
+
+
+@pytest.mark.parametrize("lowering", ["scan", "probe"])
+async def test_unnormalized_span_kind_is_compared_bare(
+    db: DbSessionFactory,
+    lowering: FilterLowering,
+) -> None:
+    fixture = ReferenceTrace(
+        trace_id="unnormalized-span-kind",
+        start_time=FIXTURE_TRACES[0].start_time,
+        end_time=FIXTURE_TRACES[0].end_time,
+        spans=(ReferenceSpan("tool", span_kind="tool"),),
+    )
+    async with db() as session:
+        project = await _add_project(session)
+        await _seed_reference_trace(session, project, fixture)
+        for condition in (
+            'any(span.span_kind == "TOOL" for span in spans)',
+            'any(span.span_kind == "tool" for span in spans)',
+            "tool_span_count > 0",
+        ):
+            assert not matches(condition, fixture), condition
             assert (
                 await _matched_rowids(session, TraceFilter(condition), project, lowering) == set()
             ), condition

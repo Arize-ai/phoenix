@@ -451,8 +451,10 @@ class _Evaluator:
     ) -> tuple[Any, Any]:
         left_kind = self._name_kind(left_node, scope)
         right_kind = self._name_kind(right_node, scope)
-        if "uppercase" in (left_kind, right_kind):
-            left, right = _uppercase(left), _uppercase(right)
+        if left_kind == "uppercase":
+            right = _uppercase(right)
+        elif right_kind == "uppercase":
+            left = _uppercase(left)
         if left_kind == "datetime" and isinstance(right, str):
             right = _parse_datetime_literal(right)
         elif right_kind == "datetime" and isinstance(left, str):
