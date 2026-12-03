@@ -7312,6 +7312,18 @@
               "title": "Include Cost"
             },
             "description": "Include prompt, completion, and total costs (USD) and token counts."
+          },
+          {
+            "name": "include_cost_details",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the cost summary and details by token type and prompt or completion.",
+              "default": false,
+              "title": "Include Cost Details"
+            },
+            "description": "Include the cost summary and details by token type and prompt or completion."
           }
         ],
         "responses": {
@@ -7439,6 +7451,18 @@
               "title": "Include Cost"
             },
             "description": "Include prompt, completion, and total costs (USD) and token counts."
+          },
+          {
+            "name": "include_cost_details",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the cost summary and details by token type and prompt or completion.",
+              "default": false,
+              "title": "Include Cost Details"
+            },
+            "description": "Include the cost summary and details by token type and prompt or completion."
           }
         ],
         "responses": {
@@ -17053,6 +17077,13 @@
           },
           "total": {
             "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectCostDetail"
+            },
+            "type": "array",
+            "title": "Details"
           }
         },
         "type": "object",
@@ -17096,6 +17127,50 @@
           "cost"
         ],
         "title": "ProjectCostBreakdown"
+      },
+      "ProjectCostDetail": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count recorded in the cost summary."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type"
+          },
+          "is_prompt": {
+            "type": "boolean",
+            "title": "Is Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost",
+          "token_type",
+          "is_prompt"
+        ],
+        "title": "ProjectCostDetail"
       },
       "ProjectRetentionPolicyData": {
         "properties": {

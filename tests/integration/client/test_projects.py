@@ -203,6 +203,9 @@ async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
                 SpanAttributes.LLM_MODEL_NAME: "gpt-4o",
                 SpanAttributes.LLM_TOKEN_COUNT_PROMPT: token_count,
                 SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: token_count,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ: token_count // 5,
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_AUDIO: token_count // 10,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION_DETAILS_AUDIO: token_count // 10,
             },
         ).end()
     spans = exporter.get_finished_spans()
@@ -253,28 +256,53 @@ async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
             )
 
             detail_by_id = (
-                client.get(f"v1/projects/{baseline['id']}", params={"include_cost": "true"})
+                client.get(f"v1/projects/{baseline['id']}", params={"include_cost_details": "true"})
                 .raise_for_status()
                 .json()["data"]
             )
-            assert detail_by_id == {**baseline, "cost": cost}
+            detailed_cost = detail_by_id.pop("cost")
+            details = detailed_cost.pop("details")
+            assert detail_by_id == baseline
+            assert detailed_cost == cost
+            assert len(details) == 5
+            assert all(
+                set(detail) == {"token_type", "is_prompt", "tokens", "cost"} for detail in details
+            )
+            tokens_by_type = {
+                (detail["token_type"], detail["is_prompt"]): detail["tokens"] for detail in details
+            }
+            assert tokens_by_type == {
+                ("input", True): 210,
+                ("cache_read", True): 60,
+                ("audio", True): 30,
+                ("output", False): 270,
+                ("audio", False): 30,
+            }
+            assert sum(detail["cost"] for detail in details if detail["is_prompt"]) == (
+                pytest.approx(cost["prompt"]["cost"])
+            )
+            assert sum(detail["cost"] for detail in details if not detail["is_prompt"]) == (
+                pytest.approx(cost["completion"]["cost"])
+            )
 
             list_params = {"name_contains": prefix, "limit": "2"}
             baseline_page = client.get("v1/projects", params=list_params).raise_for_status().json()
             assert baseline_page["next_cursor"] is not None
             assert all("cost" not in project for project in baseline_page["data"])
+            detailed_list_params = {
+                **list_params,
+                "include_cost": "true",
+                "include_cost_details": "true",
+            }
             first_page = (
-                client.get("v1/projects", params={**list_params, "include_cost": "true"})
-                .raise_for_status()
-                .json()
+                client.get("v1/projects", params=detailed_list_params).raise_for_status().json()
             )
             assert first_page["next_cursor"] == baseline_page["next_cursor"]
             next_page = (
                 client.get(
                     "v1/projects",
                     params={
-                        **list_params,
-                        "include_cost": "true",
+                        **detailed_list_params,
                         "cursor": first_page["next_cursor"],
                     },
                 )
@@ -287,13 +315,22 @@ async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
             assert len(all_projects) == len(expected_names)
             costs = {project["name"]: project["cost"] for project in all_projects}
             assert costs.keys() == expected_names
-            assert costs[priced_project] == cost
+            assert costs[priced_project] == {**cost, "details": details}
             assert costs[other_project]["total"]["tokens"] == 1800
             assert costs[other_project]["total"]["cost"] == pytest.approx(3 * cost["total"]["cost"])
+            assert (
+                next(
+                    detail["tokens"]
+                    for detail in costs[other_project]["details"]
+                    if detail["token_type"] == "cache_read"
+                )
+                == 180
+            )
             assert costs[empty_project] == {
                 "prompt": {"tokens": None, "cost": None},
                 "completion": {"tokens": None, "cost": None},
                 "total": {"tokens": None, "cost": None},
+                "details": [],
             }
         finally:
             for project_name in (empty_project, priced_project, other_project):
