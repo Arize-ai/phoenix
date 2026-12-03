@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import delete, insert
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -2567,6 +2567,76 @@ class TestApplyChatTemplate:
         assert "Missing template variable(s)" in response.errors[0].message
         assert "place" in response.errors[0].message
 
+    @pytest.mark.parametrize(
+        "text, template_variables, input_mapping, expected_message",
+        [
+            pytest.param(
+                "Reply with JSON: {answer}}",
+                {"answer": "42"},
+                None,
+                "Invalid f-string template: Single '}' encountered in format string. "
+                "To include a literal brace, double it: '{{' or '}}'.",
+                id="stray-brace",
+            ),
+            pytest.param(
+                "Reply with JSON: {answer}}",
+                {"answer": "42"},
+                {"literalMapping": {"answer": "42"}, "pathMapping": {}},
+                "Invalid f-string template: Single '}' encountered in format string. "
+                "To include a literal brace, double it: '{{' or '}}'.",
+                id="stray-brace-with-input-mapping",
+            ),
+            pytest.param(
+                "Hello {user.missing}",
+                {"user": {"name": "Alice"}},
+                None,
+                "Template variable 'user.missing' could not be resolved",
+                id="unresolved-path",
+            ),
+            pytest.param(
+                "Score: {score:d}",
+                {"score": "high"},
+                None,
+                "Format spec ':d' is not supported for the value of template variable 'score'",
+                id="unsupported-format-spec",
+            ),
+        ],
+    )
+    async def test_apply_invalid_f_string_template_returns_client_error(
+        self,
+        gql_client: AsyncGraphQLClient,
+        text: str,
+        template_variables: dict[str, Any],
+        input_mapping: Optional[dict[str, Any]],
+        expected_message: str,
+    ) -> None:
+        query = """
+          query (
+            $template: PromptChatTemplateInput!,
+            $templateOptions: PromptTemplateOptions!,
+            $inputMapping: EvaluatorInputMappingInput
+          ) {
+            applyChatTemplate(
+              template: $template,
+              templateOptions: $templateOptions,
+              inputMapping: $inputMapping
+            ) {
+              messages {
+                role
+              }
+            }
+          }
+        """
+        variables = {
+            "template": {"messages": [{"role": "USER", "content": [{"text": {"text": text}}]}]},
+            "templateOptions": {"format": "F_STRING", "variables": template_variables},
+            "inputMapping": input_mapping,
+        }
+
+        response = await gql_client.execute(query=query, variables=variables)
+        assert response.errors is not None
+        assert [error.message for error in response.errors] == [expected_message]
+
 
 @pytest.fixture
 async def evaluators_for_querying(
@@ -3248,3 +3318,34 @@ class TestSecretNode:
         assert response.data["node"]["__typename"] == "Secret"
         assert response.data["node"]["key"] == "existing-secret"
         assert response.data["node"]["updatedAt"]
+
+
+class TestProjectNode:
+    _QUERY = """
+      query($id: ID!) {
+        node(id: $id) {
+          __typename
+          id
+          ... on Project { name }
+        }
+      }
+    """
+
+    async def test_node_for_deleted_project_returns_not_found(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        async with db() as session:
+            project = models.Project(name="deleted-project")
+            session.add(project)
+            await session.flush()
+            project_rowid = project.id
+        async with db() as session:
+            await session.execute(delete(models.Project).where(models.Project.id == project_rowid))
+        project_id = str(GlobalID("Project", str(project_rowid)))
+        response = await gql_client.execute(query=self._QUERY, variables={"id": project_id})
+        assert response.errors
+        assert len(response.errors) == 1
+        assert response.errors[0].message == f"Unknown node: {project_id}"
+        assert response.data is None

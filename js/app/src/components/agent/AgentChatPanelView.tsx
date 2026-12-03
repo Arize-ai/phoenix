@@ -1,20 +1,15 @@
 import { css } from "@emotion/react";
 import type { ReactNode, RefObject } from "react";
 import { useState } from "react";
-import { Pressable } from "react-aria";
 import { Panel, Separator } from "react-resizable-panels";
 
 import {
-  Badge,
   Button,
   Flex,
   Icon,
   Icons,
   LinkButton,
-  RichTooltip,
   Text,
-  TooltipArrow,
-  TooltipTrigger,
 } from "@phoenix/components";
 import { fadedDividerBottomCSS } from "@phoenix/components/core/layout";
 import { compactResizeHandleCSS } from "@phoenix/components/resize/styles";
@@ -32,7 +27,6 @@ import { PxiAnimatedGlyph } from "./PxiAnimatedGlyph";
 import { ResizableFloatingPanel } from "./ResizableFloatingPanel";
 import { SessionListMenu } from "./SessionListMenu";
 import type { AgentSessionListItem } from "./SessionListMenu";
-import { EMPTY_SESSION_DISPLAY_NAME } from "./sessionTitleUtils";
 import { TemporarySessionIcon } from "./TemporarySessionIcon";
 
 const PANEL_HEADER_Z_INDEX = 3;
@@ -178,7 +172,6 @@ export function AgentChatHeader({
     position === "pinned"
       ? "Switch assistant to floating panel"
       : "Pin assistant to side";
-  const showBetaBadge = sessionDisplayName === EMPTY_SESSION_DISPLAY_NAME;
   const canEditTitle =
     canModifySessions &&
     activeSessionId != null &&
@@ -210,29 +203,6 @@ export function AgentChatHeader({
           </div>
           {isActiveSessionTemporary ? <TemporarySessionIcon /> : null}
         </Flex>
-        {showBetaBadge ? (
-          <TooltipTrigger delay={0}>
-            <Pressable>
-              <span
-                role="button"
-                tabIndex={0}
-                css={css`
-                  display: inline-flex;
-                  flex: none;
-                  cursor: default;
-                `}
-              >
-                <Badge variant="info">Beta</Badge>
-              </span>
-            </Pressable>
-            <RichTooltip>
-              <TooltipArrow />
-              <Text size="XS">
-                The assistant is in beta — expect changes as it evolves.
-              </Text>
-            </RichTooltip>
-          </TooltipTrigger>
-        ) : null}
       </Flex>
       {editingSessionId === activeSessionId && activeSessionTitleFragment ? (
         <div css={inlineTitleEditorCSS}>

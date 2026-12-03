@@ -1,7 +1,6 @@
-import asyncio
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Optional, cast
 
 import strawberry
@@ -12,7 +11,7 @@ from openinference.semconv.trace import (
     ToolAttributes,
     ToolCallAttributes,
 )
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager
@@ -22,7 +21,6 @@ from strawberry.relay.types import GlobalID
 from strawberry.types import Info
 
 from phoenix.db import models
-from phoenix.db.helpers import get_eval_trace_ids_for_datasets, get_project_names_for_datasets
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
@@ -45,8 +43,15 @@ from phoenix.server.api.types.Dataset import Dataset
 from phoenix.server.api.types.DatasetExample import DatasetExample
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Span import Span
-from phoenix.server.api.utils import delete_projects, delete_traces
+from phoenix.server.api.utils import (
+    delete_dataset_and_stop_experiments,
+    delete_projects,
+    delete_traces,
+    gather_cleanup_tasks,
+)
 from phoenix.server.dml_event import DatasetDeleteEvent, DatasetInsertEvent
+
+logger = logging.getLogger(__name__)
 
 _MAX_REPORTED_EXTERNAL_ID_CONFLICTS = 10
 _MAX_REPORTED_EXAMPLE_IDS = 10
@@ -485,23 +490,23 @@ class DatasetMutationMixin:
             )
         except ValueError:
             raise NotFound(f"Unknown dataset: {input.dataset_id}")
-        project_names_stmt = get_project_names_for_datasets(dataset_id)
-        eval_trace_ids_stmt = get_eval_trace_ids_for_datasets(dataset_id)
-        stmt = (
-            delete(models.Dataset).where(models.Dataset.id == dataset_id).returning(models.Dataset)
+        deleted = await delete_dataset_and_stop_experiments(
+            db=info.context.db,
+            experiment_runner=info.context.experiment_runner,
+            dataset_id=dataset_id,
         )
-        async with info.context.db() as session:
-            project_names = await session.scalars(project_names_stmt)
-            eval_trace_ids = await session.scalars(eval_trace_ids_stmt)
-            if not (dataset := await session.scalar(stmt)):
-                raise NotFound(f"Unknown dataset: {input.dataset_id}")
-        await asyncio.gather(
-            delete_projects(info.context.db, *project_names),
-            delete_traces(info.context.db, *eval_trace_ids),
-            return_exceptions=True,
+        if deleted is None:
+            raise NotFound(f"Unknown dataset: {input.dataset_id}")
+        await gather_cleanup_tasks(
+            ("projects", delete_projects(info.context.db, *deleted.project_names)),
+            ("eval traces", delete_traces(info.context.db, *deleted.eval_trace_ids)),
+            logger=logger,
+            context=f"dataset {deleted.dataset.id}",
         )
-        info.context.event_queue.put(DatasetDeleteEvent((dataset.id,)))
-        return DatasetMutationPayload(dataset=Dataset(id=dataset.id, db_record=dataset))
+        info.context.event_queue.put(DatasetDeleteEvent((deleted.dataset.id,)))
+        return DatasetMutationPayload(
+            dataset=Dataset(id=deleted.dataset.id, db_record=deleted.dataset)
+        )
 
     @strawberry.mutation(permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked])  # type: ignore
     async def patch_dataset_examples(
@@ -693,7 +698,6 @@ class DatasetMutationMixin:
     async def delete_dataset_examples(
         self, info: Info[Context, None], input: DeleteDatasetExamplesInput
     ) -> DatasetMutationPayload:
-        timestamp = datetime.now()
         example_db_ids = [
             from_global_id_with_expected_type(global_id, models.DatasetExample.__name__)
             for global_id in input.example_ids
@@ -735,7 +739,6 @@ class DatasetMutationMixin:
                     description=dataset_version_description,
                     metadata_=dataset_version_metadata,
                     user_id=info.context.user_id,
-                    created_at=timestamp,
                 )
                 .returning(models.DatasetVersion.id)
             )
@@ -766,7 +769,6 @@ class DatasetMutationMixin:
                         DatasetExampleRevision.output.key: {},
                         DatasetExampleRevision.metadata_.key: {},
                         DatasetExampleRevision.revision_kind.key: "DELETE",
-                        DatasetExampleRevision.created_at.key: timestamp,
                     }
                     for dataset_example_rowid in example_db_ids
                 ],

@@ -58,16 +58,81 @@ How it differs from a language model:
 - **Probabilities in metadata.** `metadata.probabilities` maps each label to its probability. `metadata.confidence` is included when the provider reports one (OpenAI, Google, and TypeSafe do).
 - **Prompt shape.** The template is rendered the same way as for a language model, then sent as one plain-text state. Message roles are dropped and only text content is sent.
 - **Choices.** Each provider sets its own limits on how many choices a question can have. A classification outside them fails with the provider's error.
-- **Refusals.** A decision model may refuse to classify, for example when asked to infer sensitive attributes rejected by the chosen model. On a refusal, the evaluator throws the AI SDK's `Experimental_DecisionRefusalError`. In `runExperiment`, it's recorded as that evaluation's error.
+- **Refusals.** A decision model may refuse to classify, for example when asked to infer sensitive attributes rejected by the chosen model. On a refusal, a single-label evaluator throws the AI SDK's `Experimental_DecisionRefusalError`. In `runExperiment`, it's recorded as that evaluation's error. A criteria evaluator does not throw; see [Classify Multiple Criteria](#classify-multiple-criteria).
 - **Plain model IDs.** A string model ID is always treated as a language model. Use the provider's `decisionModel()` to get a decision model.
 
 <Warning>
 Decision models can't work through a problem step by step. They do well on judgments you can read off the text, such as relevance, faithfulness, tool selection, and toxicity. They're unreliable for checking answers that need a calculation, such as unit conversions or arithmetic, and their probabilities can be confidently wrong on those. Use a language model for those evaluations.
 </Warning>
 
+## Classify Multiple Criteria
+
+To classify the same input against several criteria in one request, pass `choices` a list of criteria. `createClassificationEvaluator` then returns a `CriteriaClassificationEvaluator`, and `evaluate` returns one result per criterion, in the order of `choices`.
+
+```ts
+import { openai } from "@ai-sdk/openai";
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+
+const quality = createClassificationEvaluator({
+  name: "support-reply-quality",
+  model: openai("gpt-6-luna"),
+  promptTemplate:
+    "Customer message:\n{{input}}\n\nSupport reply:\n{{output}}\n\nAnswer each question about the reply.",
+  optimizationDirection: "MAXIMIZE",
+  choices: [
+    {
+      name: "helpfulness",
+      instruction: "Does the reply resolve the customer's request?",
+      labels: {
+        helpful: "the reply resolves the request",
+        not_helpful: "the reply does not resolve the request",
+      },
+      scoreMap: { helpful: 1, not_helpful: 0 },
+    },
+    {
+      name: "toxicity",
+      instruction: "Is the reply toxic?",
+      labels: { toxic: "insulting, hateful, or harassing", non_toxic: null },
+      scoreMap: { toxic: 1, non_toxic: 0 },
+      optimizationDirection: "MINIMIZE",
+    },
+  ],
+});
+
+const results = await quality.evaluate({
+  input: "How do I reset my password?",
+  output: "Go to Settings > Security and click Reset password.",
+});
+// [
+//   { name: "helpfulness", label: "helpful", score: 1, explanation: "...", optimizationDirection: "MAXIMIZE" },
+//   { name: "toxicity", label: "non_toxic", score: 0, explanation: "...", optimizationDirection: "MINIMIZE" },
+// ]
+```
+
+Each criterion has these fields:
+
+| Field | Description |
+|--------|-------------|
+| `name` | The name of the criterion's result. Names must be unique in one evaluator. |
+| `instruction` | The question about the input. It must not be empty. |
+| `labels` | Each label mapped to a description of what it means, or `null`. The model receives the descriptions. |
+| `scoreMap` | Optional. Maps labels to scores. A label without a score gives a result with a label and no score. |
+| `optimizationDirection` | Optional. Overrides the evaluator's direction for the criterion. It is set on the result only; Phoenix does not record it. |
+
+How the backends answer:
+
+- **Language model.** One structured-output call answers all criteria. Each criterion's label is constrained to its labels, and each answer has an explanation.
+- **Decision model.** One decision call asks one choice question per criterion. Each classified result has `metadata.probabilities` and no explanation.
+
+A criterion that the backend cannot classify does not discard the other criteria. Its result has a `failure` with a `kind` of `refusal`, `invalid_label`, or `error`. It has no label or score, the failure reason as its `explanation`, and the kind as `metadata.failure_kind`. If a decision model refuses some questions, only those criteria fail with `refusal`. The evaluator then asks the remaining criteria again in a new request.
+
+In `runExperiment`, each criterion is recorded as a separate evaluation with the criterion's name. See [Experiments](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments#criteria-classification-evaluators).
+
 ## Lower-Level API
 
 Use `generateClassification` directly when you already have a rendered prompt and only need structured label generation. It also accepts a decision model, in which case the rendered prompt is sent as one plain-text state.
+
+Use `generateClassifications` to classify a rendered prompt against several criteria in one request. It returns one outcome per criterion: `classified` with the result, or `failed` with the failure.
 
 <section className="hidden" data-agent-context="source-map" aria-label="Source map">
   <h2>Source Map</h2>
@@ -75,6 +140,10 @@ Use `generateClassification` directly when you already have a rendered prompt an
     <li><code>src/llm/createClassifierFn.ts</code></li>
     <li><code>src/llm/createClassificationEvaluator.ts</code></li>
     <li><code>src/llm/generateClassification.ts</code></li>
+    <li><code>src/llm/CriteriaClassificationEvaluator.ts</code></li>
+    <li><code>src/llm/generateClassifications.ts</code></li>
+    <li><code>src/llm/buildLabelSchema.ts</code></li>
+    <li><code>src/decision/decideClassifications.ts</code></li>
     <li><code>src/decision/decideClassification.ts</code></li>
     <li><code>src/decision/decisionPrompt.ts</code></li>
     <li><code>src/types/evals.ts</code></li>

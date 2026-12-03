@@ -27,7 +27,8 @@ from preview_project import (
     find_project,
     preview_wanted,
     railway,
-    upsert_comment,
+    resolve_building_comment,
+    upsert_run_comment,
 )
 from settings import BASELINE_OPTIONS, DATABASE_OPTIONS, PreviewSettings
 
@@ -50,6 +51,10 @@ DEPLOYMENT_FINAL_STATUSES = {
 MAX_OUTPUT_LINES = 60
 MAX_OUTPUT_CHARS = 8000
 SEED_NOT_FINISHED_LINE = "preview: the seed had not finished when the run stopped waiting"
+
+
+def workflow_run_id() -> int:
+    return int(os.environ["GITHUB_RUN_ID"])
 
 
 def list_services(project: PreviewProject) -> dict[str, str]:
@@ -263,7 +268,7 @@ def apply_config(
         "_": railway_cli,
         "PREVIEW_BASELINE": args.baseline,
         "PREVIEW_DATABASE": settings.database,
-        "PREVIEW_DATABASE_SCHEMA": f"preview_{int(os.environ['GITHUB_RUN_ID'])}",
+        "PREVIEW_DATABASE_SCHEMA": f"preview_{workflow_run_id()}",
         "PREVIEW_GRAFANA_PASSWORD": grafana_password,
         "PREVIEW_MCP_CALLER_TOKEN": mcp_caller_token,
     }
@@ -474,6 +479,34 @@ def format_comment(
     return "\n".join(lines)
 
 
+def run_announce(args: argparse.Namespace) -> int:
+    upsert_run_comment(
+        pr_number=args.pr,
+        run_id=workflow_run_id(),
+        is_building=True,
+        body=(
+            f"### Building preview of {args.head_sha[:7]}\n\n"
+            "The preview is being built and deployed. "
+            "This comment will show its links when it is ready. "
+            f"See the [workflow run]({args.run_url})."
+        ),
+    )
+    return 0
+
+
+def run_finish(args: argparse.Namespace) -> int:
+    resolve_building_comment(
+        pr_number=args.pr,
+        run_id=workflow_run_id(),
+        body=(
+            f"### Preview of {args.head_sha[:7]} was not completed\n\n"
+            "The run failed, was cancelled, or was replaced by a newer preview. "
+            f"See the [workflow run]({args.run_url})."
+        ),
+    )
+    return 0
+
+
 def run_deploy(args: argparse.Namespace) -> int:
     settings = PreviewSettings(include_baseline=args.baseline == "on", database=args.database)
     if not preview_wanted(args.pr, head_sha=args.head_sha, settings=settings):
@@ -534,8 +567,9 @@ def run_deploy(args: argparse.Namespace) -> int:
             set_mcp_token(project=project, service_id=services["grafana-mcp"], token=token)
         results = [future.result() for future in futures]
     if preview_wanted(args.pr, head_sha=args.head_sha, settings=settings):
-        upsert_comment(
+        upsert_run_comment(
             pr_number=args.pr,
+            run_id=workflow_run_id(),
             body=format_comment(
                 args=args,
                 results=results,
@@ -551,25 +585,26 @@ def run_deploy(args: argparse.Namespace) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
-    deploy_parser = subparsers.add_parser("deploy")
-    deploy_parser.add_argument("--pr", type=int, required=True)
-    deploy_parser.add_argument("--base-sha", required=True)
-    deploy_parser.add_argument("--head-sha", required=True)
-    deploy_parser.add_argument("--seed", required=True)
-    deploy_parser.add_argument("--run-url", required=True)
-    deploy_parser.add_argument("--baseline", choices=BASELINE_OPTIONS, default="on")
-    deploy_parser.add_argument("--database", choices=DATABASE_OPTIONS, default="both")
-    deploy_parser.set_defaults(run=run_deploy)
+    for command, run in (
+        ("announce", run_announce),
+        ("deploy", run_deploy),
+        ("finish", run_finish),
+    ):
+        command_parser = subparsers.add_parser(command)
+        command_parser.add_argument("--pr", type=int, required=True)
+        command_parser.add_argument("--head-sha", required=True)
+        command_parser.add_argument("--run-url", required=True)
+        command_parser.set_defaults(run=run)
+        if command == "deploy":
+            command_parser.add_argument("--base-sha", required=True)
+            command_parser.add_argument("--seed", required=True)
+            command_parser.add_argument("--baseline", choices=BASELINE_OPTIONS, default="on")
+            command_parser.add_argument("--database", choices=DATABASE_OPTIONS, default="both")
     args = parser.parse_args()
     try:
         return int(args.run(args))
     except (RailwayError, urllib.error.URLError, subprocess.CalledProcessError) as error:
         print(f"::error::Preview {args.command} failed: {error}", file=sys.stderr)
-        if preview_wanted(args.pr, head_sha=args.head_sha):
-            upsert_comment(
-                pr_number=args.pr,
-                body=f"Factory Preview setup failed. See the [workflow run]({args.run_url}).",
-            )
         return 1
 
 

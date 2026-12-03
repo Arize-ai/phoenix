@@ -1,4 +1,7 @@
-import type { LLMEvaluator } from "@arizeai/phoenix-evals";
+import type {
+  CriteriaClassificationEvaluator,
+  LLMEvaluator,
+} from "@arizeai/phoenix-evals";
 
 import type { AnnotatorKind } from "./annotations";
 import type { Node } from "./core";
@@ -191,4 +194,5 @@ export interface ExperimentParameters {
  */
 export type ExperimentEvaluatorLike =
   | Evaluator
-  | LLMEvaluator<Record<string, unknown>>;
+  | LLMEvaluator<Record<string, unknown>>
+  | CriteriaClassificationEvaluator<Record<string, unknown>>;

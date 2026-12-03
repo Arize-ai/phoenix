@@ -1,7 +1,9 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Any, Optional
+from unittest.mock import patch
 
 import pytest
 from openai import AsyncOpenAI, AuthenticationError
@@ -41,6 +43,7 @@ from phoenix.db.types.prompts import (
 )
 from phoenix.server.api.evaluators import _request_tool_call_in_prompt
 from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers import playground_clients
 from phoenix.server.api.helpers.message_helpers import PlaygroundMessage, create_playground_message
 from phoenix.server.api.helpers.playground_clients import (
     OPENAI_CHAT_COMPLETIONS_MODELS,
@@ -67,7 +70,7 @@ from phoenix.server.api.helpers.playground_registry import (
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.types.ChatCompletionMessageRole import ChatCompletionMessageRole
-from phoenix.server.api.types.ChatCompletionSubscriptionPayload import TextChunk
+from phoenix.server.api.types.ChatCompletionSubscriptionPayload import TextChunk, ToolCallChunk
 from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
 from phoenix.server.types import DbSessionFactory
 from tests.unit.vcr import CustomVCR
@@ -246,6 +249,118 @@ class TestOpenAIBaseStreamingClient:
         assert attributes.pop(OUTPUT_MIME_TYPE) == TEXT
 
         assert not attributes
+
+    async def test_stream_keeps_content_and_tool_calls_of_the_chunk_with_finish_reason(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        """Some servers put the last text or tool call fragment in the same chunk as finish_reason."""
+        from openai.types.chat import ChatCompletionChunk
+        from openai.types.chat.chat_completion_chunk import (
+            Choice,
+            ChoiceDelta,
+            ChoiceDeltaToolCall,
+            ChoiceDeltaToolCallFunction,
+        )
+
+        def make_chunk(
+            *,
+            content: str | None = None,
+            tool_calls: list[ChoiceDeltaToolCall] | None = None,
+            finish_reason: Any = None,
+        ) -> ChatCompletionChunk:
+            return ChatCompletionChunk(
+                id="chatcmpl-test",
+                object="chat.completion.chunk",
+                created=0,
+                model="test-model",
+                choices=[
+                    Choice(
+                        index=0,
+                        delta=ChoiceDelta(content=content, tool_calls=tool_calls),
+                        finish_reason=finish_reason,
+                    )
+                ],
+            )
+
+        fake_chunks = [
+            make_chunk(content="Hello"),
+            make_chunk(content=" world", finish_reason="stop"),
+        ]
+        tool_chunks = [
+            make_chunk(
+                tool_calls=[
+                    ChoiceDeltaToolCall(
+                        index=0,
+                        id="call_1",
+                        function=ChoiceDeltaToolCallFunction(
+                            name="get_weather", arguments='{"city"'
+                        ),
+                    )
+                ]
+            ),
+            make_chunk(
+                tool_calls=[
+                    ChoiceDeltaToolCall(
+                        index=0,
+                        function=ChoiceDeltaToolCallFunction(arguments=': "Paris"}'),
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+        ]
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield AsyncOpenAI(api_key="test-key", max_retries=0)
+
+        client = OpenAICompatibleClient(
+            client_factory=LLMClientFactory(create_client, ("openai", "test")),
+            model_name="test-model",
+            provider="openai",
+        )
+
+        async def stream_of(
+            chunks: list[ChatCompletionChunk],
+        ) -> AsyncIterator[ChatCompletionChunk]:
+            for chunk in chunks:
+                yield chunk
+
+        for chunks in (fake_chunks, tool_chunks):
+
+            async def fake_create_stream(*_: Any, _chunks: Any = chunks, **__: Any) -> Any:
+                return stream_of(_chunks)
+
+            monkeypatch.setattr(client, "_openai_chat_completion_create_stream", fake_create_stream)
+            received = [
+                chunk
+                async for chunk in client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "Hi")],
+                    tools=None,
+                    invocation_parameters=PromptOpenAIInvocationParameters(
+                        type="openai",
+                        openai=PromptOpenAIInvocationParametersContent(),
+                    ),
+                    tracer=tracer,
+                )
+            ]
+            if chunks is fake_chunks:
+                assert "".join(c.content for c in received if isinstance(c, TextChunk)) == (
+                    "Hello world"
+                )
+            else:
+                tool_call_chunks = [c for c in received if isinstance(c, ToolCallChunk)]
+                assert [
+                    (c.id, c.function.name, c.function.arguments) for c in tool_call_chunks
+                ] == [
+                    ("call_1", "get_weather", '{"city"'),
+                    ("call_1", "", ': "Paris"}'),
+                ]
+
+        spans = in_memory_span_exporter.get_finished_spans()
+        assert len(spans) == 2
 
     async def test_tool_call_response_records_expected_attributes(
         self,
@@ -773,6 +888,84 @@ class TestAnthropicStreamingClient:
             "anthropic-beta": "computer-use-2025-01-24,computer-use-2025-11-24"
         }
 
+    async def test_stream_uses_the_final_snapshot_usage(self) -> None:
+        """message_delta can raise the input and cache counts (e.g. after server tools run).
+
+        The SDK folds those into the snapshot on `message_stop`, so the span has to take
+        the prompt, cache read, cache write and completion counts from there.
+        """
+
+        def usage(**counts: Any) -> SimpleNamespace:
+            fields = dict(
+                input_tokens=None,
+                output_tokens=None,
+                cache_creation_input_tokens=None,
+                cache_read_input_tokens=None,
+            )
+            return SimpleNamespace(**{**fields, **counts})
+
+        message_start = SimpleNamespace(
+            type="message_start",
+            message=SimpleNamespace(usage=usage(input_tokens=120, output_tokens=1)),
+        )
+        message_stop = SimpleNamespace(
+            type="message_stop",
+            message=SimpleNamespace(
+                usage=usage(
+                    input_tokens=5120,
+                    output_tokens=300,
+                    cache_read_input_tokens=64,
+                    cache_creation_input_tokens=32,
+                ),
+                model_dump_json=lambda **_: "{}",
+            ),
+        )
+
+        class _Stream:
+            async def __aiter__(self) -> Any:
+                for event in (message_start, message_stop):
+                    yield event
+
+        class _StreamManager:
+            async def __aenter__(self) -> _Stream:
+                return _Stream()
+
+            async def __aexit__(self, *_: Any) -> bool:
+                return False
+
+        class _Span:
+            def __init__(self) -> None:
+                self.attributes: dict[str, Any] = {}
+
+            def set_attribute(self, key: str, value: Any) -> None:
+                self.attributes[key] = value
+
+            def set_attributes(self, attributes: dict[str, Any]) -> None:
+                self.attributes.update(attributes)
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield SimpleNamespace(_client=None)
+
+        client: Any = AnthropicClient(
+            client_factory=LLMClientFactory(create_client, ("anthropic", "test")),
+            model_name="claude-sonnet-5-5",
+            provider="anthropic",
+        )
+        client._get_anthropic_message_stream_manager = lambda **_: _StreamManager()
+        span = _Span()
+
+        with patch.object(playground_clients, "_HttpxClient", lambda *_, **__: None):
+            async for _ in client._chat_completion_create(
+                messages=[], tools=None, response_format=None, span=span
+            ):
+                pass
+
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT] == 5120 + 64 + 32
+        assert span.attributes[LLM_TOKEN_COUNT_COMPLETION] == 300
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ] == 64
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE] == 32
+
 
 # mime types
 JSON = OpenInferenceMimeTypeValues.JSON.value
@@ -793,6 +986,9 @@ LLM_TOKEN_COUNT_TOTAL = SpanAttributes.LLM_TOKEN_COUNT_TOTAL
 LLM_TOKEN_COUNT_PROMPT = SpanAttributes.LLM_TOKEN_COUNT_PROMPT
 LLM_TOKEN_COUNT_COMPLETION = SpanAttributes.LLM_TOKEN_COUNT_COMPLETION
 LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ = SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ
+LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE = (
+    SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE
+)
 LLM_TOKEN_COUNT_COMPLETION_DETAILS_REASONING = (
     SpanAttributes.LLM_TOKEN_COUNT_COMPLETION_DETAILS_REASONING
 )

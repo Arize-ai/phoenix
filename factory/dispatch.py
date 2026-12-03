@@ -37,7 +37,6 @@ LOCK_FILE_PATH = FACTORY_DIR / "claude-lock.json"
 ENVIRONMENT_LOCK_KEY = "./environments/phoenix-dev.yaml"
 VAULT_LOCK_KEY = "./vaults/github.yaml"
 GRAFANA_VAULT_LOCK_KEY = "./vaults/grafana.yaml"
-DATADOG_VAULT_LOCK_KEY = "./vaults/datadog.yaml"
 FACTORY_LABEL = "factory"
 PREVIEW_LABEL = "factory-preview"
 PREVIEW_LABEL_COLOR = "0E8A16"
@@ -380,15 +379,24 @@ def read_lock_id(*, lock: dict[str, Any], lock_key: str) -> str:
         ) from None
 
 
-def create_app_token(*, client: anthropic.Anthropic, repo: str) -> GitHubAppToken:
-    """Return the factory app's token source, which keeps the GitHub vault's credentials current."""
-    lock = json.loads(LOCK_FILE_PATH.read_text())
+def create_app_token(
+    *,
+    client: anthropic.Anthropic,
+    repo: str,
+    vault_lock_key: Optional[str] = VAULT_LOCK_KEY,
+    permissions: Optional[dict[str, str]] = None,
+) -> GitHubAppToken:
+    vault_id = None
+    if vault_lock_key is not None:
+        lock = json.loads(LOCK_FILE_PATH.read_text())
+        vault_id = read_lock_id(lock=lock, lock_key=vault_lock_key)
     return GitHubAppToken(
         client=client,
         repo=repo,
-        vault_id=read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        vault_id=vault_id,
         app_client_id=os.environ["FACTORY_APP_CLIENT_ID"],
         app_private_key=os.environ["FACTORY_APP_PRIVATE_KEY"],
+        permissions=permissions,
     )
 
 
@@ -396,7 +404,6 @@ def read_vault_ids(*, lock: dict[str, Any]) -> list[str]:
     return [
         read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
         read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
-        read_lock_id(lock=lock, lock_key=DATADOG_VAULT_LOCK_KEY),
     ]
 
 
@@ -486,23 +493,29 @@ def read_latest_idle_event(*, client: anthropic.Anthropic, session_id: str) -> O
     return None
 
 
-def _record_completion_artifacts(*, client: Any, session: Any, completed_at: str) -> Any:
+def read_completion_text(*, client: anthropic.Anthropic, session_id: str, completed_at: str) -> str:
+    latest = next(
+        iter(
+            client.beta.sessions.events.list(
+                session_id,
+                types=["agent.message", "user.message"],
+                order="desc",
+                limit=1,
+                created_at_lte=completed_at,
+            )
+        ),
+        None,
+    )
+    if latest is None or latest.type != "agent.message":
+        return ""
+    return "\n".join(block.text for block in latest.content if block.type == "text").strip()
+
+
+def _record_completion_artifacts(
+    *, client: anthropic.Anthropic, session: Any, completed_at: str
+) -> Any:
     try:
-        latest = next(
-            iter(
-                client.beta.sessions.events.list(
-                    session.id,
-                    types=["agent.message", "user.message"],
-                    order="desc",
-                    limit=1,
-                    created_at_lte=completed_at,
-                )
-            ),
-            None,
-        )
-        if latest is None or latest.type != "agent.message":
-            raise ValueError("Missing artifact report")
-        text = "\n".join(block.text for block in latest.content if block.type == "text").strip()
+        text = read_completion_text(client=client, session_id=session.id, completed_at=completed_at)
         line = text.rsplit("\n", 1)[-1]
         if not line.startswith("FACTORY_ARTIFACTS="):
             raise ValueError("Missing artifact report")
@@ -538,6 +551,7 @@ def wait_for_session(
     session_id: str,
     previous_idle_event_id: Optional[str],
     deadline: float,
+    record_artifacts: bool = True,
 ) -> tuple[Optional[Any], Optional[Any]]:
     """Wait until the session is idle after `previous_idle_event_id` with its outcome graded.
 
@@ -563,7 +577,7 @@ def wait_for_session(
                     and latest_outcome.result not in TERMINAL_OUTCOME_RESULTS
                 )
                 if not is_grading:
-                    if idle_event.stop_reason.type == "end_turn":
+                    if record_artifacts and idle_event.stop_reason.type == "end_turn":
                         session = _record_completion_artifacts(
                             client=client, session=session, completed_at=idle_event.processed_at
                         )
