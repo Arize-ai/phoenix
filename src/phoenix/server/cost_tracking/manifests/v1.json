@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T13:09:33Z",
-  "models_sha256": "3e94b888730a59f7df81871260b1183eee15d0b72fd33d60f428e31562878d5d",
+  "generated_at": "2026-12-03T13:10:01Z",
+  "models_sha256": "2a48c807752148b46b0814cc506481d589816850339f8352a39139eb15317996",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -5112,47 +5112,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4e-6,
+          "base_rate": 5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-6
+            "new_rate": 0.00001
           }
         },
         {
-          "base_rate": 0.00002,
+          "base_rate": 0.00003,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00003
+            "new_rate": 0.000045
           }
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-7
+            "new_rate": 1e-6
           }
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 6.25e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00001
+            "new_rate": 0.0000125
           }
         }
       ]
@@ -8001,7 +8001,13 @@
         {
           "base_rate": 0.000025,
           "is_prompt": true,
-          "token_type": "cache_write"
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00005
+          }
         }
       ]
     },
@@ -12089,47 +12095,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4.4e-6,
+          "base_rate": 5.5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8.8e-6
+            "new_rate": 0.000011
           }
         },
         {
-          "base_rate": 0.000022,
+          "base_rate": 0.000033,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.000033
+            "new_rate": 0.0000495
           }
         },
         {
-          "base_rate": 4.4e-7,
+          "base_rate": 5.5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8.8e-7
+            "new_rate": 1.1e-6
           }
         },
         {
-          "base_rate": 5.5e-6,
+          "base_rate": 6.875e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.000011
+            "new_rate": 0.00001375
           }
         }
       ]
@@ -13143,6 +13149,38 @@
       ]
     },
     {
+      "name": "gemini/gemini-4-live",
+      "name_pattern": "gemini-4-live",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 7.5e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 3e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        },
+        {
+          "base_rate": 0.000012,
+          "is_prompt": false,
+          "token_type": "audio"
+        },
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "image"
+        }
+      ]
+    },
+    {
       "name": "gemini/gemini-4-neon",
       "name_pattern": "gemini-4-neon",
       "source": "litellm",
@@ -13451,17 +13489,17 @@
       "provider": "groq",
       "token_prices": [
         {
-          "base_rate": 1.5e-7,
+          "base_rate": 3.3e-7,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 6e-7,
+          "base_rate": 7.1e-7,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.65e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -15146,6 +15184,29 @@
         },
         {
           "base_rate": 3e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "mistral/zai-glm-5-4",
+      "name_pattern": "zai-glm-5-4",
+      "source": "litellm",
+      "provider": "mistralai",
+      "token_prices": [
+        {
+          "base_rate": 1.4e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.4e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.4e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -16878,6 +16939,29 @@
         },
         {
           "base_rate": 2e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "together_ai/stepfun-ai/Step-5",
+      "name_pattern": "stepfun-ai/Step-5",
+      "source": "litellm",
+      "provider": "together",
+      "token_prices": [
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 2.7e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
