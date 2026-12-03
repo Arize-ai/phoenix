@@ -57,7 +57,7 @@ type TableRow = {
     name: string;
     path: string;
   };
-  runSummary: ProjectEvaluatorNode["runSummary"] | null;
+  projectEvaluator: ProjectEvaluatorNode | null;
 };
 
 const columns: ColumnDef<TableRow>[] = [
@@ -97,10 +97,12 @@ const columns: ColumnDef<TableRow>[] = [
     id: "status",
     header: "status",
     size: 120,
-    accessorFn: (row) => row.runSummary?.status ?? "",
+    accessorFn: (row) => row.projectEvaluator?.runSummary.status ?? "",
     cell: ({ row }) =>
-      row.original.runSummary ? (
-        <ProjectEvaluatorStatusCell runSummary={row.original.runSummary} />
+      row.original.projectEvaluator ? (
+        <ProjectEvaluatorStatusCell
+          projectEvaluator={row.original.projectEvaluator}
+        />
       ) : (
         <Text color="text-700">--</Text>
       ),
@@ -154,15 +156,28 @@ export function AllEvaluatorsTable({
               name
               createdAt
               updatedAt
+              evaluationTarget
+              filterCondition
+              samplingRate
+              evaluationDelaySeconds
               project {
                 id
                 name
               }
               evaluator {
                 kind
+                ... on CodeEvaluator {
+                  sandboxConfig {
+                    enabled
+                    provider {
+                      enabled
+                    }
+                  }
+                }
               }
               runSummary {
                 status
+                allArrivalsDeclined
                 lastRunAt
                 queuedCount
                 evaluatedCount
@@ -210,7 +225,7 @@ export function AllEvaluatorsTable({
           name: node.project.name,
           path: projectPath,
         },
-        runSummary: node.runSummary,
+        projectEvaluator: node,
       };
     }
   );
@@ -227,7 +242,7 @@ export function AllEvaluatorsTable({
         name: node.dataset.name,
         path: `/datasets/${node.dataset.id}`,
       },
-      runSummary: null,
+      projectEvaluator: null,
     })
   );
   const trimmedFilter = filter.trim().toLowerCase();

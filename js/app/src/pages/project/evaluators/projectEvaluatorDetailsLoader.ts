@@ -28,6 +28,7 @@ export const projectEvaluatorDetailsLoaderGQL = graphql`
         }
         runSummary {
           status
+          lastRunAt
           queuedCount
           runningCount
         }
