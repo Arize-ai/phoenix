@@ -1,12 +1,5 @@
 import { openai } from "@ai-sdk/openai";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createLanguageDetectionEvaluator } from "../../src/llm/createLanguageDetectionEvaluator";
 import * as generateClassificationModule from "../../src/llm/generateClassification";
