@@ -1,13 +1,15 @@
 ---
-name: phoenix-ui-artifacts
-description: Capture verified before-and-after screenshots or a short video of a Phoenix UI change. Use for local visual evidence, browser acceptance tests, and media that another workflow will attach to a pull request.
+name: phoenix-verify
+description: Verify a Phoenix UI change with before-and-after screenshots or a short recording. Use for browser acceptance tests, local visual evidence, and publishing verified media to pull requests.
 metadata:
   internal: true
 ---
 
-# Phoenix UI Artifacts
+# Phoenix Verify
 
-Produce local media files and a short caption that tells the viewer what to notice.
+Produce local media files and a short caption that tells the viewer what to notice. Reuse verified files supplied by the caller when they already show the change.
+
+## Capture and verify
 
 1. Pick the route, UI state, and interaction that best show the change. Reuse browser acceptance steps and screenshots when they already show the relevant state. Use synthetic data if the view needs records.
 2. Use the supplied Phoenix instance if it serves the correct revision. If you need to start one locally, run `make setup` if dependencies are missing, then `make build-frontend` from the repo root before starting `uv run phoenix serve`. Set `PHOENIX_WORKING_DIR` to a fresh directory and choose an available `PHOENIX_PORT` and, if needed, `PHOENIX_GRPC_PORT`. Wait for `/healthz`. In Factory, use the build, server, and browser commands in the bootstrap report.
@@ -20,3 +22,7 @@ Produce local media files and a short caption that tells the viewer what to noti
    ```
 
 5. Open the screenshots or play the recording to confirm the relevant state is visible, readable, and free of credentials or private data. Return the file paths, a caption for each comparison or clip, and any capture gaps. If the change has no visible effect, explain why and return no media. Close any browser sessions and stop any servers you started.
+
+## Publish to GitHub
+
+When asked to publish or remove media on a PR, follow the [GitHub publishing steps](references/publish.md). Factory Review hands its verified files to its workflow for publication.

@@ -1,14 +1,4 @@
----
-name: phoenix-pr-screenshot
-description: Attach verified Phoenix UI screenshots or video to a GitHub pull request, capturing them first when needed.
-user-invocable: true
-metadata:
-  internal: true
----
-
-# Phoenix PR Screenshot
-
-Use the [Phoenix UI Artifacts skill](../phoenix-ui-artifacts/SKILL.md) to capture and verify the media, or use verified files supplied by the caller. Use the caption and file paths it returns when publishing to the PR.
+# Publish Phoenix UI Evidence
 
 ## Attach screenshots to the PR description
 
