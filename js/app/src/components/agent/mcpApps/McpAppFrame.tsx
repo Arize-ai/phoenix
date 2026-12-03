@@ -7,6 +7,7 @@ import {
   AppBridge,
   PostMessageTransport,
   type McpUiHostCapabilities,
+  type McpUiHostStyles,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import {
   useEffect,
@@ -22,6 +23,7 @@ import {
   getMcpAppDocument,
   isOpenableMcpAppLink,
 } from "@phoenix/agent/mcp/mcpAppDocument";
+import { getMcpAppStyleVariables } from "@phoenix/agent/mcp/mcpAppHostStyles";
 import type { McpAppData } from "@phoenix/agent/mcp/mcpAppParts";
 import {
   callMcpAppTool,
@@ -117,6 +119,7 @@ export function McpAppFrame({
   const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT_PX);
   const [pendingApproval, setPendingApproval] =
     useState<PendingApproval | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const bridgeRef = useRef<AppBridge | null>(null);
   const credentials = buildChatRequestCredentials({
@@ -224,6 +227,19 @@ export function McpAppFrame({
 
   const getHostTheme = useEffectEvent(() => theme);
 
+  const getHostStyles = useEffectEvent((): McpUiHostStyles | undefined => {
+    const container = containerRef.current;
+    if (!container) {
+      return undefined;
+    }
+    const computedStyle = getComputedStyle(container);
+    return {
+      variables: getMcpAppStyleVariables({
+        getTokenValue: (token) => computedStyle.getPropertyValue(token),
+      }),
+    };
+  });
+
   // A layout effect, so the bridge listens before the iframe's page can run
   // and send `ui/initialize`.
   useLayoutEffect(() => {
@@ -234,6 +250,7 @@ export function McpAppFrame({
     const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
       hostContext: {
         theme: getHostTheme(),
+        styles: getHostStyles(),
         platform: "web",
         displayMode: "inline",
         availableDisplayModes: ["inline"],
@@ -271,7 +288,7 @@ export function McpAppFrame({
   }, [srcDoc]);
 
   useEffect(() => {
-    bridgeRef.current?.setHostContext({ theme });
+    bridgeRef.current?.setHostContext({ theme, styles: getHostStyles() });
   }, [theme]);
 
   const resolvePendingApproval = (isApproved: boolean) => {
@@ -280,9 +297,14 @@ export function McpAppFrame({
   };
 
   return (
+    // The theme class makes this container resolve the current theme's
+    // tokens as soon as it renders: the body's class only changes in an
+    // effect that runs after this component's, so the styles read for the
+    // app would otherwise lag one theme behind.
     <div
+      ref={containerRef}
       css={[toolPartCSS, mcpAppFrameCSS]}
-      className="tool-part mcp-app-frame"
+      className={`tool-part mcp-app-frame theme--${theme}`}
     >
       {loadError !== null ? (
         <div className="mcp-app-frame__status">
