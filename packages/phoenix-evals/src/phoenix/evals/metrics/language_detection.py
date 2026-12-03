@@ -20,9 +20,13 @@ class LanguageDetectionEvaluator(ClassificationEvaluator):
             (e.g., ``temperature=0.0``, ``max_tokens=256``).
 
     Notes:
-        - Classifies the language that carries the majority of substantive content.
+        - Classifies the language that carries the most substantive content, even
+          when that share is below half.
         - Labels are ``english``, ``mandarin_chinese``, ``hindi``, ``spanish``,
-          ``french``, or ``other``.
+          ``french``, ``arabic``, ``portuguese``, ``russian``, ``japanese``,
+          ``german``, ``korean``, ``italian``, ``indonesian``, ``bengali``, and
+          ``turkish``, plus ``mixed`` (several languages approximately equally
+          prevalent) and ``other``.
         - ``score`` is ``None``. The result is the label; no language is better
           than another.
         - This metric is descriptive: it does not judge whether the language used

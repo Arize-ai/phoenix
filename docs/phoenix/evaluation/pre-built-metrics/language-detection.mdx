@@ -5,9 +5,9 @@ description: "Detect the primary natural language used throughout a given source
 
 ## Overview
 
-The **Language Detection** evaluator classifies the primary natural language of a conversation session. It chooses the language that carries the majority of substantive content, then maps it to a fixed label set.
+The **Language Detection** evaluator classifies the primary natural language of a conversation session. It chooses the language that carries the most substantive content — even when that share is below half — then maps it to a fixed label set.
 
-Supported labels are `english`, `mandarin_chinese`, `hindi`, `spanish`, `french`, and `other`. `other` covers every language outside that list, and sessions that contain no identifiable natural language.
+Supported labels are `english`, `mandarin_chinese`, `hindi`, `spanish`, `french`, `arabic`, `portuguese`, `russian`, `japanese`, `german`, `korean`, `italian`, `indonesian`, `bengali`, and `turkish`, plus `mixed` and `other`. `mixed` applies when several languages are approximately equally prevalent and none clearly predominates. `other` covers a predominant language outside the supported list, and sessions that contain no identifiable natural language.
 
 <Info>
 The evaluator is descriptive. It records which language is primary. It does not judge whether that language was correct, expected, or consistent between the user and the assistant.
@@ -37,7 +37,7 @@ The evaluator returns a `Score` with one label:
 
 | Property | Value | Description |
 |----------|-------|-------------|
-| `label` | `"english"`, `"mandarin_chinese"`, `"hindi"`, `"spanish"`, `"french"`, or `"other"` | Primary language of the session |
+| `label` | `"english"`, `"mandarin_chinese"`, `"hindi"`, `"spanish"`, `"french"`, `"arabic"`, `"portuguese"`, `"russian"`, `"japanese"`, `"german"`, `"korean"`, `"italian"`, `"indonesian"`, `"bengali"`, `"turkish"`, `"mixed"`, or `"other"` | Primary language of the session |
 | `score` | `None` | The result is the label; there is no score |
 | `explanation` | `string` | Judge reasoning |
 | `direction` | `"neutral"` | Neither higher nor lower scores are better |
@@ -109,14 +109,7 @@ The default prompt is maintained in the
         name="language_detection",
         prompt_template=evaluator.prompt_template,
         llm=llm,
-        choices=[
-            "english",
-            "mandarin_chinese",
-            "hindi",
-            "spanish",
-            "french",
-            "other",
-        ],
+        choices=LanguageDetectionEvaluator.CHOICES,
         direction="neutral",
     )
     ```
