@@ -70,9 +70,8 @@ from phoenix.server.evaluators.results.annotations import (
     dataset_binding_result_annotations,
     project_binding_result_annotations,
     result_annotation,
-    stored_output_configs,
+    stored_annotation_names,
 )
-from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
 )
@@ -1869,11 +1868,8 @@ class ProjectEvaluator(Node):
         if kind is None or record.evaluator_id is None:
             return []
         evaluator = await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
-        output_configs = stored_output_configs(evaluator)
-        annotation_names = result_annotation_names(
-            record.name.root,
-            output_configs,
-            qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+        annotation_names = stored_annotation_names(
+            binding_name=record.name.root, evaluator=evaluator
         )
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         if isinstance(previous_time_range, TimeRange):

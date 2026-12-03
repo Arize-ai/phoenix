@@ -40,7 +40,9 @@ from phoenix.server.sandbox.sync import sync_languages
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.dsl import SpanFilter
 from phoenix.trace.otel import decode_otlp_span
+from tests.unit.db.types.test_decision_evaluators import questions as decision_questions
 from tests.unit.graphql import AsyncGraphQLClient
+from tests.unit.server.api.types.test_Evaluator import _decision_evaluator
 
 from ...._helpers import _add_project, _add_project_session, _add_span, _add_trace, _gid, _node
 
@@ -134,6 +136,38 @@ class TestProjectEvaluatorAnnotationNameFilter:
         connection = result.data["node"]["evaluators"]
         assert [edge["node"]["name"] for edge in connection["edges"]] == expected
         assert connection["pageInfo"]["hasNextPage"] is False
+
+    async def test_one_question_decision_is_matched_by_binding_and_question(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        decision_evaluator = await _decision_evaluator(db, questions=decision_questions()[:1])
+        async with db() as session:
+            project = models.Project(name=f"project-{token_hex(4)}")
+            session.add_all([project, decision_evaluator])
+            await session.flush()
+            session.add(
+                models.ProjectEvaluator(
+                    trace_project=models.Project(name=f"runs-{token_hex(8)}"),
+                    project_id=project.id,
+                    evaluator_id=decision_evaluator.id,
+                    name=DbIdentifier("gate"),
+                    filter_condition="",
+                    sampling_rate=1.0,
+                    evaluation_target="SPAN",
+                )
+            )
+            await session.flush()
+        project_id = str(GlobalID("Project", str(project.id)))
+
+        async def matching(names: list[str]) -> list[str]:
+            result = await gql_client.execute(
+                self._QUERY, {"id": project_id, "filter": {"annotationNames": names}}
+            )
+            assert not result.errors and result.data
+            return [edge["node"]["name"] for edge in result.data["node"]["evaluators"]["edges"]]
+
+        assert await matching(["gate.correct"]) == ["gate"]
+        assert await matching(["gate"]) == []
 
     async def test_filters_before_pagination(
         self, project_id: str, gql_client: AsyncGraphQLClient

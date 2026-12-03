@@ -3896,6 +3896,77 @@ class TestProjectEvaluatorAnnotationScoreMetricsMultiOutput:
             assert [bin["meanScore"] for bin in metrics["series"]] == [None]
 
 
+class TestProjectEvaluatorOfOneQuestionDecision:
+    """A decision evaluator's one question is named "{binding}.{question}"."""
+
+    @pytest.fixture
+    async def binding_id(self, db: DbSessionFactory) -> str:
+        evaluator_row = await _decision_evaluator(db, questions=decision_questions()[:1])
+        async with db() as session:
+            project = models.Project(name=f"project-{token_hex(4)}")
+            session.add_all([project, evaluator_row])
+            await session.flush()
+            project_evaluator = models.ProjectEvaluator(
+                trace_project=models.Project(name=f"project-evaluator-{token_hex(12)}"),
+                project_id=project.id,
+                evaluator_id=evaluator_row.id,
+                name=Identifier("gate"),
+                filter_condition="",
+                sampling_rate=1.0,
+                evaluation_target="SPAN",
+            )
+            session.add(project_evaluator)
+            await session.flush()
+        return str(GlobalID("ProjectEvaluator", str(project_evaluator.id)))
+
+    _TIME_RANGE = {"start": "2024-06-10T00:00:00+00:00", "end": "2024-06-11T00:00:00+00:00"}
+
+    async def test_score_metrics_report_the_qualified_name(
+        self, binding_id: str, gql_client: AsyncGraphQLClient
+    ) -> None:
+        resp = await gql_client.execute(
+            TestProjectEvaluatorAnnotationScoreMetrics._QUERY,
+            variables={
+                "id": binding_id,
+                "timeRange": self._TIME_RANGE,
+                "timeBinConfig": {"scale": "DAY", "utcOffsetMinutes": 0},
+            },
+        )
+        assert not resp.errors and resp.data
+        assert [
+            metrics["annotationName"] for metrics in resp.data["node"]["annotationScoreMetrics"]
+        ] == ["gate.correct"]
+
+    @pytest.mark.parametrize(
+        "annotation_name, is_accepted",
+        [("gate.correct", True), (None, True), ("gate", False)],
+    )
+    async def test_distribution_resolves_only_the_qualified_name(
+        self,
+        binding_id: str,
+        gql_client: AsyncGraphQLClient,
+        annotation_name: Optional[str],
+        is_accepted: bool,
+    ) -> None:
+        resp = await gql_client.execute(
+            """query ($id: ID!, $timeRange: TimeRange!, $annotationName: String) {
+                node(id: $id) {
+                    ... on ProjectEvaluator {
+                        distribution(timeRange: $timeRange, annotationName: $annotationName) {
+                            __typename
+                        }
+                    }
+                }
+            }""",
+            variables={
+                "id": binding_id,
+                "timeRange": self._TIME_RANGE,
+                "annotationName": annotation_name,
+            },
+        )
+        assert bool(resp.errors) is not is_accepted
+
+
 def _continuous_config(name: str) -> ContinuousOutputConfig:
     return ContinuousOutputConfig(
         type="CONTINUOUS",

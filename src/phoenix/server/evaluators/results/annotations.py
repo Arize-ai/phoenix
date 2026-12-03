@@ -56,10 +56,8 @@ def dataset_binding_result_annotations(
     The GraphQL and REST APIs both serve this list, so the naming rule lives here once.
     """
     output_configs = dataset_binding_output_configs(record=record, evaluator=evaluator)
-    names = result_annotation_names(
-        record.name.root,
-        output_configs,
-        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    names = stored_annotation_names(
+        binding_name=record.name.root, evaluator=evaluator, output_configs=output_configs
     )
     return [
         BindingResultAnnotation(name=name, output_config=output_config)
@@ -75,10 +73,8 @@ def project_binding_result_annotations(
     A project binding stores no output configs, so they are always its evaluator's.
     """
     output_configs = stored_output_configs(evaluator)
-    names = result_annotation_names(
-        record.name.root,
-        output_configs,
-        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    names = stored_annotation_names(
+        binding_name=record.name.root, evaluator=evaluator, output_configs=output_configs
     )
     return [
         BindingResultAnnotation(name=name, output_config=output_config)
@@ -106,6 +102,27 @@ def evaluation_result_to_model(
     )
 
 
+def stored_annotation_names(
+    *,
+    binding_name: str,
+    evaluator: Optional[models.Evaluator],
+    output_configs: Optional[Sequence[OutputConfigType]] = None,
+) -> list[str]:
+    """The annotation names a binding of a stored evaluator writes, in output config order.
+
+    Args:
+        binding_name: The name of the dataset or project evaluator binding.
+        evaluator: The stored evaluator the binding runs.
+        output_configs: The binding's own output configs, when it has any; the evaluator's
+            are used otherwise.
+    """
+    return result_annotation_names(
+        binding_name,
+        stored_output_configs(evaluator) if output_configs is None else output_configs,
+        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    )
+
+
 def result_annotation(
     project_evaluator: models.ProjectEvaluator,
     evaluator: Optional[models.Evaluator],
@@ -113,11 +130,9 @@ def result_annotation(
 ) -> tuple[str, Optional[OutputConfigType]]:
     """Resolve the annotation name and output config of the named result, or of the primary
     (first output config's) result when no name is given."""
-    configs = as_output_configs(getattr(evaluator, "output_configs", None))
-    names = result_annotation_names(
-        project_evaluator.name.root,
-        configs,
-        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    configs = stored_output_configs(evaluator)
+    names = stored_annotation_names(
+        binding_name=project_evaluator.name.root, evaluator=evaluator, output_configs=configs
     )
     if annotation_name is None:
         index = 0

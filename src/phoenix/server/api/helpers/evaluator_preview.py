@@ -33,7 +33,6 @@ from phoenix.server.api.types.ExperimentRunAnnotation import ExperimentRunAnnota
 from phoenix.server.evaluators.resolution import build_evaluator_from_definition
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
-    result_annotation_names,
 )
 from phoenix.server.evaluators.runtime.base import (
     EvaluationResult as EvaluationResultDict,
@@ -254,11 +253,7 @@ async def _evaluate(
             **context,
             "metadata": without_own_annotations(
                 context.get("metadata", {}),
-                result_annotation_names(
-                    evaluator.name,
-                    evaluator.output_configs,
-                    qualify_single_output=evaluator.qualifies_single_output,
-                ),
+                evaluator.annotation_names(evaluator.name, evaluator.output_configs),
             ),
         }
         return await evaluator.evaluate(

@@ -160,7 +160,7 @@ def _code_definition(sandbox_config_id: int) -> InlineCodeEvaluatorDefinition:
     )
 
 
-def _decision_definition() -> InlineDecisionEvaluatorDefinition:
+def _decision_definition(*, num_questions: int = 2) -> InlineDecisionEvaluatorDefinition:
     return InlineDecisionEvaluatorDefinition(
         type="inline_decision_evaluator",
         name="judge",
@@ -174,7 +174,7 @@ def _decision_definition() -> InlineDecisionEvaluatorDefinition:
                 instructions="Pick a route",
                 choices=[ChoiceOption(value="accept"), ChoiceOption(value="review")],
             ),
-        ],
+        ][:num_questions],
         model_provider=ModelProvider.TYPESAFE,
         model_name="jev-latest",
     )
@@ -208,24 +208,24 @@ async def kinds(
     monkeypatch.setattr(
         "phoenix.server.evaluators.resolution.build_sandbox_backend", _sandbox_backend
     )
-    monkeypatch.setattr(
-        TypeSafeDecisionClient,
-        "invoke",
-        AsyncMock(
-            return_value=DecisionResponse(
-                model="jev-latest",
-                answers={
-                    "correct": PredicateAnswer(probability=0.9),
-                    "route": ChoiceAnswer(
-                        choice="accept",
-                        confidence=0.9,
-                        probabilities={"accept": 0.9, "review": 0.1},
-                    ),
-                },
-                input_tokens=1,
-                output_tokens=1,
-            )
+    answers: dict[str, Any] = {
+        "correct": PredicateAnswer(probability=0.9),
+        "route": ChoiceAnswer(
+            choice="accept", confidence=0.9, probabilities={"accept": 0.9, "review": 0.1}
         ),
+    }
+
+    def _answer_asked_questions(request: Any, span: Any) -> DecisionResponse:
+        asked = request.questions_by_name()
+        return DecisionResponse(
+            model="jev-latest",
+            answers={name: answer for name, answer in answers.items() if name in asked},
+            input_tokens=1,
+            output_tokens=1,
+        )
+
+    monkeypatch.setattr(
+        TypeSafeDecisionClient, "invoke", AsyncMock(side_effect=_answer_asked_questions)
     )
     async with db() as session:
         exact_match_id = await session.scalar(
@@ -261,6 +261,15 @@ async def kinds(
                 literal_mapping={}, path_mapping={"answer": "output.gone"}
             ),
             names=["judge.correct", "judge.route"],
+        ),
+        "DECISION_ONE_QUESTION": _Kind(
+            definition=_decision_definition(num_questions=1),
+            output_configs=[],
+            mapping=InputMapping(literal_mapping={}, path_mapping={"answer": "output.answer"}),
+            failing_mapping=InputMapping(
+                literal_mapping={}, path_mapping={"answer": "output.gone"}
+            ),
+            names=["judge.correct"],
         ),
         "BUILTIN": _Kind(
             definition=BuiltInEvaluatorDefinition(
@@ -299,7 +308,9 @@ async def _evaluate(
     return [(result["name"], result["error"]) for result in results]
 
 
-@pytest.mark.parametrize("kind_name", ["LLM", "CODE", "DECISION", "BUILTIN"])
+@pytest.mark.parametrize(
+    "kind_name", ["LLM", "CODE", "DECISION", "DECISION_ONE_QUESTION", "BUILTIN"]
+)
 async def test_one_result_per_output_on_success(
     db: DbSessionFactory, kinds: dict[str, _Kind], kind_name: str
 ) -> None:
@@ -308,7 +319,9 @@ async def test_one_result_per_output_on_success(
     assert results == [(name, None) for name in kind.names]
 
 
-@pytest.mark.parametrize("kind_name", ["LLM", "CODE", "DECISION", "BUILTIN"])
+@pytest.mark.parametrize(
+    "kind_name", ["LLM", "CODE", "DECISION", "DECISION_ONE_QUESTION", "BUILTIN"]
+)
 async def test_one_error_per_output_on_early_failure(
     db: DbSessionFactory, kinds: dict[str, _Kind], kind_name: str
 ) -> None:

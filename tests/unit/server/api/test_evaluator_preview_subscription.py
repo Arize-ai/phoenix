@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+from functools import partial
 from typing import Any, Optional, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -20,6 +21,7 @@ from phoenix.server.api.input_types.EvaluatorDefinitionInput import (
     EvaluatorPreviewInput,
     EvaluatorPreviewSubjectInput,
 )
+from phoenix.server.evaluators.runtime.base import BaseEvaluator
 from phoenix.server.evaluators.runtime.base import EvaluationResult as EvaluationResultDict
 from phoenix.server.monty_runtime import (
     MontyBusy,
@@ -90,6 +92,7 @@ class _FakeEvaluator:
 
     name = "fake"
     qualifies_single_output = False
+    annotation_names = BaseEvaluator.annotation_names
     output_configs: list[Any] = []
 
     def __init__(self, evaluate: Any) -> None:
@@ -113,6 +116,7 @@ async def test_preview_hides_every_annotation_under_its_own_name() -> None:
     evaluator.name = "quality"
     evaluator.output_configs = [MagicMock()]
     evaluator.qualifies_single_output = False
+    evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
     evaluator.evaluate = AsyncMock(return_value=[])
     context: dict[str, Any] = {
         "input": {"question": "Hello"},
@@ -138,6 +142,31 @@ async def test_preview_hides_every_annotation_under_its_own_name() -> None:
         },
     }
     assert context["metadata"]["annotations"]["quality"][0]["annotator_kind"] == "HUMAN"
+
+
+async def test_preview_hides_a_one_question_decision_under_binding_and_question() -> None:
+    question_config = MagicMock()
+    question_config.name = "correct"
+    evaluator = MagicMock()
+    evaluator.name = "gate"
+    evaluator.output_configs = [question_config]
+    evaluator.qualifies_single_output = True
+    evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+    evaluator.evaluate = AsyncMock(return_value=[])
+    context: dict[str, Any] = {
+        "metadata": {
+            "annotations": {
+                "gate": [{"label": "kept", "annotator_kind": "HUMAN"}],
+                "gate.correct": [{"label": "hidden", "annotator_kind": "LLM"}],
+            },
+        },
+    }
+
+    await _evaluate(evaluator, context=context, input_mapping=MagicMock())
+
+    assert evaluator.evaluate.await_args.kwargs["context"] == {
+        "metadata": {"annotations": {"gate": [{"label": "kept", "annotator_kind": "HUMAN"}]}},
+    }
 
 
 class TestEvaluatorPreviewSubscription:

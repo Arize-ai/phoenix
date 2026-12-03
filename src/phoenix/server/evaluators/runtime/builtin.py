@@ -27,7 +27,6 @@ from phoenix.server.evaluators.input_mapping import (
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
-    result_annotation_names,
 )
 
 logger = logging.getLogger(__name__)
@@ -77,9 +76,7 @@ class BuiltInEvaluator(BaseEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
         results: list[EvaluationResult] = []
-        annotation_names = result_annotation_names(
-            name, output_configs, qualify_single_output=self.qualifies_single_output
-        )
+        annotation_names = self.annotation_names(name, output_configs)
         for annotation_name, config in zip(annotation_names, output_configs):
             result = await self._evaluate(
                 context=context,

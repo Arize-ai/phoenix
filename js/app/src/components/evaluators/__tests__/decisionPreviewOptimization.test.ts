@@ -34,7 +34,7 @@ describe("decision preview colouring", () => {
   const valueOf = (
     outputConfigs: ReturnType<typeof draft>,
     score: number,
-    annotationName = "addresses-request-span"
+    annotationName = "addresses-request-span.addresses_request"
   ) =>
     getTypedOutputConfigOptimizationValue({
       annotationName,

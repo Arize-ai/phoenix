@@ -23,7 +23,6 @@ from phoenix.server.evaluators.input_mapping import apply_input_mapping
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
-    result_annotation_names,
 )
 from phoenix.server.evaluators.schemas import (
     infer_python_evaluate_input_schema,
@@ -773,11 +772,7 @@ class CodeEvaluatorRunner(BaseEvaluator):
                 set_status_on_exception=False,
             ) as parse_span:
                 for annotation_name, config in zip(
-                    result_annotation_names(
-                        name,
-                        output_configs,
-                        qualify_single_output=self.qualifies_single_output,
-                    ),
+                    self.annotation_names(name, output_configs),
                     output_configs,
                 ):
                     if parse_error is not None:

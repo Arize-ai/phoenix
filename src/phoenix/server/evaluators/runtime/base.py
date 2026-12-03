@@ -74,6 +74,13 @@ class BaseEvaluator(ABC):
     """
 
     qualifies_single_output: ClassVar[bool] = False
+
+    def annotation_names(self, name: str, output_configs: Sequence[OutputConfigType]) -> list[str]:
+        """The annotation names this evaluator's results are stored under when run as `name`."""
+        return result_annotation_names(
+            name, output_configs, qualify_single_output=self.qualifies_single_output
+        )
+
     """Whether a single output config's result is named "{name}.{config_name}"."""
 
     @property
@@ -134,9 +141,7 @@ class BaseEvaluator(ABC):
                 trace_id=trace_id,
                 error_exc=error_exc,
             )
-            for annotation_name in result_annotation_names(
-                name, output_configs, qualify_single_output=self.qualifies_single_output
-            )
+            for annotation_name in self.annotation_names(name, output_configs)
         ]
 
     @property

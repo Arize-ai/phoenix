@@ -61,7 +61,6 @@ from phoenix.server.evaluators.resolution import build_evaluator_from_definition
 from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
-    result_annotation_names,
 )
 from phoenix.server.evaluators.snapshots import stored_evaluator_definition
 from phoenix.server.online_eval import session_policy
@@ -968,10 +967,8 @@ class OnlineEvalExecutor:
                 **hydrated.context,
                 "metadata": without_own_annotations(
                     hydrated.context.get("metadata", {}),
-                    result_annotation_names(
-                        hydrated.annotation_name,
-                        hydrated.output_configs,
-                        qualify_single_output=hydrated.evaluator.qualifies_single_output,
+                    hydrated.evaluator.annotation_names(
+                        hydrated.annotation_name, hydrated.output_configs
                     ),
                 ),
             }

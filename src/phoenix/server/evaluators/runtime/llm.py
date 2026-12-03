@@ -41,7 +41,6 @@ from phoenix.server.evaluators.runtime.base import (
     EvaluatorAnnotatorKind,
     EvaluatorProviderClient,
     EvaluatorResultValidationError,
-    result_annotation_names,
 )
 from phoenix.server.evaluators.schemas import infer_input_schema_from_prompt_template
 from phoenix.utilities.template_formatters import get_template_formatter
@@ -165,9 +164,7 @@ class LLMEvaluator(BaseEvaluator):
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
         start_time = datetime.now(timezone.utc)
-        annotation_names = result_annotation_names(
-            name, output_configs, qualify_single_output=self.qualifies_single_output
-        )
+        annotation_names = self.annotation_names(name, output_configs)
         tracer_ = tracer or NoOpTracer()
 
         with tracer_.start_as_current_span(

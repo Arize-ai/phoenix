@@ -48,7 +48,6 @@ from phoenix.db.trace_aggregates import (
     TRACE_ROWID,
     representative_root_span_of_traces,
 )
-from phoenix.db.types.annotation_configs import as_output_configs
 from phoenix.server.api.annotation_metrics import build_entity_weighted_annotation_metrics_stmt
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound
@@ -117,12 +116,12 @@ from phoenix.server.evaluators.results.annotations import (
     evaluator_annotation_rows,
     latest_evaluator_annotations,
     result_annotation,
+    stored_annotation_names,
 )
 from phoenix.server.evaluators.results.comparison import (
     ComparisonAccumulator,
     make_side_binning,
 )
-from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.online_eval.tracing import PROJECT_EVALUATOR_ID_ATTRIBUTE_PATH
 from phoenix.server.session_filters import (
     SessionFilterConditionError,
@@ -3336,11 +3335,7 @@ async def project_evaluator_connection(
             for record, evaluator in zip(records, evaluators)
             if evaluator is not None
             and requested_names.intersection(
-                result_annotation_names(
-                    record.name.root,
-                    as_output_configs(getattr(evaluator, "output_configs", None)),
-                    qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
-                )
+                stored_annotation_names(binding_name=record.name.root, evaluator=evaluator)
             )
         ]
     return connection_from_list(

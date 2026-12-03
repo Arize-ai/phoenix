@@ -262,9 +262,7 @@ class DecisionEvaluator(BaseEvaluator):
         output_configs: Sequence[OutputConfigType],
         tracer: Optional[Tracer] = None,
     ) -> list[EvaluationResult]:
-        annotation_names = result_annotation_names(
-            name, output_configs, qualify_single_output=self.qualifies_single_output
-        )
+        annotation_names = self.annotation_names(name, output_configs)
         started = datetime.now(timezone.utc)
         collector = tracer or NoOpTracer()
         with collector.start_as_current_span(
