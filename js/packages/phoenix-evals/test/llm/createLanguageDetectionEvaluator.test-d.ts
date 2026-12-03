@@ -29,6 +29,6 @@ expectTypeOf(scoreMapEval.choices).toEqualTypeOf<{ yes: number; no: number }>();
 
 // A score map is not an array, so `.map` must not exist at the type level. If
 // `.choices` were typed as an array (or `any`), `.map` would be valid and the
-// @ts-expect-error below would itself be flagged as unused.
+// directive below would itself be flagged as unused.
 // @ts-expect-error - choices is a score map, so it has no array `map` method
 void scoreMapEval.choices.map;
