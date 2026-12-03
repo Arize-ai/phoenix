@@ -318,12 +318,11 @@ async def _get_pydantic_ai_model_from_generative_model_custom_provider(
 
         google_kwargs = config.google_genai_client_kwargs
         http_options = google_kwargs.http_options if google_kwargs else None
-        # TODO(mikeldking): preserve get_client_factory timeout semantics when
-        # custom Google provider headers are configured.
         google_client = GoogleGenAIClient(
             api_key=config.google_genai_authentication_method.api_key,
             http_options=HttpOptions(
                 api_version="v1beta",
+                timeout=1_200_000,
                 base_url=http_options.base_url if http_options else None,
                 httpx_async_client=(
                     httpx2.AsyncClient(headers=http_options.headers)
@@ -448,7 +447,8 @@ def _get_pydantic_ai_model_from_builtin_provider(
         from google.genai.types import HttpOptions
 
         google_client = GoogleGenAIClient(
-            api_key=api_key, http_options=HttpOptions(api_version="v1beta")
+            api_key=api_key,
+            http_options=HttpOptions(api_version="v1beta", timeout=1_200_000),
         )
         google_provider = GoogleProvider(client=google_client)
         return GoogleModel(params.model_name, provider=google_provider)

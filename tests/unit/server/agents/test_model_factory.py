@@ -100,6 +100,7 @@ class TestBuildModel:
 
         client = cast(Any, model)._provider.client
         assert client._api_client._http_options.api_version == "v1beta"
+        assert client._api_client._http_options.timeout == 1_200_000
 
 
 class TestCustomProviderModels:
@@ -216,6 +217,7 @@ class TestCustomProviderModels:
 
         client = cast(Any, model)._provider.client
         assert client._api_client._http_options.api_version == "v1beta"
+        assert client._api_client._http_options.timeout == 1_200_000
 
 
 class TestSecretResolutionErrorTranslation:
