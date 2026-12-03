@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import type { componentsV1, PhoenixClient } from "@arizeai/phoenix-client";
-import { addTraceNote } from "@arizeai/phoenix-client/traces";
+import { addTraceNote, getTraces } from "@arizeai/phoenix-client/traces";
 import { Command } from "commander";
 
 import { createPhoenixClient, resolveProjectId } from "../client";
@@ -29,6 +29,7 @@ import {
   getResponseErrorMessage,
   normalizeAnnotationInput,
 } from "./annotationMutations";
+import { chunkArray } from "./chunkArray";
 import {
   fetchSpanAnnotations,
   type SpanAnnotation,
@@ -203,6 +204,15 @@ interface TraceListOptions
    */
   until?: string;
   /**
+   * `--error` / `--no-error`: Filter by trace error status. `true` keeps only
+   * traces with at least one span whose status is ERROR; `false` keeps only
+   * traces with no ERROR spans. Undefined when neither flag is passed. The two
+   * flags are mutually exclusive. Requires Phoenix server >= 20.12.0.
+   *
+   * @example true
+   */
+  error?: boolean;
+  /**
    * `--max-concurrent <number>`: Maximum concurrent requests when fetching
    * annotations/notes or writing trace files to a directory. Defaults to 10.
    *
@@ -315,6 +325,55 @@ async function fetchTraceSpans(
   return allSpans;
 }
 
+/** Largest page the traces list endpoint accepts. */
+const TRACES_PAGE_LIMIT = 1000;
+
+/**
+ * Trace IDs per spans request when fetching the spans of known traces. Keeps
+ * the repeated `trace_id` query parameters well under URL length limits.
+ */
+const TRACE_IDS_PER_SPANS_REQUEST = 50;
+
+/**
+ * Fetch the IDs of the newest traces that match an error status, using the
+ * server-side `filter` expression on `GET /v1/projects/{id}/traces`.
+ *
+ * Filtering on the server means `--limit` counts matching traces, rather than
+ * a page of spans that may contain no matching traces at all.
+ */
+async function fetchTraceIdsByErrorStatus(
+  client: PhoenixClient,
+  projectId: string,
+  options: {
+    hasError: boolean;
+    startTime?: string;
+    endTime?: string;
+    limit: number;
+  }
+): Promise<string[]> {
+  const filter = options.hasError ? "error_count > 0" : "error_count == 0";
+  const traceIds: string[] = [];
+  let cursor: string | undefined;
+
+  do {
+    const { traces, nextCursor } = await getTraces({
+      client,
+      project: { projectId },
+      startTime: options.startTime,
+      endTime: options.endTime,
+      sort: "start_time",
+      order: "desc",
+      limit: Math.min(options.limit - traceIds.length, TRACES_PAGE_LIMIT),
+      cursor,
+      filter,
+    });
+    traceIds.push(...traces.map((trace) => trace.trace_id));
+    cursor = nextCursor ?? undefined;
+  } while (cursor && traceIds.length < options.limit);
+
+  return traceIds;
+}
+
 /**
  * Get the last N traces
  */
@@ -326,6 +385,7 @@ async function getLastNTraces(
     lastNMinutes?: number;
     since?: string;
     until?: string;
+    error?: boolean;
   } = {}
 ): Promise<Trace[]> {
   let startTime: string | undefined;
@@ -338,11 +398,36 @@ async function getLastNTraces(
     startTime = start.toISOString();
   }
 
-  const spans = await fetchProjectSpans(client, projectIdentifier, {
-    startTime,
-    endTime: options.until,
-    limit,
-  });
+  let spans: Span[];
+  if (options.error === undefined) {
+    spans = await fetchProjectSpans(client, projectIdentifier, {
+      startTime,
+      endTime: options.until,
+      limit,
+    });
+  } else {
+    const traceIds = await fetchTraceIdsByErrorStatus(
+      client,
+      projectIdentifier,
+      {
+        hasError: options.error,
+        startTime,
+        endTime: options.until,
+        limit,
+      }
+    );
+    spans = [];
+    for (const traceIdChunk of chunkArray({
+      items: traceIds,
+      size: TRACE_IDS_PER_SPANS_REQUEST,
+    })) {
+      spans.push(
+        ...(await fetchProjectSpans(client, projectIdentifier, {
+          traceIds: traceIdChunk,
+        }))
+      );
+    }
+  }
 
   const traceGroups = groupSpansByTrace({ spans });
 
@@ -603,6 +688,35 @@ async function traceGetHandler(
 }
 
 /**
+ * Describe `--error` / `--no-error` for progress output, so the message
+ * confirms which filter took effect.
+ */
+function describeErrorFilter(error: boolean | undefined): string {
+  if (error === undefined) {
+    return "";
+  }
+  return error ? "errored " : "error-free ";
+}
+
+/**
+ * Write the output for a trace list with no matches. JSON and raw output are
+ * an empty array rather than nothing, so a pipeline such as `| jq length`
+ * prints 0 instead of an empty line. Pretty output and a directory get only
+ * the "No traces found" progress message.
+ */
+function writeEmptyTraceList({
+  directory,
+  format,
+}: {
+  directory: string | undefined;
+  format: TraceListOptions["format"];
+}): void {
+  if (!directory && (format === "json" || format === "raw")) {
+    writeOutput({ message: formatTracesOutput({ traces: [], format }) });
+  }
+}
+
+/**
  * Handler for `trace list`
  */
 async function traceListHandler(
@@ -651,7 +765,7 @@ async function traceListHandler(
     const limit = options.limit || 10;
 
     writeProgress({
-      message: `Fetching last ${limit} trace(s)...`,
+      message: `Fetching last ${limit} ${describeErrorFilter(options.error)}trace(s)...`,
       noProgress: !options.progress,
     });
 
@@ -659,6 +773,7 @@ async function traceListHandler(
       lastNMinutes: options.lastNMinutes,
       since: options.since,
       until: options.until,
+      error: options.error,
     });
 
     if (traces.length === 0) {
@@ -666,6 +781,7 @@ async function traceListHandler(
         message: "No traces found",
         noProgress: !options.progress,
       });
+      writeEmptyTraceList({ directory, format: options.format });
       return;
     }
 
@@ -796,7 +912,23 @@ export function createTraceGetCommand(): Command {
 }
 
 export function createTraceListCommand(): Command {
-  return new Command("list")
+  // `--error` and `--no-error` write the same `error` option, so Commander
+  // would silently keep whichever came last. Record which ones were passed so
+  // the pair can be rejected as mutually exclusive.
+  const errorFlagsPassed = new Set<string>();
+  const command = new Command("list");
+  command.on("option:error", () => errorFlagsPassed.add("--error"));
+  command.on("option:no-error", () => errorFlagsPassed.add("--no-error"));
+  command.hook("preAction", () => {
+    if (errorFlagsPassed.size > 1) {
+      writeError({
+        message: "--error and --no-error are mutually exclusive; pass only one",
+      });
+      process.exit(ExitCode.INVALID_ARGUMENT);
+    }
+  });
+
+  return command
     .description("Fetch recent traces for the configured project")
     .argument("[directory]", "Directory to write trace files (optional)")
     .option("--endpoint <url>", "Phoenix API endpoint")
@@ -823,6 +955,14 @@ export function createTraceListCommand(): Command {
     .option(
       "--until <timestamp>",
       "Fetch traces whose spans started before this ISO timestamp (exclusive)"
+    )
+    .option(
+      "--error",
+      "Only fetch traces with at least one ERROR span. Cannot be combined with --no-error. Requires Phoenix server >= 20.12.0."
+    )
+    .option(
+      "--no-error",
+      "Only fetch traces with no ERROR spans. Cannot be combined with --error. Requires Phoenix server >= 20.12.0."
     )
     .option(
       "--max-concurrent <number>",

@@ -19,7 +19,7 @@ Manage private container registry access.
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -92,7 +92,7 @@ Passwords are encrypted at rest and are write-only.
 | 400 | The host or credentials are invalid (`ECR_CREDENTIALS_INVALID`), or the account does not match the host (`ECR_ACCOUNT_MISMATCH`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 403 | The caller does not have access to this operation (`FORBIDDEN`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 502 | Account ownership could not be verified (`ECR_OWNERSHIP_UNVERIFIABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Registry credentials are temporarily unavailable (`SERVICE_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 

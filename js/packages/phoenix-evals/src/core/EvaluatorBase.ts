@@ -9,11 +9,16 @@ import type {
 import type { ObjectMapping } from "../types/data";
 
 /**
- * Base class for all evaluators
+ * Base class for all evaluators.
+ *
+ * `ResultType` is what one evaluation produces: a single
+ * {@link EvaluationResult} for most evaluators, or one result per criterion
+ * for a criteria classification evaluator.
  */
 export abstract class EvaluatorBase<
   RecordType extends Record<string, unknown>,
-> implements EvaluatorInterface<RecordType> {
+  ResultType = EvaluationResult,
+> implements EvaluatorInterface<RecordType, ResultType> {
   readonly name: string;
   readonly kind: EvaluationKind;
   readonly optimizationDirection?: OptimizationDirection;
@@ -32,12 +37,12 @@ export abstract class EvaluatorBase<
     this.inputMapping = inputMapping;
     this.telemetry = telemetry;
   }
-  abstract evaluate(_example: RecordType): Promise<EvaluationResult>;
+  abstract evaluate(_example: RecordType): Promise<ResultType>;
 
   /**
    * Binds the input mapping to the evaluator. It makes a a copy of the evaluator and returns it.
    */
   abstract bindInputMapping(
     inputMapping: ObjectMapping<RecordType>
-  ): EvaluatorBase<RecordType>;
+  ): EvaluatorBase<RecordType, ResultType>;
 }

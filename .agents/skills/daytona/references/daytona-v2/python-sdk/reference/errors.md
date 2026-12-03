@@ -99,6 +99,7 @@
 - [ImageNotReadyError](#imagenotreadyerror)
 - [ImageFormatOutdatedError](#imageformatoutdatederror)
 - [ImageBuildFailedError](#imagebuildfailederror)
+- [ImageBuildTimeoutError](#imagebuildtimeouterror)
 - [ImageClassMismatchError](#imageclassmismatcherror)
 - [ImageNameTakenError](#imagenametakenerror)
 - [ImageNameReservedError](#imagenamereservederror)
@@ -149,6 +150,15 @@ Every keyword is optional; an error built by the caller carries only what
 it is given. A subclass with defaults (`ClientTimeoutError`, ...) uses its
 default for a keyword that is omitted or `None`, as the TypeScript SDK does
 for `undefined`.
+
+`page_cursor` is set on an error that ends an `iter()` walk: the
+cursor of the page whose read failed (`None` for the walk's first page
+without a cursor, and on every other error). Pass it as `cursor` to the
+same `iter()` to resume with that page.
+
+**Attributes**:
+
+- `page_cursor` _Optional\[str\] = None_
 
 #### DaytonaError.\_\_init\_\_
 
@@ -289,7 +299,11 @@ class SandboxTerminalStateError(ConflictError)
 
 A lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
 
-`state` is the observed public sandbox state (e.g. `"destroyed"`).
+`state` is the observed public sandbox state (e.g. `"destroyed"`). It
+can be a state the operation fell back to rather than its target: a
+`pause()` that fails reports `started`, and a `resume()` that
+cannot finish reports `stopped`. Either way, the operation did not
+complete.
 `reason` is the server's explanation of that state, when it gave one
 (for example why a deletion did not finish); the message ends with it.
 
@@ -309,7 +323,17 @@ def __init__(sandbox_id: str,
 class PreconditionFailedError(DaytonaError)
 ```
 
-HTTP 412 — the `If-Match` revision no longer matches (network policy CAS).
+HTTP 412 — the `If-Match` revision no longer matches.
+
+Raised by the conditional writes (network policy, sandbox secrets) when
+the ETag passed as `if_match` is stale: read the resource again and
+retry with its new `etag`. Pass the ETag exactly as returned (an opaque,
+quoted string). The SDK refuses an empty one, or one that is not printable
+ASCII or has leading or trailing spaces, with `BadRequestError` (400)
+before sending; any other value is sent as given, and the API answers 400,
+not 412, for some values it cannot parse.
+A create-only `secrets.set(..., if_not_exists=True)` that finds the
+secret raises the subclass `SecretAlreadyExistsError`.
 
 ## SecretAlreadyExistsError
 
@@ -366,8 +390,8 @@ class RateLimitError(DaytonaError, _shared.DaytonaRateLimitError)
 ```
 
 HTTP 429. `RATE_LIMITED` and `TOO_MANY_REQUESTS` raise this class
-itself (read `code` to tell them apart); `LIMIT_EXCEEDED` and
-`OVERLOADED` raise its subclasses.
+itself (read `code` to tell them apart); `LIMIT_EXCEEDED`,
+`OVERLOADED` and `DELETE_LOCK_TIMEOUT` raise its subclasses.
 
 ## LimitExceededError
 
@@ -399,11 +423,17 @@ def __init__(message: str,
 class ImageTooLargeError(ConflictError)
 ```
 
+`IMAGE_TOO_LARGE` (409): `max_bytes` is the limit and `bytes` the image's size.
+Each is `None` when the refusal omits it or carries a malformed value.
+
 ## SnapshotTooLargeError
 
 ```python
 class SnapshotTooLargeError(ConflictError)
 ```
+
+`SNAPSHOT_TOO_LARGE` (409): `max_bytes` is the limit and `bytes` the snapshot's
+size. Each is `None` when the refusal omits it or carries a malformed value.
 
 ## PreconditionRequiredError
 
@@ -1012,6 +1042,31 @@ def __init__(message: str,
              source: Optional[str] = None,
              image_id: Optional[str] = None,
              build_error: Optional[str] = None,
+             **fields: Unpack[_ErrorFields]) -> None
+```
+
+## ImageBuildTimeoutError
+
+```python
+class ImageBuildTimeoutError(RequestTimeoutError)
+```
+
+A build the server accepted did not finish within the caller's build
+budget (`create_from_build()`'s `build_timeout`): 408,
+`REQUEST_TIMEOUT`, source `SDK`. The build keeps running on the server;
+`image_id` names the image, so it can be followed
+(`images.follow_build_logs`), waited on (`images.get(..., wait="ready")`)
+or deleted.
+
+#### ImageBuildTimeoutError.\_\_init\_\_
+
+```python
+def __init__(message: str,
+             *,
+             status_code: Optional[int] = None,
+             code: Optional[str] = None,
+             source: Optional[str] = None,
+             image_id: Optional[str] = None,
              **fields: Unpack[_ErrorFields]) -> None
 ```
 

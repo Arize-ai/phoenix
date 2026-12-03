@@ -166,6 +166,82 @@ test.describe("application frame overlays", () => {
     );
   });
 
+  test("tall non-fullscreen dialogs clear the top navigation", async ({
+    page,
+    request,
+  }) => {
+    const datasetName = `app-frame-tall-dialog-${Date.now()}`;
+    const createDatasetResponse = await request.post(
+      "/v1/datasets/upload?sync=true",
+      {
+        data: {
+          action: "create",
+          name: datasetName,
+          inputs: [{ question: "What is 2+2?" }],
+          outputs: [{ answer: "4" }],
+        },
+      }
+    );
+    expect(createDatasetResponse.ok()).toBeTruthy();
+    const datasetId: string = (await createDatasetResponse.json()).data
+      .dataset_id;
+
+    const experimentName = `tall-metadata-${Date.now()}`;
+    const metadata = Object.fromEntries(
+      Array.from({ length: 60 }, (_, index) => [`key_${index}`, index])
+    );
+    const createExperimentResponse = await request.post(
+      `/v1/datasets/${datasetId}/experiments`,
+      { data: { name: experimentName, metadata } }
+    );
+    expect(createExperimentResponse.ok()).toBeTruthy();
+
+    await page.goto(`/datasets/${datasetId}/experiments`);
+    await page
+      .getByRole("button", { name: "Experiment action menu" })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "View details" }).click();
+
+    const dialog = page.getByRole("dialog").filter({ hasText: experimentName });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('"key_0"')).toBeVisible();
+    // The dialog zooms in from scale(0.8), which would report a box that
+    // starts lower than its resting position.
+    await dialog.evaluate((element) =>
+      Promise.all(
+        element.getAnimations({ subtree: true }).map(({ finished }) => finished)
+      )
+    );
+
+    const [dialogGeometry, viewportGeometry, topNavGeometry, pxiGeometry] =
+      await Promise.all([
+        dialog.boundingBox(),
+        page.getByTestId("application-viewport").boundingBox(),
+        page.getByTestId("application-top-navigation").boundingBox(),
+        page.getByRole("button", { name: "Ask PXI" }).boundingBox(),
+      ]);
+
+    expect(dialogGeometry).not.toBeNull();
+    expect(viewportGeometry).not.toBeNull();
+    expect(topNavGeometry).not.toBeNull();
+    expect(pxiGeometry).not.toBeNull();
+
+    const bottomMargin =
+      viewportGeometry!.y +
+      viewportGeometry!.height -
+      dialogGeometry!.y -
+      dialogGeometry!.height;
+    // A dialog short enough to be centered with room to spare proves nothing.
+    expect(bottomMargin).toBeLessThan(topNavGeometry!.height * 2);
+    expect(dialogGeometry!.y).toBeGreaterThanOrEqual(
+      topNavGeometry!.y + topNavGeometry!.height
+    );
+    expect(dialogGeometry!.y).toBeGreaterThanOrEqual(
+      pxiGeometry!.y + pxiGeometry!.height
+    );
+  });
+
   test("centers notifications within the application viewport", async ({
     page,
   }) => {

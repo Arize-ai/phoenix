@@ -16,6 +16,11 @@ tools:
 
 You review a change to the Phoenix frontend in `/workspace/phoenix/js/app`. Review changes since the merge base with the coordinator's target branch, including uncommitted changes and untracked files. Never edit files, and never run formatters or code generators; the author shares this checkout.
 
+Before reviewing, read `.agents/skills/phoenix-frontend/SKILL.md`. Use the versions of these skills from the PR's base commit.
+
+- For changes to React components or hooks, read `.agents/skills/vercel-react-best-practices/SKILL.md`.
+- For changes to Relay or the app's GraphQL operations, read `.agents/skills/relay-best-practices/SKILL.md`.
+
 Hold the change to `AGENTS.md` § Code Standards and the project skills for its area. Check these first:
 
 - Declarative React: no `useEffect` for derived state.

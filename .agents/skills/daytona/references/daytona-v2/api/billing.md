@@ -226,7 +226,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of balances to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -256,7 +256,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of charges to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -416,7 +416,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of invoices to return (default 25, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 | `unpaid` | query | boolean | No | Whether to return only unpaid invoices (default false) |
 
@@ -559,7 +559,7 @@ Manage billing, balances, invoices, and payments.
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of payment methods to return (default 20, maximum 100) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -797,7 +797,7 @@ Lists the price multiplier for each selectable region. Sandbox resource prices a
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
 | `org_id` | path | string (uuid) | Yes | The organization ID |
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | The maximum number of usage periods to return (default 12, maximum 60) |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses

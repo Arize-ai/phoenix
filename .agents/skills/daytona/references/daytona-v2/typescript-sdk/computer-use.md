@@ -34,7 +34,7 @@ Computer Use is used when a task needs a graphical desktop instead of an API or 
 
 - **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
 
-- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image as a base64 string. The virtual display runs at 1280x720 unless start sets another resolution.
+- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image. The virtual display runs at 1280x720 unless start sets another resolution.
 
 - **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API. Typing sends any text, including symbols and non-ASCII characters. A delay between characters slows typing for applications that drop fast input.
 
@@ -49,6 +49,11 @@ Start Computer Use to bring up a desktop that a program can see and control. A d
 The desktop of a sandbox is a group of processes that an add-on inside the sandbox starts and supervises. A start also brings up a VNC server on the display of the desktop, so that a person can watch the desktop while a program controls it.
 
 Start Computer Use before any input, accessibility, screenshot, display, or recording start call. A start launches D-Bus, Xvfb, the window manager, and x11vnc, and marks the desktop failed if the X server or the VNC server does not accept connections within 5 s. A start returns the status of each process, and one made during another start or a restart waits for that to finish. A start on a failed desktop returns an error, so call [restart](#restart-computer-use) to recover it.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
+4. Click **Start Desktop**
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -94,6 +99,11 @@ A restart of a sandbox desktop is valid from every state and is the only way out
 
 Restart Computer Use when [get status](#get-status) reports a failed desktop. Concurrent restart calls join the same in-flight restart and receive the same result.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
+4. Click **Restart Desktop**
+
 ```typescript
 import { Daytona } from '@daytona/sdk';
 
@@ -135,11 +145,11 @@ Get the status before the first action, while a start is in progress, and after 
 | **`session_ended`**           | Windows and macOS only. The interactive desktop session ended or left the console.            |
 | **`session_replaced`**        | Windows only. Another interactive desktop session replaced the one the desktop was bound to.  |
 
-| **Python**       | **TypeScript**  | **Description**                      |
-| ---------------- | --------------- | ------------------------------------ |
-| `raw_status`     | `rawStatus`     | The status value the API returned.   |
-| `raw_desktop`    | `rawDesktop`    | The desktop value the API returned.  |
-| `cause.raw_code` | `cause.rawCode` | The cause code the API returned.     |
+| **Python**       | **TypeScript**  | **Go**          | **Description**                      |
+| ---------------- | --------------- | --------------- | ------------------------------------ |
+| `raw_status`     | `rawStatus`     | `RawStatus`     | The status value the API returned.   |
+| `raw_desktop`    | `rawDesktop`    | `RawDesktop`    | The desktop value the API returned.  |
+| `cause.raw_code` | `cause.rawCode` | `Cause.RawCode` | The cause code the API returned.     |
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -197,7 +207,7 @@ Get all process statuses after an error or a [process restart](#restart-process)
 | **`Failed`**           | Whether the supervisor gave up on the process: `xvfb` after it exits, the other processes after their automatic restarts run out. A process restart or a desktop restart clears it. |
 | **`AutoRestart`**      | Whether the supervisor restarts the process automatically.          |
 | **`RestartAttempts`**  | Exits in a row within 30 s of starting. It reaches `6` when the supervisor marks the process failed. Resets after a run of 30 s or longer, a process restart, or a desktop start. |
-| **`RestartBackoffMs`** | Current restart backoff in milliseconds. The SDKs return it in seconds, as `restart_backoff` in Python and `restartBackoffSeconds` in TypeScript. |
+| **`RestartBackoffMs`** | Current restart backoff in milliseconds. The SDKs return it as `restart_backoff` in seconds in Python, `restartBackoffSeconds` in seconds in TypeScript, and `RestartBackoff`, a `time.Duration`, in Go. |
 | **`Priority`**         | Relative startup priority within the desktop stack.                 |
 
 ```typescript
@@ -740,7 +750,7 @@ Screenshot operations capture the pixels of a screen as an image. A program that
 
 A screenshot in a sandbox captures the virtual screen, without the cursor.
 
-Use screenshot operations to check the state of an application after each action. Screenshots return the image as a base64 string, its encoded size in bytes, and the pointer coordinates when the cursor is requested. The SDKs take every variant through one screenshot method, where a region selects the region variant and a format, quality, or scale selects the compressed one. The show cursor parameter works with every variant and does not select the compressed one.
+Use screenshot operations to check the state of an application after each action. Screenshots return the image, its encoded size in bytes, and the pointer coordinates when the cursor is requested. The SDKs take every variant through one screenshot method, where a region selects the region variant and a format, quality, or scale selects the compressed one. The show cursor parameter works with every variant and does not select the compressed one.
 
 ### Take full screen
 
@@ -865,18 +875,18 @@ Screen recording is the capture of a desktop as a video over time. A recording s
 
 A recording in a sandbox is an MP4 file that is captured at 10 frames per second and stored inside the sandbox. It runs until a stop or one of its caps ends it.
 
-Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline. The TypeScript SDK and the API use the camelCase field names, and the Python SDK uses the snake_case names of the same fields.
+Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline. The TypeScript SDK and the API use camelCase field names, the Python SDK snake_case names, and the Go SDK exported names.
 
 | **Field**              | **Description**                                                                                           |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `id`               | Recording ID, prefixed `rec_`. Used for stop, get, download, and delete.                                 |
-| `fileName`, `file_name` | `<label>-<id>.mp4`. Label characters other than letters, digits, and `-` are replaced with `_`. The label defaults to `recording`. |
-| `filePath`, `file_path` | Path of the file inside the sandbox.                                                                 |
-| `startTime`, `start_time` | Start time: an RFC 3339 string in TypeScript and the API, a `datetime` in Python.                 |
-| `endTime`, `end_time` | End time, in the same type as the start time. Absent until the recording is finalized.               |
-| `status`           | See the status table below.                                                                               |
-| `durationSeconds`, `duration_seconds` | Elapsed seconds while active, or the final duration.                                   |
-| `sizeBytes`, `size_bytes` | Current file size while active, or the final size.                                                 |
+| `id`, `ID` | Recording ID, prefixed `rec_`. Used for stop, get, download, and delete.                                 |
+| `fileName`, `file_name`, `FileName` | `<label>-<id>.mp4`. Label characters other than letters, digits, and `-` are replaced with `_`. The label defaults to `recording`. |
+| `filePath`, `file_path`, `FilePath` | Path of the file inside the sandbox.                                                                 |
+| `startTime`, `start_time`, `StartTime` | Start time: an RFC 3339 string in TypeScript and the API, a `datetime` in Python, a `time.Time` in Go.                 |
+| `endTime`, `end_time`, `EndTime` | End time, in the same type as the start time. Absent, or zero in Go, until the recording is finalized.               |
+| `status`, `Status` | See the status table below.                                                                               |
+| `durationSeconds`, `duration_seconds`, `Duration` | Elapsed seconds while active, or the final duration. Go returns a `*time.Duration`, nil until reported.                                   |
+| `sizeBytes`, `size_bytes`, `SizeBytes` | Current file size while active, or the final size. Go returns a `*int64`, nil until reported.                                                 |
 
 | **Status**                   | **Meaning**                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------ |

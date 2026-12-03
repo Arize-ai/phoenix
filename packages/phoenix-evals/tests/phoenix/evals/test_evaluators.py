@@ -767,6 +767,31 @@ class TestCreateEvaluatorDecorator:
     @pytest.mark.parametrize(
         ("returned", "expected_score", "expected_label"),
         [
+            ((0.8, True), 0.8, "True"),
+            ((True, 0.8), 0.8, "True"),
+            ((False, 0.25), 0.25, "False"),
+            ((1, False), 1, "False"),
+            ((True,), 1.0, "True"),
+            ((True, False), 0.0, "True"),
+            ((0.8,), 0.8, None),
+        ],
+    )
+    def test_create_evaluator_tuple_number_and_bool_ignore_order(
+        self, returned, expected_score, expected_label
+    ):
+        """A bool is the label and a number is the score, whichever comes first."""
+
+        @create_evaluator(name="order_evaluator", kind="code")
+        def test_func(input_text: str) -> tuple:
+            return returned
+
+        score = test_func.evaluate({"input_text": "test"})[0]
+        assert score.score == expected_score
+        assert score.label == expected_label
+
+    @pytest.mark.parametrize(
+        ("returned", "expected_score", "expected_label"),
+        [
             pytest.param(np.int64(3), 3, None, id="np.int64"),
             pytest.param(np.float32(0.25), 0.25, None, id="np.float32"),
             pytest.param(np.bool_(True), 1.0, "True", id="np.bool_"),

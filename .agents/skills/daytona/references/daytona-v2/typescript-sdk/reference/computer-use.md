@@ -10,6 +10,7 @@
 - [MouseService](#mouseservice)
 - [RecordingService](#recordingservice)
 - [ScreenService](#screenservice)
+- [parseComputerUseStatus](#parsecomputerusestatus)
 - [RecordingDownloadOptions](#recordingdownloadoptions)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
@@ -621,6 +622,13 @@ progress and cancellation.
 get(id: string): Promise<ComputerUseRecording>;
 ```
 
+Read one recording, a live one included. While `endTime` is unset the
+recording is live, and its `status` is `recording`, `stopping`,
+`duration_limit_reached` or `size_limit_reached` (a limit was hit and the
+file is still being finalized), so do not use its file yet. A recording
+whose capture failed is still returned, with `status` `failed`; check a
+final recording's `status` as described on `stop()` before using its file.
+
 **Parameters**:
 
 - `id` _string_
@@ -635,6 +643,13 @@ get(id: string): Promise<ComputerUseRecording>;
 list(): Promise<ComputerUseRecordingsResponse>;
 ```
 
+List the live and retained recordings (one response, not paginated).
+Failed recordings stay in the list with `status` `failed`. A recording
+without `endTime` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also reported while
+a limit-ended recording is being finalized); check a final recording's
+`status` as described on `stop()`.
+
 **Returns**:
 
 - `Promise<ComputerUseRecordingsResponse>`
@@ -644,6 +659,14 @@ list(): Promise<ComputerUseRecordingsResponse>;
 ```ts
 start(request: ComputerUseRecordingStartRequest = {}): Promise<ComputerUseRecording>;
 ```
+
+Start recording the desktop and return the new recording (`status`
+`recording`). Throws `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`)
+while the desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording whose
+capture fails after it started is reported with `status` `failed` by
+`stop()`, `get()` and `list()`.
 
 **Parameters**:
 
@@ -659,6 +682,15 @@ start(request: ComputerUseRecordingStartRequest = {}): Promise<ComputerUseRecord
 stop(request: ComputerUseRecordingStopRequest): Promise<ComputerUseRecording>;
 ```
 
+Stop a recording and return its final metadata (`endTime` set). A
+successful return does not mean the file is usable: check `status`
+first. A recording is final once `endTime` is set, and only a final
+`completed`, `duration_limit_reached` or `size_limit_reached` recording
+has a usable file at `filePath`. `failed` (the capture ended on its own or
+produced no usable output) has none, and `interrupted` (the encoder had to
+be killed) may leave a partial or unplayable file. The vocabulary is open:
+treat any other value as not usable.
+
 **Parameters**:
 
 - `request` _ComputerUseRecordingStopRequest_
@@ -666,6 +698,19 @@ stop(request: ComputerUseRecordingStopRequest): Promise<ComputerUseRecording>;
 **Returns**:
 
 - `Promise<ComputerUseRecording>`
+
+**Example:**
+
+```ts
+const rec = await sandbox.computerUse.recording.start({ label: 'demo' })
+// ... drive the desktop ...
+const done = await sandbox.computerUse.recording.stop({ id: rec.id })
+if (['completed', 'duration_limit_reached', 'size_limit_reached'].includes(done.status)) {
+  const data = await sandbox.computerUse.recording.download(done.id)
+} else {
+  console.warn(`recording ${done.id} ended ${done.status}`)
+}
+```
 
 ***
 
@@ -709,6 +754,23 @@ Capture the screen, or `options.region` of it. Setting any of `format`,
 **Returns**:
 
 - `Promise<ComputerUseScreenshotResponse>`
+
+***
+
+## parseComputerUseStatus
+
+```ts
+function parseComputerUseStatus(body: unknown): ComputerUseStatusResponse;
+```
+
+Decodes a computer-use status response body exactly as
+`sandbox.computerUse.status()` does, for apps that reach the toolbox through
+their own transport. `body` is the decoded JSON value of the toolbox's
+`GET /computeruse/status` response (`await response.json()`), not the
+response text, which is refused as not an object. An unrecognized status/desktop pair comes back as
+`{ status: 'unknown', desktop: 'unknown' }` with the raw values; a body that
+breaks the contract throws `BadRequestError` (400, `BAD_REQUEST`, source
+`SDK`) naming the field. The result is frozen.
 
 ***
 

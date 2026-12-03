@@ -771,29 +771,28 @@ class OpenAICompatibleClient(PlaygroundClient["AsyncOpenAI"]):
                     continue
                 choice = oai_chunk.choices[0]
                 delta = choice.delta
-                if choice.finish_reason is None:
-                    if isinstance(chunk_content := delta.content, str):
-                        tc = TextChunk(content=chunk_content)
-                        text_chunks.append(tc)
-                        yield tc
-                    if (tool_calls := delta.tool_calls) is not None:
-                        for tool_call_index, tool_call in enumerate(tool_calls):
-                            tool_call_id = (
-                                tool_call.id
-                                if tool_call.id is not None
-                                else tool_call_ids[tool_call_index]
+                if isinstance(chunk_content := delta.content, str):
+                    tc = TextChunk(content=chunk_content)
+                    text_chunks.append(tc)
+                    yield tc
+                if (tool_calls := delta.tool_calls) is not None:
+                    for tool_call_index, tool_call in enumerate(tool_calls):
+                        tool_call_id = (
+                            tool_call.id
+                            if tool_call.id is not None
+                            else tool_call_ids[tool_call_index]
+                        )
+                        tool_call_ids[tool_call_index] = tool_call_id
+                        if (function := tool_call.function) is not None:
+                            tcc = ToolCallChunk(
+                                id=tool_call_id,
+                                function=FunctionCallChunk(
+                                    name=function.name or "",
+                                    arguments=function.arguments or "",
+                                ),
                             )
-                            tool_call_ids[tool_call_index] = tool_call_id
-                            if (function := tool_call.function) is not None:
-                                tcc = ToolCallChunk(
-                                    id=tool_call_id,
-                                    function=FunctionCallChunk(
-                                        name=function.name or "",
-                                        arguments=function.arguments or "",
-                                    ),
-                                )
-                                tool_call_chunks[tcc.id].append(tcc)
-                                yield tcc
+                            tool_call_chunks[tcc.id].append(tcc)
+                            yield tcc
 
             if token_usage is not None:
                 span.set_attributes(dict(self._llm_token_counts(token_usage)))
@@ -1399,6 +1398,8 @@ class PerplexityClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.TOGETHER,
     model_names=[
         PROVIDER_DEFAULT,
+        "stepfun-ai/Step-5",
+        "moonshotai/Kimi-K3.1-Pro",
         "moonshotai/Kimi-K3",
         "moonshotai/Kimi-K2.5",
         "deepseek-ai/DeepSeek-V4.1-Flash",
@@ -1436,6 +1437,7 @@ class ZAIClient(OpenAICompatibleClient):
     model_names=[
         PROVIDER_DEFAULT,
         "muse-wonder-1.0",
+        "muse-ember-1.0",
         "muse-spark-1.3",
         "muse-spark-1.3-contributor",
         "muse-spark-1.2",
@@ -2018,6 +2020,7 @@ OPENAI_REASONING_MODELS = [
     "gpt-6-astra",
     "gpt-6-sol",
     "gpt-6-luna",
+    "gpt-5.6",
     "gpt-5.6-sol",
     "gpt-5.6-terra",
     "gpt-5.6-luna",
@@ -2195,10 +2198,7 @@ ANTHROPIC_EXTENDED_THINKING_MODELS = [
     "claude-opus-4-6",
     "claude-sonnet-4-6",
     "claude-opus-4-5",
-    "claude-sonnet-4-5",
     "claude-haiku-4-5",
-    "claude-sonnet-4-0",
-    "claude-opus-4-0",
 ]
 
 # Anthropic models that accept a `tool_choice` of type `any` or `tool`. Newer models
@@ -2592,17 +2592,10 @@ class AnthropicClient(PlaygroundClient["AsyncAnthropic"]):
                         OUTPUT_VALUE, event.message.model_dump_json(exclude_none=True)
                     )
                     span.set_attribute(OUTPUT_MIME_TYPE, OpenInferenceMimeTypeValues.JSON.value)
-                    usage = event.message.usage
-                    output_token_counts: dict[str, Any] = {}
-                    if usage.output_tokens:
-                        output_token_counts[LLM_TOKEN_COUNT_COMPLETION] = usage.output_tokens
-                    if cache_read_tokens := getattr(usage, "cache_read_input_tokens", None):
-                        if cache_read_tokens is not None:
-                            output_token_counts[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ] = (
-                                cache_read_tokens
-                            )
-                    if output_token_counts:
-                        span.set_attributes(output_token_counts)
+                    # The final snapshot has the usage that message_delta updated (for example
+                    # after server tools run), so it replaces the counts from message_start.
+                    if event.message.usage:
+                        self._anthropic_apply_usage_to_span(span, event.message.usage)
                 elif event.type == "content_block_stop" and event.content_block.type == "tool_use":
                     tool_call_chunk = ToolCallChunk(
                         id=event.content_block.id,
@@ -2700,18 +2693,10 @@ class AnthropicClient(PlaygroundClient["AsyncAnthropic"]):
         return content
 
 
-GEMINI_2_5_MODELS = [
-    "gemini-2.5-pro",  # Will be deprecated and will be shut down on June 17, 2026.
-    "gemini-2.5-flash",  # Will be deprecated and will be shut down on June 17, 2026.
-    "gemini-2.5-flash-lite",  # Will be deprecated and will be shut down on July 22, 2026.
-]
-
-
 @register_llm_client(
     provider_key=GenerativeProviderKey.GOOGLE,
     model_names=[
         PROVIDER_DEFAULT,
-        *GEMINI_2_5_MODELS,
     ],
 )
 class GoogleClient(PlaygroundClient["GoogleAsyncClient"]):
@@ -3612,12 +3597,6 @@ async def _get_builtin_provider_client(
             "LLMClientFactory[GoogleAsyncClient]",
             LLMClientFactory(create_google_client, google_rate_limit_key(api_key, None)),
         )
-        if model_name in GEMINI_2_5_MODELS:
-            return GoogleClient(
-                client_factory=google_client_factory,
-                model_name=model_name,
-                provider=provider,
-            )
         return GoogleGemini3Client(
             client_factory=google_client_factory,
             model_name=model_name,
@@ -4251,12 +4230,6 @@ async def _get_custom_provider_client(
             google_genai_client_factory = cfg.get_client_factory(extra_headers=headers)
         except Exception as e:
             raise BadRequest(f"Failed to create {cfg.type} client factory: {e}")
-        if model_name in GEMINI_2_5_MODELS:
-            return GoogleClient(
-                client_factory=google_genai_client_factory,
-                model_name=model_name,
-                provider=provider,
-            )
         return GoogleGemini3Client(
             client_factory=google_genai_client_factory,
             model_name=model_name,

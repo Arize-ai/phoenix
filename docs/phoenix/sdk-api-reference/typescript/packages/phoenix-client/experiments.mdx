@@ -233,6 +233,19 @@ This is why the `createClassificationEvaluator()` prompt can reference `{{input.
 
 For code-based evaluators created with `asExperimentEvaluator()`, those same fields are available inside `evaluate({ input, output, expected, metadata, traceId })`.
 
+## Criteria Classification Evaluators
+
+A `createClassificationEvaluator()` evaluator with a list of criteria as `choices` answers all its criteria in one request. See [Classify Multiple Criteria](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria).
+
+`runExperiment()`, `evaluateExperiment()`, and `resumeEvaluation()` record each criterion as a separate evaluation with the criterion's name:
+
+- A criterion that the evaluator cannot classify is recorded with no score and no label. Its explanation is the failure reason, and `metadata.failure_kind` is the failure kind.
+- If the evaluator throws, each criterion records the error.
+- `resumeEvaluation()` runs the evaluator again when one or more criteria evaluations are missing or have an error. It records all criteria again.
+- A criterion recorded with a `failure_kind` counts as complete, so `resumeEvaluation()` does not run it again.
+
+`getExperimentEvaluators()` rejects a criteria classification evaluator, because the evaluator records more than one evaluation.
+
 ## Trace-Based Evaluation
 
 Each task run captures an OpenTelemetry trace ID. Evaluators can use `traceId` to fetch the task's spans from Phoenix and evaluate the execution trajectory — for example, verifying that specific tool calls were made or inspecting intermediate steps.

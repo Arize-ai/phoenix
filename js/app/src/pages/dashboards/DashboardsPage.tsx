@@ -1,12 +1,6 @@
 import { css } from "@emotion/react";
 import { Suspense } from "react";
-import {
-  Navigate,
-  Outlet,
-  useLoaderData,
-  useNavigate,
-  useParams,
-} from "react-router";
+import { Outlet, useLoaderData, useNavigate, useParams } from "react-router";
 import invariant from "tiny-invariant";
 
 import { Flex, Loading } from "@phoenix/components";
@@ -99,17 +93,6 @@ export function DashboardsPage() {
 }
 
 export function DashboardsEmptyPage() {
-  const lastSelectedDashboardProjectId = usePreferencesContext(
-    (state) => state.lastSelectedDashboardProjectId
-  );
-  if (lastSelectedDashboardProjectId) {
-    return (
-      <Navigate
-        to={`/dashboards/projects/${lastSelectedDashboardProjectId}`}
-        replace
-      />
-    );
-  }
   return (
     <EmptyStateArea>
       <EmptyState

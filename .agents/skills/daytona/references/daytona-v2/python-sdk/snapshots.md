@@ -30,7 +30,7 @@ Snapshots let a new sandbox resume a running state without booting and repeating
 
 - **Checkpoints of running work.** A full snapshot saves the memory and disk of a running sandbox. A restore resumes the captured processes instead of starting them again. The capture runs in the background, and the source sandbox keeps running if the capture fails.
 
-- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, served from a warm template, or restored from a memory snapshot.
+- **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
 
 - **Evaluation and reinforcement learning (RL).** Each test case or episode resumes from the same snapshot. Results do not depend on another run. Every restored sandbox keeps the CPU, memory, and disk of the source, so each run gets the same resources.
 
@@ -44,14 +44,19 @@ Create a snapshot to copy the memory and disk of a running sandbox at one point 
 
 A snapshot is taken from a running sandbox. The sandbox is paused while its memory and disk are captured and resumes afterwards, so a failed capture leaves the source running as before.
 
-Create a snapshot of a running sandbox and wait until it is ready, then [restore it](#restore-snapshots) into new sandboxes. Deleting the source sandbox during the capture fails the snapshot. The source can be a persistent sandbox, one served from a warm template, or one restored from a memory snapshot. The snapshot starts as pending, is building while the host captures the sandbox, and becomes ready when the capture of the sandbox finishes.
+Create a snapshot of a running sandbox and wait until it is ready, then [restore it](#restore-snapshots) into new sandboxes. Deleting the source sandbox during the capture fails the snapshot. The source can be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. The snapshot starts as pending, is building while the host captures the sandbox, and becomes ready when the capture of the sandbox finishes.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Snapshot**
+4. Enter the name in **Snapshot name**
+5. Click **Create snapshot**
 
 ```python
 from daytona import Daytona
 
 daytona = Daytona()
-# Snapshot capture needs a sandbox that is persistent, served from a warm template,
-# or restored from a memory snapshot
+# A sandbox created from the default image can be captured
 sandbox = daytona.v2.create()
 
 snapshot = sandbox.create_snapshot("my-snapshot")
@@ -64,13 +69,13 @@ print(snapshot.id, snapshot.kind, snapshot.status)
 
 > **Notes:**
 >
-> - **Prerequisites:** The sandbox must be running. The sandbox must be persistent, served from a warm template, or restored from a memory snapshot.
-> - **Compatibility:** A sandbox created from a filesystem snapshot, or an ephemeral sandbox with volumes attached, cannot be captured. Windows and macOS sandboxes cannot be captured.
+> - **Prerequisites:** The sandbox must be running. The sandbox must be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
+> - **Compatibility:** A sandbox that is not persistent and was created from a filesystem snapshot, or a sandbox with volumes attached, cannot be captured. Windows and macOS sandboxes cannot be captured.
 > - **Polling:** Repeat daytona.v2.snapshots.get() with wait set to `"ready"` until the status is `ready` or `failed`.
 
 | **Kind**         | **Captures**                                         | **Restore behavior**                                                                                                                                                  |
 | ---------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`full`**       | Memory and disk of a Linux sandbox                   | Resumes the captured processes and memory. Requires a sandbox that is persistent, served from a warm template, or restored from a memory snapshot. Restores in its home region. Where cross-region restore is enabled, a snapshot of a sandbox that is not persistent also restores in a region whose hosts have the same CPU model and hypervisor version. |
+| **`full`**       | Memory and disk of a Linux sandbox                   | Resumes the captured processes and memory. Requires a sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. Restores in its home region. Where cross-region restore is enabled, a snapshot of a sandbox that is not persistent also restores in a region whose hosts have the same CPU model and hypervisor version. |
 | **`checkpoint`** | Processes, memory, and GPU memory of a GPU sandbox   | Resumes in a new GPU sandbox. See [GPU sandboxes](../platform/gpu-sandboxes.md).                                                                                          |
 
 | **Status**      | **Meaning**                                                                                                                                                                 |
@@ -87,6 +92,11 @@ Restore a snapshot to load the captured memory and disk into a new sandbox, whic
 A restored sandbox is a new sandbox that continues the processes and memory of the source, with its CPU, memory, disk, and persistence. The snapshot depends on the CPU model and hypervisor version of the host it was captured on.
 
 Restore a snapshot once for a fast start, or many times to branch several sandboxes from one state. The restore runs on the capturing host when that host can take it, and otherwise on another host of the region with the same CPU model and hypervisor version. Where cross-region restore is enabled, a restore in another region waits while the snapshot is copied.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the snapshot in **Source**
+4. Click **Create Sandbox**
 
 ```python
 from daytona import Daytona
@@ -111,6 +121,7 @@ sandbox = daytona.v2.create_from_snapshot("my-snapshot")
 > **Notes:**
 >
 > - **Prerequisites:** The snapshot must be ready.
+> - **Recovery:** When no host of the region with the same CPU model and hypervisor version can take the restore, the restore is refused, so retry it later.
 
 ## Operations
 
@@ -193,6 +204,9 @@ A get of a snapshot returns the same details as a list, for one snapshot. The st
 
 Use a get to follow a capture: repeat it with wait set to ready until the status is ready or failed. The name search cannot get a snapshot, and a value that matches the ID of one snapshot and the name of another is refused. A ready snapshot can be restored, and a failed one holds the reason in its error.
 
+1. Go to [Daytona Snapshots ↗](https://app.daytona.com/dashboard/snapshots)
+2. Click the snapshot
+
 ```python
 from daytona import Daytona
 
@@ -214,9 +228,9 @@ A snapshot cannot be deleted while a sandbox restored from it exists, including 
 
 Delete the sandboxes restored from a snapshot first, then delete the snapshot from the dashboard or programmatically. The [audit logs](./audit-logs.md) record each snapshot delete.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/snapshots)
-2. Open the actions menu of a snapshot and click **Delete**
-3. Click **Delete** to confirm
+1. Go to [Daytona Snapshots ↗](https://app.daytona.com/dashboard/snapshots)
+2. Open the actions menu of the snapshot
+3. Click **Delete**
 
 ```python
 from daytona import Daytona

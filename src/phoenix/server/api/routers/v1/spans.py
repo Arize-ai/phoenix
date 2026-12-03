@@ -31,6 +31,7 @@ from phoenix.server.api.types.pagination import (
     Cursor,
     CursorSortColumn,
     CursorSortColumnDataType,
+    CursorSortColumnValue,
 )
 from phoenix.server.authorization import (
     is_not_locked,
@@ -833,6 +834,22 @@ def _to_any_value(value: Any) -> OtlpAnyValue:
         return OtlpAnyValue(string_value=str(value))
 
 
+SpanSort = Literal[
+    "id",
+    "start_time",
+    "end_time",
+    "latency_ms",
+    "name",
+    "cumulative_llm_token_count_total",
+    "status_code",
+]
+SortOrder = Literal["asc", "desc"]
+
+_SORT_PARAM_DESCRIPTION = (
+    "Sort field. 'id' orders by insertion; every other field breaks ties by id."
+)
+
+
 @router.get(
     "/projects/{project_identifier}/spans/otlpv1",
     operation_id="spanSearch",
@@ -849,8 +866,13 @@ async def span_search_otlpv1(
             "it cannot contain slash (/), question mark (?), or pound sign (#) characters."
         )
     ),
-    cursor: Optional[str] = Query(default=None, description="Pagination cursor (Span Global ID)"),
+    cursor: Optional[str] = Query(
+        default=None,
+        description="Pagination cursor: the next_cursor of a previous response with the same sort",
+    ),
     limit: int = Query(default=100, gt=0, le=1000, description="Maximum number of spans to return"),
+    sort: SpanSort = Query(default="id", description=_SORT_PARAM_DESCRIPTION),
+    order: SortOrder = Query(default="desc", description="Sort direction"),
     start_time: Optional[datetime] = Query(default=None, description="Inclusive lower bound time"),
     end_time: Optional[datetime] = Query(default=None, description="Exclusive upper bound time"),
     trace_id: Optional[list[str]] = Query(
@@ -884,12 +906,14 @@ async def span_search_otlpv1(
         project = await get_project_by_identifier(session, project_identifier)
 
     project_id: int = project.id
-    order_by = [models.Span.id.desc()]
+    order_by = _span_sort_order(sort, order)
 
-    stmt = (
+    stmt: sa.Select[models.Span, str, CursorSortColumnValue] = (
         select(
             models.Span,
             models.Trace.trace_id,
+            # Cursors carry the database value: Python can round latency_ms differently than SQL.
+            _span_sort_columns(sort)[0].label("sort_value"),
         )
         .join(models.Trace, onclause=models.Trace.id == models.Span.trace_rowid)
         .where(models.Trace.project_rowid == project_id)
@@ -925,15 +949,16 @@ async def span_search_otlpv1(
 
     if cursor:
         try:
-            cursor_rowid = int(GlobalID.from_id(cursor).node_id)
-            stmt = stmt.where(models.Span.id <= cursor_rowid)
+            stmt = stmt.where(_span_page_boundary(cursor, sort, order))
         except Exception:
             raise HTTPException(status_code=422, detail="Invalid cursor")
 
     stmt = stmt.limit(limit + 1)
 
     async with request.app.state.db.read() as session:
-        rows: list[tuple[models.Span, str]] = [r async for r in await session.stream(stmt)]
+        rows: list[tuple[models.Span, str, CursorSortColumnValue]] = [
+            r async for r in await session.stream(stmt)
+        ]
 
     if not rows:
         return OtlpSpansResponseBody(next_cursor=None, data=[])
@@ -941,12 +966,12 @@ async def span_search_otlpv1(
     next_cursor: Optional[str] = None
     if len(rows) == limit + 1:
         *rows, extra = rows  # extra is first item of next page
-        span_extra, _ = extra
-        next_cursor = str(GlobalID("Span", str(span_extra.id)))
+        span_extra, _, sort_value_extra = extra
+        next_cursor = _span_next_cursor(span_extra.id, sort_value_extra, sort)
 
     # Convert ORM rows -> OTLP-style spans
     result_spans: list[OtlpSpan] = []
-    for span_orm, span_trace_id in rows:
+    for span_orm, span_trace_id, _ in rows:
         try:
             status_code_enum = StatusCode(span_orm.status_code or "UNSET")
         except ValueError:
@@ -1016,15 +1041,26 @@ async def span_search_otlpv1(
     return OtlpSpansResponseBody(next_cursor=next_cursor, data=result_spans)
 
 
-SpanSort = Literal["id", "start_time"]
-SortOrder = Literal["asc", "desc"]
+# ``id`` is absent because it sorts alone and its cursor is a plain Span GlobalID.
+_SPAN_SORT_KEYS: dict[SpanSort, tuple[sa.SQLColumnExpression[Any], CursorSortColumnDataType]] = {
+    "start_time": (models.Span.start_time, CursorSortColumnDataType.DATETIME),
+    "end_time": (models.Span.end_time, CursorSortColumnDataType.DATETIME),
+    "latency_ms": (models.Span.latency_ms, CursorSortColumnDataType.FLOAT),
+    "name": (models.Span.name, CursorSortColumnDataType.STRING),
+    "cumulative_llm_token_count_total": (
+        models.Span.cumulative_llm_token_count_total,
+        CursorSortColumnDataType.INT,
+    ),
+    "status_code": (models.Span.status_code, CursorSortColumnDataType.STRING),
+}
 
 
-def _span_sort_columns(sort: SpanSort) -> list[sa.orm.InstrumentedAttribute[Any]]:
-    """Columns that order a span page; ``id`` breaks ties on ``start_time``."""
-    if sort == "start_time":
-        return [models.Span.start_time, models.Span.id]
-    return [models.Span.id]
+def _span_sort_columns(sort: SpanSort) -> list[sa.SQLColumnExpression[Any]]:
+    """Columns that order a span page; ``id`` breaks ties on every other sort."""
+    if sort == "id":
+        return [models.Span.id]
+    sort_column, _ = _SPAN_SORT_KEYS[sort]
+    return [sort_column, models.Span.id]
 
 
 def _span_sort_order(sort: SpanSort, order: SortOrder) -> list[sa.ColumnElement[Any]]:
@@ -1039,16 +1075,16 @@ def _span_sort_order(sort: SpanSort, order: SortOrder) -> list[sa.ColumnElement[
 
 def _span_cursor_position(cursor: str, sort: SpanSort) -> tuple[Any, ...]:
     """Decode a page cursor into the sort-key values of the span it points at."""
-    if sort == "start_time":
-        position = Cursor.from_string(cursor)
-        if (
-            position.sort_column is None
-            or position.sort_column.type is not CursorSortColumnDataType.DATETIME
-            or not isinstance(position.sort_column.value, datetime)
-        ):
-            raise ValueError("cursor carries no start_time")
-        return (normalize_datetime(position.sort_column.value, timezone.utc), position.rowid)
-    return (int(GlobalID.from_id(cursor).node_id),)
+    if sort == "id":
+        return (int(GlobalID.from_id(cursor).node_id),)
+    position = Cursor.from_string(cursor)
+    _, cursor_type = _SPAN_SORT_KEYS[sort]
+    if position.sort_column is None or position.sort_column.type is not cursor_type:
+        raise ValueError(f"cursor carries no {sort}")
+    value = position.sort_column.value
+    if isinstance(value, datetime):
+        value = normalize_datetime(value, timezone.utc)
+    return (value, position.rowid)
 
 
 def _span_page_boundary(cursor: str, sort: SpanSort, order: SortOrder) -> sa.ColumnElement[bool]:
@@ -1058,18 +1094,14 @@ def _span_page_boundary(cursor: str, sort: SpanSort, order: SortOrder) -> sa.Col
     return key >= bound if order == "asc" else key <= bound
 
 
-def _span_next_cursor(span: models.Span, sort: SpanSort) -> str:
-    """Encode ``span`` as the cursor a client sends to fetch the following page."""
-    if sort == "start_time":
-        return str(
-            Cursor(
-                rowid=span.id,
-                sort_column=CursorSortColumn(
-                    type=CursorSortColumnDataType.DATETIME, value=span.start_time
-                ),
-            )
-        )
-    return str(GlobalID("Span", str(span.id)))
+def _span_next_cursor(span_rowid: int, sort_value: CursorSortColumnValue, sort: SpanSort) -> str:
+    """Encode a span as the cursor a client sends to fetch the following page."""
+    if sort == "id":
+        return str(GlobalID("Span", str(span_rowid)))
+    _, cursor_type = _SPAN_SORT_KEYS[sort]
+    return str(
+        Cursor(rowid=span_rowid, sort_column=CursorSortColumn(type=cursor_type, value=sort_value))
+    )
 
 
 @router.get(
@@ -1093,13 +1125,7 @@ async def span_search(
         description="Pagination cursor: the next_cursor of a previous response with the same sort",
     ),
     limit: int = Query(default=100, gt=0, le=1000, description="Maximum number of spans to return"),
-    sort: SpanSort = Query(
-        default="id",
-        description=(
-            "Sort field. 'id' orders by insertion; 'start_time' orders by when the span "
-            "started, breaking ties by id."
-        ),
-    ),
+    sort: SpanSort = Query(default="id", description=_SORT_PARAM_DESCRIPTION),
     order: SortOrder = Query(default="desc", description="Sort direction"),
     start_time: Optional[datetime] = Query(default=None, description="Inclusive lower bound time"),
     end_time: Optional[datetime] = Query(default=None, description="Exclusive upper bound time"),
@@ -1141,10 +1167,12 @@ async def span_search(
     project_id: int = project.id
     order_by = _span_sort_order(sort, order)
 
-    stmt = (
+    stmt: sa.Select[models.Span, str, CursorSortColumnValue] = (
         select(
             models.Span,
             models.Trace.trace_id,
+            # Cursors carry the database value: Python can round latency_ms differently than SQL.
+            _span_sort_columns(sort)[0].label("sort_value"),
         )
         .join(models.Trace, onclause=models.Trace.id == models.Span.trace_rowid)
         .where(models.Trace.project_rowid == project_id)
@@ -1195,7 +1223,9 @@ async def span_search(
     stmt = stmt.limit(limit + 1)
 
     async with request.app.state.db.read() as session:
-        rows: list[tuple[models.Span, str]] = [r async for r in await session.stream(stmt)]
+        rows: list[tuple[models.Span, str, CursorSortColumnValue]] = [
+            r async for r in await session.stream(stmt)
+        ]
 
     if not rows:
         return SpansResponseBody(next_cursor=None, data=[])
@@ -1203,12 +1233,12 @@ async def span_search(
     next_cursor: Optional[str] = None
     if len(rows) == limit + 1:
         *rows, extra = rows  # extra is first item of next page
-        span_extra, _ = extra
-        next_cursor = _span_next_cursor(span_extra, sort)
+        span_extra, _, sort_value_extra = extra
+        next_cursor = _span_next_cursor(span_extra.id, sort_value_extra, sort)
 
     # Convert ORM rows -> Phoenix spans
     result_spans: list[Span] = [
-        _span_orm_to_pydantic(span_orm, span_trace_id) for span_orm, span_trace_id in rows
+        _span_orm_to_pydantic(span_orm, span_trace_id) for span_orm, span_trace_id, _ in rows
     ]
 
     return SpansResponseBody(next_cursor=next_cursor, data=result_spans)
@@ -1700,6 +1730,9 @@ async def delete_span(
 
         # Store values needed for later operations
         trace_rowid = target_span.trace_rowid
+        project_rowid = await session.scalar(
+            select(models.Trace.project_rowid).where(models.Trace.id == trace_rowid)
+        )
         parent_id = target_span.parent_id
         cumulative_error_count = target_span.cumulative_error_count
         cumulative_llm_token_count_prompt = target_span.cumulative_llm_token_count_prompt
@@ -1738,6 +1771,6 @@ async def delete_span(
                 )
             )
     # Trigger cache invalidation event
-    request.state.event_queue.put(SpanDeleteEvent((trace_rowid,)))
+    request.state.event_queue.put(SpanDeleteEvent((project_rowid,)))
 
     return None

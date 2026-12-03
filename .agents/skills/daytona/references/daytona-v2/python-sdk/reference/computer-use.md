@@ -697,11 +697,29 @@ with progress and cancellation.
 def get(id: str, /) -> ComputerUseRecording
 ```
 
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
+
 #### RecordingService.list
 
 ```python
 def list() -> ComputerUseRecordingList
 ```
+
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
 
 #### RecordingService.start
 
@@ -709,11 +727,41 @@ def list() -> ComputerUseRecordingList
 def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### RecordingService.stop
 
 ```python
 def stop(*, id: str) -> ComputerUseRecording
 ```
+
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
 
 ## AsyncRecordingService
 
@@ -733,11 +781,41 @@ def __init__() -> None
 async def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### AsyncRecordingService.stop
 
 ```python
 async def stop(*, id: str) -> ComputerUseRecording
 ```
+
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = await sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = await sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = await sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
 
 #### AsyncRecordingService.list
 
@@ -745,11 +823,29 @@ async def stop(*, id: str) -> ComputerUseRecording
 async def list() -> ComputerUseRecordingList
 ```
 
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
+
 #### AsyncRecordingService.get
 
 ```python
 async def get(id: str, /) -> ComputerUseRecording
 ```
+
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
 
 #### AsyncRecordingService.download
 
@@ -1095,6 +1191,22 @@ class ComputerUseRecording()
 - `end_time` _Optional\[datetime\] = None_
 - `duration_seconds` _Optional\[float\] = None_
 - `size_bytes` _Optional\[int\] = None_
+
+#### parse\_computer\_use\_status
+
+```python
+def parse_computer_use_status(body: object) -> ComputerUseStatusResponse
+```
+
+Decode a computer-use status response body exactly as `sandbox.computer_use.status()` does.
+
+For apps that reach the toolbox through their own transport: `body` is the
+decoded JSON value of the toolbox's `GET /computeruse/status` response
+(`json.loads(text)`, a mapping), not the response bytes or text, which
+are refused as not an object. An unrecognized status/desktop pair comes
+back as `ComputerUseUnknownStatus` with the raw values; a body that
+breaks the contract raises `BadRequestError` (400, `BAD_REQUEST`,
+source `SDK`) naming the field.
 
 ## ComputerUseMouseButton
 

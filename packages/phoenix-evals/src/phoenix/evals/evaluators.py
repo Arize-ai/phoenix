@@ -314,7 +314,7 @@ class Evaluator(ABC):
     Core abstraction for evaluators.
 
     Supports single-record synchronous (`evaluate`) and asynchronous (`async_evaluate`) modes with
-    optional per-call field_mapping.
+    optional per-call input_mapping.
 
     Note: Subclasses must implement either the `_evaluate` or `_async_evaluate` method.
     Implementing both methods is recommended.
@@ -1004,14 +1004,22 @@ def create_evaluator(
                 direction=direction,
             )
 
-        # Handle tuples by processing each element
+        # Handle tuples by processing each element.
+        # bool is a subclass of int, so it must be classified before numbers.
+        # A number is the score and a bool is the label, in either order.
+        # A bool supplies the score only when the tuple has no number.
         if isinstance(result, tuple):
             tuple_score_data: Dict[str, Any] = {}
+            saw_number = False
             for item in result:
-                if isinstance(item, (int, float, bool)):
-                    tuple_score_data["score"] = float(item) if isinstance(item, bool) else item
-                    if "label" not in tuple_score_data and isinstance(item, bool):
-                        tuple_score_data["label"] = str(item)  # may get overwritten
+                if isinstance(item, bool):
+                    if "label" not in tuple_score_data:
+                        tuple_score_data["label"] = str(item)
+                    if not saw_number:
+                        tuple_score_data["score"] = float(item)
+                elif isinstance(item, (int, float)):
+                    tuple_score_data["score"] = item
+                    saw_number = True
                 elif isinstance(item, str):
                     if item.count(" ") <= LABEL_WORD_COUNT_THRESHOLD - 1:
                         tuple_score_data["label"] = item
@@ -1471,7 +1479,7 @@ def evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic dataframe evaluation::
@@ -1534,10 +1542,9 @@ def evaluate_dataframe(
             )
 
             # Check for evaluation errors
-            import json
             for idx, row in results_df.iterrows():
-                details = json.loads(row['word_count_execution_details'])
-                if details['status'] != 'success':
+                details = row['word_count_execution_details']
+                if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                     print(f"Row {idx} failed: {details['exceptions']}")
 
     Notes:
@@ -1625,7 +1632,7 @@ async def async_evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic async evaluation::
@@ -1653,7 +1660,7 @@ async def async_evaluate_dataframe(
                 results_df = await async_evaluate_dataframe(
                     dataframe=df,
                     evaluators=[text_analysis],
-                    concurrency=5  # Process up to 5 rows concurrently
+                    concurrency=5,  # Process up to 5 rows concurrently
                     hide_tqdm_bar=True,
                 )
                 return results_df
@@ -1706,11 +1713,10 @@ async def async_evaluate_dataframe(
                 )
 
                 # Check for failures
-                import json
                 failed_rows = []
                 for idx, row in results_df.iterrows():
-                    details = json.loads(row['sentiment_execution_details'])
-                    if details['status'] != 'success':
+                    details = row['sentiment_execution_details']
+                    if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                         failed_rows.append(idx)
 
                 print(f"Failed evaluations: {len(failed_rows)} out of {len(results_df)}")

@@ -16,6 +16,8 @@ from phoenix.server.api.routers.v1.spans import (
     OtlpStatus,
     Span,
 )
+from phoenix.server.dml_event import DmlEvent, SpanDeleteEvent
+from phoenix.server.dml_event_handler import DmlEventHandler
 from phoenix.server.types import DbSessionFactory
 
 
@@ -707,6 +709,41 @@ async def test_delete_span_not_found(
     assert "not found" in response.text.lower()
 
 
+async def test_delete_span_invalidates_its_project(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+    span_factory: Callable[..., models.Span],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        session.add(models.Project(name="unrelated-project"))
+        project = models.Project(name="span-project")
+        session.add(project)
+        await session.flush()
+        trace = models.Trace(
+            project_rowid=project.id,
+            trace_id="trace-for-span-delete",
+            start_time=datetime.now(),
+            end_time=datetime.now(),
+        )
+        session.add(trace)
+        await session.flush()
+        session.add(span_factory(trace.id, "span-to-delete"))
+    # Ids must differ, or a trace id passed as a project id would go unnoticed.
+    assert trace.id != project.id
+    events: list[DmlEvent] = []
+    original_put = DmlEventHandler.put
+
+    def spy_put(self: DmlEventHandler, event: DmlEvent) -> None:
+        events.append(event)
+        original_put(self, event)
+
+    monkeypatch.setattr(DmlEventHandler, "put", spy_put)
+    response = await httpx_client.delete("v1/spans/span-to-delete")
+    assert response.status_code == 204
+    assert [e for e in events if isinstance(e, SpanDeleteEvent)] == [SpanDeleteEvent((project.id,))]
+
+
 @pytest.fixture
 async def project_with_a_single_trace_and_span(
     db: DbSessionFactory,
@@ -1309,6 +1346,177 @@ async def test_span_search_rejects_cursor_from_a_different_sort(
 
     resp = await httpx_client.get(
         "v1/projects/out-of-order/spans", params={"sort": "start_time", "cursor": id_cursor}
+    )
+
+    assert resp.status_code == 422
+
+
+@pytest.fixture
+async def spans_with_a_different_order_per_sort(db: DbSessionFactory) -> None:
+    """Five spans that order differently under every sort, with ties on latency, status and tokens.
+
+    Latencies of 9 and 15 microseconds are ones whose Python float differs from the SQL value.
+    """
+    base_time = datetime.fromisoformat("2021-01-01T00:00:00+00:00")
+    # name, start offset, latency, status code, cumulative token count, in insertion order
+    span_values = [
+        ("delta", timedelta(seconds=0), timedelta(microseconds=9), "OK", 30),
+        ("alpha", timedelta(seconds=3), timedelta(microseconds=15), "ERROR", 10),
+        ("echo", timedelta(seconds=1), timedelta(microseconds=9), "OK", 20),
+        ("charlie", timedelta(milliseconds=500), timedelta(seconds=5), "UNSET", 10),
+        ("bravo", timedelta(seconds=2), timedelta(microseconds=15), "OK", 30),
+    ]
+    async with db() as session:
+        project = models.Project(name="sortable")
+        session.add(project)
+        await session.flush()
+        trace = models.Trace(
+            project_rowid=project.id,
+            trace_id="sortabletrace",
+            start_time=base_time,
+            end_time=base_time + timedelta(seconds=6),
+        )
+        session.add(trace)
+        await session.flush()
+        for index, (name, start_offset, latency, status_code, token_count) in enumerate(
+            span_values
+        ):
+            session.add(
+                models.Span(
+                    trace_rowid=trace.id,
+                    span_id=f"sortable{index}",
+                    parent_id=None,
+                    name=name,
+                    span_kind="CHAIN",
+                    start_time=base_time + start_offset,
+                    end_time=base_time + start_offset + latency,
+                    attributes={},
+                    events=[],
+                    status_code=status_code,
+                    status_message="",
+                    cumulative_error_count=0,
+                    cumulative_llm_token_count_prompt=token_count,
+                    cumulative_llm_token_count_completion=0,
+                )
+            )
+            await session.flush()
+
+
+_SPAN_NAMES_IN_ASCENDING_ORDER = {
+    "id": ["delta", "alpha", "echo", "charlie", "bravo"],
+    "start_time": ["delta", "charlie", "echo", "bravo", "alpha"],
+    "end_time": ["delta", "echo", "bravo", "alpha", "charlie"],
+    "latency_ms": ["delta", "echo", "alpha", "bravo", "charlie"],
+    "name": ["alpha", "bravo", "charlie", "delta", "echo"],
+    "cumulative_llm_token_count_total": ["alpha", "charlie", "echo", "delta", "bravo"],
+    "status_code": ["alpha", "delta", "echo", "bravo", "charlie"],
+}
+
+
+@pytest.mark.parametrize("path", ["spans", "spans/otlpv1"])
+@pytest.mark.parametrize("order", ["asc", "desc"])
+@pytest.mark.parametrize("sort", list(_SPAN_NAMES_IN_ASCENDING_ORDER))
+async def test_span_search_paginates_one_span_at_a_time_in_sort_order(
+    httpx_client: httpx2.AsyncClient,
+    spans_with_a_different_order_per_sort: None,
+    path: str,
+    sort: str,
+    order: str,
+) -> None:
+    names: list[str] = []
+    cursor: Optional[str] = None
+    for _ in range(10):
+        params: dict[str, Any] = {"sort": sort, "order": order, "limit": 1}
+        if cursor:
+            params["cursor"] = cursor
+        resp = await httpx_client.get(f"v1/projects/sortable/{path}", params=params)
+        assert resp.is_success
+        body = resp.json()
+        names.extend(s["name"] for s in body["data"])
+        cursor = body["next_cursor"]
+        if not cursor:
+            break
+
+    ascending_names = _SPAN_NAMES_IN_ASCENDING_ORDER[sort]
+    assert names == (ascending_names if order == "asc" else ascending_names[::-1])
+
+
+async def test_otlp_span_search_defaults_to_descending_id_with_span_global_id_cursors(
+    httpx_client: httpx2.AsyncClient, spans_with_a_different_order_per_sort: None
+) -> None:
+    names: list[str] = []
+    cursor: Optional[str] = None
+    for _ in range(10):
+        params: dict[str, Any] = {"limit": 2}
+        if cursor:
+            params["cursor"] = cursor
+        resp = await httpx_client.get("v1/projects/sortable/spans/otlpv1", params=params)
+        assert resp.is_success
+        body = resp.json()
+        names.extend(s["name"] for s in body["data"])
+        cursor = body["next_cursor"]
+        if not cursor:
+            break
+        assert GlobalID.from_id(cursor).type_name == "Span"
+
+    assert names == ["bravo", "charlie", "echo", "alpha", "delta"]
+
+
+async def test_otlp_span_search_resumes_at_a_hand_built_span_global_id_cursor(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    spans_with_a_different_order_per_sort: None,
+) -> None:
+    async with db() as session:
+        echo_rowid = await session.scalar(select(models.Span.id).where(models.Span.name == "echo"))
+    cursor = str(GlobalID("Span", str(echo_rowid)))
+
+    resp = await httpx_client.get("v1/projects/sortable/spans/otlpv1", params={"cursor": cursor})
+
+    assert resp.is_success
+    assert [s["name"] for s in resp.json()["data"]] == ["echo", "alpha", "delta"]
+
+
+@pytest.mark.parametrize("path", ["spans", "spans/otlpv1"])
+@pytest.mark.parametrize(
+    "params",
+    [{"sort": "latency"}, {"sort": "-start_time"}, {"order": "descending"}],
+)
+async def test_span_search_rejects_unknown_sort_or_order(
+    httpx_client: httpx2.AsyncClient,
+    spans_with_a_different_order_per_sort: None,
+    path: str,
+    params: dict[str, str],
+) -> None:
+    resp = await httpx_client.get(f"v1/projects/sortable/{path}", params=params)
+
+    assert resp.status_code == 422
+
+
+@pytest.mark.parametrize("path", ["spans", "spans/otlpv1"])
+@pytest.mark.parametrize(
+    "cursor_sort, request_sort",
+    [
+        ("id", "latency_ms"),
+        ("latency_ms", "id"),
+        ("latency_ms", "name"),
+        ("cumulative_llm_token_count_total", "end_time"),
+    ],
+)
+async def test_span_search_rejects_cursor_of_another_type(
+    httpx_client: httpx2.AsyncClient,
+    spans_with_a_different_order_per_sort: None,
+    path: str,
+    cursor_sort: str,
+    request_sort: str,
+) -> None:
+    first_page = await httpx_client.get(
+        f"v1/projects/sortable/{path}", params={"sort": cursor_sort, "limit": 1}
+    )
+    cursor = first_page.json()["next_cursor"]
+
+    resp = await httpx_client.get(
+        f"v1/projects/sortable/{path}", params={"sort": request_sort, "cursor": cursor}
     )
 
     assert resp.status_code == 422

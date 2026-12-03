@@ -303,6 +303,10 @@ class TranscriptPersistedChunk(DataChunk):
     transient: Literal[True] = True
 
 
+_MCP_APPS_DATA_PART_TYPE = "data-mcp-apps"
+"""Data part pydantic-ai streams for calls to MCP tools that declare an MCP Apps UI resource."""
+
+
 def _get_user_message_metadata(message: PhoenixUIMessage) -> PhoenixUserMessageMetadata | None:
     if message.role != "user":
         return None
@@ -3635,6 +3639,14 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
                             forced_skills_streamed = not forced_skills
                             async with aclosing(raw_stream) as stream:
                                 async for agent_message_chunk in stream:
+                                    if (
+                                        isinstance(agent_message_chunk, DataChunk)
+                                        and agent_message_chunk.type == _MCP_APPS_DATA_PART_TYPE
+                                    ):
+                                        # Phoenix has no MCP Apps renderer, and the payload
+                                        # repeats the tool result, so it is neither streamed
+                                        # nor persisted.
+                                        continue
                                     if isinstance(agent_message_chunk, ErrorChunk):
                                         turn_error_text = (
                                             agent_message_chunk.error_text.strip()

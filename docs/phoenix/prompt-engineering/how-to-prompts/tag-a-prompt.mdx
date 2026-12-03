@@ -83,6 +83,58 @@ A tag name must be a valid identifier. It can contain lowercase letters, numbers
 
 Examples: `staging`, `production-v1`, `release-2024`
 
+### Tag a version during creation
+
+Pass tag names to `prompts.create()` to tag a version when you create it.
+This requires Phoenix 22.2.0 or later.
+The version and its tags are saved in one atomic request.
+If creation or tagging fails, the request saves no changes.
+
+<Tabs>
+
+  <Tab title="Python" icon="python">
+
+    ```python
+    from phoenix.client import Client
+    from phoenix.client.types import PromptVersion
+
+    client = Client()
+    prompt_version = client.prompts.create(
+        name="my-prompt",
+        version=PromptVersion(
+            [{"role": "user", "content": "Summarize {{article}}"}],
+            model_name="gpt-4o-mini",
+        ),
+        tags=["staging", "production"],
+    )
+    ```
+
+  </Tab>
+
+  <Tab title="Async Python">
+
+    ```python
+    from phoenix.client import AsyncClient
+    from phoenix.client.types import PromptVersion
+
+    client = AsyncClient()
+    prompt_version = await client.prompts.create(
+        name="my-prompt",
+        version=PromptVersion(
+            [{"role": "user", "content": "Summarize {{article}}"}],
+            model_name="gpt-4o-mini",
+        ),
+        tags=["staging", "production"],
+    )
+    ```
+
+  </Tab>
+
+</Tabs>
+
+The `tags` argument accepts names only.
+To set a tag description, use a separate `prompts.tags.create()` call, as shown below.
+
 ### Creating and Managing Tags
 
 Use the Phoenix client to create a tag, list tags, and get a prompt version by tag.

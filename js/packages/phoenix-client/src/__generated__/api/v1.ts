@@ -2805,6 +2805,8 @@ export interface components {
         CreatePromptRequestBody: {
             prompt: components["schemas"]["PromptData"];
             version: components["schemas"]["PromptVersionData"];
+            /** Tags */
+            tags?: components["schemas"]["PromptVersionTagData"][] | null;
         };
         /** CreatePromptResponseBody */
         CreatePromptResponseBody: {
@@ -10648,10 +10650,14 @@ export interface operations {
     spanSearch: {
         parameters: {
             query?: {
-                /** @description Pagination cursor (Span Global ID) */
+                /** @description Pagination cursor: the next_cursor of a previous response with the same sort */
                 cursor?: string | null;
                 /** @description Maximum number of spans to return */
                 limit?: number;
+                /** @description Sort field. 'id' orders by insertion; every other field breaks ties by id. */
+                sort?: "id" | "start_time" | "end_time" | "latency_ms" | "name" | "cumulative_llm_token_count_total" | "status_code";
+                /** @description Sort direction */
+                order?: "asc" | "desc";
                 /** @description Inclusive lower bound time */
                 start_time?: string | null;
                 /** @description Exclusive upper bound time */
@@ -10723,8 +10729,8 @@ export interface operations {
                 cursor?: string | null;
                 /** @description Maximum number of spans to return */
                 limit?: number;
-                /** @description Sort field. 'id' orders by insertion; 'start_time' orders by when the span started, breaking ties by id. */
-                sort?: "id" | "start_time";
+                /** @description Sort field. 'id' orders by insertion; every other field breaks ties by id. */
+                sort?: "id" | "start_time" | "end_time" | "latency_ms" | "name" | "cumulative_llm_token_count_total" | "status_code";
                 /** @description Sort direction */
                 order?: "asc" | "desc";
                 /** @description Inclusive lower bound time */
