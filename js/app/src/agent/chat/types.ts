@@ -26,6 +26,7 @@ type AgentUIDataTypes = {
   error: AgentErrorChunk["data"];
   "session-summary": SessionSummaryChunk["data"];
   "transcript-persisted": TranscriptPersistedChunk["data"];
+  "mcp-apps": components["schemas"]["McpAppData"];
 };
 
 /**
