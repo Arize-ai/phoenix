@@ -1,8 +1,11 @@
 import type { Environment } from "react-relay";
 import { fetchQuery, graphql } from "react-relay";
 
-import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
+import type { OpenTimeRangeWithKey } from "@phoenix/components/datetime";
+import { getUTCOffsetMinutes } from "@phoenix/hooks/useUTCOffsetMinutes";
 import type { refetchProjectEvaluatorsQuery } from "@phoenix/pages/project/evaluators/__generated__/refetchProjectEvaluatorsQuery.graphql";
+import { getEvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
+import { getStoredIncludeMeanScore } from "@phoenix/pages/project/evaluators/projectEvaluatorsLoader";
 
 const PAGE_SIZE = 30;
 
@@ -11,6 +14,10 @@ const query = graphql`
     $projectId: ID!
     $first: Int!
     $timeRange: TimeRange!
+    $scoreTimeRange: TimeRange!
+    $scorePreviousTimeRange: TimeRange!
+    $scoreTimeBinConfig: TimeBinConfig!
+    $includeMeanScore: Boolean!
   ) {
     project: node(id: $projectId) {
       ... on Project {
@@ -23,6 +30,14 @@ const query = graphql`
               ...ProjectEvaluatorsTable_failures
                 @arguments(timeRange: $timeRange)
               ...ProjectEvaluatorsTable_lag @arguments(timeRange: $timeRange)
+              ...ProjectEvaluatorMeanScoreCell_scores
+                @defer
+                @arguments(
+                  scoreTimeRange: $scoreTimeRange
+                  scorePreviousTimeRange: $scorePreviousTimeRange
+                  scoreTimeBinConfig: $scoreTimeBinConfig
+                  includeMeanScore: $includeMeanScore
+                )
               ...ProjectEvaluatorCost_cost
                 @defer
                 @arguments(timeRange: $timeRange)
@@ -45,15 +60,30 @@ export async function refetchProjectEvaluators({
 }: {
   environment: Environment;
   projectId: string;
-  timeRange: TimeRangeISOStrings;
+  /**
+   * The page time range. The variables derived from it must match the
+   * evaluators table's, or the rows written here lack the fields it reads.
+   */
+  timeRange: OpenTimeRangeWithKey;
 }): Promise<void> {
+  const scoreWindow = getEvaluatorScoreWindow({
+    timeRange,
+    utcOffsetMinutes: getUTCOffsetMinutes(),
+  });
   await fetchQuery<refetchProjectEvaluatorsQuery>(
     environment,
     query,
     {
       projectId,
       first: PAGE_SIZE,
-      timeRange,
+      timeRange: {
+        start: timeRange.start?.toISOString(),
+        end: timeRange.end?.toISOString(),
+      },
+      scoreTimeRange: scoreWindow.timeRange,
+      scorePreviousTimeRange: scoreWindow.previousTimeRange,
+      scoreTimeBinConfig: scoreWindow.timeBinConfig,
+      includeMeanScore: getStoredIncludeMeanScore(),
     },
     { fetchPolicy: "network-only" }
   ).toPromise();

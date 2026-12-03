@@ -29,7 +29,7 @@ export function DeleteProjectEvaluatorDialog({
   updateConnectionIds,
 }: DeleteProjectEvaluatorDialogProps) {
   const environment = useRelayEnvironment();
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange } = useTimeRange();
   const { deleteProjectEvaluators, isDeleting } = useDeleteProjectEvaluators();
   return (
     <DeleteEvaluatorDialog
@@ -48,7 +48,7 @@ export function DeleteProjectEvaluatorDialog({
           await refetchProjectEvaluators({
             environment,
             projectId,
-            timeRange: timeRangeISOStrings,
+            timeRange,
           });
         }
       }}
