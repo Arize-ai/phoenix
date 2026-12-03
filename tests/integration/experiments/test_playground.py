@@ -204,8 +204,8 @@ async def _run_subscription_with_evaluators(
                         },
                         "evaluators": [
                             {
-                                "id": evaluators.openai,
-                                "name": "openai_eval",
+                                "id": evaluator.id,
+                                "name": evaluator.name,
                                 "inputMapping": {
                                     "pathMapping": {
                                         "input": "$.input",
@@ -214,55 +214,8 @@ async def _run_subscription_with_evaluators(
                                     },
                                     "literalMapping": {},
                                 },
-                            },
-                            {
-                                "id": evaluators.openai_responses,
-                                "name": "openai_responses_eval",
-                                "inputMapping": {
-                                    "pathMapping": {
-                                        "input": "$.input",
-                                        "output": "$.output",
-                                        "reference": "$.reference",
-                                    },
-                                    "literalMapping": {},
-                                },
-                            },
-                            {
-                                "id": evaluators.anthropic,
-                                "name": "anthropic_eval",
-                                "inputMapping": {
-                                    "pathMapping": {
-                                        "input": "$.input",
-                                        "output": "$.output",
-                                        "reference": "$.reference",
-                                    },
-                                    "literalMapping": {},
-                                },
-                            },
-                            {
-                                "id": evaluators.google_genai,
-                                "name": "google_eval",
-                                "inputMapping": {
-                                    "pathMapping": {
-                                        "input": "$.input",
-                                        "output": "$.output",
-                                        "reference": "$.reference",
-                                    },
-                                    "literalMapping": {},
-                                },
-                            },
-                            {
-                                "id": evaluators.bedrock,
-                                "name": "bedrock_eval",
-                                "inputMapping": {
-                                    "pathMapping": {
-                                        "input": "$.input",
-                                        "output": "$.output",
-                                        "reference": "$.reference",
-                                    },
-                                    "literalMapping": {},
-                                },
-                            },
+                            }
+                            for evaluator in evaluators
                         ],
                         "streamModelOutput": stream_model_output,
                     },
@@ -560,15 +513,9 @@ class TestExperimentsOverDatasetPromptTask:
                     f"Expected 5 annotations per run, got {len(annotations)}"
                 )
 
-                # Verify we have annotations from all 5 evaluators
+                # Verify we have annotations from all 5 evaluators, named after each binding
                 annotation_names = {ann["node"]["name"] for ann in annotations}
-                expected_names = {
-                    "openai_eval",
-                    "openai_responses_eval",
-                    "anthropic_eval",
-                    "google_eval",
-                    "bedrock_eval",
-                }
+                expected_names = {evaluator.name for evaluator in _dataset_evaluators}
                 assert annotation_names == expected_names, (
                     f"Expected annotations {expected_names}, got {annotation_names}"
                 )
