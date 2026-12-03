@@ -8,13 +8,13 @@ metadata:
 
 # Phoenix PR Screenshot
 
-Use the [Phoenix UI Artifacts skill](../phoenix-ui-artifacts/SKILL.md) to capture and verify the media, or use verified files supplied by the caller. Use the caption and file paths it returns when updating the PR.
+Use the [Phoenix UI Artifacts skill](../phoenix-ui-artifacts/SKILL.md) to capture and verify the media, or use verified files supplied by the caller. Use the caption and file paths it returns when publishing to the PR.
 
-## Attach to the PR
+## Attach screenshots to the PR description
 
 Use GitHub CLI 2.102 or later with access to the pull request.
 
-`gh pr edit --attach` uploads an image or video to GitHub and rewrites any `./file` reference in the
+`gh pr edit --attach` uploads an image to GitHub and rewrites any `./file` reference in the
 body to the hosted URL. Name files `<PR_NUMBER>-<descriptive-name>.png` (e.g.
 `11986-playground-loaded.png`). Read the current body first so nothing is lost:
 
@@ -29,8 +29,15 @@ gh pr edit <PR_NUMBER> --body-file body.md --attach './<PR_NUMBER>-<name>.png#<a
 
 Run it from the directory holding the files, and pass `-R Arize-ai/phoenix` when that directory is
 not a git checkout. For a static comparison, include both labeled PNG paths and pass one `--attach` flag per file.
-For a video, put its relative path on its own line and pass that path to `--attach`.
-Read back the updated PR body to verify the hosted URLs and surrounding text.
+Read back the updated PR body to verify the hosted image URLs and surrounding text.
+
+## Post videos in a new PR comment
+
+For each capture with new video, write a comment with the commit shown and a caption for each clip. Run this command from the directory holding the videos, with one `--attach` flag per clip. The command creates a new comment for this capture. Check that it shows the video.
+
+```bash
+gh pr comment <PR_NUMBER> -R Arize-ai/phoenix --body-file comment.md --attach ./change.mp4
+```
 
 ## Removing screenshots
 
