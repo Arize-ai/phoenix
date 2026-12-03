@@ -1398,6 +1398,7 @@ class PerplexityClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.TOGETHER,
     model_names=[
         PROVIDER_DEFAULT,
+        "stepfun-ai/Step-5",
         "moonshotai/Kimi-K3.1-Pro",
         "moonshotai/Kimi-K3",
         "moonshotai/Kimi-K2.5",
