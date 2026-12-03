@@ -249,7 +249,7 @@ async def test_tick_queues_matching_spans_and_advances_the_cursor(
     assert len(await _work_unit_span_rowids(db)) == len(llm_spans)
 
 
-@pytest.mark.parametrize(("configured_lag", "expected_lag"), [(None, 60), ("2.5", 2.5), ("0", 0)])
+@pytest.mark.parametrize(("configured_lag", "expected_lag"), [(None, 5), ("2.5", 2.5), ("0", 0)])
 async def test_tick_queues_a_root_span_persisted_by_pxi_after_visibility_lag(
     db: DbSessionFactory,
     monkeypatch: pytest.MonkeyPatch,

@@ -44,7 +44,7 @@ In the code, schema, and metrics:
 - **Catch-up scan** — the span producer's hourly re-read behind the span cursor.
 - **Span visibility lag** — how long the span producer waits after observing a new high-water
   mark to give late transactions time to commit (`PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS`,
-  default 60 s).
+  default 5 s).
 - **Retention floor** and **retention cleanup** — finished span work below the floor and older
   than the retention period is deleted.
 - **Span start** — `project_evaluator_state.span_start_rowid`: a span evaluator evaluates only

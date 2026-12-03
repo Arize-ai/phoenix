@@ -373,7 +373,7 @@ ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS = (
 )
 """
 How long the span evaluation producer waits after observing a new span high-water mark.
-Defaults to 60 seconds.
+Defaults to 5 seconds.
 """
 ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY = "PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY"
 """
@@ -3650,7 +3650,7 @@ def get_env_online_eval_retention_seconds() -> float:
 def get_env_online_eval_span_visibility_lag_seconds() -> float:
     """Return the span producer's visibility lag in seconds."""
     name = ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS
-    seconds = _float_val(name, 60.0)
+    seconds = _float_val(name, 5.0)
     if not isfinite(seconds) or seconds < 0:
         raise ValueError(
             f"Invalid value for environment variable {name}: "
