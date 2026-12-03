@@ -116,7 +116,7 @@ interface PromptVersionInputBase {
    * be compatible with `modelProvider`, which still determines the invocation
    * parameter format.
    *
-   * @requires Phoenix server >= 21.0.0 when set
+   * @requires Phoenix server >= 23.0.0 when set
    */
   customProviderId?: string;
 }

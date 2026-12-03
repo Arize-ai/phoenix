@@ -29,7 +29,7 @@ export interface DeleteDatasetEvaluatorParams extends ClientFn {
  * @param params.datasetEvaluatorId - The binding GlobalID.
  * @param params.client - An optional Phoenix client instance.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function deleteDatasetEvaluator({
   client: _client,
@@ -76,7 +76,7 @@ export interface DeleteDatasetEvaluatorsParams extends ClientFn {
  * @param params.datasetEvaluatorIds - The binding GlobalIDs.
  * @param params.client - An optional Phoenix client instance.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function deleteDatasetEvaluators({
   client: _client,
