@@ -1,22 +1,11 @@
+import type { ChatRequestCredential } from "@phoenix/agent/chat/buildAgentChatRequestBody";
 import type { components } from "@phoenix/api/__generated__/v1";
 import { authApiFetch } from "@phoenix/api/authApiFetch";
 import { getRestErrorDetail } from "@phoenix/utils/errorUtils";
 
-type ChatRequestCredential = components["schemas"]["ChatRequestCredential"];
-
 /** The relay's answer to an app's `tools/call`. */
 export type McpAppToolCallResponse =
   components["schemas"]["McpAppCallToolResponseBody"]["data"];
-
-function toMcpAppRequestError({
-  error,
-  fallbackMessage,
-}: {
-  error: unknown;
-  fallbackMessage: string;
-}): Error {
-  return new Error(getRestErrorDetail(error) || fallbackMessage);
-}
 
 /**
  * Read a `ui://` resource for an MCP App through Phoenix, which holds the
@@ -45,10 +34,7 @@ export async function readMcpAppResource({
     }
   );
   if (error !== undefined || data === undefined) {
-    throw toMcpAppRequestError({
-      error,
-      fallbackMessage: "Failed to load the app",
-    });
+    throw new Error(getRestErrorDetail(error) || "Failed to load the app");
   }
   return data.data;
 }
@@ -91,10 +77,7 @@ export async function callMcpAppTool({
     }
   );
   if (error !== undefined || data === undefined) {
-    throw toMcpAppRequestError({
-      error,
-      fallbackMessage: `Failed to call ${name}`,
-    });
+    throw new Error(getRestErrorDetail(error) || `Failed to call ${name}`);
   }
   return data.data;
 }

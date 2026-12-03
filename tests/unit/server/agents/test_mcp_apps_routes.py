@@ -79,6 +79,9 @@ def github_configs(monkeypatch: pytest.MonkeyPatch) -> list[GitHubMCPConfig]:
     return configs
 
 
+pytestmark = pytest.mark.usefixtures("github_configs")
+
+
 async def _create_agent_session(db: DbSessionFactory, *, user_id: int | None = None) -> str:
     async with db() as session:
         agent_session = models.AgentSession(
@@ -108,6 +111,11 @@ async def _create_user(db: DbSessionFactory) -> int:
         return user.id
 
 
+@pytest.fixture
+async def agent_session_id(db: DbSessionFactory) -> str:
+    return await _create_agent_session(db)
+
+
 def _read_resource_url(agent_session_id: str) -> str:
     return f"/v1/agent_sessions/{agent_session_id}/mcp_apps/read_resource"
 
@@ -120,11 +128,8 @@ class TestReadMcpAppResource:
     async def test_reads_the_app_page_with_its_ui_metadata(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _read_resource_url(agent_session_id),
             json={"serverId": "github", "uri": _APP_RESOURCE_URI},
@@ -140,11 +145,9 @@ class TestReadMcpAppResource:
     async def test_refuses_resources_outside_the_ui_scheme(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
+        agent_session_id: str,
         github_configs: list[GitHubMCPConfig],
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _read_resource_url(agent_session_id),
             json={"serverId": "github", "uri": "repo://github/readme"},
@@ -156,11 +159,9 @@ class TestReadMcpAppResource:
     async def test_uses_the_requesting_users_own_github_token(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
+        agent_session_id: str,
         github_configs: list[GitHubMCPConfig],
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _read_resource_url(agent_session_id),
             json={
@@ -177,11 +178,8 @@ class TestReadMcpAppResource:
     async def test_unknown_server_is_not_found(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _read_resource_url(agent_session_id),
             json={"serverId": "docs", "uri": _APP_RESOURCE_URI},
@@ -192,12 +190,11 @@ class TestReadMcpAppResource:
     async def test_github_server_is_not_found_without_a_token(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
+        agent_session_id: str,
         github_configs: list[GitHubMCPConfig],
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.delenv("GITHUB_PERSONAL_ACCESS_TOKEN")
-        agent_session_id = await _create_agent_session(db)
 
         response = await httpx_client.post(
             _read_resource_url(agent_session_id),
@@ -228,11 +225,8 @@ class TestCallMcpAppTool:
     async def test_calls_a_tool_the_agent_may_call(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _call_tool_url(agent_session_id),
             json={"serverId": "github", "name": "list_issues", "arguments": {"repo": "phoenix"}},
@@ -247,11 +241,8 @@ class TestCallMcpAppTool:
     async def test_calls_a_tool_the_server_offers_only_to_apps(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _call_tool_url(agent_session_id),
             json={"serverId": "github", "name": "ui_get", "arguments": {"method": "labels"}},
@@ -263,10 +254,8 @@ class TestCallMcpAppTool:
     async def test_a_write_tool_waits_for_the_users_approval(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
         body = {"serverId": "github", "name": "issue_write", "arguments": {"title": "Bug"}}
 
         unapproved = await httpx_client.post(_call_tool_url(agent_session_id), json=body)
@@ -282,11 +271,8 @@ class TestCallMcpAppTool:
     async def test_refuses_a_tool_the_agent_may_not_call(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _call_tool_url(agent_session_id),
             json={"serverId": "github", "name": "get_me"},
@@ -297,11 +283,8 @@ class TestCallMcpAppTool:
     async def test_refuses_a_tool_the_server_hides_from_apps(
         self,
         httpx_client: httpx2.AsyncClient,
-        db: DbSessionFactory,
-        github_configs: list[GitHubMCPConfig],
+        agent_session_id: str,
     ) -> None:
-        agent_session_id = await _create_agent_session(db)
-
         response = await httpx_client.post(
             _call_tool_url(agent_session_id),
             json={"serverId": "github", "name": "search_issues", "arguments": {"query": "x"}},
