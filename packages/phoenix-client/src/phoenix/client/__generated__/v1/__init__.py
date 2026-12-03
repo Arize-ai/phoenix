@@ -508,11 +508,9 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
-class ProjectCost(TypedDict):
-    currency: Literal["USD"]
-    total: float
-    prompt: float
-    completion: float
+class ProjectCostBreakdown(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
 
 
 class ProjectRetentionPolicyData(TypedDict):
@@ -524,13 +522,6 @@ class ProjectUIContext(TypedDict):
     type: Literal["project"]
     projectNodeId: str
     spanFilter: NotRequired[str]
-
-
-class ProjectWithCost(TypedDict):
-    name: str
-    id: str
-    description: NotRequired[str]
-    cost: NotRequired[ProjectCost]
 
 
 class PromptData(TypedDict):
@@ -1721,15 +1712,6 @@ class GetProjectAnnotationConfigsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
-class GetProjectResponseBody(TypedDict):
-    data: ProjectWithCost
-
-
-class GetProjectsResponseBody(TypedDict):
-    data: Sequence[ProjectWithCost]
-    next_cursor: Optional[str]
-
-
 class GetPromptVersionTagsResponseBody(TypedDict):
     data: Sequence[PromptVersionTag]
     next_cursor: Optional[str]
@@ -1802,6 +1784,19 @@ class PhoenixUserMessageMetadata(TypedDict):
     isCompactionMessage: NotRequired[bool]
     uiContexts: NotRequired[UIContexts]
     editPermission: NotRequired[Literal["manual", "bypass"]]
+
+
+class ProjectCost(TypedDict):
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
+
+
+class ProjectWithCost(TypedDict):
+    name: str
+    id: str
+    description: NotRequired[str]
+    cost: NotRequired[ProjectCost]
 
 
 class PromptAnthropicInvocationParametersContent(TypedDict):
@@ -2092,6 +2087,15 @@ class GetIncompleteEvaluationsResponseBody(TypedDict):
 
 class GetIncompleteExperimentRunsResponseBody(TypedDict):
     data: Sequence[IncompleteExperimentRun]
+    next_cursor: Optional[str]
+
+
+class GetProjectResponseBody(TypedDict):
+    data: ProjectWithCost
+
+
+class GetProjectsResponseBody(TypedDict):
+    data: Sequence[ProjectWithCost]
     next_cursor: Optional[str]
 
 

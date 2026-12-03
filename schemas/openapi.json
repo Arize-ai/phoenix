@@ -7307,11 +7307,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Include prompt, completion, and total costs in USD across retained traces.",
+              "description": "Include prompt, completion, and total costs (USD) and token counts.",
               "default": false,
               "title": "Include Cost"
             },
-            "description": "Include prompt, completion, and total costs in USD across retained traces."
+            "description": "Include prompt, completion, and total costs (USD) and token counts."
           }
         ],
         "responses": {
@@ -7434,11 +7434,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Include prompt, completion, and total costs in USD across retained traces.",
+              "description": "Include prompt, completion, and total costs (USD) and token counts.",
               "default": false,
               "title": "Include Cost"
             },
-            "description": "Include prompt, completion, and total costs in USD across retained traces."
+            "description": "Include prompt, completion, and total costs (USD) and token counts."
           }
         ],
         "responses": {
@@ -17045,32 +17045,57 @@
       },
       "ProjectCost": {
         "properties": {
-          "currency": {
-            "type": "string",
-            "const": "USD",
-            "title": "Currency"
-          },
-          "total": {
-            "type": "number",
-            "title": "Total"
-          },
           "prompt": {
-            "type": "number",
-            "title": "Prompt"
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
           },
           "completion": {
-            "type": "number",
-            "title": "Completion"
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
+          },
+          "total": {
+            "$ref": "#/components/schemas/ProjectCostBreakdown"
           }
         },
         "type": "object",
         "required": [
-          "currency",
-          "total",
           "prompt",
-          "completion"
+          "completion",
+          "total"
         ],
         "title": "ProjectCost"
+      },
+      "ProjectCostBreakdown": {
+        "properties": {
+          "tokens": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens",
+            "description": "Token count recorded in the cost summary."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost",
+            "description": "Cost in USD."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tokens",
+          "cost"
+        ],
+        "title": "ProjectCostBreakdown"
       },
       "ProjectRetentionPolicyData": {
         "properties": {

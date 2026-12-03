@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
@@ -48,11 +48,15 @@ class Project(ProjectData):
     id: str
 
 
+class ProjectCostBreakdown(V1RoutesBaseModel):
+    tokens: Optional[float] = Field(description="Token count recorded in the cost summary.")
+    cost: Optional[float] = Field(description="Cost in USD.")
+
+
 class ProjectCost(V1RoutesBaseModel):
-    currency: Literal["USD"]
-    total: float
-    prompt: float
-    completion: float
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
 
 
 class ProjectWithCost(Project):
@@ -87,7 +91,7 @@ async def _get_project_cost_loader(
     request: Request,
     include_cost: bool = Query(
         default=False,
-        description="Include prompt, completion, and total costs in USD across retained traces.",
+        description="Include prompt, completion, and total costs (USD) and token counts.",
     ),
 ) -> Optional[SpanCostSummaryByProjectDataLoader]:
     if not include_cost:
@@ -487,10 +491,5 @@ async def _build_project_read_responses(
             [(project.id, None, None, None) for project in projects[start:end]]
         )
         for response, summary in zip(responses[start:end], summaries, strict=True):
-            response.cost = ProjectCost(
-                currency="USD",
-                total=summary.total.cost or 0.0,
-                prompt=summary.prompt.cost or 0.0,
-                completion=summary.completion.cost or 0.0,
-            )
+            response.cost = ProjectCost.model_validate(summary, from_attributes=True)
     return responses

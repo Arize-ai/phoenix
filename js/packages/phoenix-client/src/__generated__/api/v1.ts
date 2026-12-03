@@ -4541,17 +4541,22 @@ export interface components {
         };
         /** ProjectCost */
         ProjectCost: {
+            prompt: components["schemas"]["ProjectCostBreakdown"];
+            completion: components["schemas"]["ProjectCostBreakdown"];
+            total: components["schemas"]["ProjectCostBreakdown"];
+        };
+        /** ProjectCostBreakdown */
+        ProjectCostBreakdown: {
             /**
-             * Currency
-             * @constant
+             * Tokens
+             * @description Token count recorded in the cost summary.
              */
-            currency: "USD";
-            /** Total */
-            total: number;
-            /** Prompt */
-            prompt: number;
-            /** Completion */
-            completion: number;
+            tokens: number | null;
+            /**
+             * Cost
+             * @description Cost in USD.
+             */
+            cost: number | null;
         };
         /** ProjectRetentionPolicyData */
         ProjectRetentionPolicyData: {
@@ -11726,7 +11731,7 @@ export interface operations {
                 include_dataset_evaluator_projects?: boolean;
                 /** @description Return only projects whose name contains this substring (case-insensitive). */
                 name_contains?: string | null;
-                /** @description Include prompt, completion, and total costs in USD across retained traces. */
+                /** @description Include prompt, completion, and total costs (USD) and token counts. */
                 include_cost?: boolean;
             };
             header?: never;
@@ -11818,7 +11823,7 @@ export interface operations {
     getProject: {
         parameters: {
             query?: {
-                /** @description Include prompt, completion, and total costs in USD across retained traces. */
+                /** @description Include prompt, completion, and total costs (USD) and token counts. */
                 include_cost?: boolean;
             };
             header?: never;
