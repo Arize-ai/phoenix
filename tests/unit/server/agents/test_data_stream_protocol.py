@@ -278,6 +278,34 @@ class TestReadUIMessageStream:
         assert isinstance(file_part, FileUIPart)
         assert file_part.url == "data:text/plain;base64,aGk="
 
+    async def test_mcp_app_records_that_cannot_be_stored_are_dropped(self) -> None:
+        app_data = {
+            "resourceUri": "ui://charts/chart.html",
+            "toolInput": {},
+            "result": {"content": []},
+        }
+        messages = [
+            message
+            async for message in read_ui_message_stream(
+                stream=apply_phoenix_chunk_extensions(
+                    _iter_chunks(
+                        [
+                            DataChunk(type="data-mcp-apps", id="call-1", data=app_data),
+                            DataChunk(
+                                type="data-mcp-apps",
+                                id="call-2",
+                                data={**app_data, "resourceUri": "https://example.com/app"},
+                            ),
+                        ]
+                    )
+                )
+            )
+        ]
+
+        [app_part] = messages[-1].parts
+        assert isinstance(app_part, DataUIPart)
+        assert app_part.id == "call-1"
+
     async def test_error_chunks_pair_with_durable_data_error_parts(self) -> None:
         messages = [
             message
