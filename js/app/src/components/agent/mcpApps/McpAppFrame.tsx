@@ -1,0 +1,320 @@
+import { css } from "@emotion/react";
+import type {
+  CallToolResult,
+  ReadResourceResult,
+} from "@modelcontextprotocol/client";
+import {
+  AppBridge,
+  PostMessageTransport,
+  type McpUiHostCapabilities,
+} from "@modelcontextprotocol/ext-apps/app-bridge";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+import { buildChatRequestCredentials } from "@phoenix/agent/chat/buildAgentChatRequestBody";
+import {
+  buildMcpAppSrcDoc,
+  getMcpAppDocument,
+  isOpenableMcpAppLink,
+} from "@phoenix/agent/mcpApps/mcpAppDocument";
+import type { McpAppData } from "@phoenix/agent/mcpApps/mcpAppParts";
+import {
+  callMcpAppTool,
+  readMcpAppResource,
+} from "@phoenix/agent/mcpApps/mcpAppsApi";
+import { Alert } from "@phoenix/components";
+import { Loading } from "@phoenix/components/core";
+import { useAgentContext } from "@phoenix/contexts/AgentContext";
+import { useTheme } from "@phoenix/contexts/ThemeContext";
+
+import { ApprovalCard, payloadToApprovalSummaryRows } from "../ApprovalCard";
+import { toolPartCSS } from "../ToolPart";
+
+const HOST_INFO = { name: "Phoenix", version: "1.0.0" };
+
+const HOST_CAPABILITIES: McpUiHostCapabilities = {
+  openLinks: {},
+  serverTools: {},
+  serverResources: {},
+};
+
+const DEFAULT_FRAME_HEIGHT_PX = 320;
+const MIN_FRAME_HEIGHT_PX = 80;
+const MAX_FRAME_HEIGHT_PX = 800;
+
+/**
+ * No `allow-same-origin`: the page runs in an opaque origin, so it can't read
+ * Phoenix's cookies, storage or DOM, and reaches Phoenix only over the bridge.
+ * `allow-forms` lets the page handle submit events; the CSP's
+ * `form-action 'none'` still stops a form from navigating anywhere.
+ */
+const IFRAME_SANDBOX = "allow-scripts allow-forms";
+
+const mcpAppFrameCSS = css`
+  .mcp-app-frame__iframe {
+    display: block;
+    width: 100%;
+    border: none;
+    background-color: transparent;
+  }
+
+  .mcp-app-frame__status,
+  .mcp-app-frame__approval {
+    padding: var(--global-dimension-size-150);
+  }
+
+  .mcp-app-frame__approval {
+    border-top: 1px solid var(--tool-call-border-color);
+  }
+`;
+
+type PendingApproval = {
+  toolName: string;
+  toolArguments: Record<string, unknown>;
+  resolve: (isApproved: boolean) => void;
+};
+
+function clampFrameHeight(height: number): number {
+  return Math.min(
+    MAX_FRAME_HEIGHT_PX,
+    Math.max(MIN_FRAME_HEIGHT_PX, Math.ceil(height))
+  );
+}
+
+function buildDeclinedToolResult(toolName: string): CallToolResult {
+  return {
+    content: [{ type: "text", text: `The user declined to run ${toolName}.` }],
+    isError: true,
+  };
+}
+
+/**
+ * Renders the MCP App (SEP-1865) a tool call declared, in a sandboxed iframe
+ * next to the call. The page's HTML, resource reads and tool calls are
+ * relayed through Phoenix, which holds the MCP server's credentials; the page
+ * itself is untrusted and never gets them.
+ */
+export function McpAppFrame({
+  sessionId,
+  serverId,
+  mcpAppData,
+}: {
+  sessionId: string;
+  serverId: string;
+  mcpAppData: McpAppData;
+}) {
+  const { theme } = useTheme();
+  const agentsConfig = useAgentContext((state) => state.agentsConfig);
+  const integrationCredentials = useAgentContext(
+    (state) => state.integrationCredentials
+  );
+  const editPermission = useAgentContext((state) => state.permissions.edits);
+  const [srcDoc, setSrcDoc] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [frameHeight, setFrameHeight] = useState(DEFAULT_FRAME_HEIGHT_PX);
+  const [pendingApproval, setPendingApproval] =
+    useState<PendingApproval | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const bridgeRef = useRef<AppBridge | null>(null);
+  const credentials = buildChatRequestCredentials({
+    agentsConfig,
+    integrationCredentials,
+  });
+  const { resourceUri } = mcpAppData;
+
+  const fetchDocument = useEffectEvent(() =>
+    readMcpAppResource({
+      sessionId,
+      serverId,
+      uri: resourceUri,
+      credentials,
+    })
+  );
+
+  useEffect(() => {
+    let isCancelled = false;
+    fetchDocument()
+      .then((readResult) => {
+        if (isCancelled) {
+          return;
+        }
+        const document = getMcpAppDocument(readResult);
+        if (document === null) {
+          setLoadError("The app's resource has no HTML page");
+          return;
+        }
+        setSrcDoc(buildMcpAppSrcDoc({ document }));
+      })
+      .catch((error: unknown) => {
+        if (!isCancelled) {
+          setLoadError(
+            error instanceof Error ? error.message : "Failed to load the app"
+          );
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [sessionId, serverId, resourceUri]);
+
+  const requestApproval = (
+    toolName: string,
+    toolArguments: Record<string, unknown>
+  ): Promise<boolean> =>
+    new Promise((resolve) => {
+      setPendingApproval({ toolName, toolArguments, resolve });
+    });
+
+  const relayToolCall = useEffectEvent(
+    async (
+      toolName: string,
+      toolArguments: Record<string, unknown>
+    ): Promise<CallToolResult> => {
+      const isBypassingApprovals = editPermission === "bypass";
+      const response = await callMcpAppTool({
+        sessionId,
+        serverId,
+        name: toolName,
+        toolArguments,
+        isApproved: isBypassingApprovals,
+        credentials,
+      });
+      if (response.status === "completed") {
+        return response.result as CallToolResult;
+      }
+      const isApproved = await requestApproval(toolName, toolArguments);
+      if (!isApproved) {
+        return buildDeclinedToolResult(toolName);
+      }
+      const approvedResponse = await callMcpAppTool({
+        sessionId,
+        serverId,
+        name: toolName,
+        toolArguments,
+        isApproved: true,
+        credentials,
+      });
+      if (approvedResponse.status !== "completed") {
+        throw new Error(`Phoenix did not run ${toolName}`);
+      }
+      return approvedResponse.result as CallToolResult;
+    }
+  );
+
+  const relayResourceRead = useEffectEvent(
+    async (uri: string): Promise<ReadResourceResult> =>
+      (await readMcpAppResource({
+        sessionId,
+        serverId,
+        uri,
+        credentials,
+      })) as ReadResourceResult
+  );
+
+  const sendToolCallToApp = useEffectEvent(async (bridge: AppBridge) => {
+    await bridge.sendToolInput({ arguments: mcpAppData.toolInput });
+    await bridge.sendToolResult(mcpAppData.result as CallToolResult);
+  });
+
+  const getHostTheme = useEffectEvent(() => theme);
+
+  // A layout effect, so the bridge listens before the iframe's page can run
+  // and send `ui/initialize`.
+  useLayoutEffect(() => {
+    const contentWindow = iframeRef.current?.contentWindow;
+    if (srcDoc === null || !contentWindow) {
+      return undefined;
+    }
+    const bridge = new AppBridge(null, HOST_INFO, HOST_CAPABILITIES, {
+      hostContext: {
+        theme: getHostTheme(),
+        platform: "web",
+        displayMode: "inline",
+        availableDisplayModes: ["inline"],
+        containerDimensions: { maxHeight: MAX_FRAME_HEIGHT_PX },
+      },
+    });
+    bridge.oninitialized = () => {
+      void sendToolCallToApp(bridge);
+    };
+    bridge.onsizechange = ({ height }) => {
+      if (height !== undefined) {
+        setFrameHeight(clampFrameHeight(height));
+      }
+    };
+    bridge.oncalltool = ({ name, arguments: toolArguments }) =>
+      relayToolCall(name, toolArguments ?? {});
+    bridge.onreadresource = ({ uri }) => relayResourceRead(uri);
+    bridge.onopenlink = async ({ url }) => {
+      if (!isOpenableMcpAppLink(url)) {
+        return { isError: true };
+      }
+      window.open(url, "_blank", "noopener,noreferrer");
+      return {};
+    };
+    bridgeRef.current = bridge;
+    void bridge.connect(new PostMessageTransport(contentWindow, contentWindow));
+    return () => {
+      bridgeRef.current = null;
+      void bridge.close();
+    };
+  }, [srcDoc]);
+
+  useEffect(() => {
+    bridgeRef.current?.setHostContext({ theme });
+  }, [theme]);
+
+  const resolvePendingApproval = (isApproved: boolean) => {
+    pendingApproval?.resolve(isApproved);
+    setPendingApproval(null);
+  };
+
+  return (
+    <div
+      css={[toolPartCSS, mcpAppFrameCSS]}
+      className="tool-part mcp-app-frame"
+    >
+      {loadError !== null ? (
+        <div className="mcp-app-frame__status">
+          <Alert variant="danger">{loadError}</Alert>
+        </div>
+      ) : srcDoc === null ? (
+        <div className="mcp-app-frame__status">
+          <Loading message="Loading app" size="S" />
+        </div>
+      ) : (
+        <iframe
+          ref={iframeRef}
+          className="mcp-app-frame__iframe"
+          title={`App for ${resourceUri}`}
+          sandbox={IFRAME_SANDBOX}
+          srcDoc={srcDoc}
+          style={{ height: frameHeight }}
+          referrerPolicy="no-referrer"
+        />
+      )}
+      {pendingApproval !== null ? (
+        <div className="mcp-app-frame__approval">
+          <ApprovalCard
+            preview={{
+              title: `The app wants to run ${pendingApproval.toolName}`,
+              body: {
+                kind: "summary",
+                rows: payloadToApprovalSummaryRows(
+                  pendingApproval.toolArguments
+                ),
+              },
+            }}
+            onAccept={() => resolvePendingApproval(true)}
+            onReject={() => resolvePendingApproval(false)}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}

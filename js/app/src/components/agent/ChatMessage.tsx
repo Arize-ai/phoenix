@@ -1,10 +1,12 @@
 import { css } from "@emotion/react";
-import { isTextUIPart } from "ai";
+import { isTextUIPart, isToolUIPart } from "ai";
+import { Fragment } from "react";
 
 import {
   getAssistantMessageMetadata,
   type AgentUIMessage,
 } from "@phoenix/agent/chat/types";
+import { getMcpAppDataByToolCallId } from "@phoenix/agent/mcpApps/mcpAppParts";
 import {
   Message,
   MessageActions,
@@ -16,6 +18,7 @@ import { MarkdownBlock } from "@phoenix/components/markdown";
 
 import { AssistantMessageActions } from "./AssistantMessageActions";
 import { GenerativeUI } from "./generativeUI";
+import { LazyMcpAppFrame } from "./mcpApps/LazyMcpAppFrame";
 import { MessageRewindActions } from "./MessageRewindActions";
 import type {
   MessageRewindMode,
@@ -128,9 +131,14 @@ export function UserMessage({
  * `allowRewind` gates the rewind control. Callers set it to `false` for the
  * last assistant turn, where rewinding to that response is a no-op (see
  * {@link MessageRewindActions}); branch stays available there.
+ *
+ * `sessionId` is the persisted session the message belongs to. A tool call
+ * that declared an MCP App renders the app below it only when it is set,
+ * since the app's requests are relayed through that session.
  */
 export function AssistantMessage({
   message,
+  sessionId,
   isStreaming = false,
   showActions = true,
   pinToolbar = false,
@@ -138,6 +146,7 @@ export function AssistantMessage({
   allowRewind = true,
 }: {
   message: AgentUIMessage;
+  sessionId?: string;
   isStreaming?: boolean;
   showActions?: boolean;
   pinToolbar?: boolean;
@@ -145,6 +154,7 @@ export function AssistantMessage({
   allowRewind?: boolean;
 }) {
   const segments = partitionMessageParts(message.parts);
+  const mcpAppDataByToolCallId = getMcpAppDataByToolCallId(message.parts);
   const isInterrupted =
     getAssistantMessageMetadata(message)?.interrupted === true;
 
@@ -166,10 +176,24 @@ export function AssistantMessage({
                     {segment.part.type === "text" ? segment.part.text : ""}
                   </MarkdownBlock>
                 );
-              case "tool-solo":
+              case "tool-solo": {
+                const mcpAppData = isToolUIPart(segment.part)
+                  ? mcpAppDataByToolCallId.get(segment.part.toolCallId)
+                  : undefined;
+                const mcpAppServerId = mcpAppData?.serverId;
                 return (
-                  <ToolPart key={`tool-${segment.index}`} part={segment.part} />
+                  <Fragment key={`tool-${segment.index}`}>
+                    <ToolPart part={segment.part} />
+                    {sessionId && mcpAppData && mcpAppServerId ? (
+                      <LazyMcpAppFrame
+                        sessionId={sessionId}
+                        serverId={mcpAppServerId}
+                        mcpAppData={mcpAppData}
+                      />
+                    ) : null}
+                  </Fragment>
                 );
+              }
               case "generative-ui":
                 return (
                   <GenerativeUI

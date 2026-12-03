@@ -11,16 +11,18 @@ from collections.abc import (
     Iterable,
     Sequence,
 )
-from contextlib import AbstractContextManager, aclosing, nullcontext
+from contextlib import AbstractContextManager, aclosing, asynccontextmanager, nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypeVar
 from uuid import uuid4
 
 import anyio
+import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query
 from jinja2 import Template
+from mcp.types import INVALID_PARAMS
 from openinference.instrumentation import using_session, using_user
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from opentelemetry import trace as trace_api
@@ -51,6 +53,7 @@ from pydantic import (
 from pydantic.alias_generators import to_camel
 from pydantic_ai import AgentRunResult
 from pydantic_ai.agent.abstract import AbstractAgent
+from pydantic_ai.mcp import MCPError
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.request_types import (
@@ -100,6 +103,7 @@ from phoenix.db.types.data_stream_protocol import (
     DynamicToolOutputErrorPart,
     DynamicToolUIPart,
     EditPermission,
+    McpAppData,
     MessageMetadata,
     PhoenixAssistantMessageMetadata,
     PhoenixToolCallCallbackProviderMetadata,
@@ -140,6 +144,13 @@ from phoenix.server.agents.github import (
     ChatRequestCredentialKey,
     GitHubMCPConfig,
     resolve_github_mcp_config,
+)
+from phoenix.server.agents.mcp_apps import (
+    MCP_APPS_DATA_PART_TYPE,
+    McpAppServer,
+    build_mcp_app_server,
+    is_mcp_app_resource_uri,
+    redact_mcp_app_data,
 )
 from phoenix.server.agents.model_factory import build_model
 from phoenix.server.agents.model_selection import AgentModelSelection
@@ -223,6 +234,7 @@ _PXI_INSTRUMENTATION_SCOPE = InstrumentationScope("phoenix.server.pxi")
 register_openapi_schema(PhoenixToolCallProviderMetadata)
 register_openapi_schema(PhoenixToolCallCallbackProviderMetadata)
 register_openapi_schema(AgentErrorChunk)
+register_openapi_schema(McpAppData)
 
 
 def _get_updated_provider_metadata(
@@ -301,10 +313,6 @@ class TranscriptPersistedChunk(DataChunk):
     type: Literal["data-transcript-persisted"] = "data-transcript-persisted"
     data: TranscriptPersistedData
     transient: Literal[True] = True
-
-
-_MCP_APPS_DATA_PART_TYPE = "data-mcp-apps"
-"""Data part pydantic-ai streams for calls to MCP tools that declare an MCP Apps UI resource."""
 
 
 def _get_user_message_metadata(message: PhoenixUIMessage) -> PhoenixUserMessageMetadata | None:
@@ -872,6 +880,71 @@ class SubmitAgentSessionToolApprovalsRequestBody(_CamelBaseModel):
 
 class SubmitAgentSessionToolApprovalsResponseBody(ResponseBody[PhoenixUIMessage]):
     """The trailing assistant message with the submitted approvals applied."""
+
+
+class McpAppReadResourceRequestBody(_CamelBaseModel):
+    """A resource read an MCP App relays through the host: the page's own HTML,
+    or a ``resources/read`` request from the page."""
+
+    server_id: str = Field(
+        description="The ``serverId`` of the app's ``data-mcp-apps`` part.",
+    )
+    uri: str = Field(description="The ``ui://`` URI of the resource to read.")
+    credentials: list[ChatRequestCredential] = Field(
+        default_factory=list,
+        description="Client-held credentials for the server, as on the chat request.",
+    )
+
+
+class McpAppReadResourceResponseBody(ResponseBody[dict[str, Any]]):
+    """The MCP ``ReadResourceResult`` in wire format, with each item's ``mimeType``
+    and ``_meta``."""
+
+
+class McpAppCallToolRequestBody(_CamelBaseModel):
+    """A ``tools/call`` request an MCP App relays through the host."""
+
+    server_id: str = Field(
+        description="The ``serverId`` of the app's ``data-mcp-apps`` part.",
+    )
+    name: str = Field(description="The name of the tool the page called.")
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    is_approved: bool = Field(
+        default=False,
+        description=(
+            "Whether the user approved this call. Tools that need the user's approval "
+            "when the agent calls them need it when a page calls them too."
+        ),
+    )
+    credentials: list[ChatRequestCredential] = Field(
+        default_factory=list,
+        description="Client-held credentials for the server, as on the chat request.",
+    )
+
+
+class McpAppToolCallCompleted(V1RoutesBaseModel):
+    status: Literal["completed"] = "completed"
+    result: dict[str, Any] = Field(
+        description="The MCP ``CallToolResult`` in wire format, including ``isError``.",
+    )
+
+
+class McpAppToolCallApprovalRequired(V1RoutesBaseModel):
+    """The call was not made: the user must approve it, then resend it with
+    ``isApproved``."""
+
+    status: Literal["approval_required"] = "approval_required"
+
+
+class McpAppCallToolResponseBody(
+    ResponseBody[
+        Annotated[
+            McpAppToolCallCompleted | McpAppToolCallApprovalRequired,
+            Field(discriminator="status"),
+        ]
+    ]
+):
+    pass
 
 
 _PydanticAIUIMessageListAdapter: TypeAdapter[list[PydanticAIUIMessage]] = TypeAdapter(
@@ -2433,6 +2506,72 @@ async def _heartbeat_agent_session_turn_lock(
             )
 
 
+async def _resolve_mcp_app_server(
+    request: Request,
+    *,
+    session_id: str,
+    server_id: str,
+    credentials: Sequence[ChatRequestCredential],
+) -> McpAppServer:
+    """Resolve the server an app's request reaches, for an owned session.
+
+    The server is reached with the credentials a chat turn would use, so a page
+    acts as the requesting user, exactly as the agent does.
+    """
+    try:
+        agent_session_rowid = from_global_id_with_expected_type(
+            GlobalID.from_id(session_id), models.AgentSession.__name__
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail="Agent session not found") from error
+    github_enabled = AgentsEnvConfig.from_env().allows_github(
+        request.app.state.system_settings.agent_github
+    )
+    github_mcp_config: GitHubMCPConfig | None = None
+    async with request.app.state.db() as session:
+        agent_session_exists = await session.scalar(
+            select(models.AgentSession.id).where(
+                models.AgentSession.id == agent_session_rowid,
+                _session_owner_filter(_get_request_user_id(request)),
+            )
+        )
+        if agent_session_exists is None:
+            raise HTTPException(status_code=404, detail="Agent session not found")
+        if github_enabled:
+            github_mcp_config = await resolve_github_mcp_config(
+                session,
+                request.app.state.decrypt,
+                {credential.key: credential.value for credential in credentials},
+            )
+    mcp_app_server = build_mcp_app_server(server_id, github_mcp_config=github_mcp_config)
+    if mcp_app_server is None:
+        raise HTTPException(status_code=404, detail="MCP App server not found")
+    return mcp_app_server
+
+
+@asynccontextmanager
+async def _relay_mcp_app_request(mcp_app_server: McpAppServer) -> AsyncIterator[None]:
+    """Connect to an app's server, reporting its failures without transport details.
+
+    Transport exception text can echo request headers, including the auth header.
+    """
+    try:
+        async with mcp_app_server.toolset:
+            if not mcp_app_server.toolset.is_available:
+                raise HTTPException(status_code=502, detail="The MCP server is unavailable")
+            yield
+    except MCPError as error:
+        if error.code == INVALID_PARAMS:
+            raise HTTPException(status_code=422, detail=error.message) from None
+        raise HTTPException(
+            status_code=502, detail=f"The MCP server returned an error: {error.message}"
+        ) from None
+    except httpx2.HTTPError as error:
+        raise HTTPException(
+            status_code=502, detail=f"The MCP server request failed: {type(error).__name__}"
+        ) from None
+
+
 def _session_owner_filter(user_id: int | None) -> ColumnElement[bool]:
     return (
         models.AgentSession.user_id.is_(None)
@@ -3166,6 +3305,59 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
         )
 
     @router.post(
+        "/agent_sessions/{session_id}/mcp_apps/read_resource",
+        operation_id="readAgentSessionMcpAppResource",
+        response_model_by_alias=True,
+        responses=add_errors_to_responses([401, 403, 404, 422, 502]),
+    )
+    async def read_mcp_app_resource(
+        session_id: str,
+        request: Request,
+        request_body: McpAppReadResourceRequestBody,
+    ) -> McpAppReadResourceResponseBody:
+        """Read an MCP App's ``ui://`` resource from the server whose tool the agent called."""
+        if not is_mcp_app_resource_uri(request_body.uri):
+            raise HTTPException(status_code=422, detail="MCP Apps can only read ui:// resources")
+        mcp_app_server = await _resolve_mcp_app_server(
+            request,
+            session_id=session_id,
+            server_id=request_body.server_id,
+            credentials=request_body.credentials,
+        )
+        async with _relay_mcp_app_request(mcp_app_server):
+            result = await mcp_app_server.toolset.read_resource_for_app(request_body.uri)
+        return McpAppReadResourceResponseBody(data=result)
+
+    @router.post(
+        "/agent_sessions/{session_id}/mcp_apps/call_tool",
+        operation_id="callAgentSessionMcpAppTool",
+        response_model_by_alias=True,
+        responses=add_errors_to_responses([401, 403, 404, 422, 502]),
+    )
+    async def call_mcp_app_tool(
+        session_id: str,
+        request: Request,
+        request_body: McpAppCallToolRequestBody,
+    ) -> McpAppCallToolResponseBody:
+        """Call a tool for an MCP App on the server whose tool the agent called."""
+        mcp_app_server = await _resolve_mcp_app_server(
+            request,
+            session_id=session_id,
+            server_id=request_body.server_id,
+            credentials=request_body.credentials,
+        )
+        async with _relay_mcp_app_request(mcp_app_server):
+            access = await mcp_app_server.get_app_tool_access(request_body.name)
+            if access == "denied":
+                raise HTTPException(status_code=403, detail="Tool is not available to apps")
+            if access == "approval_required" and not request_body.is_approved:
+                return McpAppCallToolResponseBody(data=McpAppToolCallApprovalRequired())
+            result = await mcp_app_server.toolset.call_tool_for_app(
+                request_body.name, request_body.arguments
+            )
+        return McpAppCallToolResponseBody(data=McpAppToolCallCompleted(result=result))
+
+    @router.post(
         "/agent_sessions/{session_id}/chat",
         operation_id="agentSessionChat",
         responses=add_errors_to_responses(
@@ -3641,12 +3833,15 @@ def create_agents_router(authentication_enabled: bool) -> APIRouter:
                                 async for agent_message_chunk in stream:
                                     if (
                                         isinstance(agent_message_chunk, DataChunk)
-                                        and agent_message_chunk.type == _MCP_APPS_DATA_PART_TYPE
+                                        and agent_message_chunk.type == MCP_APPS_DATA_PART_TYPE
                                     ):
-                                        # Phoenix has no MCP Apps renderer, and the payload
-                                        # repeats the tool result, so it is neither streamed
-                                        # nor persisted.
-                                        continue
+                                        agent_message_chunk = agent_message_chunk.model_copy(
+                                            update={
+                                                "data": redact_mcp_app_data(
+                                                    agent_message_chunk.data
+                                                )
+                                            }
+                                        )
                                     if isinstance(agent_message_chunk, ErrorChunk):
                                         turn_error_text = (
                                             agent_message_chunk.error_text.strip()

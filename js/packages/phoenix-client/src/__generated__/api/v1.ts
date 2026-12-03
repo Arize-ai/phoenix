@@ -1892,6 +1892,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agent_sessions/{session_id}/mcp_apps/read_resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Mcp App Resource
+         * @description Read an MCP App's ``ui://`` resource from the server whose tool the agent called.
+         */
+        post: operations["readAgentSessionMcpAppResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agent_sessions/{session_id}/mcp_apps/call_tool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call Mcp App Tool
+         * @description Call a tool for an MCP App on the server whose tool the agent called.
+         */
+        post: operations["callAgentSessionMcpAppTool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agent_sessions/{session_id}/chat": {
         parameters: {
             query?: never;
@@ -4060,6 +4100,102 @@ export interface components {
             auth_method: "LOCAL";
             /** Password */
             password?: string;
+        };
+        /**
+         * McpAppCallToolRequestBody
+         * @description A ``tools/call`` request an MCP App relays through the host.
+         */
+        McpAppCallToolRequestBody: {
+            /**
+             * Serverid
+             * @description The ``serverId`` of the app's ``data-mcp-apps`` part.
+             */
+            serverId: string;
+            /**
+             * Name
+             * @description The name of the tool the page called.
+             */
+            name: string;
+            /** Arguments */
+            arguments?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Isapproved
+             * @description Whether the user approved this call. Tools that need the user's approval when the agent calls them need it when a page calls them too.
+             * @default false
+             */
+            isApproved?: boolean;
+            /**
+             * Credentials
+             * @description Client-held credentials for the server, as on the chat request.
+             */
+            credentials?: components["schemas"]["ChatRequestCredential"][];
+        };
+        /** McpAppCallToolResponseBody */
+        McpAppCallToolResponseBody: {
+            /** Data */
+            data: components["schemas"]["McpAppToolCallCompleted"] | components["schemas"]["McpAppToolCallApprovalRequired"];
+        };
+        /**
+         * McpAppReadResourceRequestBody
+         * @description A resource read an MCP App relays through the host: the page's own HTML,
+         *     or a ``resources/read`` request from the page.
+         */
+        McpAppReadResourceRequestBody: {
+            /**
+             * Serverid
+             * @description The ``serverId`` of the app's ``data-mcp-apps`` part.
+             */
+            serverId: string;
+            /**
+             * Uri
+             * @description The ``ui://`` URI of the resource to read.
+             */
+            uri: string;
+            /**
+             * Credentials
+             * @description Client-held credentials for the server, as on the chat request.
+             */
+            credentials?: components["schemas"]["ChatRequestCredential"][];
+        };
+        /**
+         * McpAppReadResourceResponseBody
+         * @description The MCP ``ReadResourceResult`` in wire format, with each item's ``mimeType``
+         *     and ``_meta``.
+         */
+        McpAppReadResourceResponseBody: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * McpAppToolCallApprovalRequired
+         * @description The call was not made: the user must approve it, then resend it with
+         *     ``isApproved``.
+         */
+        McpAppToolCallApprovalRequired: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "approval_required";
+        };
+        /** McpAppToolCallCompleted */
+        McpAppToolCallCompleted: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "completed";
+            /**
+             * Result
+             * @description The MCP ``CallToolResult`` in wire format, including ``isError``.
+             */
+            result: {
+                [key: string]: unknown;
+            };
         };
         /**
          * MessageMetadata
@@ -7346,6 +7482,35 @@ export interface components {
         AgentErrorData: {
             /** Errortext */
             errorText: string;
+        };
+        /**
+         * McpAppData
+         * @description Payload of the ``data-mcp-apps`` part pydantic-ai streams for a call to an
+         *     MCP tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``).
+         *
+         *     The part's ``id`` is the tool call ID, which pairs it with its tool part.
+         */
+        McpAppData: {
+            /** Resourceuri */
+            resourceUri: string;
+            /** Toolinput */
+            toolInput: {
+                [key: string]: unknown;
+            };
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            };
+            /**
+             * Serverid
+             * @default null
+             */
+            serverId?: string | null;
+            /**
+             * Serverhash
+             * @default null
+             */
+            serverHash?: string | null;
         };
         /**
          * PhoenixToolCallCallbackProviderMetadata
@@ -14014,6 +14179,148 @@ export interface operations {
             };
             /** @description Insufficient Storage */
             507: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    readAgentSessionMcpAppResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpAppReadResourceRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpAppReadResourceResponseBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    callAgentSessionMcpAppTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpAppCallToolRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpAppCallToolResponseBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
