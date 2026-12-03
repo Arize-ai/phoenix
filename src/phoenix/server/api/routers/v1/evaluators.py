@@ -14,7 +14,7 @@ from phoenix.db.helpers import (
     latest_code_evaluator_versions_by_evaluator_id,
 )
 from phoenix.db.types.db_helper_types import UNDEFINED
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy, adapt_scoring_policy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig, adapt_scoring_config
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.exceptions import BadRequest, NotFound
@@ -170,7 +170,7 @@ class CreateDecisionEvaluatorRequest(EvaluatorRequest):
     name: Identifier
     decision: DecisionEvaluatorDecisionInput = Field(description="The decision version to run.")
     description: Optional[str] = None
-    scoring_policy: DecisionScoringPolicy = Field(default_factory=DecisionScoringPolicy)
+    scoring_config: DecisionScoringConfig = Field(default_factory=DecisionScoringConfig)
 
 
 class PatchDecisionEvaluatorRequest(EvaluatorRequest):
@@ -183,7 +183,7 @@ class PatchDecisionEvaluatorRequest(EvaluatorRequest):
         description="Move the evaluator to another version of its decision. Omit to keep it.",
     )
     description: Optional[str] = Field(default=UNDEFINED)
-    scoring_policy: DecisionScoringPolicy = Field(default=UNDEFINED)
+    scoring_config: DecisionScoringConfig = Field(default=UNDEFINED)
 
 
 class CodeEvaluatorVersionRequest(EvaluatorRequest):
@@ -289,7 +289,7 @@ class DecisionEvaluatorDefinition(V1RoutesBaseModel):
     name: Identifier
     description: Optional[str]
     decision: DecisionEvaluatorDecision
-    scoring_policy: DecisionScoringPolicy
+    scoring_config: DecisionScoringConfig
     output_configs: list[EvaluatorOutputConfig]
 
 
@@ -310,7 +310,7 @@ def _decision_evaluator_definition(
             else LatestDecisionVersionSelector(type="latest"),
             resolved_decision_version_id=version_id,
         ),
-        scoring_policy=adapt_scoring_policy(version.questions, row.scoring_policy),
+        scoring_config=adapt_scoring_config(version.questions, row.scoring_config),
         output_configs=output_configs_from_db(row.output_configs),
     )
 
@@ -638,7 +638,7 @@ async def create_evaluator(
                     name=body.name,
                     decision_version_id=parse_global_id(body.decision.selector.decision_version_id),
                     description=body.description,
-                    scoring_policy=body.scoring_policy,
+                    scoring_config=body.scoring_config,
                 ),
             )
             return EvaluatorDefinitionResponseBody(

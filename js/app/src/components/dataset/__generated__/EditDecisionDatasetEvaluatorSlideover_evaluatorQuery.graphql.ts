@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<182c67b3b3042ccbfc988586a7bd3bf6>>
+ * @generated SignedSource<<b1224f43f3b5346b4382d47aae7f8ff3>>
  * @lightSyntaxTransform
  */
 
@@ -52,7 +52,7 @@ export type EditDecisionDatasetEvaluatorSlideover_evaluatorQuery$data = {
         readonly id: string;
         readonly inputSchema?: any;
         readonly name: string;
-        readonly scoringPolicy?: {
+        readonly scoringConfig?: {
           readonly questions: ReadonlyArray<{
             readonly __typename: string;
             readonly includeLabel?: boolean;
@@ -206,9 +206,9 @@ v6 = {
                 {
                   "alias": null,
                   "args": null,
-                  "concreteType": "DecisionScoringPolicy",
+                  "concreteType": "DecisionScoringConfig",
                   "kind": "LinkedField",
-                  "name": "scoringPolicy",
+                  "name": "scoringConfig",
                   "plural": false,
                   "selections": [
                     {
@@ -457,16 +457,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "d4c9d5de6a6a3ee55d76836e981f68f9",
+    "cacheID": "0b0faef46fc660a7eb8c7c4452a931e9",
     "id": null,
     "metadata": {},
     "name": "EditDecisionDatasetEvaluatorSlideover_evaluatorQuery",
     "operationKind": "query",
-    "text": "query EditDecisionDatasetEvaluatorSlideover_evaluatorQuery(\n  $datasetId: ID!\n  $datasetEvaluatorId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        id\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        evaluator {\n          __typename\n          id\n          name\n          ... on DecisionEvaluator {\n            inputSchema\n            datasetEvaluators {\n              id\n            }\n            scoringPolicy {\n              questions {\n                __typename\n                name\n                optimizationDirection\n                ... on DecisionPredicateScoring {\n                  threshold\n                }\n                ... on DecisionChoiceScoring {\n                  scores {\n                    choice\n                    score\n                  }\n                }\n                ... on DecisionScaleScoring {\n                  includeLabel\n                }\n              }\n            }\n            decisionVersion {\n              id\n              decision {\n                id\n                name\n              }\n              questions {\n                __typename\n                ... on DecisionPredicateQuestion {\n                  name\n                }\n                ... on DecisionChoiceQuestion {\n                  name\n                  choices {\n                    value\n                  }\n                }\n                ... on DecisionScaleQuestion {\n                  name\n                  levels {\n                    label\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query EditDecisionDatasetEvaluatorSlideover_evaluatorQuery(\n  $datasetId: ID!\n  $datasetEvaluatorId: ID!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      datasetEvaluator(datasetEvaluatorId: $datasetEvaluatorId) {\n        id\n        name\n        description\n        inputMapping {\n          literalMapping\n          pathMapping\n        }\n        evaluator {\n          __typename\n          id\n          name\n          ... on DecisionEvaluator {\n            inputSchema\n            datasetEvaluators {\n              id\n            }\n            scoringConfig {\n              questions {\n                __typename\n                name\n                optimizationDirection\n                ... on DecisionPredicateScoring {\n                  threshold\n                }\n                ... on DecisionChoiceScoring {\n                  scores {\n                    choice\n                    score\n                  }\n                }\n                ... on DecisionScaleScoring {\n                  includeLabel\n                }\n              }\n            }\n            decisionVersion {\n              id\n              decision {\n                id\n                name\n              }\n              questions {\n                __typename\n                ... on DecisionPredicateQuestion {\n                  name\n                }\n                ... on DecisionChoiceQuestion {\n                  name\n                  choices {\n                    value\n                  }\n                }\n                ... on DecisionScaleQuestion {\n                  name\n                  levels {\n                    label\n                  }\n                }\n              }\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "f5ab1a2fe7844e7fe4a67656679194d9";
+(node as any).hash = "0b6471fe36ad4911eae2e85acddc4cc6";
 
 export default node;

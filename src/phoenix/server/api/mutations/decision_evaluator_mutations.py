@@ -9,13 +9,13 @@ from strawberry.types import Info
 
 from phoenix.db.models import DEFAULT_EVALUATION_DELAY_SECONDS, MINIMUM_EVALUATION_DELAY_SECONDS
 from phoenix.db.types.decision_evaluators import (
-    DecisionScoringPolicy as StoredDecisionScoringPolicy,
+    DecisionScoringConfig as StoredDecisionScoringConfig,
 )
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
-from phoenix.server.api.input_types.DecisionScoringPolicyInput import (
-    DecisionScoringPolicyInput,
+from phoenix.server.api.input_types.DecisionScoringConfigInput import (
+    DecisionScoringConfigInput,
 )
 from phoenix.server.api.input_types.DecisionVersionInput import DecisionVersionInput
 from phoenix.server.api.input_types.PlaygroundEvaluatorInput import EvaluatorInputMappingInput
@@ -36,12 +36,12 @@ from phoenix.server.api.types.Evaluator import (
 from phoenix.server.evaluators.services import decisions
 
 
-def _scoring_policy(
-    value: Optional[DecisionScoringPolicyInput],
-) -> Optional[StoredDecisionScoringPolicy]:
-    """The stored form of a policy; an omitted patch field stays UNSET."""
+def _scoring_config(
+    value: Optional[DecisionScoringConfigInput],
+) -> Optional[StoredDecisionScoringConfig]:
+    """The stored form of a scoring config; an omitted patch field stays UNSET."""
     if value is UNSET:
-        return cast(Optional[StoredDecisionScoringPolicy], UNSET)
+        return cast(Optional[StoredDecisionScoringConfig], UNSET)
     if value is None:
         return None
     return value.to_orm()
@@ -52,7 +52,7 @@ class CreateDecisionEvaluatorInput:
     name: Identifier
     decision_version_id: GlobalID
     description: Optional[str] = None
-    scoring_policy: Optional[DecisionScoringPolicyInput] = None
+    scoring_config: Optional[DecisionScoringConfigInput] = None
 
 
 @strawberry.input
@@ -61,7 +61,7 @@ class PatchDecisionEvaluatorInput:
     name: Optional[Identifier] = UNSET
     description: Optional[str] = UNSET
     decision_version_id: Optional[GlobalID] = UNSET
-    scoring_policy: Optional[DecisionScoringPolicyInput] = UNSET
+    scoring_config: Optional[DecisionScoringConfigInput] = UNSET
 
 
 @strawberry.input
@@ -77,7 +77,7 @@ class CreateDatasetDecisionEvaluatorInput:
     evaluator_name: Optional[Identifier] = None
     decision_version_id: Optional[GlobalID] = None
     decision_version: Optional[DecisionVersionInput] = None
-    scoring_policy: Optional[DecisionScoringPolicyInput] = None
+    scoring_config: Optional[DecisionScoringConfigInput] = None
     name: Identifier
     input_mapping: EvaluatorInputMappingInput
     description: Optional[str] = None
@@ -91,7 +91,7 @@ class UpdateDatasetDecisionEvaluatorInput:
     input_mapping: Optional[EvaluatorInputMappingInput] = UNSET
     decision_version_id: Optional[GlobalID] = UNSET
     decision_version: Optional[DecisionVersionInput] = None
-    scoring_policy: Optional[DecisionScoringPolicyInput] = UNSET
+    scoring_config: Optional[DecisionScoringConfigInput] = UNSET
 
 
 @strawberry.input
@@ -102,7 +102,7 @@ class CreateProjectDecisionEvaluatorInput:
     evaluator_name: Optional[Identifier] = None
     decision_version_id: Optional[GlobalID] = None
     decision_version: Optional[DecisionVersionInput] = None
-    scoring_policy: Optional[DecisionScoringPolicyInput] = None
+    scoring_config: Optional[DecisionScoringConfigInput] = None
     name: Identifier
     input_mapping: EvaluatorInputMappingInput
     sampling_rate: float
@@ -135,7 +135,7 @@ class UpdateProjectDecisionEvaluatorInput:
     input_mapping: Optional[EvaluatorInputMappingInput] = UNSET
     decision_version_id: Optional[GlobalID] = UNSET
     decision_version: Optional[DecisionVersionInput] = None
-    scoring_policy: Optional[DecisionScoringPolicyInput] = UNSET
+    scoring_config: Optional[DecisionScoringConfigInput] = UNSET
     sampling_rate: float
     evaluation_target: EvaluationTarget = strawberry.field(
         description="The evaluation target is fixed at project evaluator creation."
@@ -183,7 +183,7 @@ class DecisionEvaluatorMutationMixin:
                 name=input.name,
                 decision_version_id=input.decision_version_id,
                 description=input.description,
-                scoring_policy=_scoring_policy(input.scoring_policy),
+                scoring_config=_scoring_config(input.scoring_config),
             ),
         )
         return DecisionEvaluatorMutationPayload(
@@ -201,7 +201,7 @@ class DecisionEvaluatorMutationMixin:
                 name=input.name,
                 description=input.description,
                 decision_version_id=input.decision_version_id,
-                scoring_policy=_scoring_policy(input.scoring_policy),
+                scoring_config=_scoring_config(input.scoring_config),
             ),
         )
         return DecisionEvaluatorMutationPayload(
@@ -231,7 +231,7 @@ class DecisionEvaluatorMutationMixin:
             decision_version=input.decision_version.to_orm(user_id=info.context.user_id)
             if input.decision_version is not None
             else None,
-            scoring_policy=_scoring_policy(input.scoring_policy),
+            scoring_config=_scoring_config(input.scoring_config),
             name=input.name,
             input_mapping=input.input_mapping.to_orm(),
             description=input.description,
@@ -256,7 +256,7 @@ class DecisionEvaluatorMutationMixin:
             decision_version=input.decision_version.to_orm(user_id=info.context.user_id)
             if input.decision_version is not None
             else None,
-            scoring_policy=_scoring_policy(input.scoring_policy),
+            scoring_config=_scoring_config(input.scoring_config),
         )
         return DatasetEvaluatorMutationPayload(
             evaluator=DatasetEvaluator(id=binding.id, db_record=binding), query=Query()
@@ -292,7 +292,7 @@ class DecisionEvaluatorMutationMixin:
                 decision_version=input.decision_version.to_orm(user_id=info.context.user_id)
                 if input.decision_version is not None
                 else None,
-                scoring_policy=_scoring_policy(input.scoring_policy),
+                scoring_config=_scoring_config(input.scoring_config),
             ),
         )
         return ProjectEvaluatorMutationPayload(
@@ -302,7 +302,7 @@ class DecisionEvaluatorMutationMixin:
     @strawberry.mutation(
         permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked],
         description=(
-            "Update a decision project evaluator. Its decision version, scoring policy, and "
+            "Update a decision project evaluator. Its decision version, scoring config, and "
             "description belong to the underlying evaluator and apply to every project and "
             f"dataset it is bound to. {PROJECT_EVALUATOR_SCHEDULING_DESCRIPTION}"
         ),
@@ -326,7 +326,7 @@ class DecisionEvaluatorMutationMixin:
                 decision_version=input.decision_version.to_orm(user_id=info.context.user_id)
                 if input.decision_version is not None
                 else None,
-                scoring_policy=_scoring_policy(input.scoring_policy),
+                scoring_config=_scoring_config(input.scoring_config),
                 enabled=input.enabled,
                 tracing_enabled=input.tracing_enabled,
                 evaluation_delay_seconds=input.evaluation_delay_seconds,

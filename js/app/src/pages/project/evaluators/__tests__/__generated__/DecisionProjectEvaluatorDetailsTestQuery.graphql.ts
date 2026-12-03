@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1fc1fd59dc1845726fcc62a76b043a69>>
+ * @generated SignedSource<<f05eda1bb8e6e4a4e42d5b7560f62973>>
  * @lightSyntaxTransform
  */
 
@@ -195,9 +195,9 @@ return {
                       {
                         "alias": null,
                         "args": null,
-                        "concreteType": "DecisionScoringPolicy",
+                        "concreteType": "DecisionScoringConfig",
                         "kind": "LinkedField",
-                        "name": "scoringPolicy",
+                        "name": "scoringConfig",
                         "plural": false,
                         "selections": [
                           {
@@ -504,7 +504,7 @@ return {
     ]
   },
   "params": {
-    "cacheID": "01f8dcdc3f46076b1f25c649856f897b",
+    "cacheID": "0f24259f075f2ffbea3f2198e240da48",
     "id": null,
     "metadata": {
       "relayTestingSelectionTypeInfo": {
@@ -625,27 +625,27 @@ return {
         "projectEvaluator.evaluator.decisionVersionTag.id": (v8/*:: as any*/),
         "projectEvaluator.evaluator.decisionVersionTag.name": (v9/*:: as any*/),
         "projectEvaluator.evaluator.id": (v8/*:: as any*/),
-        "projectEvaluator.evaluator.scoringPolicy": {
+        "projectEvaluator.evaluator.scoringConfig": {
           "enumValues": null,
           "nullable": false,
           "plural": false,
-          "type": "DecisionScoringPolicy"
+          "type": "DecisionScoringConfig"
         },
-        "projectEvaluator.evaluator.scoringPolicy.questions": {
+        "projectEvaluator.evaluator.scoringConfig.questions": {
           "enumValues": null,
           "nullable": false,
           "plural": true,
           "type": "DecisionQuestionScoring"
         },
-        "projectEvaluator.evaluator.scoringPolicy.questions.__typename": (v7/*:: as any*/),
-        "projectEvaluator.evaluator.scoringPolicy.questions.includeLabel": {
+        "projectEvaluator.evaluator.scoringConfig.questions.__typename": (v7/*:: as any*/),
+        "projectEvaluator.evaluator.scoringConfig.questions.includeLabel": {
           "enumValues": null,
           "nullable": false,
           "plural": false,
           "type": "Boolean"
         },
-        "projectEvaluator.evaluator.scoringPolicy.questions.name": (v7/*:: as any*/),
-        "projectEvaluator.evaluator.scoringPolicy.questions.optimizationDirection": {
+        "projectEvaluator.evaluator.scoringConfig.questions.name": (v7/*:: as any*/),
+        "projectEvaluator.evaluator.scoringConfig.questions.optimizationDirection": {
           "enumValues": [
             "MINIMIZE",
             "MAXIMIZE",
@@ -655,15 +655,15 @@ return {
           "plural": false,
           "type": "OptimizationDirection"
         },
-        "projectEvaluator.evaluator.scoringPolicy.questions.scores": {
+        "projectEvaluator.evaluator.scoringConfig.questions.scores": {
           "enumValues": null,
           "nullable": false,
           "plural": true,
           "type": "DecisionChoiceScore"
         },
-        "projectEvaluator.evaluator.scoringPolicy.questions.scores.choice": (v7/*:: as any*/),
-        "projectEvaluator.evaluator.scoringPolicy.questions.scores.score": (v12/*:: as any*/),
-        "projectEvaluator.evaluator.scoringPolicy.questions.threshold": (v12/*:: as any*/),
+        "projectEvaluator.evaluator.scoringConfig.questions.scores.choice": (v7/*:: as any*/),
+        "projectEvaluator.evaluator.scoringConfig.questions.scores.score": (v12/*:: as any*/),
+        "projectEvaluator.evaluator.scoringConfig.questions.threshold": (v12/*:: as any*/),
         "projectEvaluator.id": (v8/*:: as any*/),
         "projectEvaluator.inputMapping": {
           "enumValues": null,
@@ -677,7 +677,7 @@ return {
     },
     "name": "DecisionProjectEvaluatorDetailsTestQuery",
     "operationKind": "query",
-    "text": "query DecisionProjectEvaluatorDetailsTestQuery {\n  projectEvaluator: node(id: \"test-project-evaluator-id\") {\n    __typename\n    ... on ProjectEvaluator {\n      ...DecisionProjectEvaluatorDetails_projectEvaluator\n    }\n    id\n  }\n}\n\nfragment DecisionProjectEvaluatorDetails_projectEvaluator on ProjectEvaluator {\n  inputMapping {\n    literalMapping\n    pathMapping\n  }\n  evaluator {\n    __typename\n    ... on DecisionEvaluator {\n      scoringPolicy {\n        questions {\n          __typename\n          name\n          optimizationDirection\n          ... on DecisionPredicateScoring {\n            threshold\n          }\n          ... on DecisionChoiceScoring {\n            scores {\n              choice\n              score\n            }\n          }\n          ... on DecisionScaleScoring {\n            includeLabel\n          }\n        }\n      }\n      decisionVersionTag {\n        name\n        id\n      }\n      decisionVersion {\n        id\n        decisionId\n        decision {\n          name\n          id\n        }\n        modelName\n        modelProvider\n        templateFormat\n        state {\n          __typename\n          ... on DecisionTextState {\n            text\n          }\n          ... on DecisionJsonState {\n            json\n          }\n        }\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query DecisionProjectEvaluatorDetailsTestQuery {\n  projectEvaluator: node(id: \"test-project-evaluator-id\") {\n    __typename\n    ... on ProjectEvaluator {\n      ...DecisionProjectEvaluatorDetails_projectEvaluator\n    }\n    id\n  }\n}\n\nfragment DecisionProjectEvaluatorDetails_projectEvaluator on ProjectEvaluator {\n  inputMapping {\n    literalMapping\n    pathMapping\n  }\n  evaluator {\n    __typename\n    ... on DecisionEvaluator {\n      scoringConfig {\n        questions {\n          __typename\n          name\n          optimizationDirection\n          ... on DecisionPredicateScoring {\n            threshold\n          }\n          ... on DecisionChoiceScoring {\n            scores {\n              choice\n              score\n            }\n          }\n          ... on DecisionScaleScoring {\n            includeLabel\n          }\n        }\n      }\n      decisionVersionTag {\n        name\n        id\n      }\n      decisionVersion {\n        id\n        decisionId\n        decision {\n          name\n          id\n        }\n        modelName\n        modelProvider\n        templateFormat\n        state {\n          __typename\n          ... on DecisionTextState {\n            text\n          }\n          ... on DecisionJsonState {\n            json\n          }\n        }\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

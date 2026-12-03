@@ -140,7 +140,7 @@ async def test_decision_tables_schema(
         ).scalar_one()
         conn.execute(
             text(
-                "INSERT INTO decision_evaluators (id, decision_id, decision_version_tag_id, scoring_policy) VALUES (:id, :decision, :tag, '{}')"
+                "INSERT INTO decision_evaluators (id, decision_id, decision_version_tag_id, scoring_config) VALUES (:id, :decision, :tag, '{}')"
             ),
             {"id": row_id, "decision": triage, "tag": production},
         )

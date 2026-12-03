@@ -1,4 +1,4 @@
-"""Decision scoring policies derive output shape and reject incompatible overrides."""
+"""Decision scoring configs derive output shape and reject incompatible overrides."""
 
 from typing import Any
 
@@ -7,12 +7,12 @@ import pytest
 from phoenix.db.types.annotation_configs import CategoricalOutputConfig, ContinuousOutputConfig
 from phoenix.db.types.decision_evaluators import (
     ChoiceScoring,
-    DecisionScoringPolicy,
+    DecisionScoringConfig,
     PredicateScoring,
     ScaleScoring,
-    adapt_scoring_policy,
+    adapt_scoring_config,
     derive_decision_output_configs,
-    resolve_scoring_policy,
+    resolve_scoring_config,
 )
 from phoenix.db.types.decisions import (
     ChoiceOption,
@@ -47,8 +47,8 @@ def questions() -> list[DecisionQuestion]:
 
 
 def test_output_shapes_and_default_policy_roundtrip() -> None:
-    resolved = resolve_scoring_policy(questions(), DecisionScoringPolicy())
-    assert DecisionScoringPolicy.model_validate(resolved.model_dump()) == resolved
+    resolved = resolve_scoring_config(questions(), DecisionScoringConfig())
+    assert DecisionScoringConfig.model_validate(resolved.model_dump()) == resolved
     predicate = resolved.questions["correct"]
     assert isinstance(predicate, PredicateScoring)
     assert predicate.threshold == 0.5
@@ -99,11 +99,11 @@ def test_output_shapes_and_default_policy_roundtrip() -> None:
 )
 def test_invalid_policies(policy: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        resolve_scoring_policy(questions(), DecisionScoringPolicy.model_validate(policy))
+        resolve_scoring_config(questions(), DecisionScoringConfig.model_validate(policy))
 
 
-def test_adapt_scoring_policy_adapts_policy_to_updated_questions() -> None:
-    prior = DecisionScoringPolicy.model_validate(
+def test_adapt_scoring_config_adapts_policy_to_updated_questions() -> None:
+    prior = DecisionScoringConfig.model_validate(
         {
             "questions": {
                 "correct": {"type": "predicate", "threshold": 0.8},
@@ -133,7 +133,7 @@ def test_adapt_scoring_policy_adapts_policy_to_updated_questions() -> None:
             levels=[ScaleLevel(label="a"), ScaleLevel(label="b")],
         ),
     ]
-    fitted = adapt_scoring_policy(updated_questions, prior)
+    fitted = adapt_scoring_config(updated_questions, prior)
     assert set(fitted.questions) == {"correct", "route", "quality", "fresh"}
     assert fitted.questions["correct"] == PredicateScoring(type="predicate", threshold=0.8)
     assert fitted.questions["route"] == ChoiceScoring(type="choice", scores={"accept": 1.0})

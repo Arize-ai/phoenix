@@ -128,9 +128,9 @@ vi.mock("@phoenix/components/decision/DecisionPromptEditor", () => ({
   },
 }));
 vi.mock(
-  "@phoenix/components/evaluators/decision/DecisionScoringPolicyEditor",
+  "@phoenix/components/evaluators/decision/DecisionScoringConfigEditor",
   () => ({
-    DecisionScoringPolicyEditor: ({
+    DecisionScoringConfigEditor: ({
       onChange,
     }: {
       onChange: (value: object) => void;
@@ -195,7 +195,7 @@ const saved: DecisionEvaluatorData = {
   id: "evaluator-1",
   name: "saved-evaluator",
   inputSchema: { properties: { answer: {} } },
-  scoringPolicy: {
+  scoringConfig: {
     questions: [
       {
         __typename: "DecisionPredicateScoring",
@@ -348,7 +348,7 @@ describe("Decision dataset evaluator authoring", () => {
               },
             ],
           },
-          scoringPolicy: { questions: [{ predicate: { threshold: 0.9 } }] },
+          scoringConfig: { questions: [{ predicate: { threshold: 0.9 } }] },
         },
       },
       inputMapping: { pathMapping: { answer: "output" } },
@@ -441,7 +441,7 @@ describe("Decision dataset evaluator authoring", () => {
           { predicate: { instructions: "Evaluate this revised question" } },
         ],
       },
-      scoringPolicy: { questions: [{ predicate: { threshold: 0.9 } }] },
+      scoringConfig: { questions: [{ predicate: { threshold: 0.9 } }] },
       inputMapping: { pathMapping: { answer: "output" } },
     });
   });
