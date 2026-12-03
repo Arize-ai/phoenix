@@ -180,14 +180,12 @@ export function AssistantMessage({
                 const mcpAppData = isToolUIPart(segment.part)
                   ? mcpAppDataByToolCallId.get(segment.part.toolCallId)
                   : undefined;
-                const mcpAppServerId = mcpAppData?.serverId;
                 return (
                   <Fragment key={`tool-${segment.index}`}>
                     <ToolPart part={segment.part} />
-                    {sessionId && mcpAppData && mcpAppServerId ? (
+                    {sessionId && mcpAppData ? (
                       <LazyMcpAppFrame
                         sessionId={sessionId}
-                        serverId={mcpAppServerId}
                         mcpAppData={mcpAppData}
                       />
                     ) : null}

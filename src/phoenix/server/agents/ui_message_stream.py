@@ -9,9 +9,11 @@ Extensions to the standard chunk stream live here instead.
 from collections.abc import AsyncIterator
 from typing import Literal
 
+from pydantic_ai._mcp_apps import MCP_APP_METADATA_KEY, redact_mcp_app_binary
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk, ErrorChunk
 
 from phoenix.db.types.data_stream_protocol import (
+    MCP_APPS_DATA_PART_TYPE,
     AgentErrorData,
     StepStartUIPart,
     UIMessagePart,
@@ -32,13 +34,26 @@ class AgentErrorChunk(DataChunk):
     data: AgentErrorData
 
 
-async def iter_chunks_with_error_parts(
+async def apply_phoenix_chunk_extensions(
     chunks: AsyncIterator[BaseChunk],
 ) -> AsyncIterator[BaseChunk]:
-    """Pair standard error chunks with durable Phoenix ``data-error`` parts."""
+    """Pair standard error chunks with durable Phoenix ``data-error`` parts, and
+    drop the base64 binary data from ``data-mcp-apps`` parts.
+
+    The MCP App's tool output part already carries that binary content, so the
+    transcript keeps it once.
+    """
     async for chunk in chunks:
         if isinstance(chunk, ErrorChunk):
             yield AgentErrorChunk(data=AgentErrorData(error_text=chunk.error_text))
+        if isinstance(chunk, DataChunk) and chunk.type == MCP_APPS_DATA_PART_TYPE:
+            chunk = chunk.model_copy(
+                update={
+                    "data": redact_mcp_app_binary({MCP_APP_METADATA_KEY: chunk.data})[
+                        MCP_APP_METADATA_KEY
+                    ]
+                }
+            )
         yield chunk
 
 

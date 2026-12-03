@@ -26,7 +26,8 @@ import type { AgentUIMessage } from "./types";
 export type AgentModelSelection =
   components["schemas"]["ChatRequestBody"]["model"];
 
-type ChatRequestCredential = components["schemas"]["ChatRequestCredential"];
+export type ChatRequestCredential =
+  components["schemas"]["ChatRequestCredential"];
 
 /**
  * The client-held integration credentials that ride a request to the agent
