@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import Field
@@ -17,7 +17,9 @@ from phoenix.db.helpers import (
     exclude_experiment_projects,
     exclude_project_evaluator_trace_projects,
 )
-from phoenix.db.project_aggregates import select_project_cost_summary
+from phoenix.server.api.dataloaders.span_cost_summary_by_project import (
+    SpanCostSummaryByProjectDataLoader,
+)
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
@@ -34,7 +36,6 @@ from phoenix.server.api.types.ProjectTraceRetentionPolicy import (
 from phoenix.server.authorization import is_not_locked, require_admin
 from phoenix.server.cleanup.lifecycle import tombstone_project
 from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
-from phoenix.server.types import DbSessionFactory
 
 router = APIRouter(tags=["projects"])
 
@@ -85,6 +86,23 @@ class UpdateProjectResponseBody(ResponseBody[Project]):
     pass
 
 
+async def _get_project_cost_loader(
+    request: Request,
+    include_cost: bool = Query(
+        default=False,
+        description="Include prompt, completion, and total costs in USD across retained traces.",
+    ),
+) -> Optional[SpanCostSummaryByProjectDataLoader]:
+    if not include_cost:
+        return None
+    return SpanCostSummaryByProjectDataLoader(request.app.state.db)
+
+
+_ProjectCostLoader = Annotated[
+    Optional[SpanCostSummaryByProjectDataLoader], Depends(_get_project_cost_loader)
+]
+
+
 @router.get(
     "/projects",
     operation_id="getProjects",
@@ -100,6 +118,7 @@ class UpdateProjectResponseBody(ResponseBody[Project]):
 )
 async def get_projects(
     request: Request,
+    cost_loader: _ProjectCostLoader,
     cursor: Optional[str] = Query(
         default=None,
         description="Cursor for pagination (project ID)",
@@ -123,10 +142,6 @@ async def get_projects(
         default=None,
         description="Return only projects whose name contains this substring (case-insensitive).",  # noqa: E501
     ),
-    include_cost: bool = Query(
-        default=False,
-        description="Include prompt, completion, and total costs in USD across retained traces.",
-    ),
 ) -> GetProjectsResponseBody:
     """
     Retrieve a paginated list of all projects in the system.
@@ -142,7 +157,7 @@ async def get_projects(
         include_project_evaluator_trace_projects (bool): Flag to include project evaluator trace
             projects in the response. These hold the execution traces of online evaluators.
         name_contains (Optional[str]): Case-insensitive substring to filter project names by.
-        include_cost (bool): Include model costs in the response.
+        cost_loader: Request-scoped cost loader when costs are requested.
 
     Returns:
         GetProjectsResponseBody: Response containing a list of projects and pagination information.
@@ -187,7 +202,7 @@ async def get_projects(
             projects = projects[:-1]
 
     project_responses = await _build_project_read_responses(
-        projects=projects, db=request.app.state.db, include_cost=include_cost
+        projects=projects, cost_loader=cost_loader
     )
     return GetProjectsResponseBody(next_cursor=next_cursor, data=project_responses)
 
@@ -208,12 +223,9 @@ async def get_projects(
 )
 async def get_project(
     request: Request,
+    cost_loader: _ProjectCostLoader,
     project_identifier: str = Path(
         description="The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters.",  # noqa: E501
-    ),
-    include_cost: bool = Query(
-        default=False,
-        description="Include prompt, completion, and total costs in USD across retained traces.",
     ),
 ) -> GetProjectResponseBody:
     """
@@ -223,7 +235,7 @@ async def get_project(
         request (Request): The FastAPI request object.
         project_identifier (str): The project identifier: either project ID or project name.
             If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters.
-        include_cost (bool): Include model costs in the response.
+        cost_loader: Request-scoped cost loader when costs are requested.
 
     Returns:
         GetProjectResponseBody: Response containing the requested project.
@@ -233,9 +245,7 @@ async def get_project(
     """  # noqa: E501
     async with request.app.state.db() as session:
         project = await get_project_by_identifier(session, project_identifier)
-    (data,) = await _build_project_read_responses(
-        projects=[project], db=request.app.state.db, include_cost=include_cost
-    )
+    (data,) = await _build_project_read_responses(projects=[project], cost_loader=cost_loader)
     return GetProjectResponseBody(data=data)
 
 
@@ -488,28 +498,26 @@ def _to_project_response(project: models.Project) -> Project:
 
 
 async def _build_project_read_responses(
-    *, projects: Sequence[models.Project], db: DbSessionFactory, include_cost: bool
+    *,
+    projects: Sequence[models.Project],
+    cost_loader: Optional[SpanCostSummaryByProjectDataLoader],
 ) -> list[ProjectWithCost]:
     responses = [
         ProjectWithCost(**_to_project_response(project).model_dump()) for project in projects
     ]
-    if not include_cost:
+    if cost_loader is None:
         return responses
 
-    empty_cost = ProjectCost(currency="USD", total=0, prompt=0, completion=0)
-    async with db.read() as session:
-        for start in range(0, len(projects), _PROJECT_COST_BATCH_SIZE):
-            end = start + _PROJECT_COST_BATCH_SIZE
-            project_batch = projects[start:end]
-            rows = await session.execute(
-                select_project_cost_summary([project.id for project in project_batch])
+    for start in range(0, len(projects), _PROJECT_COST_BATCH_SIZE):
+        end = start + _PROJECT_COST_BATCH_SIZE
+        summaries = await cost_loader.load_many(
+            [(project.id, None, None, None) for project in projects[start:end]]
+        )
+        for response, summary in zip(responses[start:end], summaries, strict=True):
+            response.cost = ProjectCost(
+                currency="USD",
+                total=summary.total.cost or 0.0,
+                prompt=summary.prompt.cost or 0.0,
+                completion=summary.completion.cost or 0.0,
             )
-            costs = {
-                project_rowid: ProjectCost(
-                    currency="USD", prompt=prompt, completion=completion, total=total
-                )
-                for project_rowid, prompt, completion, total, *_ in rows
-            }
-            for project, response in zip(project_batch, responses[start:end], strict=True):
-                response.cost = costs.get(project.id, empty_cost)
     return responses
