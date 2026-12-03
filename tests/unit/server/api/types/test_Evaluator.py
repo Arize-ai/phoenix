@@ -4057,7 +4057,7 @@ class TestEvaluatorBindingAnnotationNames:
             output_configs=[_categorical_config(name) for name in config_names],
         )
 
-    async def test_dataset_single_config_writes_under_the_config_name(
+    async def test_dataset_single_config_writes_under_the_binding_name(
         self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
     ) -> None:
         for evaluator in (
@@ -4071,7 +4071,7 @@ class TestEvaluatorBindingAnnotationNames:
                 binding_name="my-binding",
                 binding_configs=None,
             )
-            assert names == [("depth", "depth")]
+            assert names == [("my-binding", "depth")]
 
     async def test_dataset_multiple_configs_are_prefixed_with_the_binding_name(
         self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
@@ -4095,9 +4095,9 @@ class TestEvaluatorBindingAnnotationNames:
             binding_name="rubric",
             binding_configs=[_continuous_config("override")],
         )
-        assert names == [("override", "override")]
+        assert names == [("rubric", "override")]
 
-    async def test_dataset_builtin_config_name_is_used(
+    async def test_dataset_builtin_writes_under_the_binding_name(
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
@@ -4128,10 +4128,9 @@ class TestEvaluatorBindingAnnotationNames:
         )
         assert not resp.errors and resp.data
         node = resp.data["node"]
-        # A builtin's own config name, not the binding name, is the lone annotation's name.
         config_name = node["resultAnnotations"][0]["outputConfig"]["name"]
-        assert self._pairs(node["resultAnnotations"]) == [(config_name, config_name)]
         assert config_name != "my-contains"
+        assert self._pairs(node["resultAnnotations"]) == [("my-contains", config_name)]
 
     async def test_dataset_decision_always_writes_under_the_binding_name(
         self, db: DbSessionFactory, gql_client: AsyncGraphQLClient

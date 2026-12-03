@@ -12,7 +12,6 @@ from phoenix.db.types.annotation_configs import OutputConfigType, as_output_conf
 from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.evaluators.runtime.base import (
     EvaluationResult,
-    dataset_binding_annotation_names,
     result_annotation_names,
 )
 
@@ -57,11 +56,7 @@ def dataset_binding_result_annotations(
     The GraphQL and REST APIs both serve this list, so the naming rule lives here once.
     """
     output_configs = dataset_binding_output_configs(record=record, evaluator=evaluator)
-    names = dataset_binding_annotation_names(
-        binding_name=record.name.root,
-        output_configs=output_configs,
-        is_decision_evaluator=isinstance(evaluator, models.DecisionEvaluator),
-    )
+    names = result_annotation_names(record.name.root, output_configs)
     return [
         BindingResultAnnotation(name=name, output_config=output_config)
         for name, output_config in zip(names, output_configs)
