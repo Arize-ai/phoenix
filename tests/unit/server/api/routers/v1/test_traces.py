@@ -817,3 +817,67 @@ async def test_transfer_traces_unparseable_identifier(
         },
     )
     assert response.status_code == 404
+
+
+async def test_transfer_traces_rejects_traces_attached_to_session(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    source_rowid, unattached_traces = await _project_with_traces(db, "sess-src", 1, "8888")
+    await _project_with_traces(db, "sess-dst", 1, "9999")
+
+    async with db() as session:
+        project_session_rowid = await session.scalar(
+            insert(models.ProjectSession)
+            .values(
+                session_id="s-1",
+                project_id=source_rowid,
+                start_time=datetime.fromisoformat("2021-01-01T00:00:00.000+00:00"),
+                end_time=datetime.fromisoformat("2021-01-01T00:01:00.000+00:00"),
+            )
+            .returning(models.ProjectSession.id)
+        )
+        assert project_session_rowid is not None
+        attached_trace_rowid = await session.scalar(
+            insert(models.Trace)
+            .values(
+                trace_id="8888-attached",
+                project_rowid=source_rowid,
+                project_session_rowid=project_session_rowid,
+                start_time=datetime.fromisoformat("2021-01-01T00:00:00.000+00:00"),
+                end_time=datetime.fromisoformat("2021-01-01T00:01:00.000+00:00"),
+            )
+            .returning(models.Trace.id)
+        )
+        assert attached_trace_rowid is not None
+
+    # Rejects both a single session-attached trace and a mixed batch.
+    for identifiers in [
+        [str(GlobalID("Trace", str(attached_trace_rowid)))],
+        [
+            str(GlobalID("Trace", str(unattached_traces[0]))),
+            str(GlobalID("Trace", str(attached_trace_rowid))),
+        ],
+    ]:
+        response = await httpx_client.post(
+            "v1/traces/transfer",
+            json={
+                "trace_identifiers": identifiers,
+                "destination_project_identifier": "sess-dst",
+            },
+        )
+        assert response.status_code == 422
+        assert (
+            "Cannot transfer traces attached to a session; remove the session "
+            "association before transferring them"
+        ) in response.text
+
+    async with db() as session:
+        project_rowids = (
+            await session.scalars(
+                select(models.Trace.project_rowid).where(
+                    models.Trace.id.in_([unattached_traces[0], attached_trace_rowid])
+                )
+            )
+        ).all()
+    assert set(project_rowids) == {source_rowid}
