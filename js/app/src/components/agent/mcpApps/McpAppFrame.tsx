@@ -160,19 +160,28 @@ export function McpAppFrame({
     };
   }, [sessionId, serverId, resourceUri]);
 
-  const requestApproval = (
-    toolName: string,
-    toolArguments: Record<string, unknown>
-  ): Promise<boolean> =>
+  const requestApproval = ({
+    toolName,
+    toolArguments,
+  }: {
+    toolName: string;
+    toolArguments: Record<string, unknown>;
+  }): Promise<boolean> =>
     new Promise((resolve) => {
-      setPendingApproval({ toolName, toolArguments, resolve });
+      setPendingApproval((previousApproval) => {
+        previousApproval?.resolve(false);
+        return { toolName, toolArguments, resolve };
+      });
     });
 
   const relayToolCall = useEffectEvent(
-    async (
-      toolName: string,
-      toolArguments: Record<string, unknown>
-    ): Promise<CallToolResult> => {
+    async ({
+      toolName,
+      toolArguments,
+    }: {
+      toolName: string;
+      toolArguments: Record<string, unknown>;
+    }): Promise<CallToolResult> => {
       const callTool = (isApproved: boolean) =>
         callMcpAppTool({
           sessionId,
@@ -186,7 +195,7 @@ export function McpAppFrame({
       if (response.status === "completed") {
         return response.result as CallToolResult;
       }
-      const isApproved = await requestApproval(toolName, toolArguments);
+      const isApproved = await requestApproval({ toolName, toolArguments });
       if (!isApproved) {
         return buildDeclinedToolResult(toolName);
       }
@@ -240,7 +249,7 @@ export function McpAppFrame({
       }
     };
     bridge.oncalltool = ({ name, arguments: toolArguments }) =>
-      relayToolCall(name, toolArguments ?? {});
+      relayToolCall({ toolName: name, toolArguments: toolArguments ?? {} });
     bridge.onreadresource = ({ uri }) => relayResourceRead(uri);
     bridge.onopenlink = async ({ url }) => {
       if (!isOpenableMcpAppLink(url)) {
@@ -250,7 +259,11 @@ export function McpAppFrame({
       return {};
     };
     bridgeRef.current = bridge;
-    void bridge.connect(new PostMessageTransport(contentWindow, contentWindow));
+    bridge
+      .connect(new PostMessageTransport(contentWindow, contentWindow))
+      .catch(() => {
+        setLoadError("Failed to connect to the app");
+      });
     return () => {
       bridgeRef.current = null;
       void bridge.close();
