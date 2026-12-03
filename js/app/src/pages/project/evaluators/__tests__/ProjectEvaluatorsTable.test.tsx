@@ -217,10 +217,12 @@ function makeEvaluatorNode({
     evaluationTarget: "SPAN",
     filterCondition: null,
     samplingRate: 1,
+    evaluationDelaySeconds: 0,
     enabled: true,
     updatedAt: "2026-07-01T00:00:00+00:00",
     runSummary: {
       status: "HEALTHY",
+      allArrivalsDeclined: false,
       lastRunAt: null,
       queuedCount: 0,
       runningCount: 0,

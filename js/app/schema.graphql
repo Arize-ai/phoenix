@@ -5256,7 +5256,9 @@ enum ProjectEvaluatorRunStatus {
   """Evaluation runs are completing and writing annotations."""
   HEALTHY
 
-  """The most recent evaluation run failed and will not be retried."""
+  """
+  The most recent evaluation run failed and will not be retried, or it is a CODE evaluator whose sandbox config was removed, or whose sandbox config or provider is turned off, so no new evaluations are scheduled.
+  """
   ERROR
 
   """
@@ -5273,7 +5275,7 @@ The state of a project evaluator's scheduled work, derived from the evaluation r
 """
 type ProjectEvaluatorRunSummary {
   """
-  From this evaluator's own evaluations only; the shared queue's status does not affect it. DISABLED when turned off. Otherwise ERROR when the newest completed run was given up on, DEGRADED when its oldest evaluation waiting to run, including ones awaiting a retry, has waited over 10 minutes, HEALTHY when the newest completed run produced an annotation, STARTING when work is waiting but none has completed, NEVER_RUN otherwise.
+  From this evaluator's own evaluations only; the shared queue's status does not affect it. DISABLED when turned off. Otherwise ERROR when the newest completed run was given up on or its sandbox is unavailable, DEGRADED when its oldest evaluation waiting to run, including ones awaiting a retry, has waited over 10 minutes, HEALTHY when the newest completed run produced an annotation, STARTING when work is waiting but none has completed, NEVER_RUN otherwise.
   """
   status: ProjectEvaluatorRunStatus!
 
@@ -5296,6 +5298,11 @@ type ProjectEvaluatorRunSummary {
   When this evaluator's longest-waiting evaluation, including ones awaiting a retry, was queued, or null if none is waiting. Running evaluations are not waiting.
   """
   oldestWaitingOrRetryingAt: DateTime
+
+  """
+  True when the status is NEVER_RUN and everything that arrived since its settings last changed was outside its filter or not sampled.
+  """
+  allArrivalsDeclined: Boolean!
 
   """Evaluations that produced an annotation."""
   evaluatedCount: Int!
