@@ -559,6 +559,8 @@ export function ChatView({
   );
   const store = useAgentStore();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const persistedSessionId =
+    sessionId && sessionId !== DRAFT_SESSION_ID ? sessionId : undefined;
   const draftInput = useAgentContext((state) =>
     sessionId ? (state.draftInputBySessionId[sessionId] ?? "") : ""
   );
@@ -892,6 +894,7 @@ export function ChatView({
                     renderedMessage = (
                       <AssistantMessage
                         message={message}
+                        sessionId={persistedSessionId}
                         isStreaming={isMessageStreaming}
                         showActions={showActions}
                         pinToolbar={pinToolbar}

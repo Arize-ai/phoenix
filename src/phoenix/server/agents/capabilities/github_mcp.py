@@ -38,6 +38,8 @@ GITHUB_READ_TOOLS = frozenset({"issue_read", "list_issues", "search_issues"})
 GITHUB_WRITE_TOOLS = frozenset({"issue_write"})
 _NON_RETRYABLE_STATUS_CODES = frozenset({401, 403})
 GITHUB_TOOL_ALLOWLIST = GITHUB_READ_TOOLS | GITHUB_WRITE_TOOLS
+GITHUB_MCP_TOOLSET_ID = "github"
+"""The toolset's ``id``, which pydantic-ai sends as an MCP App's ``serverId``."""
 
 # Appended when the write tools are filtered out, so the model knows the
 # absence is deliberate for this run. Context-neutral on purpose: the same
@@ -61,7 +63,7 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
     def __init__(self, config: GitHubMCPConfig, **kwargs: Any) -> None:
         super().__init__(
             config.base_url,
-            id="github",
+            id=GITHUB_MCP_TOOLSET_ID,
             auth=config.token.get_secret_value(),
             # Server-side trim of the remote tool surface; the local allowlist
             # in `build_github_mcp_capability` is the actual guarantee.
@@ -72,6 +74,11 @@ class GitHubMCPToolset(MCPToolset[AgentDepsT]):
             **kwargs,
         )
         self._unavailable = False
+
+    @property
+    def is_available(self) -> bool:
+        """Whether entering the toolset connected to the server."""
+        return not self._unavailable
 
     @override
     async def __aenter__(self) -> Self:
