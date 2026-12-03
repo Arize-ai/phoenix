@@ -88,6 +88,8 @@ Load these skills before writing code in affected areas, and read the references
 
 ## Before You Open a Pull Request
 
+Use `chore(factory):` for pull requests that change internal Factory tooling or automation, including new automation and bug fixes. Reserve `feat` and `fix` for shipped, user-facing changes, per [CONTRIBUTING.md](./CONTRIBUTING.md#pull-request-pr-descriptions).
+
 Review runs these steps on every PR. Run them first so review finds only what they can't:
 
 1. Rebase on `main` (or applicable base branch for stacked work), and drop any commits that are already there.
