@@ -5,129 +5,139 @@ import {
 
 const experimentDatasetEvaluators: DatasetEvaluatorForConfig[] = [
   {
-    name: "qa_correctness",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "qa_correctness",
-        optimizationDirection: "MAXIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },
   {
-    name: "has_results",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "FreeformAnnotationConfig",
         name: "has_results",
-        optimizationDirection: "MAXIMIZE",
-        threshold: 0.5,
-        lowerBound: null,
-        upperBound: null,
+        outputConfig: {
+          __typename: "FreeformAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          threshold: 0.5,
+          lowerBound: null,
+          upperBound: null,
+        },
       },
     ],
   },
   {
-    name: "sql_syntax_valid",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "CategoricalAnnotationConfig",
         name: "sql_syntax_valid",
-        optimizationDirection: "MAXIMIZE",
-        values: [
-          { label: "valid", score: 1 },
-          { label: "invalid", score: 0 },
-        ],
+        outputConfig: {
+          __typename: "CategoricalAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          values: [
+            { label: "valid", score: 1 },
+            { label: "invalid", score: 0 },
+          ],
+        },
       },
     ],
   },
   {
-    name: "toxicity",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "toxicity",
-        optimizationDirection: "MINIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MINIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },
   {
-    name: "row_overlap",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "FreeformAnnotationConfig",
         name: "row_overlap",
-        optimizationDirection: "MAXIMIZE",
-        threshold: 0.8,
-        lowerBound: null,
-        upperBound: null,
+        outputConfig: {
+          __typename: "FreeformAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          threshold: 0.8,
+          lowerBound: null,
+          upperBound: null,
+        },
       },
     ],
   },
   {
-    name: "query_complexity",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "CategoricalAnnotationConfig",
         name: "query_complexity",
-        optimizationDirection: "NONE",
-        values: [
-          { label: "simple", score: 0 },
-          { label: "moderate", score: 0.5 },
-          { label: "complex", score: 1 },
-        ],
+        outputConfig: {
+          __typename: "CategoricalAnnotationConfig",
+          optimizationDirection: "NONE",
+          values: [
+            { label: "simple", score: 0 },
+            { label: "moderate", score: 0.5 },
+            { label: "complex", score: 1 },
+          ],
+        },
       },
     ],
   },
   {
-    name: "mixed_evaluation",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "mixed_evaluation",
-        optimizationDirection: "MAXIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },
   {
-    name: "answer_relevance",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "answer_relevance",
-        optimizationDirection: "MAXIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },
   {
-    name: "column_coverage",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "column_coverage",
-        optimizationDirection: "MAXIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MAXIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },
   {
-    name: "verbosity",
-    outputConfigs: [
+    resultAnnotations: [
       {
-        __typename: "ContinuousAnnotationConfig",
         name: "verbosity",
-        optimizationDirection: "MINIMIZE",
-        lowerBound: 0,
-        upperBound: 1,
+        outputConfig: {
+          __typename: "ContinuousAnnotationConfig",
+          optimizationDirection: "MINIMIZE",
+          lowerBound: 0,
+          upperBound: 1,
+        },
       },
     ],
   },

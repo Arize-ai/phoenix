@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c92d9da2f3afbef49efa0a2800cb8fb1>>
+ * @generated SignedSource<<af9900fa08c4459bb7df85d499a2924b>>
  * @lightSyntaxTransform
  */
 
@@ -23,31 +23,31 @@ export type PlaygroundDatasetSection_evaluator$data = {
     readonly pathMapping: any;
   };
   readonly name: string;
-  readonly outputConfigs: ReadonlyArray<{
-    readonly __typename: "CategoricalAnnotationConfig";
+  readonly resultAnnotations: ReadonlyArray<{
     readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly values: ReadonlyArray<{
-      readonly label: string;
-      readonly score: number | null;
-    }>;
-  } | {
-    readonly __typename: "ContinuousAnnotationConfig";
-    readonly lowerBound: number | null;
-    readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly upperBound: number | null;
-  } | {
-    readonly __typename: "FreeformAnnotationConfig";
-    readonly lowerBound: number | null;
-    readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly threshold: number | null;
-    readonly upperBound: number | null;
-  } | {
-    // This will never be '%other', but we need some
-    // value in case none of the concrete values match.
-    readonly __typename: "%other";
+    readonly outputConfig: {
+      readonly __typename: "CategoricalAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly values: ReadonlyArray<{
+        readonly label: string;
+        readonly score: number | null;
+      }>;
+    } | {
+      readonly __typename: "ContinuousAnnotationConfig";
+      readonly lowerBound: number | null;
+      readonly optimizationDirection: OptimizationDirection;
+      readonly upperBound: number | null;
+    } | {
+      readonly __typename: "FreeformAnnotationConfig";
+      readonly lowerBound: number | null;
+      readonly optimizationDirection: OptimizationDirection;
+      readonly threshold: number | null;
+      readonly upperBound: number | null;
+    } | {
+      // This will never be '%other', but we need some
+      // value in case none of the concrete values match.
+      readonly __typename: "%other";
+    };
   }>;
   readonly " $fragmentType": "PlaygroundDatasetSection_evaluator";
 };
@@ -61,6 +61,6 @@ const node: ReaderInlineDataFragment = {
   "name": "PlaygroundDatasetSection_evaluator"
 };
 
-(node as any).hash = "b0f1e302292c35fa4c0dd8cddc798e0d";
+(node as any).hash = "1c9a32cd6d21f67d72ff4524119cf48d";
 
 export default node;

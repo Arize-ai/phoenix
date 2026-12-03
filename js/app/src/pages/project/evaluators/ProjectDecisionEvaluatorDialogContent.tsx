@@ -409,6 +409,8 @@ function EditProjectDecisionEvaluatorForm({
             samplingRate
             enabled
             tracingEnabled
+            ...useProjectEvaluatorResultAnnotationsFragment
+            ...AnnotationConfigurationCard_projectEvaluator
           }
         }
       }

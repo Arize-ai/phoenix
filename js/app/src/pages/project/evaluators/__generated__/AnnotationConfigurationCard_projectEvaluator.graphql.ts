@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<01cd05664436b2941a36323b040657f0>>
+ * @generated SignedSource<<8a2aac7ad35c76af8ca17ccafbbafea5>>
  * @lightSyntaxTransform
  */
 
@@ -14,30 +14,6 @@ import { FragmentRefs } from "relay-runtime";
 export type AnnotationConfigurationCard_projectEvaluator$data = {
   readonly evaluator: {
     readonly kind: EvaluatorKind;
-    readonly outputConfigs: ReadonlyArray<{
-      readonly __typename: "CategoricalAnnotationConfig";
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly values: ReadonlyArray<{
-        readonly label: string;
-        readonly score: number | null;
-      }>;
-    } | {
-      readonly __typename: "ContinuousAnnotationConfig";
-      readonly lowerBound: number | null;
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly upperBound: number | null;
-    } | {
-      readonly __typename: "FreeformAnnotationConfig";
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly threshold: number | null;
-    } | {
-      // This will never be '%other', but we need some
-      // value in case none of the concrete values match.
-      readonly __typename: "%other";
-    }>;
     readonly promptVersion?: {
       readonly tools: {
         readonly tools: ReadonlyArray<{
@@ -53,6 +29,30 @@ export type AnnotationConfigurationCard_projectEvaluator$data = {
       } | null;
     };
   };
+  readonly resultAnnotations: ReadonlyArray<{
+    readonly name: string;
+    readonly outputConfig: {
+      readonly __typename: "CategoricalAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly values: ReadonlyArray<{
+        readonly label: string;
+        readonly score: number | null;
+      }>;
+    } | {
+      readonly __typename: "ContinuousAnnotationConfig";
+      readonly lowerBound: number | null;
+      readonly optimizationDirection: OptimizationDirection;
+      readonly upperBound: number | null;
+    } | {
+      readonly __typename: "FreeformAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly threshold: number | null;
+    } | {
+      // This will never be '%other', but we need some
+      // value in case none of the concrete values match.
+      readonly __typename: "%other";
+    };
+  }>;
   readonly " $fragmentType": "AnnotationConfigurationCard_projectEvaluator";
 };
 export type AnnotationConfigurationCard_projectEvaluator$key = {
@@ -72,13 +72,6 @@ v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "name",
-  "storageKey": null
-},
-v2 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 };
@@ -91,16 +84,16 @@ return {
     {
       "alias": null,
       "args": null,
-      "concreteType": null,
+      "concreteType": "EvaluatorResultAnnotation",
       "kind": "LinkedField",
-      "name": "evaluator",
-      "plural": false,
+      "name": "resultAnnotations",
+      "plural": true,
       "selections": [
         {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
-          "name": "kind",
+          "name": "name",
           "storageKey": null
         },
         {
@@ -108,15 +101,14 @@ return {
           "args": null,
           "concreteType": null,
           "kind": "LinkedField",
-          "name": "outputConfigs",
-          "plural": true,
+          "name": "outputConfig",
+          "plural": false,
           "selections": [
             (v0/*:: as any*/),
             {
               "kind": "InlineFragment",
               "selections": [
                 (v1/*:: as any*/),
-                (v2/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -150,7 +142,6 @@ return {
               "kind": "InlineFragment",
               "selections": [
                 (v1/*:: as any*/),
-                (v2/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -173,7 +164,6 @@ return {
               "kind": "InlineFragment",
               "selections": [
                 (v1/*:: as any*/),
-                (v2/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -186,6 +176,24 @@ return {
               "abstractKey": null
             }
           ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": null,
+      "kind": "LinkedField",
+      "name": "evaluator",
+      "plural": false,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "kind",
           "storageKey": null
         },
         {
@@ -263,6 +271,6 @@ return {
 };
 })();
 
-(node as any).hash = "70f512adaea5f4891477ce43f47e5346";
+(node as any).hash = "b61c79362bbb8031e75852010e27dfc3";
 
 export default node;

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<038abc3e968315bb1b22e5e40f837374>>
+ * @generated SignedSource<<0d1166254ca73bf64493415a52a85881>>
  * @lightSyntaxTransform
  */
 
@@ -20,12 +20,12 @@ export type ProjectAnnotationConfigsByNameFragment$data = {
   readonly evaluators: {
     readonly edges: ReadonlyArray<{
       readonly node: {
-        readonly evaluator: {
-          readonly outputConfigs: ReadonlyArray<{
+        readonly resultAnnotations: ReadonlyArray<{
+          readonly name: string;
+          readonly outputConfig: {
             readonly " $fragmentSpreads": FragmentRefs<"useProjectAnnotationConfigsByName_config">;
-          }>;
-        };
-        readonly name: string;
+          };
+        }>;
       };
     }>;
   };
@@ -209,22 +209,22 @@ return {
               "name": "node",
               "plural": false,
               "selections": [
-                (v1/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
-                  "concreteType": null,
+                  "concreteType": "EvaluatorResultAnnotation",
                   "kind": "LinkedField",
-                  "name": "evaluator",
-                  "plural": false,
+                  "name": "resultAnnotations",
+                  "plural": true,
                   "selections": [
+                    (v1/*:: as any*/),
                     {
                       "alias": null,
                       "args": null,
                       "concreteType": null,
                       "kind": "LinkedField",
-                      "name": "outputConfigs",
-                      "plural": true,
+                      "name": "outputConfig",
+                      "plural": false,
                       "selections": (v5/*:: as any*/),
                       "storageKey": null
                     }
@@ -285,6 +285,6 @@ return {
 };
 })();
 
-(node as any).hash = "722ed3193e42893f198bc07d20b37b9e";
+(node as any).hash = "57f8fe5e1a55edab5645ecd9b8963bf1";
 
 export default node;

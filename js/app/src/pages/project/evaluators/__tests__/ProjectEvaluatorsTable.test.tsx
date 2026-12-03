@@ -139,6 +139,19 @@ const HIDDEN_COLUMN_IDS = [
 type EvaluatorFixtureKind = "CODE" | "BUILTIN" | "LLM" | "DECISION";
 
 /** Each kind's evaluator selections, as the row fragment reads them. */
+function makeOutputConfig({ index }: { index: number }) {
+  return {
+    __typename: "ContinuousAnnotationConfig",
+    __isAnnotationConfigBase: "ContinuousAnnotationConfig",
+    annotationType: "CONTINUOUS",
+    optimizationDirection: "MAXIMIZE",
+    lowerBound: 0,
+    upperBound: 1,
+    __isNode: "ContinuousAnnotationConfig",
+    id: `ContinuousAnnotationConfig:${index}`,
+  };
+}
+
 function makeEvaluator({
   index,
   kind,
@@ -146,26 +159,12 @@ function makeEvaluator({
   index: number;
   kind: EvaluatorFixtureKind;
 }) {
-  const outputConfigs = [
-    {
-      __typename: "ContinuousAnnotationConfig",
-      __isAnnotationConfigBase: "ContinuousAnnotationConfig",
-      name: `evaluator-${index}`,
-      annotationType: "CONTINUOUS",
-      optimizationDirection: "MAXIMIZE",
-      lowerBound: 0,
-      upperBound: 1,
-      __isNode: "ContinuousAnnotationConfig",
-      id: `ContinuousAnnotationConfig:${index}`,
-    },
-  ];
   switch (kind) {
     case "CODE":
       return {
         __typename: "CodeEvaluator",
         id: `CodeEvaluator:${index}`,
         kind,
-        outputConfigs,
         language: "PYTHON",
         sandboxConfig: null,
       };
@@ -174,14 +173,12 @@ function makeEvaluator({
         __typename: "BuiltInEvaluator",
         id: `BuiltInEvaluator:${index}`,
         kind,
-        outputConfigs,
       };
     case "DECISION":
       return {
         __typename: "DecisionEvaluator",
         id: `DecisionEvaluator:${index}`,
         kind,
-        outputConfigs,
         decisionVersionTag: {
           name: `judge-${index}`,
           id: `DecisionVersionTag:${index}`,
@@ -199,7 +196,6 @@ function makeEvaluator({
         __typename: "LLMEvaluator",
         id: `LLMEvaluator:${index}`,
         kind,
-        outputConfigs,
         prompt: { id: `Prompt:${index}`, name: `prompt-${index}` },
         promptVersionTag: null,
         promptVersion: {
@@ -225,6 +221,12 @@ function makeEvaluatorNode({
     __typename: "ProjectEvaluator",
     id: `ProjectEvaluator:${index}`,
     name: `evaluator-${index}`,
+    resultAnnotations: [
+      {
+        name: `evaluator-${index}`,
+        outputConfig: makeOutputConfig({ index }),
+      },
+    ],
     evaluationTarget: "SPAN",
     filterCondition: null,
     samplingRate: 1,

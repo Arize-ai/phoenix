@@ -26,54 +26,32 @@ export function CodeDatasetEvaluatorDetails({
           literalMapping
           pathMapping
         }
-        outputConfigs {
-          __typename
-          ... on CategoricalAnnotationConfig {
-            name
-            optimizationDirection
-            values {
-              label
-              score
+        resultAnnotations {
+          name
+          outputConfig {
+            __typename
+            ... on CategoricalAnnotationConfig {
+              optimizationDirection
+              values {
+                label
+                score
+              }
             }
-          }
-          ... on ContinuousAnnotationConfig {
-            name
-            optimizationDirection
-            lowerBound
-            upperBound
-          }
-          ... on FreeformAnnotationConfig {
-            name
-            optimizationDirection
-            threshold
+            ... on ContinuousAnnotationConfig {
+              optimizationDirection
+              lowerBound
+              upperBound
+            }
+            ... on FreeformAnnotationConfig {
+              optimizationDirection
+              threshold
+            }
           }
         }
         evaluator {
           kind
           ... on CodeEvaluator {
             language
-            outputConfigs {
-              __typename
-              ... on CategoricalAnnotationConfig {
-                name
-                optimizationDirection
-                values {
-                  label
-                  score
-                }
-              }
-              ... on ContinuousAnnotationConfig {
-                name
-                optimizationDirection
-                lowerBound
-                upperBound
-              }
-              ... on FreeformAnnotationConfig {
-                name
-                optimizationDirection
-                threshold
-              }
-            }
             sandboxConfig {
               ...CodeEvaluatorSandboxCard_sandboxConfig
             }
@@ -93,10 +71,9 @@ export function CodeDatasetEvaluatorDetails({
   }
   const currentVersion = evaluator.currentVersion;
 
-  const outputConfigs =
-    datasetEvaluator.outputConfigs.length > 0
-      ? datasetEvaluator.outputConfigs
-      : (evaluator.outputConfigs ?? []);
+  const outputConfigs = datasetEvaluator.resultAnnotations.map(
+    ({ name, outputConfig }) => ({ ...outputConfig, name })
+  );
 
   // currentVersion can be null (e.g. fixtures, backfills) — render an
   // empty state rather than throwing.

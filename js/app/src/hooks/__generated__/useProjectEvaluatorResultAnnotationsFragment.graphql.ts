@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<280d08e2addf321780f16b1d2d934987>>
+ * @generated SignedSource<<6de61662e5c05e4e13db419d1108853f>>
  * @lightSyntaxTransform
  */
 
@@ -12,11 +12,11 @@ export type AnnotationType = "CATEGORICAL" | "CONTINUOUS" | "FREEFORM";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 import { FragmentRefs } from "relay-runtime";
 export type useProjectEvaluatorResultAnnotationsFragment$data = {
-  readonly evaluator: {
-    readonly outputConfigs: ReadonlyArray<{
+  readonly resultAnnotations: ReadonlyArray<{
+    readonly name: string;
+    readonly outputConfig: {
       readonly annotationType?: AnnotationType;
       readonly lowerBound?: number | null;
-      readonly name?: string;
       readonly optimizationDirection?: OptimizationDirection;
       readonly threshold?: number | null;
       readonly upperBound?: number | null;
@@ -24,9 +24,8 @@ export type useProjectEvaluatorResultAnnotationsFragment$data = {
         readonly label: string;
         readonly score: number | null;
       }>;
-    }>;
-  };
-  readonly name: string;
+    };
+  }>;
   readonly " $fragmentType": "useProjectEvaluatorResultAnnotationsFragment";
 };
 export type useProjectEvaluatorResultAnnotationsFragment$key = {
@@ -39,24 +38,17 @@ var v0 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "name",
+  "name": "optimizationDirection",
   "storageKey": null
 },
 v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "optimizationDirection",
-  "storageKey": null
-},
-v2 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v3 = {
+v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -69,27 +61,32 @@ return {
   "metadata": null,
   "name": "useProjectEvaluatorResultAnnotationsFragment",
   "selections": [
-    (v0/*:: as any*/),
     {
       "alias": null,
       "args": null,
-      "concreteType": null,
+      "concreteType": "EvaluatorResultAnnotation",
       "kind": "LinkedField",
-      "name": "evaluator",
-      "plural": false,
+      "name": "resultAnnotations",
+      "plural": true,
       "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "name",
+          "storageKey": null
+        },
         {
           "alias": null,
           "args": null,
           "concreteType": null,
           "kind": "LinkedField",
-          "name": "outputConfigs",
-          "plural": true,
+          "name": "outputConfig",
+          "plural": false,
           "selections": [
             {
               "kind": "InlineFragment",
               "selections": [
-                (v0/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -104,7 +101,7 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
-                (v1/*:: as any*/),
+                (v0/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -137,9 +134,9 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
+                (v0/*:: as any*/),
                 (v1/*:: as any*/),
-                (v2/*:: as any*/),
-                (v3/*:: as any*/)
+                (v2/*:: as any*/)
               ],
               "type": "ContinuousAnnotationConfig",
               "abstractKey": null
@@ -147,7 +144,7 @@ return {
             {
               "kind": "InlineFragment",
               "selections": [
-                (v1/*:: as any*/),
+                (v0/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -155,8 +152,8 @@ return {
                   "name": "threshold",
                   "storageKey": null
                 },
-                (v2/*:: as any*/),
-                (v3/*:: as any*/)
+                (v1/*:: as any*/),
+                (v2/*:: as any*/)
               ],
               "type": "FreeformAnnotationConfig",
               "abstractKey": null
@@ -173,6 +170,6 @@ return {
 };
 })();
 
-(node as any).hash = "7089c6d8c2afeb8dab5f060854f0fd68";
+(node as any).hash = "41384a72cd1b26234bebd6714af18da6";
 
 export default node;

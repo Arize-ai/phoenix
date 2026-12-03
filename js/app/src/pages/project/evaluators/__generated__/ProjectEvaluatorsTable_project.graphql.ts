@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<08513b89389277c217a111cab6b8ca6e>>
+ * @generated SignedSource<<466a0bd99b00296f5799dcb696f13873>>
  * @lightSyntaxTransform
  */
 
@@ -327,77 +327,23 @@ return {
                     {
                       "alias": null,
                       "args": null,
-                      "kind": "ScalarField",
-                      "name": "tracingEnabled",
-                      "storageKey": null
-                    },
-                    {
-                      "alias": null,
-                      "args": null,
-                      "concreteType": "ProjectEvaluatorEvaluationLoad",
+                      "concreteType": "EvaluatorResultAnnotation",
                       "kind": "LinkedField",
-                      "name": "evaluationLoad",
-                      "plural": false,
+                      "name": "resultAnnotations",
+                      "plural": true,
                       "selections": [
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "evaluationCount",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "meanEvaluationSeconds",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "shareOfEvaluationTime",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "excludesUntracedEvaluators",
-                          "storageKey": null
-                        }
-                      ],
-                      "storageKey": null
-                    },
-                    {
-                      "alias": null,
-                      "args": null,
-                      "concreteType": null,
-                      "kind": "LinkedField",
-                      "name": "evaluator",
-                      "plural": false,
-                      "selections": [
-                        (v2/*:: as any*/),
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "kind",
-                          "storageKey": null
-                        },
+                        (v3/*:: as any*/),
                         {
                           "alias": null,
                           "args": null,
                           "concreteType": null,
                           "kind": "LinkedField",
-                          "name": "outputConfigs",
-                          "plural": true,
+                          "name": "outputConfig",
+                          "plural": false,
                           "selections": [
                             {
                               "kind": "InlineFragment",
                               "selections": [
-                                (v3/*:: as any*/),
                                 {
                                   "alias": null,
                                   "args": null,
@@ -470,6 +416,71 @@ return {
                               "abstractKey": null
                             }
                           ],
+                          "storageKey": null
+                        }
+                      ],
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "tracingEnabled",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": "ProjectEvaluatorEvaluationLoad",
+                      "kind": "LinkedField",
+                      "name": "evaluationLoad",
+                      "plural": false,
+                      "selections": [
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "evaluationCount",
+                          "storageKey": null
+                        },
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "meanEvaluationSeconds",
+                          "storageKey": null
+                        },
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "shareOfEvaluationTime",
+                          "storageKey": null
+                        },
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "excludesUntracedEvaluators",
+                          "storageKey": null
+                        }
+                      ],
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": null,
+                      "kind": "LinkedField",
+                      "name": "evaluator",
+                      "plural": false,
+                      "selections": [
+                        (v2/*:: as any*/),
+                        {
+                          "alias": null,
+                          "args": null,
+                          "kind": "ScalarField",
+                          "name": "kind",
                           "storageKey": null
                         },
                         {

@@ -152,22 +152,13 @@ const readRow = (
           clearedCount
           oldestWaitingOrRetryingAt
         }
-        tracingEnabled
-        evaluationLoad {
-          evaluationCount
-          meanEvaluationSeconds
-          shareOfEvaluationTime
-          excludesUntracedEvaluators
-        }
-        evaluator {
-          id
-          kind
-          # Selections must cover getProjectEvaluatorResultAnnotations, which
-          # resolves the names and optimization metadata of the annotations the
-          # evaluator writes for the mean score column.
-          outputConfigs {
+        # Selections must cover getProjectEvaluatorResultAnnotations, which reads
+        # the optimization metadata of each output config for the mean score
+        # column.
+        resultAnnotations {
+          name
+          outputConfig {
             ... on AnnotationConfigBase {
-              name
               annotationType
             }
             ... on CategoricalAnnotationConfig {
@@ -189,6 +180,17 @@ const readRow = (
               upperBound
             }
           }
+        }
+        tracingEnabled
+        evaluationLoad {
+          evaluationCount
+          meanEvaluationSeconds
+          shareOfEvaluationTime
+          excludesUntracedEvaluators
+        }
+        evaluator {
+          id
+          kind
           ... on LLMEvaluator {
             prompt {
               id
@@ -621,8 +623,7 @@ export function ProjectEvaluatorsTable({
         size: 352,
         cell: ({ row }) => {
           const annotations = getProjectEvaluatorResultAnnotations({
-            name: row.original.name,
-            outputConfigs: row.original.evaluator.outputConfigs,
+            resultAnnotations: row.original.resultAnnotations,
           });
           return (
             <Suspense

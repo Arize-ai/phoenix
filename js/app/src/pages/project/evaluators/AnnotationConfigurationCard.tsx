@@ -22,12 +22,11 @@ export function AnnotationConfigurationCard({
   const projectEvaluator = useFragment(
     graphql`
       fragment AnnotationConfigurationCard_projectEvaluator on ProjectEvaluator {
-        evaluator {
-          kind
-          outputConfigs {
+        resultAnnotations {
+          name
+          outputConfig {
             __typename
             ... on CategoricalAnnotationConfig {
-              name
               optimizationDirection
               values {
                 label
@@ -35,17 +34,18 @@ export function AnnotationConfigurationCard({
               }
             }
             ... on ContinuousAnnotationConfig {
-              name
               optimizationDirection
               lowerBound
               upperBound
             }
             ... on FreeformAnnotationConfig {
-              name
               optimizationDirection
               threshold
             }
           }
+        }
+        evaluator {
+          kind
           ... on LLMEvaluator {
             promptVersion {
               tools {
@@ -65,7 +65,11 @@ export function AnnotationConfigurationCard({
     `,
     projectEvaluatorRef
   );
-  const { evaluator } = projectEvaluator;
+  const { evaluator, resultAnnotations } = projectEvaluator;
+  const outputConfigs = resultAnnotations.map(({ name, outputConfig }) => ({
+    ...outputConfig,
+    name,
+  }));
   // An LLM evaluator whose prompt has no explanation tool does not explain
   // itself; code evaluators have no explanation toggle, so the cell is omitted.
   const includeExplanation =
@@ -75,7 +79,7 @@ export function AnnotationConfigurationCard({
 
   return (
     <EvaluatorAnnotationsCard
-      outputConfigs={evaluator.outputConfigs}
+      outputConfigs={outputConfigs}
       singularTitle="Annotation Configuration"
       pluralTitle="Annotation Configurations"
       includeExplanation={includeExplanation}

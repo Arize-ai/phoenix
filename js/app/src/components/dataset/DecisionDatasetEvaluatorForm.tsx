@@ -90,6 +90,7 @@ function DecisionDatasetEvaluatorFormContent({
               id
               evaluatorCount
             }
+            ...PlaygroundDatasetSection_evaluator
             ...DatasetEvaluatorsTable_row
           }
         }
@@ -109,6 +110,7 @@ function DecisionDatasetEvaluatorFormContent({
               literalMapping
               pathMapping
             }
+            ...PlaygroundDatasetSection_evaluator
             ...DatasetEvaluatorsTable_row
           }
         }

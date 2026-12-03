@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1e11e29619edc5cbc3a2151cfeba0ee1>>
+ * @generated SignedSource<<8a3d9c8b544af8eb2724202fb66469e7>>
  * @lightSyntaxTransform
  */
 
@@ -20,31 +20,31 @@ export type ExperimentCompareSlideoverQuery$data = {
       readonly edges: ReadonlyArray<{
         readonly node: {
           readonly name: string;
-          readonly outputConfigs: ReadonlyArray<{
-            readonly __typename: "CategoricalAnnotationConfig";
+          readonly resultAnnotations: ReadonlyArray<{
             readonly name: string;
-            readonly optimizationDirection: OptimizationDirection;
-            readonly values: ReadonlyArray<{
-              readonly label: string;
-              readonly score: number | null;
-            }>;
-          } | {
-            readonly __typename: "ContinuousAnnotationConfig";
-            readonly lowerBound: number | null;
-            readonly name: string;
-            readonly optimizationDirection: OptimizationDirection;
-            readonly upperBound: number | null;
-          } | {
-            readonly __typename: "FreeformAnnotationConfig";
-            readonly lowerBound: number | null;
-            readonly name: string;
-            readonly optimizationDirection: OptimizationDirection;
-            readonly threshold: number | null;
-            readonly upperBound: number | null;
-          } | {
-            // This will never be '%other', but we need some
-            // value in case none of the concrete values match.
-            readonly __typename: "%other";
+            readonly outputConfig: {
+              readonly __typename: "CategoricalAnnotationConfig";
+              readonly optimizationDirection: OptimizationDirection;
+              readonly values: ReadonlyArray<{
+                readonly label: string;
+                readonly score: number | null;
+              }>;
+            } | {
+              readonly __typename: "ContinuousAnnotationConfig";
+              readonly lowerBound: number | null;
+              readonly optimizationDirection: OptimizationDirection;
+              readonly upperBound: number | null;
+            } | {
+              readonly __typename: "FreeformAnnotationConfig";
+              readonly lowerBound: number | null;
+              readonly optimizationDirection: OptimizationDirection;
+              readonly threshold: number | null;
+              readonly upperBound: number | null;
+            } | {
+              // This will never be '%other', but we need some
+              // value in case none of the concrete values match.
+              readonly __typename: "%other";
+            };
           }>;
         };
       }>;
@@ -336,7 +336,6 @@ v17 = {
 v18 = {
   "kind": "InlineFragment",
   "selections": [
-    (v4/*:: as any*/),
     (v17/*:: as any*/),
     {
       "alias": null,
@@ -378,7 +377,6 @@ v20 = {
 v21 = {
   "kind": "InlineFragment",
   "selections": [
-    (v4/*:: as any*/),
     (v17/*:: as any*/),
     (v19/*:: as any*/),
     (v20/*:: as any*/)
@@ -389,7 +387,6 @@ v21 = {
 v22 = {
   "kind": "InlineFragment",
   "selections": [
-    (v4/*:: as any*/),
     (v17/*:: as any*/),
     {
       "alias": null,
@@ -528,15 +525,27 @@ return {
                           {
                             "alias": null,
                             "args": null,
-                            "concreteType": null,
+                            "concreteType": "EvaluatorResultAnnotation",
                             "kind": "LinkedField",
-                            "name": "outputConfigs",
+                            "name": "resultAnnotations",
                             "plural": true,
                             "selections": [
-                              (v8/*:: as any*/),
-                              (v18/*:: as any*/),
-                              (v21/*:: as any*/),
-                              (v22/*:: as any*/)
+                              (v4/*:: as any*/),
+                              {
+                                "alias": null,
+                                "args": null,
+                                "concreteType": null,
+                                "kind": "LinkedField",
+                                "name": "outputConfig",
+                                "plural": false,
+                                "selections": [
+                                  (v8/*:: as any*/),
+                                  (v18/*:: as any*/),
+                                  (v21/*:: as any*/),
+                                  (v22/*:: as any*/)
+                                ],
+                                "storageKey": null
+                              }
                             ],
                             "storageKey": null
                           }
@@ -672,16 +681,28 @@ return {
                           {
                             "alias": null,
                             "args": null,
-                            "concreteType": null,
+                            "concreteType": "EvaluatorResultAnnotation",
                             "kind": "LinkedField",
-                            "name": "outputConfigs",
+                            "name": "resultAnnotations",
                             "plural": true,
                             "selections": [
-                              (v8/*:: as any*/),
-                              (v18/*:: as any*/),
-                              (v21/*:: as any*/),
-                              (v22/*:: as any*/),
-                              (v23/*:: as any*/)
+                              (v4/*:: as any*/),
+                              {
+                                "alias": null,
+                                "args": null,
+                                "concreteType": null,
+                                "kind": "LinkedField",
+                                "name": "outputConfig",
+                                "plural": false,
+                                "selections": [
+                                  (v8/*:: as any*/),
+                                  (v18/*:: as any*/),
+                                  (v21/*:: as any*/),
+                                  (v22/*:: as any*/),
+                                  (v23/*:: as any*/)
+                                ],
+                                "storageKey": null
+                              }
                             ],
                             "storageKey": null
                           },
@@ -706,16 +727,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "01d52c08609aae5122a94066195d001e",
+    "cacheID": "f20474c758166eabf1bed241d3a3a193",
     "id": null,
     "metadata": {},
     "name": "ExperimentCompareSlideoverQuery",
     "operationKind": "query",
-    "text": "query ExperimentCompareSlideoverQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            repetitions\n            metadata\n            ...decisionRunOutput_experiment\n            datasetVersion {\n              id\n            }\n            annotationSummaries {\n              annotationName\n              minScore\n              maxScore\n            }\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ExperimentCompareSlideoverQuery(\n  $datasetId: ID!\n  $experimentIds: [ID!]!\n) {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      experiments(filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            repetitions\n            metadata\n            ...decisionRunOutput_experiment\n            datasetVersion {\n              id\n            }\n            annotationSummaries {\n              annotationName\n              minScore\n              maxScore\n            }\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            resultAnnotations {\n              name\n              outputConfig {\n                __typename\n                ... on CategoricalAnnotationConfig {\n                  optimizationDirection\n                  values {\n                    label\n                    score\n                  }\n                }\n                ... on ContinuousAnnotationConfig {\n                  optimizationDirection\n                  lowerBound\n                  upperBound\n                }\n                ... on FreeformAnnotationConfig {\n                  optimizationDirection\n                  threshold\n                  lowerBound\n                  upperBound\n                }\n                ... on Node {\n                  __isNode: __typename\n                  id\n                }\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "827fb49672a0c616be813365990a3054";
+(node as any).hash = "0674695197c9849845277a892bb4c917";
 
 export default node;

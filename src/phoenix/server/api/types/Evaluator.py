@@ -1,8 +1,9 @@
 import asyncio
 import zlib
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Literal, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Annotated, Literal, Optional, Union
 
 import sqlalchemy as sa
 import strawberry
@@ -65,7 +66,10 @@ from phoenix.server.evaluators.input_descriptions import (
     described_llm_input_schema,
 )
 from phoenix.server.evaluators.results.annotations import result_annotation
-from phoenix.server.evaluators.runtime.base import result_annotation_names
+from phoenix.server.evaluators.runtime.base import (
+    dataset_binding_annotation_names,
+    result_annotation_names,
+)
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
 )
@@ -361,6 +365,15 @@ BuiltInEvaluatorOutputConfig: TypeAlias = Annotated[
     Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig],
     strawberry.union("BuiltInEvaluatorOutputConfig"),
 ]
+
+
+@strawberry.type
+class EvaluatorResultAnnotation:
+    """An annotation an evaluator binding writes, with the output config that describes it."""
+
+    name: str
+    """The name the annotation is stored under."""
+    output_config: BuiltInEvaluatorOutputConfig
 
 
 @strawberry.interface
@@ -1398,26 +1411,9 @@ class DatasetEvaluator(Node):
         If an override is set, returns that. Otherwise, falls back to the base evaluator's configs.
         """
         record = await self._get_record(info)
-        configs = record.output_configs
-        if configs is None:
-            if record.evaluator_id is None:
-                return []
-            # Fall back to the base evaluator's stored configs
-            evaluator = await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
-            if evaluator is None:
-                return []
-            if isinstance(evaluator, (models.DecisionEvaluator, models.LLMEvaluator)):
-                configs = list(evaluator.output_configs)
-            elif isinstance(evaluator, models.CodeEvaluator):
-                configs = as_output_configs(evaluator.output_configs)
-            elif isinstance(evaluator, models.BuiltinEvaluator):
-                builtin = get_builtin_evaluator_by_key(evaluator.key)
-                if builtin is None:
-                    return []
-                configs = list(builtin().output_configs)
-            else:
-                return []
-        configs_list: Sequence[OutputConfigType] = configs if configs is not None else []
+        configs_list = _binding_output_configs(
+            record=record, evaluator=await self._get_evaluator(info, record)
+        )
         return [
             _to_gql_output_config(
                 config,
@@ -1430,6 +1426,30 @@ class DatasetEvaluator(Node):
                 config, (CategoricalOutputConfig, ContinuousOutputConfig, FreeformOutputConfig)
             )
         ]
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "The annotations this evaluator writes, in output config order, each with the "
+            "name it is stored under and the output config that describes it. Empty when "
+            "the binding has no output configs."
+        )
+    )
+    async def result_annotations(
+        self, info: Info[Context, None]
+    ) -> list[EvaluatorResultAnnotation]:
+        record = await self._get_record(info)
+        evaluator = await self._get_evaluator(info, record)
+        output_configs = _binding_output_configs(record=record, evaluator=evaluator)
+        return _to_gql_result_annotations(
+            names=dataset_binding_annotation_names(
+                binding_name=record.name.root,
+                output_configs=output_configs,
+                is_decision_evaluator=isinstance(evaluator, models.DecisionEvaluator),
+            ),
+            output_configs=output_configs,
+            id_prefix="DatasetEvaluator",
+            evaluator_id=self.id,
+        )
 
     @strawberry.field
     async def input_mapping(
@@ -1476,6 +1496,57 @@ class DatasetEvaluator(Node):
             raise NotFound(f"DatasetEvaluator not found: {self.id}")
         self.db_record = record
         return record
+
+    async def _get_evaluator(
+        self, info: Info[Context, None], record: models.DatasetEvaluators
+    ) -> Optional[models.Evaluator]:
+        if record.evaluator_id is None:
+            return None
+        return await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
+
+
+def _to_gql_result_annotations(
+    *,
+    names: Sequence[str],
+    output_configs: Sequence[OutputConfigType],
+    id_prefix: str,
+    evaluator_id: int,
+) -> list[EvaluatorResultAnnotation]:
+    """Pairs each stored annotation name with its output config.
+
+    Returns nothing when there are no output configs, even though the evaluator then
+    writes one annotation under its own name.
+    """
+    return [
+        EvaluatorResultAnnotation(
+            name=name,
+            output_config=_to_gql_output_config(
+                config, config.name, id_prefix=id_prefix, evaluator_id=evaluator_id
+            ),
+        )
+        for name, config in zip(names, output_configs)
+    ]
+
+
+def _binding_output_configs(
+    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
+) -> list[OutputConfigType]:
+    """The binding's own output configs, or its evaluator's when it stores none."""
+    if record.output_configs is not None:
+        return list(record.output_configs)
+    return _evaluator_output_configs(evaluator)
+
+
+def _evaluator_output_configs(evaluator: Optional[models.Evaluator]) -> list[OutputConfigType]:
+    """The output configs a dataset binding inherits when it stores none of its own."""
+    if isinstance(evaluator, (models.DecisionEvaluator, models.LLMEvaluator)):
+        return list(evaluator.output_configs)
+    if isinstance(evaluator, models.CodeEvaluator):
+        return list(as_output_configs(evaluator.output_configs))
+    if isinstance(evaluator, models.BuiltinEvaluator):
+        builtin = get_builtin_evaluator_by_key(evaluator.key)
+        return list(builtin().output_configs) if builtin else []
+    return []
 
 
 @strawberry.type
@@ -1552,6 +1623,30 @@ class ProjectEvaluator(Node):
 
     id: NodeID[int]
     db_record: strawberry.Private[Optional[models.ProjectEvaluator]] = None
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "The annotations this evaluator writes, in output config order, each with the "
+            "name it is stored under and the output config that describes it. Empty when "
+            "the evaluator has no output configs."
+        )
+    )
+    async def result_annotations(
+        self, info: Info[Context, None]
+    ) -> list[EvaluatorResultAnnotation]:
+        record = await self._get_record(info)
+        evaluator = (
+            await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
+            if record.evaluator_id is not None
+            else None
+        )
+        output_configs = as_output_configs(getattr(evaluator, "output_configs", None))
+        return _to_gql_result_annotations(
+            names=result_annotation_names(record.name.root, output_configs),
+            output_configs=output_configs,
+            id_prefix="ProjectEvaluator",
+            evaluator_id=self.id,
+        )
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="The project whose spans this evaluator evaluates."

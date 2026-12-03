@@ -466,6 +466,8 @@ function EditLlmProjectEvaluatorContent({
             samplingRate
             enabled
             tracingEnabled
+            ...useProjectEvaluatorResultAnnotationsFragment
+            ...AnnotationConfigurationCard_projectEvaluator
           }
         }
       }
@@ -665,6 +667,8 @@ function EditCodeProjectEvaluator({
             samplingRate
             enabled
             tracingEnabled
+            ...useProjectEvaluatorResultAnnotationsFragment
+            ...AnnotationConfigurationCard_projectEvaluator
           }
         }
       }

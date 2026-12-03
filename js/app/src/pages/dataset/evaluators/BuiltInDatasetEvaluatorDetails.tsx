@@ -35,14 +35,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 type OutputConfig = {
-  name: string;
   optimizationDirection?: string | null;
-  values?: Array<{ label?: string | null; score?: number | null }> | null;
+  values?: ReadonlyArray<{
+    label?: string | null;
+    score?: number | null;
+  }> | null;
   lowerBound?: number | null;
   upperBound?: number | null;
 };
 
-function OutputConfigCard({ config }: { config: OutputConfig }) {
+function OutputConfigCard({
+  name,
+  config,
+}: {
+  name: string;
+  config: OutputConfig;
+}) {
   const isCategorical = config.values != null;
   const direction = config.optimizationDirection
     ? config.optimizationDirection.charAt(0).toUpperCase() +
@@ -52,9 +60,9 @@ function OutputConfigCard({ config }: { config: OutputConfig }) {
   return (
     <div css={boxCSS}>
       <Flex direction="column" gap="size-100">
-        <Truncate title={config.name}>
+        <Truncate title={name}>
           <Text size="S">
-            <Text weight="heavy">Name:</Text> {config.name}
+            <Text weight="heavy">Name:</Text> {name}
           </Text>
         </Truncate>
         {direction && (
@@ -92,22 +100,22 @@ function OutputConfigCard({ config }: { config: OutputConfig }) {
 }
 
 function OutputConfigsSection({
-  configs,
+  resultAnnotations,
 }: {
-  configs: readonly OutputConfig[];
+  resultAnnotations: readonly { name: string; outputConfig: OutputConfig }[];
 }) {
-  if (configs.length === 0) return null;
+  if (resultAnnotations.length === 0) return null;
 
   const title =
-    configs.length === 1
+    resultAnnotations.length === 1
       ? "Evaluator Annotation"
-      : `Evaluator Annotations (${configs.length})`;
+      : `Evaluator Annotations (${resultAnnotations.length})`;
 
   return (
     <Flex direction="column" gap="size-100">
       <Heading level={2}>{title}</Heading>
-      {configs.map((config, idx) => (
-        <OutputConfigCard key={config.name || idx} config={config} />
+      {resultAnnotations.map(({ name, outputConfig }) => (
+        <OutputConfigCard key={name} name={name} config={outputConfig} />
       ))}
     </Flex>
   );
@@ -126,43 +134,26 @@ export function BuiltInDatasetEvaluatorDetails({
           literalMapping
           pathMapping
         }
-        outputConfigs {
-          ... on CategoricalAnnotationConfig {
-            name
-            optimizationDirection
-            values {
-              label
-              score
+        resultAnnotations {
+          name
+          outputConfig {
+            ... on CategoricalAnnotationConfig {
+              optimizationDirection
+              values {
+                label
+                score
+              }
             }
-          }
-          ... on ContinuousAnnotationConfig {
-            name
-            optimizationDirection
-            lowerBound
-            upperBound
+            ... on ContinuousAnnotationConfig {
+              optimizationDirection
+              lowerBound
+              upperBound
+            }
           }
         }
         evaluator {
           kind
           name
-          ... on BuiltInEvaluator {
-            outputConfigs {
-              ... on CategoricalAnnotationConfig {
-                name
-                optimizationDirection
-                values {
-                  label
-                  score
-                }
-              }
-              ... on ContinuousAnnotationConfig {
-                name
-                optimizationDirection
-                lowerBound
-                upperBound
-              }
-            }
-          }
         }
       }
     `,
@@ -174,13 +165,6 @@ export function BuiltInDatasetEvaluatorDetails({
     throw new Error("Invalid evaluator for BuiltInDatasetEvaluatorDetails");
   }
 
-  // Prefer overridden values from datasetEvaluator, fall back to evaluator defaults
-  // Merge the configs: if datasetEvaluator has configs, use those; otherwise use evaluator defaults
-  const outputConfigs = (
-    datasetEvaluator.outputConfigs && datasetEvaluator.outputConfigs.length > 0
-      ? datasetEvaluator.outputConfigs
-      : (evaluator.outputConfigs ?? [])
-  ) as readonly OutputConfig[];
   const inputMapping = datasetEvaluator.inputMapping;
   const name = evaluator.name.toLowerCase();
 
@@ -225,7 +209,9 @@ export function BuiltInDatasetEvaluatorDetails({
       <Section title="Input Mapping">
         <DetailsComponent inputMapping={inputMapping} />
       </Section>
-      <OutputConfigsSection configs={outputConfigs} />
+      <OutputConfigsSection
+        resultAnnotations={datasetEvaluator.resultAnnotations}
+      />
       {name === "json_distance" ? (
         <JSONDistanceEvaluatorCodeBlock parseStrings={parseStrings} />
       ) : (

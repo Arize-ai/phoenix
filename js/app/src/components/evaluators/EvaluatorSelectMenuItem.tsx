@@ -19,7 +19,8 @@ export type EvaluatorItem = {
   isBuiltIn: boolean;
   name: string;
   alreadyAdded?: boolean;
-  annotationName?: string;
+  /** The names the evaluator's results are stored under. */
+  annotationNames?: readonly string[];
 };
 
 type EvaluatorMenuItemProps = {
@@ -58,19 +59,24 @@ export function EvaluatorSelectMenuItem({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       subtitle={
-        evaluator.annotationName ? (
-          <div
-            css={css`
-              color: var(--global-color-gray-900);
-            `}
-          >
-            <AnnotationNameAndValue
-              annotation={{ name: evaluator.annotationName }}
-              displayPreference="none"
-              size="XS"
-              maxWidth="unset"
-            />
-          </div>
+        evaluator.annotationNames?.length ? (
+          <Flex gap="size-50" wrap>
+            {evaluator.annotationNames.map((annotationName) => (
+              <div
+                key={annotationName}
+                css={css`
+                  color: var(--global-color-gray-900);
+                `}
+              >
+                <AnnotationNameAndValue
+                  annotation={{ name: annotationName }}
+                  displayPreference="none"
+                  size="XS"
+                  maxWidth="unset"
+                />
+              </div>
+            ))}
+          </Flex>
         ) : undefined
       }
       trailingContent={

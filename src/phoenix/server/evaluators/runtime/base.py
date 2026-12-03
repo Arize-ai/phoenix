@@ -53,12 +53,47 @@ def result_annotation_names(
     A single output config writes under the evaluator's own name; multiple
     write under "{evaluator_name}.{config_name}". This is the storage contract
     `BaseEvaluator.evaluate` implements, one result per name, errors included; the
-    frontend mirrors it in useProjectEvaluatorResultAnnotations.ts. An evaluator with
+    GraphQL `resultAnnotations` fields expose it to the frontend. An evaluator with
     no output configs still writes under its own name.
     """
     if len(output_configs) > 1:
         return [f"{evaluator_name}.{config.name}" for config in output_configs]
     return [evaluator_name]
+
+
+def dataset_binding_evaluation_name(
+    *,
+    binding_name: str,
+    output_configs: Sequence[OutputConfigType],
+    is_decision_evaluator: bool,
+) -> str:
+    """The name a dataset evaluator binding runs its evaluator under.
+
+    A lone output config keeps writing under its own name; several are each written
+    under ``<binding name>.<config name>``. A decision judge's configs are named after
+    its questions, so it always writes under its binding: two bindings of one judge
+    must not share annotation names.
+    """
+    if len(output_configs) == 1 and not is_decision_evaluator:
+        return output_configs[0].name
+    return binding_name
+
+
+def dataset_binding_annotation_names(
+    *,
+    binding_name: str,
+    output_configs: Sequence[OutputConfigType],
+    is_decision_evaluator: bool,
+) -> list[str]:
+    """The annotation names a dataset evaluator binding writes, in output config order."""
+    return result_annotation_names(
+        dataset_binding_evaluation_name(
+            binding_name=binding_name,
+            output_configs=output_configs,
+            is_decision_evaluator=is_decision_evaluator,
+        ),
+        output_configs,
+    )
 
 
 class BaseEvaluator(ABC):

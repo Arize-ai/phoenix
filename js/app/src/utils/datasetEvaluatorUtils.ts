@@ -6,7 +6,6 @@ import type { AnnotationConfig } from "@phoenix/components/annotation";
  */
 export type DatasetEvaluatorOutputConfig = {
   readonly __typename: string;
-  readonly name?: string;
   readonly optimizationDirection?: string;
   readonly values?: readonly {
     readonly label: string;
@@ -19,25 +18,29 @@ export type DatasetEvaluatorOutputConfig = {
 
 /**
  * The minimal shape of a dataset evaluator needed for conversion.
- * Uses the outputConfigs array for multi-output evaluator support.
  */
 export type DatasetEvaluatorForConfig = {
-  readonly name: string;
-  /** The evaluator kind; decision bindings name their annotations differently. */
-  readonly kind?: string;
-  /** The bound evaluator, read for its kind when `kind` is not set. */
-  readonly evaluator?: { readonly kind?: string } | null;
-  /** Array of output configurations for multi-output evaluators */
-  readonly outputConfigs?: readonly DatasetEvaluatorOutputConfig[] | null;
+  /**
+   * The annotations the evaluator writes: the name each is stored under and
+   * the output config that describes it.
+   */
+  readonly resultAnnotations: readonly {
+    readonly name: string;
+    readonly outputConfig: DatasetEvaluatorOutputConfig;
+  }[];
 };
 
 /**
- * Converts a single output config to an AnnotationConfig.
+ * Converts a single output config to an AnnotationConfig under the annotation
+ * name the server stores its results under.
  */
-function outputConfigToAnnotationConfig(
-  outputConfig: DatasetEvaluatorOutputConfig,
-  fallbackName: string
-): AnnotationConfig {
+function outputConfigToAnnotationConfig({
+  outputConfig,
+  name,
+}: {
+  outputConfig: DatasetEvaluatorOutputConfig;
+  name: string;
+}): AnnotationConfig {
   const optimizationDirection = outputConfig.optimizationDirection as
     | "MAXIMIZE"
     | "MINIMIZE"
@@ -47,14 +50,14 @@ function outputConfigToAnnotationConfig(
   switch (outputConfig.__typename) {
     case "CategoricalAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name,
         optimizationDirection,
         values: outputConfig.values ?? [],
         annotationType: "CATEGORICAL",
       };
     case "ContinuousAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name,
         optimizationDirection,
         lowerBound: outputConfig.lowerBound,
         upperBound: outputConfig.upperBound,
@@ -62,7 +65,7 @@ function outputConfigToAnnotationConfig(
       };
     case "FreeformAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -71,7 +74,7 @@ function outputConfigToAnnotationConfig(
       };
     default:
       return {
-        name: outputConfig.name ?? fallbackName,
+        name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -82,65 +85,15 @@ function outputConfigToAnnotationConfig(
 }
 
 /**
- * The annotation name a decision binding's question is stored under: the
- * binding's name when the judge has one question, otherwise
- * `{binding}.{question}`. Mirrors the server's `result_annotation_names`.
- */
-export function getDecisionAnnotationName({
-  bindingName,
-  questionName,
-  questionCount,
-}: {
-  bindingName: string;
-  questionName: string;
-  questionCount: number;
-}): string {
-  return questionCount === 1 ? bindingName : `${bindingName}.${questionName}`;
-}
-
-/**
- * Converts a single dataset evaluator to an array of AnnotationConfigs.
- * Handles the outputConfigs array for multi-output evaluator support.
- * A decision binding's output configs are named after its questions, so they
- * are renamed to the annotation names its results are stored under.
+ * Converts a single dataset evaluator to an array of AnnotationConfigs, one per
+ * annotation it writes.
  */
 export function datasetEvaluatorToAnnotationConfigs(
   evaluator: DatasetEvaluatorForConfig
 ): AnnotationConfig[] {
-  const kind = evaluator.kind ?? evaluator.evaluator?.kind;
-  if (
-    kind === "DECISION" &&
-    evaluator.outputConfigs &&
-    evaluator.outputConfigs.length > 0
-  ) {
-    const questionCount = evaluator.outputConfigs.length;
-    return evaluator.outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(
-        {
-          ...config,
-          name: getDecisionAnnotationName({
-            bindingName: evaluator.name,
-            questionName: config.name ?? "",
-            questionCount,
-          }),
-        },
-        evaluator.name
-      )
-    );
-  }
-  if (evaluator.outputConfigs && evaluator.outputConfigs.length > 0) {
-    return evaluator.outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(config, evaluator.name)
-    );
-  }
-
-  // No configs at all, return FREEFORM
-  return [
-    {
-      name: evaluator.name,
-      annotationType: "FREEFORM",
-    },
-  ];
+  return evaluator.resultAnnotations.map(({ name, outputConfig }) =>
+    outputConfigToAnnotationConfig({ outputConfig, name })
+  );
 }
 
 /**

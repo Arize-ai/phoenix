@@ -57,20 +57,21 @@ export function LLMDatasetEvaluatorDetails({
             }
           }
         }
-        outputConfigs {
-          ... on CategoricalAnnotationConfig {
-            name
-            optimizationDirection
-            values {
-              label
-              score
+        resultAnnotations {
+          name
+          outputConfig {
+            ... on CategoricalAnnotationConfig {
+              optimizationDirection
+              values {
+                label
+                score
+              }
             }
-          }
-          ... on ContinuousAnnotationConfig {
-            name
-            optimizationDirection
-            lowerBound
-            upperBound
+            ... on ContinuousAnnotationConfig {
+              optimizationDirection
+              lowerBound
+              upperBound
+            }
           }
         }
       }
@@ -91,18 +92,18 @@ export function LLMDatasetEvaluatorDetails({
 
   return (
     <Flex direction="column" gap="size-300">
-      {datasetEvaluator.outputConfigs &&
-        datasetEvaluator.outputConfigs.length > 0 &&
+      {datasetEvaluator.resultAnnotations.length > 0 &&
         (() => {
-          const outputConfig = datasetEvaluator.outputConfigs[0];
+          const { name: annotationName, outputConfig } =
+            datasetEvaluator.resultAnnotations[0];
           return (
             <Flex direction="column" gap="size-100">
               <Heading level={2}>Evaluator Annotation</Heading>
               <div css={evaluatorDetailsCardCSS}>
                 <Flex direction="column" gap="size-100">
-                  <Truncate title={outputConfig.name}>
+                  <Truncate title={annotationName}>
                     <Text size="S">
-                      <Text weight="heavy">Name:</Text> {outputConfig.name}
+                      <Text weight="heavy">Name:</Text> {annotationName}
                     </Text>
                   </Truncate>
                   {outputConfig.optimizationDirection && (

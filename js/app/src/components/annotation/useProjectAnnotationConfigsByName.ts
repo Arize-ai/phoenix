@@ -1,7 +1,5 @@
 import { graphql, readInlineData, useFragment } from "react-relay";
 
-import { getProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
-
 import type { ProjectAnnotationConfigsByNameFragment$key } from "./__generated__/ProjectAnnotationConfigsByNameFragment.graphql";
 import type { useProjectAnnotationConfigsByName_config$key } from "./__generated__/useProjectAnnotationConfigsByName_config.graphql";
 import {
@@ -51,9 +49,9 @@ export function useProjectAnnotationConfigsByName(
         ) {
           edges {
             node {
-              name
-              evaluator {
-                outputConfigs {
+              resultAnnotations {
+                name
+                outputConfig {
                   ...useProjectAnnotationConfigsByName_config
                 }
               }
@@ -77,18 +75,16 @@ export function useProjectAnnotationConfigsByName(
     project
   );
   const configsByName = new Map<string, AnnotationOptimizationConfig>();
-  data?.evaluators.edges.forEach(({ node: { name, evaluator } }) => {
-    for (const result of getProjectEvaluatorResultAnnotations({
-      name,
-      outputConfigs: evaluator.outputConfigs.map((config) =>
+  data?.evaluators.edges.forEach(({ node: { resultAnnotations } }) => {
+    for (const { name, outputConfig } of resultAnnotations) {
+      const config = toAnnotationOptimizationConfig(
         readInlineData<useProjectAnnotationConfigsByName_config$key>(
           annotationConfigFragment,
-          config
+          outputConfig
         )
-      ),
-    })) {
-      if (result.config != null) {
-        configsByName.set(result.name, result.config);
+      );
+      if (config != null) {
+        configsByName.set(name, config);
       }
     }
   });

@@ -20,6 +20,8 @@ import { ThemeContext } from "@phoenix/contexts/ThemeContext";
 import { DEFAULT_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 import { createDecisionTaskInstance } from "@phoenix/store/playground";
 
+import createMutationOperation from "../__generated__/DecisionDatasetEvaluatorForm_createMutation.graphql";
+import updateMutationOperation from "../__generated__/DecisionDatasetEvaluatorForm_updateMutation.graphql";
 import { DecisionDatasetEvaluatorForm } from "../DecisionDatasetEvaluatorForm";
 
 const { commit, notifySuccess, loadVersion, subscribe } = vi.hoisted(() => ({
@@ -453,4 +455,33 @@ describe("Decision dataset evaluator authoring", () => {
     expect(input.decisionVersionId).toBe("version-2");
     expect(input.decisionVersion).toBeUndefined();
   });
+});
+
+type OperationSelection = {
+  name?: string;
+  selections?: readonly OperationSelection[];
+};
+
+function collectFieldNames(
+  selections: readonly OperationSelection[]
+): string[] {
+  return selections.flatMap((selection) => [
+    ...(selection.name ? [selection.name] : []),
+    ...collectFieldNames(selection.selections ?? []),
+  ]);
+}
+
+describe("Decision dataset evaluator mutations", () => {
+  it.each([
+    ["create", createMutationOperation],
+    ["update", updateMutationOperation],
+  ])(
+    "%s returns the result annotations the playground reads from a stored evaluator",
+    (_kind, mutationOperation) => {
+      const fieldNames = collectFieldNames(
+        mutationOperation.operation.selections as readonly OperationSelection[]
+      );
+      expect(fieldNames).toContain("resultAnnotations");
+    }
+  );
 });

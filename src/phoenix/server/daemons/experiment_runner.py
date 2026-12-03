@@ -164,6 +164,8 @@ from phoenix.server.evaluators.runtime.base import (
     BaseEvaluator,
     EvaluationResult,
     EvaluatorProviderClient,
+    dataset_binding_annotation_names,
+    dataset_binding_evaluation_name,
     result_annotation_names,
 )
 from phoenix.server.evaluators.runtime.decision import DecisionEvaluator
@@ -263,20 +265,20 @@ class EvaluatorRunSpec:
 
     @property
     def evaluation_name(self) -> str:
-        """The name the evaluator runs under.
-
-        A lone output config keeps writing under its own name; several are each written
-        under ``<binding name>.<config name>``. A decision judge's configs are named after
-        its questions, so it always writes under its binding: two bindings of one judge
-        must not share annotation names.
-        """
-        if len(self.output_configs) == 1 and not isinstance(self.evaluator, DecisionEvaluator):
-            return self.output_configs[0].name
-        return self.name
+        """The name the evaluator runs under."""
+        return dataset_binding_evaluation_name(
+            binding_name=self.name,
+            output_configs=self.output_configs,
+            is_decision_evaluator=isinstance(self.evaluator, DecisionEvaluator),
+        )
 
     @property
     def annotation_names(self) -> list[str]:
-        return result_annotation_names(self.evaluation_name, self.output_configs)
+        return dataset_binding_annotation_names(
+            binding_name=self.name,
+            output_configs=self.output_configs,
+            is_decision_evaluator=isinstance(self.evaluator, DecisionEvaluator),
+        )
 
 
 class TokenBucketRegistry(Protocol):

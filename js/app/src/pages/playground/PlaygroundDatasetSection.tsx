@@ -116,28 +116,28 @@ export function PlaygroundDatasetSection({
                   kind
                   isBuiltin
                 }
-                outputConfigs {
-                  __typename
-                  ... on CategoricalAnnotationConfig {
-                    name
-                    optimizationDirection
-                    values {
-                      label
-                      score
+                resultAnnotations {
+                  name
+                  outputConfig {
+                    __typename
+                    ... on CategoricalAnnotationConfig {
+                      optimizationDirection
+                      values {
+                        label
+                        score
+                      }
                     }
-                  }
-                  ... on ContinuousAnnotationConfig {
-                    name
-                    optimizationDirection
-                    lowerBound
-                    upperBound
-                  }
-                  ... on FreeformAnnotationConfig {
-                    name
-                    optimizationDirection
-                    threshold
-                    lowerBound
-                    upperBound
+                    ... on ContinuousAnnotationConfig {
+                      optimizationDirection
+                      lowerBound
+                      upperBound
+                    }
+                    ... on FreeformAnnotationConfig {
+                      optimizationDirection
+                      threshold
+                      lowerBound
+                      upperBound
+                    }
                   }
                 }
               }
@@ -149,7 +149,7 @@ export function PlaygroundDatasetSection({
           kind: evaluator.evaluator.kind,
           isBuiltIn: evaluator.evaluator.isBuiltin,
           isAssignedToDataset: true,
-          annotationName: evaluator.name,
+          annotationNames: evaluator.resultAnnotations.map(({ name }) => name),
         };
       }) ?? [],
     [data.dataset.datasetEvaluators]

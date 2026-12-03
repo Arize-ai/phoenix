@@ -68,20 +68,22 @@ function outputConfig({
 
 function projectEvaluator({
   name,
+  annotationNames = [name],
   outputs,
 }: {
   name: string;
+  /** The names the server reports, one per output config in config order. */
+  annotationNames?: string[];
   outputs: ReturnType<typeof outputConfig>[];
 }) {
   return {
     node: {
       id: `project-evaluator-${name}`,
       name,
-      evaluator: {
-        __typename: "CodeEvaluator",
-        id: `evaluator-${name}`,
-        outputConfigs: outputs,
-      },
+      resultAnnotations: outputs.map((output, index) => ({
+        name: annotationNames[index],
+        outputConfig: output,
+      })),
     },
   };
 }
@@ -177,6 +179,7 @@ describe("project annotation display configs", () => {
       evaluators: [
         projectEvaluator({
           name: "quality",
+          annotationNames: ["quality.correctness", "quality.toxicity"],
           outputs: [
             outputConfig({ name: "correctness" }),
             outputConfig({ name: "toxicity", direction: "MINIMIZE" }),

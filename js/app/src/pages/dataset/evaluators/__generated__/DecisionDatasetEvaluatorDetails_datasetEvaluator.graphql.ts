@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<de041fb36ffbaacfab0ac9ac2c4ee9eb>>
+ * @generated SignedSource<<cee42c4e07bccddbca21baed982ecfe2>>
  * @lightSyntaxTransform
  */
 
@@ -74,6 +74,12 @@ export type DecisionDatasetEvaluatorDetails_datasetEvaluator$data = {
     readonly pathMapping: any;
   };
   readonly name: string;
+  readonly resultAnnotations: ReadonlyArray<{
+    readonly name: string;
+    readonly outputConfig: {
+      readonly name?: string;
+    };
+  }>;
   readonly " $fragmentType": "DecisionDatasetEvaluatorDetails_datasetEvaluator";
 };
 export type DecisionDatasetEvaluatorDetails_datasetEvaluator$key = {
@@ -96,16 +102,16 @@ v1 = {
   "name": "name",
   "storageKey": null
 },
-v2 = {
+v2 = [
+  (v1/*:: as any*/)
+],
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v3 = [
-  (v1/*:: as any*/)
-],
 v4 = {
   "alias": null,
   "args": null,
@@ -121,6 +127,35 @@ return {
   "selections": [
     (v0/*:: as any*/),
     (v1/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "EvaluatorResultAnnotation",
+      "kind": "LinkedField",
+      "name": "resultAnnotations",
+      "plural": true,
+      "selections": [
+        (v1/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": null,
+          "kind": "LinkedField",
+          "name": "outputConfig",
+          "plural": false,
+          "selections": [
+            {
+              "kind": "InlineFragment",
+              "selections": (v2/*:: as any*/),
+              "type": "AnnotationConfigBase",
+              "abstractKey": "__isAnnotationConfigBase"
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -154,7 +189,7 @@ return {
       "name": "evaluator",
       "plural": false,
       "selections": [
-        (v2/*:: as any*/),
+        (v3/*:: as any*/),
         {
           "kind": "InlineFragment",
           "selections": [
@@ -174,7 +209,7 @@ return {
                   "name": "questions",
                   "plural": true,
                   "selections": [
-                    (v2/*:: as any*/),
+                    (v3/*:: as any*/),
                     (v1/*:: as any*/),
                     {
                       "alias": null,
@@ -256,7 +291,7 @@ return {
               "kind": "LinkedField",
               "name": "decisionVersionTag",
               "plural": false,
-              "selections": (v3/*:: as any*/),
+              "selections": (v2/*:: as any*/),
               "storageKey": null
             },
             {
@@ -282,7 +317,7 @@ return {
                   "kind": "LinkedField",
                   "name": "decision",
                   "plural": false,
-                  "selections": (v3/*:: as any*/),
+                  "selections": (v2/*:: as any*/),
                   "storageKey": null
                 },
                 {
@@ -314,7 +349,7 @@ return {
                   "name": "questions",
                   "plural": true,
                   "selections": [
-                    (v2/*:: as any*/),
+                    (v3/*:: as any*/),
                     {
                       "kind": "InlineFragment",
                       "selections": [
@@ -397,6 +432,6 @@ return {
 };
 })();
 
-(node as any).hash = "9da980b80873b01657b042f4b4e03490";
+(node as any).hash = "7c35744b531a1d0d8a3ee754315a44f0";
 
 export default node;

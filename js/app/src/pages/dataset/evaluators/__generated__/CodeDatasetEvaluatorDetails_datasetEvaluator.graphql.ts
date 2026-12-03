@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<d7f60059fcf2d94008d5112253ecd4ed>>
+ * @generated SignedSource<<b627ddfbf9970744f1f42adc4f5f593a>>
  * @lightSyntaxTransform
  */
 
@@ -19,30 +19,6 @@ export type CodeDatasetEvaluatorDetails_datasetEvaluator$data = {
     } | null;
     readonly kind: EvaluatorKind;
     readonly language?: Language;
-    readonly outputConfigs?: ReadonlyArray<{
-      readonly __typename: "CategoricalAnnotationConfig";
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly values: ReadonlyArray<{
-        readonly label: string;
-        readonly score: number | null;
-      }>;
-    } | {
-      readonly __typename: "ContinuousAnnotationConfig";
-      readonly lowerBound: number | null;
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly upperBound: number | null;
-    } | {
-      readonly __typename: "FreeformAnnotationConfig";
-      readonly name: string;
-      readonly optimizationDirection: OptimizationDirection;
-      readonly threshold: number | null;
-    } | {
-      // This will never be '%other', but we need some
-      // value in case none of the concrete values match.
-      readonly __typename: "%other";
-    }>;
     readonly sandboxConfig?: {
       readonly " $fragmentSpreads": FragmentRefs<"CodeEvaluatorSandboxCard_sandboxConfig">;
     } | null;
@@ -51,29 +27,29 @@ export type CodeDatasetEvaluatorDetails_datasetEvaluator$data = {
     readonly literalMapping: any;
     readonly pathMapping: any;
   };
-  readonly outputConfigs: ReadonlyArray<{
-    readonly __typename: "CategoricalAnnotationConfig";
+  readonly resultAnnotations: ReadonlyArray<{
     readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly values: ReadonlyArray<{
-      readonly label: string;
-      readonly score: number | null;
-    }>;
-  } | {
-    readonly __typename: "ContinuousAnnotationConfig";
-    readonly lowerBound: number | null;
-    readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly upperBound: number | null;
-  } | {
-    readonly __typename: "FreeformAnnotationConfig";
-    readonly name: string;
-    readonly optimizationDirection: OptimizationDirection;
-    readonly threshold: number | null;
-  } | {
-    // This will never be '%other', but we need some
-    // value in case none of the concrete values match.
-    readonly __typename: "%other";
+    readonly outputConfig: {
+      readonly __typename: "CategoricalAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly values: ReadonlyArray<{
+        readonly label: string;
+        readonly score: number | null;
+      }>;
+    } | {
+      readonly __typename: "ContinuousAnnotationConfig";
+      readonly lowerBound: number | null;
+      readonly optimizationDirection: OptimizationDirection;
+      readonly upperBound: number | null;
+    } | {
+      readonly __typename: "FreeformAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly threshold: number | null;
+    } | {
+      // This will never be '%other', but we need some
+      // value in case none of the concrete values match.
+      readonly __typename: "%other";
+    };
   }>;
   readonly " $fragmentType": "CodeDatasetEvaluatorDetails_datasetEvaluator";
 };
@@ -87,105 +63,7 @@ var v0 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "name",
-  "storageKey": null
-},
-v1 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
   "name": "optimizationDirection",
-  "storageKey": null
-},
-v2 = {
-  "alias": null,
-  "args": null,
-  "concreteType": null,
-  "kind": "LinkedField",
-  "name": "outputConfigs",
-  "plural": true,
-  "selections": [
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "__typename",
-      "storageKey": null
-    },
-    {
-      "kind": "InlineFragment",
-      "selections": [
-        (v0/*:: as any*/),
-        (v1/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "concreteType": "CategoricalAnnotationValue",
-          "kind": "LinkedField",
-          "name": "values",
-          "plural": true,
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "label",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "score",
-              "storageKey": null
-            }
-          ],
-          "storageKey": null
-        }
-      ],
-      "type": "CategoricalAnnotationConfig",
-      "abstractKey": null
-    },
-    {
-      "kind": "InlineFragment",
-      "selections": [
-        (v0/*:: as any*/),
-        (v1/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "lowerBound",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "upperBound",
-          "storageKey": null
-        }
-      ],
-      "type": "ContinuousAnnotationConfig",
-      "abstractKey": null
-    },
-    {
-      "kind": "InlineFragment",
-      "selections": [
-        (v0/*:: as any*/),
-        (v1/*:: as any*/),
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "threshold",
-          "storageKey": null
-        }
-      ],
-      "type": "FreeformAnnotationConfig",
-      "abstractKey": null
-    }
-  ],
   "storageKey": null
 };
 return {
@@ -219,7 +97,112 @@ return {
       ],
       "storageKey": null
     },
-    (v2/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "EvaluatorResultAnnotation",
+      "kind": "LinkedField",
+      "name": "resultAnnotations",
+      "plural": true,
+      "selections": [
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "name",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": null,
+          "kind": "LinkedField",
+          "name": "outputConfig",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "__typename",
+              "storageKey": null
+            },
+            {
+              "kind": "InlineFragment",
+              "selections": [
+                (v0/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "concreteType": "CategoricalAnnotationValue",
+                  "kind": "LinkedField",
+                  "name": "values",
+                  "plural": true,
+                  "selections": [
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "label",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
+                      "name": "score",
+                      "storageKey": null
+                    }
+                  ],
+                  "storageKey": null
+                }
+              ],
+              "type": "CategoricalAnnotationConfig",
+              "abstractKey": null
+            },
+            {
+              "kind": "InlineFragment",
+              "selections": [
+                (v0/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "lowerBound",
+                  "storageKey": null
+                },
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "upperBound",
+                  "storageKey": null
+                }
+              ],
+              "type": "ContinuousAnnotationConfig",
+              "abstractKey": null
+            },
+            {
+              "kind": "InlineFragment",
+              "selections": [
+                (v0/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "threshold",
+                  "storageKey": null
+                }
+              ],
+              "type": "FreeformAnnotationConfig",
+              "abstractKey": null
+            }
+          ],
+          "storageKey": null
+        }
+      ],
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -245,7 +228,6 @@ return {
               "name": "language",
               "storageKey": null
             },
-            (v2/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -293,6 +275,6 @@ return {
 };
 })();
 
-(node as any).hash = "9349ccc80d188e6dbdc225788cccf78a";
+(node as any).hash = "0130f177dafddea015b905df26d17e9b";
 
 export default node;

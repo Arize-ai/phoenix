@@ -3899,3 +3899,300 @@ class TestProjectEvaluatorAnnotationScoreMetricsMultiOutput:
             assert metrics["summary"] is None
             assert metrics["previousSummary"] is None
             assert [bin["meanScore"] for bin in metrics["series"]] == [None]
+
+
+def _continuous_config(name: str) -> ContinuousOutputConfig:
+    return ContinuousOutputConfig(
+        type="CONTINUOUS",
+        name=name,
+        optimization_direction=OptimizationDirection.MAXIMIZE,
+        description=None,
+        lower_bound=0.0,
+        upper_bound=1.0,
+    )
+
+
+def _categorical_config(name: str) -> CategoricalOutputConfig:
+    return CategoricalOutputConfig(
+        type="CATEGORICAL",
+        name=name,
+        optimization_direction=OptimizationDirection.MAXIMIZE,
+        values=[
+            CategoricalAnnotationValue(label="yes", score=1.0),
+            CategoricalAnnotationValue(label="no", score=0.0),
+        ],
+    )
+
+
+async def _decision_evaluator(
+    db: DbSessionFactory, *, questions: list[Any]
+) -> models.DecisionEvaluator:
+    async with db() as session:
+        decision = models.Decision(name=Identifier(token_hex(4)), metadata_={})
+        decision_version = models.DecisionVersion(
+            decision=decision,
+            template_format=PromptTemplateFormat.MUSTACHE,
+            state=JsonState(type="json", template="{{output}}"),
+            questions=questions,
+            model_provider=ModelProvider.TYPESAFE,
+            model_name="jev-latest",
+            metadata_={},
+        )
+        session.add(decision_version)
+        await session.flush()
+        return models.DecisionEvaluator(
+            name=Identifier(token_hex(4)),
+            metadata_={},
+            decision_id=decision.id,
+            decision_version_tag=models.DecisionVersionTag(
+                name=Identifier(token_hex(4)),
+                decision=decision,
+                decision_version=decision_version,
+            ),
+            scoring_config=DecisionScoringConfig(),
+        )
+
+
+class TestEvaluatorBindingAnnotationNames:
+    """DatasetEvaluator.resultAnnotations and ProjectEvaluator.resultAnnotations serve the names
+    the binding's results are stored under, each with its output config, in output config order."""
+
+    _DATASET_QUERY = """query ($id: ID!) {
+        node(id: $id) {
+            ... on DatasetEvaluator {
+                resultAnnotations { name outputConfig { ... on AnnotationConfigBase { name } } }
+                outputConfigs { ... on AnnotationConfigBase { name } }
+            }
+        }
+    }"""
+    _PROJECT_QUERY = """query ($id: ID!) {
+        node(id: $id) {
+            ... on ProjectEvaluator {
+                resultAnnotations { name outputConfig { ... on AnnotationConfigBase { name } } }
+            }
+        }
+    }"""
+
+    async def _dataset_names(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        *,
+        evaluator: models.Evaluator,
+        binding_name: str,
+        binding_configs: Optional[list[Any]],
+    ) -> list[tuple[str, str]]:
+        async with db() as session:
+            project = await _add_project(session)
+            dataset = models.Dataset(name=f"dataset-{token_hex(4)}", metadata_={})
+            session.add_all([dataset, evaluator])
+            await session.flush()
+            dataset_evaluator = models.DatasetEvaluators(
+                dataset_id=dataset.id,
+                evaluator_id=evaluator.id,
+                name=Identifier(binding_name),
+                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                output_configs=binding_configs,
+                project_id=project.id,
+            )
+            session.add(dataset_evaluator)
+            await session.flush()
+        resp = await gql_client.execute(
+            self._DATASET_QUERY,
+            variables={"id": str(GlobalID("DatasetEvaluator", str(dataset_evaluator.id)))},
+        )
+        assert not resp.errors and resp.data
+        return self._pairs(resp.data["node"]["resultAnnotations"])
+
+    @staticmethod
+    def _pairs(result_annotations: list[dict[str, Any]]) -> list[tuple[str, str]]:
+        """(stored annotation name, name of the output config that describes it) pairs."""
+        return [(item["name"], item["outputConfig"]["name"]) for item in result_annotations]
+
+    async def _project_names(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        *,
+        evaluator: models.Evaluator,
+        binding_name: str,
+    ) -> list[tuple[str, str]]:
+        async with db() as session:
+            project = await _add_project(session)
+            session.add(evaluator)
+            await session.flush()
+            project_evaluator = models.ProjectEvaluator(
+                trace_project=models.Project(name=f"project-evaluator-{token_hex(12)}"),
+                project_id=project.id,
+                evaluator_id=evaluator.id,
+                name=Identifier(binding_name),
+                filter_condition="",
+                sampling_rate=1.0,
+                evaluation_target="SPAN",
+            )
+            session.add(project_evaluator)
+            await session.flush()
+        resp = await gql_client.execute(
+            self._PROJECT_QUERY,
+            variables={"id": str(GlobalID("ProjectEvaluator", str(project_evaluator.id)))},
+        )
+        assert not resp.errors and resp.data
+        return self._pairs(resp.data["node"]["resultAnnotations"])
+
+    @staticmethod
+    def _code_evaluator(config_names: list[str]) -> models.CodeEvaluator:
+        return models.CodeEvaluator(
+            name=Identifier(token_hex(4)),
+            metadata_={},
+            language="PYTHON",
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            output_configs=[_continuous_config(name) for name in config_names],
+        )
+
+    @staticmethod
+    async def _llm_evaluator(db: DbSessionFactory, config_names: list[str]) -> models.LLMEvaluator:
+        async with db() as session:
+            prompt = models.Prompt(name=Identifier(token_hex(4)))
+            session.add(prompt)
+            await session.flush()
+            session.add(_create_prompt_version(prompt.id, "{input}", "gpt-4"))
+            prompt_id = prompt.id
+        return models.LLMEvaluator(
+            name=Identifier(token_hex(4)),
+            prompt_id=prompt_id,
+            output_configs=[_categorical_config(name) for name in config_names],
+        )
+
+    async def test_dataset_single_config_writes_under_the_config_name(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        for evaluator in (
+            self._code_evaluator(["depth"]),
+            await self._llm_evaluator(db, ["depth"]),
+        ):
+            names = await self._dataset_names(
+                db,
+                gql_client,
+                evaluator=evaluator,
+                binding_name="my-binding",
+                binding_configs=None,
+            )
+            assert names == [("depth", "depth")]
+
+    async def test_dataset_multiple_configs_are_prefixed_with_the_binding_name(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        names = await self._dataset_names(
+            db,
+            gql_client,
+            evaluator=self._code_evaluator(["depth", "clarity"]),
+            binding_name="rubric",
+            binding_configs=None,
+        )
+        assert names == [("rubric.depth", "depth"), ("rubric.clarity", "clarity")]
+
+    async def test_dataset_binding_configs_override_the_evaluators(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        names = await self._dataset_names(
+            db,
+            gql_client,
+            evaluator=self._code_evaluator(["depth", "clarity"]),
+            binding_name="rubric",
+            binding_configs=[_continuous_config("override")],
+        )
+        assert names == [("override", "override")]
+
+    async def test_dataset_builtin_config_name_is_used(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        synced_builtin_evaluators: None,
+    ) -> None:
+        async with db() as session:
+            builtin = await session.scalar(
+                select(models.BuiltinEvaluator).where(models.BuiltinEvaluator.key == "contains")
+            )
+            assert builtin is not None
+            project = await _add_project(session)
+            dataset = models.Dataset(name=f"dataset-{token_hex(4)}", metadata_={})
+            session.add(dataset)
+            await session.flush()
+            dataset_evaluator = models.DatasetEvaluators(
+                dataset_id=dataset.id,
+                evaluator_id=builtin.id,
+                name=Identifier("my-contains"),
+                input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                output_configs=None,
+                project_id=project.id,
+            )
+            session.add(dataset_evaluator)
+            await session.flush()
+        resp = await gql_client.execute(
+            self._DATASET_QUERY,
+            variables={"id": str(GlobalID("DatasetEvaluator", str(dataset_evaluator.id)))},
+        )
+        assert not resp.errors and resp.data
+        node = resp.data["node"]
+        # A builtin's own config name, not the binding name, is the lone annotation's name.
+        config_name = node["outputConfigs"][0]["name"]
+        assert self._pairs(node["resultAnnotations"]) == [(config_name, config_name)]
+        assert config_name != "my-contains"
+
+    async def test_dataset_binding_without_output_configs_has_no_result_annotations(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        pairs = await self._dataset_names(
+            db,
+            gql_client,
+            evaluator=self._code_evaluator(["depth"]),
+            binding_name="rubric",
+            binding_configs=[],
+        )
+        assert pairs == []
+
+    async def test_dataset_decision_always_writes_under_the_binding_name(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        one_question = await self._dataset_names(
+            db,
+            gql_client,
+            evaluator=await _decision_evaluator(db, questions=decision_questions()[:1]),
+            binding_name="gate",
+            binding_configs=None,
+        )
+        assert one_question == [("gate", "correct")]
+        several_questions = await self._dataset_names(
+            db,
+            gql_client,
+            evaluator=await _decision_evaluator(db, questions=decision_questions()),
+            binding_name="gate",
+            binding_configs=None,
+        )
+        assert several_questions == [
+            ("gate.correct", "correct"),
+            ("gate.route", "route"),
+            ("gate.quality", "quality"),
+        ]
+
+    async def test_project_single_config_writes_under_the_binding_name(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        names = await self._project_names(
+            db,
+            gql_client,
+            evaluator=self._code_evaluator(["depth"]),
+            binding_name="live-depth",
+        )
+        assert names == [("live-depth", "depth")]
+
+    async def test_project_multiple_configs_are_prefixed_with_the_binding_name(
+        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
+    ) -> None:
+        names = await self._project_names(
+            db,
+            gql_client,
+            evaluator=self._code_evaluator(["depth", "clarity"]),
+            binding_name="rubric",
+        )
+        assert names == [("rubric.depth", "depth"), ("rubric.clarity", "clarity")]

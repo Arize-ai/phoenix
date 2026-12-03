@@ -18,62 +18,34 @@ export type ProjectEvaluatorResultAnnotation = {
   config: AnnotationOptimizationConfig | undefined;
 };
 
-/**
- * The output config fields {@link getProjectEvaluatorResultAnnotations} reads:
- * the config's name plus whatever optimization metadata the selection carried.
- */
-type ResultAnnotationOutputConfig = {
-  readonly name?: string | null;
-} & Parameters<typeof toAnnotationOptimizationConfig>[0];
+type ResultAnnotationOutputConfig = Parameters<
+  typeof toAnnotationOptimizationConfig
+>[0];
 
 /**
  * Pure form of {@link useProjectEvaluatorResultAnnotations} for callers that
  * hold plain selected data rather than a fragment ref (e.g. rows read with
- * `readInlineData`). Keep the two in sync with the server's naming contract
- * described on the hook.
+ * `readInlineData`).
  */
 export function getProjectEvaluatorResultAnnotations({
-  name,
-  outputConfigs,
+  resultAnnotations,
 }: {
-  /** The project evaluator's name. */
-  name: string;
-  outputConfigs: ReadonlyArray<ResultAnnotationOutputConfig>;
+  /** The annotations the server persists for the evaluator, with their configs. */
+  resultAnnotations: ReadonlyArray<{
+    readonly name: string;
+    readonly outputConfig: ResultAnnotationOutputConfig;
+  }>;
 }): ProjectEvaluatorResultAnnotation[] {
-  if (outputConfigs.length > 1) {
-    // Multi-output: one annotation per config, dotted with the config name.
-    return outputConfigs.flatMap((outputConfig) =>
-      outputConfig.name == null
-        ? []
-        : [
-            {
-              name: `${name}.${outputConfig.name}`,
-              config: toAnnotationOptimizationConfig(outputConfig),
-            },
-          ]
-    );
-  }
-  // A lone output (or none declared) writes under the evaluator's own name,
-  // whatever the config itself is called.
-  const outputConfig = outputConfigs[0];
-  return [
-    {
-      name,
-      config: outputConfig
-        ? toAnnotationOptimizationConfig(outputConfig)
-        : undefined,
-    },
-  ];
+  return resultAnnotations.map(({ name, outputConfig }) => ({
+    name,
+    config: toAnnotationOptimizationConfig(outputConfig),
+  }));
 }
 
 /**
  * The annotations this evaluator writes, named the way its runs persist them.
  *
- * Mirrors the server's naming contract (`BaseEvaluator.evaluate` in
- * `src/phoenix/server/api/evaluators.py`, enforced by the online-eval
- * executor): a lone output config writes one annotation named after the
- * project evaluator; multiple output configs write one annotation per config,
- * named `"{projectEvaluatorName}.{configName}"`.
+ * The server pairs each stored name with its output config, in config order.
  *
  * Project evaluators have no entry in the evaluated project's
  * `annotationConfigs`; their labels, scores, and optimization direction live on
@@ -86,11 +58,10 @@ export function useProjectEvaluatorResultAnnotations(
   const data = useFragment(
     graphql`
       fragment useProjectEvaluatorResultAnnotationsFragment on ProjectEvaluator {
-        name
-        evaluator {
-          outputConfigs {
+        resultAnnotations {
+          name
+          outputConfig {
             ... on AnnotationConfigBase {
-              name
               annotationType
             }
             ... on CategoricalAnnotationConfig {
@@ -117,16 +88,15 @@ export function useProjectEvaluatorResultAnnotations(
     `,
     projectEvaluator
   );
-  const { name, evaluator } = data;
+  const { resultAnnotations } = data;
   // Memoized because callers pass this into memoized subtrees, where a new
   // array each render would defeat the memo and refetch their charts. Relay
   // data is stable while the store is, so these deps track the evaluator.
   return useMemo(
     () =>
       getProjectEvaluatorResultAnnotations({
-        name,
-        outputConfigs: evaluator.outputConfigs,
+        resultAnnotations,
       }),
-    [evaluator, name]
+    [resultAnnotations]
   );
 }

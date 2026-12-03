@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<acb4a56d34fa70d71eed52a5791bc36c>>
+ * @generated SignedSource<<8671a07594988487ab037880e61ba989>>
  * @lightSyntaxTransform
  */
 
@@ -44,18 +44,6 @@ export type ProjectEvaluatorsTable_row$data = {
     readonly id: string;
     readonly kind: EvaluatorKind;
     readonly language?: Language;
-    readonly outputConfigs: ReadonlyArray<{
-      readonly annotationType?: AnnotationType;
-      readonly lowerBound?: number | null;
-      readonly name?: string;
-      readonly optimizationDirection?: OptimizationDirection;
-      readonly threshold?: number | null;
-      readonly upperBound?: number | null;
-      readonly values?: ReadonlyArray<{
-        readonly label: string;
-        readonly score: number | null;
-      }>;
-    }>;
     readonly prompt?: {
       readonly id: string;
       readonly name: string;
@@ -80,6 +68,20 @@ export type ProjectEvaluatorsTable_row$data = {
   readonly filterCondition: string;
   readonly id: string;
   readonly name: string;
+  readonly resultAnnotations: ReadonlyArray<{
+    readonly name: string;
+    readonly outputConfig: {
+      readonly annotationType?: AnnotationType;
+      readonly lowerBound?: number | null;
+      readonly optimizationDirection?: OptimizationDirection;
+      readonly threshold?: number | null;
+      readonly upperBound?: number | null;
+      readonly values?: ReadonlyArray<{
+        readonly label: string;
+        readonly score: number | null;
+      }>;
+    };
+  }>;
   readonly runSummary: {
     readonly allArrivalsDeclined: boolean;
     readonly clearedCount: number;
@@ -106,6 +108,6 @@ const node: ReaderInlineDataFragment = {
   "name": "ProjectEvaluatorsTable_row"
 };
 
-(node as any).hash = "49cc32510dd0c75f81eade7ad29ecdad";
+(node as any).hash = "726d00cf56cf2d49b5a9b079c614f094";
 
 export default node;

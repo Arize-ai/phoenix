@@ -270,31 +270,28 @@ export function ExperimentsTable({
             edges {
               node {
                 name
-                evaluator {
-                  kind
-                }
-                outputConfigs {
-                  __typename
-                  ... on CategoricalAnnotationConfig {
-                    name
-                    optimizationDirection
-                    values {
-                      label
-                      score
+                resultAnnotations {
+                  name
+                  outputConfig {
+                    __typename
+                    ... on CategoricalAnnotationConfig {
+                      optimizationDirection
+                      values {
+                        label
+                        score
+                      }
                     }
-                  }
-                  ... on ContinuousAnnotationConfig {
-                    name
-                    optimizationDirection
-                    lowerBound
-                    upperBound
-                  }
-                  ... on FreeformAnnotationConfig {
-                    name
-                    optimizationDirection
-                    threshold
-                    lowerBound
-                    upperBound
+                    ... on ContinuousAnnotationConfig {
+                      optimizationDirection
+                      lowerBound
+                      upperBound
+                    }
+                    ... on FreeformAnnotationConfig {
+                      optimizationDirection
+                      threshold
+                      lowerBound
+                      upperBound
+                    }
                   }
                 }
               }
