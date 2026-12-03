@@ -724,12 +724,12 @@ def dataset_binding_overrides(
 ) -> Optional[list[OutputConfigType]]:
     """The output configs a dataset binding of this evaluator stores when it is given these;
     None inherits the evaluator's. A decision evaluator's outputs follow its questions and
-    scoring policy, so its binding stores None and is refused any other outputs."""
+    scoring config, so its binding stores None and is refused any other outputs."""
     if isinstance(evaluator, models.DecisionEvaluator):
         if output_configs is None or list(output_configs) != evaluator.output_configs:
             raise BadRequest(
-                "Decision outputs are derived from the questions and scoring policy; "
-                "edit the scoring policy to change scoring"
+                "Decision outputs are derived from the questions and scoring config; "
+                "edit the scoring config to change scoring"
             )
         return None
     if output_configs is None:

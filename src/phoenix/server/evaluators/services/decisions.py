@@ -16,7 +16,7 @@ from strawberry.relay import GlobalID
 from phoenix.db import models
 from phoenix.db.helpers import is_foreign_key_violation
 from phoenix.db.types.annotation_configs import OutputConfigType
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy, adapt_scoring_policy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig, adapt_scoring_config
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
@@ -91,7 +91,7 @@ def _new_decision_evaluator(
     description: Optional[str],
     user_id: Optional[int],
     version: models.DecisionVersion,
-    scoring_policy: Optional[DecisionScoringPolicy],
+    scoring_config: Optional[DecisionScoringConfig],
 ) -> models.DecisionEvaluator:
     return models.DecisionEvaluator(
         name=name,
@@ -102,9 +102,9 @@ def _new_decision_evaluator(
         decision_id=version.decision_id,
         decision_version_tag=_evaluator_tag(name, version, user_id),
         selected_version=version,
-        scoring_policy=adapt_scoring_policy(
+        scoring_config=adapt_scoring_config(
             version.questions,
-            scoring_policy or DecisionScoringPolicy(),
+            scoring_config or DecisionScoringConfig(),
         ),
     )
 
@@ -114,7 +114,7 @@ class CreateDecisionEvaluatorInput:
     name: Identifier
     decision_version_id: GlobalID
     description: Optional[str] = None
-    scoring_policy: Optional[DecisionScoringPolicy] = None
+    scoring_config: Optional[DecisionScoringConfig] = None
 
 
 async def create_decision_evaluator(
@@ -129,7 +129,7 @@ async def create_decision_evaluator(
                 description=input.description,
                 user_id=context.user_id,
                 version=version,
-                scoring_policy=input.scoring_policy,
+                scoring_config=input.scoring_config,
             )
             session.add(evaluator)
             await session.flush()
@@ -148,21 +148,21 @@ class DecisionEvaluatorPatch:
     name: Optional[Identifier] = UNSET
     description: Optional[str] = UNSET
     decision_version_id: Optional[GlobalID] = UNSET
-    scoring_policy: Optional[DecisionScoringPolicy] = UNSET
+    scoring_config: Optional[DecisionScoringConfig] = UNSET
 
 
 async def _apply_decision_version_and_policy(
     session: AsyncSession,
     evaluator: models.DecisionEvaluator,
     version: Optional[models.DecisionVersion],
-    scoring_policy: Optional[DecisionScoringPolicy],
+    scoring_config: Optional[DecisionScoringConfig],
     *,
     user_id: Optional[int],
 ) -> models.DecisionVersion:
     """Run the given version through the evaluator's tag, creating the tag if it was deleted;
     without a version the evaluator keeps running what it runs. Returns that version."""
-    if scoring_policy is None:
-        raise BadRequest("scoring_policy cannot be null")
+    if scoring_config is None:
+        raise BadRequest("scoring_config cannot be null")
     if version is not None:
         if version.decision_id != evaluator.decision_id:
             raise BadRequest(
@@ -181,9 +181,9 @@ async def _apply_decision_version_and_policy(
             evaluator.updated_at = datetime.now(timezone.utc)
         evaluator.selected_version = version
     selected = evaluator.selected_version
-    evaluator.scoring_policy = adapt_scoring_policy(
+    evaluator.scoring_config = adapt_scoring_config(
         selected.questions,
-        evaluator.scoring_policy if scoring_policy is UNSET else scoring_policy,
+        evaluator.scoring_config if scoring_config is UNSET else scoring_config,
     )
     return selected
 
@@ -203,7 +203,7 @@ async def patch_decision_evaluator(
                 else None
             )
             await _apply_decision_version_and_policy(
-                session, evaluator, version, patch.scoring_policy, user_id=context.user_id
+                session, evaluator, version, patch.scoring_config, user_id=context.user_id
             )
             if patch.name is not UNSET and patch.name is not None:
                 evaluator.name = patch.name
@@ -289,7 +289,7 @@ def _check_decision_source(
     evaluator_name: Optional[Identifier],
     decision_version_id: Optional[GlobalID],
     decision_version: Optional[models.DecisionVersion],
-    scoring_policy: Optional[DecisionScoringPolicy],
+    scoring_config: Optional[DecisionScoringConfig],
 ) -> None:
     """A binding runs an existing evaluator, or a new one over a saved or draft version."""
     if evaluator_id is not None:
@@ -300,7 +300,7 @@ def _check_decision_source(
                 evaluator_name,
                 decision_version_id,
                 decision_version,
-                scoring_policy,
+                scoring_config,
             )
         ):
             raise BadRequest("An existing evaluator cannot be combined with a new definition")
@@ -322,7 +322,7 @@ async def _new_decision_evaluator_from_source(
     decision_id: Optional[GlobalID],
     decision_version_id: Optional[GlobalID],
     decision_version: Optional[models.DecisionVersion],
-    scoring_policy: Optional[DecisionScoringPolicy],
+    scoring_config: Optional[DecisionScoringConfig],
 ) -> models.DecisionEvaluator:
     """Create a judge over a saved version, or over a draft saved as a new Decision or as a
     new version of one."""
@@ -359,7 +359,7 @@ async def _new_decision_evaluator_from_source(
         description=description,
         user_id=user_id,
         version=version,
-        scoring_policy=scoring_policy,
+        scoring_config=scoring_config,
     )
     session.add(evaluator)
     await session.flush()
@@ -372,14 +372,14 @@ def _refuse_null_decision_edits(
     input_mapping: Optional[InputMapping],
     decision_version_id: Optional[GlobalID],
     decision_version: Optional[models.DecisionVersion],
-    scoring_policy: Optional[DecisionScoringPolicy],
+    scoring_config: Optional[DecisionScoringConfig],
 ) -> None:
     if decision_version is not None and decision_version_id is not UNSET:
         raise BadRequest("Provide either a saved version or a draft Decision, not both")
     if name is None:
         raise BadRequest("Invalid evaluator name: name cannot be null")
-    if input_mapping is None or scoring_policy is None or decision_version_id is None:
-        raise BadRequest("Name, input mapping, scoring policy, and version cannot be null")
+    if input_mapping is None or scoring_config is None or decision_version_id is None:
+        raise BadRequest("Name, input mapping, scoring config, and version cannot be null")
 
 
 async def _edited_version(
@@ -414,7 +414,7 @@ async def create_dataset_decision_evaluator(
     evaluator_name: Optional[Identifier] = None,
     decision_version_id: Optional[GlobalID] = None,
     decision_version: Optional[models.DecisionVersion] = None,
-    scoring_policy: Optional[DecisionScoringPolicy] = None,
+    scoring_config: Optional[DecisionScoringConfig] = None,
 ) -> models.DatasetEvaluators:
     """Create a dataset binding and optionally its Decision and evaluator, atomically."""
     _check_decision_source(
@@ -423,7 +423,7 @@ async def create_dataset_decision_evaluator(
         evaluator_name=evaluator_name,
         decision_version_id=decision_version_id,
         decision_version=decision_version,
-        scoring_policy=scoring_policy,
+        scoring_config=scoring_config,
     )
     if evaluator_id is not None:
         return await create_dataset_decision_binding(
@@ -454,7 +454,7 @@ async def create_dataset_decision_evaluator(
                 decision_id=decision_id,
                 decision_version_id=decision_version_id,
                 decision_version=decision_version,
-                scoring_policy=scoring_policy,
+                scoring_config=scoring_config,
             )
             binding = await bind_dataset_evaluator(session, evaluator, settings, dataset=dataset)
     except (IntegrityError, SQLiteIntegrityError) as error:
@@ -475,7 +475,7 @@ async def update_dataset_decision_evaluator(
     input_mapping: Optional[InputMapping] = UNSET,
     decision_version_id: Optional[GlobalID] = UNSET,
     decision_version: Optional[models.DecisionVersion] = None,
-    scoring_policy: Optional[DecisionScoringPolicy] = UNSET,
+    scoring_config: Optional[DecisionScoringConfig] = UNSET,
 ) -> models.DatasetEvaluators:
     """Save a Decision version, shared scoring, and this dataset's mapping together."""
     _refuse_null_decision_edits(
@@ -483,7 +483,7 @@ async def update_dataset_decision_evaluator(
         input_mapping=input_mapping,
         decision_version_id=decision_version_id,
         decision_version=decision_version,
-        scoring_policy=scoring_policy,
+        scoring_config=scoring_config,
     )
     assert name is not None and input_mapping is not None
     binding_rowid = _id(dataset_evaluator_id, "DatasetEvaluator")
@@ -513,7 +513,7 @@ async def update_dataset_decision_evaluator(
                 session, evaluator, decision_version_id, decision_version
             )
             selected = await _apply_decision_version_and_policy(
-                session, evaluator, version, scoring_policy, user_id=context.user_id
+                session, evaluator, version, scoring_config, user_id=context.user_id
             )
             mapping = binding.input_mapping if input_mapping is UNSET else input_mapping
             validate_decision_input_mapping(selected, mapping)
@@ -544,7 +544,7 @@ class CreateProjectDecisionEvaluatorInput(ProjectBindingSettings):
     evaluator_name: Optional[Identifier] = None
     decision_version_id: Optional[GlobalID] = None
     decision_version: Optional[models.DecisionVersion] = None
-    scoring_policy: Optional[DecisionScoringPolicy] = None
+    scoring_config: Optional[DecisionScoringConfig] = None
 
 
 async def create_project_decision_evaluator(
@@ -557,7 +557,7 @@ async def create_project_decision_evaluator(
         evaluator_name=input.evaluator_name,
         decision_version_id=input.decision_version_id,
         decision_version=input.decision_version,
-        scoring_policy=input.scoring_policy,
+        scoring_config=input.scoring_config,
     )
     if input.evaluator_id is not None:
         _id(input.evaluator_id, "DecisionEvaluator")
@@ -576,7 +576,7 @@ async def create_project_decision_evaluator(
                 decision_id=input.decision_id,
                 decision_version_id=input.decision_version_id,
                 decision_version=input.decision_version,
-                scoring_policy=input.scoring_policy,
+                scoring_config=input.scoring_config,
             )
             binding = await bind_project_evaluator(session, project, evaluator, values)
     except (IntegrityError, SQLiteIntegrityError) as error:
@@ -595,7 +595,7 @@ class UpdateProjectDecisionEvaluatorInput(ProjectEvaluatorPatch):
     description: Optional[str] = UNSET
     decision_version_id: Optional[GlobalID] = UNSET
     decision_version: Optional[models.DecisionVersion] = None
-    scoring_policy: Optional[DecisionScoringPolicy] = UNSET
+    scoring_config: Optional[DecisionScoringConfig] = UNSET
 
 
 async def update_project_decision_evaluator(
@@ -607,7 +607,7 @@ async def update_project_decision_evaluator(
         input_mapping=input.input_mapping,
         decision_version_id=input.decision_version_id,
         decision_version=input.decision_version,
-        scoring_policy=input.scoring_policy,
+        scoring_config=input.scoring_config,
     )
     project_evaluator_id = _id(input.project_evaluator_id, "ProjectEvaluator")
     await clear_queue_before_enabling(context.db, project_evaluator_id, input.enabled)
@@ -640,7 +640,7 @@ async def update_project_decision_evaluator(
                 session, evaluator, input.decision_version_id, input.decision_version
             )
             selected = await _apply_decision_version_and_policy(
-                session, evaluator, version, input.scoring_policy, user_id=context.user_id
+                session, evaluator, version, input.scoring_config, user_id=context.user_id
             )
             if input.description is not UNSET:
                 evaluator.description = input.description

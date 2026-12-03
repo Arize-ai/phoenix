@@ -43,7 +43,7 @@ import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playgroun
 /**
  * Lets PXI read, edit, and save the open project decision-evaluator form
  * (create or edit). The state and questions live in the form's playground
- * store, the scoring policy in the draft hook, the name and mapping in the
+ * store, the scoring config in the draft hook, the name and mapping in the
  * evaluator store; edits go to each the way the form's own editors write.
  */
 export function useProjectDecisionEvaluatorDraftRegistration({
@@ -120,7 +120,7 @@ export function useProjectDecisionEvaluatorDraftRegistration({
               : prompt.state.text,
         },
         questions: prompt.questions.map(toQuestionSnapshot),
-        scoringPolicy: policy,
+        scoringConfig: policy,
         variables: [
           ...extractDecisionVariables({ draft: prompt, templateFormat }),
         ],
@@ -204,7 +204,7 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       const result = applyDecisionDraftOperations({
         name: state.evaluator.globalName,
         prompt,
-        scoringPolicy: readPolicy(),
+        scoringConfig: readPolicy(),
         inputMapping: state.evaluator.inputMapping,
         templateFormat: playgroundStore.getState().templateFormat,
         operations,
@@ -227,14 +227,14 @@ export function useProjectDecisionEvaluatorDraftRegistration({
         });
       }
       if (
-        operations.some(({ type }) => type === "set_scoring_policy") &&
-        result.scoringPolicy
+        operations.some(({ type }) => type === "set_scoring_config") &&
+        result.scoringConfig
       ) {
         pending = {
-          policy: result.scoringPolicy,
+          policy: result.scoringConfig,
           replaced: currentDraft.policy,
         };
-        currentDraft.setPolicy(result.scoringPolicy);
+        currentDraft.setPolicy(result.scoringConfig);
       }
       if (
         JSON.stringify(result.inputMapping) !==

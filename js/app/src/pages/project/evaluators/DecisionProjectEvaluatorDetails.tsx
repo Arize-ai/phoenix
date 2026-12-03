@@ -102,7 +102,7 @@ export function DecisionProjectEvaluatorDetails({
         evaluator {
           __typename
           ... on DecisionEvaluator {
-            scoringPolicy {
+            scoringConfig {
               questions {
                 __typename
                 name
@@ -184,7 +184,7 @@ export function DecisionProjectEvaluatorDetails({
     );
   }
   const version = evaluator.decisionVersion;
-  const policy = policyOutputToInput(evaluator.scoringPolicy);
+  const policy = policyOutputToInput(evaluator.scoringConfig);
   const { state } = version;
 
   return (

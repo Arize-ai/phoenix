@@ -1,6 +1,6 @@
 import type {
-  DecisionScoringPolicyOutput,
-  DecisionScoringPolicyValue,
+  DecisionScoringConfigOutput,
+  DecisionScoringConfigValue,
   DecisionQuestionDefinition,
   DecisionVersionQuestionsOutput,
 } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
@@ -21,7 +21,7 @@ export type DecisionEvaluatorData = {
   readonly id: string;
   readonly name: string;
   readonly inputSchema: unknown;
-  readonly scoringPolicy: DecisionScoringPolicyOutput;
+  readonly scoringConfig: DecisionScoringConfigOutput;
   readonly decisionVersion: {
     readonly id: string;
     readonly decision: { readonly id: string; readonly name: string };
@@ -34,14 +34,14 @@ export function readDecisionEvaluatorData(node: {
   readonly id?: string;
   readonly name?: string;
   readonly inputSchema?: unknown;
-  readonly scoringPolicy?: DecisionEvaluatorData["scoringPolicy"] | null;
+  readonly scoringConfig?: DecisionEvaluatorData["scoringConfig"] | null;
   readonly decisionVersion?: DecisionEvaluatorData["decisionVersion"] | null;
 }): DecisionEvaluatorData | null {
-  const { id, name, inputSchema, scoringPolicy, decisionVersion } = node;
-  if (id == null || name == null || !scoringPolicy || !decisionVersion) {
+  const { id, name, inputSchema, scoringConfig, decisionVersion } = node;
+  if (id == null || name == null || !scoringConfig || !decisionVersion) {
     return null;
   }
-  return { id, name, inputSchema, scoringPolicy, decisionVersion };
+  return { id, name, inputSchema, scoringConfig, decisionVersion };
 }
 
 /** The property names of a JSON schema object, in declared order. */
@@ -73,8 +73,8 @@ export function pickDeclaredInputMapping(
 
 /** Whether two full policies hold the same settings, question by question. */
 export function policiesEqual(
-  a: DecisionScoringPolicyValue,
-  b: DecisionScoringPolicyValue
+  a: DecisionScoringConfigValue,
+  b: DecisionScoringConfigValue
 ): boolean {
   return (
     a.questions.length === b.questions.length &&
@@ -125,7 +125,7 @@ export function commitAsync<TResponse, TVariables>(
 /** "Defaults" while a evaluator's policy matches the defaults, else "Customized". */
 export function evaluatorPolicySummary(
   questions: readonly DecisionQuestionDefinition[],
-  policy: DecisionScoringPolicyValue | null | undefined
+  policy: DecisionScoringConfigValue | null | undefined
 ): string {
   return !policy ||
     policiesEqual(

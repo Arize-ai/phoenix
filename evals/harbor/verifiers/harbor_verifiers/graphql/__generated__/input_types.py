@@ -152,8 +152,8 @@ class DecisionScaleScoringInput(BaseModel):
     )
 
 
-class DecisionScoringPolicyInput(BaseModel):
-    """Scoring settings by question. A question left out keeps its default, or on a dataset binding, the judge's own setting."""
+class DecisionScoringConfigInput(BaseModel):
+    """Scoring settings by question. A question left out keeps its default."""
 
     questions: list["DecisionQuestionScoringInput"] = Field(default_factory=lambda: [])
 
@@ -211,7 +211,7 @@ class EvaluatorPreviewInput(BaseModel):
     dataset_evaluator_id: Optional[str] = Field(
         alias="datasetEvaluatorId", default=None
     )
-    "Preview a saved decision judge as this dataset evaluator binding: it runs under the binding's name and provenance, using the evaluator's scoring policy. Omit to preview the judge on its own, under its own name and policy."
+    "Preview a saved decision judge as this dataset evaluator binding: it runs under the binding's name and provenance, using the evaluator's scoring config. Omit to preview the judge on its own, under its own name and scoring config."
     input_mapping: "EvaluatorInputMappingInput" = Field(alias="inputMapping")
     subjects: list["EvaluatorPreviewSubjectInput"]
     "The records to evaluate, each under its own key. A request takes at most 100; split larger sets across requests."
@@ -252,8 +252,8 @@ class InlineCodeEvaluatorInput(BaseModel):
 class InlineDecisionEvaluatorInput(BaseModel):
     name: str
     decision_version: "DecisionVersionInput" = Field(alias="decisionVersion")
-    scoring_policy: Optional["DecisionScoringPolicyInput"] = Field(
-        alias="scoringPolicy", default=None
+    scoring_config: Optional["DecisionScoringConfigInput"] = Field(
+        alias="scoringConfig", default=None
     )
     description: Optional[str] = None
 
@@ -455,7 +455,7 @@ ContentPartInput.model_rebuild()
 DecisionChoiceScoringInput.model_rebuild()
 DecisionQuestionInput.model_rebuild()
 DecisionQuestionScoringInput.model_rebuild()
-DecisionScoringPolicyInput.model_rebuild()
+DecisionScoringConfigInput.model_rebuild()
 DecisionVersionInput.model_rebuild()
 EvaluatorDefinitionInput.model_rebuild()
 EvaluatorPreviewInput.model_rebuild()

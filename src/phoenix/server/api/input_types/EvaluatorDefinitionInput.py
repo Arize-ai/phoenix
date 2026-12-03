@@ -6,7 +6,7 @@ from strawberry.relay import GlobalID
 from strawberry.scalars import JSON
 
 from phoenix.db.types.annotation_configs import CategoricalOutputConfig
-from phoenix.db.types.decision_evaluators import DecisionScoringPolicy
+from phoenix.db.types.decision_evaluators import DecisionScoringConfig
 from phoenix.db.types.evaluator_definition import (
     BuiltInEvaluatorDefinition,
     EvaluatorDefinition,
@@ -22,7 +22,7 @@ from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.api.input_types.AnnotationConfigInput import (
     AnnotationConfigInput,
 )
-from phoenix.server.api.input_types.DecisionScoringPolicyInput import DecisionScoringPolicyInput
+from phoenix.server.api.input_types.DecisionScoringConfigInput import DecisionScoringConfigInput
 from phoenix.server.api.input_types.DecisionVersionInput import DecisionVersionInput
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
 from phoenix.server.api.input_types.PlaygroundEvaluatorInput import EvaluatorInputMappingInput
@@ -117,7 +117,7 @@ class InlineDecisionEvaluatorInput:
 
     name: str
     decision_version: DecisionVersionInput
-    scoring_policy: Optional[DecisionScoringPolicyInput] = None
+    scoring_config: Optional[DecisionScoringConfigInput] = None
     description: Optional[str] = None
 
     def to_definition(self) -> InlineDecisionEvaluatorDefinition:
@@ -132,9 +132,9 @@ class InlineDecisionEvaluatorInput:
             model_provider=version.model_provider,
             model_name=version.model_name,
             custom_provider_id=version.custom_provider_id,
-            scoring_policy=self.scoring_policy.to_orm()
-            if self.scoring_policy
-            else DecisionScoringPolicy(),
+            scoring_config=self.scoring_config.to_orm()
+            if self.scoring_config
+            else DecisionScoringConfig(),
         )
 
 
@@ -218,8 +218,8 @@ class EvaluatorPreviewInput:
         default=None,
         description=(
             "Preview a saved decision judge as this dataset evaluator binding: it runs under "
-            "the binding's name and provenance, using the evaluator's scoring policy. "
-            "Omit to preview the judge on its own, under its own name and policy."
+            "the binding's name and provenance, using the evaluator's scoring config. "
+            "Omit to preview the judge on its own, under its own name and scoring config."
         ),
     )
     input_mapping: EvaluatorInputMappingInput

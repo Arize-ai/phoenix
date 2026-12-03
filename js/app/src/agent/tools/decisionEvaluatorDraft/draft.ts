@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { DecisionScoringPolicyValue } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
+import type { DecisionScoringConfigValue } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
 import {
   createChoiceOption,
   createDecisionQuestion,
@@ -66,7 +66,7 @@ const questionSchema = z
   })
   .describe("One decision question.");
 
-const scoringPolicySchema = z
+const scoringConfigSchema = z
   .strictObject({
     questions: z.array(
       z.union([
@@ -129,8 +129,8 @@ export const editDecisionEvaluatorDraftOperationSchema = z.discriminatedUnion(
         .describe("Whole-list replacement of the questions, in order."),
     }),
     z.strictObject({
-      type: z.literal("set_scoring_policy"),
-      scoringPolicy: scoringPolicySchema,
+      type: z.literal("set_scoring_config"),
+      scoringConfig: scoringConfigSchema,
     }),
     z.strictObject({
       type: z.literal("set_model"),
@@ -184,7 +184,7 @@ export type DecisionEvaluatorDraftSnapshot = {
   templateFormat: TemplateFormat;
   state: { mode: "text" | "json"; template: string };
   questions: DecisionEvaluatorQuestionSnapshot[];
-  scoringPolicy: DecisionScoringPolicyValue;
+  scoringConfig: DecisionScoringConfigValue;
   /** The variables the state and questions read; each is mapped from the record. */
   variables: string[];
   inputMapping: EvaluatorInputMapping;
@@ -287,7 +287,7 @@ export type DecisionDraftEditResult =
       ok: true;
       name: string;
       prompt: DecisionPromptDraft;
-      scoringPolicy: DecisionScoringPolicyValue | null;
+      scoringConfig: DecisionScoringConfigValue | null;
       inputMapping: EvaluatorInputMapping;
       /** The model a set_model chose; null when the model is unchanged. */
       model: DecisionModelOption | null;
@@ -302,7 +302,7 @@ export type DecisionDraftEditResult =
 export function applyDecisionDraftOperations({
   name,
   prompt,
-  scoringPolicy,
+  scoringConfig,
   inputMapping,
   templateFormat,
   operations,
@@ -310,7 +310,7 @@ export function applyDecisionDraftOperations({
 }: {
   name: string;
   prompt: DecisionPromptDraft;
-  scoringPolicy: DecisionScoringPolicyValue | null;
+  scoringConfig: DecisionScoringConfigValue | null;
   inputMapping: EvaluatorInputMapping;
   templateFormat: TemplateFormat;
   operations: readonly EditDecisionEvaluatorDraftOperation[];
@@ -320,10 +320,10 @@ export function applyDecisionDraftOperations({
   let next: {
     name: string;
     prompt: DecisionPromptDraft;
-    scoringPolicy: DecisionScoringPolicyValue | null;
+    scoringConfig: DecisionScoringConfigValue | null;
     inputMapping: EvaluatorInputMapping;
     model: DecisionModelOption | null;
-  } = { name, prompt, scoringPolicy, inputMapping, model: null };
+  } = { name, prompt, scoringConfig, inputMapping, model: null };
   for (const operation of operations) {
     switch (operation.type) {
       case "set_name":
@@ -358,8 +358,8 @@ export function applyDecisionDraftOperations({
           },
         };
         break;
-      case "set_scoring_policy":
-        next = { ...next, scoringPolicy: operation.scoringPolicy };
+      case "set_scoring_config":
+        next = { ...next, scoringConfig: operation.scoringConfig };
         break;
       case "set_model": {
         const found = findDecisionModelOption({
@@ -397,7 +397,7 @@ export function applyDecisionDraftOperations({
       error: `The edit leaves the decision invalid, so nothing was changed: ${errors.join("; ")}.`,
     };
   }
-  const policyNames = next.scoringPolicy?.questions.map(
+  const policyNames = next.scoringConfig?.questions.map(
     (entry) => Object.values(entry)[0].name
   );
   const unknown = policyNames?.filter(
@@ -407,7 +407,7 @@ export function applyDecisionDraftOperations({
   if (unknown && unknown.length > 0) {
     return {
       ok: false,
-      error: `The scoring policy names questions the draft does not have: ${unknown.join(", ")}.`,
+      error: `The scoring config names questions the draft does not have: ${unknown.join(", ")}.`,
     };
   }
   return { ok: true, ...next };

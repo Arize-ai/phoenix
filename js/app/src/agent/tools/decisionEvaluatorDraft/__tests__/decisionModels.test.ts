@@ -79,7 +79,7 @@ const BASE = {
       }),
     ],
   },
-  scoringPolicy: null,
+  scoringConfig: null,
   inputMapping: { pathMapping: {}, literalMapping: {} },
   templateFormat: TemplateFormats.Mustache,
 };
