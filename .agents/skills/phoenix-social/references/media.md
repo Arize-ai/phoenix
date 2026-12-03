@@ -16,7 +16,7 @@ Keep everything for a post in its working directory so it can be re-rendered:
 
 | Subject | Asset | How |
 |---|---|---|
-| A UI feature | Screenshot, 2x device scale, cropped to the feature | `phoenix-pr-screenshot` steps 1–3, or `phoenix-explainer-video/references/screenshots.md` for seeding data |
+| A UI feature | Screenshot, 2x device scale, cropped to the feature | `phoenix-ui-capture` capture steps, or `phoenix-explainer-video/references/screenshots.md` for seeding data |
 | A UI interaction | 5–15 s screen capture or explainer with a screenshot scene | Explainer video with a `.shot` scene; avoid raw screen recordings with cursors and chrome |
 | An SDK, API, or CLI change | Code card | Below |
 | A concept or workflow | 10–45 s explainer video | `phoenix-explainer-video`, rendered in one look |
