@@ -18,8 +18,6 @@ import { createClient, type PhoenixClient } from "../client";
 import { createLogger, type Logger } from "../logger";
 import type { ClientFn } from "../types/core";
 import type {
-  EvaluationResult,
-  Evaluator,
   ExperimentEvaluatorLike,
   IncompleteEvaluation,
   TaskOutput,
@@ -27,9 +25,14 @@ import type {
 import { Channel, ChannelError } from "../utils/channel";
 import { ensureString } from "../utils/ensureString";
 import { toObjectHeaders } from "../utils/toObjectHeaders";
+import {
+  type EvaluationRunner,
+  getEvaluationRunners,
+  type NamedEvaluation,
+} from "./evaluationRunners";
 import { getExperimentInfo } from "./getExperimentInfo.js";
-import { getExperimentEvaluators } from "./helpers";
 import { getExampleGlobalId } from "./helpers/getExampleGlobalId";
+import { toExperimentEvaluationRequestBody } from "./helpers/toExperimentEvaluationRequestBody";
 import { logEvalResumeSummary, PROGRESS_PREFIX } from "./logging";
 import {
   cleanupOwnedTracerProvider,
@@ -119,7 +122,7 @@ const CHANNEL_CAPACITY_MULTIPLIER = 2 as const;
  */
 type EvalItem = {
   readonly incompleteEval: IncompleteEvaluation;
-  readonly evaluator: Evaluator;
+  readonly evaluator: EvaluationRunner;
 };
 
 /**
@@ -152,14 +155,16 @@ function buildIncompleteEvaluation(
 }
 
 /**
- * Determines if an evaluator should run for an incomplete evaluation
+ * Determines if an evaluator should run for an incomplete evaluation: when any
+ * evaluation it records is missing or errored for the run.
  */
 function shouldRunEvaluator(
-  evaluator: Evaluator,
+  evaluator: EvaluationRunner,
   incompleteEval: IncompleteEvaluation
 ): boolean {
-  // Match evaluator name directly
-  return incompleteEval.evaluationNames.includes(evaluator.name);
+  return evaluator.evaluationNames.some((evaluationName) =>
+    incompleteEval.evaluationNames.includes(evaluationName)
+  );
 }
 
 /**
@@ -255,9 +260,15 @@ function setupEvaluationTracer({
  * Evaluation names are matched to evaluator names. For example, if you pass
  * an evaluator with name "accuracy", it will check for and resume any runs missing the "accuracy" evaluation.
  *
- * **Note:** Multi-output evaluators (evaluators that return an array of results) are not
- * supported for resume operations. Each evaluator should produce a single evaluation
- * result with a name matching the evaluator's name.
+ * A criteria classification evaluator from phoenix-evals records one evaluation per
+ * criterion, named after the criterion. It runs for a run when any of its criteria's
+ * evaluations is missing or errored, and re-records every criterion. A criterion the
+ * model could not classify is recorded with no score rather than as an error, so it
+ * is not re-run.
+ *
+ * **Note:** Other multi-output evaluators (evaluators that return an array of results)
+ * are not supported for resume operations. Each evaluator should produce a single
+ * evaluation result with a name matching the evaluator's name.
  *
  * @throws {Error} Throws different error types based on failure:
  *   - "EvaluationFetchError": Unable to fetch incomplete evaluations from the server.
@@ -381,7 +392,7 @@ export async function resumeEvaluation({
   const pageSize = DEFAULT_PAGE_SIZE;
 
   // Normalize evaluators to array
-  const evaluators = getExperimentEvaluators(
+  const evaluators = getEvaluationRunners(
     Array.isArray(_evaluators) ? _evaluators : [_evaluators]
   );
   // Validate inputs
@@ -412,7 +423,9 @@ export async function resumeEvaluation({
 
   try {
     // Build evaluation names list for query - derive from evaluator names
-    const evaluationNamesList = evaluators.map((e) => e.name);
+    const evaluationNamesList = evaluators.flatMap(
+      (evaluator) => evaluator.evaluationNames
+    );
 
     // Create a CSP-style bounded buffer for evaluation distribution
     const evalChannel = new Channel<EvalItem>(
@@ -657,63 +670,57 @@ export async function resumeEvaluation({
 }
 
 /**
- * Record evaluation results to API.
+ * Record evaluation results to API, one per named evaluation.
  */
 async function recordEvaluationResults({
   client,
   evaluator,
   experimentRun,
-  results,
-  error,
+  evaluations,
   startTime,
   endTime,
   traceId = null,
 }: {
   readonly client: PhoenixClient;
-  readonly evaluator: Evaluator;
+  readonly evaluator: EvaluationRunner;
   readonly experimentRun: IncompleteEvaluation["experimentRun"];
-  readonly results?: readonly EvaluationResult[];
-  readonly error?: string;
+  readonly evaluations: readonly NamedEvaluation[];
   readonly startTime: Date;
   readonly endTime: Date;
   readonly traceId?: string | null;
 }): Promise<void> {
-  if (results) {
-    // Success case: record each evaluation result
-    for (const singleResult of results) {
-      await client.POST("/v1/experiment_evaluations", {
-        body: {
-          experiment_run_id: experimentRun.id,
-          name: evaluator.name,
-          annotator_kind: evaluator.kind,
-          result: {
-            score: singleResult.score ?? null,
-            label: singleResult.label ?? null,
-            explanation: singleResult.explanation ?? null,
-            metadata: singleResult.metadata ?? {},
-          },
-          start_time: startTime.toISOString(),
-          end_time: endTime.toISOString(),
-          error: null,
-          trace_id: traceId,
-        },
-      });
-    }
-  } else if (error) {
-    // Error case: record failed evaluation with evaluator name
+  for (const { name, result, error } of evaluations) {
     await client.POST("/v1/experiment_evaluations", {
-      body: {
-        experiment_run_id: experimentRun.id,
-        name: evaluator.name,
-        annotator_kind: evaluator.kind,
-        result: null,
-        start_time: startTime.toISOString(),
-        end_time: endTime.toISOString(),
+      body: toExperimentEvaluationRequestBody({
+        experimentRunId: experimentRun.id,
+        name,
+        annotatorKind: evaluator.kind,
+        startTime,
+        endTime,
+        result,
         error,
-        trace_id: traceId,
-      },
+        traceId,
+      }),
     });
   }
+}
+
+/**
+ * The evaluations to record when an evaluator throws: the error, under each
+ * name the evaluator records.
+ */
+function toFailedEvaluations({
+  evaluator,
+  error,
+}: {
+  evaluator: EvaluationRunner;
+  error: string;
+}): NamedEvaluation[] {
+  return evaluator.evaluationNames.map((name) => ({
+    name,
+    result: null,
+    error,
+  }));
 }
 
 /**
@@ -729,7 +736,7 @@ async function runSingleEvaluation({
 }: {
   readonly client: PhoenixClient;
   readonly experimentId: string;
-  readonly evaluator: Evaluator;
+  readonly evaluator: EvaluationRunner;
   readonly experimentRun: IncompleteEvaluation["experimentRun"];
   readonly datasetExample: IncompleteEvaluation["datasetExample"];
   readonly tracer: Tracer | null;
@@ -742,22 +749,21 @@ async function runSingleEvaluation({
 
   // If no tracer (no project_name), execute without tracing
   if (!tracer) {
-    let results: readonly EvaluationResult[] | undefined;
-    let error: string | undefined;
+    let evaluations: readonly NamedEvaluation[] = [];
 
     try {
-      const result = await Promise.resolve(
-        evaluator.evaluate({
-          input: datasetExample.input,
-          output: taskOutput,
-          expected: expectedOutput,
-          metadata: datasetExample.metadata,
-          traceId: experimentRun.traceId,
-        })
-      );
-      results = Array.isArray(result) ? result : [result];
+      evaluations = await evaluator.evaluate({
+        input: datasetExample.input,
+        output: taskOutput,
+        expected: expectedOutput,
+        metadata: datasetExample.metadata,
+        traceId: experimentRun.traceId,
+      });
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      evaluations = toFailedEvaluations({
+        evaluator,
+        error: err instanceof Error ? err.message : String(err),
+      });
       throw err;
     } finally {
       const endTime = new Date();
@@ -765,8 +771,7 @@ async function runSingleEvaluation({
         client,
         evaluator,
         experimentRun,
-        results,
-        error,
+        evaluations,
         startTime,
         endTime,
       });
@@ -796,37 +801,42 @@ async function runSingleEvaluation({
         }),
       });
 
-      let results: readonly EvaluationResult[] | undefined;
-      let error: string | undefined;
+      let evaluations: readonly NamedEvaluation[] = [];
 
       try {
         // Execute the evaluator (only once!)
-        const result = await Promise.resolve(
-          evaluator.evaluate({
-            input: datasetExample.input,
-            output: taskOutput,
-            expected: expectedOutput,
-            metadata: datasetExample.metadata,
-            traceId: experimentRun.traceId,
-          })
-        );
-
-        results = Array.isArray(result) ? result : [result];
+        evaluations = await evaluator.evaluate({
+          input: datasetExample.input,
+          output: taskOutput,
+          expected: expectedOutput,
+          metadata: datasetExample.metadata,
+          traceId: experimentRun.traceId,
+        });
 
         // Set output span attributes
         span.setAttributes({
           [SemanticConventions.OUTPUT_MIME_TYPE]: MimeType.JSON,
-          [SemanticConventions.OUTPUT_VALUE]: ensureString(result),
+          [SemanticConventions.OUTPUT_VALUE]: ensureString(
+            evaluations.length === 1
+              ? evaluations[0]?.result
+              : evaluations.map(({ name, result, error }) => ({
+                  name,
+                  result,
+                  error,
+                }))
+          ),
         });
 
         // Set attributes from first result for span metadata
-        if (results[0]) {
-          span.setAttributes(objectAsAttributes(results[0]));
+        const firstResult = evaluations[0]?.result;
+        if (firstResult) {
+          span.setAttributes(objectAsAttributes(firstResult));
         }
 
         span.setStatus({ code: SpanStatusCode.OK });
       } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
+        const error = err instanceof Error ? err.message : String(err);
+        evaluations = toFailedEvaluations({ evaluator, error });
 
         span.setStatus({
           code: SpanStatusCode.ERROR,
@@ -844,8 +854,7 @@ async function runSingleEvaluation({
           client,
           evaluator,
           experimentRun,
-          results,
-          error,
+          evaluations,
           startTime,
           endTime,
           traceId: span.spanContext().traceId,

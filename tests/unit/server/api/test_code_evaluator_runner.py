@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, ClassVar, Optional, cast
 from unittest.mock import AsyncMock
 
@@ -151,6 +152,26 @@ class TestHarnessGeneration:
         runner, _ = _make_runner()
         harness = runner._build_python_harness({"city": "Paris"})
         assert "Paris" in harness
+
+    def test_python_harness_executes_with_non_finite_float_inputs(self) -> None:
+        runner, _ = _make_runner()
+        harness = runner._build_python_harness(
+            {"nan": float("nan"), "pos_inf": float("inf"), "neg_inf": float("-inf")}
+        )
+        exec(compile(harness, "<harness>", "exec"), {})
+
+    def test_python_harness_non_finite_inputs_survive_user_shadowing(self) -> None:
+        runner, _ = _make_runner(
+            source_code=("nan = 'shadow'\ninf = 'shadow'\ndef evaluate(**kw): return kw\n")
+        )
+        harness = runner._build_python_harness({"x": float("nan"), "y": float("inf")})
+        namespace: dict[str, object] = {}
+        exec(compile(harness, "<harness>", "exec"), namespace)
+        result = namespace["_result"]
+        assert isinstance(result, dict)
+        x = result["x"]
+        assert isinstance(x, float) and math.isnan(x)
+        assert result["y"] == float("inf")
 
     def test_typescript_harness_contains_source_code(self) -> None:
         runner, _ = _make_runner(
@@ -380,6 +401,22 @@ class TestEvaluateSuccessPath:
         assert "'output': {'answer': 'a'}" in code_arg
         assert "'reference': {'answer': 'a'}" in code_arg
 
+    async def test_kwargs_evaluate_receives_mapped_inputs(self) -> None:
+        runner, backend = _make_runner()
+
+        await runner.evaluate(
+            context={"output": {"answer": "a"}},
+            input_mapping=InputMapping(
+                literal_mapping={}, path_mapping={"answer": "$.output.answer"}
+            ),
+            name="test",
+            output_configs=[_categorical_config()],
+        )
+
+        call_args = backend.execute.call_args
+        code_arg = call_args.args[0] if call_args.args else call_args.kwargs.get("code", "")
+        assert "'answer': 'a'" in code_arg
+
     async def test_typescript_evaluate_auto_passes_context_keys_matching_signature(self) -> None:
         runner, backend = _make_runner(
             source_code=("function evaluate({ output, reference }: EvaluatorParams) { return 1; }"),
@@ -459,10 +496,10 @@ class TestEvaluateErrorPaths:
         backend.execute.assert_not_called()
 
     async def test_input_mapping_failure_returns_error_result(self) -> None:
-        runner, _ = _make_runner()
+        runner, _ = _make_runner(source_code='def evaluate(output): return "pass"')
         bad_mapping = InputMapping(
             literal_mapping={},
-            path_mapping={"x": "$.nonexistent.path"},
+            path_mapping={"output": "$.nonexistent.path"},
         )
         results = await runner.evaluate(
             context={"other": "data"},
@@ -875,6 +912,25 @@ class TestEvaluateTracing:
         assert evaluator_span.status.status_code == StatusCode.ERROR
         assert any(event.name == "exception" for event in evaluator_span.events)
         assert results[0]["trace_id"] is not None
+
+    async def test_ignored_mapping_keys_are_recorded_on_input_mapping_span(self) -> None:
+        runner, _ = _make_runner(source_code='def evaluate(output): return "pass"')
+        tracer, exporter = _make_tracer()
+
+        await runner.evaluate(
+            context={"output": "answer"},
+            input_mapping=InputMapping(
+                literal_mapping={"stale_literal": "x"},
+                path_mapping={"output": "$.output", "stale_path": "$.missing"},
+            ),
+            name="my-eval",
+            output_configs=[_categorical_config()],
+            tracer=tracer,
+        )
+
+        spans_by_name = {span.name: span for span in exporter.get_finished_spans()}
+        input_mapping_attrs = dict(spans_by_name["Input Mapping"].attributes or {})
+        assert input_mapping_attrs["input_mapping.ignored_keys"] == ("stale_literal", "stale_path")
 
 
 class TestSandboxSecretMasker:

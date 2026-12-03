@@ -4,7 +4,6 @@ WASM sandbox backend.
 Executes Python code locally via a CPython 3.12 WebAssembly binary using the
 ``wasmtime`` runtime. Stateless — inherits BaseNoSessionBackend.
 
-The WASM binary is downloaded on first use via _download.ensure_wasm_binary().
 Execution runs in a thread pool to avoid blocking the event loop. A single
 execution's host-memory footprint is bounded on two fronts: the guest's
 WebAssembly linear memory is capped (_MAX_WASM_MEMORY_BYTES), and captured
@@ -216,8 +215,12 @@ def _run_wasm(binary_path: Path, code: str, timeout: int) -> ExecutionResult:
         wasi.stdout_custom = stdout_sink.write
         wasi.stderr_custom = stderr_sink.write
 
-        # Inject code via a temp stdin file
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".py", delete=False) as f:
+        # Inject code via a temp stdin file. The guest CPython decodes its stdin
+        # program as UTF-8, so the host must not fall back to its locale encoding
+        # (cp1252 on Windows).
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".py", delete=False, encoding="utf-8"
+        ) as f:
             f.write(code)
             stdin_path = f.name
         wasi.stdin_file = stdin_path
@@ -301,8 +304,8 @@ class WASMAdapter(SandboxAdapter[WASMConfig, NoCredentials, WASMDeployment]):
     dependency_hints = (
         "Install Phoenix with the `wasm` extra so `wasmtime` is available.",
         (
-            "Allow Phoenix to download the CPython WASM binary on first use, "
-            "or pre-populate the local WASM cache."
+            "Set `PHOENIX_WASM_BINARY_PATH` to a local copy of the CPython WASM binary, "
+            "or let Phoenix download it at startup."
         ),
     )
     config_model = WASMConfig
@@ -329,8 +332,9 @@ class WASMAdapter(SandboxAdapter[WASMConfig, NoCredentials, WASMDeployment]):
     @staticmethod
     def probe_binary() -> WASMBinaryProbe:
         """Report whether the CPython WASM binary is locally resolvable. No network, no writes."""
-        from phoenix.config import _no_local_storage
+        from phoenix.config import _no_local_storage, get_env_allow_external_resources
         from phoenix.server.sandbox._download import (
+            external_resources_disallowed_message,
             no_local_storage_message,
             resolve_wasm_binary_if_present,
         )
@@ -352,6 +356,12 @@ class WASMAdapter(SandboxAdapter[WASMConfig, NoCredentials, WASMDeployment]):
             return WASMBinaryProbe(
                 available=False,
                 detail=no_local_storage_message(short=True),
+                path=None,
+            )
+        if not get_env_allow_external_resources():
+            return WASMBinaryProbe(
+                available=False,
+                detail=external_resources_disallowed_message(short=True),
                 path=None,
             )
         return WASMBinaryProbe(

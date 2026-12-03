@@ -665,6 +665,47 @@ class TestExperimentsIntegration:
         assert len(result["evaluation_runs"]) > 0
 
     @pytest.mark.parametrize("is_async", [True, False])
+    async def test_run_experiment_persists_evaluator_metadata(
+        self,
+        is_async: bool,
+        _app: _AppInfo,
+    ) -> None:
+        api_key = _app.admin_secret
+        Client = AsyncClient if is_async else SyncClient
+
+        dataset = await _await_or_return(
+            Client(base_url=_app.base_url, api_key=api_key).datasets.create_dataset(
+                name=f"test_experiment_eval_metadata_{token_hex(4)}",
+                inputs=[{"text": "Hello world"}],
+                outputs=[{"expected": "greeting"}],
+            )
+        )
+
+        def metadata_evaluator(output: str) -> Dict[str, Any]:
+            return {"score": 1.0, "label": "ok", "metadata": {"model": "judge-v1"}}
+
+        result = await _await_or_return(
+            Client(base_url=_app.base_url, api_key=api_key).experiments.run_experiment(
+                dataset=dataset,
+                task=lambda input: "greeting",
+                evaluators={"with_metadata": metadata_evaluator},
+                experiment_name=f"test_eval_metadata_{token_hex(4)}",
+                print_summary=False,
+            )
+        )
+
+        response = _httpx_client(_app, api_key).get(
+            f"v1/experiments/{result['experiment_id']}/json"
+        )
+        response.raise_for_status()
+        (run,) = response.json()
+        (annotation,) = run["annotations"]
+        assert annotation["name"] == "with_metadata"
+        assert annotation["score"] == 1.0
+        assert annotation["label"] == "ok"
+        assert annotation["metadata"] == {"model": "judge-v1"}
+
+    @pytest.mark.parametrize("is_async", [True, False])
     async def test_run_experiment_with_different_task_signatures(
         self,
         is_async: bool,
@@ -2177,6 +2218,59 @@ class TestResumeOperations:
             },
             examples=examples_2,
         )
+
+    @pytest.mark.parametrize("is_async", [True, False])
+    async def test_run_experiment_warns_when_a_task_fails(
+        self,
+        is_async: bool,
+        _app: _AppInfo,
+        _setup_experiment_test: _SetupExperimentTest,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The server returns errored runs too; they must not count as completed."""
+        client, helper = _setup_experiment_test(is_async)
+        dataset_id, _ = helper.create_dataset(
+            inputs=[{"idx": 0}, {"idx": 1}], outputs=[{"result": 0}, {"result": 1}]
+        )
+        dataset = await _await_or_return(client.datasets.get_dataset(dataset=dataset_id))
+
+        def task(input: dict[str, Any]) -> int:
+            if input["idx"] == 1:
+                raise ValueError("boom")
+            return cast(int, input["idx"])
+
+        await _await_or_return(
+            client.experiments.run_experiment(dataset=dataset, task=task, print_summary=False)
+        )
+        assert "Only 1 out of 2 expected runs" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("is_async", [True, False])
+    async def test_resume_evaluation_warns_only_about_what_still_failed(
+        self,
+        is_async: bool,
+        _app: _AppInfo,
+        _setup_experiment_test: _SetupExperimentTest,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        client, helper = _setup_experiment_test(is_async)
+        dataset_id, examples = helper.create_dataset(
+            inputs=[{"idx": 0}, {"idx": 1}], outputs=[{"result": 0}, {"result": 1}]
+        )
+        exp = helper.create_experiment(dataset_id, repetitions=1)
+        helper.create_runs(
+            exp["id"], [(examples[i]["id"], 1, f"output_{i}", None) for i in range(2)]
+        )
+        # "a" is complete on both runs; "b" is missing on both
+        helper.create_evaluations(exp["id"], ["a"], [])
+        capsys.readouterr()
+        await _await_or_return(
+            client.experiments.resume_evaluation(
+                experiment_id=exp["id"],
+                evaluators={"a": lambda output: 1.0, "b": lambda output: 1.0},  # pyright: ignore[reportUnknownLambdaType,reportUnknownArgumentType]
+                print_summary=False,
+            )
+        )
+        assert "Warning: Only" not in capsys.readouterr().out
 
     @pytest.mark.parametrize("is_async", [True, False])
     async def test_early_exit_when_complete(

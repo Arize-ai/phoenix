@@ -9,6 +9,7 @@ import {
   DEFAULT_MODEL_NAME,
   DEFAULT_MODEL_PROVIDER,
 } from "@phoenix/constants/generativeConstants";
+import { PLAYGROUND_STORAGE_KEY } from "@phoenix/constants/storageConstants";
 import type { PartialOutputToolCall } from "@phoenix/pages/playground/PlaygroundToolCall";
 import {
   getDefaultInvocationConfig,
@@ -1193,6 +1194,13 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
         { type: "setDirty" }
       );
     },
+    detachPrompt: (instanceId: number) => {
+      get().updateInstance({
+        instanceId,
+        patch: { prompt: null },
+        dirty: null,
+      });
+    },
     appendRepetitionOutput: (
       instanceId: number,
       repetitionNumber: number,
@@ -1591,7 +1599,7 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
 
   return create(
     persist(devtools(playgroundStore, { name: "playgroundStore" }), {
-      name: "arize-phoenix-playground",
+      name: PLAYGROUND_STORAGE_KEY,
       partialize: (state) => {
         // Exclude availablePaths from persistence - it's computed at runtime
         const filteredState: typeof state.stateByDatasetId = {};

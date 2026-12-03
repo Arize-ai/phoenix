@@ -80,7 +80,7 @@ px profile edit prod           # open in $EDITOR, validates on save
 px profile delete prod         # remove a profile (--yes to skip prompt)
 ```
 
-Pass `--profile <name>` to `auth login`, `auth logout`, or `auth status` to scope a single invocation to a profile other than the active one.
+Pass `--profile <name>` to `auth login`, `auth logout`, `auth status`, or `setup doctor` to scope a single invocation to a profile other than the active one.
 
 ### Editor autocompletion via `$schema`
 
@@ -236,6 +236,34 @@ px setup mcp --agent codex --no-input --format raw
 px setup mcp --agent claude --header 'Authorization: Bearer ${PHOENIX_API_KEY}'
 ```
 
+#### `px setup doctor`
+
+Diagnose why `px` cannot work with your Phoenix server. Four checks run in
+order, each reporting pass, fail, or skip with a fix hint: **config** (the
+settings file parses, the `--profile` exists, the endpoint is a valid URL),
+**connectivity** (the server responds), **version** (the server answers as
+Phoenix and reports its version), and **auth** (credentials are accepted, or the
+server allows anonymous access). Once config, connectivity, or version fails,
+the later checks are skipped, so the first failure is the one to fix.
+
+```bash
+px setup doctor
+px setup doctor --profile staging
+px setup doctor --format raw        # {"checks":[{"name","status","message","fix"?}]}
+```
+
+```
+✓ config        Using http://localhost:6006
+✗ connectivity  Could not reach http://localhost:6006: TypeError: fetch failed
+    fix: Start the Phoenix server, or point px at it with --endpoint or PHOENIX_ENDPOINT
+- version       Skipped: connectivity check failed
+- auth          Skipped: connectivity check failed
+```
+
+The exit code reflects the first failure: `3` invalid config, `5` server
+unreachable or not Phoenix, `4` credentials missing or rejected, `1` anything
+else, and `0` when nothing failed.
+
 ---
 
 ### `px self update`
@@ -253,7 +281,8 @@ Automatic updates are supported for global `npm`, `pnpm`, `bun`, and standard
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project. All output is JSON.
+Fetch recent traces from the configured project. All output is JSON. With
+`--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # stdout (pretty)
@@ -262,23 +291,27 @@ px trace list ./my-traces --limit 50             # save as JSON files to directo
 px trace list --last-n-minutes 60 --limit 20     # filter by time window
 px trace list --since 2026-01-13T10:00:00Z       # since ISO timestamp
 px trace list --since 2026-01-13T10:00:00Z --until 2026-01-14T10:00:00Z # time range
+px trace list --error --last-n-minutes 60        # only traces with an ERROR span
+px trace list --no-error --limit 20              # only traces with no ERROR spans
 ```
 
-| Option                      | Description                                                 | Default  |
-| --------------------------- | ----------------------------------------------------------- | -------- |
-| `[directory]`               | Save traces as JSON files to directory                      | stdout   |
-| `-n, --limit <number>`      | Number of traces (newest first)                             | 10       |
-| `--last-n-minutes <number>` | Only traces from the last N minutes                         | —        |
-| `--since <timestamp>`       | Traces since ISO timestamp                                  | —        |
-| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive) | —        |
-| `--format <format>`         | `pretty`, `json`, or `raw`                                  | `pretty` |
-| `--no-progress`             | Suppress progress output                                    | —        |
-| `--include-annotations`     | Include trace and span annotations                          | —        |
-| `--include-notes`           | Include trace and span notes                                | —        |
+| Option                      | Description                                                  | Default  |
+| --------------------------- | ------------------------------------------------------------ | -------- |
+| `[directory]`               | Save traces as JSON files to directory                       | stdout   |
+| `-n, --limit <number>`      | Number of traces (newest first)                              | 10       |
+| `--last-n-minutes <number>` | Only traces from the last N minutes                          | —        |
+| `--since <timestamp>`       | Traces since ISO timestamp                                   | —        |
+| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive)  | —        |
+| `--error`                   | Only traces with at least one ERROR span (server >= 20.12.0) | —        |
+| `--no-error`                | Only traces with no ERROR spans (server >= 20.12.0)          | —        |
+| `--format <format>`         | `pretty`, `json`, or `raw`                                   | `pretty` |
+| `--no-progress`             | Suppress progress output                                     | —        |
+| `--include-annotations`     | Include trace and span annotations                           | —        |
+| `--include-notes`           | Include trace and span notes                                 | —        |
 
 ```bash
-# Find ERROR traces
-px trace list --limit 50 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find ERROR traces (filtered on the server; Phoenix >= 20.12.0)
+px trace list --error --limit 50 --format raw --no-progress | jq .
 
 # Sort by duration, take top 5 slowest
 px trace list --limit 20 --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'
@@ -357,23 +390,23 @@ px span list --last-n-minutes 30 --span-kind TOOL RETRIEVER # multiple span kind
 px span list --since 2026-07-01T00:00:00Z --until 2026-07-02T00:00:00Z # time range
 ```
 
-| Option                      | Description                                                                                                                      | Default  |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `[file]`                    | Save spans as JSON to file                                                                                                       | stdout   |
-| `-n, --limit <number>`      | Maximum number of spans (newest first)                                                                                           | `100`    |
-| `--last-n-minutes <number>` | Only spans from the last N minutes                                                                                               | —        |
-| `--since <timestamp>`       | Spans since ISO timestamp                                                                                                        | —        |
-| `--until <timestamp>`       | Spans started before ISO timestamp (exclusive)                                                                                   | —        |
-| `--span-kind <kinds...>`    | Filter by span kind (`LLM`, `CHAIN`, `TOOL`, `RETRIEVER`, `EMBEDDING`, `AGENT`, `RERANKER`, `GUARDRAIL`, `EVALUATOR`, `UNKNOWN`) | —        |
-| `--status-code <codes...>`  | Filter by status code (`OK`, `ERROR`, `UNSET`)                                                                                   | —        |
-| `--name <names...>`         | Filter by span name(s)                                                                                                           | —        |
-| `--trace-id <ids...>`       | Filter by trace ID(s)                                                                                                            | —        |
-| `--span-id <ids...>`        | Filter by OpenTelemetry span ID(s). Requires Phoenix server >= 19.6.0.                                                           | —        |
-| `--parent-id <id>`          | Filter by parent span ID (use `"null"` for root spans only)                                                                      | —        |
-| `--include-annotations`     | Include span annotations in the output                                                                                           | —        |
-| `--include-notes`           | Include span notes in the output                                                                                                 | —        |
-| `--format <format>`         | `pretty`, `json`, or `raw`                                                                                                       | `pretty` |
-| `--no-progress`             | Suppress progress output                                                                                                         | —        |
+| Option                      | Description                                                                                                                                  | Default  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `[file]`                    | Save spans as JSON to file                                                                                                                   | stdout   |
+| `-n, --limit <number>`      | Maximum number of spans (newest first)                                                                                                       | `100`    |
+| `--last-n-minutes <number>` | Only spans from the last N minutes                                                                                                           | —        |
+| `--since <timestamp>`       | Spans since ISO timestamp                                                                                                                    | —        |
+| `--until <timestamp>`       | Spans started before ISO timestamp (exclusive)                                                                                               | —        |
+| `--span-kind <kinds...>`    | Filter by span kind (`LLM`, `CHAIN`, `TOOL`, `RETRIEVER`, `EMBEDDING`, `AGENT`, `RERANKER`, `GUARDRAIL`, `EVALUATOR`, `DECISION`, `UNKNOWN`) | —        |
+| `--status-code <codes...>`  | Filter by status code (`OK`, `ERROR`, `UNSET`)                                                                                               | —        |
+| `--name <names...>`         | Filter by span name(s)                                                                                                                       | —        |
+| `--trace-id <ids...>`       | Filter by trace ID(s)                                                                                                                        | —        |
+| `--span-id <ids...>`        | Filter by OpenTelemetry span ID(s). Requires Phoenix server >= 19.6.0.                                                                       | —        |
+| `--parent-id <id>`          | Filter by parent span ID (use `"null"` for root spans only)                                                                                  | —        |
+| `--include-annotations`     | Include span annotations in the output                                                                                                       | —        |
+| `--include-notes`           | Include span notes in the output                                                                                                             | —        |
+| `--format <format>`         | `pretty`, `json`, or `raw`                                                                                                                   | `pretty` |
+| `--no-progress`             | Suppress progress output                                                                                                                     | —        |
 
 ```bash
 # Find all ERROR spans
@@ -444,6 +477,89 @@ px dataset get my-dataset --version <version-id>
 px dataset get my-dataset --file dataset.json
 ```
 
+Use `px dataset-versions list <dataset-identifier>` to discover version IDs for
+`--version`.
+
+---
+
+### `px dataset upload <file>`
+
+Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add
+the examples to the dataset named by `--name`, creating it if needed. Rows
+identical to examples already in the dataset are skipped, so appending an
+unchanged file creates nothing, and the output says so. A file with no rows is
+refused instead of creating an empty dataset. The format is detected from the
+extension; use `--file-format` to override it. A `.json` file must contain an
+array of row objects, and an `.arrow` file must be in the Arrow IPC stream
+format. Progress output shows the row count and file size before the upload and
+the elapsed time after it.
+
+```bash
+px dataset upload examples.csv --name qa --input-keys question --output-keys answer
+px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append
+px dataset upload rows.json --name qa --input-keys question --input-keys context --metadata-keys source --format raw --no-progress | jq .dataset_id
+```
+
+---
+
+### `px dataset-versions list <dataset-identifier>`
+
+List all versions of a dataset by name or ID, newest first. The table shows each
+version's ID, description, and creation date in local date/time formatting. A
+dataset that has no versions yet prints `No dataset versions found`.
+
+```bash
+px dataset-versions list my-dataset
+px dataset-versions list my-dataset --limit 10 --format json
+px dataset-versions list my-dataset --format raw --no-progress | jq '.[].version_id'
+```
+
+Without `--limit`, fetches all pages. JSON and raw output contain an array of full
+version objects, including `metadata`, and preserve the original timestamp string.
+
+| Option              | Description                         | Default             |
+| ------------------- | ----------------------------------- | ------------------- |
+| `--limit <number>`  | Maximum number of versions to fetch | All versions        |
+| `--format <format>` | `pretty`, `json`, or `raw`          | `pretty`            |
+| `--endpoint <url>`  | Phoenix API endpoint                | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                     | Configured API key  |
+| `--no-progress`     | Suppress progress output            | Progress enabled    |
+
+---
+
+### `px dataset-labels list|add|remove|replace --dataset <name-or-id>`
+
+Manage assignments of existing labels to a dataset. These commands require Phoenix server 17.16.0 or later.
+They accept dataset names or GlobalIDs directly. Label arguments must be label GlobalIDs.
+Removing an assignment preserves the global label and the dataset.
+
+Find label GlobalIDs with `GET /v1/dataset_labels`, or use the CLI's authenticated GraphQL command:
+
+```bash
+px api graphql '{ datasetLabels(first: 50) { edges { node { id name } } pageInfo { hasNextPage endCursor } } }'
+```
+
+Use the returned `node.id` values with `--label`. If `hasNextPage` is true, repeat the query with `after: "<endCursor>"`.
+
+```bash
+px dataset-labels list --dataset my-dataset
+px dataset-labels add --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
+px dataset-labels remove --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
+px dataset-labels replace --dataset my-dataset --label RGF0YXNldExhYmVsOjE= --label RGF0YXNldExhYmVsOjI=
+px dataset-labels replace --dataset my-dataset --clear
+px dataset-labels list --dataset my-dataset --format raw --no-progress | jq '.[].name'
+```
+
+Adding an assigned label or removing an unassigned label succeeds without changing the assignment set.
+Replacement sets the complete assignment set. Provide one or more `--label` flags, or use `--clear` to remove all assignments.
+The command rejects `--clear` combined with `--label` and replacement without either option.
+
+All four commands support `--format pretty|json|raw`, `--endpoint`, `--api-key`, and `--no-progress`.
+Pretty output shows a label table. JSON/raw output returns a label array for list/replace and one label object for add.
+Remove returns `{ "dataset_identifier": "...", "label_id": "..." }` to acknowledge the request because its API response has no body.
+Errors go to stderr, with structured JSON in json/raw mode and the CLI's semantic exit codes.
+HTTP error messages include the server's JSON or plain-text detail when available, so callers can identify the invalid dataset or label.
+
 ---
 
 ### `px experiment list --dataset <name-or-id>`
@@ -483,6 +599,33 @@ px prompt list --format raw --no-progress | jq '.[].name'
 
 ---
 
+### `px prompt-versions list <prompt-identifier>`
+
+List all versions of a prompt by name or ID, newest first. The table shows each
+version's ID, description, model provider, model name, and creation date. Creation
+dates use local date/time formatting and are blank when connected to an older
+server. Tags are not included.
+
+```bash
+px prompt-versions list my-evaluator
+px prompt-versions list my-evaluator --limit 10 --format json
+px prompt-versions list my-evaluator --format raw --no-progress | jq '.[].id'
+```
+
+Without `--limit`, fetches all pages. JSON and raw output contain an array of full
+version objects; `created_at` is only present when the server returns it.
+JSON and raw output preserve the original timestamp string.
+
+| Option              | Description                         | Default             |
+| ------------------- | ----------------------------------- | ------------------- |
+| `--limit <number>`  | Maximum number of versions to fetch | All versions        |
+| `--format <format>` | `pretty`, `json`, or `raw`          | `pretty`            |
+| `--endpoint <url>`  | Phoenix API endpoint                | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                     | Configured API key  |
+| `--no-progress`     | Suppress progress output            | Progress enabled    |
+
+---
+
 ### `px prompt get <prompt-identifier>`
 
 Fetch a prompt. The `text` format is ideal for piping to AI assistants.
@@ -497,6 +640,77 @@ px prompt get my-evaluator --tag production --format json | jq '.template'
 | `--tag <name>`      | Get version by tag                 | —        |
 | `--version <id>`    | Get specific version               | latest   |
 | `--format <format>` | `pretty`, `json`, `raw`, or `text` | `pretty` |
+
+Use `px prompt-versions list <prompt-identifier>` to discover version IDs for
+`--version`.
+
+---
+
+### `px prompt create`
+
+Create a prompt version from a JSON file, from message flags, or from both. If the prompt name already exists, the CLI adds the version as the new latest version. To print the existing latest version instead, pass `--if-not-exists`. The command prints the created or existing prompt version.
+
+```bash
+px prompt create --name greeting --template 'Hello {{name}}'
+px prompt create --name qa --system 'You answer briefly.' --template '{{question}}' --param temperature=0.2
+px prompt create --name qa --model-provider ANTHROPIC --model-name claude-sonnet-5-5 --message 'user={{question}}' --param max_tokens=1024
+px prompt get qa --format json --no-progress > qa.json   # Edit qa.json, then save it as a new version
+px prompt create --name qa --file qa.json
+cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw --no-progress | jq -r '.id'
+```
+
+| Option                           | Description                                                                                                                                                                                                                                                 | Default                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--name <name>`                  | Prompt name (required)                                                                                                                                                                                                                                      | —                                                                               |
+| `--if-not-exists`                | If the prompt exists, print its latest version instead of adding one                                                                                                                                                                                        | —                                                                               |
+| `--file <path>`                  | Prompt version JSON, such as the output of `px prompt get --format json`, or `-` for stdin                                                                                                                                                                  | —                                                                               |
+| `--system <text>`                | System message, placed first                                                                                                                                                                                                                                | —                                                                               |
+| `--messages-file <path>`         | JSON array of messages, or `-` for stdin                                                                                                                                                                                                                    | —                                                                               |
+| `--message <role=text>`          | One message, such as `user=Hello`. You can use this flag more than one time                                                                                                                                                                                 | —                                                                               |
+| `--template <text>`              | User message, placed last                                                                                                                                                                                                                                   | —                                                                               |
+| `--template-file <path>`         | Read the user message from a file, or from stdin with `-`                                                                                                                                                                                                   | —                                                                               |
+| `--model-provider <provider>`    | Model provider, such as `OPENAI`, `ANTHROPIC`, or `GOOGLE`                                                                                                                                                                                                  | The file's provider, then `OPENAI`                                              |
+| `--model-name <name>`            | Model name. Required when no default applies                                                                                                                                                                                                                | The file's model if the provider is unchanged, then `gpt-5.6-luna` for `OPENAI` |
+| `--invocation-parameters <json>` | Invocation parameters as a JSON object                                                                                                                                                                                                                      | —                                                                               |
+| `--param <key=value>`            | One invocation parameter, such as `temperature=0`. It sets a field inside `invocation_parameters.<provider>`. The CLI parses the value as JSON. If the value is not valid JSON, the CLI uses the text as a string. You can use this flag more than one time | —                                                                               |
+| `--tools-file <path>`            | Tools JSON: a tools object, or an array of function tools such as `[{"type": "function", "function": {"name": "search", "parameters": {...}}}]`, or `-` for stdin                                                                                           | —                                                                               |
+| `--response-format-file <path>`  | Response format JSON, or `-` for stdin                                                                                                                                                                                                                      | —                                                                               |
+| `--template-format <format>`     | `MUSTACHE`, `F_STRING`, or `NONE`                                                                                                                                                                                                                           | The file's format, then `MUSTACHE`                                              |
+| `--description <text>`           | Version description. The server also uses it for a new prompt                                                                                                                                                                                               | —                                                                               |
+| `--metadata <json>`              | Prompt metadata as a JSON object. The server uses it only for a new prompt                                                                                                                                                                                  | —                                                                               |
+| `--format <format>`              | `pretty`, `json`, `raw`, or `text`                                                                                                                                                                                                                          | `pretty`                                                                        |
+| `--endpoint <url>`               | Phoenix API endpoint                                                                                                                                                                                                                                        | From env                                                                        |
+| `--api-key <key>`                | Phoenix API key                                                                                                                                                                                                                                             | From env                                                                        |
+| `--no-progress`                  | Disable progress indicators                                                                                                                                                                                                                                 | —                                                                               |
+
+The CLI puts messages in this order: `--system`, `--messages-file`, each `--message`, then `--template`. Message flags replace the messages from `--file`. Other flags replace the matching fields from `--file`. Invocation parameters merge in this order: `--file`, `--invocation-parameters`, then each `--param`. If `--model-provider` changes to a provider with different parameters, for example from `ANTHROPIC` to `OPENAI`, the CLI drops the parameters from `--file`.
+
+The server validates the provider and the invocation parameters. For example, `ANTHROPIC` requires `max_tokens`. Pass at most one of `--template` or `--template-file`. Only one flag can read from stdin. Names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit, for example `my-prompt`.
+
+---
+
+### `px prompt tag <prompt-version-id>`
+
+Tag a prompt version. Tag names are unique within a prompt: if another version
+of the same prompt already has the tag, it moves to this version.
+
+```bash
+px prompt tag UHJvbXB0VmVyc2lvbjox --tag production --description "Current release"
+px prompt tag UHJvbXB0VmVyc2lvbjox --tag staging --format raw --no-progress
+# {"prompt_version_id":"UHJvbXB0VmVyc2lvbjox","name":"staging","description":null}
+```
+
+The description is replaced on every call, so **omitting `--description`
+clears an existing description** on the tag. Output echoes the applied tag;
+Phoenix returns no body, so it does not say whether the tag was created or moved.
+Tag names use lowercase letters, digits, `-` and `_`, and must start and end
+with a letter or digit.
+
+| Option                 | Description                | Default  |
+| ---------------------- | -------------------------- | -------- |
+| `--tag <name>`         | Tag name (required)        | —        |
+| `--description <text>` | Tag description            | cleared  |
+| `--format <format>`    | `pretty`, `json`, or `raw` | `pretty` |
 
 ---
 
@@ -535,6 +749,24 @@ px project get my-project --format json
 | `--no-progress`     | Suppress progress output            | —        |
 
 Miss-case stderr (raw): `{"error":"Project 'foo' not found","code":"FAILURE","hint":"px project list --format raw"}`.
+
+---
+
+### `px project create`
+
+Create a Phoenix project. On success, prints a confirmation with the new project's ID to stdout. Exits with `ExitCode.INVALID_ARGUMENT` (3) when `--name` is missing.
+
+```bash
+px project create --name my-project
+px project create --name my-project --no-progress
+```
+
+| Option             | Description                        | Default |
+| ------------------ | ---------------------------------- | ------- |
+| `--name <name>`    | Project name (required)            | —       |
+| `--endpoint <url>` | Phoenix API endpoint               | —       |
+| `--api-key <key>`  | Phoenix API key for authentication | —       |
+| `--no-progress`    | Suppress progress output           | —       |
 
 ---
 
@@ -990,7 +1222,6 @@ Trace JSON structure:
 
 ## Community
 
-- 🌍 [Slack community](https://join.slack.com/t/arize-ai/shared_invite/zt-3r07iavnk-ammtATWSlF0pSrd1DsMW7g)
 - 📚 [Documentation](https://arize.com/docs/phoenix)
 - 🌟 [GitHub](https://github.com/Arize-ai/phoenix)
 - 🐞 [Report bugs](https://github.com/Arize-ai/phoenix/issues)
