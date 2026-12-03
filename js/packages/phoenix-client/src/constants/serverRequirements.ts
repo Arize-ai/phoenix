@@ -281,7 +281,7 @@ export const CREATE_PROMPT_CUSTOM_PROVIDER: ParameterRequirement = {
   parameterName: "custom_provider_id",
   parameterLocation: "body",
   route: "POST /v1/prompts",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
   description: "Prompt versions that target a custom model provider",
 };
 
@@ -345,140 +345,140 @@ export const LIST_SANDBOX_CONFIGS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/sandbox_configs",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const CREATE_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "POST",
   path: "/v1/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/evaluators/{evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const GET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/evaluators/{evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const PATCH_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "PATCH",
   path: "/v1/evaluators/{evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_EVALUATOR_VERSIONS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/evaluators/{evaluator_id}/versions",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const CREATE_EVALUATOR_VERSION: RouteRequirement = {
   kind: "route",
   method: "POST",
   path: "/v1/evaluators/{evaluator_id}/versions",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const CREATE_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "POST",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_DATASET_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const GET_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const PATCH_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "PATCH",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_DATASET_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/dataset_evaluators/{dataset_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_DATASET_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/datasets/{dataset_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const CREATE_PROJECT_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "POST",
   path: "/v1/projects/{project_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_PROJECT_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/projects/{project_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const GET_PROJECT_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "GET",
   path: "/v1/project_evaluators/{project_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const PATCH_PROJECT_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "PATCH",
   path: "/v1/project_evaluators/{project_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_PROJECT_EVALUATOR: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/project_evaluators/{project_evaluator_id}",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const DELETE_PROJECT_EVALUATORS: RouteRequirement = {
   kind: "route",
   method: "DELETE",
   path: "/v1/projects/{project_identifier}/evaluators",
-  minServerVersion: [21, 0, 0],
+  minServerVersion: [23, 0, 0],
 };
 
 export const LIST_MODEL_PROVIDERS: RouteRequirement = {

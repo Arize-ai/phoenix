@@ -29,7 +29,7 @@ export interface DeleteProjectEvaluatorParams extends ClientFn {
  * @param params.projectEvaluatorId - The binding GlobalID.
  * @param params.client - An optional Phoenix client instance.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function deleteProjectEvaluator({
   client: _client,
@@ -76,7 +76,7 @@ export interface DeleteProjectEvaluatorsParams extends ClientFn {
  * @param params.projectEvaluatorIds - The binding GlobalIDs.
  * @param params.client - An optional Phoenix client instance.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  */
 export async function deleteProjectEvaluators({
   client: _client,

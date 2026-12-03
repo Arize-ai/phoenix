@@ -32,7 +32,7 @@ export interface GetSandboxConfigsParams extends ClientFn {
  * @param params.client - An optional Phoenix client instance.
  * @returns The sandbox configurations.
  *
- * @requires Phoenix server >= 21.0.0
+ * @requires Phoenix server >= 23.0.0
  *
  * @example
  * ```ts

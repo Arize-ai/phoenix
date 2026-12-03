@@ -54,7 +54,7 @@ await createPrompt({
 
 `modelProvider` still selects the invocation parameter format, so the provider's SDK must be able to serve it, for example an OpenAI-compatible provider for an `OPENAI` version. Phoenix refuses an incompatible provider with `422` and an unknown one with `404`. Versions read back carry the value as `custom_provider_id`.
 
-Creating a version with `customProviderId` requires a Phoenix server on 21.0.0 or later. `createPrompt` checks the server version first and throws against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without `customProviderId` are not checked.
+Creating a version with `customProviderId` requires a Phoenix server on 23.0.0 or later. `createPrompt` checks the server version first and throws against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without `customProviderId` are not checked.
 
 ## Fetch By Selector
 
