@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-from typing import Any, Hashable, Literal, Optional, Protocol, Sequence, TypeAlias
+from typing import Any, ClassVar, Hashable, Literal, Optional, Protocol, Sequence, TypeAlias
 
 from opentelemetry.trace import Tracer
 from typing_extensions import NotRequired, TypedDict
@@ -47,16 +47,20 @@ class EvaluatorProviderClient(Protocol):
 def result_annotation_names(
     evaluator_name: str,
     output_configs: Sequence[OutputConfigType],
+    *,
+    qualify_single_output: bool,
 ) -> list[str]:
     """The annotation names an evaluator's results are stored under, in config order.
 
-    A single output config writes under the evaluator's own name; multiple
-    write under "{evaluator_name}.{config_name}". This is the storage contract
-    `BaseEvaluator.evaluate` implements, one result per name, errors included; the
-    GraphQL `resultAnnotations` fields expose it to the frontend. An evaluator with
-    no output configs still writes under its own name.
+    Multiple output configs write under "{evaluator_name}.{config_name}". A single
+    output config writes under the evaluator's own name, unless
+    ``qualify_single_output`` is set: a decision evaluator's configs are its questions,
+    so its names stay "{evaluator_name}.{question_name}" when a version adds or removes
+    questions. This is the storage contract `BaseEvaluator.evaluate` implements, one
+    result per name, errors included; the GraphQL `resultAnnotations` fields expose it to
+    the frontend. An evaluator with no output configs still writes under its own name.
     """
-    if len(output_configs) > 1:
+    if len(output_configs) > 1 or (qualify_single_output and output_configs):
         return [f"{evaluator_name}.{config.name}" for config in output_configs]
     return [evaluator_name]
 
@@ -68,6 +72,9 @@ class BaseEvaluator(ABC):
     This is the unified ABC that LLMEvaluator, DecisionEvaluator, CodeEvaluatorRunner,
     and BuiltInEvaluator implement.
     """
+
+    qualifies_single_output: ClassVar[bool] = False
+    """Whether a single output config's result is named "{name}.{config_name}"."""
 
     @property
     def provider_client(self) -> Optional[EvaluatorProviderClient]:
@@ -127,7 +134,9 @@ class BaseEvaluator(ABC):
                 trace_id=trace_id,
                 error_exc=error_exc,
             )
-            for annotation_name in result_annotation_names(name, output_configs)
+            for annotation_name in result_annotation_names(
+                name, output_configs, qualify_single_output=self.qualifies_single_output
+            )
         ]
 
     @property
@@ -167,14 +176,15 @@ class BaseEvaluator(ABC):
         """
         Evaluate the given context and return evaluation results.
 
-        Produces one EvaluationResult per ``result_annotation_names(name, output_configs)``
-        entry, an errored one when that output failed. For LLM evaluators, this is done
+        Produces one EvaluationResult per ``result_annotation_names`` entry, an errored one
+        when that output failed. For LLM evaluators, this is done
         with a single LLM call that returns multiple tool calls matched to configs by
         name. For built-in evaluators, each config is evaluated independently.
 
         Annotation naming: when there are multiple output configs (K>1), each result
         is named ``name.config_name``. When there is a single output config (K=1),
-        the result is named ``name``.
+        the result is named ``name``, or ``name.config_name`` for an evaluator that sets
+        ``qualifies_single_output``.
 
         Args:
             context: The evaluation context containing input data.

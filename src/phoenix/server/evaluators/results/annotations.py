@@ -56,7 +56,11 @@ def dataset_binding_result_annotations(
     The GraphQL and REST APIs both serve this list, so the naming rule lives here once.
     """
     output_configs = dataset_binding_output_configs(record=record, evaluator=evaluator)
-    names = result_annotation_names(record.name.root, output_configs)
+    names = result_annotation_names(
+        record.name.root,
+        output_configs,
+        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    )
     return [
         BindingResultAnnotation(name=name, output_config=output_config)
         for name, output_config in zip(names, output_configs)
@@ -71,7 +75,11 @@ def project_binding_result_annotations(
     A project binding stores no output configs, so they are always its evaluator's.
     """
     output_configs = stored_output_configs(evaluator)
-    names = result_annotation_names(record.name.root, output_configs)
+    names = result_annotation_names(
+        record.name.root,
+        output_configs,
+        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    )
     return [
         BindingResultAnnotation(name=name, output_config=output_config)
         for name, output_config in zip(names, output_configs)
@@ -106,7 +114,11 @@ def result_annotation(
     """Resolve the annotation name and output config of the named result, or of the primary
     (first output config's) result when no name is given."""
     configs = as_output_configs(getattr(evaluator, "output_configs", None))
-    names = result_annotation_names(project_evaluator.name.root, configs)
+    names = result_annotation_names(
+        project_evaluator.name.root,
+        configs,
+        qualify_single_output=isinstance(evaluator, models.DecisionEvaluator),
+    )
     if annotation_name is None:
         index = 0
     elif annotation_name in names:

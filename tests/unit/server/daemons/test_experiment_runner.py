@@ -273,6 +273,7 @@ def _make_eval_work_item(
     evaluator.provider_client = None
     evaluator.annotator_kind = "CODE"
     evaluator.name = "test-evaluator"
+    evaluator.qualifies_single_output = False
     output_configs = []
     for output_name in output_names:
         output_config = MagicMock()
@@ -2003,6 +2004,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator = MagicMock(spec=BaseEvaluator)
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
+        evaluator.qualifies_single_output = False
         evaluator.evaluate = AsyncMock(return_value=[])
         work_item = EvaluatorTaskWorkItem(
             running_experiment=exp,
@@ -2174,6 +2176,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator = MagicMock(spec=BaseEvaluator)
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
+        evaluator.qualifies_single_output = False
         evaluator.evaluate = AsyncMock(side_effect=RuntimeError("sandbox exploded"))
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()
@@ -2226,6 +2229,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator = MagicMock(spec=BaseEvaluator)
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
+        evaluator.qualifies_single_output = False
         evaluator.evaluate = AsyncMock(return_value=[error_result])
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()
@@ -2396,7 +2400,9 @@ class TestDecisionEvaluatorTaskWorkItem:
     @pytest.mark.parametrize(
         "questions, expected",
         [
-            pytest.param(_TRIAGE_QUESTIONS[:1], [("triage", "true", 0.9)], id="one-question"),
+            pytest.param(
+                _TRIAGE_QUESTIONS[:1], [("triage.urgent", "true", 0.9)], id="one-question"
+            ),
             pytest.param(
                 _TRIAGE_QUESTIONS,
                 [("triage.team", "billing", None), ("triage.urgent", "true", 0.9)],
@@ -2732,7 +2738,7 @@ class TestLoadDatasetEvaluators:
 
         assert isinstance(spec.evaluator, DecisionEvaluator)
         assert spec.dataset_evaluator_id == binding.id
-        assert spec.annotation_names == ["ticket-triage"]
+        assert spec.annotation_names == ["ticket-triage.urgent"]
         assert spec.evaluator.definition.questions == _TRIAGE_QUESTIONS[:1]
         assert spec.evaluator.definition.source == EvaluatorSource(
             evaluator_id=judge.id, decision_version_id=edited.id, dataset_evaluator_id=binding.id

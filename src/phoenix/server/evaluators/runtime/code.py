@@ -773,7 +773,12 @@ class CodeEvaluatorRunner(BaseEvaluator):
                 set_status_on_exception=False,
             ) as parse_span:
                 for annotation_name, config in zip(
-                    result_annotation_names(name, output_configs), output_configs
+                    result_annotation_names(
+                        name,
+                        output_configs,
+                        qualify_single_output=self.qualifies_single_output,
+                    ),
+                    output_configs,
                 ):
                     if parse_error is not None:
                         any_coerce_error = True
