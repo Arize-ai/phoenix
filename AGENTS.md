@@ -88,6 +88,8 @@ Load these skills before writing code in affected areas, and read the references
 
 ## Before You Open a Pull Request
 
+Use release-triggering commit types such as `feat` and `fix` only for shipped, user-facing changes; use `chore` for internal work such as Factory automation.
+
 Review runs these steps on every PR. Run them first so review finds only what they can't:
 
 1. Rebase on `main` (or applicable base branch for stacked work), and drop any commits that are already there.
