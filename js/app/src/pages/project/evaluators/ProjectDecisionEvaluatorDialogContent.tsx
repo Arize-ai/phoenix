@@ -231,7 +231,7 @@ function CreateProjectDecisionEvaluatorForm({
 }: Parameters<typeof CreateProjectDecisionEvaluatorDialogContent>[0]) {
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange } = useTimeRange();
   const draft = useDecisionEvaluatorDraft({ sourceEvaluator });
   const { buildCreateInput } = useDecisionEvaluatorSave(draft);
   const [create] =
@@ -282,7 +282,7 @@ function CreateProjectDecisionEvaluatorForm({
       await refetchProjectEvaluators({
         environment,
         projectId,
-        timeRange: timeRangeISOStrings,
+        timeRange,
       });
       onSuccess();
       const { evaluator } = response.createProjectDecisionEvaluator;

@@ -622,7 +622,7 @@ function CreateLlmProjectEvaluatorDialog({
 }) {
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange } = useTimeRange();
   const playgroundStore = usePlaygroundStore();
   const instanceId = usePlaygroundContext((state) => state.instances[0].id);
   invariant(instanceId != null, "instanceId is required");
@@ -684,7 +684,7 @@ function CreateLlmProjectEvaluatorDialog({
       await refetchProjectEvaluators({
         environment,
         projectId,
-        timeRange: timeRangeISOStrings,
+        timeRange,
       });
       onSuccess();
       return { ok: true, acceptedBy: "user", evaluator };

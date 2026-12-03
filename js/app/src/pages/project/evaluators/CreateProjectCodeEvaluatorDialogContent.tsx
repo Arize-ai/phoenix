@@ -69,7 +69,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
 }) => {
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
-  const { timeRangeISOStrings } = useTimeRange();
+  const { timeRange } = useTimeRange();
   const data = useLazyLoadQuery<CreateProjectCodeEvaluatorDialogContentQuery>(
     graphql`
       query CreateProjectCodeEvaluatorDialogContentQuery {
@@ -245,7 +245,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       await refetchProjectEvaluators({
         environment,
         projectId,
-        timeRange: timeRangeISOStrings,
+        timeRange,
       });
       onSuccess();
       const { evaluator } = response.createProjectCodeEvaluator;
