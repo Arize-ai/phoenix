@@ -178,7 +178,7 @@ Each workflow run posts its own PR comment as soon as it starts, saying the prev
 
 Factory Review runs when a PR opens ready for review or leaves draft, including PRs from forks. It screens the pinned head before starting a session and adds `factory-review` while the session runs. The factory posts one review and a verdict label. People with Triage access can also start a review by applying the label. GitHub requires Write access to dispatch the workflow from the Actions tab.
 
-When a visible change needs more evidence, the reviewer can use the attached `phoenix-verify` skill to capture screenshots or a short recording. The new GitHub review comment names the reviewed commit and links to the workflow run's downloadable media. Earlier reviews retain their own links. The workflow passes `--artifact-dir` to `review.py watch` to collect media before the upload step.
+When a visible change needs more evidence, the reviewer can use the attached `phoenix-ui-capture` skill to capture screenshots or a short recording. The new GitHub review comment names the reviewed commit and links to the workflow run's downloadable media. Earlier reviews retain their own links. The workflow passes `--artifact-dir` to `review.py watch` to collect media before the upload step.
 
 ### The maintainer's loop
 

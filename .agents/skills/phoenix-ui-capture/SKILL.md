@@ -1,11 +1,11 @@
 ---
-name: phoenix-verify
-description: Verify a Phoenix UI change with before-and-after screenshots or a short recording. Use for browser acceptance tests, local visual evidence, and publishing verified media to pull requests.
+name: phoenix-ui-capture
+description: Capture screenshots or a short recording of the running Phoenix UI. Use for before-and-after comparisons, browser acceptance tests, or showing an interaction.
 metadata:
   internal: true
 ---
 
-# Phoenix Verify
+# Phoenix UI Capture
 
 Produce local media files and a short caption that tells the viewer what to notice. Reuse verified files supplied by the caller when they already show the change.
 
@@ -22,7 +22,3 @@ Produce local media files and a short caption that tells the viewer what to noti
    ```
 
 5. Open the screenshots or play the recording to confirm the relevant state is visible, readable, and free of credentials or private data. Return the file paths, a caption for each comparison or clip, and any capture gaps. If the change has no visible effect, explain why and return no media. Close any browser sessions and stop any servers you started.
-
-## Publish to GitHub
-
-When asked to publish or remove media on a PR, follow the [GitHub publishing steps](references/publish.md). Factory Review hands its verified files to its workflow for publication.
