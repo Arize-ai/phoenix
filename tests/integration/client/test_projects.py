@@ -5,8 +5,22 @@ import string
 from secrets import token_hex
 
 import pytest
+from openinference.semconv.trace import SpanAttributes
+from opentelemetry.sdk.trace.export import SpanExportResult
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import format_span_id
 
-from .._helpers import _AppInfo, _await_or_return
+from .._helpers import (
+    _admin_auth,
+    _admin_bearer,
+    _AppInfo,
+    _await_or_return,
+    _get,
+    _get_existing_spans,
+    _grpc_span_exporter,
+    _httpx_client,
+    _start_span,
+)
 
 
 class TestClientForProjectsAPI:
@@ -168,3 +182,114 @@ class TestClientForProjectsAPI:
                     project_id=another_project["id"],
                 )
             )
+
+
+async def test_project_costs_are_opt_in_and_paginated(_app: _AppInfo) -> None:
+    prefix = f"cost-{token_hex(8)}"
+    priced_project = f"{prefix}-priced"
+    empty_project = f"{prefix}-empty"
+    other_project = f"{prefix}-other"
+    exporter = InMemorySpanExporter()
+    for project_name, token_count in (
+        (priced_project, 100),
+        (priced_project, 200),
+        (other_project, 900),
+    ):
+        _start_span(
+            exporter=exporter,
+            project_name=project_name,
+            attributes={
+                SpanAttributes.OPENINFERENCE_SPAN_KIND: "LLM",
+                SpanAttributes.LLM_MODEL_NAME: "gpt-4o",
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: token_count,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: token_count,
+            },
+        ).end()
+    spans = exporter.get_finished_spans()
+    span_ids = set()
+    for span in spans:
+        assert (context := span.get_span_context())
+        span_ids.add(format_span_id(context.span_id))
+    span_exporter = _grpc_span_exporter(
+        _app, headers={"authorization": f"Bearer {_admin_bearer(_app)}"}
+    )
+    try:
+        assert span_exporter.export(spans) is SpanExportResult.SUCCESS
+    finally:
+        span_exporter.shutdown()
+    await _get(
+        lambda: True if len(_get_existing_spans(_app, span_ids)) == len(spans) else None,
+        error_msg="Project spans were not ingested",
+    )
+
+    with _httpx_client(_app, auth=_admin_auth(_app)) as client:
+        client.post("v1/projects", json={"name": empty_project}).raise_for_status()
+        try:
+            project_path = f"v1/projects/{priced_project}"
+            baseline = client.get(project_path).raise_for_status().json()["data"]
+            assert set(baseline) == {"id", "name", "description"}
+            assert (
+                client.get(project_path, params={"include_cost": "false"})
+                .raise_for_status()
+                .json()["data"]
+                == baseline
+            )
+
+            priced = (
+                client.get(project_path, params={"include_cost": "true"})
+                .raise_for_status()
+                .json()["data"]
+            )
+            cost = priced.pop("cost")
+            assert priced == baseline
+            assert cost["currency"] == "USD"
+            assert cost["prompt"] > 0
+            assert cost["completion"] > 0
+            assert cost["total"] == pytest.approx(cost["prompt"] + cost["completion"])
+
+            detail_by_id = (
+                client.get(f"v1/projects/{baseline['id']}", params={"include_cost": "true"})
+                .raise_for_status()
+                .json()["data"]
+            )
+            assert detail_by_id == {**baseline, "cost": cost}
+
+            list_params = {"name_contains": prefix, "limit": "2"}
+            baseline_page = client.get("v1/projects", params=list_params).raise_for_status().json()
+            assert baseline_page["next_cursor"] is not None
+            assert all("cost" not in project for project in baseline_page["data"])
+            first_page = (
+                client.get("v1/projects", params={**list_params, "include_cost": "true"})
+                .raise_for_status()
+                .json()
+            )
+            assert first_page["next_cursor"] == baseline_page["next_cursor"]
+            next_page = (
+                client.get(
+                    "v1/projects",
+                    params={
+                        **list_params,
+                        "include_cost": "true",
+                        "cursor": first_page["next_cursor"],
+                    },
+                )
+                .raise_for_status()
+                .json()
+            )
+            assert next_page["next_cursor"] is None
+            expected_names = {priced_project, empty_project, other_project}
+            all_projects = first_page["data"] + next_page["data"]
+            assert len(all_projects) == len(expected_names)
+            costs = {project["name"]: project["cost"] for project in all_projects}
+            assert costs.keys() == expected_names
+            assert costs[priced_project] == cost
+            assert costs[other_project]["total"] == pytest.approx(3 * cost["total"])
+            assert costs[empty_project] == {
+                "currency": "USD",
+                "total": 0.0,
+                "prompt": 0.0,
+                "completion": 0.0,
+            }
+        finally:
+            for project_name in (empty_project, priced_project, other_project):
+                client.delete(f"v1/projects/{project_name}").raise_for_status()

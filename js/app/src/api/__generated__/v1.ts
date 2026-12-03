@@ -4986,12 +4986,12 @@ export interface components {
         };
         /** GetProjectResponseBody */
         GetProjectResponseBody: {
-            data: components["schemas"]["Project"];
+            data: components["schemas"]["ProjectWithCost"];
         };
         /** GetProjectsResponseBody */
         GetProjectsResponseBody: {
             /** Data */
-            data: components["schemas"]["Project"][];
+            data: components["schemas"]["ProjectWithCost"][];
             /** Next Cursor */
             next_cursor: string | null;
         };
@@ -6197,6 +6197,20 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** ProjectCost */
+        ProjectCost: {
+            /**
+             * Currency
+             * @constant
+             */
+            currency: "USD";
+            /** Total */
+            total: number;
+            /** Prompt */
+            prompt: number;
+            /** Completion */
+            completion: number;
+        };
         /** ProjectEvaluator */
         ProjectEvaluator: {
             /** Id */
@@ -6268,6 +6282,17 @@ export interface components {
             projectNodeId: string;
             /** Spanfilter */
             spanFilter?: string | null;
+        };
+        /** ProjectWithCost */
+        ProjectWithCost: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id: string;
+            /** Cost */
+            cost?: components["schemas"]["ProjectCost"];
         };
         /** Prompt */
         Prompt: {
@@ -16105,6 +16130,8 @@ export interface operations {
                 include_project_evaluator_trace_projects?: boolean;
                 /** @description Return only projects whose name contains this substring (case-insensitive). */
                 name_contains?: string | null;
+                /** @description Include prompt, completion, and total costs in USD across retained traces. */
+                include_cost?: boolean;
             };
             header?: never;
             path?: never;
@@ -16194,7 +16221,10 @@ export interface operations {
     };
     getProject: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include prompt, completion, and total costs in USD across retained traces. */
+                include_cost?: boolean;
+            };
             header?: never;
             path: {
                 /** @description The project identifier: either project ID or project name. If using a project name, it cannot contain slash (/), question mark (?), or pound sign (#) characters. */
