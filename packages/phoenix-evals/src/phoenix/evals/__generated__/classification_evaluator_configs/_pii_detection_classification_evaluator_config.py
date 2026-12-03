@@ -3,6 +3,9 @@
 
 from ._models import (
     ClassificationEvaluatorConfig,
+    EvaluatorCategory,
+    EvaluatorInput,
+    EvaluatorScope,
     PromptMessage,
 )
 
@@ -19,4 +22,13 @@ PII_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     choices={"pii_detected": 1.0, "no_pii_detected": 0.0},
     substitutions=None,
     labels=["promoted_dataset_evaluator"],
+    scope=EvaluatorScope.SESSION,
+    category=EvaluatorCategory.SAFETY_AND_SECURITY,
+    details="Detects personally identifiable information anywhere in a conversation record. It lists each instance with its PII category and source, and ignores placeholders, redactions, and role inboxes.",
+    inputs={
+        "conversation": EvaluatorInput(
+            description="The conversation to screen: the input and output of each turn in the session."
+        )
+    },
+    default_path_mapping={"conversation": "metadata.turns"},
 )

@@ -21,7 +21,7 @@ TOOL_RESPONSE_HANDLING_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluator
     ],
     choices={"correct": 1.0, "incorrect": 0.0},
     substitutions=None,
-    labels=[],
+    labels=["hidden_from_project_gallery"],
     scope=EvaluatorScope.TRACE,
     category=EvaluatorCategory.AGENTS,
     details="Determines whether an AI agent correctly processed a tool's result to produce an appropriate output. It focuses on what happens after a tool call by checking that the agent used the result accurately, handled errors, and disclosed information safely.",
