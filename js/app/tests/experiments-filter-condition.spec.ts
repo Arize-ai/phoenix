@@ -129,6 +129,35 @@ test.describe("Experiments filter condition", () => {
     await expectExperiments(page, [GPT_HOT]);
   });
 
+  test("restores the filter field and rows with browser Back and Forward", async ({
+    page,
+  }) => {
+    const firstCondition = 'metadata["model"] == "gpt-5"';
+    const secondCondition = 'metadata["model"] == "claude"';
+    await page.goto(
+      `/datasets/${datasetId}/experiments?experimentFilterCondition=${encodeURIComponent(firstCondition)}`
+    );
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+
+    await page.evaluate(() => {
+      const state = window.history.state;
+      window.history.pushState({ ...state, idx: (state?.idx ?? 0) + 1 }, "");
+    });
+    await filterField(page).fill(secondCondition);
+    await expectExperiments(page, [CLAUDE]);
+    await expect.poll(() => urlFilterCondition(page)).toBe(secondCondition);
+
+    await page.goBack();
+    await expect.poll(() => urlFilterCondition(page)).toBe(firstCondition);
+    await expect(filterField(page)).toHaveText(firstCondition);
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+
+    await page.goForward();
+    await expect.poll(() => urlFilterCondition(page)).toBe(secondCondition);
+    await expect(filterField(page)).toHaveText(secondCondition);
+    await expectExperiments(page, [CLAUDE]);
+  });
+
   test("says No results when the condition matches nothing", async ({
     page,
   }) => {

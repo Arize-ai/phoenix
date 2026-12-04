@@ -13,6 +13,7 @@ import {
   createDataRouterNavigationStateSource,
   registerRouterNavigationStateSource,
 } from "@phoenix/agent/tools/navigation/routerStateRegistry";
+import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
 import type { DatasetEvaluatorDetailsLoaderData } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
 import { datasetEvaluatorDetailsLoader } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
 import { DatasetEvaluatorDetailsPage } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorDetailsPage";
@@ -621,6 +622,7 @@ export const appRouteObjects = createRoutesFromElements(
             shouldRevalidate={revalidateOnDatasetChange}
             handle={{
               crumb: (data: DatasetLoaderData) => data?.dataset?.name,
+              crumbSearchParams: [EXPERIMENT_FILTER_CONDITION_PARAM],
               agentRoute: {
                 label: "Dataset Experiments",
                 description:

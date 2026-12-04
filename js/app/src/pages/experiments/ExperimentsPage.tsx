@@ -70,7 +70,6 @@ export function ExperimentsPage() {
   return (
     <ExperimentsPageContent
       datasetId={datasetId}
-      urlFilterCondition={urlFilterCondition}
       settledFilterCondition={settledFilterCondition}
     />
   );
@@ -78,15 +77,9 @@ export function ExperimentsPage() {
 
 function ExperimentsPageContent({
   datasetId,
-  urlFilterCondition,
   settledFilterCondition,
 }: {
   datasetId: string;
-  /**
-   * The URL's condition, shown in the filter field even when the server
-   * rejected it, so the field reports why.
-   */
-  urlFilterCondition: string;
   /** The condition the page query fetches with. */
   settledFilterCondition: string;
 }) {
@@ -125,7 +118,6 @@ function ExperimentsPageContent({
         <ErrorBoundary fallback={ErrorBoundaryFallback}>
           <ExperimentsTable
             dataset={data.dataset}
-            initialFilterCondition={urlFilterCondition}
             appliedFilterCondition={settledFilterCondition}
           />
         </ErrorBoundary>

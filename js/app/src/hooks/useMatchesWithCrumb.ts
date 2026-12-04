@@ -14,6 +14,7 @@ type RouteMatchWithCrumb = Match & {
   handle: {
     crumb: CrumbFn;
     copy?: CopyFn;
+    crumbSearchParams?: readonly string[];
   };
 };
 

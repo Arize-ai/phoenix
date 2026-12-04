@@ -1,6 +1,7 @@
+import { useCallback } from "react";
+
 import {
   DSLFilterConditionField,
-  type DSLFilterValidConditionArgs,
   useDSLFilterConditionHistory,
 } from "@phoenix/components/filter";
 
@@ -10,11 +11,6 @@ import {
 } from "./experimentFilterDSL";
 import { validateExperimentFilterCondition } from "./experimentFilterValidation";
 
-export type ExperimentFilterValidConditionArgs = Pick<
-  DSLFilterValidConditionArgs,
-  "condition" | "isInitialSettlement"
->;
-
 /**
  * A filter expression field for a dataset's experiments, such as
  * `metadata["model"] == "gpt-5" and repetitions > 1`.
@@ -22,16 +18,23 @@ export type ExperimentFilterValidConditionArgs = Pick<
 export function ExperimentFilterConditionField({
   datasetId,
   value,
+  isUserDraft,
   onChange,
   onValidCondition,
+  onValidationFailed,
 }: {
   datasetId: string;
   value: string;
+  isUserDraft: boolean;
   onChange: (condition: string) => void;
-  onValidCondition: (args: ExperimentFilterValidConditionArgs) => void;
+  onValidCondition: (condition: string) => void;
+  onValidationFailed: () => void;
 }) {
-  const validateCondition = (condition: string) =>
-    validateExperimentFilterCondition({ condition, datasetId });
+  const validateCondition = useCallback(
+    (condition: string) =>
+      validateExperimentFilterCondition({ condition, datasetId }),
+    [datasetId]
+  );
 
   const {
     completionSource: recentSearchesCompletionSource,
@@ -41,18 +44,6 @@ export function ExperimentFilterConditionField({
   });
 
   const completionSources = [recentSearchesCompletionSource];
-
-  const handleValidCondition = ({
-    condition,
-    isInitialSettlement,
-  }: ExperimentFilterValidConditionArgs) => {
-    if (!isInitialSettlement) {
-      // A mount value arrives from the URL; recording it would turn "no
-      // filter chosen" into a history entry.
-      recordValidCondition(condition);
-    }
-    onValidCondition({ condition, isInitialSettlement });
-  };
 
   return (
     <DSLFilterConditionField
@@ -64,7 +55,16 @@ export function ExperimentFilterConditionField({
       snippets={experimentFilterSnippets}
       completionSources={completionSources}
       validateCondition={validateCondition}
-      onValidCondition={handleValidCondition}
+      onValidCondition={({ condition }) => {
+        if (condition !== (value.trim() === "" ? "" : value)) {
+          return;
+        }
+        if (isUserDraft) {
+          recordValidCondition(condition);
+        }
+        onValidCondition(condition);
+      }}
+      onValidationFailed={onValidationFailed}
     />
   );
 }

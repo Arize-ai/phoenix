@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import {
   Breadcrumb,
@@ -10,6 +10,7 @@ import { useMatchesWithCrumb } from "@phoenix/hooks/useMatchesWithCrumb";
 
 export function NavBreadcrumb() {
   const matchesWithCrumb = useMatchesWithCrumb();
+  const [searchParams] = useSearchParams();
   const numMatches = matchesWithCrumb.length;
   return (
     <Breadcrumbs size="L">
@@ -20,10 +21,22 @@ export function NavBreadcrumb() {
           : [];
         const isLastCrumb = index === numMatches - 1;
         const showCopyableItems = isLastCrumb && copyableItems.length;
+        const preservedSearchParams = new URLSearchParams();
+        for (const param of match.handle.crumbSearchParams ?? []) {
+          for (const value of searchParams.getAll(param)) {
+            preservedSearchParams.append(param, value);
+          }
+        }
         return (
           <Breadcrumb key={index}>
             <Flex direction="row" gap="size-100">
-              <Link to={match.pathname} title={crumb}>
+              <Link
+                to={{
+                  pathname: match.pathname,
+                  search: preservedSearchParams.toString(),
+                }}
+                title={crumb}
+              >
                 {crumb}
               </Link>
               {showCopyableItems ? (

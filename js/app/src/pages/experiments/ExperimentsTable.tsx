@@ -6,7 +6,6 @@ import {
   memo,
   startTransition,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -112,15 +111,11 @@ import { ACTIONS_COLUMN_ID, ANNOTATION_COLUMN_PREFIX } from "./constants";
 import { DownloadExperimentActionMenu } from "./DownloadExperimentActionMenu";
 import { ErrorRateText } from "./ErrorRateText";
 import { ExperimentColumnSelector } from "./ExperimentColumnSelector";
-import {
-  ExperimentFilterConditionField,
-  type ExperimentFilterValidConditionArgs,
-} from "./ExperimentFilterConditionField";
+import { ExperimentFilterConditionField } from "./ExperimentFilterConditionField";
 import { useExperimentsDeltasViewSetting } from "./experimentsDeltasViewSetting";
 import { ExperimentSelectionToolbar } from "./ExperimentSelectionToolbar";
 import { useExperimentsMetricChartsViewSetting } from "./ExperimentsMetricsCharts";
 import { ExperimentsMetricsChartSelector } from "./ExperimentsMetricsChartSelector";
-import { shouldRestoreFilterConditionParam } from "./experimentsTableFilters";
 
 const PAGE_SIZE = 100;
 
@@ -256,14 +251,9 @@ export const MemoizedTableBody = memo(
 
 export function ExperimentsTable({
   dataset,
-  initialFilterCondition,
   appliedFilterCondition: initialAppliedFilterCondition,
 }: {
   dataset: ExperimentsTableFragment$key;
-  /**
-   * The filter field's text on mount, which the server may have rejected.
-   */
-  initialFilterCondition: string;
   /**
    * The filter condition the page query fetched the dataset's experiments
    * with. The table owns the condition from then on, so the rows always match
@@ -275,10 +265,20 @@ export function ExperimentsTable({
   const [rowSelection, setRowSelection] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const { search } = useLocation();
-  // The field's text, which may not be valid yet.
-  const [draftFilterCondition, setDraftFilterCondition] = useState(
-    initialFilterCondition
+  const urlFilterCondition = readFilterConditionParam(
+    searchParams,
+    EXPERIMENT_FILTER_CONDITION_PARAM
   );
+  const [draft, setDraft] = useState<{
+    urlCondition: string;
+    value: string;
+  } | null>(null);
+  if (draft && draft.urlCondition !== urlFilterCondition) {
+    setDraft(null);
+  }
+  const draftValue =
+    draft?.urlCondition === urlFilterCondition ? draft.value : null;
+  const filterFieldValue = draftValue ?? urlFilterCondition;
   // The last condition that passed validation, which the rows match.
   const [filterCondition, setFilterCondition] = useState(
     initialAppliedFilterCondition
@@ -476,6 +476,7 @@ export function ExperimentsTable({
   }) => {
     requestedFilterConditionRef.current = condition;
     startTransition(() => {
+      setFilterCondition(condition);
       refetch(
         { experimentFilterCondition: condition || null },
         { fetchPolicy }
@@ -483,16 +484,17 @@ export function ExperimentsTable({
     });
   };
 
-  const onValidFilterCondition = ({
-    condition,
-    isInitialSettlement,
-  }: ExperimentFilterValidConditionArgs) => {
-    // The page query already fetched the rows for the condition it settled on.
-    // A URL condition it fell back from still applies once the field accepts it.
-    const isChanged = condition !== requestedFilterConditionRef.current;
-    // The URL can still hold a condition the server rejected, so a condition
-    // the user settles on is written even when the rows already match it.
-    if (isChanged || !isInitialSettlement) {
+  const applyFilterCondition = (condition: string) => {
+    if (condition !== requestedFilterConditionRef.current) {
+      refetchExperiments({ fetchPolicy: "network-only", condition });
+    }
+  };
+
+  const onValidFilterCondition = (condition: string) => {
+    if (
+      draftValue !== null &&
+      (searchParams.get(EXPERIMENT_FILTER_CONDITION_PARAM) ?? "") !== condition
+    ) {
       setSearchParams(
         (prev) =>
           withFilterConditionParam(
@@ -503,40 +505,8 @@ export function ExperimentsTable({
         { replace: true }
       );
     }
-    if (!isChanged) {
-      return;
-    }
-    setFilterCondition(condition);
-    refetchExperiments({
-      fetchPolicy: "network-only",
-      condition,
-    });
+    applyFilterCondition(condition);
   };
-
-  const urlFilterCondition = readFilterConditionParam(
-    searchParams,
-    EXPERIMENT_FILTER_CONDITION_PARAM
-  );
-  useEffect(() => {
-    const appliedCondition = requestedFilterConditionRef.current;
-    if (
-      !shouldRestoreFilterConditionParam({
-        urlCondition: urlFilterCondition,
-        appliedCondition,
-      })
-    ) {
-      return;
-    }
-    setSearchParams(
-      (prev) =>
-        withFilterConditionParam(
-          prev,
-          EXPERIMENT_FILTER_CONDITION_PARAM,
-          appliedCondition
-        ),
-      { replace: true }
-    );
-  }, [urlFilterCondition, setSearchParams]);
 
   const hasRunningExperiments = useMemo(
     () => tableData.some((row) => row.job?.status === "RUNNING"),
@@ -1092,9 +1062,17 @@ export function ExperimentsTable({
           <div css={toolbarFilterFieldCSS}>
             <ExperimentFilterConditionField
               datasetId={data.id}
-              value={draftFilterCondition}
-              onChange={setDraftFilterCondition}
+              value={filterFieldValue}
+              isUserDraft={draftValue !== null}
+              onChange={(value) =>
+                setDraft({ urlCondition: urlFilterCondition, value })
+              }
               onValidCondition={onValidFilterCondition}
+              onValidationFailed={() => {
+                if (draftValue === null) {
+                  applyFilterCondition("");
+                }
+              }}
             />
           </div>
           <ExperimentsMetricsChartSelector />
