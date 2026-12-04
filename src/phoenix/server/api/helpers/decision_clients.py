@@ -73,6 +73,7 @@ from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
 from phoenix.server.decisions.validation import custom_provider_without_decisions_error
 
 if TYPE_CHECKING:
+    from google.genai.decisions import Answer as GeminiAnswer
     from openai.types.decision import Answer as OpenAIAnswer
     from openai.types.decision_create_params import DecisionCreateParams
     from openai.types.decision_create_params import Question as OpenAIQuestion
@@ -886,7 +887,7 @@ class GoogleDecisionClient(DecisionClient):
         )
 
     @staticmethod
-    def _normalize(answer: Any) -> DecisionAnswer:
+    def _normalize(answer: GeminiAnswer) -> DecisionAnswer:
         if answer.type == "noul":
             return PredicateAnswer(probability=answer.noul)
         if answer.type == "choice":

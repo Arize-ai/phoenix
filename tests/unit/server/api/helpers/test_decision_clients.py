@@ -401,8 +401,20 @@ def test_provider_normalizers_reject_invalid_level_probabilities(
     )
     with pytest.raises(ValueError, match=message):
         TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
+
+    from google.genai.decisions import ScoreAnswer as GeminiScoreAnswer
+
+    gemini_answer = GeminiScoreAnswer.model_validate(
+        {
+            "type": "score",
+            "score": 0.5,
+            "confidence": 0.9,
+            "probabilities": {key: 0.5 for key in level_keys},
+            "legend": {key: "x" for key in level_keys},
+        }
+    )
     with pytest.raises(ValueError, match=message):
-        GoogleDecisionClient._normalize(keyed_answer)
+        GoogleDecisionClient._normalize(gemini_answer)
 
 
 def test_provider_normalizers_order_level_probabilities_by_level() -> None:
@@ -411,10 +423,25 @@ def test_provider_normalizers_order_level_probabilities_by_level() -> None:
     keyed_answer = SimpleNamespace(
         type="score", score=0.5, confidence=0.9, probabilities={"1": 0.7, "0": 0.3}
     )
-    for normalize in (TypeSafeDecisionClient._normalize, GoogleDecisionClient._normalize):
-        answer = normalize(keyed_answer)  # type: ignore[arg-type]
-        assert isinstance(answer, ScaleAnswer)
-        assert answer.probabilities == [0.3, 0.7]
+    typesafe = TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
+    assert isinstance(typesafe, ScaleAnswer)
+    assert typesafe.probabilities == [0.3, 0.7]
+
+    from google.genai.decisions import ScoreAnswer as GeminiScoreAnswer
+
+    gemini = GoogleDecisionClient._normalize(
+        GeminiScoreAnswer.model_validate(
+            {
+                "type": "score",
+                "score": 0.5,
+                "confidence": 0.9,
+                "probabilities": {"1": 0.7, "0": 0.3},
+                "legend": {"0": "low", "1": "high"},
+            }
+        )
+    )
+    assert isinstance(gemini, ScaleAnswer)
+    assert gemini.probabilities == [0.3, 0.7]
 
 
 def test_openai_normalize_rejects_duplicate_probabilities() -> None:
