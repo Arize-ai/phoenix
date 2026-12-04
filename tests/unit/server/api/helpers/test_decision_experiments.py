@@ -161,7 +161,7 @@ def test_the_run_output_keeps_full_answers_by_question_name() -> None:
                     probabilities={"billing": 0.8, "technical": 0.2},
                 ),
                 "severity": ScaleAnswer(
-                    expected_level=1.4, confidence=0.7, probabilities={0: 0.1, 1: 0.4, 2: 0.5}
+                    expected_level=1.4, confidence=0.7, probabilities=[0.1, 0.4, 0.5]
                 ),
                 "other": RefusalAnswer(),
             },
@@ -182,7 +182,7 @@ def test_the_run_output_keeps_full_answers_by_question_name() -> None:
                 "type": "scale",
                 "expected_level": 1.4,
                 "confidence": 0.7,
-                "probabilities": {"0": 0.1, "1": 0.4, "2": 0.5},
+                "probabilities": [0.1, 0.4, 0.5],
             },
             "other": {"type": "refusal"},
         }

@@ -57,7 +57,7 @@ def _response() -> DecisionResponse:
             "correct": PredicateAnswer(probability=0.9),
             "route": RefusalAnswer(),
             "quality": ScaleAnswer(
-                expected_level=1.5, confidence=0.6, probabilities={0: 0.1, 1: 0.3, 2: 0.6}
+                expected_level=1.5, confidence=0.6, probabilities=[0.1, 0.3, 0.6]
             ),
         },
         input_tokens=3,

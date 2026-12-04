@@ -78,7 +78,7 @@ def response() -> DecisionResponse:
             "quality": ScaleAnswer(
                 expected_level=0.5,
                 confidence=0.5,
-                probabilities={0: 0.5, 1: 0.25, 2: 0.25},
+                probabilities=[0.5, 0.25, 0.25],
             ),
         },
         input_tokens=3,
@@ -138,7 +138,7 @@ def test_scale_label_is_the_most_probable_level_not_the_first(
 ) -> None:
     decision_response = response()
     decision_response.answers["quality"] = ScaleAnswer(
-        expected_level=0.8, confidence=0.7, probabilities={0: 0.1, 1: 0.1, 2: 0.8}
+        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
     )
     quality = project(definition, decision_response)["quality"]
     assert quality["label"] == "high"
@@ -160,6 +160,17 @@ def test_scale_metadata_keeps_the_asked_levels(
         assert parse_decision_annotation(result["metadata"]) is not None
 
 
+def test_scale_metadata_stores_probabilities_as_a_list_in_level_order(
+    definition: InlineDecisionEvaluatorDefinition,
+) -> None:
+    decision_response = response()
+    decision_response.answers["quality"] = ScaleAnswer(
+        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
+    )
+    quality = project(definition, decision_response)["quality"]
+    assert quality["metadata"]["decision"]["answer"]["probabilities"] == [0.1, 0.1, 0.8]
+
+
 def test_metadata_that_does_not_match_the_format_is_not_a_decision() -> None:
     assert parse_decision_annotation({}) is None
     assert parse_decision_annotation({"decision": {"status": "answered"}}) is None
@@ -178,7 +189,7 @@ def test_scale_label_is_omitted_unless_requested(
     )
     decision_response = response()
     decision_response.answers["quality"] = ScaleAnswer(
-        expected_level=0.8, confidence=0.7, probabilities={0: 0.1, 1: 0.1, 2: 0.8}
+        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
     )
     quality = project(definition, decision_response)["quality"]
     assert quality["label"] is None
