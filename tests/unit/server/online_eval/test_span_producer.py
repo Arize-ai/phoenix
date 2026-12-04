@@ -825,6 +825,95 @@ async def test_cut_window_drains_without_waiting(
     assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
 
 
+async def test_window_is_cut_at_max_span_ids_per_tick_ids_wide(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(5)]
+    for span in spans[1:4]:
+        await _delete_span(db, span.id)
+    await _seed_criteria(db, project.id)
+    low_exclusive = spans[0].id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
+    producer = SpanEvaluationProducer(db, max_span_ids_per_tick=3)
+    scans = _record_scans(producer, monkeypatch)
+    sleeps = _stop_at_the_first_interval_sleep(producer, monkeypatch, span_producer_module)
+
+    producer._running = True
+    await producer._run()
+
+    assert scans == [
+        (low_exclusive, low_exclusive + 3, None),
+        (low_exclusive + 3, spans[4].id, None),
+    ]
+    assert sleeps == [0, span_producer_module.TICK_INTERVAL_SECONDS]
+    assert sorted(await _work_unit_span_rowids(db)) == [spans[0].id, spans[4].id]
+
+
+async def test_jump_wider_than_max_span_ids_per_tick_is_crossed_and_its_late_spans_queued(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(6)]
+    for span in spans[1:5]:
+        await _delete_span(db, span.id)
+    await _seed_criteria(db, project.id)
+    low_exclusive = spans[0].id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
+    producer = SpanEvaluationProducer(db, visibility_lag_seconds=0, max_span_ids_per_tick=2)
+
+    assert await producer._tick() is True
+    assert await producer._tick() is True
+    assert (await _get_cursor(db)).produced_through_id == low_exclusive + 2
+    assert await _work_unit_span_rowids(db) == [spans[0].id]
+
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=spans[2].id)
+    assert await producer._tick() is False
+    await producer._tick()
+
+    assert (await _get_cursor(db)).produced_through_id == spans[5].id
+    assert sorted(await _work_unit_span_rowids(db)) == [spans[0].id, spans[2].id, spans[5].id]
+
+
+async def test_settle_reads_at_most_max_span_ids_per_tick_ids(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(10)]
+    held_span_ids = [span.id for span in spans[:9]]
+    for span_rowid in held_span_ids:
+        await _delete_span(db, span_rowid)
+    await _seed_criteria(db, project.id)
+    low_exclusive = spans[0].id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
+    producer = SpanEvaluationProducer(db, visibility_lag_seconds=0, max_span_ids_per_tick=3)
+    scans = _record_scans(producer, monkeypatch)
+
+    await producer._tick()
+    for span_rowid in held_span_ids:
+        await _add_span_at(db, trace_rowid=trace.id, span_rowid=span_rowid)
+    while await producer._tick():
+        pass
+    await producer._tick()
+
+    assert scans == [
+        (low_exclusive, low_exclusive + 3, held_span_ids[:3]),
+        (low_exclusive + 3, low_exclusive + 6, None),
+        (low_exclusive + 6, low_exclusive + 9, None),
+        (low_exclusive + 9, spans[9].id, None),
+    ]
+    assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
+    assert (await _get_cursor(db)).produced_through_id == spans[9].id
+
+
 async def test_waiting_work_does_not_stop_the_span_producer_queuing_new_spans(
     db: DbSessionFactory,
 ) -> None:

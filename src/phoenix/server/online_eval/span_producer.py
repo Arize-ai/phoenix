@@ -5,17 +5,17 @@ one replica scanning at a time so scans aren't repeated, but no write is fenced 
 The unique (span, project evaluator) work-unit key absorbs duplicate inserts. Each tick
 takes the lease and runs retention cleanup, which deletes old finished work.
 
-Each tick reads the next scan window, the span ids above the last window it read, at most
-``max_span_ids_per_tick`` of them, and queues the window's work per project evaluator at
-once. It keeps the window as an observation: the window's high water, its gaps (the ids in
-the window that were not there when it was read), and the database time of the read. After
-a window cut at ``max_span_ids_per_tick`` the next tick starts at once. Once an observation
-is older than the visibility lag, a tick settles it: it queues work for the gap ids that now
-exist and moves the span cursor to the window's high water. A gap id still absent then is
-left to the hourly catch-up scan, which re-reads a bounded id window behind the span cursor
-for spans an earlier scan passed over: those read before an evaluator was enabled, those of
-an evaluator whose filter failed when run, and spans that committed later than the
-visibility lag.
+Each tick reads the next scan window, the span ids above the last window it read and at
+most ``max_span_ids_per_tick`` ids wide, and queues the window's work per project evaluator
+at once. It keeps the window as an observation: the window's high water, where it ends, its
+gaps (the ids in the window that were not there when it was read), and the database time of
+the read. When more span ids are there to read than the window took, the next tick starts at
+once. Once an observation is older than the visibility lag, a tick settles it: it queues work
+for the gap ids that now exist and moves the span cursor to the window's high water. A gap id
+still absent then is left to the hourly catch-up scan, which re-reads a bounded id window
+behind the span cursor for spans an earlier scan passed over: those read before an evaluator
+was enabled, those of an evaluator whose filter failed when run, and spans that committed
+later than the visibility lag.
 
 Observations are kept in memory, so a replica that takes the lease over, or a producer that
 restarts, reads again from the span cursor; spans that already have work are not queued
@@ -119,8 +119,8 @@ class _ActiveProjectEvaluator:
 @dataclass(frozen=True)
 class _Observation:
     """A scan window as it was read: the span ids above ``low_exclusive`` through the high
-    water, its gaps as the first and last id of each run of ids that were absent, and the
-    database time just after the ids were read."""
+    water, where the window ends, its gaps as the first and last id of each run of ids that
+    were absent, and the database time just after the ids were read."""
 
     low_exclusive: int
     high_water: int
@@ -182,8 +182,8 @@ class SpanEvaluationProducer(DaemonTask):
             await asyncio.shield(asyncio.ensure_future(self._lease.release()))
 
     async def _tick(self) -> bool:
-        """Run one tick, returning whether its scan window was cut at
-        ``max_span_ids_per_tick``, so that more spans are already there to read."""
+        """Run one tick, returning whether its scan window was cut, so that more spans are
+        already there to read."""
         if not await self._lease.acquire():
             return False
         async with self._db() as session:
@@ -217,8 +217,8 @@ class SpanEvaluationProducer(DaemonTask):
                 return False
             produced_through_id = observation.high_water
 
-        num_span_ids = await self._scan_next_window(active, produced_through_id)
-        if num_span_ids is None:
+        window_was_cut = await self._scan_next_window(active, produced_through_id)
+        if window_was_cut is None:
             return False
 
         if time.monotonic() - self._last_catch_up_scan_at >= self._catch_up_scan_interval_seconds:
@@ -226,7 +226,7 @@ class SpanEvaluationProducer(DaemonTask):
                 return False
             await self._catch_up_scan(active, produced_through_id)
             self._last_catch_up_scan_at = time.monotonic()
-        return num_span_ids == self._max_span_ids_per_tick
+        return window_was_cut
 
     async def _load_cursor(self, session: AsyncSession) -> Optional[models.EvalSpanCursor]:
         """Read the cursor, starting it at the current span high water on first use."""
@@ -357,10 +357,10 @@ class SpanEvaluationProducer(DaemonTask):
         self,
         active: list[_ActiveProjectEvaluator],
         produced_through_id: int,
-    ) -> Optional[int]:
+    ) -> Optional[bool]:
         """Read the next scan window, queue its work, and keep it as an observation, returning
-        how many span ids it read. If another producer moved the cursor, nothing is written,
-        the observations are discarded, and None is returned."""
+        whether the window was cut with more span ids there to read. If another producer moved
+        the cursor, nothing is written, the observations are discarded, and None is returned."""
         low_exclusive = (
             self._observations[-1].high_water if self._observations else produced_through_id
         )
@@ -368,7 +368,7 @@ class SpanEvaluationProducer(DaemonTask):
             # The ids are read before the evaluator scans. Under READ COMMITTED each statement
             # reads its own snapshot, so a span that commits in between is both a gap and
             # scanned; read after the scans, it would be neither.
-            span_ids = list(
+            read_span_ids = list(
                 await session.scalars(
                     select(models.Span.id)
                     .where(models.Span.id > low_exclusive)
@@ -377,37 +377,41 @@ class SpanEvaluationProducer(DaemonTask):
                 )
             )
             observed_at = await current_database_time(session, self._db.dialect)
+            high_water = min(
+                read_span_ids[-1] if read_span_ids else low_exclusive,
+                low_exclusive + self._max_span_ids_per_tick,
+            )
+            span_ids = read_span_ids[: bisect_right(read_span_ids, high_water)]
             queued_count = 0
             if span_ids:
-                queued_count = await self._queue_window(
-                    session, active, low_exclusive, span_ids[-1]
-                )
+                queued_count = await self._queue_window(session, active, low_exclusive, high_water)
                 if not await self._cursor_is_at(session, produced_through_id):
                     await session.rollback()
                     self._observations.clear()
                     logger.warning("Online-eval span producer scan rolled back: the cursor moved")
                     return None
         self._count_queued(queued_count)
-        if span_ids:
+        if read_span_ids:
             self._observations.append(
                 _Observation(
                     low_exclusive=low_exclusive,
-                    high_water=span_ids[-1],
+                    high_water=high_water,
                     gaps=tuple(
                         (previous_id + 1, span_id - 1)
-                        for previous_id, span_id in zip([low_exclusive, *span_ids], span_ids)
+                        for previous_id, span_id in zip(
+                            [low_exclusive, *span_ids], [*span_ids, high_water + 1]
+                        )
                         if span_id > previous_id + 1
                     ),
                     observed_at=observed_at,
                 )
             )
-        high_water = (
-            self._observations[-1].high_water if self._observations else produced_through_id
-        )
         self._publish_span_cursor_lag(high_water - produced_through_id)
-        if len(span_ids) < self._max_span_ids_per_tick:
+        read_was_full = len(read_span_ids) == self._max_span_ids_per_tick
+        window_was_cut = read_was_full or len(span_ids) < len(read_span_ids)
+        if not window_was_cut:
             self._publish_ingest_rate(high_water, observed_at)
-        return len(span_ids)
+        return window_was_cut
 
     async def _settle_observation(
         self,
