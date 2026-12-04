@@ -11,7 +11,12 @@ import {
   useState,
 } from "react";
 import { graphql, usePaginationFragment } from "react-relay";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import {
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useSearchParams,
+} from "react-router";
 import { Cell, Pie, PieChart } from "recharts";
 
 import {
@@ -90,10 +95,7 @@ import { usePersistedState } from "@phoenix/hooks";
 import { useInterval } from "@phoenix/hooks/useInterval";
 import { useWordColor } from "@phoenix/hooks/useWordColor";
 import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
-import {
-  readFilterConditionParam,
-  withFilterConditionParam,
-} from "@phoenix/pages/project/filterConditionParam";
+import { withFilterConditionParam } from "@phoenix/pages/project/filterConditionParam";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
 import {
   floatFormatter,
@@ -114,6 +116,7 @@ import { ExperimentColumnSelector } from "./ExperimentColumnSelector";
 import { ExperimentFilterConditionField } from "./ExperimentFilterConditionField";
 import { useExperimentsDeltasViewSetting } from "./experimentsDeltasViewSetting";
 import { ExperimentSelectionToolbar } from "./ExperimentSelectionToolbar";
+import type { ExperimentUrlFilter } from "./experimentsLoader";
 import { useExperimentsMetricChartsViewSetting } from "./ExperimentsMetricsCharts";
 import { ExperimentsMetricsChartSelector } from "./ExperimentsMetricsChartSelector";
 
@@ -251,40 +254,39 @@ export const MemoizedTableBody = memo(
 
 export function ExperimentsTable({
   dataset,
-  appliedFilterCondition: initialAppliedFilterCondition,
+  appliedFilterCondition,
+  urlFilter,
 }: {
   dataset: ExperimentsTableFragment$key;
-  /**
-   * The filter condition the page query fetched the dataset's experiments
-   * with. The table owns the condition from then on, so the rows always match
-   * the condition it last applied.
-   */
-  appliedFilterCondition: string;
+  appliedFilterCondition: string | null;
+  urlFilter: ExperimentUrlFilter;
 }) {
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const [rowSelection, setRowSelection] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const { search } = useLocation();
-  const urlFilterCondition = readFilterConditionParam(
-    searchParams,
-    EXPERIMENT_FILTER_CONDITION_PARAM
-  );
+  const navigationType = useNavigationType();
   const [draft, setDraft] = useState<{
     urlCondition: string;
     value: string;
+    submittedCondition?: string;
   } | null>(null);
-  if (draft && draft.urlCondition !== urlFilterCondition) {
-    setDraft(null);
+  const isPreviousDraft =
+    draft !== null && draft.urlCondition !== urlFilter.condition;
+  if (isPreviousDraft) {
+    const shouldKeepDraft =
+      navigationType === "REPLACE" &&
+      draft.submittedCondition === urlFilter.condition &&
+      draft.value !== urlFilter.condition;
+    setDraft(
+      shouldKeepDraft
+        ? { urlCondition: urlFilter.condition, value: draft.value }
+        : null
+    );
   }
-  const draftValue =
-    draft?.urlCondition === urlFilterCondition ? draft.value : null;
-  const filterFieldValue = draftValue ?? urlFilterCondition;
-  // The last condition that passed validation, which the rows match.
-  const [filterCondition, setFilterCondition] = useState(
-    initialAppliedFilterCondition
-  );
-  const requestedFilterConditionRef = useRef(initialAppliedFilterCondition);
-  const isFiltered = Boolean(filterCondition);
+  const draftValue = isPreviousDraft ? null : (draft?.value ?? null);
+  const filterFieldValue = draftValue ?? urlFilter.condition;
+  const isFiltered = Boolean(appliedFilterCondition);
   const {
     isExpanded: areRowsExpanded,
     setIsExpanded: setAreRowsExpanded,
@@ -469,43 +471,31 @@ export function ExperimentsTable({
 
   const refetchExperiments = ({
     fetchPolicy,
-    condition = requestedFilterConditionRef.current,
   }: {
     fetchPolicy: "network-only" | "store-and-network";
-    condition?: string;
   }) => {
-    requestedFilterConditionRef.current = condition;
     startTransition(() => {
-      setFilterCondition(condition);
-      refetch(
-        { experimentFilterCondition: condition || null },
-        { fetchPolicy }
-      );
+      refetch({}, { fetchPolicy });
     });
-  };
-
-  const applyFilterCondition = (condition: string) => {
-    if (condition !== requestedFilterConditionRef.current) {
-      refetchExperiments({ fetchPolicy: "network-only", condition });
-    }
   };
 
   const onValidFilterCondition = (condition: string) => {
     if (
-      draftValue !== null &&
-      (searchParams.get(EXPERIMENT_FILTER_CONDITION_PARAM) ?? "") !== condition
+      !draft ||
+      (searchParams.get(EXPERIMENT_FILTER_CONDITION_PARAM) ?? "") === condition
     ) {
-      setSearchParams(
-        (prev) =>
-          withFilterConditionParam(
-            prev,
-            EXPERIMENT_FILTER_CONDITION_PARAM,
-            condition
-          ),
-        { replace: true }
-      );
+      return;
     }
-    applyFilterCondition(condition);
+    setDraft({ ...draft, submittedCondition: condition });
+    setSearchParams(
+      (prev) =>
+        withFilterConditionParam(
+          prev,
+          EXPERIMENT_FILTER_CONDITION_PARAM,
+          condition
+        ),
+      { replace: true }
+    );
   };
 
   const hasRunningExperiments = useMemo(
@@ -1063,16 +1053,16 @@ export function ExperimentsTable({
             <ExperimentFilterConditionField
               datasetId={data.id}
               value={filterFieldValue}
+              urlFilter={urlFilter}
               isUserDraft={draftValue !== null}
               onChange={(value) =>
-                setDraft({ urlCondition: urlFilterCondition, value })
+                setDraft((previous) => ({
+                  ...previous,
+                  urlCondition: urlFilter.condition,
+                  value,
+                }))
               }
               onValidCondition={onValidFilterCondition}
-              onValidationFailed={() => {
-                if (draftValue === null) {
-                  applyFilterCondition("");
-                }
-              }}
             />
           </div>
           <ExperimentsMetricsChartSelector />

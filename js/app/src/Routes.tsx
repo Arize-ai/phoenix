@@ -25,6 +25,10 @@ import {
 } from "@phoenix/pages/dataset/evaluators/EvaluatorTracePage";
 import { EvaluatorsPage } from "@phoenix/pages/evaluators/EvaluatorsPage";
 import { evaluatorsPageLoader } from "@phoenix/pages/evaluators/evaluatorsPageLoader";
+import {
+  experimentsLoader,
+  revalidateExperiments,
+} from "@phoenix/pages/experiments/experimentsLoader";
 import { RootLayout } from "@phoenix/pages/RootLayout";
 import { settingsPromptsPageLoader } from "@phoenix/pages/settings/prompts/settingsPromptsPageLoader";
 import { RetentionPolicyDetailsDrawer } from "@phoenix/pages/settings/RetentionPolicyDetailsDrawer";
@@ -647,10 +651,17 @@ export const appRouteObjects = createRoutesFromElements(
               loader={datasetLoader}
               shouldRevalidate={revalidateUnlessOnlySearchChanges}
             >
-              <Route index element={<ExperimentsPage />} />
+              <Route
+                index
+                element={<ExperimentsPage />}
+                loader={experimentsLoader}
+                shouldRevalidate={revalidateExperiments}
+              />
               <Route
                 path="experiments"
                 element={<ExperimentsPage />}
+                loader={experimentsLoader}
+                shouldRevalidate={revalidateExperiments}
                 handle={{
                   agentRoute: {
                     label: "Dataset Experiments",

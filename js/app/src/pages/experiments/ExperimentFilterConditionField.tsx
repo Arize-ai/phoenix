@@ -10,6 +10,7 @@ import {
   experimentFilterSnippets,
 } from "./experimentFilterDSL";
 import { validateExperimentFilterCondition } from "./experimentFilterValidation";
+import type { ExperimentUrlFilter } from "./experimentsLoader";
 
 /**
  * A filter expression field for a dataset's experiments, such as
@@ -18,22 +19,29 @@ import { validateExperimentFilterCondition } from "./experimentFilterValidation"
 export function ExperimentFilterConditionField({
   datasetId,
   value,
+  urlFilter,
   isUserDraft,
   onChange,
   onValidCondition,
-  onValidationFailed,
 }: {
   datasetId: string;
   value: string;
+  urlFilter: ExperimentUrlFilter;
   isUserDraft: boolean;
   onChange: (condition: string) => void;
   onValidCondition: (condition: string) => void;
-  onValidationFailed: () => void;
 }) {
   const validateCondition = useCallback(
-    (condition: string) =>
-      validateExperimentFilterCondition({ condition, datasetId }),
-    [datasetId]
+    async (condition: string) => {
+      if (condition !== urlFilter.condition) {
+        return validateExperimentFilterCondition({ condition, datasetId });
+      }
+      if (!urlFilter.validation) {
+        throw new Error("The condition could not be validated");
+      }
+      return urlFilter.validation;
+    },
+    [datasetId, urlFilter]
   );
 
   const {
@@ -61,10 +69,9 @@ export function ExperimentFilterConditionField({
         }
         if (isUserDraft) {
           recordValidCondition(condition);
+          onValidCondition(condition);
         }
-        onValidCondition(condition);
       }}
-      onValidationFailed={onValidationFailed}
     />
   );
 }

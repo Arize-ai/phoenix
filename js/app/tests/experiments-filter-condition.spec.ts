@@ -3,6 +3,7 @@ import {
   type APIRequestContext,
   expect,
   type Page,
+  type Request,
   test,
 } from "@playwright/test";
 
@@ -156,6 +157,56 @@ test.describe("Experiments filter condition", () => {
     await expect.poll(() => urlFilterCondition(page)).toBe(secondCondition);
     await expect(filterField(page)).toHaveText(secondCondition);
     await expectExperiments(page, [CLAUDE]);
+  });
+
+  test("preserves a newer draft while a filter navigation finishes", async ({
+    page,
+  }) => {
+    const submittedCondition = 'metadata["model"] == "gpt-5"';
+    const newerDraft = "repetitions >";
+    await page.goto(`/datasets/${datasetId}/experiments`);
+    await expectExperiments(page, ALL_EXPERIMENTS);
+
+    let releaseRequest: () => void = () => {};
+    const holdRequest = new Promise<void>((resolve) => {
+      releaseRequest = resolve;
+    });
+    const isSubmittedExperimentsQuery = (request: Request): boolean => {
+      if (!new URL(request.url()).pathname.endsWith("/graphql")) {
+        return false;
+      }
+      const body = request.postDataJSON() as {
+        query?: string;
+        variables?: { experimentFilterCondition?: string };
+      };
+      return (
+        body.query?.startsWith("query ExperimentsPageQuery(") === true &&
+        body.variables?.experimentFilterCondition === submittedCondition
+      );
+    };
+    await page.route("**/graphql", async (route) => {
+      if (isSubmittedExperimentsQuery(route.request())) {
+        await holdRequest;
+      }
+      await route.continue();
+    });
+
+    try {
+      await Promise.all([
+        page.waitForRequest(isSubmittedExperimentsQuery),
+        filterField(page).fill(submittedCondition),
+      ]);
+      await filterField(page).fill(newerDraft);
+    } finally {
+      releaseRequest();
+    }
+
+    await expect.poll(() => urlFilterCondition(page)).toBe(submittedCondition);
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+    await expect(filterField(page)).toHaveText(newerDraft);
+    await expect(
+      page.getByRole("button", { name: "Filter condition error" })
+    ).toBeVisible();
   });
 
   test("says No results when the condition matches nothing", async ({

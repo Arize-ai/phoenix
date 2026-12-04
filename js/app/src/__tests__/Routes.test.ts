@@ -1,5 +1,6 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
+import { revalidateExperiments } from "@phoenix/pages/experiments/experimentsLoader";
 import {
   revalidateOnDatasetChange,
   revalidateOnProjectChange,
@@ -142,5 +143,22 @@ describe("revalidateUnlessOnlySearchChanges", () => {
     });
 
     expect(revalidateUnlessOnlySearchChanges(args)).toBe(true);
+  });
+});
+
+describe("revalidateExperiments", () => {
+  const listPath = "/datasets/dataset-1/experiments";
+  const filteredPath = `${listPath}?experimentFilterCondition=repetitions%20%3E%201`;
+
+  it.each([
+    [listPath, filteredPath, true],
+    [filteredPath, listPath, true],
+    [listPath, `${listPath}?unrelated=1`, false],
+    [listPath, `${listPath}/experiment-1`, false],
+    [listPath, listPath, true],
+  ])("revalidating %s → %s returns %s", (currentPath, nextPath, expected) => {
+    expect(revalidateExperiments(makeArgs({ currentPath, nextPath }))).toBe(
+      expected
+    );
   });
 });

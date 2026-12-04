@@ -34,36 +34,11 @@ export async function validateExperimentFilterCondition({
         }
       }
     `,
-    { condition, id: datasetId }
+    { condition, id: datasetId },
+    { fetchPolicy: "store-or-network" }
   ).toPromise();
   if (!validationResult?.dataset.validateExperimentFilterCondition) {
     throw new Error("Experiment filter condition validation is null");
   }
   return validationResult.dataset.validateExperimentFilterCondition;
-}
-
-/**
- * Returns the condition to fetch a dataset's experiments with: the condition
- * itself when the server accepts it, otherwise no condition. A link can carry a
- * condition the server rejects, and querying with it would fail the whole page.
- */
-export async function getSettledExperimentFilterCondition({
-  condition,
-  datasetId,
-}: {
-  condition: string;
-  datasetId: string;
-}): Promise<string> {
-  if (!condition) {
-    return "";
-  }
-  try {
-    const { isValid } = await validateExperimentFilterCondition({
-      condition,
-      datasetId,
-    });
-    return isValid ? condition : "";
-  } catch {
-    return "";
-  }
 }
