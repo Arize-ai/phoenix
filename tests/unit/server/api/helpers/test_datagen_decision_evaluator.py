@@ -34,9 +34,9 @@ from phoenix.server.api.helpers.decision_clients import (
     TypeSafeDecisionClient,
 )
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
+from phoenix.server.encryption import EncryptionService
 from phoenix.server.evaluators.resolution import build_decision_evaluator
 from phoenix.server.evaluators.snapshots import capture_decision_evaluator_definition
-from phoenix.server.redaction import Redactor
 from phoenix.server.types import DbSessionFactory
 
 _DATASET_NAME = "px-datagen-typed-decisions"
@@ -374,10 +374,25 @@ async def test_seed_refuses_an_accuracy_binding_to_another_evaluator(
         await anyio.to_thread.run_sync(seed)
 
 
+async def _read_stored_api_key(db: DbSessionFactory, provider_global_id: str) -> str:
+    async with db() as session:
+        blob = await session.scalar(
+            select(models.GenerativeModelCustomProvider.config).where(
+                models.GenerativeModelCustomProvider.id
+                == int(GlobalID.from_id(provider_global_id).node_id)
+            )
+        )
+    assert blob is not None
+    config = json.loads(EncryptionService(secret=SecretStr("")).decrypt(blob))
+    authentication = next(
+        value for key, value in config.items() if key.endswith("_authentication_method")
+    )
+    return str(authentication["api_key"])
+
+
 async def test_seed_custom_providers_creates_each_once_with_blank_url_and_preserves_edits(
     httpx_client: httpx2.AsyncClient,
     db: DbSessionFactory,
-    redactor: Redactor,
 ) -> None:
     writes: list[str] = []
     seed = _forwarding_seeder(httpx_client, seed_custom_providers, writes)
@@ -436,39 +451,19 @@ async def test_seed_custom_providers_creates_each_once_with_blank_url_and_preser
     assert nodes["px-datagen-openai"]["provider"] == "openai"
     assert nodes["px-datagen-openai"]["sdk"] == "OPENAI"
     assert nodes["px-datagen-openai"]["modelTypes"] == ["CHAT", "DECISION"]
-    assert (
-        redactor.unredact(
-            nodes["px-datagen-openai"]["config"]["openaiAuthenticationMethod"]["apiKey"]
-        )
-        == "fake"
-    )
+    assert await _read_stored_api_key(db, nodes["px-datagen-openai"]["id"]) == "fake"
     assert nodes["px-datagen-openai"]["config"]["openaiClientKwargs"] is None
     assert nodes["px-datagen-anthropic"]["provider"] == "anthropic"
     assert nodes["px-datagen-anthropic"]["sdk"] == "ANTHROPIC"
-    assert (
-        redactor.unredact(
-            nodes["px-datagen-anthropic"]["config"]["anthropicAuthenticationMethod"]["apiKey"]
-        )
-        == "fake"
-    )
+    assert await _read_stored_api_key(db, nodes["px-datagen-anthropic"]["id"]) == "fake"
     assert nodes["px-datagen-anthropic"]["config"]["anthropicClientKwargs"] is None
     assert nodes["px-datagen-google"]["provider"] == "google"
     assert nodes["px-datagen-google"]["sdk"] == "GOOGLE_GENAI"
-    assert (
-        redactor.unredact(
-            nodes["px-datagen-google"]["config"]["googleGenaiAuthenticationMethod"]["apiKey"]
-        )
-        == "fake"
-    )
+    assert await _read_stored_api_key(db, nodes["px-datagen-google"]["id"]) == "fake"
     assert nodes["px-datagen-google"]["config"]["googleGenaiClientKwargs"] is None
     assert nodes["px-datagen-typesafe"]["provider"] == "typesafe"
     assert nodes["px-datagen-typesafe"]["sdk"] == "TYPESAFE"
-    assert (
-        redactor.unredact(
-            nodes["px-datagen-typesafe"]["config"]["typesafeAuthenticationMethod"]["apiKey"]
-        )
-        == "fake"
-    )
+    assert await _read_stored_api_key(db, nodes["px-datagen-typesafe"]["id"]) == "fake"
     assert nodes["px-datagen-typesafe"]["config"]["typesafeClientKwargs"] is None
 
     # Adding a base URL on a seeded provider is preserved across re-seeding, and
