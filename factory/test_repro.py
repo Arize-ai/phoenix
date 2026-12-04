@@ -117,7 +117,8 @@ def test_rejected_report_never_reaches_reproducer(
 ) -> None:
     gh, scan, run_agent, publish = issue_run(admission_problem="the report needs maintainer review")
 
-    assert scan.call_args.kwargs["for_repro"]
+    assert scan.call_args.kwargs["additional_policy"] == repro.ISSUE_ELIGIBILITY_POLICY
+    assert not scan.call_args.kwargs["log_details"]
     run_agent.assert_not_called()
     assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
     assert "needs maintainer review" in publish.call_args.kwargs["body"]

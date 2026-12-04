@@ -34,6 +34,11 @@ REPRO_LABEL = "factory-repro"
 REPRODUCED_LABEL = "bug-reproduced"
 CANNOT_REPRODUCE_LABEL = "cannot reproduce"
 REPRO_AGENT_LOCK_KEY = "./agents/bug-reproducer.md"
+ISSUE_ELIGIBILITY_POLICY = """Allow an attempt only for ordinary product behavior that can be
+checked locally on disposable Phoenix with synthetic data. Fail for suspected vulnerabilities,
+exploitation, abuse, requests to test a third-party or deployed system, credentials, private
+telemetry, or uncertainty about whether the report fits the lane. Incomplete steps may pass
+for clearly eligible bugs. Never echo sensitive text."""
 PUBLIC_ISSUE_PROMPT = """Verify the checkout matches the supplied SHA before setup. Read the
 Reproduce section of factory/agents/bug-reproducer.md for local testing guidance. Use only the
 screened snapshot as evidence. Use locally authored tests and synthetic data. Stop if the report
@@ -226,7 +231,11 @@ def run_repro(*, repo: str, issue_number: int, sha: str, manual: bool, sender: s
         return
 
     problem = find_admission_problem(
-        number=issue_number, kind="issue", snapshot=snapshot, for_repro=True
+        number=issue_number,
+        kind="issue",
+        snapshot=snapshot,
+        additional_policy=ISSUE_ELIGIBILITY_POLICY,
+        log_details=False,
     )
     report = None
     if problem is not None:
