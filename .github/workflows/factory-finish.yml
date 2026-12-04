@@ -48,7 +48,7 @@ jobs:
       - name: Install admission scanner
         env:
           UV_TOOL_BIN_DIR: ${{ runner.temp }}/factory-scan-bin
-        run: uv tool install --python 3.12 --with pydantic==2.11.9 semgrep==1.144.0
+        run: uv tool install --python 3.12 --with pydantic==2.11.9 semgrep==1.187.0
 
       - name: Cache admission decisions
         uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4

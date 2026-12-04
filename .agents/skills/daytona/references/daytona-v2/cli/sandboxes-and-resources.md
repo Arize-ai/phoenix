@@ -53,6 +53,9 @@ With --region, also show which types are available in that region:
 AVAILABLE is "exact" when the requested type is available, "fallback" when a
 higher tier of the same architecture serves it, and "-" when nothing does.
 
+Under the table, each covered region's default architecture and type for a create
+that names no CPU type; JSON and YAML carry the catalog's regions and arches next to items.
+
 ```shell
 daytona cpu-type list [flags]
 ```
@@ -135,6 +138,7 @@ Capture a sandbox filesystem as an image
 
 Capture only a sandbox disk as an image. For memory capture, use `daytona snapshot create`.
 A macOS sandbox must be persistent and stopped; the capture answers DISK_NOT_READY while its disk is not ready yet (retry later).
+A Linux or Windows sandbox still starting, or a macOS sandbox still stopping, is retried for up to 30 seconds before capture is accepted.
 Requires write:images and write:sandboxes.
 A name may not start with a resource id prefix (img_, snap_, sbx_, vol_, fn_): 400 IMAGE_NAME_RESERVED.
 A --name that already exists answers 409 IMAGE_NAME_TAKEN.
@@ -153,7 +157,8 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--name` |  | `string` |  | image name |
+| `--idle-expiry` |  | `DURATION` |  | idle retention of an anonymous image (Go duration in whole seconds, or max): it is deleted once that long passes without a sandbox created from it; omitted or max uses the longest the platform allows (7 days by default). Not with a name: a named image is permanent |
+| `--name` |  | `string` |  | image name (omitted: an anonymous image, kept for --idle-expiry) |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 
@@ -164,15 +169,19 @@ Import an image from a registry ref
 A name may not start with a resource id prefix (img_, snap_, sbx_, vol_, fn_): 400 IMAGE_NAME_RESERVED.
 A name that already exists for different content or import options (ref, region, CPU architecture) answers
 409 IMAGE_NAME_TAKEN and changes nothing; repeating an identical import returns the existing image.
+Without a name (here or in --file) the image is anonymous: it is kept for --idle-expiry after its last use
+(omitted, the longest the platform allows: 7 days by default);
+`daytona image promote` names it and makes it permanent.
 
 ```shell
-daytona image create <name> [flags]
+daytona image create [name] [flags]
 ```
 
 __Examples__
 
 ```shell
 daytona image create my-base --ref python:3.12
+daytona image create --ref python:3.12 --idle-expiry 24h
 ```
 
 __Flags__
@@ -180,6 +189,7 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
+| `--idle-expiry` |  | `DURATION` |  | idle retention of an anonymous image (Go duration in whole seconds, or max): it is deleted once that long passes without a sandbox created from it; omitted or max uses the longest the platform allows (7 days by default). Not with a name: a named image is permanent |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--ref` |  | `string` |  | registry ref to import |
 | `--region` |  | `REGION` |  | region to create the image in (default: the project's, then the organization's, then the platform's) |
@@ -205,14 +215,17 @@ daytona image delete <id-or-name> --yes
 
 Get one image
 
+Get one image by its img_… id or its name. The name search is reserved for the search route: read an image named search by its id.
+
 ```shell
-daytona image get <id>
+daytona image get <id-or-name>
 ```
 
 __Examples__
 
 ```shell
-daytona image get <id>
+daytona image get img_123
+daytona image get py312
 ```
 
 ### daytona image list
@@ -240,7 +253,7 @@ __Flags__
 | `--anonymous` |  | `string` |  | true lists only anonymous images, false only named ones (the default) |
 | `--cursor` |  | `string` |  | opaque continuation token |
 | `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
-| `--name` |  | `string` |  | filter by exact image name |
+| `--name` |  | `string` |  | filter by exact image name (an explicit empty name is sent as name=, as the Python and TypeScript SDKs send it) |
 | `--platform` |  | `string` |  | platform images: true (only platform images)\|false (only the project's, the default)\|any (both) |
 | `--region` |  | `REGION` |  | list only the images available in this region or a region inside it (region_id or region_ids; default: every region); a page can then hold fewer than --limit items |
 | `--sandbox` |  | `string` |  | filter captures by source sandbox id |
@@ -346,6 +359,7 @@ List regions
 
 List your regions, indenting each region under its parent.
 Columns are NAME, ID, PRICE MULTIPLIER and AVAILABLE.
+The region a create that names no region goes to is marked (default); JSON and YAML name it in default_region_id (null when it is not listed).
 AVAILABLE says whether a create can name the region; a create can still fail for lack of capacity.
 PRICE MULTIPLIER is the region's rate relative to the base price. It needs a login with read:billing in the selected organization, and shows - otherwise (null in JSON and YAML).
 
@@ -420,7 +434,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
-| `--auto-renew` |  | `bool` |  | renew while a sandbox is active; create-macos requires --reservation new |
+| `--auto-renew` |  | `bool` |  | renew while a sandbox is active |
 | `--count` |  | `N` |  | how many Macs to reserve, 1 to 100 (calls POST /reservations/bulk; default: one Mac through POST /reservations) |
 | `--dry-run` |  | `bool` |  | print the price and the free Macs from GET /mac-catalog and reserve nothing |
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
@@ -532,6 +546,7 @@ __Commands__
 
 | Command | Description |
 | :------ | :---------- |
+| [`daytona sandbox access-token`](#daytona-sandbox-access-token) | Mint a scoped, short-lived access token for one sandbox |
 | [`daytona sandbox cp`](#daytona-sandbox-cp) | Copy files to or from a sandbox |
 | [`daytona sandbox create`](#daytona-sandbox-create) | Create a sandbox from an image |
 | [`daytona sandbox create-from-snapshot`](#daytona-sandbox-create-from-snapshot) | Create a sandbox from a snapshot |
@@ -543,11 +558,15 @@ __Commands__
 | [`daytona sandbox get`](#daytona-sandbox-get) | Get one sandbox |
 | [`daytona sandbox list`](#daytona-sandbox-list) | List sandboxes |
 | [`daytona sandbox logs`](#daytona-sandbox-logs) | Read sandbox logs |
+| [`daytona sandbox network-policy`](#daytona-sandbox-network-policy) | Read, replace and reset a sandbox's egress network policy |
 | [`daytona sandbox pause`](#daytona-sandbox-pause) | Pause a sandbox |
 | [`daytona sandbox port`](#daytona-sandbox-port) | Inspect sandbox ports, expose them and mint preview URLs |
 | [`daytona sandbox process`](#daytona-sandbox-process) | Inspect and control sandbox processes |
+| [`daytona sandbox restart`](#daytona-sandbox-restart) | Restart a sandbox |
 | [`daytona sandbox resume`](#daytona-sandbox-resume) | Resume a sandbox |
 | [`daytona sandbox search`](#daytona-sandbox-search) | Search sandboxes across regions |
+| [`daytona sandbox secrets`](#daytona-sandbox-secrets) | Read and replace the project secrets attached to a sandbox |
+| [`daytona sandbox session`](#daytona-sandbox-session) | Run commands in persistent shell sessions |
 | [`daytona sandbox ssh`](#daytona-sandbox-ssh) | Open SSH through the sandbox gateway |
 | [`daytona sandbox start`](#daytona-sandbox-start) | Start a sandbox |
 | [`daytona sandbox stop`](#daytona-sandbox-stop) | Stop a sandbox |
@@ -555,14 +574,56 @@ __Commands__
 | [`daytona sandbox usage`](#daytona-sandbox-usage) | Read sandbox usage |
 | [`daytona sandbox wait`](#daytona-sandbox-wait) | Wait for a sandbox status |
 
+### daytona sandbox access-token
+
+Mint a scoped, short-lived access token for one sandbox
+
+Mint an access token for one sandbox (POST /sandboxes/\{id\}/access-token) and print it. The token authorizes
+the sandbox's services (toolbox, SSH, desktop, private previews) and its self-service routes for exactly the
+granted operations and ports: hand it to a collaborator, a CI job or a browser instead of an API key. It cannot
+be refreshed and cannot mint other credentials. The output carries the token: treat it as a secret.
+--operations takes the sandbox-operation vocabulary (toolbox, toolbox:exec, toolbox:fs, toolbox:git, desktop,
+ssh, sandbox:stop, sandbox:pause, sandbox:delete); omitted grants everything the caller may grant, and none
+grants no operation (a ports-only token). --ports names the private-preview ports the token reaches; omitted
+grants every port, none grants no port. Requires write:sandboxes.
+
+```shell
+daytona sandbox access-token <sandbox> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox access-token <sandbox> --operations ssh --ports none --ttl 10m
+daytona sandbox access-token <sandbox> --operations none --ports 3000,8080
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--operations` |  | `string` |  | operations to grant, comma-separated, or none (default: everything the caller may grant) |
+| `--ports` |  | `string` |  | private-preview ports the token may reach, comma-separated, or none (default: every port) |
+| `--ttl` |  | `DURATION` |  | token lifetime (Go duration in whole seconds; default: the platform's, 1h unless configured; the platform caps it) |
+
 ### daytona sandbox cp
 
 Copy files to or from a sandbox
 
-Copies one file over a pre-signed toolbox URL minted by the API (POST /sandboxes/\{id\}/files/sign). A file copied onto an existing sandbox directory lands inside it, as with POSIX cp; a local directory needs -r. With -r, destination handling matches POSIX cp -r: if the destination ends with / (or is an existing local directory on download), the source directory is copied into it as \<dest\>/\<basename(src)\>; otherwise the destination path is the new directory itself.
+Copies one file over a pre-signed toolbox URL minted by the API (POST /sandboxes/\{id\}/files/sign). A file copied onto an existing sandbox directory lands inside it, as with POSIX cp; a local directory needs -r. With -r, destination handling matches POSIX cp -r: if the destination ends with / (or is an existing local directory on download), the source directory is copied into it as \<dest\>/\<basename(src)\>; otherwise the destination path is the new directory itself. A file upload creates the missing parent directories of its remote destination, where the sandbox user may create them.
+A local endpoint of - is stdin (upload) or stdout (download), for one file; a local file named - is ./-. An upload from stdin needs a remote file path, not a directory.
+In JSON or YAML output (the default when stdout is not a terminal, or -o json|yaml) a finished copy prints \{source, destination, bytes\}, or \{source, destination, recursive\} for -r, where destination is where the file or directory landed (the local path for a download, \<sandbox-id\>:\<remote path\> for an upload); a download to stdout prints only the file. Table output (-o table, or the default at a terminal) prints no acknowledgement.
 
 ```shell
 daytona sandbox cp <src> <dst> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox cp ./app.py <sandbox-id>:/home/daytona/app.py
+daytona sandbox cp <sandbox-id>:/var/log/app.log - | tail
+tar -cf - src | daytona sandbox cp - <sandbox-id>:/tmp/src.tar
 ```
 
 __Flags__
@@ -576,7 +637,8 @@ __Flags__
 Create a sandbox from an image
 
 Create a Linux sandbox from an image (POST /sandboxes). The SDK twin is create(\[image\], …).
-Without --image the sandbox boots the platform default image.
+Without --image the sandbox boots the platform default image, where the deployment has one: otherwise the create fails with DEFAULT_IMAGE_NOT_CONFIGURED, so register an image first (daytona image create NAME --ref REGISTRY_REF) and pass --image.
+Use --persistent for stop/start, pause/resume and fork: disk survives stop/start; memory and processes survive pause/resume. Attached volumes prevent pause and fork, not persistent creation. Unless a per-create policy or project lifecycle default overrides it, the platform lifecycle pauses a persistent sandbox after 300s instead of deleting it.
 
 ```shell
 daytona sandbox create [flags]
@@ -586,7 +648,7 @@ __Examples__
 
 ```shell
 daytona sandbox create
-daytona sandbox create --image py312
+daytona sandbox create --persistent
 daytona sandbox create --image py312 --name example-user --server-wait 60s --create-ttl 1h
 daytona sandbox create --image py312 --lifecycle-timeout 2h --on-lifecycle-timeout delete
 ```
@@ -609,15 +671,16 @@ __Flags__
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--idempotency-key` |  | `string` |  | idempotency key |
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires |
-| `--image` |  | `string` |  | image name or img_… id (default: the platform default image) |
+| `--image` |  | `string` |  | image name or img_… id (default: the platform default image, where the deployment has one) |
 | `--label` |  | `stringArray` |  | label KEY=VALUE (repeatable) |
 | `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; re-arms on every start |
 | `--memory` |  | `int32` |  | memory in MiB |
 | `--memory-max` |  | `int32` |  | memory limit in MiB; equal to --memory for a fixed shape |
 | `--name` |  | `string` |  | sandbox name |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
-| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete |
-| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete |
+| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop/pause on persistent Linux |
+| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop/pause on persistent Linux |
+| `--persistent` |  | `bool` |  | keep disk across stop/start and memory/processes across pause/resume; required for Linux stop/start, pause/resume and fork; volumes prevent pause and fork; platform lifecycle pauses after 300s unless a per-create policy or project lifecycle default overrides it |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
 | `--secret` |  | `stringArray` |  | secret name to attach (repeatable) |
@@ -625,7 +688,7 @@ __Flags__
 | `--spot` |  | `bool` |  | use the spot tier |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
 | `--user` |  | `string` |  | default sandbox OS user |
-| `--volume` |  | `stringArray` |  | volume mount VOLUME:MOUNT_PATH\[:SUBPATH\]\[:ro\] (repeatable; a trailing :ro mounts read-only) |
+| `--volume` |  | `stringArray` |  | volume mount VOLUME:MOUNT_PATH\[:SUBPATH\]\[:ro\] (repeatable; a trailing :ro asks for a read-only mount, which only bucket volumes support). A third segment ro is always read as the read-only flag, never a subpath; a subpath named ro needs VOLUME:MOUNT_PATH:ro:ro, or --file for read-write. There is no :rw |
 
 ### daytona sandbox create-from-snapshot
 
@@ -656,8 +719,8 @@ __Flags__
 | `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; re-arms on every start |
 | `--name` |  | `string` |  | sandbox name |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
-| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete |
-| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete |
+| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop/pause on persistent Linux |
+| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop/pause on persistent Linux |
 | `--port` |  | `stringArray` |  | platform port mapping as PORT or PORT/PROTO (repeatable); not a preview URL (see: daytona sandbox port expose) |
 | `--region` |  | `REGION` |  | region to create the sandbox in (default: the project's, then the organization's, then earth) |
 | `--server-wait` |  | `DURATION` |  | how long the server holds the create response for the sandbox to reach running (Go duration; 0s answers at once; server default 3s); the CLI still waits for running unless --no-wait |
@@ -689,7 +752,7 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--allow-cidr` |  | `stringArray` |  | network policy: allowed IPv4 address or CIDR, any port (repeatable; needs --block-all or --allow-domain) |
 | `--allow-domain` |  | `stringArray` |  | network policy: allowed hostname or \*.wildcard (repeatable; implies --block-all) |
-| `--auto-renew` |  | `bool` |  | renew while a sandbox is active; create-macos requires --reservation new |
+| `--auto-renew` |  | `bool` |  | renew while a sandbox is active; only with --reservation new |
 | `--block-all` |  | `bool` |  | network policy: deny all egress not explicitly allowed |
 | `--cores` |  | `N` |  | CPU cores, minimum 4; a Mac core is one CPU of the Mac (default: the Mac model's default size) |
 | `--create-ttl` |  | `DURATION` |  | deadline (Go duration) for the sandbox to reach running, queued or booting, before the server deletes it; max = the server's maximum (server default 1h) |
@@ -799,6 +862,8 @@ __Flags__
 | `--cwd` |  | `string` |  | working directory inside the sandbox |
 | `--env` |  | `stringArray` |  | environment variable to set (KEY=VALUE, repeatable) |
 | `--execution-timeout` |  | `duration` |  | server-side execution deadline (positive Go duration, rounded up to milliseconds) |
+| `--name` |  | `string` |  | live name of the process while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); other process commands accept it in place of the id |
+| `--tag` |  | `string` |  | tag the process (\[A-Za-z0-9._-\], 1-128 characters) so `sandbox process list --tag` finds it and `sandbox process kill-all --tag` kills it with everything it started |
 | `--timeout` |  | `DURATION` | `10m` | how long the command may run before the CLI stops waiting (Go duration; exit 8) |
 | `--tty` |  | `bool` |  | run the command in a PTY sized to this terminal and attach interactively (1-65535 columns and rows; a Windows sandbox refuses more than 32767) |
 | `--user` |  | `string` |  | sandbox OS user to run the command as |
@@ -806,6 +871,11 @@ __Flags__
 ### daytona sandbox fork
 
 Fork a sandbox
+
+A sandbox still starting, stopping or pausing is retried for up to 30 seconds before the fork is accepted.
+Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
+A sandbox with attached volumes cannot fork (409).
 
 ```shell
 daytona sandbox fork <id> [flags]
@@ -821,6 +891,7 @@ __Flags__
 
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
+| `--memory` |  | `bool` |  | include the source's memory, so the fork continues its running processes (the default on Linux); --memory=false copies only the disk and does not pause the source; a macOS fork is always disk only |
 | `--name` |  | `string` |  | fork name |
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
@@ -889,9 +960,91 @@ __Flags__
 | `--entrypoint` |  | `bool` |  | read entrypoint logs |
 | `--follow` |  | `bool` |  | poll for new log bytes until interrupted |
 
+### daytona sandbox network-policy
+
+Read, replace and reset a sandbox's egress network policy
+
+Read, replace and reset the egress network policy of a sandbox. A change applies asynchronously: `get` shows
+the desired and the applied rules and their revisions.
+
+```shell
+daytona sandbox network-policy
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona sandbox network-policy get`](#daytona-sandbox-network-policy-get) | Show a sandbox's network policy |
+| [`daytona sandbox network-policy reset`](#daytona-sandbox-network-policy-reset) | Remove a sandbox's network policy (open network access) |
+| [`daytona sandbox network-policy set`](#daytona-sandbox-network-policy-set) | Replace a sandbox's network policy |
+
+### daytona sandbox network-policy get
+
+Show a sandbox's network policy
+
+Show a sandbox's requested and applied network policy (null rules: open network access) and the etag `set` and `reset` take as --if-match. Requires read:sandboxes.
+
+```shell
+daytona sandbox network-policy get <sandbox>
+```
+
+### daytona sandbox network-policy reset
+
+Remove a sandbox's network policy (open network access)
+
+Remove a sandbox's network policy, returning it to open network access. Requires write:sandboxes.
+
+```shell
+daytona sandbox network-policy reset <sandbox> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox network-policy reset <sandbox>
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+
+### daytona sandbox network-policy set
+
+Replace a sandbox's network policy
+
+Replace a sandbox's whole network policy, with the same flags as `sandbox create`. A domain list implies
+--block-all; --allow-cidr needs --block-all or --allow-domain. `reset` returns the sandbox to open network
+access. Requires write:sandboxes.
+
+```shell
+daytona sandbox network-policy set <sandbox> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox network-policy set <sandbox> --allow-domain pypi.org --allow-domain '*.github.com'
+daytona sandbox network-policy set <sandbox> --block-all --allow-cidr 10.0.0.0/8
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--allow-cidr` |  | `stringArray` |  | allowed IPv4 address or CIDR, any port (repeatable; needs --block-all or --allow-domain) |
+| `--allow-domain` |  | `stringArray` |  | allowed hostname or \*.wildcard (repeatable; implies --block-all) |
+| `--block-all` |  | `bool` |  | deny all egress not explicitly allowed |
+| `--if-match` |  | `string` |  | the etag of the policy you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+
 ### daytona sandbox pause
 
 Pause a sandbox
+
+Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
 daytona sandbox pause <id> [flags]
@@ -924,6 +1077,7 @@ __Commands__
 | :------ | :---------- |
 | [`daytona sandbox port endpoints`](#daytona-sandbox-port-endpoints) | List a sandbox's exposed ports with their preview URLs and visibility |
 | [`daytona sandbox port expose`](#daytona-sandbox-port-expose) | Expose a sandbox port as a preview URL, privately or publicly |
+| [`daytona sandbox port in-use`](#daytona-sandbox-port-in-use) | Check whether a port is in use inside a sandbox |
 | [`daytona sandbox port list`](#daytona-sandbox-port-list) | List listening ports inside a sandbox |
 | [`daytona sandbox port preview-url`](#daytona-sandbox-port-preview-url) | Mint a preview URL for a sandbox port |
 | [`daytona sandbox port unexpose`](#daytona-sandbox-port-unexpose) | Remove a sandbox port's preview URL |
@@ -975,6 +1129,22 @@ __Flags__
 | Long | Short | Type | Default | Description |
 | :--- | :---- | :--- | :------ | :---------- |
 | `--public` |  | `bool` |  | make the preview URL reachable without any credential |
+
+### daytona sandbox port in-use
+
+Check whether a port is in use inside a sandbox
+
+Check whether a TCP port is in use inside a sandbox, for example before starting a server on it. The sandbox decides which ports it checks (currently 3000 to 9999) and answers BAD_REQUEST for the others.
+
+```shell
+daytona sandbox port in-use <sandbox-id> <port>
+```
+
+__Examples__
+
+```shell
+daytona sandbox port in-use <sandbox-id> 3000
+```
 
 ### daytona sandbox port list
 
@@ -1050,7 +1220,7 @@ daytona sandbox port unexpose <sandbox-id> 8080
 
 Inspect and control sandbox processes
 
-Lists, gets, waits for, signals, kills, logs, and attaches to sandbox processes.
+Lists, gets, waits for, signals, kills, logs, and attaches to sandbox processes; kill-all kills every process started with a tag.
 
 ```shell
 daytona sandbox process
@@ -1063,6 +1233,7 @@ __Commands__
 | [`daytona sandbox process attach`](#daytona-sandbox-process-attach) | Attach to a process websocket stream |
 | [`daytona sandbox process get`](#daytona-sandbox-process-get) | Fetch one process |
 | [`daytona sandbox process kill`](#daytona-sandbox-process-kill) | Send SIGKILL to a process |
+| [`daytona sandbox process kill-all`](#daytona-sandbox-process-kill-all) | Kill every process started with a tag |
 | [`daytona sandbox process list`](#daytona-sandbox-process-list) | List processes in a sandbox |
 | [`daytona sandbox process logs`](#daytona-sandbox-process-logs) | Read process logs |
 | [`daytona sandbox process signal`](#daytona-sandbox-process-signal) | Send a signal to a process |
@@ -1098,6 +1269,34 @@ Send SIGKILL to a process
 daytona sandbox process kill <sandbox-id> <process-id>
 ```
 
+### daytona sandbox process kill-all
+
+Kill every process started with a tag
+
+Kill every process started with --tag (sandbox exec --tag), and everything those processes started, then
+print the ids of the tagged processes that were still running. It returns once none of them runs; records and
+logs are kept, and the tag can be used again right away. Processes whose records expired are killed too but
+not listed, so an empty list does not mean nothing was stopped. A sandbox that cannot contain its processes
+(macOS, or a Linux guest without the kernel support) answers UNSUPPORTED_OPERATION; a kill that did not finish
+within --timeout answers PROCESS_KILL_INCOMPLETE (run it again). Without --timeout the sandbox waits 10s.
+
+```shell
+daytona sandbox process kill-all <sandbox-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox process kill-all <sandbox-id> --tag build
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--tag` |  | `string` |  | the tag whose processes to kill (required) |
+| `--timeout` |  | `DURATION` |  | how long the sandbox waits for the killed processes to exit (Go duration, at most 1m; default 10s) |
+
 ### daytona sandbox process list
 
 List processes in a sandbox
@@ -1115,6 +1314,7 @@ __Flags__
 | `--pid` |  | `int` |  | filter by OS pid |
 | `--session-id` |  | `string` |  | filter by session id |
 | `--state` |  | `string` |  | filter by running\|terminal\|all |
+| `--tag` |  | `string` |  | filter by the tag the processes were started with |
 
 ### daytona sandbox process logs
 
@@ -1163,9 +1363,38 @@ __Flags__
 | :--- | :---- | :--- | :------ | :---------- |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the process to exit (Go duration) |
 
+### daytona sandbox restart
+
+Restart a sandbox
+
+The sandbox stops, keeping its disk, then starts again; running processes and memory are not kept.
+Only a running persistent Linux or Windows sandbox can restart; on any other, the API answers 409 (exit code 6).
+The wait ends when the sandbox is running again after it was seen leaving running.
+Create a persistent sandbox with `sandbox create --persistent`.
+
+```shell
+daytona sandbox restart <id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox restart <id>
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
+| `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
+
 ### daytona sandbox resume
 
 Resume a sandbox
+
+Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
 daytona sandbox resume <id> [flags]
@@ -1189,6 +1418,9 @@ __Flags__
 Search sandboxes across regions
 
 The query is optional: filters alone select a set.
+Search is eventually consistent: a sandbox just created may not appear yet, and one just changed or deleted can show its old state, for a few seconds.
+--status takes the API's statuses (running, stopped, ...), not the SDKs' sandbox states (started, destroyed, ...).
+The platform currently leaves deleted sandboxes out of search results, so --status deleted returns none.
 
 ```shell
 daytona sandbox search [query] [flags]
@@ -1214,8 +1446,8 @@ __Flags__
 | `--cursor` |  | `string` |  | opaque continuation token |
 | `--forked-from` |  | `string` |  | filter by source sandbox id |
 | `--id-prefix` |  | `string` |  | filter by sandbox id prefix |
-| `--image-ref` |  | `string` |  | filter by exact image reference |
-| `--image-ref-prefix` |  | `string` |  | filter by image reference prefix |
+| `--image-ref` |  | `string` |  | filter by the image the sandbox was created from, as search records it (the project image name, or the snapshot name for a sandbox created from a snapshot; not the registry reference the image was pulled or built from); exact match |
+| `--image-ref-prefix` |  | `string` |  | filter by a prefix of that image reference (see --image-ref) |
 | `--label` |  | `stringArray` |  | filter by KEY=VALUE label (repeatable; commas preserved; merged with --labels, conflicting values refused) |
 | `--labels` |  | `string` |  | filter by labels JSON object |
 | `--last-activity-end-at` |  | `string` |  | exclusive activity-time upper bound (RFC3339) |
@@ -1229,12 +1461,248 @@ __Flags__
 | `--min-memory` |  | `int` |  | minimum memory in MiB |
 | `--name-prefix` |  | `string` |  | filter by sandbox name prefix |
 | `--order` |  | `string` |  | sort order |
+| `--persistent` |  | `bool` |  | filter by persistence: --persistent for persistent sandboxes, --persistent=false for the others |
 | `--region` |  | `REGION` |  | search this region and its child regions (validated against the region catalog) |
 | `--sort` |  | `string` |  | sort field |
-| `--spot` |  | `bool` |  | filter by spot tier |
-| `--status` |  | `strings` |  | filter by status (queued\|pending\|assigned\|booting\|running\|pausing\|paused\|stopping\|stopped\|deleting\|deleted\|failed\|lost; repeatable or comma-separated) |
+| `--spot` |  | `bool` |  | filter by spot tier: --spot for spot sandboxes, --spot=false for on-demand ones |
+| `--status` |  | `strings` |  | filter by API status (queued\|pending\|assigned\|booting\|running\|pausing\|paused\|stopping\|stopped\|deleting\|deleted\|failed\|lost; repeatable or comma-separated; deleted sandboxes are currently left out of results) |
 | `--updated-end-at` |  | `string` |  | exclusive update-time upper bound (RFC3339) |
 | `--updated-start-at` |  | `string` |  | inclusive update-time lower bound (RFC3339) |
+
+### daytona sandbox secrets
+
+Read and replace the project secrets attached to a sandbox
+
+Read and replace the project secrets attached to a running sandbox, by name; values are never sent or printed.
+A change applies asynchronously: `get` shows status pending until the sandbox has applied desired_revision.
+Running processes keep their environment; processes started afterwards see the new set.
+
+```shell
+daytona sandbox secrets
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona sandbox secrets get`](#daytona-sandbox-secrets-get) | Show the secrets attached to a sandbox and whether they are applied |
+| [`daytona sandbox secrets set`](#daytona-sandbox-secrets-set) | Replace the set of secrets attached to a sandbox |
+
+### daytona sandbox secrets get
+
+Show the secrets attached to a sandbox and whether they are applied
+
+Show the names of the project secrets attached to a sandbox, how far the sandbox has applied them, and the etag `set --if-match` takes. Requires read:sandboxes and read:secrets.
+
+```shell
+daytona sandbox secrets get <sandbox>
+```
+
+### daytona sandbox secrets set
+
+Replace the set of secrets attached to a sandbox
+
+Replace the whole set of project secrets attached to a sandbox: names left out are detached, --clear detaches
+every one. Unchanged names stay attached. Requires write:sandboxes and read:secrets.
+
+```shell
+daytona sandbox secrets set <sandbox> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox secrets set <sandbox> --secret GITHUB_TOKEN --secret NPM_TOKEN
+daytona sandbox secrets set <sandbox> --clear --if-match <etag>
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--clear` |  | `bool` |  | detach every secret |
+| `--if-match` |  | `string` |  | the etag of the secrets you read (from `get`): the update is refused with 412 if it changed since; omitted, the current etag is read just before the write, so the command replaces whatever is current |
+| `--secret` |  | `stringArray` |  | project secret name to attach (repeatable); the list replaces the current one |
+
+### daytona sandbox session
+
+Run commands in persistent shell sessions
+
+A shell session is one persistent shell in the sandbox. Its commands run one at a time, in order, and the
+working directory, exported variables and shell functions carry over between them. The session's --cwd
+and --env apply to every command. Sessions do not survive a sandbox stop or start.
+
+```shell
+daytona sandbox session
+```
+
+__Examples__
+
+```shell
+daytona sandbox session create sbx-123 --cwd /workspace
+daytona sandbox session run sbx-123 <session-id> -- 'cd app && export MODE=dev'
+daytona sandbox session run sbx-123 <session-id> -- 'echo $MODE in $PWD'
+daytona sandbox session delete sbx-123 <session-id>
+```
+
+__Commands__
+
+| Command | Description |
+| :------ | :---------- |
+| [`daytona sandbox session commands`](#daytona-sandbox-session-commands) | List the commands run in a shell session |
+| [`daytona sandbox session create`](#daytona-sandbox-session-create) | Start a shell session |
+| [`daytona sandbox session delete`](#daytona-sandbox-session-delete) | End a shell session and delete it |
+| [`daytona sandbox session get`](#daytona-sandbox-session-get) | Fetch a shell session |
+| [`daytona sandbox session list`](#daytona-sandbox-session-list) | List shell sessions in a sandbox |
+| [`daytona sandbox session run`](#daytona-sandbox-session-run) | Run a command in a shell session |
+| [`daytona sandbox session start`](#daytona-sandbox-session-start) | Queue a command in a shell session without waiting |
+
+### daytona sandbox session commands
+
+List the commands run in a shell session
+
+Lists the commands of one session, oldest first (sandbox process list --session-id with the session's id). A command's logs are kept for a while after it exits.
+
+```shell
+daytona sandbox session commands <sandbox-id> <session-id> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--state` |  | `string` |  | filter by running\|terminal\|all |
+
+### daytona sandbox session create
+
+Start a shell session
+
+Starts one persistent shell and prints its process record; its id is the session id the other session
+commands take (a --name works in its place while the session runs). --cwd and --env apply to every
+command run in the session. --shell must be a POSIX shell (bash, sh, dash, zsh, ksh) on Linux and macOS.
+
+```shell
+daytona sandbox session create <sandbox-id> [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox session create sbx-123 --cwd /workspace --env MODE=dev
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--cwd` |  | `string` |  | working directory of the shell, for every command in the session |
+| `--env` |  | `stringArray` |  | environment variable for every command in the session (KEY=VALUE, repeatable) |
+| `--login` |  | `bool` |  | start a login shell |
+| `--name` |  | `string` |  | live name of the session while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); usable in place of its id |
+| `--shell` |  | `string` |  | shell to run, a path or a name (a POSIX shell on Linux and macOS; default: the sandbox's) |
+| `--tag` |  | `string` |  | tag the session (\[A-Za-z0-9._-\], 1-128 characters, not . or ..); its commands carry the same tag |
+
+### daytona sandbox session delete
+
+End a shell session and delete it
+
+Ends the session's shell, including a command still running in it, and deletes the session with every
+command record and log. Prints \{"id", "deleted": true\}. A process that is not a session is refused.
+It asks for confirmation at a terminal; off a terminal it needs --yes (or DAYTONA_YES=1).
+
+```shell
+daytona sandbox session delete <sandbox-id> <session-id>
+```
+
+__Examples__
+
+```shell
+daytona sandbox session delete sbx-123 <session-id> --yes
+```
+
+### daytona sandbox session get
+
+Fetch a shell session
+
+Prints the session's process record, including the shell's current working directory.
+
+```shell
+daytona sandbox session get <sandbox-id> <session-id>
+```
+
+### daytona sandbox session list
+
+List shell sessions in a sandbox
+
+Lists the sandbox's shell sessions (sandbox process list --kind session).
+
+```shell
+daytona sandbox session list <sandbox-id> [flags]
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--state` |  | `string` |  | filter by running\|terminal\|all |
+
+### daytona sandbox session run
+
+Run a command in a shell session
+
+Runs a command in the session's shell, streams its output, and exits with its exit code, like sandbox exec.
+The words after -- are joined with spaces into one shell command (quote it to keep it as written), and
+the command waits for any command queued ahead of it. A piped stdin is the command's input. The command runs
+inside the session's shell, so `exit` ends the session; use `return N` to end only the command. --timeout only
+limits the client wait; --execution-timeout stops the command (its clock starts when the command starts);
+the session survives unless the command is still running 5s after the deadline, which ends the session.
+Interrupting the CLI signals the command with INT, escalating to KILL after 1s;
+the session survives.
+
+```shell
+daytona sandbox session run <sandbox-id> <session-id> -- <command> [args...] [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox session run sbx-123 <session-id> -- 'cd /tmp && export X=1'
+daytona sandbox session run sbx-123 <session-id> -- echo '$X' in '$PWD'
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--execution-timeout` |  | `duration` |  | server-side execution deadline (positive Go duration, rounded up to milliseconds); a command still running 5s after it ends the session |
+| `--name` |  | `string` |  | live name of the command while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..) |
+| `--timeout` |  | `DURATION` | `10m` | how long the command may run before the CLI stops waiting (Go duration; exit 8); the command keeps running |
+
+### daytona sandbox session start
+
+Queue a command in a shell session without waiting
+
+Queues a command in the session's shell and prints its process record without waiting for it. Read its
+output with sandbox process logs, wait for it with sandbox process wait, and interrupt it with sandbox
+process signal \<sandbox-id\> \<process-id\> INT (the session survives). The words after -- are joined with
+spaces into one shell command. Its logs are kept for a while after it exits.
+
+```shell
+daytona sandbox session start <sandbox-id> <session-id> -- <command> [args...] [flags]
+```
+
+__Examples__
+
+```shell
+daytona sandbox session start sbx-123 <session-id> -- 'npm run build > build.log 2>&1'
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--execution-timeout` |  | `duration` |  | server-side execution deadline (positive Go duration, rounded up to milliseconds); a command still running 5s after it ends the session |
+| `--name` |  | `string` |  | live name of the command while it runs (\[A-Za-z0-9._-\], 1-128 characters, not . or ..) |
 
 ### daytona sandbox ssh
 
@@ -1249,6 +1717,10 @@ daytona sandbox ssh [flags] <sandbox-id> [ssh-args...] [command]
 ### daytona sandbox start
 
 Start a sandbox
+
+Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+A start on a sandbox that is already running sends no request and succeeds, whether or not it is persistent.
+Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
 daytona sandbox start <id> [flags]
@@ -1270,6 +1742,9 @@ __Flags__
 ### daytona sandbox stop
 
 Stop a sandbox
+
+Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
 daytona sandbox stop <id> [flags]
@@ -1317,8 +1792,8 @@ __Flags__
 | `--idle-timeout` |  | `DURATION` |  | idle time (Go duration, at least 1m) until --on-idle-timeout fires; off clears the idle expiry |
 | `--label` |  | `stringArray` |  | replacement label KEY=VALUE (repeatable) |
 | `--lifecycle-timeout` |  | `DURATION` |  | wall-clock lifetime (Go duration, e.g. 2h) until --on-lifecycle-timeout fires; restarts the countdown from now |
-| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, or stop on a persistent macOS sandbox |
-| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, or stop on a persistent macOS sandbox |
+| `--on-idle-timeout` |  | `ACTION` |  | action when --idle-timeout elapses: delete, stop on persistent non-GPU, or pause on persistent Linux |
+| `--on-lifecycle-timeout` |  | `ACTION` |  | action when --lifecycle-timeout elapses: delete, stop on persistent non-GPU, or pause on persistent Linux |
 
 ### daytona sandbox usage
 
@@ -1394,6 +1869,7 @@ __Commands__
 Create a snapshot
 
 Create a Linux memory snapshot with memory and disk. For disk-only capture, use `daytona image capture`.
+A sandbox still starting is retried for up to 30 seconds before the snapshot is accepted.
 Requires write:snapshots and write:sandboxes.
 
 ```shell
@@ -1435,14 +1911,17 @@ daytona snapshot delete <id-or-name> --yes
 
 Get one snapshot
 
+Get one snapshot by its id or its name. The name search is reserved for the search route: read a snapshot named search by its id.
+
 ```shell
-daytona snapshot get <id>
+daytona snapshot get <id-or-name>
 ```
 
 __Examples__
 
 ```shell
 daytona snapshot get <id>
+daytona snapshot get saved-state
 ```
 
 ### daytona snapshot list
@@ -1457,6 +1936,7 @@ __Examples__
 
 ```shell
 daytona snapshot list --limit 20
+daytona snapshot list --sandbox <sandbox-id>
 ```
 
 __Flags__
@@ -1466,6 +1946,8 @@ __Flags__
 | `--all` |  | `bool` |  | follow every page until exhausted |
 | `--cursor` |  | `string` |  | opaque continuation token |
 | `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
+| `--name` |  | `string` |  | filter by exact snapshot name (an explicit empty name is sent as name=, as the Python and TypeScript SDKs send it) |
+| `--sandbox` |  | `string` |  | filter by source sandbox id |
 
 ## daytona volume
 
@@ -1496,6 +1978,7 @@ __Commands__
 Create a volume
 
 Without --type the server chooses the volume's type.
+The positional \<name\> is required even with --file, and it replaces any name in the file.
 
 ```shell
 daytona volume create <name> [flags]
@@ -1508,6 +1991,7 @@ daytona volume create data
 daytona volume create data --type disk --size-gib 200
 daytona volume create data --type bucket
 daytona volume create data --type bucket --bucket corp-data --bucket-region us-east-1 --access-key-secret AWS_KEY --secret-key-secret AWS_SECRET
+daytona volume create data --type bucket --bucket corp-data --bucket-region us-east-1 --role-arn arn:aws:iam::123456789012:role/daytona-bucket
 ```
 
 __Flags__
@@ -1521,6 +2005,7 @@ __Flags__
 | `--file` | `-f` | `PATH` |  | JSON request body from a file (or - for stdin); explicit flags override its fields |
 | `--path-style` |  | `bool` |  | use path-style S3 addressing for a customer bucket |
 | `--prefix` |  | `string` |  | bucket prefix |
+| `--role-arn` |  | `string` |  | IAM role Daytona assumes to reach an AWS bucket, with your organization ID as the external ID (instead of the secret flags) |
 | `--secret-key-secret` |  | `string` |  | project secret name holding the bucket secret key |
 | `--size-gib` |  | `int32` |  | volume size in GiB (disk volumes only; default: the server's) |
 | `--type` |  | `string` |  | volume type: disk\|bucket (default: chosen by the server) |
@@ -1545,14 +2030,17 @@ daytona volume delete <id-or-name> --yes
 
 Get one volume
 
+Get one volume by its vol_… id or its name.
+
 ```shell
-daytona volume get <id>
+daytona volume get <id-or-name>
 ```
 
 __Examples__
 
 ```shell
-daytona volume get <id>
+daytona volume get vol_123
+daytona volume get data
 ```
 
 ### daytona volume list

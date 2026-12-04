@@ -55,6 +55,11 @@ A sandbox boots only from an image that its project already holds and that is re
 
 [Pull](#pull-images), [build](#build-images), or [capture](#capture-images) the image first, and wait until it is ready. Then create a sandbox from the image by name or ID, as in the examples below. Registration runs in the background after each pull, build, or capture, and creating a sandbox from an image that is not ready fails.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Create Sandbox**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -113,6 +118,44 @@ const sandbox = await daytona.v2.createFromBuild(
 >
 > - **Compatibility:** The other options of create() also apply to the sandbox.
 
+### Linux base image
+
+Base images are general-purpose images that combine a language runtime with the command-line tools that agents and scripts call most often. One shared base saves each team from building the same image, and gives every sandbox the same tools.
+
+The Linux base image is the platform base image that a Linux sandbox boots from when its create names no image. It adds common command-line tools to Debian 13 and Python 3.12, and keeps the root user, environment, working directory, and start command of the plain Python 3.12 image.
+
+Create a sandbox without an image to boot from the base image, or name it to keep sandboxes on this version when the default changes. A name stays bound to one image version. To add packages, such as a compiler, [build](#build-images) an image on top of it.
+
+| **Tool**                 | **Package**                | **Commands**                                  |
+| ------------------------ | -------------------------- | --------------------------------------------- |
+| **Process tools**        | `procps`                   | `ps`, `free`, `top`, `pgrep`, `pkill`, `kill` |
+| **HTTP clients**         | `curl`, `wget`             | `curl`, `wget`                                |
+| **JSON processor**       | `jq`                       | `jq`                                          |
+| **Text search**          | `ripgrep`                  | `rg`                                          |
+| **Pager**                | `less`                     | `less`                                        |
+| **Terminal multiplexer** | `tmux`                     | `tmux`                                        |
+| **File type detection**  | `file`                     | `file`                                        |
+| **Archives**             | `unzip`, `zip`, `xz-utils` | `unzip`, `zip`, `xz`                          |
+| **Privilege escalation** | `sudo`                     | `sudo`                                        |
+
+```typescript
+import { Daytona } from '@daytona/sdk'
+
+const daytona = new Daytona()
+
+// Boots from the Linux base image, the default when a create names no image
+const sandbox = await daytona.v2.create('daytona-base')
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](#list-images)<br />**Format:** an image name or ID<br />**Example:** `'daytona-base'` |
+
+> **Notes:**
+>
+> - **sudo:** A sandbox created with a non-root user runs as that user, who is in no sudoers group, so `sudo` refuses it.
+> - **Builds:** A Dockerfile build starts from the base image with `FROM daytonaio/sandbox:2.0.0`, its registry reference.
+
 ### Windows images
 
 Windows images are images that hold a Windows operating system together with its tools and files. A virtual machine booted from one starts in that operating system.
@@ -120,6 +163,12 @@ Windows images are images that hold a Windows operating system together with its
 A Windows sandbox boots only from a Windows image. A platform base image boots in every region, and a Windows image captured in the project boots only in the region it lives in.
 
 Create a [Windows sandbox](../platform/windows-sandboxes.md) from a Windows image to boot it with the operating system, tools, and files that the image defines. Pass the name or ID of a platform base image, or of a Windows image captured in the project, when you create a Windows sandbox through the API.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select **Windows**
+4. Enter the image name in **Windows image**
+5. Click **Create Sandbox**
 
 **API:**
 
@@ -143,6 +192,12 @@ A pulled image is a copy of the registry image, registered in the project under 
 
 Pull an image to boot sandboxes from a public image, or from a private one with a [registry credential](./registries.md) for its host. The SDKs and the CLI wait for the background pull by default. A repeat pull returns the existing image only if it shares the region and CPU architecture and did not fail. A failed pull keeps its name and ID, and pulling again under that name starts a new pull.
 
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Enter the name in **Image Name**
+4. Enter the image reference in **Registry Reference**
+5. Click **Create**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -165,6 +220,13 @@ Build an image to run the instructions of a Dockerfile, such as installing packa
 A built image is registered in the project under a name, like a pulled one, and sandboxes boot from it once it is ready. Builds are deduplicated within a project and region, so the same Dockerfile and build context for the same CPU architecture produce one shared build.
 
 Build an image to preinstall packages and tools for every sandbox from it, with a [build context](#build-context) when the Dockerfile copies local files. The build runs in the background, and is ready at once if an earlier build already finished. An unnamed build that reuses the build of a named image returns that image, which stays permanent. A repeat build under the same name returns the existing image, and a name held by another image is rejected.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Open the **Dockerfile** tab
+4. Enter the name in **Image Name**
+5. Enter the Dockerfile in **Dockerfile**
+6. Click **Build**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -195,6 +257,13 @@ A build context is a set of files sent along with a Dockerfile. The instructions
 The build context of an image is uploaded to the image's home region, and the build runs there. Without a build context, the Dockerfile is sent as text, as in [build images](#build-images).
 
 Use a build context whenever the Dockerfile copies local files into the image. Upload it through the SDKs or the CLI, which accept up to 1 GiB, as in the examples below. A single API request accepts up to 64 MiB, and a larger context goes in parts, as in [large build contexts](#large-build-contexts).
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Open the **Dockerfile** tab
+4. Enter the name in **Image Name**
+5. Choose the tar archive in **Context tar (optional)**
+6. Click **Build**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -293,6 +362,14 @@ Build options are the settings that decide where an image is built and which CPU
 An image has one home region, where it is built or pulled, and one CPU architecture, which the sandboxes that boot from it share. Both are set when the image is [built](#build-images) or [pulled](#pull-images), and the same Dockerfile or reference gives a separate image per architecture.
 
 Set the region and the CPU architecture when the image must live in a region other than the default, or run on an architecture other than the region's default.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Open the **Dockerfile** tab
+4. Enter the name in **Image Name**
+5. Enter the Dockerfile in **Dockerfile**
+6. Select the region in **Region**
+7. Click **Build**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -422,6 +499,12 @@ A captured image turns the work done in one sandbox into the starting point of o
 
 Capture a sandbox set up by hand or by an agent, and boot new sandboxes from the image once the background capture ends. A macOS sandbox is captured as a [filesystem snapshot](./macos-sandboxes.md#filesystem-snapshot), and a GPU sandbox saves its state as a [checkpoint](./snapshots.md) instead. A named capture is permanent until you delete it. An unnamed one is deleted after its idle window, 7 days by default, without a new sandbox created from that image, unless you [promote](#promote-images) it.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Create Image**
+4. Enter the name in **Image name**
+5. Click **Create image**
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -454,9 +537,16 @@ const clone = await daytona.v2.create('my-env')
 
 Promote an image to give a temporary, unnamed image a name so that it is kept. Unnamed images are removed once they go unused, and named images stay until they are deleted.
 
-An anonymous image is an image registered without a name. It is known only by its ID, the default image list leaves it out, and it is deleted after its idle window. A promoted image is a named image: it is permanent, and the default image list shows it.
+An anonymous image is an image registered without a name. It is known only by its ID, the default image list leaves it out, and it is deleted after its idle window, which no setting raises above 7 days. A promoted image is a named image: it is permanent, and the default image list shows it.
 
-Promote an anonymous image by its ID to keep it beyond its idle window. A [capture](#capture-images), a [build](#build-images), or a [pull](#pull-images) without a name registers an anonymous image. Promotion works only on anonymous images, and an image that already has a name cannot be renamed.
+Promote an anonymous image by its ID to keep it beyond its idle window, which only a new sandbox created from it restarts, not a start or a stop. A [capture](#capture-images), a [build](#build-images), or a [pull](#pull-images) without a name registers an anonymous image. Promotion works only on anonymous images, and an image that already has a name cannot be renamed.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Turn on **Anonymous only**
+3. Open the actions menu of the image
+4. Click **Promote to named image**
+5. Enter the name in **Image Name**
+6. Click **Promote**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -483,6 +573,10 @@ Convert an image to change its storage format, not the files it holds. A runtime
 Images registered by the v0 migration are stored in an older format until converted. Such an image converts on its first Linux sandbox create, which stays queued during the conversion.
 
 Convert a migrated image before its first use. Converting ahead of time removes the wait from the first create and makes the image usable everywhere. GPU and Windows sandboxes, and builds from the image, refuse it until it is converted.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Open the actions menu of the image
+3. Click **Convert**
 
 **API:**
 
@@ -595,6 +689,9 @@ A search of images covers the project in every region and reads an eventually co
 
 Use a search to find images by text, or by their status, origin, or region. Filters combine with AND, and a comma-separated list matches any of its values. A change becomes searchable about 2 to 3 seconds after it is committed, so to read your own writes, use [get](#get-an-image).
 
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Enter the query in the search field
+
 **API:**
 
 ```bash
@@ -632,6 +729,9 @@ A get of an image finds it by its ID or by its name. It returns the same fields 
 
 Pass the ID or the name of the image to read it without listing the project. To wait for a build to finish, check its [build status](#build-status) until it is ready or failed.
 
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click the image
+
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -652,6 +752,10 @@ Delete an image to remove it from the project. Deletion removes a resource perma
 A delete of an image removes it from its project. The delete is refused for as long as anything that was created from the image, or built on its files, still exists.
 
 Delete the sandboxes created from an image first, then delete the image by its ID or name. Deletion fails while a sandbox created from the image is not deleted. A captured image also cannot be deleted while another capture, sandbox, or snapshot uses its files.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Open the actions menu of the image
+3. Click **Delete**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -676,6 +780,10 @@ Build logs are the output of an image build, written while the build runs. They 
 Build logs can be read at any time, or followed so that the output arrives as the build writes it and ends with the build. A reader only watches the build, so stopping it does not stop the build.
 
 Read the build logs of an image by its ID or name, and follow them to watch a build while it runs.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Open the actions menu of the image
+3. Click **Build logs**
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -705,6 +813,9 @@ Build status is the progress of an image build, recorded on the image itself. A 
 The build status changes as the build runs and settles once the build ends, either ready to boot sandboxes or failed. A failed image records the reason for its failure alongside its status.
 
 Check the status of an image by its ID or name. Wait until it is ready before you create sandboxes, which boot only from a ready image. An image moves from pending to building and ends as ready or failed. A failed image has the failure reason in its `error` field instead of `null`.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click the image
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

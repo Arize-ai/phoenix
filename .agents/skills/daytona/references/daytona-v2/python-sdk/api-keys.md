@@ -26,12 +26,16 @@ A new API key belongs to the project it is created in, and its permissions and e
 
 Create a key from the dashboard, the CLI, or the API. In an organization synced with Daytona v0, a key that a member creates in the default project, under a name other than default, is also copied to Daytona v0. The copy can read every sandbox, snapshot, and registry in the organization, whatever the key's permissions. To keep a key off Daytona v0, turn the copy off when you create the key, or [update the key](#update-an-api-key) afterwards.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/keys)
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Select the project in the header switcher
 3. Click **Create API Key**
-4. Enter a **Key Name**, optionally set an expiry, and [select permissions](#scopes)
-5. Click **Create API Key**
-6. Copy the API key to your clipboard and use it to authenticate requests
+4. Enter the name
+5. Optionally, clear **Also allow this key on Daytona v0**
+6. Optionally, select the expiry date
+7. Select **Restricted**
+8. Select the [permissions](#scopes)
+9. Click **Create**
+10. Copy the API key
 
 **CLI:**
 
@@ -161,6 +165,9 @@ List API keys to see the names, permissions, expiry, and last use of the keys of
 A list of API keys covers one project and omits the token of every key. Revoked keys are left out, and expired keys stay listed until they are deleted.
 
 Use the list to find a key to revoke, or to check when each key was last used. The list is paginated, newest first. Revoked and expired keys are deleted 7 days after they stop working.
+
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
+2. Select the project in the header switcher
 
 **CLI:**
 
@@ -307,6 +314,11 @@ An update of an API key changes only whether the key is copied to Daytona v0. Th
 
 Update a key to turn its Daytona v0 copy off, or back on. The copy can read every sandbox, snapshot, and registry of the organization on Daytona v0, since Daytona v0 has no read permissions. Turning the copy off deletes the Daytona v0 key soon after. A key imported from Daytona v0 is always copied, and its copy cannot be turned off.
 
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
+2. Select the default project in the header switcher
+3. Open the actions of the API key
+4. Click **Remove from Daytona v0** or **Allow on Daytona v0**
+
 **API:**
 
 ```bash
@@ -334,9 +346,10 @@ A revocation of an API key cannot be undone, and any new request made with the k
 
 Revoke a key when it leaks or is no longer needed, from the dashboard or programmatically. A regional proxy can still accept the key for up to 30 seconds after revocation. The key is deleted 7 days after it is revoked, and revoking it again changes nothing.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/keys)
-2. Click **Revoke** next to the API key you want to revoke
-3. Confirm the revocation
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
+2. Select the project in the header switcher
+3. Open the actions of the API key
+4. Click **Delete**
 
 **CLI:**
 
@@ -375,7 +388,14 @@ Create a service account to give automation an identity of its own in an organiz
 
 A new service account belongs to one organization and owns no API keys.
 
-Create a service account from the CLI or the API before you [create keys](#create-a-service-account-key) for it. Give it only the roles that its automation needs, since its keys can hold no more than those roles allow.
+Create a service account in the dashboard, with the CLI, or with the API before you [create keys](#create-a-service-account-key) for it. Give it only the roles that its automation needs, since its keys can hold no more than those roles allow.
+
+1. Go to [Daytona Service Accounts ↗](https://app.daytona.com/dashboard/service-accounts)
+2. Click **Create Service Account**
+3. Enter the name
+4. Optionally, enter the description
+5. Select the roles
+6. Click **Create**
 
 **CLI:**
 
@@ -425,10 +445,15 @@ A key of a service account belongs to one project and keeps working when its cre
 
 Create the key from the dashboard or programmatically. Outside the default project, the service account must first be [added to the project](./projects.md#add-project-service-accounts). The key can carry only the project permissions that you and the service account both hold in the project.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/keys)
-2. Click **Create API Key**
-3. Under **Owner**, select the service account
-4. Enter a **Key Name**, [select permissions](#scopes), and click **Create API Key**
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
+2. Select the project in the header switcher
+3. Click **Create API Key**
+4. Enter the name
+5. Select the service account in **Owner**
+6. Select **Restricted**
+7. Select the [permissions](#scopes)
+8. Click **Create**
+9. Copy the API key
 
 **CLI:**
 
@@ -539,7 +564,15 @@ Update a service account to change its name, description, or roles. An update ch
 
 An update of a service account replaces its whole role set when it names roles. When the new roles are narrower, the account's project API keys that exceed them are revoked.
 
-Update a service account when its automation needs different access, from the CLI or the API. Fields that you leave out of the request stay unchanged. Preview an update from the API to count the keys that it would revoke before you apply it.
+Update a service account when its automation needs different access, in the dashboard, with the CLI, or with the API. Fields that you leave out of the request stay unchanged. Preview an update from the API to count the keys that it would revoke before you apply it.
+
+1. Go to [Daytona Service Accounts ↗](https://app.daytona.com/dashboard/service-accounts)
+2. Open the actions of the service account
+3. Click **Edit**
+4. Optionally, enter the new name
+5. Optionally, enter the new description
+6. Optionally, select the new roles
+7. Click **Save**
 
 **CLI:**
 
@@ -596,7 +629,11 @@ Archive a service account to stop it, and every key it owns, from being used. Ar
 
 An archive of a service account revokes every project API key it owns. An archived account cannot be updated, added to projects, or given new keys, and lists do not contain it.
 
-Archive a service account when its automation no longer runs, from the CLI or the API. Archiving an account that is already archived changes nothing.
+Archive a service account when its automation no longer runs, in the dashboard, with the CLI, or with the API. Archiving an account that is already archived changes nothing.
+
+1. Go to [Daytona Service Accounts ↗](https://app.daytona.com/dashboard/service-accounts)
+2. Open the actions of the service account
+3. Click **Delete**
 
 **CLI:**
 
@@ -627,7 +664,7 @@ Organization API keys authenticate organization-level operations that are not ti
 
 An organization API key cannot hold a project scope, so it cannot create a sandbox. Its token is returned once, when the key is created, and only a hash of it is stored.
 
-Create an organization API key to read audit logs or manage [BYOC regions](./bring-your-own-compute.md) from automation. Create, list, and revoke organization API keys from the CLI or the API.
+Create an organization API key to read audit logs or manage [BYOC regions](./bring-your-own-compute.md) from automation. Create organization API keys in the dashboard, with the CLI, or with the API, and list and revoke them with the CLI or the API.
 
 | **Resource**        | **Scope**                                                     | **Description**                             |
 | ------------------- | ------------------------------------------------------------- | ------------------------------------------- |
@@ -637,6 +674,16 @@ Create an organization API key to read audit logs or manage [BYOC regions](./bri
 | Billing             | **`read:billing`**, **`write:billing`**                       | List [region price multipliers](./regions.md#list-region-price-multipliers). Other [billing](../platform/billing.md#permissions) requests require a signed-in user. |
 | Spending            | **`read:spending`**                                           | View organization spending                  |
 | Telemetry           | **`read:telemetry`**                                          | Read sandbox logs, traces, and metrics      |
+
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
+2. Open the **Organization API keys** tab
+3. Click **Create Org Key**
+4. Enter the name
+5. Optionally, select the expiry date
+6. Select **Restricted**
+7. Select the permissions
+8. Click **Create**
+9. Copy the API key
 
 **CLI:**
 

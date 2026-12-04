@@ -38,11 +38,13 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
   const updateInstance = usePlaygroundContext((state) => state.updateInstance);
   const addMessage = usePlaygroundContext((state) => state.addMessage);
   const setDirty = usePlaygroundContext((state) => state.setDirty);
+  const detachPrompt = usePlaygroundContext((state) => state.detachPrompt);
   const instances = usePlaygroundContext((state) => state.instances);
   const instance = instances.find((instance) => instance.id === instanceId);
   const index = instances.findIndex((instance) => instance.id === instanceId);
   const prompt = instance?.prompt;
   const promptId = prompt?.id;
+  const promptName = prompt?.name;
   const promptVersionId = prompt?.version;
   const promptTagName = prompt?.tag ?? null;
   const dirty = usePlaygroundContext(
@@ -60,8 +62,7 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
       promptTagName: string | null;
     }) => {
       if (!promptId && !promptVersionId && !promptTagName) {
-        const patch = { prompt: null };
-        updateInstance({ instanceId, patch, dirty: false });
+        detachPrompt(instanceId);
         return;
       }
 
@@ -93,7 +94,7 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
         setDirty(instanceId, false);
       }
     },
-    [instanceId, updateInstance, addMessage, setDirty]
+    [instanceId, updateInstance, addMessage, setDirty, detachPrompt]
   );
 
   if (!instance) {
@@ -103,13 +104,14 @@ export function PlaygroundTemplate(props: PlaygroundTemplateProps) {
   // A prompt is "selected" in the PromptMenu when both a promptId and promptVersionId
   // are available in the instance
   const promptMenuValue = useMemo(() => {
-    if (!promptId || !promptVersionId) return null;
+    if (!promptId || !promptName || !promptVersionId) return null;
     return {
       promptId,
+      promptName,
       promptVersionId,
       promptTagName,
     };
-  }, [promptId, promptVersionId, promptTagName]);
+  }, [promptId, promptName, promptVersionId, promptTagName]);
 
   const { disablePromptMenu, disablePromptSave, disableAlphabeticIndex } =
     props;

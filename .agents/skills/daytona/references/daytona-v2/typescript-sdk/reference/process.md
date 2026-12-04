@@ -96,7 +96,14 @@ Connect to a PTY's terminal.
 closeStdin(): Promise<void>;
 ```
 
-Close the stdin of an exec or pty process (EOF).
+Close the stdin of an exec process (EOF). On a code or session handle it
+throws `UnsupportedOperationError` before any request. A pty has no
+end-of-input signal of its own: on a pty handle the sandbox answers `BadRequestError` (400,
+"send ^D (0x04) as data instead"). Write `'\x04'`
+(Ctrl-D) with `writeStdin` instead: in the terminal's default
+(canonical) mode, at the start of a line, the program reads it as end of
+input; a program that puts the terminal in raw mode receives the byte as
+data.
 
 **Returns**:
 
@@ -134,7 +141,11 @@ Fetch current process metadata.
 kill(options: KillOptions = {}): Promise<void>;
 ```
 
-Send a signal (default `TERM`), optionally escalating to `escalateTo` after `escalateAfterSeconds`.
+Send a signal (default `TERM`), optionally escalating to `escalateTo`
+(default `KILL`) after `escalateAfterSeconds`. Signals are bare names
+(`TERM`, not `SIGTERM`; case-insensitive). `escalateAfterSeconds` is at
+most 600, and `escalateTo` needs `escalateAfterSeconds`; anything else
+throws `BadRequestError` before any request.
 
 **Parameters**:
 
@@ -222,7 +233,13 @@ wait(options: WaitProcessOptions = {}): Promise<WaitResult>;
 
 Wait until the process ends. `timeoutSeconds` is the caller's wait budget
 (omitted or `0` waits until it ends); on expiry the result is
-`{ reason: 'timed_out' }` and the process keeps running.
+`{ reason: 'timed_out' }` and the process keeps running. The wait is a
+series of requests the sandbox holds for at most 30 seconds each (each
+read is bounded at 35 seconds), so no single request stays open for the
+whole budget; a dropped or stalled round is retried within the budget. A
+timed-out wait may return a few seconds past the budget: the process
+record is read once after the last round, so a process that ended with it
+is reported.
 
 **Parameters**:
 
@@ -401,8 +418,12 @@ run(command: ProcessCommand, options: RunOptions = {}): Promise<ProcessResult>;
 
 Run a command, wait for its shell to exit, and collect its output.
 
-Normally one round trip: starts, waits, and returns inline logs. Larger
-output or a process outliving the wait window falls back to split calls.
+Normally one round trip: starts, waits (at most 30 seconds, or
+`timeoutSeconds` if shorter), and returns inline logs. A process that
+outlives that window is waited for in further rounds of at most 30
+seconds each until `timeoutSeconds`, and larger output is read in further
+calls. The start request itself is never retried: a failed start may
+still have started the process.
 Output is bounded by per-process retention; a timed-out result collects
 only the first few log pages rather than chasing a live writer.
 
@@ -1149,9 +1170,9 @@ type StreamLogEvent = StreamLogFrameEvent | StreamLogStateEvent | StreamLogWarni
 
 **Properties**:
 
-- `signal?` _ProcessSignal_ - Default `'TERM'`.
-- `escalateAfterSeconds?` _number_ - Send `escalateTo` if the process is still running this many seconds later.
-- `escalateTo?` _ProcessSignal_ - Default `'KILL'`.
+- `signal?` _ProcessSignal_ - Default `'TERM'`. A bare name, matched case-insensitively.
+- `escalateAfterSeconds?` _number_ - Send `escalateTo` if the process is still running this many seconds later (at most 600).
+- `escalateTo?` _ProcessSignal_ - Default `'KILL'`; only with `escalateAfterSeconds`.
 
 ***
 

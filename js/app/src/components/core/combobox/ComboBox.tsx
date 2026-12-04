@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
-import type { ReactNode, Ref } from "react";
-import React, { Fragment } from "react";
+import type { Ref } from "react";
+import React from "react";
 import type {
   ComboBoxProps as AriaComboBoxProps,
   InputProps,
@@ -23,6 +23,7 @@ import { fieldBaseCSS } from "../field/styles";
 import { Icon, Icons, SelectChevronUpDownIcon } from "../icon";
 import { Popover } from "../overlay";
 import type { SizingProps } from "../types";
+import { insertWordBreakOpportunities } from "../utils/insertWordBreakOpportunities";
 import { comboBoxCSS, comboBoxItemCSS, comboBoxPopoverCSS } from "./styles";
 
 export interface ComboBoxProps<T extends object>
@@ -125,31 +126,6 @@ export interface ListBoxItemProps<T = object> extends Omit<
    * A string representation of the item's contents, used for features like typeahead.
    **/
   textValue: string;
-}
-
-/**
- * Browsers break long text after a space or a hyphen, but not after the
- * separators that join the words of an identifier, so a name such as
- * `support_ticket_classifier` or a path such as `metadata.retrieval.documents`
- * would otherwise wrap at an arbitrary character.
- */
-const IDENTIFIER_SEPARATOR_PATTERN = /(?<=[_./:\\])/;
-
-/**
- * Adds a `<wbr>` after each identifier separator. `<wbr>` adds no text, so the
- * option's text content, and with it its accessible name, is unchanged.
- */
-function insertWordBreakOpportunities(text: string): ReactNode {
-  const segments = text.split(IDENTIFIER_SEPARATOR_PATTERN);
-  if (segments.length === 1) {
-    return text;
-  }
-  return segments.map((segment, index) => (
-    <Fragment key={index}>
-      {index > 0 && <wbr />}
-      {segment}
-    </Fragment>
-  ));
 }
 
 export function ComboBoxItem(props: ListBoxItemProps) {

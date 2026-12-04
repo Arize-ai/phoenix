@@ -53,6 +53,10 @@ That does not guarantee we will want the PR, but it gives us a chance to align b
 
 An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
 
+### Integration Documentation
+
+We do not accept documentation for a new third-party integration, such as a model provider, a gateway or a framework, unless an issue proposes it and a maintainer has confirmed on that issue that we will support the integration's documentation. Open an issue that proposes the integration, and wait for that confirmation before you open a PR.
+
 ## Expectations
 
 Opening a PR does not create an obligation on our side. We may close it, ask you to shrink it, or reimplement the idea ourselves later.
@@ -75,6 +79,8 @@ This project has adopted the [Contributor Covenant Code of Conduct](./CODE_OF_CO
 Submit all changes to `main`.
 
 Feature branches, meaning any long-lived branch other than `main`, are owned by the core maintainers. Community PRs must not target a feature branch or change one. We close PRs that do.
+
+We reserve work on ongoing feature branches and milestones for the Phoenix team. Their umbrella issues and GitHub sub-issues carry the `feature-branch` label. We close community PRs linked to those issues, even when the PR targets `main`.
 
 Code that lands in `main` must be compatible with the latest stable release. It may contain additional features but no breaking changes. We should be able to release a new minor version from the tip of `main` at any time.
 

@@ -52,6 +52,18 @@ Built by the SDK: get it from `sandbox.interpreter.createContext()` or `connectC
 
 ### Methods
 
+#### \[Symbol.asyncDispose\]()
+
+```ts
+[Symbol.asyncDispose](): Promise<void>;
+```
+
+Deletes the context on `await using` scope exit, exactly as `close()` does.
+
+**Returns**:
+
+- `Promise<void>`
+
 #### #runMs()
 
 ```ts
@@ -96,7 +108,10 @@ run(
 Execute code inside this interpreter context. Environment variables are
 set when the context is created. If the context vanished, the typed
 SESSION_NOT_FOUND error surfaces unchanged so the caller can recreate the
-context and decide what code, if any, is safe to rerun.
+context and decide what code, if any, is safe to rerun. A run the
+sandbox ended before the code reached a kernel throws
+`KernelUnavailableError`, as
+`InterpreterService.run` describes.
 
 **Parameters**:
 
@@ -155,6 +170,8 @@ connectContext(
 ```
 
 Reconnect a context by id (with `language`), handle or `toJSON()` identity, without a request.
+With a handle or identity, `language` is optional; one that differs from
+the context's language throws `BadRequestError`.
 
 **Parameters**:
 
@@ -171,7 +188,9 @@ Reconnect a context by id (with `language`), handle or `toJSON()` identity, with
 createContext(options: InterpreterContextOptions): Promise<InterpreterContext>;
 ```
 
-Create an interpreter context: kernel state of its own. `cwd` and `env` apply to every run in it.
+Create an interpreter context: kernel state of its own. `cwd` and `env`
+apply to every run in it. See `run` for what the first use of a
+language installs.
 
 **Parameters**:
 
@@ -221,6 +240,28 @@ Rehydrated `kind:'code'` process handles can replay logs and wait/kill,
 but they do not recreate this decomposed result on another worker.
 A vanished explicit context surfaces the typed SESSION_NOT_FOUND
 error; callers decide whether to recreate the context and what to rerun.
+
+**First run of a language.** The sandbox starts the language's kernel on
+its first run, installing it when the image does not ship it: Python
+installs `ipykernel` from PyPI (`pypi.org`, `files.pythonhosted.org`)
+unless the image's Python already has it and its `venv` module;
+TypeScript and JavaScript
+download Deno from `dl.deno.land` unless `deno` is on the image's `PATH`.
+That run takes a few seconds longer, and under a network policy that
+blocks those hosts it cannot install the kernel: allow those domains, or
+use an image that ships `ipykernel` / `deno`. When the sandbox ends the
+run before the code reaches a kernel (most often a kernel that could not
+be installed or started), this throws `KernelUnavailableError` (503,
+source `SDK`) carrying the sandbox's setup diagnostic. The sandbox
+reports no error code for such a run: a context that is already gone
+when the run is submitted throws SESSION_NOT_FOUND as above, but one
+deleted while the run waits behind another run in it ends the run this
+way and throws this error. A kernel that stops during the run returns
+the output produced so far with `process.reason === 'lost'`; its state
+is gone and the next run starts a new kernel.
+
+A `code` that is not a string, or an empty `language`, throws
+`BadRequestError` before any request.
 
 **Parameters**:
 

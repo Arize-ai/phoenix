@@ -34,7 +34,13 @@ jobs:
           version-file: pyproject.toml
           resolution-strategy: lowest
           python-version: "3.12"
+      - name: Install admission scanner
+        env:
+          UV_TOOL_BIN_DIR: ${{ runner.temp }}/factory-scan-bin
+        run: uv tool install --python 3.12 --with pydantic==2.11.9 semgrep==1.187.0
       - run: make test-factory
+        env:
+          FACTORY_SEMGREP: ${{ runner.temp }}/factory-scan-bin/semgrep
 
   plan:
     if: github.event_name == 'pull_request'

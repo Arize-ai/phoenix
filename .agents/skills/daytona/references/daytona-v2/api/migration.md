@@ -12,7 +12,7 @@ Review what moved from Daytona v0 and import archived Daytona v0 sandboxes.
 
 | Name | In | Type | Required | Description |
 |------|----|------|----------|-------------|
-| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100) |
+| `limit` | query | integer (int64) | No | Maximum number of items to return, 1–200 (default 100). A value below 1 is treated as 1, and a value above 200 as 200. |
 | `cursor` | query | string | No | Opaque continuation token returned as `next_cursor` by a previous request |
 
 ### Responses
@@ -57,7 +57,7 @@ Optional import settings; an empty body uses the defaults
 | 403 | The caller does not have access to this operation (`FORBIDDEN`). The request is not scoped to the organization's default project (`V0_MIGRATION_DEFAULT_PROJECT_ONLY`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Source sandbox not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 409 | The Daytona v0 sandbox cannot be imported (`V0_SANDBOX_NOT_IMPORTABLE`). The sandbox import conflicts with an existing resource (`CONFLICT`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
-| 429 | The request was rate limited, the service is overloaded, or a limit was reached (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 503 | Importing from Daytona v0 is temporarily unavailable (`V0_BRIDGE_UNAVAILABLE`). The backup image cannot be accessed (`V0_BACKUP_REGISTRY_UNCONFIGURED`). Sandbox creation is temporarily unavailable (`PLACEMENT_UNAVAILABLE`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

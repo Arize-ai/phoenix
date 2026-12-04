@@ -68,9 +68,9 @@ An SSH connection to a sandbox runs through the gateway of its region and stays 
 Connect to a running sandbox from the dashboard or programmatically. The dashboard builds an SSH command that carries an access token, which allows SSH to the sandbox and expires after 15 minutes. A new token is created each time the **SSH** tab opens, and the token stays masked until you reveal it. The CLI resolves the SSH gateway and runs the system SSH client, and the API returns the host and port of the gateway for the sandbox's region.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Locate the sandbox you want to connect to
-3. Select **SSH access** in the options menu (**⋮**), or the sandbox's **SSH** tab
-4. Click **Reveal token** to show it, or copy the SSH command, which always holds the full token
+2. Click the sandbox
+3. Open the **SSH** tab
+4. Copy the SSH command
 5. Run the SSH command in your terminal
 
 **CLI:**
@@ -120,6 +120,12 @@ Create an SSH token to hand SSH access to one sandbox without sharing a project 
 An SSH token is a sandbox access token for one sandbox whose only operation is SSH. It expires at the end of its lifetime and cannot be renewed or revoked.
 
 Give a token instead of a project API key to a person, a CI job, or another tool that needs SSH access. Create a new token when the old one expires.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **SSH** tab
+4. Click **New token**
+5. Click **Reveal token**
 
 ```python
 from daytona import Daytona
@@ -218,7 +224,7 @@ Connect VS Code to a sandbox with the Remote - SSH extension. For more informati
 
 1. Install the [Remote - SSH extension ↗](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh)
 2. Add a new SSH connection
-3. When prompted for the SSH connection URL, paste the [SSH command](#connect-to-a-sandbox)
+3. Paste the [SSH command](#connect-to-a-sandbox) as the connection URL
 
 ### JetBrains IDEs
 
@@ -230,7 +236,7 @@ Connect a JetBrains IDE with JetBrains Gateway and the [SSH command](#connect-to
 
 1. Download [JetBrains Gateway ↗](https://www.jetbrains.com/remote-development/gateway/)
 2. Add a new connection
-3. When prompted for the SSH connection URL, paste the [SSH command](#connect-to-a-sandbox)
+3. Paste the [SSH command](#connect-to-a-sandbox) as the connection URL
 4. Select the IDE to install in your sandbox
 
 ## Session environment

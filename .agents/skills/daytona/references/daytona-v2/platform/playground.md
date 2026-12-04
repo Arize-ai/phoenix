@@ -8,6 +8,14 @@ Daytona provides a playground in the dashboard that runs TypeScript programs in 
 
 Use the playground to try the SDK and check a sequence of sandbox operations before it goes into an application. The playground comes with the [TypeScript SDK](../typescript-sdk/README.md), a code editor, a console, and examples that run as they are or serve as a starting point for your own code.
 
+## Contents
+
+- [Use cases](#use-cases)
+- [Open the playground](#open-the-playground)
+- [Write a program](#write-a-program)
+- [Run a program](#run-a-program)
+- [Examples](#examples)
+
 ## Use cases
 
 The playground is used to run TypeScript SDK code without a local setup.
@@ -31,7 +39,8 @@ The playground is a page of the dashboard, and needs no setup before the first r
 Open the playground from the profile menu of the dashboard. It opens with the code editor, the examples browser, and the console for program output.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
-2. Open the profile menu and click **Playground**
+2. Open the profile menu
+3. Click **Playground**
 
 ## Write a program
 
@@ -40,6 +49,9 @@ Write a program to define the sandbox operations that the playground runs. A pro
 A program in the playground runs with the API key and endpoints that the playground provides, so the client in the program needs no configuration of its own.
 
 Write the program as plain TypeScript that imports the Daytona SDK. Top-level await is supported, and the editor checks types and completes names from the SDK's type definitions.
+
+1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
+2. Enter the program in the editor
 
 **TypeScript:**
 
@@ -71,9 +83,8 @@ A program in the playground executes in a web worker inside your browser, and th
 Run the program to check a sequence of sandbox operations before it goes into an application. Its SDK calls go to the Daytona API, and its output appears in the console. Stopping a run does not clean up the resources it already created. A sandbox created mid-run can still exist after the stop, so delete each sandbox of the stopped run that you no longer need.
 
 1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
-2. Click **Run** to run the program in the editor
-3. Read the program's output in the console
-4. Click **Stop** to terminate a run in progress
+2. Click **Run**
+3. Read the output in the console
 
 ## Examples
 
@@ -92,3 +103,7 @@ Start from the example that matches your task, and run it as is or with your cha
 | **Images**                  | Register a registry image under your own name and launch a sandbox from it.              |
 | **Snapshots**               | Create a sandbox snapshot and launch a second sandbox from it.                           |
 | **Build from a Dockerfile** | Build an image from an inline Dockerfile, then launch a sandbox from it.                 |
+
+1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
+2. Click the example
+3. Click **Run**

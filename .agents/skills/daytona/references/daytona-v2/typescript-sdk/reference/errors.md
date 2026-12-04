@@ -97,6 +97,7 @@
 - [ImageNotReadyError](#imagenotreadyerror)
 - [ImageFormatOutdatedError](#imageformatoutdatederror)
 - [ImageBuildFailedError](#imagebuildfailederror)
+- [ImageBuildTimeoutError](#imagebuildtimeouterror)
 - [ImageClassMismatchError](#imageclassmismatcherror)
 - [ImageNameTakenError](#imagenametakenerror)
 - [ImageNameReservedError](#imagenamereservederror)
@@ -109,6 +110,7 @@
 - [BuildLogInterruptedError](#buildloginterruptederror)
 - [ErrorOptions](#erroroptions)
 - [ImageBuildFailedErrorOptions](#imagebuildfailederroroptions)
+- [ImageBuildTimeoutErrorOptions](#imagebuildtimeouterroroptions)
 - [SandboxTerminalStateErrorOptions](#sandboxterminalstateerroroptions)
 
 ## DaytonaError
@@ -143,6 +145,10 @@ codes this release knows.
 - `requestId?` _string_
 - `retryAfterMs?` _number_
 - `cause?` _unknown_
+- `pageCursor?` _string_ - Set on an error that ends an `iter()` walk: the cursor of the page whose
+  read failed (`undefined` for the walk's first page without a cursor, and
+  on every other error). Pass it as `cursor` to the same `iter()` to resume
+  with that page.
 
 ### Constructors
 
@@ -190,7 +196,8 @@ keep the native check only.
 
 ## ImageTooLargeError
 
-`IMAGE_TOO_LARGE` (409): `maxBytes` is the limit, `bytes` the image's size.
+`IMAGE_TOO_LARGE` (409): `maxBytes` is the limit and `bytes` the image's size.
+Each is `undefined` when the refusal omits it or carries a malformed value.
 
 ***
 
@@ -340,13 +347,17 @@ in the same project and API endpoint.
 ```ts
 new SandboxCreateConnectionError(
    idempotencyKey: string,
-   detail: string): SandboxCreateConnectionError;
+   detail: string,
+   options?: { readonly cause?: unknown }): SandboxCreateConnectionError;
 ```
+
+`options.cause`: the error the request failed with.
 
 **Parameters**:
 
 - `idempotencyKey` _string_
 - `detail` _string_
+- `options?` _\{ readonly cause?: unknown \}_
 
 **Returns**:
 
@@ -372,12 +383,16 @@ it if the first request never landed). Always reuse the original create options.
 
 ```ts
 new SandboxCreateRequestTimeoutError(
-   idempotencyKey: string): SandboxCreateRequestTimeoutError;
+   idempotencyKey: string,
+   options?: { readonly cause?: unknown }): SandboxCreateRequestTimeoutError;
 ```
+
+`options.cause`: the error the request failed with.
 
 **Parameters**:
 
 - `idempotencyKey` _string_
+- `options?` _\{ readonly cause?: unknown \}_
 
 **Returns**:
 
@@ -388,7 +403,10 @@ new SandboxCreateRequestTimeoutError(
 ## SandboxTerminalStateError
 
 A lifecycle wait (`wait()`, `start()`, `stop()`, ...) saw the sandbox reach a terminal state first.
-`state` is the observed public sandbox state (e.g. `'destroyed'`).
+`state` is the observed public sandbox state (e.g. `'destroyed'`). It can be
+a state the operation fell back to rather than its target: a `pause()` that
+fails reports `started`, and a `resume()` that cannot finish reports
+`stopped`. Either way, the operation did not complete.
 
 **Properties**:
 
@@ -467,12 +485,17 @@ stalled first request).
 #### Constructor
 
 ```ts
-new DockerWaitTimeoutError(status?: DockerStatus): DockerWaitTimeoutError;
+new DockerWaitTimeoutError(
+   status?: DockerStatus,
+   options?: { readonly cause?: unknown }): DockerWaitTimeoutError;
 ```
+
+`options.cause`: the read that ran out of time, when one did.
 
 **Parameters**:
 
 - `status?` _DockerStatus_
+- `options?` _\{ readonly cause?: unknown \}_
 
 **Returns**:
 
@@ -485,6 +508,17 @@ new DockerWaitTimeoutError(status?: DockerStatus): DockerWaitTimeoutError;
 ***
 
 ## PreconditionFailedError
+
+HTTP 412: the `ifMatch` revision no longer matches. Thrown by the
+conditional writes (network policy, sandbox secrets) when the ETag passed as
+`ifMatch` is stale: read the resource again and retry with its new `etag`.
+Pass the ETag exactly as returned (an opaque, quoted string). The SDK
+refuses an empty one, or one that is not printable ASCII or has leading or
+trailing spaces, with `BadRequestError` (400) before sending; any other
+value is sent as given, and the API answers 400, not 412, for some values it
+cannot parse. A create-only
+`secrets.set(name, value, { allowedDomains, ifNotExists: true })` that
+finds the secret throws the subclass `SecretAlreadyExistsError`.
 
 ***
 
@@ -519,8 +553,8 @@ new DockerWaitTimeoutError(status?: DockerStatus): DockerWaitTimeoutError;
 ## RateLimitError
 
 HTTP 429. `RATE_LIMITED` and `TOO_MANY_REQUESTS` throw this class itself
-(read `code` to tell them apart); `LIMIT_EXCEEDED` and `OVERLOADED` throw its
-subclasses.
+(read `code` to tell them apart); `LIMIT_EXCEEDED`, `OVERLOADED` and
+`DELETE_LOCK_TIMEOUT` throw its subclasses.
 
 ***
 
@@ -728,7 +762,8 @@ next calendar month (UTC) begins.
 
 ## SnapshotTooLargeError
 
-`SNAPSHOT_TOO_LARGE` (409): `maxBytes` is the limit, `bytes` the snapshot's size.
+`SNAPSHOT_TOO_LARGE` (409): `maxBytes` is the limit and `bytes` the snapshot's
+size. Each is `undefined` when the refusal omits it or carries a malformed value.
 
 ***
 
@@ -840,6 +875,39 @@ new ImageBuildFailedError(
 
 ***
 
+## ImageBuildTimeoutError
+
+A build the server accepted did not finish within the caller's build budget
+(`createFromBuild()`'s `buildTimeoutSeconds`): 408, `REQUEST_TIMEOUT`, source
+`SDK`. The build keeps running on the server; `imageId` names the image, so
+it can be followed (`images.followBuildLogs`), waited on
+(`images.get(id, { wait: 'ready' })`) or deleted.
+
+**Properties**:
+
+- `imageId?` _string_
+
+### Constructors
+
+#### Constructor
+
+```ts
+new ImageBuildTimeoutError(
+   message: string,
+   options?: ImageBuildTimeoutErrorOptions): ImageBuildTimeoutError;
+```
+
+**Parameters**:
+
+- `message` _string_
+- `options?` _ImageBuildTimeoutErrorOptions_
+
+**Returns**:
+
+- `ImageBuildTimeoutError`
+
+***
+
 ## ImageClassMismatchError
 
 ***
@@ -945,7 +1013,7 @@ optional; an error built by the caller carries only what it is given.
 - `code?` _ErrorCode \| (string & \{\})_
 - `source?` _string_
 - `traceId?` _string_
-- `retryAfterSeconds?` _number_ - `OVERLOADED` / `RATE_LIMITED`: how long to wait before retrying.
+- `retryAfterSeconds?` _number_ - `OVERLOADED` / `DELETE_LOCK_TIMEOUT` / `RATE_LIMITED`: how long to wait before retrying.
 - `feature?` _string_ - `FEATURE_NOT_ENABLED`: the feature the organization lacks.
 - `entitlement?` _string_ - `ENTITLEMENT_REQUIRED`: the entitlement the organization lacks.
 - `replacement?` _string_ - `GONE`: what replaces the removed resource or route.
@@ -974,7 +1042,7 @@ optional; an error built by the caller carries only what it is given.
 - `code?` _ErrorCode \| (string & \{\})_
 - `source?` _string_
 - `traceId?` _string_
-- `retryAfterSeconds?` _number_ - `OVERLOADED` / `RATE_LIMITED`: how long to wait before retrying.
+- `retryAfterSeconds?` _number_ - `OVERLOADED` / `DELETE_LOCK_TIMEOUT` / `RATE_LIMITED`: how long to wait before retrying.
 - `feature?` _string_ - `FEATURE_NOT_ENABLED`: the feature the organization lacks.
 - `entitlement?` _string_ - `ENTITLEMENT_REQUIRED`: the entitlement the organization lacks.
 - `replacement?` _string_ - `GONE`: what replaces the removed resource or route.
@@ -992,6 +1060,36 @@ optional; an error built by the caller carries only what it is given.
 - `cause?` _unknown_ - The underlying failure, when there is one.
 - `imageId?` _string_
 - `buildError?` _string_
+
+***
+
+## ImageBuildTimeoutErrorOptions
+
+`ImageBuildTimeoutError`'s options: the common ones plus the still-building image.
+
+**Properties**:
+
+- `statusCode?` _number_
+- `code?` _ErrorCode \| (string & \{\})_
+- `source?` _string_
+- `traceId?` _string_
+- `retryAfterSeconds?` _number_ - `OVERLOADED` / `DELETE_LOCK_TIMEOUT` / `RATE_LIMITED`: how long to wait before retrying.
+- `feature?` _string_ - `FEATURE_NOT_ENABLED`: the feature the organization lacks.
+- `entitlement?` _string_ - `ENTITLEMENT_REQUIRED`: the entitlement the organization lacks.
+- `replacement?` _string_ - `GONE`: what replaces the removed resource or route.
+- `firstAvailableCursor?` _string_ - `CURSOR_EXPIRED`: the oldest cursor still available.
+- `stated?` _string_ - `REGION_MISMATCH`: the region the request stated.
+- `actual?` _string_ - `REGION_MISMATCH`: the region actually in effect.
+- `region?` _string_ - `UNKNOWN_REGION`: the unrecognized region.
+- `limit?` _string_ - `LIMIT_EXCEEDED`: machine name of the exhausted organization limit.
+- `current?` _number_ - `LIMIT_EXCEEDED`: the organization's current count for that limit.
+- `max?` _number_ - `LIMIT_EXCEEDED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`: the maximum.
+- `maxBytes?` _number_ - `IMAGE_TOO_LARGE` / `SNAPSHOT_TOO_LARGE`: the size limit in bytes.
+- `bytes?` _number_ - `IMAGE_TOO_LARGE` / `SNAPSHOT_TOO_LARGE`: the artifact's size in bytes.
+- `requestId?` _string_
+- `retryAfterMs?` _number_
+- `cause?` _unknown_ - The underlying failure, when there is one.
+- `imageId?` _string_
 
 ***
 

@@ -53,6 +53,9 @@ Forward the sandbox telemetry of an organization to your OpenTelemetry collector
 
 Get the telemetry forwarding configuration. The response lists the names of the configured request headers; header values are write-only and never returned.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Navigate to the **OpenTelemetry** section
+
 **API:**
 
 ```bash
@@ -83,6 +86,14 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 Set telemetry forwarding. Each write replaces the whole configuration, including headers.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Click **Configure** in the **OpenTelemetry** section
+3. Enter the endpoint
+4. Optionally, click **Add header**
+5. Optionally, enter the header name
+6. Optionally, enter the header value
+7. Click **Save**
+
 **API:**
 
 ```bash
@@ -110,6 +121,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 ### Delete the configuration
 
 Delete the telemetry forwarding configuration. Sandbox telemetry stops being forwarded.
+
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Click **Disable** in the **OpenTelemetry** section
 
 **API:**
 

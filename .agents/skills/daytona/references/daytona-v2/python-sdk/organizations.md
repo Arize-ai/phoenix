@@ -28,7 +28,7 @@ Personal and collaborative organizations are the two kinds of organization: one 
 
 The personal organization of a user is created at signup for solo use and experimentation, while users create collaborative organizations for teams, with shared access and controls. Each organization of either kind has its own sandboxes, API keys, and resource quotas.
 
-Use the personal organization to work alone, and [create a collaborative organization](#create-organization) when others need access to the same sandboxes. Switch between organizations with the dropdown at the top-left corner of the sidebar in the dashboard.
+Use the personal organization to work alone, and [create a collaborative organization](#create-organization) when others need access to the same sandboxes. Switch between organizations with the organization switcher in the header of the dashboard.
 
 | **Feature**        | **Personal organization**        | **Collaborative organization**                 |
 | ------------------ | -------------------------------- | ---------------------------------------------- |
@@ -48,12 +48,11 @@ A new organization is collaborative, so other users can join it by invitation, a
 
 Create an organization when more than one person needs access to the same sandboxes and API keys. Create it from the dashboard, with the CLI, or through the [API](../api/README.md#daytona-api).
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/)
-2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
+1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
+2. Open the organization switcher in the header
 3. Click **Create Organization**
-4. Enter the organization name
-5. Select a [region](./regions.md)
-6. Click **Create**
+4. Enter the name
+5. Click **Create Organization**
 
 **CLI:**
 
@@ -105,6 +104,9 @@ List organizations to see every organization the authenticated user belongs to. 
 A list of organizations covers only the organizations in which the caller is a member, each with the roles the caller holds there and the default project of the organization.
 
 List organizations to find the ID of an organization before you select, rename, or leave it. The list is paginated, newest first, and each page holds the cursor of the next one.
+
+1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
+2. Open the organization switcher in the header
 
 **CLI:**
 
@@ -253,6 +255,10 @@ A rename of an organization changes its name and nothing else: the members, proj
 
 Rename an organization when its name no longer matches the team that uses it. The new name follows the same rules as on create: it is trimmed, and must be 1 to 64 characters with no control characters. Sending the current name unchanged is accepted, even when it is longer.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Enter the new name in **Organization Name**
+3. Click **Save**
+
 **CLI:**
 
 ```bash
@@ -295,12 +301,11 @@ A departure from an organization also removes the roles and project memberships 
 
 Leave an organization when you no longer need access to it. If you are its only admin, [give the admin role](#update-access) to another member first, because the organization must keep at least one admin.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/)
-2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
-3. Select the organization you want to leave
-4. Click **Settings** in the sidebar
-5. Click **Leave Organization**
-6. Confirm by clicking **Leave**
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Open the organization switcher in the header
+3. Select the organization
+4. Click **Leave Organization**
+5. Click **Leave**
 
 **CLI:**
 
@@ -336,12 +341,12 @@ A deletion of an organization also deletes its projects, memberships, custom rol
 
 Delete an organization when its team no longer needs it, after you delete the sandboxes and the other resources that block the deletion, as the notes list.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/)
-2. Expand the dropdown at the top-left corner of the sidebar to view your organizations
-3. Select the organization you want to delete
-4. Click **Settings** in the sidebar
-5. Click **Delete Organization**
-6. Confirm the deletion by typing the organization name and clicking **Delete**
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Open the organization switcher in the header
+3. Select the organization
+4. Click **Delete Organization**
+5. Enter the organization name
+6. Click **Delete**
 
 **CLI:**
 
@@ -433,6 +438,9 @@ A get of a role identifies a built-in role by an identifier such as developer, w
 
 Get a role to check what it grants before you assign it to a member or change it.
 
+1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
+2. Click the permission count of the role
+
 **API:**
 
 ```bash
@@ -453,6 +461,13 @@ Create a custom role to grant a set of permissions that no built-in role matches
 A custom role exists only in the organization that defines it, and is assigned like a built-in role, to members, service accounts, and invitations. Every role includes the organization read permission. A role that grants any project permission also includes the permissions to read projects and to create project API keys in the organization.
 
 Create a custom role when the built-in roles grant too much or too little for a job. A custom role can grant only the permissions that you hold yourself.
+
+1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
+2. Click **Create Role**
+3. Enter the name
+4. Optionally, enter the description
+5. Select the permissions
+6. Click **Create**
 
 **API:**
 
@@ -491,6 +506,12 @@ Update a custom role to change its name, description, or permissions. An update 
 An update of a custom role reaches every member and service account that holds it, and a new permission list replaces the list of the role. Narrowing a role revokes the API keys of its holders that exceed the new permissions of those holders.
 
 Update a custom role when a job needs more or fewer permissions than it grants. Preview the update first to see the changes without applying them. Built-in roles cannot be changed.
+
+1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
+2. Open the actions of the role
+3. Click **Edit**
+4. Select the permissions
+5. Click **Save**
 
 **API:**
 
@@ -532,6 +553,10 @@ Delete a custom role to remove a role that no one needs anymore. Deleting a role
 A deletion of a custom role succeeds only while nothing holds it, so it never takes access away from a member, a service account, or a pending invitation.
 
 Delete a custom role when no member needs it, after you remove it from every member, service account, and pending invitation that holds it. Built-in roles cannot be deleted, and the deletion of a custom role does not require the Enterprise plan.
+
+1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
+2. Open the actions of the role
+3. Click **Delete**
 
 **API:**
 
@@ -615,10 +640,11 @@ An invitation to an organization grants nothing until it is accepted. A re-issue
 
 Invite a member when someone new joins the team. An invitation expires 14 days after it is sent, and inviting the same address again re-issues it with a new expiry.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/members)
+1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
 2. Click **Invite Member**
-3. Enter the email address of the user you want to invite
-4. Select one or more [roles](#roles) for the new user under **Roles**
+3. Enter the email address
+4. Select the [roles](#roles)
+5. Click **Send Invitation**
 
 **CLI:**
 
@@ -671,9 +697,10 @@ A removal of a member also removes the roles and project memberships of that mem
 
 Remove a member who no longer works with the team, and preview the removal first to see how many API keys it revokes. You can remove only a member whose permissions you all hold, and only an admin can remove a member who holds the admin role.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/members)
-2. Click **Remove** next to the user you want to remove
-3. Confirm the removal by clicking **Remove**
+1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
+2. Open the actions of the member
+3. Click **Remove from organization**
+4. Click **Remove**
 
 **CLI:**
 
@@ -717,10 +744,11 @@ An update of the access of a member replaces the complete set of roles of that m
 
 Update the access of a member when that member's work changes. Preview the change first to see how many API keys and preview grants it revokes.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/members)
-2. Click the three-dot menu on the member row
+1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
+2. Open the actions of the member
 3. Click **Edit roles**
-4. Select the member's [roles](#roles) and click **Save**
+4. Select the [roles](#roles)
+5. Click **Save**
 
 **CLI:**
 
@@ -781,9 +809,6 @@ An invitation to an organization is identified by the token in its link, and the
 
 View an organization invitation from the link or token in the invitation email, to check the organization, inviter, roles, and expiry before you [accept](#accept-invitation) or [decline](#decline-invitation) it.
 
-1. Open the link in the invitation email; it opens [Daytona Dashboard ↗](https://app.daytona.com/dashboard/user/invitations)
-2. Review the organization, inviter, roles, and expiry of the invitation
-
 **CLI:**
 
 ```bash
@@ -826,10 +851,8 @@ An acceptance of an invitation makes the signed-in user a member with the roles 
 
 Accept an invitation once you have checked its roles. Acceptance fails while the organization is at its member limit. After you accept, you can create an [API key](./api-keys.md) and sandboxes in its projects.
 
-1. Open the link in the invitation email; it opens [Daytona Dashboard ↗](https://app.daytona.com/dashboard/user/invitations)
-2. Sign in if prompted
-3. Review the organization, inviter, roles, and expiry of the invitation
-4. Click **Accept**
+1. Open the link in the invitation email
+2. Click **Accept**
 
 **CLI:**
 
@@ -874,11 +897,8 @@ A declined invitation stays declined until the organization cancels or re-issues
 
 Decline an invitation that you do not want, instead of leaving it to expire.
 
-1. Open the link in the invitation email; it opens [Daytona Dashboard ↗](https://app.daytona.com/dashboard/user/invitations)
-2. Sign in if prompted
-3. Review the organization, inviter, roles, and expiry of the invitation
-4. Click **Decline**
-5. Confirm by clicking **Decline**
+1. Open the link in the invitation email
+2. Click **Decline**
 
 **CLI:**
 
@@ -955,11 +975,10 @@ A cancellation of an invitation invalidates its link, so the invitee can no long
 
 Cancel an invitation sent to the wrong address or to someone who no longer needs access; a declined or expired invitation can be canceled too. To change only the roles of an invitation instead, [invite](#invite-members) the same address again with the new roles.
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/members)
-2. Scroll to the **Invitations** table
-3. Click the three-dot menu on the invitation row
-4. Click **Cancel**
-5. Confirm by clicking **Confirm**
+1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
+2. Open the actions of the invitation
+3. Click **Revoke invitation**
+4. Click **Revoke**
 
 **CLI:**
 
@@ -990,7 +1009,7 @@ Limits are caps on how many resources an account can hold or run at the same tim
 
 The limits of an organization are shared by all its members, and each limit reports its effective cap and the usage counted against it. The member limit counts the pending invitations that reserve a seat as well as the members who have already joined.
 
-Get the effective [organization limits](./limits.md#organization-limits) and the current usage they are checked against, to see how much capacity is left before a large run. A `null` limit means that no limit applies. A read with an API key leaves out the member limit and returns the limits of its own organization.
+Get the effective [organization limits](./limits.md#organization-limits) and the current usage they are checked against, to see how much capacity is left before a large run. A `null` limit means that no limit applies or that Daytona does not return the limit. A read with an API key leaves out the member limit and returns the limits of its own organization.
 
 ```python
 from daytona import Daytona
@@ -1018,6 +1037,11 @@ Set the timeout cap to bound how long the timeouts of sandboxes in an organizati
 The timeout cap of an organization applies to every sandbox timeout in all its projects. A plan with a lower maximum lowers the cap in effect without changing the stored value, and moving back to a plan with a higher maximum restores it.
 
 Set a cap to keep every sandbox [timeout](./linux-sandboxes.md#timeouts) in the organization at or below a length you choose. The cap can be any value up to the plan maximum, or the platform maximum when the plan sets none, and clearing it restores that maximum. The [limits](#limits) report the cap in effect.
+
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Click **Edit** in **Sandbox Timeouts**
+3. Enter the **Maximum timeout (seconds)**
+4. Click **Save**
 
 **API:**
 
@@ -1109,6 +1133,9 @@ The preview warning of an organization is on by default and applies to every san
 
 Turn the preview warning page off so that visitors open [sandbox previews](./preview.md) directly, or on to show the page again. The current setting is part of the organization that [get by ID](#get-by-id) returns.
 
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Turn off **Show a warning page before sandbox previews**
+
 **API:**
 
 ```bash
@@ -1144,7 +1171,7 @@ Every role includes the organization read permission, and leaving an organizatio
 | **Permission**            | **Grants**                                                                                       |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | **`read:organization`**   | Get the organization, its limits, entitlements, feature flags, and telemetry configuration       |
-| **`write:organization`**  | Rename the organization and change its timeout cap, preview warning, and telemetry configuration |
+| **`write:organization`**  | Rename the organization, change its timeout cap, preview warning, and telemetry configuration, and manage [webhooks](../platform/webhooks.md) |
 | **`delete:organization`** | Delete the organization                                                                          |
 | **`read:members`**        | List members and pending invitations                                                             |
 | **`write:members`**       | Invite members, change their access, and cancel invitations                                      |
