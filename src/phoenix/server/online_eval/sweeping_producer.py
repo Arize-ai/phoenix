@@ -43,7 +43,6 @@ from phoenix.db.eval_work import (
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.server.online_eval.clock import (
     TERMINAL_METRICS_WINDOW_SECONDS,
-    VISIBILITY_LAG_SECONDS,
     current_database_time,
 )
 from phoenix.server.online_eval.derivation import sample_key
@@ -72,6 +71,8 @@ logger = logging.getLogger(__name__)
 
 SWEEP_INTERVAL_SECONDS = 10.0
 
+_SWEEP_LOOKBACK = timedelta(seconds=60)
+"""How far behind its sweep position a producer re-reads to catch late commits."""
 _MAX_EVALUATIONS_PER_TICK = 1000
 _LOCK_TIMEOUT_MILLISECONDS = 500
 _LOCK_CONFLICT_SQLSTATES = frozenset({"55P03", "40P01"})  # lock_not_available, deadlock_detected
@@ -314,7 +315,6 @@ class SweepingEvaluationProducer(DaemonTask):
         ONLINE_EVAL_SWEEP_FAILURES.labels(**self._metric_labels)
         ONLINE_EVAL_SWEEP_SUCCESSES.labels(**self._metric_labels)
         self._tick_interval_seconds = tick_interval_seconds
-        self._visibility_lag = timedelta(seconds=VISIBILITY_LAG_SECONDS)
         self._publish_metrics = get_env_enable_prometheus()
         self._lease = ScanLease(
             db,
@@ -406,7 +406,7 @@ class SweepingEvaluationProducer(DaemonTask):
                         _swept_through_at(states.get(project_evaluator.id))
                         or project_evaluator.created_at
                     )
-                    - self._visibility_lag,
+                    - _SWEEP_LOOKBACK,
                     filter_condition=project_evaluator.filter_condition,
                     sampling_rate=project_evaluator.sampling_rate,
                 )

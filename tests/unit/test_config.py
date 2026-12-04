@@ -35,6 +35,15 @@ from phoenix.server.cost_tracking.manifest import DEFAULT_MANIFEST_URL
 
 
 class TestGetEnvOnlineEval:
+    @pytest.mark.parametrize("value", ["-1", "nan", "inf", "-inf", "invalid"])
+    def test_span_visibility_lag_rejects_invalid_values(
+        self, monkeypatch: MonkeyPatch, value: str
+    ) -> None:
+        env_name = phoenix_config.ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS
+        monkeypatch.setenv(env_name, value)
+        with pytest.raises(ValueError, match=env_name):
+            phoenix_config.get_env_online_eval_span_visibility_lag_seconds()
+
     @pytest.mark.parametrize(
         ("env_name", "getter", "value", "expected"),
         [

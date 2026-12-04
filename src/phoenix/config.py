@@ -368,6 +368,13 @@ ENV_PHOENIX_ONLINE_EVAL_RETENTION_SECONDS = "PHOENIX_ONLINE_EVAL_RETENTION_SECON
 How long finished online-eval span work units are kept before they are deleted.
 Defaults to 604800 (7 days).
 """
+ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS = (
+    "PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS"
+)
+"""
+How long the span evaluation producer waits after observing a new span high-water mark.
+Defaults to 5 seconds.
+"""
 ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY = "PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY"
 """
 Maximum online-eval work units a replica evaluates at once, across all consumers.
@@ -3636,6 +3643,18 @@ def get_env_online_eval_retention_seconds() -> float:
             f"Invalid value for environment variable "
             f"{ENV_PHOENIX_ONLINE_EVAL_RETENTION_SECONDS}: "
             f"{seconds}. Value must be a finite positive number."
+        )
+    return seconds
+
+
+def get_env_online_eval_span_visibility_lag_seconds() -> float:
+    """Return the span producer's visibility lag in seconds."""
+    name = ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS
+    seconds = _float_val(name, 5.0)
+    if not isfinite(seconds) or seconds < 0:
+        raise ValueError(
+            f"Invalid value for environment variable {name}: "
+            f"{seconds}. Value must be a finite non-negative number."
         )
     return seconds
 

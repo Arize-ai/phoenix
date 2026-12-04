@@ -9,7 +9,10 @@ from contextlib import AsyncExitStack
 import pytest
 from sqlalchemy import select
 
-from phoenix.config import ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY
+from phoenix.config import (
+    ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY,
+    ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS,
+)
 from phoenix.db import models
 from phoenix.server.app import create_app
 from phoenix.server.online_eval.consumer import (
@@ -71,6 +74,7 @@ async def test_app_runs_seeded_criteria_end_to_end(
     db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY, "4")
+    monkeypatch.setenv(ENV_PHOENIX_ONLINE_EVAL_SPAN_VISIBILITY_LAG_SECONDS, "0")
     _patch_playground_client(monkeypatch, _StubLLMClient())
 
     async with AsyncExitStack() as stack:
@@ -116,11 +120,8 @@ async def test_app_runs_seeded_criteria_end_to_end(
         # Start the cursor below the span so a scan window covers it.
         async with db() as session:
             session.add(models.EvalSpanCursor(id=1, produced_through_id=0))
-        # The app's producer waits out the visibility lag; one without it scans on the tick
-        # after the one that sees the span.
-        span_producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
-        await span_producer._tick()
-        await span_producer._tick()
+        await producer._tick()
+        await producer._tick()
         async with db() as session:
             unit = await session.scalar(
                 select(models.EvalWorkUnit).where(models.EvalWorkUnit.span_rowid == span.id)

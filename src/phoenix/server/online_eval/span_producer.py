@@ -35,11 +35,15 @@ from sqlalchemy import Select, delete, exists, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from phoenix.config import get_env_enable_prometheus, get_env_online_eval_retention_seconds
+from phoenix.config import (
+    get_env_enable_prometheus,
+    get_env_online_eval_retention_seconds,
+    get_env_online_eval_span_visibility_lag_seconds,
+)
 from phoenix.db import models
 from phoenix.db.eval_work import terminal_index_predicate
 from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
-from phoenix.server.online_eval.clock import VISIBILITY_LAG_SECONDS, current_database_time
+from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.online_eval.derivation import sample_key
 from phoenix.server.online_eval.leases import ScanLease
 from phoenix.server.online_eval.project_evaluator_resolution import (
@@ -125,7 +129,7 @@ class SpanEvaluationProducer(DaemonTask):
         db: DbSessionFactory,
         *,
         tick_interval_seconds: float = TICK_INTERVAL_SECONDS,
-        visibility_lag_seconds: float = VISIBILITY_LAG_SECONDS,
+        visibility_lag_seconds: Optional[float] = None,
         catch_up_scan_interval_seconds: float = CATCH_UP_SCAN_INTERVAL_SECONDS,
         catch_up_scan_lookback_span_ids: int = CATCH_UP_SCAN_LOOKBACK_SPAN_IDS,
         max_span_ids_per_tick: int = MAX_SPAN_IDS_PER_TICK,
@@ -134,7 +138,11 @@ class SpanEvaluationProducer(DaemonTask):
         self._db = db
         self._tick_interval_seconds = tick_interval_seconds
         self._lease = ScanLease(db, name="span-producer", holder=f"span-producer-{token_hex(8)}")
-        self._visibility_lag_seconds = visibility_lag_seconds
+        self._visibility_lag_seconds = (
+            get_env_online_eval_span_visibility_lag_seconds()
+            if visibility_lag_seconds is None
+            else visibility_lag_seconds
+        )
         self._catch_up_scan_interval_seconds = catch_up_scan_interval_seconds
         self._catch_up_scan_lookback_span_ids = catch_up_scan_lookback_span_ids
         self._max_span_ids_per_tick = max_span_ids_per_tick
