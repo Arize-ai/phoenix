@@ -117,7 +117,7 @@ class PredicateAnswer(_Answer):
 class ChoiceAnswer(_Answer):
     type: Literal["choice"] = "choice"
     choice: str
-    confidence: float
+    confidence: float | None = None
     """The model's certainty in ``choice``, from 0 to 1; not a probability."""
     probabilities: dict[str, float]
     """Probability per choice value."""
@@ -127,7 +127,7 @@ class ScaleAnswer(_Answer):
     type: Literal["scale"] = "scale"
     expected_level: float
     """The probability-weighted average of the levels; it can fall between levels."""
-    confidence: float
+    confidence: float | None = None
     """The model's certainty in ``expected_level``, from 0 to 1; not a probability."""
     probabilities: list[float]
     """Probability per level; position is the level index."""
@@ -170,7 +170,7 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
         if isinstance(answer, PredicateAnswer):
             probabilities = [answer.probability]
         else:
-            if not 0 <= answer.confidence <= 1:
+            if answer.confidence is not None and not 0 <= answer.confidence <= 1:
                 raise ValueError("Invalid confidence")
             probabilities = (
                 answer.probabilities
@@ -894,13 +894,13 @@ class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
         if answer.type == "choice":
             return ChoiceAnswer(
                 choice=answer.choice,
-                confidence=answer.confidence,
+                confidence=getattr(answer, "confidence", None),
                 probabilities=dict(answer.probabilities),
             )
         if answer.type == "score":
             return ScaleAnswer(
                 expected_level=answer.score,
-                confidence=answer.confidence,
+                confidence=getattr(answer, "confidence", None),
                 probabilities=_order_level_probabilities(
                     (int(index), probability) for index, probability in answer.probabilities.items()
                 ),

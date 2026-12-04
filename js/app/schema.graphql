@@ -768,7 +768,7 @@ type ChoiceAnswer implements DecisionAnswer {
   """
   The model's certainty in `choice`, from 0 to 1, for flagging answers to review. It is not a probability; see `probabilities`.
   """
-  confidence: Float!
+  confidence: Float
 
   """Probability per choice value, in the question's order."""
   probabilities: [ChoiceProbability!]!
@@ -6449,7 +6449,7 @@ type ScaleAnswer implements DecisionAnswer {
   """
   The model's certainty in `expectedLevel`, from 0 to 1, for flagging answers to review. It is not a probability; see `probabilities`.
   """
-  confidence: Float!
+  confidence: Float
 
   """Probability per level, from the lowest."""
   probabilities: [LevelProbability!]!

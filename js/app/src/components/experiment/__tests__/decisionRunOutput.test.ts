@@ -102,6 +102,19 @@ describe("getDecisionRunAnswers", () => {
     ]);
   });
 
+  it("reads choice and scale answers that carry no confidence", () => {
+    const { confidence: _choiceConfidence, ...category } = output.category;
+    const { confidence: _scaleConfidence, ...urgency } = output.urgency;
+    const answers = getDecisionRunAnswers({
+      questions: decisionQuestions,
+      output: { answers: { category, urgency } },
+    });
+    expect(answers?.map((answer) => answer.kind)).toEqual(["choice", "scale"]);
+    for (const answer of answers ?? []) {
+      expect(answer).toMatchObject({ confidence: null });
+    }
+  });
+
   it("keeps refused questions beside answered ones", () => {
     const answers = getDecisionRunAnswers({
       questions: decisionQuestions,
