@@ -11,6 +11,7 @@ import {
   compactLegendProps,
   defaultXAxisProps,
   defaultYAxisProps,
+  getCostAxisProps,
   truncateModelName,
   useCategoryChartColors,
   useInteractiveLegend,
@@ -102,6 +103,17 @@ export function TopModelsByCost({
     modelCount: models.length,
     tokenCount: data.project.costSummary?.total?.tokens ?? 0,
   });
+  const visibleSeries = series.filter(
+    ({ dataKey }) => !isDataKeyHidden(dataKey)
+  );
+  const costAxisProps = getCostAxisProps({
+    values: chartData.map((datum) =>
+      visibleSeries.reduce((total, { dataKey }) => {
+        const cost = datum[dataKey];
+        return total + (typeof cost === "number" ? cost : 0);
+      }, 0)
+    ),
+  });
 
   return (
     <ChartEmptyStateOverlay
@@ -130,7 +142,7 @@ export function TopModelsByCost({
             {...defaultXAxisProps}
             type="number"
             tickLine={false}
-            tickFormatter={costFormatter}
+            {...costAxisProps}
           />
           <YAxis
             {...defaultYAxisProps}
