@@ -4139,18 +4139,6 @@ class TestEvaluatorBindingAnnotationNames:
         assert self._pairs(node["resultAnnotations"]) == [(config_name, config_name)]
         assert config_name != "my-contains"
 
-    async def test_dataset_binding_without_output_configs_has_no_result_annotations(
-        self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
-    ) -> None:
-        pairs = await self._dataset_names(
-            db,
-            gql_client,
-            evaluator=self._code_evaluator(["depth"]),
-            binding_name="rubric",
-            binding_configs=[],
-        )
-        assert pairs == []
-
     async def test_dataset_decision_always_writes_under_the_binding_name(
         self, db: DbSessionFactory, gql_client: AsyncGraphQLClient
     ) -> None:

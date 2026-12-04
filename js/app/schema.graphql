@@ -1556,7 +1556,7 @@ type DatasetEvaluator implements Node {
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
 
   """
-  The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it. Empty when the binding has no output configs.
+  The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it.
   """
   resultAnnotations: [EvaluatorResultAnnotation!]!
   inputMapping: EvaluatorInputMapping!
@@ -5070,7 +5070,7 @@ type ProjectEvaluator implements Node {
   id: ID!
 
   """
-  The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it. Empty when the evaluator has no output configs.
+  The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it.
   """
   resultAnnotations: [EvaluatorResultAnnotation!]!
 

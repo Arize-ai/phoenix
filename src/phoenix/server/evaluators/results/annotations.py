@@ -21,6 +21,14 @@ class TimeWindow(Protocol):
     def end(self) -> Optional[datetime]: ...
 
 
+def stored_output_configs(evaluator: Optional[models.Evaluator]) -> list[OutputConfigType]:
+    """The output configs a stored evaluator declares; none for a deleted evaluator.
+
+    Built-in evaluators store the registry's configs in their row on startup.
+    """
+    return list(as_output_configs(getattr(evaluator, "output_configs", None)))
+
+
 def evaluation_result_to_model(
     result: EvaluationResult,
     *,

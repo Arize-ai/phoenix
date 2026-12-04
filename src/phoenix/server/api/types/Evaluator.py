@@ -65,7 +65,10 @@ from phoenix.server.evaluators.input_descriptions import (
     described_code_input_schema,
     described_llm_input_schema,
 )
-from phoenix.server.evaluators.results.annotations import result_annotation
+from phoenix.server.evaluators.results.annotations import (
+    result_annotation,
+    stored_output_configs,
+)
 from phoenix.server.evaluators.runtime.base import (
     dataset_binding_annotation_names,
     result_annotation_names,
@@ -1430,8 +1433,7 @@ class DatasetEvaluator(Node):
     @strawberry.field(  # type: ignore[untyped-decorator]
         description=(
             "The annotations this evaluator writes, in output config order, each with the "
-            "name it is stored under and the output config that describes it. Empty when "
-            "the binding has no output configs."
+            "name it is stored under and the output config that describes it."
         )
     )
     async def result_annotations(
@@ -1534,19 +1536,7 @@ def _binding_output_configs(
     """The binding's own output configs, or its evaluator's when it stores none."""
     if record.output_configs is not None:
         return list(record.output_configs)
-    return _evaluator_output_configs(evaluator)
-
-
-def _evaluator_output_configs(evaluator: Optional[models.Evaluator]) -> list[OutputConfigType]:
-    """The output configs a dataset binding inherits when it stores none of its own."""
-    if isinstance(evaluator, (models.DecisionEvaluator, models.LLMEvaluator)):
-        return list(evaluator.output_configs)
-    if isinstance(evaluator, models.CodeEvaluator):
-        return list(as_output_configs(evaluator.output_configs))
-    if isinstance(evaluator, models.BuiltinEvaluator):
-        builtin = get_builtin_evaluator_by_key(evaluator.key)
-        return list(builtin().output_configs) if builtin else []
-    return []
+    return stored_output_configs(evaluator)
 
 
 @strawberry.type
@@ -1627,8 +1617,7 @@ class ProjectEvaluator(Node):
     @strawberry.field(  # type: ignore[untyped-decorator]
         description=(
             "The annotations this evaluator writes, in output config order, each with the "
-            "name it is stored under and the output config that describes it. Empty when "
-            "the evaluator has no output configs."
+            "name it is stored under and the output config that describes it."
         )
     )
     async def result_annotations(
@@ -1640,7 +1629,7 @@ class ProjectEvaluator(Node):
             if record.evaluator_id is not None
             else None
         )
-        output_configs = as_output_configs(getattr(evaluator, "output_configs", None))
+        output_configs = stored_output_configs(evaluator)
         return _to_gql_result_annotations(
             names=result_annotation_names(record.name.root, output_configs),
             output_configs=output_configs,
@@ -1893,7 +1882,7 @@ class ProjectEvaluator(Node):
         if kind is None or record.evaluator_id is None:
             return []
         evaluator = await info.context.data_loaders.evaluator_by_id.load(record.evaluator_id)
-        output_configs = as_output_configs(getattr(evaluator, "output_configs", None))
+        output_configs = stored_output_configs(evaluator)
         annotation_names = result_annotation_names(record.name.root, output_configs)
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         if isinstance(previous_time_range, TimeRange):
