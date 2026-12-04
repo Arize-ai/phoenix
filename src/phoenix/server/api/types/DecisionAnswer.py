@@ -26,7 +26,7 @@ class ChoiceProbability:
 @strawberry.type
 class ChoiceAnswer(DecisionAnswer):
     choice: str
-    confidence: float = strawberry.field(
+    confidence: Optional[float] = strawberry.field(
         description=(
             "The model's certainty in `choice`, from 0 to 1, for flagging answers to review. "
             "It is not a probability; see `probabilities`."
@@ -51,7 +51,7 @@ class ScaleAnswer(DecisionAnswer):
             "and is never a discrete level."
         )
     )
-    confidence: float = strawberry.field(
+    confidence: Optional[float] = strawberry.field(
         description=(
             "The model's certainty in `expectedLevel`, from 0 to 1, for flagging answers to "
             "review. It is not a probability; see `probabilities`."

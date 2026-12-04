@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5772aa1b717dc395b067f9c030947a22>>
+ * @generated SignedSource<<5fa2ae82a27d5d99f84ee96bf2b7b16a>>
  * @lightSyntaxTransform
  */
 
@@ -575,13 +575,13 @@ export type PlaygroundDatasetExamplesTableSubscription$data = {
             readonly probability: number;
             readonly value: string;
           }>;
-          readonly confidence: number;
+          readonly confidence: number | null;
         } | {
           readonly __typename: "PredicateAnswer";
           readonly probability: number;
         } | {
           readonly __typename: "ScaleAnswer";
-          readonly confidence: number;
+          readonly confidence: number | null;
           readonly expectedLevel: number;
           readonly levelProbabilities: ReadonlyArray<{
             readonly level: number;

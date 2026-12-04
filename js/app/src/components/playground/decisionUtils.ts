@@ -1052,7 +1052,7 @@ function toOutputAnswer(
       return {
         type: "choice",
         choice: answer.choice,
-        confidence: answer.confidence,
+        ...(answer.confidence != null && { confidence: answer.confidence }),
         probabilities: Object.fromEntries(
           (answer.choiceProbabilities ?? []).map(({ value, probability }) => [
             value,
@@ -1064,7 +1064,7 @@ function toOutputAnswer(
       return {
         type: "scale",
         expected_level: answer.expectedLevel,
-        confidence: answer.confidence,
+        ...(answer.confidence != null && { confidence: answer.confidence }),
         probabilities: [...(answer.levelProbabilities ?? [])]
           .sort((left, right) => left.level - right.level)
           .map(({ probability }) => probability),

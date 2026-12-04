@@ -76,8 +76,9 @@ export function DecisionAnnotationDetails({
             value={floatFormatter(answer.expectedLevel)}
           />
         ) : null}
-        {answer?.__typename === "ChoiceAnswer" ||
-        answer?.__typename === "ScaleAnswer" ? (
+        {(answer?.__typename === "ChoiceAnswer" ||
+          answer?.__typename === "ScaleAnswer") &&
+        answer.confidence != null ? (
           <DecisionRow
             name="confidence"
             value={floatFormatter(answer.confidence)}

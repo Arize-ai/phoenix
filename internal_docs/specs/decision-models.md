@@ -1012,7 +1012,8 @@ serve it too (section 10.5).
   labels. The state is sent as `input` text, JSON serialized.
 - **Answers.** `noul` is the predicate probability; a `score` is the
   probability-weighted average of level indices, Phoenix's `expected_level`,
-  and its string level keys become integers. `confidence` passes through.
+  and its string level keys become integers. `confidence` passes through when
+  present.
 - **Blocks.** Gemini blocks the whole input, never one question, so a block is
   a `RefusalAnswer` for every question: an HTTP 400 whose `error.code` is
   `safety`, `prohibited_content`, `blocklist`, `image_safety`, or
@@ -1189,7 +1190,9 @@ fields go beside `answers`, where they can't collide with question names, as a
 prompt run's output is an object of named fields.
 
 An answer field that has no value is omitted, never written as null; readers
-treat a missing field as unset. New answer fields are optional with a default.
+treat a missing field as unset. A choice or scale answer's `confidence` is
+optional, present when the provider reports it. New answer fields are optional
+with a default.
 
 Keyed by name so evaluators reach values by path
 (`output.answers.urgent.probability`), as a dataset's reference answers are

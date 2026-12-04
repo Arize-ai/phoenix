@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7927687515f48cc9e1bd987fe0aa9bbb>>
+ * @generated SignedSource<<64fe2066532074468a00374512a9798f>>
  * @lightSyntaxTransform
  */
 
@@ -46,13 +46,13 @@ export type ExperimentCompareTable_comparisons$data = {
                         readonly probability: number;
                         readonly value: string;
                       }>;
-                      readonly confidence: number;
+                      readonly confidence: number | null;
                     } | {
                       readonly __typename: "PredicateAnswer";
                       readonly probability: number;
                     } | {
                       readonly __typename: "ScaleAnswer";
-                      readonly confidence: number;
+                      readonly confidence: number | null;
                       readonly expectedLevel: number;
                       readonly levelProbabilities: ReadonlyArray<{
                         readonly level: number;

@@ -149,6 +149,24 @@ def test_example_values_keep_their_types_and_fill_question_templates() -> None:
     assert config.questions[0].instructions == "Over {{limit}}?"
 
 
+def test_the_run_output_omits_a_missing_confidence() -> None:
+    output = decision_run_output(
+        DecisionResponse(
+            model="m",
+            answers={"team": ChoiceAnswer(choice="billing", probabilities={"billing": 1.0})},
+            input_tokens=None,
+            output_tokens=None,
+        )
+    )
+    assert output == {
+        "task_output": {
+            "answers": {
+                "team": {"type": "choice", "choice": "billing", "probabilities": {"billing": 1.0}}
+            }
+        }
+    }
+
+
 def test_the_run_output_keeps_full_answers_by_question_name() -> None:
     output = decision_run_output(
         DecisionResponse(

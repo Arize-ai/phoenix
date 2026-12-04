@@ -102,6 +102,16 @@ class TestValidateAnswers:
     def test_accepts_one_valid_answer_per_question(self) -> None:
         validate_answers(REQUEST, _valid_answers())
 
+    def test_confidence_is_optional_but_must_be_in_range_when_present(self) -> None:
+        answers = {
+            **_valid_answers(),
+            "department": ChoiceAnswer(
+                choice="billing", probabilities={"billing": 0.8, "technical": 0.2}
+            ),
+            "severity": ScaleAnswer(expected_level=0.7, probabilities=[0.3, 0.7]),
+        }
+        validate_answers(REQUEST, answers)
+
     def test_a_refusal_answers_any_question(self) -> None:
         answers = {**_valid_answers(), "department": RefusalAnswer()}
         validate_answers(REQUEST, answers)
@@ -393,6 +403,19 @@ def test_provider_normalizers_reject_invalid_level_probabilities(
         TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match=message):
         GoogleDecisionClient._normalize(keyed_answer)
+
+
+def test_gemini_normalizer_accepts_answers_without_confidence() -> None:
+    from types import SimpleNamespace
+
+    choice = GoogleDecisionClient._normalize(
+        SimpleNamespace(type="choice", choice="a", probabilities={"a": 1.0})
+    )
+    scale = GoogleDecisionClient._normalize(
+        SimpleNamespace(type="score", score=0.5, probabilities={"0": 0.5, "1": 0.5})
+    )
+    assert isinstance(choice, ChoiceAnswer) and choice.confidence is None
+    assert isinstance(scale, ScaleAnswer) and scale.confidence is None
 
 
 def test_provider_normalizers_order_level_probabilities_by_level() -> None:
