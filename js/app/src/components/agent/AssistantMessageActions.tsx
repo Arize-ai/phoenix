@@ -1,12 +1,21 @@
 import { isTextUIPart } from "ai";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { useInteractOutside } from "react-aria";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { OverlayTriggerStateContext } from "react-aria-components";
+import { useOverlayTriggerState } from "react-stately";
 
 import {
   getAssistantMessageMetadata,
   type AgentUIMessage,
 } from "@phoenix/agent/chat/types";
 import { authApiFetch } from "@phoenix/api/authApiFetch";
+import { isRedirectingToLoginError } from "@phoenix/authFetch";
 import {
   Alert,
   Button,
@@ -253,6 +262,15 @@ function PositiveFeedbackExplanationForm({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const hasExplanation = explanation.trim().length > 0;
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Send disables itself while saving, which drops focus; bring it back so a
+  // keyboard user can read the error, retry, or press Escape
+  useEffect(() => {
+    if (error) {
+      textAreaRef.current?.focus();
+    }
+  }, [error]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -265,6 +283,9 @@ function PositiveFeedbackExplanationForm({
       await onSubmitExplanation(explanation.trim());
       onClose();
     } catch (submitError) {
+      if (isRedirectingToLoginError(submitError)) {
+        return;
+      }
       setError(
         submitError instanceof Error
           ? submitError.message
@@ -288,7 +309,7 @@ function PositiveFeedbackExplanationForm({
               autoFocus
             >
               <Label>What was good about this response?</Label>
-              <TextArea rows={3} />
+              <TextArea ref={textAreaRef} rows={3} />
               <Text slot="description">
                 Optional. Your thumbs-up is already saved.
               </Text>
@@ -355,16 +376,46 @@ export function AssistantMessageActions({
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [isExplanationOpen, setIsExplanationOpen] = useState(false);
   const thumbsUpRef = useRef<HTMLButtonElement>(null);
-  const explanationPopoverRef = useRef<HTMLDivElement>(null);
-
-  // A non-modal popover only closes on blur, so a press on text or empty
-  // space would leave it open. Close it on any outside press instead, except
-  // while the explanation saves.
-  useInteractOutside({
-    ref: explanationPopoverRef,
-    isDisabled: !isExplanationOpen || isSubmittingFeedback,
-    onInteractOutside: () => {
-      setIsExplanationOpen(false);
+  const thumbsDownRef = useRef<HTMLButtonElement>(null);
+  const explanationPopoverRef = useRef<HTMLDivElement | null>(null);
+  const shouldRestoreFocusRef = useRef(false);
+  const closeExplanation = () => {
+    // Return focus to the trigger if it was in the popover or already lost,
+    // so keyboard users don't land on the page body. React Aria restores
+    // focus to wherever it was when the popover opened, which is the body
+    // because thumbs up is disabled while its rating saves, so focus is
+    // moved once the popover has unmounted.
+    const { activeElement } = document;
+    shouldRestoreFocusRef.current =
+      activeElement == null ||
+      activeElement === document.body ||
+      explanationPopoverRef.current?.contains(activeElement) === true;
+    setIsExplanationOpen(false);
+  };
+  const setExplanationPopoverRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      explanationPopoverRef.current = node;
+      if (node == null && shouldRestoreFocusRef.current) {
+        shouldRestoreFocusRef.current = false;
+        thumbsUpRef.current?.focus();
+      }
+    },
+    []
+  );
+  // Gives the Popover a trigger state so it can close on, and consume, an
+  // outside press
+  const explanationState = useOverlayTriggerState({
+    isOpen: isExplanationOpen,
+    onOpenChange: (isOpen) => {
+      // Stay open while saving so a failed save can still show its error
+      if (!isOpen && isSubmittingFeedback) {
+        return;
+      }
+      if (isOpen) {
+        setIsExplanationOpen(true);
+      } else {
+        closeExplanation();
+      }
     },
   });
 
@@ -471,6 +522,8 @@ export function AssistantMessageActions({
           <MessageAction
             ref={thumbsUpRef}
             label="Thumbs up"
+            // Keeps the toolbar visible while the popover it anchors is open
+            aria-expanded={isExplanationOpen}
             tooltip={
               selectedFeedback === "positive"
                 ? "Undo helpful feedback"
@@ -489,6 +542,7 @@ export function AssistantMessageActions({
         ) : null}
         {canAnnotate ? (
           <MessageAction
+            ref={thumbsDownRef}
             label="Thumbs down"
             tooltip={
               selectedFeedback === "negative"
@@ -518,29 +572,28 @@ export function AssistantMessageActions({
         ) : null}
         {children}
       </MessageActions>
-      <Popover
-        ref={explanationPopoverRef}
-        triggerRef={thumbsUpRef}
-        isOpen={isExplanationOpen}
-        onOpenChange={(isOpen) => {
-          // Stay open while saving so a failed save can still show its error
-          if (!isOpen && isSubmittingFeedback) {
-            return;
+      <OverlayTriggerStateContext.Provider value={explanationState}>
+        <Popover
+          ref={setExplanationPopoverRef}
+          triggerRef={thumbsUpRef}
+          // Non-modal with outside-press consumption: a press elsewhere only
+          // dismisses, while the exempt rating buttons still act in one press
+          isNonModal
+          closeOnInteractOutside
+          shouldCloseOnInteractOutside={(element) =>
+            !thumbsUpRef.current?.contains(element) &&
+            !thumbsDownRef.current?.contains(element)
           }
-          setIsExplanationOpen(isOpen);
-        }}
-        // Non-modal so a press on the rating buttons reaches them while the
-        // popover is open, instead of only dismissing it
-        isNonModal
-        placement="bottom start"
-        style={{ width: "320px" }}
-      >
-        <PopoverArrow />
-        <PositiveFeedbackExplanationForm
-          onSubmitExplanation={handleSubmitExplanation}
-          onClose={() => setIsExplanationOpen(false)}
-        />
-      </Popover>
+          placement="bottom start"
+          style={{ width: "min(320px, calc(100vw - 32px))" }}
+        >
+          <PopoverArrow />
+          <PositiveFeedbackExplanationForm
+            onSubmitExplanation={handleSubmitExplanation}
+            onClose={closeExplanation}
+          />
+        </Popover>
+      </OverlayTriggerStateContext.Provider>
     </MessageToolbar>
   );
 }

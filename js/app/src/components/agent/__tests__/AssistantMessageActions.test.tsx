@@ -38,6 +38,7 @@ let root: Root;
 let requests: RecordedRequest[];
 let explanationErrorDetail: unknown;
 let explanationResponseGate: Promise<void> | null;
+let explanationErrorStatus: number;
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -46,7 +47,12 @@ beforeEach(() => {
   requests = [];
   explanationErrorDetail = null;
   explanationResponseGate = null;
-  vi.stubGlobal("fetch", async (input: Request) => {
+  explanationErrorStatus = 422;
+  vi.stubGlobal("fetch", async (input: Request | string) => {
+    if (typeof input === "string") {
+      // The token refresh after a 401; failing it starts the login redirect
+      return new Response(null, { status: 401 });
+    }
     const text = await input.text();
     const body = text ? JSON.parse(text) : null;
     requests.push({ method: input.method, url: input.url, body });
@@ -56,7 +62,7 @@ beforeEach(() => {
     }
     if (hasExplanation && explanationErrorDetail != null) {
       return new Response(JSON.stringify({ detail: explanationErrorDetail }), {
-        status: 422,
+        status: explanationErrorStatus,
         headers: { "Content-Type": "application/json" },
       });
     }
@@ -261,6 +267,75 @@ describe("AssistantMessageActions", () => {
     expect(getAnnotationPosts()).toHaveLength(2);
   });
 
+  it("marks thumbs up as expanded while the prompt is open", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    expect(getButtonByLabel("Thumbs up").getAttribute("aria-expanded")).toBe(
+      "true"
+    );
+
+    await pressButton(getButtonByText("Skip"));
+
+    expect(getButtonByLabel("Thumbs up").getAttribute("aria-expanded")).toBe(
+      "false"
+    );
+  });
+
+  it("only dismisses the prompt when another toolbar action is pressed", async () => {
+    const openWindow = vi.spyOn(window, "open").mockImplementation(() => null);
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    const traceButton = getButtonByLabel("Trace");
+
+    await act(async () => {
+      traceButton.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, button: 0 })
+      );
+      traceButton.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true, button: 0 })
+      );
+      traceButton.click();
+    });
+
+    expect(findExplanationField()).toBeNull();
+    expect(openWindow).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to thumbs up when the prompt is skipped", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await pressButton(getButtonByText("Skip"));
+
+    expect(document.activeElement).toBe(getButtonByLabel("Thumbs up"));
+  });
+
+  it("returns focus to thumbs up when the prompt is closed with Escape", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await act(async () => {
+      findExplanationField()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+    });
+
+    expect(findExplanationField()).toBeNull();
+    expect(document.activeElement).toBe(getButtonByLabel("Thumbs up"));
+  });
+
+  it("moves focus back to the explanation after a failed save", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    explanationErrorDetail = "Annotation rejected";
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.activeElement).toBe(findExplanationField());
+  });
+
   it("switches to thumbs down from the open prompt", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
@@ -284,6 +359,19 @@ describe("AssistantMessageActions", () => {
 
     expect(getRequestsByMethod("DELETE")).toHaveLength(2);
     expect(findExplanationField()).toBeNull();
+  });
+
+  it("does not show the login redirect as a save error", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    explanationErrorDetail = "Not authenticated";
+    explanationErrorStatus = 401;
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.body.textContent).not.toContain("Redirecting to log in");
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("keeps the prompt open and the ratings locked while the explanation saves", async () => {
