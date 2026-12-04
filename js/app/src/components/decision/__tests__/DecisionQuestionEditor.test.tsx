@@ -79,6 +79,7 @@ describe("DecisionQuestionEditor scale levels", () => {
             onTouch={vi.fn()}
             onChange={onChange}
             onRemove={vi.fn()}
+            externalRevision={0}
           />
         </ThemeProvider>
       )

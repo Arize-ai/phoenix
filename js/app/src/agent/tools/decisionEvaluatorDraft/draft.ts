@@ -214,7 +214,9 @@ export function toQuestionSnapshot(
 
 /**
  * The draft questions an edit asks for. A question keeps its id when its
- * name is unchanged, so the editor keeps what it shows for it.
+ * name is unchanged, so its card stays mounted and keeps its collapsed state;
+ * its text inputs pick up the new values because the host marks the prompt
+ * externally updated.
  */
 export function toQuestionDrafts({
   questions,
