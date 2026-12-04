@@ -7,7 +7,6 @@ import {
   datasetEvaluatorsToAnnotationConfigs,
   datasetEvaluatorToAnnotationConfigs,
   getAnnotationConfigsWithResults,
-  getDecisionAnnotationName,
   type DatasetEvaluatorForConfig,
 } from "../datasetEvaluatorUtils";
 
@@ -179,53 +178,10 @@ const continuousConfig = (name: string) => ({
 });
 
 describe("datasetEvaluatorsToAnnotationConfigs", () => {
-  it("names a one-question decision binding's column after the binding", () => {
+  it("names a one-output binding's column after the binding, not the output config", () => {
     const configs = datasetEvaluatorsToAnnotationConfigs([
       {
-        kind: "DECISION",
-        name: "triage-judge",
-        outputConfigs: [continuousConfig("accurate")],
-      },
-    ]);
-    expect(configs.map((config) => config.name)).toEqual(["triage-judge"]);
-    expect(configs[0].annotationType).toBe("CONTINUOUS");
-  });
-
-  it("names a multi-question decision binding's columns {binding}.{question}", () => {
-    const configs = datasetEvaluatorsToAnnotationConfigs([
-      {
-        kind: "DECISION",
-        name: "triage-judge",
-        outputConfigs: [
-          continuousConfig("accurate"),
-          continuousConfig("polite"),
-        ],
-      },
-    ]);
-    expect(configs.map((config) => config.name)).toEqual([
-      "triage-judge.accurate",
-      "triage-judge.polite",
-    ]);
-  });
-
-  it("reads the kind from the bound evaluator when the binding has none", () => {
-    const configs = datasetEvaluatorsToAnnotationConfigs([
-      {
-        evaluator: { kind: "DECISION" },
-        name: "dogfood_cs_action_match",
-        outputConfigs: [continuousConfig("action_matches")],
-      },
-    ]);
-    expect(configs.map((config) => config.name)).toEqual([
-      "dogfood_cs_action_match",
-    ]);
-  });
-
-  it("leaves other kinds' output config names untouched", () => {
-    const configs = datasetEvaluatorsToAnnotationConfigs([
-      {
-        kind: "LLM",
-        name: "binding",
+        name: "my-binding",
         outputConfigs: [
           {
             __typename: "CategoricalAnnotationConfig",
@@ -235,13 +191,13 @@ describe("datasetEvaluatorsToAnnotationConfigs", () => {
         ],
       },
     ]);
-    expect(configs.map((config) => config.name)).toEqual(["correctness"]);
+    expect(configs.map((config) => config.name)).toEqual(["my-binding"]);
+    expect(configs[0].annotationType).toBe("CATEGORICAL");
   });
 
   it("names a multi-output binding's columns {binding}.{config}", () => {
     const configs = datasetEvaluatorsToAnnotationConfigs([
       {
-        kind: "LLM",
         name: "answer-check",
         outputConfigs: [
           {
@@ -263,26 +219,28 @@ describe("datasetEvaluatorsToAnnotationConfigs", () => {
       "answer-check.clarity",
     ]);
   });
-});
 
-describe("getDecisionAnnotationName", () => {
-  it("uses the binding name for a single question", () => {
-    expect(
-      getDecisionAnnotationName({
-        bindingName: "judge",
-        questionName: "q",
-        questionCount: 1,
-      })
-    ).toBe("judge");
-  });
-  it("qualifies the name for several questions", () => {
-    expect(
-      getDecisionAnnotationName({
-        bindingName: "judge",
-        questionName: "q",
-        questionCount: 2,
-      })
-    ).toBe("judge.q");
+  it("names a decision binding's columns by the same rule", () => {
+    const oneQuestion = datasetEvaluatorsToAnnotationConfigs([
+      {
+        name: "triage-judge",
+        outputConfigs: [continuousConfig("accurate")],
+      },
+    ]);
+    expect(oneQuestion.map((config) => config.name)).toEqual(["triage-judge"]);
+    const severalQuestions = datasetEvaluatorsToAnnotationConfigs([
+      {
+        name: "triage-judge",
+        outputConfigs: [
+          continuousConfig("accurate"),
+          continuousConfig("polite"),
+        ],
+      },
+    ]);
+    expect(severalQuestions.map((config) => config.name)).toEqual([
+      "triage-judge.accurate",
+      "triage-judge.polite",
+    ]);
   });
 });
 
@@ -299,7 +257,6 @@ describe("getAnnotationConfigsWithResults", () => {
       ],
     },
     {
-      kind: "DECISION",
       name: "category_matches_decision",
       outputConfigs: [
         { __typename: "ContinuousAnnotationConfig", name: "matches" },

@@ -15,7 +15,7 @@ import {
 import { GenerativeProviderIcon } from "@phoenix/components/generative/GenerativeProviderIcon";
 import type { DecisionDatasetEvaluatorDetails_datasetEvaluator$key } from "@phoenix/pages/dataset/evaluators/__generated__/DecisionDatasetEvaluatorDetails_datasetEvaluator.graphql";
 import { DecisionCell } from "@phoenix/pages/evaluators/DecisionCell";
-import { getDecisionAnnotationName } from "@phoenix/utils/datasetEvaluatorUtils";
+import { getBindingAnnotationName } from "@phoenix/utils/bindingAnnotationNames";
 
 export function DecisionDatasetEvaluatorDetails({
   datasetEvaluatorRef,
@@ -180,10 +180,10 @@ export function DecisionDatasetEvaluatorDetails({
                     </Text>
                     <Text size="S">
                       <Text weight="heavy">Annotation Name:</Text>{" "}
-                      {getDecisionAnnotationName({
+                      {getBindingAnnotationName({
                         bindingName: datasetEvaluator.name,
-                        questionName: question.name,
-                        questionCount: version.questions.length,
+                        outputName: question.name,
+                        outputCount: version.questions.length,
                       })}
                     </Text>
                   </>
