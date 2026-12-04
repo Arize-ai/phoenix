@@ -578,7 +578,7 @@ export function OutputErrorsNote({ errors }: { errors: readonly string[] }) {
   );
 }
 
-function StaleNote() {
+export function StaleNote() {
   return (
     <TooltipTrigger delay={300}>
       <TriggerWrap>

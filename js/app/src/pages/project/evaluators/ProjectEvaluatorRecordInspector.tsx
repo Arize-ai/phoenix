@@ -17,6 +17,7 @@ import {
   TooltipArrow,
   TooltipTrigger,
   TriggerWrap,
+  truncateSingleCSS,
 } from "@phoenix/components";
 import { ProgressCircle } from "@phoenix/components/core/progress/ProgressCircle";
 import { AnnotationPreviewPopoverButton } from "@phoenix/components/evaluators/EvaluatorOutputPreview";
@@ -30,6 +31,7 @@ import {
 import {
   getRowTestBlocker,
   OutputErrorsNote,
+  StaleNote,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import {
   type RecordedRunEntry,
@@ -113,47 +115,42 @@ export function ProjectEvaluatorRecordInspector({
       data-testid="project-evaluator-record-inspector"
     >
       <header className="record-inspector__header">
-        <Flex
-          direction="row"
-          alignItems="center"
-          gap="size-100"
-          minWidth={0}
-          flex="1 1 auto"
-        >
-          {/* The pane's title already names the record kind; a span's own
-              kind token says more than repeating "span" beside it. */}
-          {row.spanKind ? (
-            <SpanKindToken spanKind={row.spanKind} size="S" />
-          ) : (
-            <Token size="S">{recordKind}</Token>
-          )}
-          <span className="record-inspector__name" title={row.name}>
-            {row.name}
-          </span>
-          <span className="record-inspector__meta">
-            {row.isSample ? (
-              <Token size="S">Sample</Token>
+        <div className="record-inspector__record">
+          <div className="record-inspector__title">
+            {/* The pane's title already names the record kind; a span's own
+                kind token says more than repeating "span" beside it. */}
+            {row.spanKind ? (
+              <SpanKindToken spanKind={row.spanKind} size="S" />
             ) : (
-              <>
-                {/* A session is named by its id; repeating it says nothing. */}
-                {row.recordId !== row.name ? (
-                  <IDBadge
-                    id={row.recordId}
-                    label={shortenRecordId(row.recordId)}
-                    variant="quiet"
-                    tooltipText={`Copy ${formatEvaluationRecordKind(recordKind)} ID`}
-                  />
-                ) : null}
-                {row.startTime ? (
-                  <span>{formatElapsedShort(row.startTime)} ago</span>
-                ) : null}
-                {row.latencyMs != null ? (
-                  <LatencyText latencyMs={row.latencyMs} size="XS" />
-                ) : null}
-              </>
+              <Token size="S">{recordKind}</Token>
             )}
-          </span>
-        </Flex>
+            <span className="record-inspector__name" title={row.name}>
+              {row.name}
+            </span>
+            {row.isSample ? <Token size="S">Sample</Token> : null}
+            {/* A session is named by its id; repeating it says nothing. */}
+            {!row.isSample && row.recordId !== row.name ? (
+              <span className="record-inspector__id">
+                <IDBadge
+                  id={row.recordId}
+                  label={shortenRecordId(row.recordId)}
+                  variant="quiet"
+                  tooltipText={`Copy ${formatEvaluationRecordKind(recordKind)} ID`}
+                />
+              </span>
+            ) : null}
+          </div>
+          {row.isSample ? null : (
+            <span className="record-inspector__meta">
+              {row.startTime ? (
+                <span>{formatElapsedShort(row.startTime)} ago</span>
+              ) : null}
+              {row.latencyMs != null ? (
+                <LatencyText latencyMs={row.latencyMs} size="XS" />
+              ) : null}
+            </span>
+          )}
+        </div>
         <div className="record-inspector__actions">
           <LastTestResult entry={entry} />
           {/* The record's href is an app path; opened in a new tab it leaves
@@ -290,7 +287,6 @@ function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
         aria-label="Last test result"
         aria-busy
       >
-        <LastTestResultLabel isStale={false} />
         {previous?.kind === "annotated" || previous?.kind === "failed" ? (
           <span className="record-inspector__last-result-placeholder">
             <span aria-hidden className="record-inspector__last-result-held">
@@ -321,8 +317,8 @@ function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
       data-stale={state.isStale}
       aria-label="Last test result"
     >
-      <LastTestResultLabel isStale={state.isStale} />
       <LastTestResultValue state={state} />
+      {state.isStale ? <StaleNote /> : null}
     </div>
   );
 }
@@ -335,16 +331,6 @@ const CHIP_HEIGHT = 24;
  * lands without moving the header.
  */
 const FIRST_RESULT_SKELETON_WIDTH = 232;
-
-function LastTestResultLabel({ isStale }: { isStale: boolean }) {
-  return (
-    <span className="record-inspector__last-result-label">
-      <Text size="XS" color="text-500">
-        {isStale ? "Last result (stale)" : "Last result"}
-      </Text>
-    </span>
-  );
-}
 
 function LastTestResultValue({
   state,
@@ -408,8 +394,9 @@ const inspectorCSS = css`
     flex: none;
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--global-dimension-size-200);
+    gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
     // The same height as the table header above it so the two bands line up,
     // but a plain band: painted like a table header it reads as a second grid.
     box-sizing: border-box;
@@ -417,36 +404,67 @@ const inspectorCSS = css`
     padding: var(--global-dimension-size-50) var(--global-dimension-size-200);
     border-bottom: 1px solid var(--global-border-color-default);
     font-size: var(--global-font-size-s);
-    // Where the header is short of room, which it answers to rather than the
-    // viewport, the record's id, age, and latency drop out before anything
-    // in the last result segment does: the inspector exists to read that.
-    container-type: inline-size;
     a {
       flex: none;
       white-space: nowrap;
     }
   }
-  // Where the header runs short the record's details give way first, then
-  // its name down to a few characters; the actions keep their size.
-  .record-inspector__name {
-    flex: 0 1 auto;
-    min-width: var(--global-dimension-size-800);
-    font-weight: 600;
-    color: var(--global-text-color-900);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  // The record keeps at least its basis beside the actions; with less room
+  // than that, the actions drop onto a line of their own. Within it, the age
+  // and latency show only where they fit whole: the row wraps them onto lines
+  // its one-line height clips. They are plain text, so nothing focusable is
+  // ever clipped, and clip rather than hidden leaves nothing to scroll.
+  .record-inspector__record {
+    flex: 1 1 var(--global-dimension-size-1600);
+    min-width: 0;
+    container-type: inline-size;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    column-gap: var(--global-dimension-size-100);
+    height: var(--global-button-height-s);
+    overflow: clip;
+    // Room for the id's focus ring where the id ends the line: the quiet
+    // badge already reaches past its own box by its hover padding.
+    padding-inline-end: var(--global-dimension-size-100);
   }
-  .record-inspector__meta {
-    display: inline-flex;
+  // Always first on the record's line, so it shrinks to fit rather than wrap:
+  // the name truncates and the id stays.
+  .record-inspector__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
     align-items: center;
     gap: var(--global-dimension-size-100);
-    flex: 0 1000 auto;
+    height: var(--global-button-height-s);
+    > * {
+      flex: none;
+    }
+  }
+  .record-inspector__name {
+    ${truncateSingleCSS}
+    flex: 0 1 auto;
     min-width: 0;
-    overflow: hidden;
+    font-weight: 600;
+    color: var(--global-text-color-900);
+  }
+  // Where the id would leave the name under 64px beside the widest kind
+  // token, the id goes too.
+  @container (width < 240px) {
+    .record-inspector__id {
+      display: none;
+    }
+  }
+  .record-inspector__meta {
+    display: contents;
     white-space: nowrap;
     color: var(--global-text-color-500);
     font-size: var(--global-font-size-xs);
+    > * {
+      flex: none;
+    }
   }
   .record-inspector__body {
     flex: 1 1 auto;
@@ -468,17 +486,13 @@ const inspectorCSS = css`
     flex-direction: row;
     align-items: center;
     gap: var(--global-dimension-size-75);
+    flex: 1 1 var(--global-dimension-size-2400);
     min-width: 0;
     padding-inline-start: var(--global-dimension-size-200);
     border-inline-start: 1px solid var(--global-border-color-default);
     align-self: stretch;
     &[data-stale="true"] .record-inspector__last-result-chip {
       opacity: 0.5;
-    }
-  }
-  @container (max-width: 760px) {
-    .record-inspector__meta {
-      display: none;
     }
   }
   // The previous result keeps its room but not its looks; the skeleton
@@ -518,12 +532,19 @@ const inspectorCSS = css`
       visibility: hidden;
     }
   }
+  // On a line of their own the actions stay at the end. Where even that line
+  // is short, the result chip truncates its evaluator's name, and below its
+  // basis the link and Test button wrap under it rather than clip its value.
   .record-inspector__actions {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-start: auto;
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: var(--global-dimension-size-200);
+    gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
   }
   // The same register as the table header above: one heading style for the
   // dense half of the dialog rather than a third one.
