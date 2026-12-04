@@ -1929,6 +1929,43 @@ async def test_clearing_queued_evaluations_commits_in_chunks_and_returns_the_tot
     assert await _work_statuses(db, project_evaluator_id) == ["DROPPED"] * 5
 
 
+async def test_clearing_continues_after_a_short_chunk_until_one_clears_nothing(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = await _add_project(db)
+    result = await gql_client.execute(
+        _CREATE_LLM, {"input": _llm_input(project, name="queued", text="{{input}}")}
+    )
+    assert result.data and not result.errors
+    project_evaluator_id = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
+    await _queue_work(db, project_evaluator_id, ["PENDING", "PENDING", "PENDING", "ERROR", "ERROR"])
+    monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
+    clear = project_bindings._clear_queued_work
+    num_chunks_cleared: list[int] = []
+
+    async def clear_a_short_first_chunk(session: AsyncSession, *args: Any, **kwargs: Any) -> int:
+        monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2 if num_chunks_cleared else 1)
+        num_cleared: int = await clear(session, *args, **kwargs)
+        monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
+        if num_cleared:
+            num_chunks_cleared.append(num_cleared)
+        return num_cleared
+
+    monkeypatch.setattr(project_bindings, "_clear_queued_work", clear_a_short_first_chunk)
+
+    result = await gql_client.execute(
+        _CLEAR_PROJECT_EVALUATOR_QUEUED_EVALUATIONS,
+        {"input": {"projectEvaluatorId": project_evaluator_id}},
+    )
+
+    assert result.data and not result.errors
+    assert result.data["clearProjectEvaluatorQueuedEvaluations"]["clearedCount"] == 5
+    assert num_chunks_cleared == [1, 2, 2]
+    assert await _work_statuses(db, project_evaluator_id) == ["DROPPED"] * 5
+
+
 async def test_set_project_evaluator_enabled_rejects_unknown_evaluator(
     gql_client: AsyncGraphQLClient,
 ) -> None:

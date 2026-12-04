@@ -907,7 +907,9 @@ async def clear_queued_work(
                 )
             count_cleared_work({evaluation_target: num_chunk_cleared})
             num_cleared += num_chunk_cleared
-            if num_chunk_cleared < CLEAR_CHUNK_ROWS:
+            # A consumer can claim rows between a chunk's select and its update, so a short
+            # chunk does not mean the queue is empty.
+            if num_chunk_cleared == 0:
                 break
     return num_cleared
 
