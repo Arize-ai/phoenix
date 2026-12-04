@@ -3,8 +3,8 @@
  *
  * 10 passages each for English, French, Spanish, and Hindi, plus one passage
  * each from ten further languages: Portuguese, Italian, Russian, Arabic,
- * Turkish, and German are now in the supported set and carry their own label,
- * while Swedish, Dutch, Greek, and Tamil remain other. Mandarin Chinese is not
+ * Turkish, and German.
+ * Swedish, Dutch, Greek, and Tamil remain other. Mandarin Chinese is not
  * in the source dataset.
  */
 import { readFileSync } from "node:fs";
