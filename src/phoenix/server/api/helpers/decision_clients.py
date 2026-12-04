@@ -75,6 +75,10 @@ from phoenix.server.decisions.validation import custom_provider_without_decision
 if TYPE_CHECKING:
     from google.genai.client import AsyncClient as GoogleAsyncClient
     from google.genai.decisions import Answer as GeminiAnswer
+    from google.genai.decisions import CreateDecisionRequestParam as GeminiRequest
+    from google.genai.decisions import NoulCriteriaParam as GeminiNoulCriteria
+    from google.genai.decisions import NoulQuestionParam as GeminiNoulQuestion
+    from google.genai.decisions import QuestionParam as GeminiQuestion
     from openai import AsyncOpenAI
     from openai.types.decision import Answer as OpenAIAnswer
     from openai.types.decision_create_params import DecisionCreateParams
@@ -772,7 +776,7 @@ class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
     def dependencies(cls) -> list[Dependency]:
         return [Dependency(name="google-genai", module_name="google.genai")]
 
-    def _build_request(self, request: DecisionRequest) -> dict[str, Any]:
+    def _build_request(self, request: DecisionRequest) -> GeminiRequest:
         """Translate Phoenix questions into Gemini's: a predicate is a ``noul``, a scale
         is a ``score`` whose criteria are the level descriptions. The question name is
         the key, so it must fit Gemini's key rule."""
@@ -781,7 +785,7 @@ class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
                 f"{self.provider_key.value} decision models accept at most "
                 f"{_GOOGLE_MAX_QUESTIONS} questions."
             )
-        questions: dict[str, dict[str, Any]] = {}
+        questions: dict[str, GeminiQuestion] = {}
         for question in request.questions:
             name = question.name
             if not _GOOGLE_QUESTION_KEY.fullmatch(name):
@@ -790,16 +794,13 @@ class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
                     "use 1 to 64 letters, digits, underscores, or hyphens."
                 )
             if isinstance(question, PredicateQuestion):
-                noul: dict[str, Any] = {"type": "noul", "instructions": question.instructions}
+                noul: GeminiNoulQuestion = {"type": "noul", "instructions": question.instructions}
                 if question.criteria is not None:
-                    criteria = {
-                        key: description
-                        for key, description in (
-                            ("true_description", question.criteria.true),
-                            ("false_description", question.criteria.false),
-                        )
-                        if description is not None
-                    }
+                    criteria: GeminiNoulCriteria = {}
+                    if question.criteria.true is not None:
+                        criteria["true_description"] = question.criteria.true
+                    if question.criteria.false is not None:
+                        criteria["false_description"] = question.criteria.false
                     if criteria:
                         noul["criteria"] = criteria
                 questions[name] = noul
