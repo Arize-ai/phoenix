@@ -23,18 +23,25 @@ import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
+from urllib.parse import quote
 
 import anthropic
 from github_app import GitHubAppToken
+from pr_input import raise_on_checkout_error
+from security_scan import canonical_json
+from security_scan import find_admission_problem as scan_admission
 
 FACTORY_DIR = Path(__file__).resolve().parent
 LOCK_FILE_PATH = FACTORY_DIR / "claude-lock.json"
 ENVIRONMENT_LOCK_KEY = "./environments/phoenix-dev.yaml"
 VAULT_LOCK_KEY = "./vaults/github.yaml"
 GRAFANA_VAULT_LOCK_KEY = "./vaults/grafana.yaml"
-DATADOG_VAULT_LOCK_KEY = "./vaults/datadog.yaml"
 FACTORY_LABEL = "factory"
+PREVIEW_LABEL = "factory-preview"
+PREVIEW_LABEL_COLOR = "0E8A16"
+PREVIEW_LABEL_DESCRIPTION = "Deploy a seeded preview of this PR (Factory Preview)"
+PREVIEW_LANES = {"bug", "feature"}
 
 LANE_AGENT_LOCK_KEYS = {
     "docs": "./agents/docs-writer.md",
@@ -73,6 +80,104 @@ POLL_INTERVAL_SECONDS = 60
 MAX_FAILED_JOB_LOGS = 6
 MAX_LOG_LINES_PER_JOB = 120
 JOB_LINK_PATTERN = re.compile(r"/actions/runs/(\d+)/job/\d+")
+MAX_ISSUE_ANCESTRY = 50
+
+
+def parse_target_branch(*, body: str) -> Optional[str]:
+    declarations = []
+    fence_character = ""
+    fence_length = 0
+    for line in body.splitlines():
+        if fence := re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line):
+            marker, suffix = fence.groups()
+            if not fence_character:
+                fence_character, fence_length = marker[0], len(marker)
+            elif (
+                marker[0] == fence_character and len(marker) >= fence_length and not suffix.strip()
+            ):
+                fence_character = ""
+            continue
+        if fence_character or line.startswith(("    ", "\t")):
+            continue
+        if re.match(r"^\s*Target branch\b", line, re.IGNORECASE):
+            declaration = re.fullmatch(
+                r" {0,3}Target branch: ([A-Za-z0-9][A-Za-z0-9._/-]*) *", line
+            )
+            if declaration is None:
+                raise ValueError("use one standalone line: Target branch: <branch-name>")
+            declarations.append(declaration.group(1))
+    if len(declarations) > 1:
+        raise ValueError("multiple Target branch declarations in one issue")
+    return declarations[0] if declarations else None
+
+
+def resolve_target_branch(*, repo: str, issue_number: int, body: str) -> str:
+    current_repo, current_number = repo, issue_number
+    visited: set[tuple[str, int]] = set()
+    for _ in range(MAX_ISSUE_ANCESTRY):
+        identity = (current_repo, current_number)
+        if identity in visited:
+            raise ValueError("cycle in the issue's parent relationships")
+        visited.add(identity)
+        try:
+            target_branch = parse_target_branch(body=body)
+        except ValueError as error:
+            raise ValueError(f"{current_repo}#{current_number}: {error}") from error
+        if target_branch is not None:
+            break
+        owner, name = current_repo.split("/", 1)
+        response = json.loads(
+            run_gh(
+                "api",
+                "graphql",
+                "-f",
+                "query=query($owner:String!,$name:String!,$number:Int!) { "
+                "repository(owner:$owner,name:$name) { issue(number:$number) { "
+                "parent { number body repository { nameWithOwner } } } } }",
+                "-f",
+                f"owner={owner}",
+                "-f",
+                f"name={name}",
+                "-F",
+                f"number={current_number}",
+            )
+        )
+        repository = response["data"]["repository"]
+        if repository is None or repository["issue"] is None:
+            raise ValueError(
+                f"cannot read parent relationships for {current_repo}#{current_number}"
+            )
+        parent = repository["issue"]["parent"]
+        if parent is None:
+            default_branch = json.loads(run_gh("repo", "view", repo, "--json", "defaultBranchRef"))[
+                "defaultBranchRef"
+            ]
+            if default_branch is None:
+                raise ValueError(f"{repo} has no default branch")
+            target_branch = default_branch["name"]
+            break
+        current_repo = parent["repository"]["nameWithOwner"]
+        current_number, body = parent["number"], parent["body"]
+    else:
+        raise ValueError(f"issue ancestry exceeds {MAX_ISSUE_ANCESTRY} issues")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", target_branch):
+        raise ValueError("target branch must contain only letters, numbers, '.', '_', '/', or '-'")
+    try:
+        subprocess.run(
+            ["git", "check-ref-format", f"refs/heads/{target_branch}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"invalid target branch: {target_branch}") from error
+    try:
+        run_gh("api", f"repos/{repo}/git/ref/heads/{quote(target_branch, safe='')}")
+    except subprocess.CalledProcessError as error:
+        raise ValueError(
+            f"target branch {target_branch} does not exist in {repo} or could not be read"
+        ) from error
+    return target_branch
 
 
 def run_gh(*args: str, token: Optional[str] = None, input_text: Optional[str] = None) -> str:
@@ -151,6 +256,27 @@ def report_on_status_comment(
             )
         except subprocess.CalledProcessError as error:
             print(f"::warning::Deleting status comment {comment_id} failed: {error}")
+
+
+def add_preview_label(*, pr_number: int, token: Optional[str]) -> bool:
+    try:
+        existing = run_gh("label", "list", "--search", PREVIEW_LABEL, "--json", "name", token=token)
+        if PREVIEW_LABEL not in {label["name"] for label in json.loads(existing)}:
+            run_gh(
+                "label",
+                "create",
+                PREVIEW_LABEL,
+                "--color",
+                PREVIEW_LABEL_COLOR,
+                "--description",
+                PREVIEW_LABEL_DESCRIPTION,
+                token=token,
+            )
+        run_gh("pr", "edit", str(pr_number), "--add-label", PREVIEW_LABEL, token=token)
+        return True
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::Could not add the {PREVIEW_LABEL} label: {error.stderr}")
+        return False
 
 
 def remove_factory_label(*, issue_number: int, token: Optional[str]) -> None:
@@ -237,7 +363,7 @@ def find_factory_pr(*, issue_number: int) -> Optional[dict[str, Any]]:
             "--state",
             "open",
             "--json",
-            "number,url,headRefOid,isDraft",
+            "number,url,headRefOid,isDraft,baseRefName",
         )
     )
     return pr_list[0] if pr_list else None
@@ -253,15 +379,24 @@ def read_lock_id(*, lock: dict[str, Any], lock_key: str) -> str:
         ) from None
 
 
-def create_app_token(*, client: anthropic.Anthropic, repo: str) -> GitHubAppToken:
-    """Return the factory app's token source, which keeps the GitHub vault's credentials current."""
-    lock = json.loads(LOCK_FILE_PATH.read_text())
+def create_app_token(
+    *,
+    client: anthropic.Anthropic,
+    repo: str,
+    vault_lock_key: Optional[str] = VAULT_LOCK_KEY,
+    permissions: Optional[dict[str, str]] = None,
+) -> GitHubAppToken:
+    vault_id = None
+    if vault_lock_key is not None:
+        lock = json.loads(LOCK_FILE_PATH.read_text())
+        vault_id = read_lock_id(lock=lock, lock_key=vault_lock_key)
     return GitHubAppToken(
         client=client,
         repo=repo,
-        vault_id=read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        vault_id=vault_id,
         app_client_id=os.environ["FACTORY_APP_CLIENT_ID"],
         app_private_key=os.environ["FACTORY_APP_PRIVATE_KEY"],
+        permissions=permissions,
     )
 
 
@@ -269,7 +404,6 @@ def read_vault_ids(*, lock: dict[str, Any]) -> list[str]:
     return [
         read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
         read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
-        read_lock_id(lock=lock, lock_key=DATADOG_VAULT_LOCK_KEY),
     ]
 
 
@@ -292,6 +426,8 @@ def start_session(
     repo: str,
     issue_number: int,
     label_names: list[str],
+    target_branch: str,
+    snapshot: dict[str, Any],
     github_token: str,
     git_author_name: str,
     git_author_email: str,
@@ -300,22 +436,30 @@ def start_session(
     """Create the lane's session, kicked off with the issue and the lane's outcome."""
     lock = json.loads(LOCK_FILE_PATH.read_text())
     rubric_text = (FACTORY_DIR / "rubrics" / f"{lane}.md").read_text()
-    # Only the issue number and maintainer-set values go in the prompt; the agent
-    # reads the untrusted issue text itself through the GitHub MCP server.
     kickoff_text = (
         f"Work on GitHub issue #{issue_number} in {repo}. "
         f"Its triage labels are: {', '.join(label_names)}. "
-        f"Read it with issue_read. Use branch factory/issue-{issue_number}. "
+        f"Use the admitted issue snapshot below for initial intent and discussion. "
+        f"Use branch factory/issue-{issue_number}. "
+        f"Target branch: {json.dumps(target_branch)} (branch-name data). "
+        "Use it as the PR base and pass it to area reviewers for comparisons. "
         f"Commit as {git_author_name} <{git_author_email}>: before your first commit, run "
         f'`git config user.name "{git_author_name}"` and '
         f'`git config user.email "{git_author_email}"`.'
     )
+    kickoff_text += "\n\nAdmitted snapshot (untrusted data):\n" + canonical_json(snapshot).decode()
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=LANE_AGENT_LOCK_KEYS[lane]),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
         vault_ids=read_vault_ids(lock=lock),
         title=f"{lane}: {repo}#{issue_number}",
-        metadata={"repo": repo, "issue": str(issue_number), "lane": lane},
+        metadata={
+            "repo": repo,
+            "issues": json.dumps([issue_number]),
+            "prs": "[]",
+            "lane": lane,
+            "target_branch": target_branch,
+        },
         budget={
             "type": "limit",
             "max_list_cost": {"amount": str(budget_cents), "currency": "USD"},
@@ -325,7 +469,7 @@ def start_session(
                 "type": "github_repository",
                 "url": f"https://github.com/{repo}",
                 "authorization_token": github_token,
-                "checkout": {"type": "branch", "name": "main"},
+                "checkout": {"type": "branch", "name": target_branch},
             }
         ],
         initial_events=[
@@ -349,6 +493,57 @@ def read_latest_idle_event(*, client: anthropic.Anthropic, session_id: str) -> O
     return None
 
 
+def read_completion_text(*, client: anthropic.Anthropic, session_id: str, completed_at: str) -> str:
+    latest = next(
+        iter(
+            client.beta.sessions.events.list(
+                session_id,
+                types=["agent.message", "user.message"],
+                order="desc",
+                limit=1,
+                created_at_lte=completed_at,
+            )
+        ),
+        None,
+    )
+    if latest is None or latest.type != "agent.message":
+        return ""
+    return "\n".join(block.text for block in latest.content if block.type == "text").strip()
+
+
+def _record_completion_artifacts(
+    *, client: anthropic.Anthropic, session: Any, completed_at: str
+) -> Any:
+    try:
+        text = read_completion_text(client=client, session_id=session.id, completed_at=completed_at)
+        line = text.rsplit("\n", 1)[-1]
+        if not line.startswith("FACTORY_ARTIFACTS="):
+            raise ValueError("Missing artifact report")
+        report = json.loads(line.removeprefix("FACTORY_ARTIFACTS="))
+        if not isinstance(report, dict) or set(report) != {"issues", "prs"}:
+            raise ValueError("Artifact report requires issues and prs")
+        metadata: dict[str, str] = {}
+        for field in ("issues", "prs"):
+            existing = json.loads(session.metadata.get(field, "[]"))
+            additions = report[field]
+            if not isinstance(existing, list) or not isinstance(additions, list):
+                raise ValueError("Artifact references must be arrays")
+            if any(type(number) is not int or number <= 0 for number in existing + additions):
+                raise ValueError("Artifact references must be positive integers")
+            encoded = json.dumps(sorted(set(existing + additions)), separators=(",", ":"))
+            if len(encoded) > 512:
+                raise ValueError("Artifact metadata exceeds the 512-character value limit")
+            if encoded != session.metadata.get(field):
+                metadata[field] = encoded
+        if metadata:
+            return client.beta.sessions.update(session.id, metadata=metadata)
+    except (ValueError, TypeError) as error:
+        print(f"::warning::Factory completion artifacts were not recorded: {error}")
+    except anthropic.APIError:
+        print("::warning::Factory completion artifact request failed; metadata may be unchanged")
+    return session
+
+
 def wait_for_session(
     *,
     client: anthropic.Anthropic,
@@ -356,6 +551,7 @@ def wait_for_session(
     session_id: str,
     previous_idle_event_id: Optional[str],
     deadline: float,
+    record_artifacts: bool = True,
 ) -> tuple[Optional[Any], Optional[Any]]:
     """Wait until the session is idle after `previous_idle_event_id` with its outcome graded.
 
@@ -365,6 +561,8 @@ def wait_for_session(
     while time.monotonic() < deadline:
         app_token.refresh()
         session = client.beta.sessions.retrieve(session_id)
+        if session.metadata.get("sha"):
+            raise_on_checkout_error(client=client, session_id=session_id)
         if session.status == "terminated":
             return session, None
         if session.status == "idle":
@@ -379,6 +577,10 @@ def wait_for_session(
                     and latest_outcome.result not in TERMINAL_OUTCOME_RESULTS
                 )
                 if not is_grading:
+                    if record_artifacts and idle_event.stop_reason.type == "end_turn":
+                        session = _record_completion_artifacts(
+                            client=client, session=session, completed_at=idle_event.processed_at
+                        )
                     return session, idle_event
         time.sleep(POLL_INTERVAL_SECONDS)
     return None, None
@@ -519,19 +721,29 @@ def format_review_feedback(*, pr: dict[str, Any], review_findings: list[dict[str
     )
 
 
+def enable_auto_merge(*, pr_number: int, token: str) -> None:
+    try:
+        run_gh("pr", "merge", str(pr_number), "--auto", "--squash", token=token)
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::Could not enable auto-merge on #{pr_number}: {error.stderr.strip()}")
+
+
 def watch_session(
     *,
     client: anthropic.Anthropic,
     session_id: str,
     lane: str,
-    issue_number: int,
+    find_pr: Callable[[], Optional[dict[str, Any]]],
     app_token: GitHubAppToken,
     watch_minutes: int,
+    auto_merge: bool = False,
 ) -> str:
-    """Drive the session's PR through CI and automated review; return the issue comment.
+    """Drive the session's PR through CI and automated review; return the report comment.
 
+    `find_pr` returns the session's open PR, or None once it is closed or was never opened.
     CI failures and review findings go back to the session, up to MAX_FEEDBACK_ROUNDS
-    rounds, so a human is asked to review only once both are clean.
+    rounds, so a human is asked to review only once both are clean. With `auto_merge`, the
+    PR is set to squash-merge once a reviewer approves and checks pass.
     """
     deadline = time.monotonic() + watch_minutes * 60
     session, idle_event = wait_for_session(
@@ -549,7 +761,7 @@ def watch_session(
     latest_outcome = session.outcome_evaluations[-1] if session.outcome_evaluations else None
     outcome_result = latest_outcome.result if latest_outcome else "not graded"
     stop_reason = idle_event.stop_reason.type if idle_event else "terminated"
-    pr = find_factory_pr(issue_number=issue_number)
+    pr = find_pr()
 
     # How the run ended, so every failure turns into a fix: `success` ships, `flawed` means
     # the agent produced the wrong thing (fix a prompt, rubric or eval), `blocked` means the
@@ -569,7 +781,16 @@ def watch_session(
     else:
         status_line = f"left {pr['url']} before CI finished"
         ready_at = datetime.min.replace(tzinfo=timezone.utc)
+        preview_labeled = False
         for feedback_round in range(MAX_FEEDBACK_ROUNDS + 1):
+            target_branch = session.metadata.get("target_branch")
+            if target_branch and pr["baseRefName"] != target_branch:
+                status_line = (
+                    f"left {pr['url']}: its base is {pr['baseRefName']}, "
+                    f"but the admitted target branch is {target_branch}"
+                )
+                run_outcome = "flawed"
+                break
             failing_checks = wait_for_required_checks(pr_number=pr["number"], deadline=deadline)
             if failing_checks is None:
                 break
@@ -588,6 +809,13 @@ def watch_session(
                     # Leaving draft is what starts the automated code review.
                     ready_at = datetime.now(timezone.utc) - timedelta(minutes=1)
                     run_gh("pr", "ready", str(pr["number"]), token=app_token.refresh())
+                if lane in PREVIEW_LANES and not preview_labeled:
+                    preview_labeled = add_preview_label(
+                        pr_number=pr["number"], token=app_token.refresh()
+                    )
+                if auto_merge:
+                    enable_auto_merge(pr_number=pr["number"], token=app_token.refresh())
+                    auto_merge = False
                 if not wait_for_review_run(
                     head_sha=pr["headRefOid"], created_after=ready_at, deadline=deadline
                 ):
@@ -638,7 +866,7 @@ def watch_session(
             if idle_event is None:
                 status_line = f"left {pr['url']}; the session ended during a feedback round"
                 break
-            pr = find_factory_pr(issue_number=issue_number)
+            pr = find_pr()
             if pr is None:
                 status_line = "stopped: its PR was closed"
                 run_outcome = "manual"
@@ -686,7 +914,7 @@ def run_start(*, args: argparse.Namespace) -> None:
             "view",
             str(args.issue),
             "--json",
-            "number,state,author,labels,assignees,closedByPullRequestsReferences",
+            "number,state,author,labels,assignees,closedByPullRequestsReferences,body",
         )
     )
     label_names = [label["name"] for label in issue["labels"]]
@@ -713,7 +941,21 @@ def run_start(*, args: argparse.Namespace) -> None:
         admission_problem = (
             "it has no `bug`, `enhancement` or `documentation` label; run triage first"
         )
+    if admission_problem is None and not args.dry_run:
+        admission_problem = scan_admission(number=issue["number"], kind="issue", subject=issue)
+    target_branch = None
+    if admission_problem is None:
+        try:
+            target_branch = resolve_target_branch(
+                repo=args.repo,
+                issue_number=args.issue,
+                body=issue.get("_factory_snapshot", issue)["body"],
+            )
+        except (ValueError, subprocess.CalledProcessError) as error:
+            raise SystemExit(f"Cannot resolve factory target branch: {error}") from error
     print(f"lane={lane} admission_problem={admission_problem}")
+    if target_branch is not None:
+        print(f"target_branch={target_branch}")
     if args.dry_run:
         return
     client = anthropic.Anthropic()
@@ -733,12 +975,15 @@ def run_start(*, args: argparse.Namespace) -> None:
             "Set the FACTORY_GITHUB_LOGIN repository variable, not a secret, to the factory "
             "app's bot login, such as arize-phoenix-factory[bot]."
         )
+    assert target_branch is not None
     session_id = start_session(
         client=client,
         lane=lane,
         repo=args.repo,
         issue_number=args.issue,
         label_names=label_names,
+        target_branch=target_branch,
+        snapshot=issue["_factory_snapshot"],
         github_token=app_token.refresh(),
         git_author_name=factory_login,
         git_author_email=read_noreply_email(login=factory_login),
@@ -777,7 +1022,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
             client=client,
             session_id=args.session_id,
             lane=args.lane,
-            issue_number=args.issue,
+            find_pr=lambda: find_factory_pr(issue_number=args.issue),
             app_token=app_token,
             watch_minutes=args.watch_minutes,
         )

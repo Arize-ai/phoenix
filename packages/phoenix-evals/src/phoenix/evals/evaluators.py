@@ -56,6 +56,13 @@ def _coerce_to_str(value: Any) -> str:
 EnforcedString = Annotated[str, BeforeValidator(_coerce_to_str)]
 
 
+def _convert_numpy_scalar(value: Any) -> Any:
+    """Convert a NumPy scalar (np.int64, np.float32, np.bool_, ...) to its Python type."""
+    if type(value).__module__ == "numpy" and hasattr(value, "item"):
+        return value.item()
+    return value
+
+
 def _smart_string_coerce(value: Any) -> str:
     """Coerce a value to string using JSON serialisation for non-strings.
 
@@ -307,7 +314,7 @@ class Evaluator(ABC):
     Core abstraction for evaluators.
 
     Supports single-record synchronous (`evaluate`) and asynchronous (`async_evaluate`) modes with
-    optional per-call field_mapping.
+    optional per-call input_mapping.
 
     Note: Subclasses must implement either the `_evaluate` or `_async_evaluate` method.
     Implementing both methods is recommended.
@@ -517,21 +524,26 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
     Base LLM evaluator that infers required input fields from its prompt template and
     constructs a default Pydantic input schema when none is supplied.
 
+    Generic over the judge type ``_ModelT`` — an `LLM` or a `DecisionModel` (defaults to
+    `LLM`) — which subclasses fix to the judge type they accept.
+
     Note: Subclasses must implement either the `_evaluate` or `_async_evaluate` method.
     Implementing both methods is recommended.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation.
+        llm: The judge used for evaluation — the generic type parameter ``_ModelT``
+            (defaults to `LLM`); subclasses may specialize it to an `LLM`, a `DecisionModel`,
+            or a union of both.
         prompt_template: The prompt template with placeholders for required fields; used to infer
             required variables. Can be either a string template or a list of message dictionaries
             (for chat-based models).
-        schema: Optional tool/JSON schema for structured output when supported by the LLM.
+        schema: Optional tool/JSON schema for structured output when supported by the judge.
         input_schema: Optional Pydantic model describing/validating inputs. If not provided,
             a model is dynamically created from the prompt variables (all str, required).
         direction: The score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".
-        **kwargs: Invocation parameters forwarded to the LLM client
+        **kwargs: Invocation parameters forwarded to the underlying model client
     """
 
     def __init__(
@@ -606,15 +618,18 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
 # --- LLM ClassificationEvaluator ---
 class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
     """
-    LLM-based evaluator for classification-style judgements.
+    Evaluator for classification-style judgements, backed by an `LLM` or a `DecisionModel`.
 
-    Supports label-only or label+score mappings, and returns explanations by default.
-    Note: Requires the LLM to have tool calling or structured output capabilities.
+    Supports label-only or label+score mappings. When backed by an `LLM`, returns an
+    explanation by default and requires a model with tool calling or structured output
+    capabilities; a `DecisionModel` answers through a typed choices API and returns a label
+    with probabilities, and sometimes confidence, but no explanation.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation. Must support tool calling or
-            structured output for reliable classification.
+        llm: The `LLM` or `DecisionModel` used for evaluation. An `LLM` judge must support
+            tool calling or structured output for reliable classification; a `DecisionModel`
+            answers through a typed choices API, so this does not apply.
         prompt_template: The prompt template with placeholders for required input fields.
             Can be either a string template or a list of message dictionaries (for chat-based
             models). Template variables are inferred automatically.
@@ -628,12 +643,13 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
                 "negative": (0.0, "Negative sentiment")}). Not recommended as LLMs do not
                 reliably follow this schema.
         include_explanation: Whether to request explanations for classification decisions.
-            Defaults to True in accordance with best practices.
+            Defaults to True in accordance with best practices. Ignored by decision models,
+            which never return an explanation.
         input_schema: Optional Pydantic model for input validation. If not provided,
             a model is automatically created from prompt template variables.
         direction: Score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".
-        **kwargs: Invocation parameters forwarded to the LLM client
+        **kwargs: Invocation parameters forwarded to the model client
 
     Returns:
         List[Score]: A list containing a single Score object with the classification
@@ -722,6 +738,9 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
             direction=direction,
             **kwargs,
         )
+
+        if not choices:
+            raise ValueError("Labels must be a non-empty list or dictionary.")
 
         self.include_explanation = include_explanation
         score_map: Optional[Dict[str, Union[float, int]]] = None
@@ -966,11 +985,17 @@ def create_evaluator(
             f"tuples of numbers, booleans, and strings. "
             f"Got: {repr(result)}"
         )
+        # NumPy scalars (e.g. np.int64, np.float32, np.bool_) are not int/float/bool instances
+        result = _convert_numpy_scalar(result)
+        if isinstance(result, tuple):
+            result = tuple(_convert_numpy_scalar(item) for item in result)
+        elif isinstance(result, dict) and "score" in result:
+            result = {**result, "score": _convert_numpy_scalar(result["score"])}
         # If already a Score object, ensure name, kind, and direction are set correctly
         if isinstance(result, Score):
             # Create a new Score with the correct name, kind, and direction
             return Score(
-                score=result.score,
+                score=_convert_numpy_scalar(result.score),
                 name=name,
                 label=result.label,
                 explanation=result.explanation,
@@ -979,14 +1004,22 @@ def create_evaluator(
                 direction=direction,
             )
 
-        # Handle tuples by processing each element
+        # Handle tuples by processing each element.
+        # bool is a subclass of int, so it must be classified before numbers.
+        # A number is the score and a bool is the label, in either order.
+        # A bool supplies the score only when the tuple has no number.
         if isinstance(result, tuple):
             tuple_score_data: Dict[str, Any] = {}
+            saw_number = False
             for item in result:
-                if isinstance(item, (int, float, bool)):
-                    tuple_score_data["score"] = float(item) if isinstance(item, bool) else item
-                    if "label" not in tuple_score_data and isinstance(item, bool):
-                        tuple_score_data["label"] = str(item)  # may get overwritten
+                if isinstance(item, bool):
+                    if "label" not in tuple_score_data:
+                        tuple_score_data["label"] = str(item)
+                    if not saw_number:
+                        tuple_score_data["score"] = float(item)
+                elif isinstance(item, (int, float)):
+                    tuple_score_data["score"] = item
+                    saw_number = True
                 elif isinstance(item, str):
                     if item.count(" ") <= LABEL_WORD_COUNT_THRESHOLD - 1:
                         tuple_score_data["label"] = item
@@ -1148,11 +1181,13 @@ def create_classifier(
     """
     Factory to create a `ClassificationEvaluator`.
 
-    Note: The evaluator requires the LLM to have tool calling or structured output capabilities.
+    Note: When backed by an `LLM`, the evaluator requires a model with tool calling or
+    structured output capabilities; a `DecisionModel` answers through a typed choices API,
+    so this does not apply.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation.
+        llm: The `LLM` or `DecisionModel` used for evaluation.
         prompt_template: Prompt template string with placeholders for inputs.
         choices: One of List[str], Dict[str, number], or Dict[str, Tuple[number, str]] describing
             classification labels (and optional scores/descriptions).
@@ -1352,6 +1387,11 @@ def _prepare_dataframe_evaluation(
         evaluator_name = evaluator.name
         execution_details_col = f"{evaluator_name}_execution_details"
         result_df[execution_details_col] = [None] * len(dataframe)
+        # Re-running an evaluator replaces its previous scores; if every row fails, no new
+        # score is written, so an old column would otherwise survive next to FAILED details.
+        score_col = f"{evaluator_name}_score"
+        if score_col in result_df.columns:
+            result_df[score_col] = [None] * len(dataframe)
 
     return result_df, eval_inputs, task_inputs
 
@@ -1444,7 +1484,7 @@ def evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic dataframe evaluation::
@@ -1507,10 +1547,9 @@ def evaluate_dataframe(
             )
 
             # Check for evaluation errors
-            import json
             for idx, row in results_df.iterrows():
-                details = json.loads(row['word_count_execution_details'])
-                if details['status'] != 'success':
+                details = row['word_count_execution_details']
+                if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                     print(f"Row {idx} failed: {details['exceptions']}")
 
     Notes:
@@ -1598,7 +1637,7 @@ async def async_evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic async evaluation::
@@ -1626,7 +1665,7 @@ async def async_evaluate_dataframe(
                 results_df = await async_evaluate_dataframe(
                     dataframe=df,
                     evaluators=[text_analysis],
-                    concurrency=5  # Process up to 5 rows concurrently
+                    concurrency=5,  # Process up to 5 rows concurrently
                     hide_tqdm_bar=True,
                 )
                 return results_df
@@ -1679,11 +1718,10 @@ async def async_evaluate_dataframe(
                 )
 
                 # Check for failures
-                import json
                 failed_rows = []
                 for idx, row in results_df.iterrows():
-                    details = json.loads(row['sentiment_execution_details'])
-                    if details['status'] != 'success':
+                    details = row['sentiment_execution_details']
+                    if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                         failed_rows.append(idx)
 
                 print(f"Failed evaluations: {len(failed_rows)} out of {len(results_df)}")

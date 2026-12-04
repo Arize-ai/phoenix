@@ -192,6 +192,20 @@ def test_to_state_skips_empty_pieces():
     assert BaseDecisionAdapter._to_state(prompt) == "only this"
 
 
+def test_typesafe_to_input_flattens_like_to_state():
+    # TypeSafe has no message roles, so it must keep the base class's flattening behavior:
+    # _to_input returns the same plain string as _to_state (roles dropped).
+    from phoenix.evals.decision.adapters.typesafe.adapter import TypeSafeDecisionAdapter
+
+    adapter = TypeSafeDecisionAdapter(client=None, model="jev-latest")
+    prompt = [
+        {"role": "system", "content": "You are a judge."},
+        {"role": "user", "content": "Is 2 + 2 = 4?"},
+    ]
+    assert adapter._to_input(prompt) == "You are a judge.\n\nIs 2 + 2 = 4?"
+    assert adapter._to_input(prompt) == adapter._to_state(prompt)
+
+
 def test_confidence_is_omitted_when_the_provider_does_not_report_one(monkeypatch):
     client = MagicMock()
     client.system_one.return_value = _response(
@@ -303,3 +317,39 @@ async def test_async_evaluate_through_classification_evaluator(monkeypatch):
     assert score.label == "valid"
     assert score.metadata["confidence"] == 0.95
     async_client.system_one.assert_awaited_once()
+
+
+def test_overlapping_client_kwargs_are_merged_with_specific_taking_precedence(monkeypatch):
+    """Regression test: a kwarg present in both **kwargs and sync/async_client_kwargs
+    must merge (specific wins) instead of raising TypeError, mirroring llm.LLM."""
+    _patch_clients(monkeypatch)
+    import typesafe_sdk
+
+    DecisionModel(
+        provider="typesafe",
+        model="jev-latest",
+        timeout=10,
+        sync_client_kwargs={"timeout": 60},
+        async_client_kwargs={"timeout": 120},
+    )
+
+    assert typesafe_sdk.TypeSafeClient.call_args.kwargs["timeout"] == 60
+    assert typesafe_sdk.AsyncTypeSafeClient.call_args.kwargs["timeout"] == 120
+
+
+def test_general_client_kwargs_reach_both_clients(monkeypatch):
+    """General kwargs are forwarded to both clients alongside the specific ones."""
+    _patch_clients(monkeypatch)
+    import typesafe_sdk
+
+    DecisionModel(
+        provider="typesafe",
+        model="jev-latest",
+        api_key="sk-test",
+        sync_client_kwargs={"timeout": 60},
+    )
+
+    assert typesafe_sdk.TypeSafeClient.call_args.kwargs["api_key"] == "sk-test"
+    assert typesafe_sdk.TypeSafeClient.call_args.kwargs["timeout"] == 60
+    assert typesafe_sdk.AsyncTypeSafeClient.call_args.kwargs["api_key"] == "sk-test"
+    assert "timeout" not in typesafe_sdk.AsyncTypeSafeClient.call_args.kwargs

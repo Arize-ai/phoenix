@@ -78,6 +78,136 @@ export interface ClassificationChoice {
 export type ClassificationChoicesMap = Record<string, number>;
 
 /**
+ * One named classification question asked by a criteria classification
+ * evaluator. Every criterion is answered in the same backend request and
+ * produces one {@link CriterionResult}.
+ *
+ * @example
+ * ```ts
+ * const helpfulness: Criterion = {
+ *   name: "helpfulness",
+ *   instruction: "Does the response resolve the user's request?",
+ *   labels: { helpful: "the request is resolved", not_helpful: null },
+ *   scoreMap: { helpful: 1, not_helpful: 0 },
+ *   optimizationDirection: "MAXIMIZE",
+ * };
+ * ```
+ */
+export interface Criterion {
+  /**
+   * Names the criterion's result, and the question sent to the backend.
+   * Must be unique within an evaluator.
+   */
+  name: string;
+  /**
+   * The question asked about the input for this criterion. Must be non-empty.
+   */
+  instruction: string;
+  /**
+   * The labels the criterion classifies into, each mapped to a description
+   * of what it means, or `null` for none. Descriptions are sent to the model.
+   */
+  labels: Readonly<Record<string, string | null>>;
+  /**
+   * Maps labels to scores. A label without an entry produces a result with
+   * a label and no score; omit the map for label-only classification.
+   */
+  scoreMap?: Readonly<Partial<Record<string, number>>>;
+  /**
+   * The direction in which this criterion's score should be optimized.
+   * Defaults to the evaluator's `optimizationDirection`. It is set on each
+   * {@link CriterionResult}; experiments don't record it in Phoenix.
+   */
+  optimizationDirection?: OptimizationDirection;
+}
+
+/**
+ * Why one criterion could not be classified:
+ * - `refusal`: the backend declined to answer the question.
+ * - `invalid_label`: the backend answered with a label the criterion does not define.
+ * - `error`: the backend returned no usable answer for the question.
+ */
+export type ClassificationFailureKind = "refusal" | "invalid_label" | "error";
+
+/**
+ * A criterion the backend could not classify. It does not affect the results
+ * of the other criteria in the same request.
+ */
+export interface ClassificationFailure {
+  kind: ClassificationFailureKind;
+  /**
+   * A human-readable description of the failure.
+   */
+  reason: string;
+}
+
+/**
+ * The question a classification backend answers for one criterion: the
+ * criterion without its scoring.
+ */
+export type ClassificationCriterion = Pick<
+  Criterion,
+  "name" | "instruction" | "labels"
+>;
+
+/**
+ * What a classification backend returns for one criterion.
+ */
+export type ClassificationOutcome =
+  | {
+      name: string;
+      status: "classified";
+      result: ClassificationResult;
+    }
+  | {
+      name: string;
+      status: "failed";
+      failure: ClassificationFailure;
+      metadata?: Record<string, unknown>;
+    };
+
+interface ClassifiedCriterionResult extends EvaluationResult {
+  /**
+   * The name of the {@link Criterion} this result answers.
+   */
+  name: string;
+  label: string;
+  optimizationDirection?: OptimizationDirection;
+  failure?: undefined;
+}
+
+interface FailedCriterionResult extends EvaluationResult {
+  /**
+   * The name of the {@link Criterion} this result answers.
+   */
+  name: string;
+  score?: undefined;
+  label?: undefined;
+  /**
+   * The failure's reason.
+   */
+  explanation: string;
+  /**
+   * The backend's metadata, plus the failure's kind as `failure_kind`.
+   */
+  metadata: Record<string, unknown> & {
+    failure_kind: ClassificationFailureKind;
+  };
+  optimizationDirection?: OptimizationDirection;
+  /**
+   * Why the criterion could not be classified.
+   */
+  failure: ClassificationFailure;
+}
+
+/**
+ * One criterion's result. A criterion that could not be classified carries a
+ * `failure` and no label or score, so it is never aggregated as a score of 0.
+ * Its reason is the explanation and its kind is `metadata.failure_kind`.
+ */
+export type CriterionResult = ClassifiedCriterionResult | FailedCriterionResult;
+
+/**
  * The arguments for creating a classification-based evaluator
  */
 export interface CreateClassifierArgs extends WithTelemetry {
@@ -132,6 +262,21 @@ export interface CreateClassificationEvaluatorArgs<
   promptTemplate: PromptTemplate;
 }
 
+/**
+ * The arguments for creating a criteria classification evaluator: a
+ * classification evaluator whose `choices` are a list of criteria, all
+ * answered in one backend request with one result per criterion.
+ */
+export interface CreateCriteriaClassificationEvaluatorArgs<
+  RecordType extends Record<string, unknown>,
+> extends Omit<CreateClassificationEvaluatorArgs<RecordType>, "choices"> {
+  /**
+   * The criteria to classify the example against. At least one is required,
+   * and names must be unique.
+   */
+  choices: readonly Criterion[];
+}
+
 export type EvaluatorFn<ExampleType extends Record<string, unknown>> = (
   args: ExampleType
 ) => Promise<EvaluationResult>;
@@ -172,9 +317,10 @@ interface EvaluatorDescription {
  */
 export interface EvaluatorInterface<
   ExampleType extends Record<string, unknown>,
+  ResultType = EvaluationResult,
 > extends EvaluatorDescription {
   /**
    * The function that evaluates the example
    */
-  evaluate: EvaluatorFn<ExampleType>;
+  evaluate: (example: ExampleType) => Promise<ResultType>;
 }

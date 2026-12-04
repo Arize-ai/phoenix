@@ -1208,3 +1208,52 @@ describe("experiment name and description", () => {
     ).toBeNull();
   });
 });
+
+describe("detachPrompt", () => {
+  const SAVED_PROMPT = {
+    id: "UHJvbXB0OjE=",
+    name: "my-prompt",
+    version: "UHJvbXB0VmVyc2lvbjox",
+    tag: null,
+  };
+
+  function createStoreWithSavedPrompt({ dirty }: { dirty: boolean }) {
+    const store = createPlaygroundStore({
+      modelConfigByProvider: {},
+      datasetId: null,
+    });
+    const instanceId = store.getState().instances[0].id;
+    store.getState().updateInstance({
+      instanceId,
+      patch: { prompt: SAVED_PROMPT },
+      dirty,
+    });
+    return { store, instanceId };
+  }
+
+  it("unlinks the saved prompt and keeps the template", () => {
+    const { store, instanceId } = createStoreWithSavedPrompt({ dirty: false });
+    const templateBefore = store.getState().instances[0].template;
+
+    store.getState().detachPrompt(instanceId);
+
+    expect(store.getState().instances[0].prompt).toBeNull();
+    expect(store.getState().instances[0].template).toBe(templateBefore);
+  });
+
+  it("keeps unsaved edits flagged as dirty", () => {
+    const { store, instanceId } = createStoreWithSavedPrompt({ dirty: true });
+
+    store.getState().detachPrompt(instanceId);
+
+    expect(store.getState().dirtyInstances[instanceId]).toBe(true);
+  });
+
+  it("does not flag a clean instance as dirty", () => {
+    const { store, instanceId } = createStoreWithSavedPrompt({ dirty: false });
+
+    store.getState().detachPrompt(instanceId);
+
+    expect(store.getState().dirtyInstances[instanceId]).toBe(false);
+  });
+});

@@ -1067,3 +1067,134 @@ class TestListWrapper:
         assert '"content"' in result
         assert '"Hello"' in result
         assert "ListWrapper" not in result
+
+
+class TestFStringTemplateErrors:
+    @pytest.mark.parametrize(
+        "template, python_message",
+        [
+            pytest.param("Answer: }", "Single '}' encountered in format string", id="stray-close"),
+            pytest.param("Answer: {", "Single '{' encountered in format string", id="stray-open"),
+            pytest.param("Answer: {answer", "expected '}' before end of string", id="unterminated"),
+        ],
+    )
+    def test_invalid_syntax_raises_template_formatter_error(
+        self, template: str, python_message: str
+    ) -> None:
+        formatter = FStringTemplateFormatter()
+        expected_message = (
+            f"Invalid f-string template: {python_message}. "
+            "To include a literal brace, double it: '{{' or '}}'."
+        )
+        for call in (formatter.parse, formatter.parse_with_types):
+            with pytest.raises(TemplateFormatterError) as exc_info:
+                call(template)
+            assert str(exc_info.value) == expected_message
+        with pytest.raises(TemplateFormatterError) as exc_info:
+            formatter.format(template, answer="42")
+        assert str(exc_info.value) == expected_message
+
+    @pytest.mark.parametrize(
+        "template, variables, expected_message",
+        [
+            pytest.param(
+                "{user.missing}",
+                {"user": {"name": "Alice"}},
+                "Template variable 'user.missing' could not be resolved",
+                id="missing-attribute",
+            ),
+            pytest.param(
+                "{user.name}",
+                {"user": "Alice"},
+                "Template variable 'user.name' could not be resolved",
+                id="attribute-on-string",
+            ),
+            pytest.param(
+                "{items[5]}",
+                {"items": [1]},
+                "Template variable 'items[5]' could not be resolved",
+                id="index-out-of-range",
+            ),
+            pytest.param(
+                "{count[0]}",
+                {"count": 3},
+                "Template variable 'count[0]' could not be resolved",
+                id="index-on-number",
+            ),
+            pytest.param(
+                "{text:{width}}",
+                {"text": "x"},
+                "Template variable 'width' could not be resolved",
+                id="missing-variable-in-format-spec",
+            ),
+            pytest.param(
+                "{name:d}",
+                {"name": "Alice"},
+                "Format spec ':d' is not supported for the value of template variable 'name'",
+                id="format-spec-mismatch",
+            ),
+            pytest.param(
+                "{user:>10}",
+                {"user": {"name": "Alice"}},
+                "Format spec ':>10' is not supported for the value of template variable 'user'",
+                id="format-spec-on-dict",
+            ),
+            pytest.param(
+                "{text:{spec}}",
+                {"text": "x", "spec": "secret"},
+                "Format spec ':{spec}' is not supported for the value of template variable 'text'",
+                id="substituted-format-spec-is-not-echoed",
+            ),
+            pytest.param(
+                "{name!z}",
+                {"name": "Alice"},
+                "Conversion '!z' on template variable 'name' is not supported",
+                id="unknown-conversion",
+            ),
+            pytest.param(
+                "{a:{b:{c}}}",
+                {"a": "x", "b": "y", "c": "z"},
+                "Template variable 'c' is nested too deeply in a format spec",
+                id="nested-too-deeply",
+            ),
+            pytest.param(
+                "Return {} when there is no answer",
+                {"answer": "42"},
+                "Positional field '{}' is not supported in templates; use a named variable. "
+                "To include a literal brace, double it: '{{' or '}}'.",
+                id="positional-field",
+            ),
+        ],
+    )
+    def test_format_error_names_the_field(
+        self, template: str, variables: dict[str, Any], expected_message: str
+    ) -> None:
+        formatter = FStringTemplateFormatter()
+        with pytest.raises(TemplateFormatterError) as exc_info:
+            formatter.format(template, **variables)
+        assert str(exc_info.value) == expected_message
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            pytest.param("{{literal}} {user.name} {items[1]} {user[name]}", id="paths"),
+            pytest.param("{score:.2f}|{name:>6}|{name!r}|{name:{width}}", id="specs"),
+            pytest.param("{user} {items}", id="containers"),
+        ],
+    )
+    def test_valid_templates_match_str_format(self, template: str) -> None:
+        variables: dict[str, Any] = {
+            "user": {"name": "Alice"},
+            "items": [1, 2],
+            "score": 3.14159,
+            "name": "Bob",
+            "width": 5,
+        }
+        expected = template.format(
+            user=DotDict.from_dict(variables["user"]),
+            items=ListWrapper(variables["items"]),
+            score=variables["score"],
+            name=variables["name"],
+            width=variables["width"],
+        )
+        assert FStringTemplateFormatter().format(template, **variables) == expected

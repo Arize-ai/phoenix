@@ -1,5 +1,6 @@
 import type { EvaluatorBase } from "../core/EvaluatorBase";
 import type { ObjectMapping } from "../types/data";
+import type { EvaluationResult } from "../types/evals";
 
 /**
  * Context for binding an evaluator with input mapping configuration.
@@ -216,11 +217,14 @@ export type BindingContext<RecordType extends Record<string, unknown>> = {
  * );
  * ```
  */
-export function bindEvaluator<RecordType extends Record<string, unknown>>(
-  evaluator: EvaluatorBase<RecordType>,
+export function bindEvaluator<
+  RecordType extends Record<string, unknown>,
+  ResultType = EvaluationResult,
+>(
+  evaluator: EvaluatorBase<RecordType, ResultType>,
   context: BindingContext<RecordType>
-): EvaluatorBase<RecordType> {
-  let boundEvaluator: EvaluatorBase<RecordType> = evaluator;
+): EvaluatorBase<RecordType, ResultType> {
+  let boundEvaluator: EvaluatorBase<RecordType, ResultType> = evaluator;
   if (context.inputMapping) {
     boundEvaluator = boundEvaluator.bindInputMapping(context.inputMapping);
   }

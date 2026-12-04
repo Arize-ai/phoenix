@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from collections.abc import Iterable
+from typing import Any, Literal, Mapping, Sequence
 
 import httpx
 import pytest
@@ -182,6 +183,142 @@ class TestAsyncPromptsCreate:
                 version=version,
                 name="my-prompt",
             )
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+class TestPromptsCreateWithTags:
+    @pytest.mark.parametrize(
+        "tag_container",
+        ["list", "tuple", "set", "generator", "dict_keys"],
+    )
+    @pytest.mark.parametrize(
+        "tags", [None, [], ["production"], ("staging", "production"), ["production", "production"]]
+    )
+    @pytest.mark.asyncio
+    async def test_create_assigns_tags_to_created_version(
+        self,
+        is_async: bool,
+        tags: Sequence[str] | None,
+        tag_container: Literal["list", "tuple", "set", "generator", "dict_keys"],
+    ) -> None:
+        created_version = _make_prompt_version()
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(200, json={"data": created_version})
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        tag_names: Iterable[str] | None
+        if tags is None:
+            tag_names = None
+        elif tag_container == "list":
+            tag_names = list(tags)
+        elif tag_container == "tuple":
+            tag_names = tuple(tags)
+        elif tag_container == "set":
+            tag_names = set(tags)
+        elif tag_container == "generator":
+            tag_names = (tag for tag in tags)
+        else:
+            tag_names = dict.fromkeys(tags).keys()
+        if is_async:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as async_client:
+                result = await AsyncPrompts(async_client).create(
+                    version=version, name="my-prompt", tags=tag_names
+                )
+        else:
+            with httpx.Client(transport=transport, base_url="http://test") as client:
+                result = Prompts(client).create(version=version, name="my-prompt", tags=tag_names)
+
+        assert result.id == created_version["id"]
+        assert [(request.method, request.url.path) for request in requests] == [
+            ("POST", "/v1/prompts"),
+        ]
+        body = json.loads(requests[0].content)
+        if tags:
+            assert sorted(body["tags"], key=lambda tag: tag["name"]) == [
+                {"name": tag} for tag in sorted(set(tags))
+            ]
+        else:
+            assert "tags" not in body
+
+    @pytest.mark.parametrize("tags", ["production", ""])
+    @pytest.mark.asyncio
+    async def test_create_rejects_bare_string_before_any_request(
+        self, is_async: bool, tags: str
+    ) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            pytest.fail(f"Unexpected request: {request.method} {request.url.path}")
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(TypeError, match="tags"):
+            if is_async:
+                async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                    await AsyncPrompts(client).create(version=version, name="my-prompt", tags=tags)
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as sync_client:
+                    Prompts(sync_client).create(version=version, name="my-prompt", tags=tags)
+
+    @pytest.mark.asyncio
+    async def test_create_does_not_tag_when_creation_fails(self, is_async: bool) -> None:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(500)
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            if is_async:
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test"
+                ) as async_client:
+                    await AsyncPrompts(async_client).create(
+                        version=version, name="my-prompt", tags=["production"]
+                    )
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as client:
+                    Prompts(client).create(version=version, name="my-prompt", tags=["production"])
+
+        assert error.value.response.status_code == 500
+        assert [request.url.path for request in requests] == ["/v1/prompts"]
+
+    @pytest.mark.asyncio
+    async def test_create_propagates_atomic_request_failure(self, is_async: bool) -> None:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(422)
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            if is_async:
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test"
+                ) as async_client:
+                    await AsyncPrompts(async_client).create(
+                        version=version, name="my-prompt", tags=["staging", "production"]
+                    )
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as client:
+                    Prompts(client).create(
+                        version=version, name="my-prompt", tags=["staging", "production"]
+                    )
+
+        assert error.value.response.status_code == 422
+        assert [request.url.path for request in requests] == ["/v1/prompts"]
+        assert json.loads(requests[0].content)["tags"] == [
+            {"name": "staging"},
+            {"name": "production"},
+        ]
 
 
 class TestPromptsUpdate:

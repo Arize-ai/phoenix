@@ -1194,6 +1194,13 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
         { type: "setDirty" }
       );
     },
+    detachPrompt: (instanceId: number) => {
+      get().updateInstance({
+        instanceId,
+        patch: { prompt: null },
+        dirty: null,
+      });
+    },
     appendRepetitionOutput: (
       instanceId: number,
       repetitionNumber: number,

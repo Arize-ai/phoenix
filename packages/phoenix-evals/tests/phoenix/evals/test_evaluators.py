@@ -1,9 +1,10 @@
 # type: ignore
 import json
 import warnings
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -425,6 +426,17 @@ class TestClassificationEvaluator:
         assert evaluator.label_score_map == expected_score_map
         assert evaluator.include_explanation is True
 
+    @pytest.mark.parametrize("choices", [[], {}, None], ids=["empty-list", "empty-dict", "none"])
+    def test_classification_evaluator_rejects_empty_choices(self, choices):
+        """Invalid choices fail at construction, before any LLM call."""
+        with pytest.raises(ValueError, match=r"^Labels must be a non-empty list or dictionary\.$"):
+            ClassificationEvaluator(
+                name="test_evaluator",
+                llm=MockLLM(),
+                prompt_template="Test template with {input}",
+                choices=choices,
+            )
+
     def test_classification_evaluator_evaluate_success(self):
         """Test successful classification evaluation."""
         llm = MockLLM()
@@ -752,6 +764,59 @@ class TestCreateEvaluatorDecorator:
         assert score.label == "very good"
         assert score.explanation == "This is a comprehensive evaluation"
 
+    @pytest.mark.parametrize(
+        ("returned", "expected_score", "expected_label"),
+        [
+            ((0.8, True), 0.8, "True"),
+            ((True, 0.8), 0.8, "True"),
+            ((False, 0.25), 0.25, "False"),
+            ((1, False), 1, "False"),
+            ((True,), 1.0, "True"),
+            ((True, False), 0.0, "True"),
+            ((0.8,), 0.8, None),
+        ],
+    )
+    def test_create_evaluator_tuple_number_and_bool_ignore_order(
+        self, returned, expected_score, expected_label
+    ):
+        """A bool is the label and a number is the score, whichever comes first."""
+
+        @create_evaluator(name="order_evaluator", kind="code")
+        def test_func(input_text: str) -> tuple:
+            return returned
+
+        score = test_func.evaluate({"input_text": "test"})[0]
+        assert score.score == expected_score
+        assert score.label == expected_label
+
+    @pytest.mark.parametrize(
+        ("returned", "expected_score", "expected_label"),
+        [
+            pytest.param(np.int64(3), 3, None, id="np.int64"),
+            pytest.param(np.float32(0.25), 0.25, None, id="np.float32"),
+            pytest.param(np.bool_(True), 1.0, "True", id="np.bool_"),
+            pytest.param((np.float32(0.5), "good"), 0.5, "good", id="tuple with np.float32"),
+            pytest.param((np.int64(2), "fine"), 2, "fine", id="tuple with np.int64"),
+            pytest.param({"score": np.int64(2), "label": "ok"}, 2, "ok", id="dict with np.int64"),
+            pytest.param(Score(score=np.int64(2), label="ok"), 2, "ok", id="Score with np.int64"),
+        ],
+    )
+    def test_create_evaluator_with_numpy_scalar_return(
+        self, returned: Any, expected_score: float, expected_label: Optional[str]
+    ) -> None:
+        """NumPy scalars, as returned by NumPy and pandas code, are numbers and booleans."""
+
+        @create_evaluator(name="numpy_scalar_evaluator", kind="code")
+        def test_func(input_text: str) -> Any:
+            return returned
+
+        (score,) = test_func.evaluate({"input_text": "test"})
+
+        assert score.score == expected_score
+        assert type(score.score) in (int, float)
+        assert score.label == expected_label
+        json.dumps(score.to_dict())
+
     def test_create_evaluator_with_mixed_tuple_return(self):
         """Test create_evaluator with mixed tuple including nested dict."""
 
@@ -893,6 +958,17 @@ class TestFactoryFunctions:
         assert evaluator.name == "test_classifier"
         assert evaluator.labels == expected_labels
         assert evaluator.llm == llm
+
+    @pytest.mark.parametrize("choices", [[], {}, None], ids=["empty-list", "empty-dict", "none"])
+    def test_create_classifier_rejects_empty_choices(self, choices):
+        """The public factory shares the evaluator's early validation."""
+        with pytest.raises(ValueError, match=r"^Labels must be a non-empty list or dictionary\.$"):
+            create_classifier(
+                name="test_classifier",
+                prompt_template="Test template with {input}",
+                llm=MockLLM(),
+                choices=choices,
+            )
 
 
 class TestIntrospectionAndSchema:
@@ -1492,6 +1568,55 @@ class TestEvaluateDataframe:
         assert exec_details[0]["status"] == "COMPLETED"
         assert exec_details[1]["status"] == "FAILED"
         assert len(exec_details[1]["exceptions"]) > 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize("fail_all", [True, False], ids=["all_fail", "partial_fail"])
+    async def test_rerun_clears_scores_of_failed_rows(self, run_async: bool, fail_all: bool):
+        """Re-evaluating a result DataFrame must not keep scores from the previous run."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        failing_texts: set[str] = set()
+
+        @create_evaluator(name="rerun_quality", kind="code")
+        def quality(text: str) -> float:
+            if text in failing_texts:
+                raise ValueError(f"cannot evaluate {text}")
+            return float(len(text))
+
+        @create_evaluator(name="unrelated", kind="code")
+        def unrelated(text: str) -> float:
+            return float(len(text) + 10)
+
+        async def evaluate(dataframe: pd.DataFrame, evaluators: List[Evaluator]) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=evaluators,
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        dataframe = pd.DataFrame({"text": ["first", "second"]}, index=[10, 20])
+        first = await evaluate(dataframe, [quality, unrelated])
+        assert [score["score"] for score in first["rerun_quality_score"]] == [5.0, 6.0]
+        first_snapshot = first.copy(deep=True)
+
+        failing_texts.update(dataframe["text"] if fail_all else ["first"])
+        result = await evaluate(first, [quality])
+
+        pd.testing.assert_frame_equal(first, first_snapshot)
+        pd.testing.assert_series_equal(result["unrelated_score"], first_snapshot["unrelated_score"])
+        statuses = [details["status"] for details in result["rerun_quality_execution_details"]]
+        assert statuses == (["FAILED", "FAILED"] if fail_all else ["FAILED", "COMPLETED"])
+        for text, score in zip(result["text"], result["rerun_quality_score"]):
+            if text in failing_texts:
+                assert score is None
+            else:
+                assert score["score"] == float(len(text))
 
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
