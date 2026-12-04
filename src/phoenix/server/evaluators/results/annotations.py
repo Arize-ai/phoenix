@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Mapping, Optional, Protocol, Sequence
+from typing import Any, Mapping, NamedTuple, Optional, Protocol, Sequence
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.sql.selectable import Subquery
@@ -10,7 +10,11 @@ from sqlalchemy.sql.selectable import Subquery
 from phoenix.db import models
 from phoenix.db.types.annotation_configs import OutputConfigType, as_output_configs
 from phoenix.server.api.exceptions import BadRequest
-from phoenix.server.evaluators.runtime.base import EvaluationResult, result_annotation_names
+from phoenix.server.evaluators.runtime.base import (
+    EvaluationResult,
+    dataset_binding_annotation_names,
+    result_annotation_names,
+)
 
 
 class TimeWindow(Protocol):
@@ -27,6 +31,56 @@ def stored_output_configs(evaluator: Optional[models.Evaluator]) -> list[OutputC
     Built-in evaluators store the registry's configs in their row on startup.
     """
     return list(as_output_configs(getattr(evaluator, "output_configs", None)))
+
+
+class BindingResultAnnotation(NamedTuple):
+    """One annotation an evaluator binding writes, with the output config that describes it."""
+
+    name: str
+    output_config: OutputConfigType
+
+
+def dataset_binding_output_configs(
+    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
+) -> list[OutputConfigType]:
+    """The binding's own output configs, or its evaluator's when it stores none."""
+    if record.output_configs is not None:
+        return list(record.output_configs)
+    return stored_output_configs(evaluator)
+
+
+def dataset_binding_result_annotations(
+    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
+) -> list[BindingResultAnnotation]:
+    """The annotations a dataset evaluator binding writes, in output config order.
+
+    The GraphQL and REST APIs both serve this list, so the naming rule lives here once.
+    """
+    output_configs = dataset_binding_output_configs(record=record, evaluator=evaluator)
+    names = dataset_binding_annotation_names(
+        binding_name=record.name.root,
+        output_configs=output_configs,
+        is_decision_evaluator=isinstance(evaluator, models.DecisionEvaluator),
+    )
+    return [
+        BindingResultAnnotation(name=name, output_config=output_config)
+        for name, output_config in zip(names, output_configs)
+    ]
+
+
+def project_binding_result_annotations(
+    *, record: models.ProjectEvaluator, evaluator: Optional[models.Evaluator]
+) -> list[BindingResultAnnotation]:
+    """The annotations a project evaluator binding writes, in output config order.
+
+    A project binding stores no output configs, so they are always its evaluator's.
+    """
+    output_configs = stored_output_configs(evaluator)
+    names = result_annotation_names(record.name.root, output_configs)
+    return [
+        BindingResultAnnotation(name=name, output_config=output_config)
+        for name, output_config in zip(names, output_configs)
+    ]
 
 
 def evaluation_result_to_model(

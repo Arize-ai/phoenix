@@ -66,13 +66,13 @@ from phoenix.server.evaluators.input_descriptions import (
     described_llm_input_schema,
 )
 from phoenix.server.evaluators.results.annotations import (
+    BindingResultAnnotation,
+    dataset_binding_result_annotations,
+    project_binding_result_annotations,
     result_annotation,
     stored_output_configs,
 )
-from phoenix.server.evaluators.runtime.base import (
-    dataset_binding_annotation_names,
-    result_annotation_names,
-)
+from phoenix.server.evaluators.runtime.base import result_annotation_names
 from phoenix.server.evaluators.runtime.builtin import (
     BuiltInEvaluator as BuiltInEvaluatorClass,
 )
@@ -1442,14 +1442,10 @@ class DatasetEvaluator(Node):
     ) -> list[EvaluatorResultAnnotation]:
         record = await self._get_record(info)
         evaluator = await self._get_evaluator(info, record)
-        output_configs = _binding_output_configs(record=record, evaluator=evaluator)
         return _to_gql_result_annotations(
-            names=dataset_binding_annotation_names(
-                binding_name=record.name.root,
-                output_configs=output_configs,
-                is_decision_evaluator=isinstance(evaluator, models.DecisionEvaluator),
+            result_annotations=dataset_binding_result_annotations(
+                record=record, evaluator=evaluator
             ),
-            output_configs=output_configs,
             id_prefix="DatasetEvaluator",
             evaluator_id=self.id,
         )
@@ -1510,34 +1506,24 @@ class DatasetEvaluator(Node):
 
 def _to_gql_result_annotations(
     *,
-    names: Sequence[str],
-    output_configs: Sequence[OutputConfigType],
+    result_annotations: Sequence[BindingResultAnnotation],
     id_prefix: str,
     evaluator_id: int,
 ) -> list[EvaluatorResultAnnotation]:
-    """Pairs each stored annotation name with its output config.
-
-    Returns nothing when there are no output configs, even though the evaluator then
-    writes one annotation under its own name.
-    """
+    """Returns nothing when there are no output configs, even though the evaluator then
+    writes one annotation under its own name."""
     return [
         EvaluatorResultAnnotation(
-            name=name,
+            name=annotation.name,
             output_config=_to_gql_output_config(
-                config, config.name, id_prefix=id_prefix, evaluator_id=evaluator_id
+                annotation.output_config,
+                annotation.output_config.name,
+                id_prefix=id_prefix,
+                evaluator_id=evaluator_id,
             ),
         )
-        for name, config in zip(names, output_configs)
+        for annotation in result_annotations
     ]
-
-
-def _binding_output_configs(
-    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
-) -> list[OutputConfigType]:
-    """The binding's own output configs, or its evaluator's when it stores none."""
-    if record.output_configs is not None:
-        return list(record.output_configs)
-    return stored_output_configs(evaluator)
 
 
 @strawberry.type
@@ -1630,10 +1616,10 @@ class ProjectEvaluator(Node):
             if record.evaluator_id is not None
             else None
         )
-        output_configs = stored_output_configs(evaluator)
         return _to_gql_result_annotations(
-            names=result_annotation_names(record.name.root, output_configs),
-            output_configs=output_configs,
+            result_annotations=project_binding_result_annotations(
+                record=record, evaluator=evaluator
+            ),
             id_prefix="ProjectEvaluator",
             evaluator_id=self.id,
         )
