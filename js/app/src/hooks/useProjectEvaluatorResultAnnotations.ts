@@ -5,6 +5,7 @@ import {
   type AnnotationOptimizationConfig,
   toAnnotationOptimizationConfig,
 } from "@phoenix/components/annotation/optimizationUtils";
+import { getBindingAnnotationName } from "@phoenix/utils/bindingAnnotationNames";
 
 import type { useProjectEvaluatorResultAnnotationsFragment$key } from "./__generated__/useProjectEvaluatorResultAnnotationsFragment.graphql";
 
@@ -40,25 +41,31 @@ export function getProjectEvaluatorResultAnnotations({
   name: string;
   outputConfigs: ReadonlyArray<ResultAnnotationOutputConfig>;
 }): ProjectEvaluatorResultAnnotation[] {
-  if (outputConfigs.length > 1) {
-    // Multi-output: one annotation per config, dotted with the config name.
+  const outputCount = outputConfigs.length;
+  if (outputCount > 1) {
     return outputConfigs.flatMap((outputConfig) =>
       outputConfig.name == null
         ? []
         : [
             {
-              name: `${name}.${outputConfig.name}`,
+              name: getBindingAnnotationName({
+                bindingName: name,
+                outputName: outputConfig.name,
+                outputCount,
+              }),
               config: toAnnotationOptimizationConfig(outputConfig),
             },
           ]
     );
   }
-  // A lone output (or none declared) writes under the evaluator's own name,
-  // whatever the config itself is called.
   const outputConfig = outputConfigs[0];
   return [
     {
-      name,
+      name: getBindingAnnotationName({
+        bindingName: name,
+        outputName: outputConfig?.name ?? "",
+        outputCount,
+      }),
       config: outputConfig
         ? toAnnotationOptimizationConfig(outputConfig)
         : undefined,

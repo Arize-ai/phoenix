@@ -1,4 +1,5 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
+import { getBindingAnnotationName } from "@phoenix/utils/bindingAnnotationNames";
 
 /**
  * The shape of a dataset evaluator's output config from GraphQL.
@@ -23,10 +24,6 @@ export type DatasetEvaluatorOutputConfig = {
  */
 export type DatasetEvaluatorForConfig = {
   readonly name: string;
-  /** The evaluator kind; decision bindings name their annotations differently. */
-  readonly kind?: string;
-  /** The bound evaluator, read for its kind when `kind` is not set. */
-  readonly evaluator?: { readonly kind?: string } | null;
   /** Array of output configurations for multi-output evaluators */
   readonly outputConfigs?: readonly DatasetEvaluatorOutputConfig[] | null;
 };
@@ -82,61 +79,26 @@ function outputConfigToAnnotationConfig(
 }
 
 /**
- * The annotation name a decision binding's question is stored under: the
- * binding's name when the judge has one question, otherwise
- * `{binding}.{question}`. Mirrors the server's `result_annotation_names`.
- */
-export function getDecisionAnnotationName({
-  bindingName,
-  questionName,
-  questionCount,
-}: {
-  bindingName: string;
-  questionName: string;
-  questionCount: number;
-}): string {
-  return questionCount === 1 ? bindingName : `${bindingName}.${questionName}`;
-}
-
-/**
  * Converts a single dataset evaluator to an array of AnnotationConfigs.
- * Handles the outputConfigs array for multi-output evaluator support.
- * A decision binding's output configs are named after its questions, so they
- * are renamed to the annotation names its results are stored under.
- * The outputs of any other binding with several outputs are stored as
- * `{binding}.{config}`.
+ * Each config is named after the annotation its results are stored under, which
+ * depends on the binding's name and its number of outputs, not on the output
+ * config's own name.
  */
 export function datasetEvaluatorToAnnotationConfigs(
   evaluator: DatasetEvaluatorForConfig
 ): AnnotationConfig[] {
-  const kind = evaluator.kind ?? evaluator.evaluator?.kind;
-  if (
-    kind === "DECISION" &&
-    evaluator.outputConfigs &&
-    evaluator.outputConfigs.length > 0
-  ) {
-    const questionCount = evaluator.outputConfigs.length;
-    return evaluator.outputConfigs.map((config) =>
+  const outputConfigs = evaluator.outputConfigs ?? [];
+  if (outputConfigs.length > 0) {
+    return outputConfigs.map((config) =>
       outputConfigToAnnotationConfig(
         {
           ...config,
-          name: getDecisionAnnotationName({
+          name: getBindingAnnotationName({
             bindingName: evaluator.name,
-            questionName: config.name ?? "",
-            questionCount,
+            outputName: config.name ?? "",
+            outputCount: outputConfigs.length,
           }),
         },
-        evaluator.name
-      )
-    );
-  }
-  if (evaluator.outputConfigs && evaluator.outputConfigs.length > 0) {
-    const isMultiOutput = evaluator.outputConfigs.length > 1;
-    return evaluator.outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(
-        isMultiOutput
-          ? { ...config, name: `${evaluator.name}.${config.name ?? ""}` }
-          : config,
         evaluator.name
       )
     );
