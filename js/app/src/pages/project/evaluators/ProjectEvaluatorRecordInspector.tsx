@@ -30,6 +30,7 @@ import {
 import {
   getRowTestBlocker,
   OutputErrorsNote,
+  StaleNote,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import {
   type RecordedRunEntry,
@@ -113,13 +114,7 @@ export function ProjectEvaluatorRecordInspector({
       data-testid="project-evaluator-record-inspector"
     >
       <header className="record-inspector__header">
-        <Flex
-          direction="row"
-          alignItems="center"
-          gap="size-100"
-          minWidth={0}
-          flex="1 1 auto"
-        >
+        <div className="record-inspector__record">
           {/* The pane's title already names the record kind; a span's own
               kind token says more than repeating "span" beside it. */}
           {row.spanKind ? (
@@ -153,7 +148,7 @@ export function ProjectEvaluatorRecordInspector({
               </>
             )}
           </span>
-        </Flex>
+        </div>
         <div className="record-inspector__actions">
           <LastTestResult entry={entry} />
           {/* The record's href is an app path; opened in a new tab it leaves
@@ -290,7 +285,6 @@ function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
         aria-label="Last test result"
         aria-busy
       >
-        <LastTestResultLabel isStale={false} />
         {previous?.kind === "annotated" || previous?.kind === "failed" ? (
           <span className="record-inspector__last-result-placeholder">
             <span aria-hidden className="record-inspector__last-result-held">
@@ -321,8 +315,8 @@ function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
       data-stale={state.isStale}
       aria-label="Last test result"
     >
-      <LastTestResultLabel isStale={state.isStale} />
       <LastTestResultValue state={state} />
+      {state.isStale ? <StaleNote /> : null}
     </div>
   );
 }
@@ -335,16 +329,6 @@ const CHIP_HEIGHT = 24;
  * lands without moving the header.
  */
 const FIRST_RESULT_SKELETON_WIDTH = 232;
-
-function LastTestResultLabel({ isStale }: { isStale: boolean }) {
-  return (
-    <span className="record-inspector__last-result-label">
-      <Text size="XS" color="text-500">
-        {isStale ? "Last result (stale)" : "Last result"}
-      </Text>
-    </span>
-  );
-}
 
 function LastTestResultValue({
   state,
@@ -408,8 +392,9 @@ const inspectorCSS = css`
     flex: none;
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--global-dimension-size-200);
+    gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
     // The same height as the table header above it so the two bands line up,
     // but a plain band: painted like a table header it reads as a second grid.
     box-sizing: border-box;
@@ -417,20 +402,34 @@ const inspectorCSS = css`
     padding: var(--global-dimension-size-50) var(--global-dimension-size-200);
     border-bottom: 1px solid var(--global-border-color-default);
     font-size: var(--global-font-size-s);
-    // Where the header is short of room, which it answers to rather than the
-    // viewport, the record's id, age, and latency drop out before anything
-    // in the last result segment does: the inspector exists to read that.
-    container-type: inline-size;
     a {
       flex: none;
       white-space: nowrap;
     }
   }
-  // Where the header runs short the record's details give way first, then
-  // its name down to a few characters; the actions keep their size.
+  // The record keeps at least its basis beside the actions; with less room
+  // than that, the actions drop onto a line of their own. Within it, the
+  // record's id, age, and latency each show only where they fit whole: the
+  // row wraps the rest onto lines its one-line height clips, so a detail
+  // drops out rather than being squeezed under its neighbour, and the name
+  // truncates only once every detail has gone.
+  .record-inspector__record {
+    flex: 1 1 var(--global-dimension-size-1600);
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: flex-start;
+    column-gap: var(--global-dimension-size-100);
+    height: var(--global-button-height-s);
+    overflow: hidden;
+  }
+  // As tall as the row, so the first line fills it and centres its items
+  // on the header's middle line.
   .record-inspector__name {
     flex: 0 1 auto;
     min-width: var(--global-dimension-size-800);
+    line-height: var(--global-button-height-s);
     font-weight: 600;
     color: var(--global-text-color-900);
     overflow: hidden;
@@ -438,15 +437,13 @@ const inspectorCSS = css`
     white-space: nowrap;
   }
   .record-inspector__meta {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--global-dimension-size-100);
-    flex: 0 1000 auto;
-    min-width: 0;
-    overflow: hidden;
+    display: contents;
     white-space: nowrap;
     color: var(--global-text-color-500);
     font-size: var(--global-font-size-xs);
+    > * {
+      flex: none;
+    }
   }
   .record-inspector__body {
     flex: 1 1 auto;
@@ -468,17 +465,13 @@ const inspectorCSS = css`
     flex-direction: row;
     align-items: center;
     gap: var(--global-dimension-size-75);
+    flex: 1 1 var(--global-dimension-size-2400);
     min-width: 0;
     padding-inline-start: var(--global-dimension-size-200);
     border-inline-start: 1px solid var(--global-border-color-default);
     align-self: stretch;
     &[data-stale="true"] .record-inspector__last-result-chip {
       opacity: 0.5;
-    }
-  }
-  @container (max-width: 760px) {
-    .record-inspector__meta {
-      display: none;
     }
   }
   // The previous result keeps its room but not its looks; the skeleton
@@ -518,12 +511,19 @@ const inspectorCSS = css`
       visibility: hidden;
     }
   }
+  // On a line of their own the actions stay at the end. Where even that line
+  // is short, the result chip truncates its evaluator's name, and below its
+  // basis the link and Test button wrap under it rather than clip its value.
   .record-inspector__actions {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-inline-start: auto;
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: var(--global-dimension-size-200);
+    gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
   }
   // The same register as the table header above: one heading style for the
   // dense half of the dialog rather than a third one.

@@ -586,13 +586,18 @@ describe("the evaluator inputs", () => {
       errors: [],
       isStale: true,
     });
-    expect(segment()?.textContent).toContain("Last result (stale)");
+    expect(segment()?.getAttribute("data-stale")).toBe("true");
+    expect(segment()?.textContent).toContain("stale");
     expect(segment()?.textContent).toContain("true");
     // It sits in the header, with the button that produced it.
     expect(segment()?.closest("header")).not.toBeNull();
 
     await renderInspector({ kind: "failed", message: "boom", isStale: false });
     expect(segment()?.textContent).toContain("Error");
+    // The segment's place in the header says what it is; only a stale
+    // result carries a note.
+    expect(segment()?.textContent).not.toContain("stale");
+    expect(segment()?.textContent).not.toContain("Last result");
 
     // A test in flight holds the segment's place under a skeleton: a re-test
     // keeps the previous result laid out, hidden, beneath it.
