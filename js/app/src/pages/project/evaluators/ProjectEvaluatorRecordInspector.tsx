@@ -17,6 +17,7 @@ import {
   TooltipArrow,
   TooltipTrigger,
   TriggerWrap,
+  truncateSingleCSS,
 } from "@phoenix/components";
 import { ProgressCircle } from "@phoenix/components/core/progress/ProgressCircle";
 import { AnnotationPreviewPopoverButton } from "@phoenix/components/evaluators/EvaluatorOutputPreview";
@@ -115,39 +116,40 @@ export function ProjectEvaluatorRecordInspector({
     >
       <header className="record-inspector__header">
         <div className="record-inspector__record">
-          {/* The pane's title already names the record kind; a span's own
-              kind token says more than repeating "span" beside it. */}
-          {row.spanKind ? (
-            <SpanKindToken spanKind={row.spanKind} size="S" />
-          ) : (
-            <Token size="S">{recordKind}</Token>
-          )}
-          <span className="record-inspector__name" title={row.name}>
-            {row.name}
-          </span>
-          <span className="record-inspector__meta">
-            {row.isSample ? (
-              <Token size="S">Sample</Token>
+          <div className="record-inspector__title">
+            {/* The pane's title already names the record kind; a span's own
+                kind token says more than repeating "span" beside it. */}
+            {row.spanKind ? (
+              <SpanKindToken spanKind={row.spanKind} size="S" />
             ) : (
-              <>
-                {/* A session is named by its id; repeating it says nothing. */}
-                {row.recordId !== row.name ? (
-                  <IDBadge
-                    id={row.recordId}
-                    label={shortenRecordId(row.recordId)}
-                    variant="quiet"
-                    tooltipText={`Copy ${formatEvaluationRecordKind(recordKind)} ID`}
-                  />
-                ) : null}
-                {row.startTime ? (
-                  <span>{formatElapsedShort(row.startTime)} ago</span>
-                ) : null}
-                {row.latencyMs != null ? (
-                  <LatencyText latencyMs={row.latencyMs} size="XS" />
-                ) : null}
-              </>
+              <Token size="S">{recordKind}</Token>
             )}
-          </span>
+            <span className="record-inspector__name" title={row.name}>
+              {row.name}
+            </span>
+            {row.isSample ? <Token size="S">Sample</Token> : null}
+            {/* A session is named by its id; repeating it says nothing. */}
+            {!row.isSample && row.recordId !== row.name ? (
+              <span className="record-inspector__id">
+                <IDBadge
+                  id={row.recordId}
+                  label={shortenRecordId(row.recordId)}
+                  variant="quiet"
+                  tooltipText={`Copy ${formatEvaluationRecordKind(recordKind)} ID`}
+                />
+              </span>
+            ) : null}
+          </div>
+          {row.isSample ? null : (
+            <span className="record-inspector__meta">
+              {row.startTime ? (
+                <span>{formatElapsedShort(row.startTime)} ago</span>
+              ) : null}
+              {row.latencyMs != null ? (
+                <LatencyText latencyMs={row.latencyMs} size="XS" />
+              ) : null}
+            </span>
+          )}
         </div>
         <div className="record-inspector__actions">
           <LastTestResult entry={entry} />
@@ -408,33 +410,52 @@ const inspectorCSS = css`
     }
   }
   // The record keeps at least its basis beside the actions; with less room
-  // than that, the actions drop onto a line of their own. Within it, the
-  // record's id, age, and latency each show only where they fit whole: the
-  // row wraps the rest onto lines its one-line height clips, so a detail
-  // drops out rather than being squeezed under its neighbour, and the name
-  // truncates only once every detail has gone.
+  // than that, the actions drop onto a line of their own. Within it, the age
+  // and latency show only where they fit whole: the row wraps them onto lines
+  // its one-line height clips. They are plain text, so nothing focusable is
+  // ever clipped, and clip rather than hidden leaves nothing to scroll.
   .record-inspector__record {
     flex: 1 1 var(--global-dimension-size-1600);
     min-width: 0;
+    container-type: inline-size;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     align-content: flex-start;
     column-gap: var(--global-dimension-size-100);
     height: var(--global-button-height-s);
-    overflow: hidden;
+    overflow: clip;
+    // Room for the id's focus ring where the id ends the line: the quiet
+    // badge already reaches past its own box by its hover padding.
+    padding-inline-end: var(--global-dimension-size-100);
   }
-  // As tall as the row, so the first line fills it and centres its items
-  // on the header's middle line.
-  .record-inspector__name {
+  // Always first on the record's line, so it shrinks to fit rather than wrap:
+  // the name truncates and the id stays.
+  .record-inspector__title {
     flex: 0 1 auto;
-    min-width: var(--global-dimension-size-800);
-    line-height: var(--global-button-height-s);
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--global-dimension-size-100);
+    height: var(--global-button-height-s);
+    > * {
+      flex: none;
+    }
+  }
+  .record-inspector__name {
+    ${truncateSingleCSS}
+    flex: 0 1 auto;
+    min-width: 0;
     font-weight: 600;
     color: var(--global-text-color-900);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+  // Where the id would leave the name under 64px beside the widest kind
+  // token, the id goes too.
+  @container (width < 240px) {
+    .record-inspector__id {
+      display: none;
+    }
   }
   .record-inspector__meta {
     display: contents;
