@@ -16,6 +16,7 @@ import {
   defaultCartesianGridProps,
   defaultTooltipProps,
   compactLegendProps,
+  getCostAxisProps,
   useBinTimeTickFormatter,
   useCategoryChartColors,
   useInteractiveLegend,
@@ -29,10 +30,7 @@ import {
   PROJECT_METRICS_CHART_SYNC_ID,
   useMetricQueryFetchOptions,
 } from "@phoenix/pages/project/metrics/types";
-import {
-  costFormatter,
-  floatShortFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { costFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import type { TraceTokenCostTimeSeriesQuery } from "./__generated__/TraceTokenCostTimeSeriesQuery.graphql";
 
@@ -131,6 +129,11 @@ export function TraceTokenCostTimeSeries({
   const colors = useCategoryChartColors();
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
     useInteractiveLegend();
+  const costAxisProps = getCostAxisProps({
+    rows: chartData,
+    dataKeys: ["prompt", "completion"],
+    isDataKeyHidden,
+  });
   return (
     <TimeRangeChartBrush
       onTimeRangeSelected={onTimeRangeSelected}
@@ -156,10 +159,7 @@ export function TraceTokenCostTimeSeries({
                 domain={[timeRange.start.getTime(), timeRange.end.getTime()]}
                 tickFormatter={(x) => timeTickFormatter(new Date(x))}
               />
-              <YAxis
-                {...compactYAxisProps}
-                tickFormatter={(x) => `$${floatShortFormatter(x)}`}
-              />
+              <YAxis {...compactYAxisProps} {...costAxisProps} />
               <Tooltip
                 content={TooltipContent}
                 // TODO formalize this

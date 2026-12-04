@@ -168,6 +168,58 @@ export function formatCostPrecise(cost: number): string {
 }
 
 /**
+ * The most decimals a cost axis tick shows before the axis switches to
+ * scientific notation: the four `formatCostPrecise` shows. Past them, leading
+ * zeros make up most of the label ("$0.00003").
+ */
+const MAX_COST_AXIS_TICK_DECIMALS = 4;
+
+/**
+ * Creates the tick formatter for a cost axis whose ticks are `step` dollars
+ * apart. Every tick gets the decimals the step needs, so neighboring ticks
+ * never read the same:
+ * - Steps of a cent or more read as `formatCost` under $1,000 and as
+ *   `formatIntCompact` from there ("$2.5K"), whose three significant digits
+ *   keep ticks such as $1.25K and $12.5K exact.
+ * - Finer steps get the decimals they need, up to four ("$0.0025").
+ * - Finer still, ticks switch to scientific notation ("$2.50e-5").
+ * @param step The distance between neighboring ticks, in dollars
+ */
+export function createCostAxisTickFormatter({
+  step,
+}: {
+  step: number;
+}): (cost: number) => string {
+  const decimalCount = getDecimalCount(step);
+  if (decimalCount <= 2) {
+    return (cost) =>
+      cost >= 1000 ? `$${formatIntCompact(cost)}` : formatCost(cost);
+  }
+  const tickFormat =
+    decimalCount > MAX_COST_AXIS_TICK_DECIMALS
+      ? exponentFormat
+      : format(`.${decimalCount}f`);
+  return (cost) => (cost === 0 ? "$0" : `$${tickFormat(cost)}`);
+}
+
+/**
+ * Counts the decimals needed to write a number exactly, e.g. 2 for 0.25 and
+ * 3 for 0.025.
+ */
+function getDecimalCount(value: number): number {
+  let decimalCount = 0;
+  // Rounding to 12 significant digits absorbs floating point drift, such as
+  // the 0.0000024999999999999998 left by subtracting one tick from the next
+  while (
+    decimalCount < 20 &&
+    !Number.isInteger(Number((value * 10 ** decimalCount).toPrecision(12)))
+  ) {
+    decimalCount++;
+  }
+  return decimalCount;
+}
+
+/**
  * Formats a latency (given in milliseconds) to be displayed across different scales.
  * @param number
  * @returns {string} the string representation of the number
