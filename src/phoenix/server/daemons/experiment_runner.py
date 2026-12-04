@@ -166,7 +166,6 @@ from phoenix.server.evaluators.runtime.base import (
     EvaluatorProviderClient,
     result_annotation_names,
 )
-from phoenix.server.evaluators.runtime.decision import DecisionEvaluator
 from phoenix.server.monty_runtime import MontyBusy
 from phoenix.server.rate_limiters import AdaptiveTokenBucket, UnavailableTokensError
 from phoenix.server.types import DaemonTask, DbSessionFactory
@@ -239,7 +238,8 @@ def _output_configs_for_eval_run(
 ) -> list[OutputConfigType]:
     """Configs for EvalWorkItem.evaluate.
 
-    Annotation and subscription chunk names come from each output config's ``name``.
+    Annotation names come from ``result_annotation_names`` applied to the binding's
+    name and these configs.
     Prefer ``dataset_evaluators.output_configs`` from the database; fall back to the
     hydrated evaluator only when the row has no stored configs.
     """
@@ -262,21 +262,10 @@ class EvaluatorRunSpec:
     evaluator_project_id: int
 
     @property
-    def evaluation_name(self) -> str:
-        """The name the evaluator runs under.
-
-        A lone output config keeps writing under its own name; several are each written
-        under ``<binding name>.<config name>``. A decision judge's configs are named after
-        its questions, so it always writes under its binding: two bindings of one judge
-        must not share annotation names.
-        """
-        if len(self.output_configs) == 1 and not isinstance(self.evaluator, DecisionEvaluator):
-            return self.output_configs[0].name
-        return self.name
-
-    @property
     def annotation_names(self) -> list[str]:
-        return result_annotation_names(self.evaluation_name, self.output_configs)
+        """Keyed on the binding's name, which is unique per dataset, so bindings whose
+        output configs share a name never collide."""
+        return result_annotation_names(self.name, self.output_configs)
 
 
 class TokenBucketRegistry(Protocol):
@@ -2304,7 +2293,7 @@ class RunningExperiment:
                         experiment_run=run,
                         dataset_example_revision=revision,
                         dataset_evaluator_id=spec.dataset_evaluator_id,
-                        name=spec.evaluation_name,
+                        name=spec.name,
                         evaluator=spec.evaluator,
                         input_mapping=spec.input_mapping,
                         output_configs=spec.output_configs,
@@ -2473,7 +2462,7 @@ class RunningExperiment:
                     experiment_run=experiment_run,
                     dataset_example_revision=work_item.dataset_example_revision,
                     dataset_evaluator_id=spec.dataset_evaluator_id,
-                    name=spec.evaluation_name,
+                    name=spec.name,
                     evaluator=spec.evaluator,
                     input_mapping=spec.input_mapping,
                     output_configs=spec.output_configs,

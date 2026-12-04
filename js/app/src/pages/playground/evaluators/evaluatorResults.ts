@@ -57,20 +57,6 @@ function asMappingRecord(value: ExampleField): MappingRecord {
   return isStringKeyedObject(value) ? value : { value };
 }
 
-/** Single-output evaluators name annotations after the evaluator; multi-output
- * evaluators prefix the configured output name with the evaluator name. */
-export function getEvaluatorAnnotationName({
-  evaluatorName,
-  outputName,
-  outputCount,
-}: {
-  evaluatorName: string;
-  outputName: string;
-  outputCount: number;
-}) {
-  return outputCount > 1 ? `${evaluatorName}.${outputName}` : evaluatorName;
-}
-
 export type ExpectedOutput = {
   label: string | null;
   score?: number | null;
