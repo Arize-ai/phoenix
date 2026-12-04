@@ -56,25 +56,38 @@ export type LanguageDetectionEvaluationRecord = {
 export function createLanguageDetectionEvaluator<
   RecordType extends Record<string, unknown> =
     LanguageDetectionEvaluationRecord,
+>(
+  args: Omit<LanguageDetectionEvaluatorArgs<RecordType>, "choices">
+): ClassificationEvaluator<RecordType, readonly string[]>;
+export function createLanguageDetectionEvaluator<
+  RecordType extends Record<string, unknown> =
+    LanguageDetectionEvaluationRecord,
   ChoicesType extends ClassificationChoices = readonly string[],
 >(
-  args: LanguageDetectionEvaluatorArgs<RecordType, ChoicesType>
-): ClassificationEvaluator<RecordType, ChoicesType> {
+  args: LanguageDetectionEvaluatorArgs<RecordType, ChoicesType> & {
+    choices: ChoicesType;
+  }
+): ClassificationEvaluator<RecordType, ChoicesType>;
+export function createLanguageDetectionEvaluator(
+  args: LanguageDetectionEvaluatorArgs<
+    Record<string, unknown>,
+    ClassificationChoices
+  >
+): ClassificationEvaluator<Record<string, unknown>, ClassificationChoices> {
   const {
-    choices,
+    choices = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.choices,
     promptTemplate = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.template,
     optimizationDirection = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.optimizationDirection,
     name = LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.name,
     ...rest
   } = args;
-  return createClassificationEvaluator<RecordType, ChoicesType>({
+  return createClassificationEvaluator<
+    Record<string, unknown>,
+    ClassificationChoices
+  >({
     ...rest,
     promptTemplate,
-    // The default label list is only reached when `choices` is absent, in which
-    // case ChoicesType is its `readonly string[]` default; an override keeps its
-    // own inferred type end to end.
-    choices: (choices ??
-      LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG.choices) as ChoicesType,
+    choices,
     optimizationDirection,
     name,
   });
