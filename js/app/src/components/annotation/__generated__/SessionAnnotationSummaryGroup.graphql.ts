@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<7307261ecff59a5cb5619db3ac079bb5>>
+ * @generated SignedSource<<00945d0a2292347f812e046492c9bc69>>
  * @lightSyntaxTransform
  */
 
@@ -25,13 +25,13 @@ export type SessionAnnotationSummaryGroup$data = {
           readonly probability: number;
           readonly value: string;
         }>;
-        readonly confidence: number;
+        readonly confidence: number | null;
       } | {
         readonly __typename: "PredicateAnswer";
         readonly probability: number;
       } | {
         readonly __typename: "ScaleAnswer";
-        readonly confidence: number;
+        readonly confidence: number | null;
         readonly expectedLevel: number;
         readonly levelProbabilities: ReadonlyArray<{
           readonly level: number;

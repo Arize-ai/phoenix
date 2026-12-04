@@ -8,7 +8,12 @@ from typing import Annotated, Any, Literal, Optional, Sequence, Union
 import openinference.instrumentation as oi
 from opentelemetry.context import Context
 from opentelemetry.trace import NoOpTracer, Status, StatusCode, Tracer, format_trace_id
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+)
 from typing_extensions import override
 
 from phoenix.db.types.annotation_configs import OutputConfigType
@@ -110,17 +115,18 @@ class _DecisionAnnotationMetadata(BaseModel):
 
 def decision_annotation_metadata(decision: DecisionAnnotation) -> dict[str, Any]:
     """An annotation's metadata for a judge's result."""
-    return {"decision": decision.model_dump(mode="json")}
+    return {"decision": decision.model_dump(mode="json", exclude_none=True)}
 
 
 def parse_decision_annotation(metadata: Any) -> Optional[DecisionAnnotation]:
     """The decision payload in an annotation's metadata, or None when it has none or it
     doesn't match the format. Metadata is ordinary JSON any client can write, so a match
-    means the format, not which evaluator wrote it."""
+    means the format, not which evaluator wrote it. Fields this server doesn't know are
+    ignored rather than rejected, but an unknown answer or question type is not a match."""
     if not isinstance(metadata, dict) or "decision" not in metadata:
         return None
     try:
-        return _DecisionAnnotationMetadata.model_validate(metadata).decision
+        return _DecisionAnnotationMetadata.model_validate(metadata, extra="ignore").decision
     except ValidationError:
         return None
 

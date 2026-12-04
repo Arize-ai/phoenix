@@ -14,6 +14,7 @@ from typing import (
     Callable,
     ClassVar,
     Hashable,
+    Iterable,
     Literal,
     Mapping,
     Optional,
@@ -72,6 +73,11 @@ from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
 from phoenix.server.decisions.validation import custom_provider_without_decisions_error
 
 if TYPE_CHECKING:
+    from google.genai.decisions import Answer as GeminiAnswer
+    from google.genai.decisions import CreateDecisionRequestParam as GeminiRequest
+    from google.genai.decisions import NoulCriteriaParam as GeminiNoulCriteria
+    from google.genai.decisions import NoulQuestionParam as GeminiNoulQuestion
+    from google.genai.decisions import QuestionParam as GeminiQuestion
     from openai.types.decision import Answer as OpenAIAnswer
     from openai.types.decision_create_params import DecisionCreateParams
     from openai.types.decision_create_params import Question as OpenAIQuestion
@@ -114,7 +120,7 @@ class PredicateAnswer(_Answer):
 class ChoiceAnswer(_Answer):
     type: Literal["choice"] = "choice"
     choice: str
-    confidence: float
+    confidence: float | None = None
     """The model's certainty in ``choice``, from 0 to 1; not a probability."""
     probabilities: dict[str, float]
     """Probability per choice value."""
@@ -124,10 +130,10 @@ class ScaleAnswer(_Answer):
     type: Literal["scale"] = "scale"
     expected_level: float
     """The probability-weighted average of the levels; it can fall between levels."""
-    confidence: float
+    confidence: float | None = None
     """The model's certainty in ``expected_level``, from 0 to 1; not a probability."""
-    probabilities: dict[int, float]
-    """Probability per level index."""
+    probabilities: list[float]
+    """Probability per level; position is the level index."""
 
 
 class RefusalAnswer(_Answer):
@@ -167,9 +173,13 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
         if isinstance(answer, PredicateAnswer):
             probabilities = [answer.probability]
         else:
-            if not 0 <= answer.confidence <= 1:
+            if answer.confidence is not None and not 0 <= answer.confidence <= 1:
                 raise ValueError("Invalid confidence")
-            probabilities = list(answer.probabilities.values())
+            probabilities = (
+                answer.probabilities
+                if isinstance(answer, ScaleAnswer)
+                else list(answer.probabilities.values())
+            )
         if not all(0 <= probability <= 1 for probability in probabilities):
             raise ValueError("Invalid probability")
         if isinstance(answer, ChoiceAnswer) and isinstance(question, ChoiceQuestion):
@@ -177,11 +187,26 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
             if answer.choice not in values or set(answer.probabilities) != values:
                 raise ValueError("Unknown choice")
         elif isinstance(answer, ScaleAnswer) and isinstance(question, ScaleQuestion):
-            top = len(question.levels) - 1
-            if not 0 <= answer.expected_level <= top or set(answer.probabilities) != set(
-                range(top + 1)
-            ):
-                raise ValueError("Unknown scale level")
+            if not 0 <= answer.expected_level <= len(question.levels) - 1:
+                raise ValueError("Expected level out of range")
+            if len(answer.probabilities) != len(question.levels):
+                raise ValueError("Scale probabilities must have one entry per level")
+
+
+def _order_level_probabilities(items: Iterable[tuple[int, float]]) -> list[float]:
+    """Probabilities in level order from ``(level index, probability)`` pairs.
+
+    Raises:
+        ValueError: A level is repeated, or the levels are not exactly ``0..n-1``.
+    """
+    by_level: dict[int, float] = {}
+    for level, probability in items:
+        if level in by_level:
+            raise ValueError("Duplicate level probability")
+        by_level[level] = probability
+    if set(by_level) != set(range(len(by_level))):
+        raise ValueError("Level probabilities must cover each level once")
+    return [by_level[level] for level in range(len(by_level))]
 
 
 def _token_count(count: Any) -> int | None:
@@ -518,7 +543,7 @@ class TypeSafeDecisionClient(DecisionClient):
             return ScaleAnswer(
                 expected_level=answer.score,
                 confidence=answer.confidence,
-                probabilities=dict(answer.probabilities),
+                probabilities=_order_level_probabilities(answer.probabilities.items()),
             )
         raise ValueError(f"Unsupported TypeSafe answer type {answer.type!r}")
 
@@ -657,11 +682,12 @@ class _OpenAIDecisionsAPIClient(DecisionClient):
                 },
                 strict=True,
             )
-        levels = {item.value: item.probability for item in answer.probabilities}
-        if len(levels) != len(answer.probabilities):
-            raise ValueError("Duplicate level probability")
         return ScaleAnswer(
-            expected_level=answer.score, confidence=answer.confidence, probabilities=levels
+            expected_level=answer.score,
+            confidence=answer.confidence,
+            probabilities=_order_level_probabilities(
+                (item.value, item.probability) for item in answer.probabilities
+            ),
         )
 
 
@@ -745,7 +771,7 @@ class GoogleDecisionClient(DecisionClient):
     def dependencies(cls) -> list[Dependency]:
         return [Dependency(name="google-genai", module_name="google.genai")]
 
-    def _build_request(self, request: DecisionRequest) -> dict[str, Any]:
+    def _build_request(self, request: DecisionRequest) -> GeminiRequest:
         """Translate Phoenix questions into Gemini's: a predicate is a ``noul``, a scale
         is a ``score`` whose criteria are the level descriptions. The question name is
         the key, so it must fit Gemini's key rule."""
@@ -754,7 +780,7 @@ class GoogleDecisionClient(DecisionClient):
                 f"{self.provider_key.value} decision models accept at most "
                 f"{_GOOGLE_MAX_QUESTIONS} questions."
             )
-        questions: dict[str, dict[str, Any]] = {}
+        questions: dict[str, GeminiQuestion] = {}
         for question in request.questions:
             name = question.name
             if not _GOOGLE_QUESTION_KEY.fullmatch(name):
@@ -763,16 +789,13 @@ class GoogleDecisionClient(DecisionClient):
                     "use 1 to 64 letters, digits, underscores, or hyphens."
                 )
             if isinstance(question, PredicateQuestion):
-                noul: dict[str, Any] = {"type": "noul", "instructions": question.instructions}
+                noul: GeminiNoulQuestion = {"type": "noul", "instructions": question.instructions}
                 if question.criteria is not None:
-                    criteria = {
-                        key: description
-                        for key, description in (
-                            ("true_description", question.criteria.true),
-                            ("false_description", question.criteria.false),
-                        )
-                        if description is not None
-                    }
+                    criteria: GeminiNoulCriteria = {}
+                    if question.criteria.true is not None:
+                        criteria["true_description"] = question.criteria.true
+                    if question.criteria.false is not None:
+                        criteria["false_description"] = question.criteria.false
                     if criteria:
                         noul["criteria"] = criteria
                 questions[name] = noul
@@ -862,7 +885,7 @@ class GoogleDecisionClient(DecisionClient):
         )
 
     @staticmethod
-    def _normalize(answer: Any) -> DecisionAnswer:
+    def _normalize(answer: GeminiAnswer) -> DecisionAnswer:
         if answer.type == "noul":
             return PredicateAnswer(probability=answer.noul)
         if answer.type == "choice":
@@ -872,13 +895,12 @@ class GoogleDecisionClient(DecisionClient):
                 probabilities=dict(answer.probabilities),
             )
         if answer.type == "score":
-            levels = {
-                int(index): probability for index, probability in answer.probabilities.items()
-            }
-            if len(levels) != len(answer.probabilities):
-                raise ValueError("Duplicate level probability")
             return ScaleAnswer(
-                expected_level=answer.score, confidence=answer.confidence, probabilities=levels
+                expected_level=answer.score,
+                confidence=answer.confidence,
+                probabilities=_order_level_probabilities(
+                    (int(index), probability) for index, probability in answer.probabilities.items()
+                ),
             )
         raise ValueError(f"Unsupported Gemini answer type {answer.type!r}")
 
