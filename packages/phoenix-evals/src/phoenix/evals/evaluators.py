@@ -3,6 +3,7 @@ import copy
 import inspect
 import itertools
 import json
+import numbers
 import warnings
 from abc import ABC, abstractmethod
 from collections import defaultdict
@@ -751,6 +752,21 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
             labels = choices
         else:
             first_value = next(iter(choices.values()))
+            # The format is read from the first value, so every value must use the same one
+            for key, value in choices.items():
+                if isinstance(value, tuple) != isinstance(first_value, tuple):
+                    raise ValueError(
+                        "choices must use one format for every label: a score, or a "
+                        f"(score, description) tuple. Label {key!r} does not match the first label."
+                    )
+                if isinstance(value, tuple) and (len(value) != 2 or not isinstance(value[1], str)):
+                    raise ValueError(
+                        f"choices[{key!r}] must be a (score, description) tuple with a string "
+                        f"description, got {value!r}."
+                    )
+                score = value[0] if isinstance(value, tuple) else value
+                if not isinstance(score, numbers.Real):
+                    raise ValueError(f"choices[{key!r}] has a non-numeric score {score!r}.")
             # Case 2: Score and description provided
             if isinstance(first_value, tuple):
                 # Extract score and description from tuple
