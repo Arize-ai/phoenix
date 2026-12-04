@@ -3912,7 +3912,7 @@ export interface components {
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
             /**
              * Result Annotations
-             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none. The list is empty when there are no output configs.
+             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none.
              */
             result_annotations: components["schemas"]["EvaluatorResultAnnotation"][];
         };
@@ -6222,7 +6222,7 @@ export interface components {
             evaluation_delay_seconds: number;
             /**
              * Result Annotations
-             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none. The list is empty when there are no output configs.
+             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none.
              */
             result_annotations: components["schemas"]["EvaluatorResultAnnotation"][];
         };

@@ -119,8 +119,7 @@ class EvaluatorResultAnnotation(V1RoutesBaseModel):
 EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION = (
     "The annotations this binding writes, in output config order, each with the name it "
     "is stored under and the output config that describes it. The output configs are the "
-    "binding's own, or the evaluator's when the binding has none. The list is empty "
-    "when there are no output configs."
+    "binding's own, or the evaluator's when the binding has none."
 )
 
 

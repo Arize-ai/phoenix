@@ -37,9 +37,7 @@ from phoenix.server.api.routers.v1.utils import (
     ResponseBody,
     get_project_by_identifier,
 )
-from phoenix.server.api.types.Evaluator import (
-    PROJECT_EVALUATOR_TRACING_ENABLED_DESCRIPTION,
-)
+from phoenix.server.api.types.Evaluator import PROJECT_EVALUATOR_TRACING_ENABLED_DESCRIPTION
 from phoenix.server.authorization import is_not_locked
 from phoenix.server.evaluators.results.annotations import stored_output_configs
 from phoenix.server.evaluators.services import project_bindings
