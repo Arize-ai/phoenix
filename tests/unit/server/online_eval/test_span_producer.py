@@ -1017,6 +1017,59 @@ async def test_spans_that_reuse_deleted_span_ids_are_queued(db: DbSessionFactory
     assert sorted(await _work_unit_span_rowids(db)) == sorted(span.id for span in new_spans)
 
 
+async def test_spans_that_reuse_deleted_span_ids_above_the_cursor_are_queued(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(5)]
+    _, project_evaluator_id = await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[1].id)
+    async with db() as session:
+        await session.merge(
+            models.ProjectEvaluatorState(
+                project_evaluator_id=project_evaluator_id, span_start_rowid=spans[-1].id
+            )
+        )
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+
+    async with db() as session:
+        await session.execute(
+            delete(models.Span).where(models.Span.id.in_([span.id for span in spans[3:]]))
+        )
+    await producer._tick()
+    async with db() as session:
+        new_spans = [await _add_span(session, trace) for _ in range(3)]
+    await producer._tick()
+
+    assert sorted(await _work_unit_span_rowids(db)) == sorted(span.id for span in new_spans)
+
+
+async def test_span_that_reuses_a_deleted_span_id_in_an_unsettled_window_is_queued(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(3)]
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+
+    await _delete_span(db, spans[-1].id)
+    await producer._tick()
+    async with db() as session:
+        new_span = await _add_span(session, trace)
+    await producer._tick()
+
+    assert sorted(await _work_unit_span_rowids(db)) == sorted(
+        [spans[0].id, spans[1].id, new_span.id]
+    )
+
+
 async def test_catch_up_scan_catches_late_visible_span(db: DbSessionFactory) -> None:
     async with db() as session:
         project = await _add_project(session)

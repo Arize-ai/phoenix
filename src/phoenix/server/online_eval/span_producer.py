@@ -247,14 +247,18 @@ class SpanEvaluationProducer(DaemonTask):
         return await session.get(models.EvalSpanCursor, models.SPAN_CURSOR_ID)
 
     async def _clamp_cursor(self, cursor: models.EvalSpanCursor) -> Optional[models.EvalSpanCursor]:
-        """Lower the cursor, and every span start above it, to the live span high water, or
+        """Lower the cursor and every span start above the live span high water to it, or
         return None if another producer moved the cursor since it was loaded. SQLite reuses
-        the ids of deleted newest spans, so new spans arrive at or below the old position."""
+        the ids of deleted newest spans, so new spans arrive at or below the old positions."""
         async with self._db() as session:
             max_span_id = await session.scalar(select(func.max(models.Span.id))) or 0
+            await lower_span_starts(session, max_span_id)
+            if self._observations and max_span_id < self._observations[-1].high_water:
+                # The reused ids can fall inside windows already read.
+                self._observations.clear()
             if max_span_id >= cursor.produced_through_id:
                 return cursor
-            clamped = await session.scalar(
+            return await session.scalar(
                 update(models.EvalSpanCursor)
                 .where(
                     models.EvalSpanCursor.id == models.SPAN_CURSOR_ID,
@@ -263,11 +267,6 @@ class SpanEvaluationProducer(DaemonTask):
                 .values(produced_through_id=max_span_id)
                 .returning(models.EvalSpanCursor)
             )
-            if clamped is not None:
-                await lower_span_starts(session, max_span_id)
-                # The reused ids can fall inside windows already read.
-                self._observations.clear()
-            return clamped
 
     async def _retention_cleanup(self, now: datetime) -> None:
         retention_cutoff = now - timedelta(seconds=self._retention_seconds)
