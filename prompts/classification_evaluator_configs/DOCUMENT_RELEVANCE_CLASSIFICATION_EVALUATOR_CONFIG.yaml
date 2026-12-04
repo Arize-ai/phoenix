@@ -2,7 +2,7 @@ name: document_relevance
 description: For determining if a document is relevant to a given question.
 scope: span
 category: grounding_and_retrieval
-labels: []
+labels: [hidden_from_project_gallery]
 recommended: false
 details: >-
   Determines whether a retrieved document contains information relevant to

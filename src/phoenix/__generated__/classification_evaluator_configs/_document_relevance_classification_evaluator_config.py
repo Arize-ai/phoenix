@@ -21,7 +21,7 @@ DOCUMENT_RELEVANCE_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConf
     ],
     choices={"relevant": 1.0, "unrelated": 0.0},
     substitutions=None,
-    labels=[],
+    labels=["hidden_from_project_gallery"],
     scope=EvaluatorScope.SPAN,
     category=EvaluatorCategory.GROUNDING_AND_RETRIEVAL,
     details="Determines whether a retrieved document contains information relevant to answering the input query. This is essential for evaluating RAG systems, where document quality directly impacts response quality.",

@@ -11,6 +11,7 @@ from phoenix.__generated__.classification_evaluator_configs import (
 )
 from phoenix.db.types.evaluators import validate_jsonpath
 from phoenix.server.evaluators.catalog import (
+    HIDDEN_FROM_PROJECT_GALLERY_LABEL,
     get_classification_evaluator_configs,
 )
 from phoenix.server.session_filters import validate_session_filter_condition
@@ -78,6 +79,9 @@ def test_gallery_returns_complete_configs_in_order_without_expanding_templates(
     recommended = make_config("recommended", recommended=True)
     standard = make_config("standard", recommended=False)
     incomplete = standard.model_copy(update={"name": "incomplete", "inputs": None})
+    hidden = standard.model_copy(
+        update={"name": "hidden", "labels": [HIDDEN_FROM_PROJECT_GALLERY_LABEL]}
+    )
     monkeypatch.setattr(
         configs_module,
         "TEST_RECOMMENDED_CLASSIFICATION_EVALUATOR_CONFIG",
@@ -96,12 +100,27 @@ def test_gallery_returns_complete_configs_in_order_without_expanding_templates(
         incomplete,
         raising=False,
     )
+    monkeypatch.setattr(
+        configs_module,
+        "TEST_HIDDEN_CLASSIFICATION_EVALUATOR_CONFIG",
+        hidden,
+        raising=False,
+    )
 
     configs = [
         config
         for config in get_classification_evaluator_configs(gallery_ready=True)
-        if config.name in {"recommended", "standard", "incomplete"}
+        if config.name in {"recommended", "standard", "incomplete", "hidden"}
     ]
 
     assert configs == [recommended, standard]
     assert standard.messages[0].content == "{{available_tools}}"
+
+
+def test_gallery_offers_supported_built_in_evaluators() -> None:
+    gallery_names = {
+        config.name for config in get_classification_evaluator_configs(gallery_ready=True)
+    }
+
+    assert {"completeness", "pii_detection", "retrieval_relevance"} <= gallery_names
+    assert {"document_relevance", "tool_response_handling"}.isdisjoint(gallery_names)
