@@ -246,6 +246,21 @@ describe("AssistantMessageActions", () => {
     ).toBeNull();
   });
 
+  it("closes the prompt on a press outside it", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await act(async () => {
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, button: 0 })
+      );
+      document.body.click();
+    });
+
+    expect(findExplanationField()).toBeNull();
+    expect(getAnnotationPosts()).toHaveLength(2);
+  });
+
   it("switches to thumbs down from the open prompt", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
