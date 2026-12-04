@@ -2,11 +2,8 @@ import { useFragment } from "react-relay";
 import { graphql } from "relay-runtime";
 
 import { Flex, Heading, Text } from "@phoenix/components";
-import { Truncate } from "@phoenix/components/core/utility/Truncate";
-import {
-  evaluatorDetailsCardCSS,
-  EvaluatorInputMappingDetails,
-} from "@phoenix/components/evaluators/EvaluatorDetailsSection";
+import { EvaluatorAnnotationsCard } from "@phoenix/components/evaluators/EvaluatorAnnotationsCard";
+import { EvaluatorInputMappingDetails } from "@phoenix/components/evaluators/EvaluatorDetailsSection";
 import { inferIncludeExplanationFromPrompt } from "@phoenix/components/evaluators/utils";
 import { GenerativeProviderIcon } from "@phoenix/components/generative/GenerativeProviderIcon";
 import { PromptChatMessages } from "@phoenix/components/prompt/PromptChatMessagesCard";
@@ -60,6 +57,7 @@ export function LLMDatasetEvaluatorDetails({
         resultAnnotations {
           name
           outputConfig {
+            __typename
             ... on CategoricalAnnotationConfig {
               optimizationDirection
               values {
@@ -71,6 +69,10 @@ export function LLMDatasetEvaluatorDetails({
               optimizationDirection
               lowerBound
               upperBound
+            }
+            ... on FreeformAnnotationConfig {
+              optimizationDirection
+              threshold
             }
           }
         }
@@ -90,51 +92,18 @@ export function LLMDatasetEvaluatorDetails({
     evaluator.promptVersion?.tools
   );
 
+  const outputConfigs = datasetEvaluator.resultAnnotations.map(
+    ({ name, outputConfig }) => ({ ...outputConfig, name })
+  );
+
   return (
     <Flex direction="column" gap="size-300">
-      {datasetEvaluator.resultAnnotations.length > 0 &&
-        (() => {
-          const { name: annotationName, outputConfig } =
-            datasetEvaluator.resultAnnotations[0];
-          return (
-            <Flex direction="column" gap="size-100">
-              <Heading level={2}>Evaluator Annotation</Heading>
-              <div css={evaluatorDetailsCardCSS}>
-                <Flex direction="column" gap="size-100">
-                  <Truncate title={annotationName}>
-                    <Text size="S">
-                      <Text weight="heavy">Name:</Text> {annotationName}
-                    </Text>
-                  </Truncate>
-                  {outputConfig.optimizationDirection && (
-                    <Text size="S">
-                      <Text weight="heavy">Optimization Direction:</Text>{" "}
-                      {outputConfig.optimizationDirection}
-                    </Text>
-                  )}
-                  {outputConfig.values && outputConfig.values.length > 0 && (
-                    <Text>
-                      <Text size="S" weight="heavy">
-                        Values:{" "}
-                      </Text>
-                      {outputConfig.values.map((v, valIdx, arr) => (
-                        <Text key={valIdx} size="S">
-                          {v.label}
-                          {v.score != null ? ` (${v.score})` : ""}
-                          {valIdx < arr.length - 1 ? ", " : ""}
-                        </Text>
-                      ))}
-                    </Text>
-                  )}
-                  <Text size="S">
-                    <Text weight="heavy">Explanations:</Text>{" "}
-                    {includeExplanation ? "Enabled" : "Disabled"}
-                  </Text>
-                </Flex>
-              </div>
-            </Flex>
-          );
-        })()}
+      <EvaluatorAnnotationsCard
+        outputConfigs={outputConfigs}
+        singularTitle="Evaluator Annotation"
+        pluralTitle="Evaluator Annotations"
+        includeExplanation={includeExplanation}
+      />
       <Flex direction="column" gap="size-100">
         <Heading level={2}>Prompt</Heading>
         <Flex justifyContent="space-between" alignItems="center">

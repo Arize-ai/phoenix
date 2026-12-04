@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2529dff9b816dde1b4ac2e194f4dbafb>>
+ * @generated SignedSource<<73dd6b605afd7695ebe1f58c71b6a8b6>>
  * @lightSyntaxTransform
  */
 
@@ -51,13 +51,25 @@ export type LLMDatasetEvaluatorDetails_datasetEvaluator$data = {
   readonly resultAnnotations: ReadonlyArray<{
     readonly name: string;
     readonly outputConfig: {
-      readonly lowerBound?: number | null;
-      readonly optimizationDirection?: OptimizationDirection;
-      readonly upperBound?: number | null;
-      readonly values?: ReadonlyArray<{
+      readonly __typename: "CategoricalAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly values: ReadonlyArray<{
         readonly label: string;
         readonly score: number | null;
       }>;
+    } | {
+      readonly __typename: "ContinuousAnnotationConfig";
+      readonly lowerBound: number | null;
+      readonly optimizationDirection: OptimizationDirection;
+      readonly upperBound: number | null;
+    } | {
+      readonly __typename: "FreeformAnnotationConfig";
+      readonly optimizationDirection: OptimizationDirection;
+      readonly threshold: number | null;
+    } | {
+      // This will never be '%other', but we need some
+      // value in case none of the concrete values match.
+      readonly __typename: "%other";
     };
   }>;
   readonly " $fragmentType": "LLMDatasetEvaluatorDetails_datasetEvaluator";
@@ -877,6 +889,7 @@ return {
           "name": "outputConfig",
           "plural": false,
           "selections": [
+            (v5/*:: as any*/),
             {
               "kind": "InlineFragment",
               "selections": [
@@ -931,6 +944,21 @@ return {
               ],
               "type": "ContinuousAnnotationConfig",
               "abstractKey": null
+            },
+            {
+              "kind": "InlineFragment",
+              "selections": [
+                (v17/*:: as any*/),
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "threshold",
+                  "storageKey": null
+                }
+              ],
+              "type": "FreeformAnnotationConfig",
+              "abstractKey": null
             }
           ],
           "storageKey": null
@@ -944,6 +972,6 @@ return {
 };
 })();
 
-(node as any).hash = "e578ba783b87ad586763385303eb280a";
+(node as any).hash = "72fa6744513d66a8dca640fd7f28ee1d";
 
 export default node;

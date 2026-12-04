@@ -112,6 +112,7 @@ function DecisionDatasetEvaluatorFormContent({
             }
             ...PlaygroundDatasetSection_evaluator
             ...DatasetEvaluatorsTable_row
+            ...DecisionDatasetEvaluatorDetails_datasetEvaluator
           }
         }
       }
