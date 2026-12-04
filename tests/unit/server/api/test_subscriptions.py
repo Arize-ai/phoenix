@@ -2978,7 +2978,6 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
         custom_vcr: CustomVCR,
         db: DbSessionFactory,
     ) -> None:
-        """A one-output binding writes under its own name, not its output config's name."""
         builtin_dataset_evaluator = await assign_exact_match_builtin_evaluator_to_dataset(
             single_example_dataset.id,
             input_mapping=InputMapping(
@@ -3003,7 +3002,6 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
                 node_id=str(builtin_dataset_evaluator.id),
             )
         )
-        custom_name = "my-dataset-exact-match"
         dataset_gid = str(
             GlobalID(type_name=Dataset.__name__, node_id=str(single_example_dataset.id))
         )
@@ -3039,7 +3037,7 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
                             "evaluators": [
                                 {
                                     "id": evaluator_gid,
-                                    "name": custom_name,
+                                    "name": "my-dataset-exact-match",
                                     "inputMapping": {"literalMapping": {}, "pathMapping": {}},
                                 }
                             ],

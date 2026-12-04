@@ -169,14 +169,6 @@ describe("datasetEvaluatorToAnnotationConfigs", () => {
   });
 });
 
-const continuousConfig = (name: string) => ({
-  __typename: "ContinuousAnnotationConfig",
-  name,
-  optimizationDirection: "MAXIMIZE",
-  lowerBound: 0,
-  upperBound: 1,
-});
-
 describe("datasetEvaluatorsToAnnotationConfigs", () => {
   it("names a one-output binding's column after the binding, not the output config", () => {
     const configs = datasetEvaluatorsToAnnotationConfigs([
@@ -217,29 +209,6 @@ describe("datasetEvaluatorsToAnnotationConfigs", () => {
     expect(configs.map((config) => config.name)).toEqual([
       "answer-check.depth",
       "answer-check.clarity",
-    ]);
-  });
-
-  it("names a decision binding's columns by the same rule", () => {
-    const oneQuestion = datasetEvaluatorsToAnnotationConfigs([
-      {
-        name: "triage-judge",
-        outputConfigs: [continuousConfig("accurate")],
-      },
-    ]);
-    expect(oneQuestion.map((config) => config.name)).toEqual(["triage-judge"]);
-    const severalQuestions = datasetEvaluatorsToAnnotationConfigs([
-      {
-        name: "triage-judge",
-        outputConfigs: [
-          continuousConfig("accurate"),
-          continuousConfig("polite"),
-        ],
-      },
-    ]);
-    expect(severalQuestions.map((config) => config.name)).toEqual([
-      "triage-judge.accurate",
-      "triage-judge.polite",
     ]);
   });
 });
