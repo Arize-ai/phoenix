@@ -83,8 +83,9 @@ function toFeedbackResult(feedback: AssistantFeedback) {
 /**
  * Best-effort extraction of a human-readable error message from a failed
  * annotation request. openapi-fetch has already read the response body into
- * `error`, so the body cannot be read again here. Falls back to the status
- * code if the error has no string `detail`.
+ * `error`, so the body cannot be read again here. FastAPI validation errors
+ * carry `detail` as a list of `{ msg }` entries. Falls back to the status code
+ * if no message can be found.
  */
 function getAnnotationErrorMessage({
   error,
@@ -96,13 +97,24 @@ function getAnnotationErrorMessage({
   if (typeof error === "string" && error.length > 0) {
     return error;
   }
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "detail" in error &&
-    typeof error.detail === "string"
-  ) {
-    return error.detail;
+  if (typeof error === "object" && error !== null && "detail" in error) {
+    const { detail } = error;
+    if (typeof detail === "string" && detail.length > 0) {
+      return detail;
+    }
+    if (Array.isArray(detail)) {
+      const messages = detail.flatMap((entry: unknown) =>
+        typeof entry === "object" &&
+        entry !== null &&
+        "msg" in entry &&
+        typeof entry.msg === "string"
+          ? [entry.msg]
+          : []
+      );
+      if (messages.length > 0) {
+        return messages.join("; ");
+      }
+    }
   }
   return `Request failed with status ${status}`;
 }
@@ -281,7 +293,12 @@ function PositiveFeedbackExplanationForm({
               </Text>
             </TextField>
             <Flex direction="row" justifyContent="end" gap="size-100">
-              <Button size="S" variant="quiet" onPress={onClose}>
+              <Button
+                size="S"
+                variant="quiet"
+                onPress={onClose}
+                isDisabled={isSubmitting}
+              >
                 Skip
               </Button>
               <Button
@@ -411,16 +428,27 @@ export function AssistantMessageActions({
 
   const handleSubmitExplanation = async (explanation: string) => {
     if (!metadata || !turnTraceContext) {
-      return;
+      throw new Error("This response can no longer take feedback.");
     }
-    await postFeedbackAnnotations({
-      feedback: "positive",
-      explanation,
-      identifier,
-      messageId: message.id,
-      sessionId: metadata.sessionId,
-      turnTraceContext,
-    });
+    if (selectedFeedback !== "positive" || isSubmittingFeedback) {
+      throw new Error("Your rating changed, so the explanation was not saved.");
+    }
+    // Shares the feedback flag so the rating buttons stay disabled until the
+    // explanation is saved; a rating change cannot land before it and be
+    // overwritten by its positive label.
+    setIsSubmittingFeedback(true);
+    try {
+      await postFeedbackAnnotations({
+        feedback: "positive",
+        explanation,
+        identifier,
+        messageId: message.id,
+        sessionId: metadata.sessionId,
+        turnTraceContext,
+      });
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
   };
 
   return (
@@ -480,7 +508,16 @@ export function AssistantMessageActions({
       <Popover
         triggerRef={thumbsUpRef}
         isOpen={isExplanationOpen}
-        onOpenChange={setIsExplanationOpen}
+        onOpenChange={(isOpen) => {
+          // Stay open while saving so a failed save can still show its error
+          if (!isOpen && isSubmittingFeedback) {
+            return;
+          }
+          setIsExplanationOpen(isOpen);
+        }}
+        // Non-modal so a press on the rating buttons reaches them while the
+        // popover is open, instead of only dismissing it
+        isNonModal
         placement="bottom start"
         style={{ width: "320px" }}
       >

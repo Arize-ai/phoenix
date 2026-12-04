@@ -36,21 +36,26 @@ type RecordedRequest = { method: string; url: string; body: unknown };
 let container: HTMLDivElement;
 let root: Root;
 let requests: RecordedRequest[];
-let failNextExplanation: boolean;
+let explanationErrorDetail: unknown;
+let explanationResponseGate: Promise<void> | null;
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   requests = [];
-  failNextExplanation = false;
+  explanationErrorDetail = null;
+  explanationResponseGate = null;
   vi.stubGlobal("fetch", async (input: Request) => {
     const text = await input.text();
     const body = text ? JSON.parse(text) : null;
     requests.push({ method: input.method, url: input.url, body });
     const hasExplanation = body?.data?.[0]?.result?.explanation != null;
-    if (hasExplanation && failNextExplanation) {
-      return new Response(JSON.stringify({ detail: "Annotation rejected" }), {
+    if (hasExplanation && explanationResponseGate) {
+      await explanationResponseGate;
+    }
+    if (hasExplanation && explanationErrorDetail != null) {
+      return new Response(JSON.stringify({ detail: explanationErrorDetail }), {
         status: 422,
         headers: { "Content-Type": "application/json" },
       });
@@ -132,6 +137,18 @@ function getAnnotationPosts() {
   return requests.filter((request) => request.method === "POST");
 }
 
+function getRequestsByMethod(method: string) {
+  return requests.filter((request) => request.method === method);
+}
+
+function getPostedLabels() {
+  return getAnnotationPosts().map(
+    (request) =>
+      (request.body as { data: { result: { label: string } }[] }).data[0].result
+        .label
+  );
+}
+
 describe("AssistantMessageActions", () => {
   it("asks for an optional explanation after a thumbs up is saved", async () => {
     await renderActions();
@@ -197,12 +214,94 @@ describe("AssistantMessageActions", () => {
   it("shows the error and keeps the explanation when saving it fails", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
-    failNextExplanation = true;
+    explanationErrorDetail = "Annotation rejected";
 
     await typeExplanation("Clear and correct.");
     await pressButton(getButtonByText("Send"));
 
     expect(document.body.textContent).toContain("Annotation rejected");
     expect(findExplanationField()?.value).toBe("Clear and correct.");
+  });
+
+  it("shows validation messages when the server returns a list of errors", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    explanationErrorDetail = [
+      { loc: ["body"], msg: "Explanation is too long", type: "value_error" },
+    ];
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.body.textContent).toContain("Explanation is too long");
+  });
+
+  it("leaves the rating buttons reachable while the prompt is open", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    expect(findExplanationField()).not.toBeNull();
+    expect(
+      getButtonByLabel("Thumbs down").closest('[aria-hidden="true"]')
+    ).toBeNull();
+  });
+
+  it("switches to thumbs down from the open prompt", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await pressButton(getButtonByLabel("Thumbs down"));
+
+    expect(getPostedLabels()).toEqual([
+      "positive",
+      "positive",
+      "negative",
+      "negative",
+    ]);
+    expect(findExplanationField()).toBeNull();
+  });
+
+  it("undoes the thumbs up from the open prompt", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    expect(getRequestsByMethod("DELETE")).toHaveLength(2);
+    expect(findExplanationField()).toBeNull();
+  });
+
+  it("keeps the prompt open and the ratings locked while the explanation saves", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    let releaseExplanation = () => {};
+    explanationResponseGate = new Promise((resolve) => {
+      releaseExplanation = resolve;
+    });
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+    await act(async () => {
+      findExplanationField()?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+    });
+
+    expect(findExplanationField()).not.toBeNull();
+    expect(getButtonByLabel("Thumbs down").disabled).toBe(true);
+
+    await pressButton(getButtonByLabel("Thumbs down"));
+    await act(async () => {
+      releaseExplanation();
+    });
+
+    expect(getPostedLabels()).toEqual([
+      "positive",
+      "positive",
+      "positive",
+      "positive",
+    ]);
+    expect(findExplanationField()).toBeNull();
+    expect(getButtonByLabel("Thumbs down").disabled).toBe(false);
   });
 });
