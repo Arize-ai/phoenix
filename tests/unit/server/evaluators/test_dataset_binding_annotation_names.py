@@ -6,12 +6,10 @@ from unittest.mock import MagicMock
 
 import httpx
 import pytest
-from pydantic import SecretStr
 from sqlalchemy import select
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
-from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
 from phoenix.server.daemons.experiment_runner import (
     EvalWorkItem,
     ExperimentRunner,
@@ -33,7 +31,6 @@ def _make_tracer() -> Tracer:
 async def _bind_contains_twice(
     *, db: DbSessionFactory, httpx_client: httpx.AsyncClient
 ) -> list[int]:
-    """Binds the built-in `contains` evaluator twice to dataset 1, without output configs."""
     async with db() as session:
         builtin_evaluator_id = await session.scalar(
             select(models.BuiltinEvaluator.id).where(models.BuiltinEvaluator.key == "contains")
@@ -60,8 +57,6 @@ async def _bind_contains_twice(
 async def _create_experiment_with_run(
     *, db: DbSessionFactory, binding_ids: list[int], recorded_names: list[str]
 ) -> tuple[int, int]:
-    """Creates an eval-only experiment with one finished run and the given annotations,
-    each recorded without a trace."""
     now = datetime.now(timezone.utc)
     async with db() as session:
         experiment = models.Experiment(
@@ -111,7 +106,6 @@ async def _create_experiment_with_run(
 
 
 async def _resume(*, db: DbSessionFactory, experiment_id: int) -> RunningExperiment:
-    """Loads the experiment the way the runner does on resume and queues its missing results."""
     runner = ExperimentRunner(
         db,
         decrypt=lambda value: value,
@@ -123,9 +117,7 @@ async def _resume(*, db: DbSessionFactory, experiment_id: int) -> RunningExperim
         _, _, specs, _, _ = await runner._load_experiment_config(
             session,
             experiment_id,
-            credentials=[
-                GenerativeCredentialInput(env_var_name="TYPESAFE_API_KEY", value=SecretStr("test"))
-            ],
+            credentials=None,
         )
     assert {spec.name: spec.annotation_names for spec in specs} == {
         "check-a": ["check-a"],

@@ -238,8 +238,8 @@ def _output_configs_for_eval_run(
 ) -> list[OutputConfigType]:
     """Configs for EvalWorkItem.evaluate.
 
-    Annotation and subscription chunk names come from the binding's name through
-    ``result_annotation_names``; the configs only fix their number and order.
+    Annotation names come from ``result_annotation_names`` applied to the binding's
+    name and these configs.
     Prefer ``dataset_evaluators.output_configs`` from the database; fall back to the
     hydrated evaluator only when the row has no stored configs.
     """
@@ -263,8 +263,8 @@ class EvaluatorRunSpec:
 
     @property
     def annotation_names(self) -> list[str]:
-        """Named after the binding: binding names are unique on a dataset, so two bindings
-        never write the same annotation name, even when their output configs share a name."""
+        """Keyed on the binding's name, which is unique per dataset, so bindings whose
+        output configs share a name never collide."""
         return result_annotation_names(self.name, self.output_configs)
 
 

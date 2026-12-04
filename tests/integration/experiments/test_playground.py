@@ -513,7 +513,7 @@ class TestExperimentsOverDatasetPromptTask:
                     f"Expected 5 annotations per run, got {len(annotations)}"
                 )
 
-                # Verify we have annotations from all 5 evaluators, named after each binding
+                # Verify we have annotations from all 5 evaluators
                 annotation_names = {ann["node"]["name"] for ann in annotations}
                 expected_names = {evaluator.name for evaluator in _dataset_evaluators}
                 assert annotation_names == expected_names, (

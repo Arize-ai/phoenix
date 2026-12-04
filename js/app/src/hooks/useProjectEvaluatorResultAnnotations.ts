@@ -5,7 +5,7 @@ import {
   type AnnotationOptimizationConfig,
   toAnnotationOptimizationConfig,
 } from "@phoenix/components/annotation/optimizationUtils";
-import { getBindingAnnotationName } from "@phoenix/utils/bindingAnnotationNames";
+import { getEvaluatorAnnotationName } from "@phoenix/utils/evaluatorAnnotationNames";
 
 import type { useProjectEvaluatorResultAnnotationsFragment$key } from "./__generated__/useProjectEvaluatorResultAnnotationsFragment.graphql";
 
@@ -48,8 +48,8 @@ export function getProjectEvaluatorResultAnnotations({
         ? []
         : [
             {
-              name: getBindingAnnotationName({
-                bindingName: name,
+              name: getEvaluatorAnnotationName({
+                evaluatorName: name,
                 outputName: outputConfig.name,
                 outputCount,
               }),
@@ -61,8 +61,8 @@ export function getProjectEvaluatorResultAnnotations({
   const outputConfig = outputConfigs[0];
   return [
     {
-      name: getBindingAnnotationName({
-        bindingName: name,
+      name: getEvaluatorAnnotationName({
+        evaluatorName: name,
         outputName: outputConfig?.name ?? "",
         outputCount,
       }),

@@ -1,5 +1,5 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
-import { getBindingAnnotationName } from "@phoenix/utils/bindingAnnotationNames";
+import { getEvaluatorAnnotationName } from "@phoenix/utils/evaluatorAnnotationNames";
 
 /**
  * The shape of a dataset evaluator's output config from GraphQL.
@@ -31,10 +31,13 @@ export type DatasetEvaluatorForConfig = {
 /**
  * Converts a single output config to an AnnotationConfig.
  */
-function outputConfigToAnnotationConfig(
-  outputConfig: DatasetEvaluatorOutputConfig,
-  fallbackName: string
-): AnnotationConfig {
+function outputConfigToAnnotationConfig({
+  outputConfig,
+  name,
+}: {
+  outputConfig: DatasetEvaluatorOutputConfig;
+  name: string;
+}): AnnotationConfig {
   const optimizationDirection = outputConfig.optimizationDirection as
     | "MAXIMIZE"
     | "MINIMIZE"
@@ -44,14 +47,14 @@ function outputConfigToAnnotationConfig(
   switch (outputConfig.__typename) {
     case "CategoricalAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         optimizationDirection,
         values: outputConfig.values ?? [],
         annotationType: "CATEGORICAL",
       };
     case "ContinuousAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         optimizationDirection,
         lowerBound: outputConfig.lowerBound,
         upperBound: outputConfig.upperBound,
@@ -59,7 +62,7 @@ function outputConfigToAnnotationConfig(
       };
     case "FreeformAnnotationConfig":
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -68,7 +71,7 @@ function outputConfigToAnnotationConfig(
       };
     default:
       return {
-        name: outputConfig.name ?? fallbackName,
+        name: name,
         annotationType: "FREEFORM",
         optimizationDirection,
         threshold: outputConfig.threshold ?? null,
@@ -90,17 +93,14 @@ export function datasetEvaluatorToAnnotationConfigs(
   const outputConfigs = evaluator.outputConfigs ?? [];
   if (outputConfigs.length > 0) {
     return outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(
-        {
-          ...config,
-          name: getBindingAnnotationName({
-            bindingName: evaluator.name,
-            outputName: config.name ?? "",
-            outputCount: outputConfigs.length,
-          }),
-        },
-        evaluator.name
-      )
+      outputConfigToAnnotationConfig({
+        outputConfig: config,
+        name: getEvaluatorAnnotationName({
+          evaluatorName: evaluator.name,
+          outputName: config.name ?? "",
+          outputCount: outputConfigs.length,
+        }),
+      })
     );
   }
 
