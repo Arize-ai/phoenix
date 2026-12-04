@@ -3,6 +3,7 @@ import functools
 import inspect
 import json
 import logging
+import math
 import random
 import traceback
 import uuid
@@ -320,6 +321,14 @@ def get_func_name(func: Callable[..., Any]) -> str:
 _NUMPY_KINDS_TO_LIST = frozenset("biufUO")
 
 
+def _all_floats_finite(value: Any) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, list):
+        return all(_all_floats_finite(item) for item in value)  # pyright: ignore[reportUnknownVariableType]
+    return True
+
+
 def jsonify(obj: Any) -> Any:
     """Convert object to JSON-serializable format.
 
@@ -344,7 +353,13 @@ def jsonify(obj: Any) -> Any:
         and getattr(getattr(obj, "dtype", None), "kind", None) in _NUMPY_KINDS_TO_LIST
     ):
         # str() would store NumPy values as text and shorten large arrays with "...".
-        return jsonify(obj.tolist())
+        converted = obj.tolist()
+        if type(converted) is type(obj) or not _all_floats_finite(converted):
+            # np.longdouble's tolist() returns the same NumPy type (converting it again
+            # would recurse forever), and NaN or infinity is not valid JSON: keep the
+            # str() form these values were sent as before.
+            return str(obj)
+        return jsonify(converted)
     elif hasattr(obj, "__dict__"):
         return jsonify(obj.__dict__)
     else:

@@ -9,7 +9,7 @@ import httpx
 import numpy as np
 import pytest
 
-from phoenix.client.resources.experiments import AsyncExperiments, Experiments
+from phoenix.client.resources.experiments import AsyncExperiments, Experiments, jsonify
 
 
 def _client(handler: Any) -> httpx.Client:
@@ -44,6 +44,21 @@ def test_log_run_posts_and_returns_server_id() -> None:
     assert captured["url"].endswith("/v1/experiments/Experiment%3A1/runs")
     assert captured["body"]["dataset_example_id"] == "DatasetExample:9"
     assert captured["body"]["output"] == {"answer": "42"}
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        # tolist() returns np.longdouble itself, so it keeps the str() form
+        (np.longdouble(1.5), "1.5"),
+        (np.array([1.5], dtype=np.longdouble), ["1.5"]),
+        # NaN and infinity are not valid JSON and keep the str() form
+        (np.float32("nan"), "nan"),
+        (np.array([1.0, np.inf]), "[ 1. inf]"),
+    ],
+)
+def test_jsonify_keeps_str_for_numpy_values_without_a_json_form(value: Any, expected: Any) -> None:
+    assert jsonify(value) == expected
 
 
 def test_log_run_posts_numpy_output_as_json_values() -> None:
