@@ -647,7 +647,7 @@ type BuiltInEvaluator implements Evaluator & Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   isBuiltin: Boolean!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   datasets(first: Int = 50, after: String): DatasetConnection!
   projects(first: Int = 50, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
@@ -658,8 +658,6 @@ type BuiltInEvaluator implements Evaluator & Node {
 type BuiltInEvaluatorDefinition {
   builtInEvaluatorId: ID!
 }
-
-union BuiltInEvaluatorOutputConfig = CategoricalAnnotationConfig | ContinuousAnnotationConfig | FreeformAnnotationConfig
 
 type CategoricalAnnotationConfig implements Node & AnnotationConfigBase {
   """The Globally Unique ID of this object"""
@@ -873,7 +871,7 @@ type CodeEvaluator implements Evaluator & Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   isBuiltin: Boolean!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   datasets(first: Int = 50, after: String): DatasetConnection!
   projects(first: Int = 50, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
@@ -1557,7 +1555,7 @@ type DatasetEvaluator implements Node {
   """
   The output configs this dataset evaluator stores as its own, replacing its evaluator's. Null when it stores none and so uses its evaluator's output configs. Read resultAnnotations for the output configs in effect.
   """
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]
+  outputConfigs: [EvaluatorOutputConfig!]
 
   """
   The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it.
@@ -2032,7 +2030,7 @@ type DecisionEvaluator implements Evaluator & Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   isBuiltin: Boolean!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   datasets(first: Int = 50, after: String): DatasetConnection!
   projects(first: Int = 50, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
@@ -2973,7 +2971,7 @@ interface Evaluator implements Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   isBuiltin: Boolean!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   datasets(first: Int = 50, after: String): DatasetConnection!
   projects(first: Int = 50, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
@@ -3192,6 +3190,8 @@ type EvaluatorLabelCount {
   count: Int!
 }
 
+union EvaluatorOutputConfig = CategoricalAnnotationConfig | ContinuousAnnotationConfig | FreeformAnnotationConfig
+
 input EvaluatorPreviewInput {
   """The evaluator to run. Optional only when datasetEvaluatorId names one."""
   evaluator: EvaluatorDefinitionInput = null
@@ -3239,7 +3239,7 @@ type EvaluatorPreviewSubjectResult {
 
 type EvaluatorResultAnnotation {
   name: String!
-  outputConfig: BuiltInEvaluatorOutputConfig!
+  outputConfig: EvaluatorOutputConfig!
 }
 
 enum EvaluatorScope {
@@ -3285,7 +3285,7 @@ type EvaluatorTaskConfig implements Node {
   name: Identifier!
   evaluatorKind: EvaluatorKind!
   inputMapping: EvaluatorInputMapping!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
 
   """
   The evaluator as it was run: an inline LLM judge prompt, inline code, or a stored evaluator's id. Use to rehydrate the playground.
@@ -4052,7 +4052,7 @@ type InlineCodeEvaluatorDefinition {
   language: Language!
   sourceCode: String!
   sandboxConfigId: ID!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   source: EvaluatorTaskSource
 }
 
@@ -4078,7 +4078,7 @@ type InlineDecisionEvaluatorDefinition {
   modelName: String!
   customProviderId: ID
   scoringConfig: DecisionScoringConfig!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   source: EvaluatorTaskSource
 }
 
@@ -4099,7 +4099,7 @@ type InlineLLMEvaluatorDefinition {
   tools: PromptTools
   responseFormat: PromptResponseFormatJSONSchema
   invocationParameters: PromptInvocationParameters!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   source: EvaluatorTaskSource
   customProvider: GenerativeModelCustomProvider
 }
@@ -4140,7 +4140,7 @@ type LLMEvaluator implements Evaluator & Node {
   createdAt: DateTime!
   updatedAt: DateTime!
   isBuiltin: Boolean!
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+  outputConfigs: [EvaluatorOutputConfig!]!
   datasets(first: Int = 50, after: String): DatasetConnection!
   projects(first: Int = 50, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!

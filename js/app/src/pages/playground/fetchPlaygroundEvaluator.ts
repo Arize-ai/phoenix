@@ -101,7 +101,7 @@ export const fetchPlaygroundEvaluatorProjectEvaluatorFragment = graphql`
 `;
 
 export const fetchPlaygroundEvaluatorOutputFragment = graphql`
-  fragment fetchPlaygroundEvaluator_output on BuiltInEvaluatorOutputConfig {
+  fragment fetchPlaygroundEvaluator_output on EvaluatorOutputConfig {
     __typename
     ... on CategoricalAnnotationConfig {
       name

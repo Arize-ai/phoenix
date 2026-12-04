@@ -26,7 +26,7 @@ from phoenix.server.api.types.DecisionDefinition import (
 )
 from phoenix.server.api.types.DecisionScoringConfig import DecisionScoringConfig
 from phoenix.server.api.types.Evaluator import (
-    BuiltInEvaluatorOutputConfig,
+    EvaluatorOutputConfig,
     _to_gql_output_config,
 )
 from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
@@ -80,7 +80,7 @@ def to_gql_evaluator_source(
 
 def _to_gql_output_configs(
     configs: list[OutputConfigType], evaluator_id: int
-) -> list[BuiltInEvaluatorOutputConfig]:
+) -> list[EvaluatorOutputConfig]:
     return [
         _to_gql_output_config(
             config=config,
@@ -105,7 +105,7 @@ class InlineLLMEvaluatorDefinition:
     tools: Optional[PromptTools]
     response_format: Optional[PromptResponseFormatJSONSchema]
     invocation_parameters: PromptInvocationParameters
-    output_configs: list[BuiltInEvaluatorOutputConfig]
+    output_configs: list[EvaluatorOutputConfig]
     source: Optional[EvaluatorTaskSource]
     custom_provider_id: strawberry.Private[Optional[int]]
 
@@ -172,7 +172,7 @@ class InlineCodeEvaluatorDefinition:
     language: Language
     source_code: str
     sandbox_config_id: GlobalID
-    output_configs: list[BuiltInEvaluatorOutputConfig]
+    output_configs: list[EvaluatorOutputConfig]
     source: Optional[EvaluatorTaskSource]
 
     @classmethod
@@ -227,7 +227,7 @@ class InlineDecisionEvaluatorDefinition:
     model_name: str
     custom_provider_id: Optional[GlobalID]
     scoring_config: DecisionScoringConfig
-    output_configs: list[BuiltInEvaluatorOutputConfig]
+    output_configs: list[EvaluatorOutputConfig]
     source: Optional[EvaluatorTaskSource]
 
     @classmethod

@@ -364,9 +364,9 @@ class EvaluatorInputMapping:
     """JSONPath expressions to extract values from the evaluation context."""
 
 
-BuiltInEvaluatorOutputConfig: TypeAlias = Annotated[
+EvaluatorOutputConfig: TypeAlias = Annotated[
     Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig],
-    strawberry.union("BuiltInEvaluatorOutputConfig"),
+    strawberry.union("EvaluatorOutputConfig"),
 ]
 
 
@@ -376,7 +376,7 @@ class EvaluatorResultAnnotation:
 
     name: str
     """The name the annotation is stored under."""
-    output_config: BuiltInEvaluatorOutputConfig
+    output_config: EvaluatorOutputConfig
 
 
 @strawberry.interface
@@ -415,7 +415,7 @@ class Evaluator(Node):
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> list[BuiltInEvaluatorOutputConfig]:
+    ) -> list[EvaluatorOutputConfig]:
         # Every concrete evaluator declares the annotations it writes. Exposing
         # that on the interface lets callers select it once instead of repeating
         # the selection for each implementing type.
@@ -598,7 +598,7 @@ class CodeEvaluator(Evaluator, Node):
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> list[BuiltInEvaluatorOutputConfig]:
+    ) -> list[EvaluatorOutputConfig]:
         if self.db_record:
             configs = self.db_record.output_configs
         else:
@@ -900,7 +900,7 @@ class DecisionEvaluator(Evaluator, Node):
         return DecisionVersionTag(id=tag_id)
 
     @strawberry.field
-    async def output_configs(self, info: Info[Context, None]) -> list[BuiltInEvaluatorOutputConfig]:
+    async def output_configs(self, info: Info[Context, None]) -> list[EvaluatorOutputConfig]:
         return [
             _to_gql_output_config(
                 config, config.name, id_prefix="DecisionEvaluator", evaluator_id=self.id
@@ -974,7 +974,7 @@ class LLMEvaluator(Evaluator, Node):
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> list[BuiltInEvaluatorOutputConfig]:
+    ) -> list[EvaluatorOutputConfig]:
         if self.db_record:
             configs = self.db_record.output_configs
         else:
@@ -1202,7 +1202,7 @@ class BuiltInEvaluator(Evaluator, Node):
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> list["BuiltInEvaluatorOutputConfig"]:
+    ) -> list["EvaluatorOutputConfig"]:
         evaluator_class = await self._get_evaluator_class(info)
         base_configs = evaluator_class().output_configs
         return [
@@ -1293,7 +1293,7 @@ def _to_gql_output_config(
     annotation_name: str,
     id_prefix: str,
     evaluator_id: int,
-) -> BuiltInEvaluatorOutputConfig:
+) -> EvaluatorOutputConfig:
     if isinstance(config, CategoricalOutputConfig):
         return _to_gql_categorical_annotation_config(
             config, annotation_name, id_prefix, evaluator_id
@@ -1414,7 +1414,7 @@ class DatasetEvaluator(Node):
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> Optional[list[BuiltInEvaluatorOutputConfig]]:
+    ) -> Optional[list[EvaluatorOutputConfig]]:
         record = await self._get_record(info)
         if record.output_configs is None:
             return None

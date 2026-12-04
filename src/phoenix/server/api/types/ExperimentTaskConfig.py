@@ -40,9 +40,9 @@ from phoenix.server.api.types.DecisionDefinition import (
     to_gql_decision_state,
 )
 from phoenix.server.api.types.Evaluator import (
-    BuiltInEvaluatorOutputConfig,
     EvaluatorInputMapping,
     EvaluatorKind,
+    EvaluatorOutputConfig,
     _to_gql_output_config,
 )
 from phoenix.server.api.types.EvaluatorTaskDefinition import (
@@ -290,7 +290,7 @@ class EvaluatorTaskConfig(Node):
     name: Identifier
     evaluator_kind: EvaluatorKind
     input_mapping: EvaluatorInputMapping
-    output_configs: list[BuiltInEvaluatorOutputConfig]
+    output_configs: list[EvaluatorOutputConfig]
     definition: EvaluatorTaskDefinition = strawberry.field(
         description="The evaluator as it was run: an inline LLM judge prompt, inline code, "
         "or a stored evaluator's id. Use to rehydrate the playground.",

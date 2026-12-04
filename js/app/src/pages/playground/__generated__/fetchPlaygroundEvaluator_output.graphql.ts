@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<defb9b38a3580e89933f24b38fe0633b>>
+ * @generated SignedSource<<2dfcc1774b7c077ce2224d76a492264b>>
  * @lightSyntaxTransform
  */
 
@@ -151,11 +151,11 @@ return {
       "abstractKey": null
     }
   ],
-  "type": "BuiltInEvaluatorOutputConfig",
-  "abstractKey": "__isBuiltInEvaluatorOutputConfig"
+  "type": "EvaluatorOutputConfig",
+  "abstractKey": "__isEvaluatorOutputConfig"
 };
 })();
 
-(node as any).hash = "e52fbaffadd6cef562ae662c61ea841a";
+(node as any).hash = "c973d984b41aacbe161e0535cabd7ae2";
 
 export default node;

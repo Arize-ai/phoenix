@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c87108a086abb1ae6779f44398ee85c7>>
+ * @generated SignedSource<<90194e77c64ca370e580f115e066d2fb>>
  * @lightSyntaxTransform
  */
 
@@ -220,7 +220,7 @@ v14 = {
   "enumValues": null,
   "nullable": false,
   "plural": true,
-  "type": "BuiltInEvaluatorOutputConfig"
+  "type": "EvaluatorOutputConfig"
 },
 v15 = {
   "enumValues": [

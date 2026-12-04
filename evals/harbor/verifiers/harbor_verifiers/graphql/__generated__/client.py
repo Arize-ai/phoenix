@@ -57,7 +57,7 @@ class Client(BaseClient):
               }
             }
 
-            fragment EvaluatorOutputConfigFields on BuiltInEvaluatorOutputConfig {
+            fragment EvaluatorOutputConfigFields on EvaluatorOutputConfig {
               __typename
               ... on CategoricalAnnotationConfig {
                 name
