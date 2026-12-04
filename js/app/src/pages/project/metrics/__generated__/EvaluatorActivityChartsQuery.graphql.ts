@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<80e90bdb58606637c2acad28f723e52a>>
+ * @generated SignedSource<<25afdd7b4de80a7af4f90ffcca2723ba>>
  * @lightSyntaxTransform
  */
 
@@ -29,6 +29,7 @@ export type EvaluatorActivityChartsQuery$data = {
       readonly groups: ReadonlyArray<{
         readonly cost: number | null;
         readonly evaluatedCount: number;
+        readonly evaluationSeconds: number | null;
         readonly failedCount: number;
         readonly projectEvaluator: {
           readonly id: string;
@@ -158,7 +159,14 @@ v8 = {
             },
             (v5/*:: as any*/),
             (v6/*:: as any*/),
-            (v7/*:: as any*/)
+            (v7/*:: as any*/),
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "evaluationSeconds",
+              "storageKey": null
+            }
           ],
           "storageKey": null
         },
@@ -287,16 +295,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "cfa77bfeef67141edf97a22acb9c465b",
+    "cacheID": "79ab9bc5f1a8f4a5a33a656577bf9c7d",
     "id": null,
     "metadata": {},
     "name": "EvaluatorActivityChartsQuery",
     "operationKind": "query",
-    "text": "query EvaluatorActivityChartsQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n        groups {\n          projectEvaluator {\n            id\n            name\n          }\n          evaluatedCount\n          failedCount\n          cost\n        }\n        series {\n          timestamp\n          groups {\n            projectEvaluator {\n              id\n            }\n            evaluatedCount\n            failedCount\n            addedCount\n            lagP95Seconds\n            cost\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query EvaluatorActivityChartsQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n        groups {\n          projectEvaluator {\n            id\n            name\n          }\n          evaluatedCount\n          failedCount\n          cost\n          evaluationSeconds\n        }\n        series {\n          timestamp\n          groups {\n            projectEvaluator {\n              id\n            }\n            evaluatedCount\n            failedCount\n            addedCount\n            lagP95Seconds\n            cost\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "386ad20356c7135c5e261496eb00eaa4";
+(node as any).hash = "6cfc2dd5141d958c7594390d96a2210b";
 
 export default node;

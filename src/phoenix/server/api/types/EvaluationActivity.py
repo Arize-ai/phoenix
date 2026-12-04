@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from enum import Enum
 from typing import TYPE_CHECKING, Annotated, Optional, Sequence
 
 import strawberry
@@ -19,6 +20,12 @@ EVALUATION_ACTIVITY_RETENTION_NOTE = (
     "Finished span evaluations are deleted once older than the online evaluation retention "
     "period, so a range reaching past it counts less than it covers."
 )
+
+
+@strawberry.enum(description="What server-wide evaluation activity is grouped by.")
+class EvaluationActivityGrouping(Enum):
+    PROJECT = "project"
+    PROJECT_EVALUATOR = "project_evaluator"
 
 
 @strawberry.type(description="Seconds from an evaluation being queued to its result.")
@@ -225,6 +232,7 @@ async def resolve_evaluation_activity(
     project_id: Optional[int],
     time_range: TimeRange,
     time_bin_config: Optional[TimeBinConfig],
+    by_evaluator: bool = False,
 ) -> EvaluationActivity:
     if time_range.start is None:
         raise BadRequest("Start time is required")
@@ -237,6 +245,7 @@ async def resolve_evaluation_activity(
         start=time_range.start,
         end=end,
         time_bins=TimeBucketSpec.from_config(time_bin_config),
+        by_evaluator=by_evaluator,
         **_reads_for_selection(info),
     )
     return EvaluationActivity(activity=activity)

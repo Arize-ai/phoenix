@@ -37,10 +37,11 @@ import {
 import { ProjectEvaluatorEnabledSwitch } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEnabledSwitch";
 import { ProjectEvaluatorFailuresCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFailuresCell";
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
-import { ProjectEvaluatorLoadCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
+import { ProjectEvaluatorTimeShareCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShareCell";
+import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
 
 type QueryData = ProjectEvaluatorsTabTableQuery["response"];
 type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"];
@@ -131,6 +132,15 @@ export function ProjectEvaluatorsTabTable({
         evaluationQueue {
           queuedCount
         }
+        evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {
+          excludesUntracedEvaluators
+          groups {
+            projectEvaluator {
+              id
+            }
+            evaluationSeconds
+          }
+        }
         projectEvaluators(first: $first) {
           edges {
             node {
@@ -168,12 +178,6 @@ export function ProjectEvaluatorsTabTable({
                 oldestWaitingOrRetryingAt
               }
               tracingEnabled
-              evaluationLoad {
-                evaluationCount
-                meanEvaluationSeconds
-                shareOfEvaluationTime
-                excludesUntracedEvaluators
-              }
               failureSummary(timeRange: $timeRange) {
                 failedCount
                 evaluatedCount
@@ -215,6 +219,7 @@ export function ProjectEvaluatorsTabTable({
       node.project.name.toLowerCase().includes(trimmedFilter)
   );
   const serverQueuedCount = data.evaluationQueue.queuedCount;
+  const timeShares = getEvaluationTimeShares(data.evaluationActivity.groups);
   // Only shown rows count, so a filter that hides a selected row also keeps
   // it out of a delete.
   const selectedEvaluators = rows
@@ -339,7 +344,7 @@ export function ProjectEvaluatorsTabTable({
     {
       id: "load",
       header: () => (
-        <ColumnHeaderWithHelp help="This evaluator's part of the server's evaluation time over the last hour, whatever the time range.">
+        <ColumnHeaderWithHelp help="This evaluator's part of the server's evaluation time in the time range.">
           eval time share
         </ColumnHeaderWithHelp>
       ),
@@ -347,12 +352,15 @@ export function ProjectEvaluatorsTabTable({
       meta: { textAlign: "right" },
       sortDescFirst: true,
       sortUndefined: "last",
-      accessorFn: (row) =>
-        row.evaluationLoad.shareOfEvaluationTime ?? undefined,
+      accessorFn: (row) => timeShares.get(row.id)?.share,
       cell: ({ row }) => (
-        <ProjectEvaluatorLoadCell
-          evaluationLoad={row.original.evaluationLoad}
+        <ProjectEvaluatorTimeShareCell
+          timeShare={timeShares.get(row.original.id)}
           isTracingEnabled={row.original.tracingEnabled}
+          excludesUntracedEvaluators={
+            data.evaluationActivity.excludesUntracedEvaluators
+          }
+          scope="server"
         />
       ),
     },

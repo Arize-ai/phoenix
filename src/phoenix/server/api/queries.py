@@ -92,6 +92,7 @@ from phoenix.server.api.types.Decision import (
 from phoenix.server.api.types.EvaluationActivity import (
     EVALUATION_ACTIVITY_RETENTION_NOTE,
     EvaluationActivity,
+    EvaluationActivityGrouping,
     resolve_evaluation_activity,
 )
 from phoenix.server.api.types.EvaluationQueue import EvaluationQueue
@@ -1952,8 +1953,8 @@ class Query:
 
     @strawberry.field(
         description=(
-            "Evaluation activity of every project evaluator on the server, grouped by project. "
-            + EVALUATION_ACTIVITY_RETENTION_NOTE
+            "Evaluation activity of every project evaluator on the server, grouped by project "
+            "or by project evaluator. " + EVALUATION_ACTIVITY_RETENTION_NOTE
         ),
     )  # type: ignore
     async def evaluation_activity(
@@ -1961,12 +1962,14 @@ class Query:
         info: Info[Context, None],
         time_range: TimeRange,
         time_bin_config: Optional[TimeBinConfig] = UNSET,
+        group_by: EvaluationActivityGrouping = EvaluationActivityGrouping.PROJECT,
     ) -> EvaluationActivity:
         return await resolve_evaluation_activity(
             info,
             project_id=None,
             time_range=time_range,
             time_bin_config=time_bin_config or None,
+            by_evaluator=group_by is EvaluationActivityGrouping.PROJECT_EVALUATOR,
         )
 
     @strawberry.field(

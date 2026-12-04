@@ -123,6 +123,7 @@ async def load_evaluation_activity(
     start: datetime,
     end: datetime,
     time_bins: TimeBucketSpec,
+    by_evaluator: bool = False,
     read_counts: bool = True,
     read_added: bool = True,
     read_cost: bool = True,
@@ -130,7 +131,8 @@ async def load_evaluation_activity(
     read_queue_size: bool = False,
 ) -> EvaluationActivity:
     """Activity of one project's evaluators, grouped by project evaluator, or, with no
-    ``project_id``, of every project evaluator on the server, grouped by project.
+    ``project_id``, of every project evaluator on the server, grouped by project, or by
+    project evaluator with ``by_evaluator``.
 
     Each part of the activity is a read of its own, made only when asked for, and otherwise
     left at its zero or None:
@@ -148,7 +150,7 @@ async def load_evaluation_activity(
     """
     reader = _ActivityReader(
         dialect=db.dialect,
-        by_project=project_id is None,
+        by_project=project_id is None and not by_evaluator,
         scope=_scope(project_id),
         start=start,
         end=end,
