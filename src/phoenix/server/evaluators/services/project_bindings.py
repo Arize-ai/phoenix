@@ -800,12 +800,15 @@ async def set_project_evaluators_enabled(
         while_disabled=True,
     )
     async with context.db() as session:
-        project_evaluators = [
-            await write_project_evaluator(
-                session, project_evaluator_id, ProjectEvaluatorWriteValues(enabled=enabled)
+        # Every call locks rows in id order, so two concurrent calls cannot deadlock.
+        project_evaluator_by_id = {
+            project_evaluator_id: await write_project_evaluator(
+                session,
+                project_evaluator_id,
+                ProjectEvaluatorWriteValues(enabled=enabled_by_id[project_evaluator_id]),
             )
-            for project_evaluator_id, enabled in enabled_by_id.items()
-        ]
+            for project_evaluator_id in sorted(enabled_by_id)
+        }
     await clear_queued_work(
         context.db,
         [
@@ -815,7 +818,7 @@ async def set_project_evaluators_enabled(
         ],
         while_disabled=True,
     )
-    return project_evaluators
+    return [project_evaluator_by_id[project_evaluator_id] for project_evaluator_id in enabled_by_id]
 
 
 async def clear_project_evaluator_queued_evaluations(
