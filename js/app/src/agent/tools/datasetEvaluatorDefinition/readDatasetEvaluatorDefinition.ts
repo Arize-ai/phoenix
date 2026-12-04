@@ -9,7 +9,7 @@ import RelayEnvironment from "@phoenix/RelayEnvironment";
 import type { readDatasetEvaluatorDefinitionBodyQuery } from "./__generated__/readDatasetEvaluatorDefinitionBodyQuery.graphql";
 import { truncateStringLeaves } from "./truncate";
 
-// Selections mirror the edit slideover so what the agent reads equals what the user edits.
+// The agent reads the output configs in effect, not the binding's override, which is null when it inherits.
 const bodyQuery = graphql`
   query readDatasetEvaluatorDefinitionBodyQuery(
     $datasetId: ID!
@@ -24,28 +24,30 @@ const bodyQuery = graphql`
             literalMapping
             pathMapping
           }
-          outputConfigs {
-            __typename
-            ... on CategoricalAnnotationConfig {
-              name
-              optimizationDirection
-              values {
-                label
-                score
+          resultAnnotations {
+            outputConfig {
+              __typename
+              ... on CategoricalAnnotationConfig {
+                name
+                optimizationDirection
+                values {
+                  label
+                  score
+                }
               }
-            }
-            ... on ContinuousAnnotationConfig {
-              name
-              optimizationDirection
-              lowerBound
-              upperBound
-            }
-            ... on FreeformAnnotationConfig {
-              name
-              optimizationDirection
-              threshold
-              lowerBound
-              upperBound
+              ... on ContinuousAnnotationConfig {
+                name
+                optimizationDirection
+                lowerBound
+                upperBound
+              }
+              ... on FreeformAnnotationConfig {
+                name
+                optimizationDirection
+                threshold
+                lowerBound
+                upperBound
+              }
             }
           }
           evaluator {
@@ -142,7 +144,10 @@ type DatasetEvaluatorNode = NonNullable<
 >;
 
 function buildBody(datasetEvaluator: DatasetEvaluatorNode): unknown {
-  const { inputMapping, outputConfigs, evaluator } = datasetEvaluator;
+  const { inputMapping, evaluator } = datasetEvaluator;
+  const outputConfigs = datasetEvaluator.resultAnnotations.map(
+    ({ outputConfig }) => outputConfig
+  );
   switch (evaluator.kind) {
     case "CODE":
       return {
@@ -171,7 +176,9 @@ function buildLlmBody({
   evaluator,
 }: {
   inputMapping: DatasetEvaluatorNode["inputMapping"];
-  outputConfigs: DatasetEvaluatorNode["outputConfigs"];
+  outputConfigs: ReadonlyArray<
+    DatasetEvaluatorNode["resultAnnotations"][number]["outputConfig"]
+  >;
   evaluator: DatasetEvaluatorNode["evaluator"];
 }): unknown {
   const promptVersionRef =

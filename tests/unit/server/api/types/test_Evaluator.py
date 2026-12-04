@@ -677,7 +677,7 @@ class TestBuiltInEvaluatorOutputConfig:
 
 
 class TestDatasetEvaluatorBuiltinOutputConfig:
-    """Tests for DatasetEvaluator.outputConfigs with builtin evaluators."""
+    """Tests for DatasetEvaluator.outputConfigs, the binding's stored override."""
 
     @pytest.fixture
     async def _test_data(
@@ -715,7 +715,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                 evaluator_id=contains_evaluator_id,
                 name=Identifier("contains_no_override"),
                 input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
-                output_configs=[],
+                output_configs=None,
                 project_id=project.id,
             )
             session.add(dataset_eval_categorical_no_override)
@@ -748,7 +748,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                 evaluator_id=levenshtein_evaluator_id,
                 name=Identifier("levenshtein_no_override"),
                 input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
-                output_configs=[],
+                output_configs=None,
                 project_id=project.id,
             )
             session.add(dataset_eval_continuous_no_override)
@@ -782,10 +782,10 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         }
         yield ids
 
-    async def test_categorical_builtin_without_configs_returns_empty(
+    async def test_categorical_builtin_without_override_returns_null(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
     ) -> None:
-        """Test that categorical builtin without output configs returns empty list."""
+        """A binding that stores no output configs inherits, so the override is null."""
         resp = await gql_client.execute(
             """query ($id: ID!) {
                 node(id: $id) {
@@ -811,14 +811,12 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "contains_no_override"
-        output_configs = node["outputConfigs"]
-        assert isinstance(output_configs, list)
-        assert len(output_configs) == 0
+        assert node["outputConfigs"] is None
 
     async def test_categorical_builtin_with_override(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
     ) -> None:
-        """Test that categorical builtin with override returns merged config."""
+        """A binding that stores output configs returns exactly those."""
         resp = await gql_client.execute(
             """query ($id: ID!) {
                 node(id: $id) {
@@ -858,10 +856,10 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         labels = {v["label"] for v in output_config["values"]}
         assert labels == {"yes", "no"}
 
-    async def test_continuous_builtin_without_configs_returns_empty(
+    async def test_continuous_builtin_without_override_returns_null(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
     ) -> None:
-        """Test that continuous builtin without output configs returns empty list."""
+        """A binding that stores no output configs inherits, so the override is null."""
         resp = await gql_client.execute(
             """query ($id: ID!) {
                 node(id: $id) {
@@ -888,14 +886,12 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "levenshtein_no_override"
-        output_configs = node["outputConfigs"]
-        assert isinstance(output_configs, list)
-        assert len(output_configs) == 0
+        assert node["outputConfigs"] is None
 
     async def test_continuous_builtin_with_override(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
     ) -> None:
-        """Test that continuous builtin with override returns merged config."""
+        """A binding that stores output configs returns exactly those."""
         resp = await gql_client.execute(
             """query ($id: ID!) {
                 node(id: $id) {
@@ -1271,13 +1267,13 @@ class TestBuiltInEvaluatorMultiOutput:
         assert isinstance(output_configs, list)
         assert len(output_configs) == 0
 
-    async def test_builtin_null_output_configs_falls_back_to_base_evaluator(
+    async def test_builtin_null_output_configs_returns_null_and_results_use_base_evaluator(
         self,
         gql_client: AsyncGraphQLClient,
         db: DbSessionFactory,
         synced_builtin_evaluators: None,
     ) -> None:
-        """Verify that null output_configs falls back to the builtin evaluator's configs."""
+        """A binding with NULL output_configs inherits: the override is null, the results are not."""
         async with db() as session:
             dataset = models.Dataset(
                 name=f"test-dataset-null-output-configs-{token_hex(4)}",
@@ -1312,12 +1308,11 @@ class TestBuiltInEvaluatorMultiOutput:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
-                            __typename
-                            ... on CategoricalAnnotationConfig {
-                                name
-                                optimizationDirection
-                                values { label score }
+                        outputConfigs { __typename }
+                        resultAnnotations {
+                            outputConfig {
+                                __typename
+                                ... on CategoricalAnnotationConfig { name }
                             }
                         }
                     }
@@ -1328,10 +1323,10 @@ class TestBuiltInEvaluatorMultiOutput:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "contains_null_output_configs"
-        output_configs = node["outputConfigs"]
-        assert isinstance(output_configs, list)
-        assert len(output_configs) >= 1
-        output_config = output_configs[0]
+        assert node["outputConfigs"] is None
+        result_annotations = node["resultAnnotations"]
+        assert len(result_annotations) >= 1
+        output_config = result_annotations[0]["outputConfig"]
         assert output_config["__typename"] == "CategoricalAnnotationConfig"
         assert output_config["name"] == "contains"
 
@@ -3961,7 +3956,6 @@ class TestEvaluatorBindingAnnotationNames:
         node(id: $id) {
             ... on DatasetEvaluator {
                 resultAnnotations { name outputConfig { ... on AnnotationConfigBase { name } } }
-                outputConfigs { ... on AnnotationConfigBase { name } }
             }
         }
     }"""
@@ -4135,7 +4129,7 @@ class TestEvaluatorBindingAnnotationNames:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         # A builtin's own config name, not the binding name, is the lone annotation's name.
-        config_name = node["outputConfigs"][0]["name"]
+        config_name = node["resultAnnotations"][0]["outputConfig"]["name"]
         assert self._pairs(node["resultAnnotations"]) == [(config_name, config_name)]
         assert config_name != "my-contains"
 

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<64867df68768c3aa852be331eae611a9>>
+ * @generated SignedSource<<015e27aeb97c2f999ec12318ee6bc6b3>>
  * @lightSyntaxTransform
  */
 
@@ -50,7 +50,7 @@ export type EditBuiltInDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
           readonly label: string;
           readonly score: number | null;
         }>;
-      }>;
+      }> | null;
     };
     readonly id: string;
   };

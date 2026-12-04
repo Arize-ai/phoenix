@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<862a6697a7555f014df210e865f0eac0>>
+ * @generated SignedSource<<95907dc65b8eb46b17841f3f588ecc54>>
  * @lightSyntaxTransform
  */
 
@@ -63,7 +63,7 @@ export type EditLLMDatasetEvaluatorSlideover_evaluator$data = {
       readonly label: string;
       readonly score: number | null;
     }>;
-  }>;
+  }> | null;
   readonly " $fragmentType": "EditLLMDatasetEvaluatorSlideover_evaluator";
 };
 export type EditLLMDatasetEvaluatorSlideover_evaluator$key = {

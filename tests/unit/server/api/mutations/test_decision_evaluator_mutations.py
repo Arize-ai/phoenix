@@ -101,7 +101,7 @@ async def test_dataset_binding_and_mixed_refusal_preview(
     result = await gql_client.execute(
         """
       mutation($input:CreateDatasetDecisionEvaluatorInput!) {
-        createDatasetDecisionEvaluator(input:$input) { evaluator { id name evaluator { kind } outputConfigs { ... on ContinuousAnnotationConfig { name } ... on CategoricalAnnotationConfig { name } } } }
+        createDatasetDecisionEvaluator(input:$input) { evaluator { id name evaluator { kind } resultAnnotations { outputConfig { ... on ContinuousAnnotationConfig { name } ... on CategoricalAnnotationConfig { name } } } } }
       }
     """,
         variables={
@@ -114,9 +114,9 @@ async def test_dataset_binding_and_mixed_refusal_preview(
         },
     )
     assert result.data and not result.errors, result.errors
-    assert result.data["createDatasetDecisionEvaluator"]["evaluator"]["outputConfigs"] == [
-        {"name": "urgent"},
-        {"name": "team"},
+    assert result.data["createDatasetDecisionEvaluator"]["evaluator"]["resultAnnotations"] == [
+        {"outputConfig": {"name": "urgent"}},
+        {"outputConfig": {"name": "team"}},
     ]
     invoke = AsyncMock(
         return_value=DecisionResponse(

@@ -334,12 +334,12 @@ function EditCodeDatasetEvaluatorSlideoverContent({
   const evaluatorLanguage = evaluator.language;
   const evaluatorSourceCode = currentVersion.sourceCode;
 
+  const storedOutputConfigs =
+    datasetEvaluator.outputConfigs ?? evaluator.outputConfigs;
   const loadedOutputConfigs = (
-    datasetEvaluator.outputConfigs?.length
-      ? datasetEvaluator.outputConfigs
-      : evaluator.outputConfigs?.length
-        ? evaluator.outputConfigs
-        : [createDefaultFreeformOutputConfig(datasetEvaluator.name ?? "")]
+    storedOutputConfigs?.length
+      ? storedOutputConfigs
+      : [createDefaultFreeformOutputConfig(datasetEvaluator.name ?? "")]
   ) as Mutable<
     | ContinuousEvaluatorAnnotationConfig
     | ClassificationEvaluatorAnnotationConfig

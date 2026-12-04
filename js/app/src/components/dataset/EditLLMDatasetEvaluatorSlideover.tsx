@@ -257,12 +257,10 @@ const EditEvaluatorDialog = ({
     const includeExplanation = inferIncludeExplanationFromPrompt(
       datasetEvaluator.evaluator.promptVersion?.tools
     );
-    // Load all output configs from the evaluator data, falling back to evaluator's defaults
-    const loadedOutputConfigs = (
-      datasetEvaluator.outputConfigs?.length
-        ? datasetEvaluator.outputConfigs
-        : datasetEvaluator.evaluator.outputConfigs
-    ) as Mutable<ClassificationEvaluatorAnnotationConfig>[] | undefined;
+    const loadedOutputConfigs = (datasetEvaluator.outputConfigs ??
+      datasetEvaluator.evaluator.outputConfigs) as
+      | Mutable<ClassificationEvaluatorAnnotationConfig>[]
+      | undefined;
     // Ensure we have at least the default config
     const outputConfigs =
       loadedOutputConfigs && loadedOutputConfigs.length > 0

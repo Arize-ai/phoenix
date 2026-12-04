@@ -196,12 +196,8 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
   const evaluatorGlobalName = evaluator.name;
   const evaluatorDescription = datasetEvaluator.description;
   const evaluatorId = evaluator.id;
-  // Load all output configs from the evaluator data, falling back to evaluator's defaults
-  const loadedOutputConfigs = (
-    datasetEvaluator.outputConfigs?.length
-      ? datasetEvaluator.outputConfigs
-      : evaluator.outputConfigs
-  ) as
+  const loadedOutputConfigs = (datasetEvaluator.outputConfigs ??
+    evaluator.outputConfigs) as
     | Mutable<
         | ContinuousEvaluatorAnnotationConfig
         | ClassificationEvaluatorAnnotationConfig

@@ -77,7 +77,7 @@ export const fetchPlaygroundEvaluatorDatasetEvaluatorFragment = graphql`
       literalMapping
       pathMapping
     }
-    outputConfigs {
+    outputConfigsOverride: outputConfigs {
       ...fetchPlaygroundEvaluator_output @relay(mask: false)
     }
     evaluator {
@@ -244,7 +244,7 @@ function buildEvaluatorTask({
   binding: "datasetEvaluator" | "projectEvaluator" | null;
 }): PlaygroundEvaluatorTask {
   const outputConfigs = toEvaluatorTaskOutputConfigs(
-    node.outputConfigs ?? evaluator.outputConfigs ?? []
+    node.outputConfigsOverride ?? evaluator.outputConfigs ?? []
   );
 
   const judgePromptVersion =
@@ -348,8 +348,8 @@ export async function fetchPlaygroundEvaluatorAsInstance(
   }
 
   // A dataset or project evaluator binds a shared evaluator; the binding's
-  // own mapping (and, for a dataset evaluator, outputs) win over the
-  // evaluator's.
+  // own mapping (and, for a dataset evaluator, output configs when it
+  // overrides them) win over the evaluator's.
   const evaluator: EvaluatorSource = node.evaluator ?? node;
   const kind = getEditableKind(evaluator);
 
