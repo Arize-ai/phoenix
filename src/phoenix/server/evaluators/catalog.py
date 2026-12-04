@@ -9,6 +9,8 @@ from phoenix.server.evaluators.substitutions import (
     load_substitutions,
 )
 
+HIDDEN_FROM_PROJECT_GALLERY_LABEL = "hidden_from_project_gallery"
+
 
 def get_classification_evaluator_configs(
     labels: Optional[list[str]] = None,
@@ -63,4 +65,6 @@ def get_classification_evaluator_configs(
 
 
 def is_gallery_ready(config: PydanticClassificationEvaluatorConfig) -> bool:
+    if HIDDEN_FROM_PROJECT_GALLERY_LABEL in config.labels:
+        return False
     return bool(config.scope and config.category and config.details is not None and config.inputs)
