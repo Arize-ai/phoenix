@@ -156,9 +156,9 @@ def _preview_ref(evaluator: DatasetEvaluatorFields) -> EvaluatorDefinitionInput:
     if isinstance(inner, DatasetEvaluatorFieldsEvaluatorCodeEvaluator):
         if inner.sandbox_config is None:
             raise ValueError("code evaluator has no sandbox configuration")
-        configs = [_config_input(c) for c in evaluator.output_configs_override or inner.output_configs] or [
-            AnnotationConfigInput(freeform=FreeformAnnotationConfigInput(name=evaluator.name))
-        ]
+        configs = [
+            _config_input(c) for c in evaluator.output_configs_override or inner.output_configs
+        ] or [AnnotationConfigInput(freeform=FreeformAnnotationConfigInput(name=evaluator.name))]
         return EvaluatorDefinitionInput(
             inline_code_evaluator=InlineCodeEvaluatorInput(
                 name=evaluator.name,
