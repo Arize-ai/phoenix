@@ -110,7 +110,7 @@ class _DecisionAnnotationMetadata(BaseModel):
 
 def decision_annotation_metadata(decision: DecisionAnnotation) -> dict[str, Any]:
     """An annotation's metadata for a judge's result."""
-    return {"decision": decision.model_dump(mode="json")}
+    return {"decision": decision.model_dump(mode="json", exclude_none=True)}
 
 
 def parse_decision_annotation(metadata: Any) -> Optional[DecisionAnnotation]:

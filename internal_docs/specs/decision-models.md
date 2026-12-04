@@ -380,6 +380,9 @@ Pydantic models in `decision_evaluators.py` that both writers build from:
   carry the same metadata.
 - **Not recorded:** usage, which stays on the span.
 
+A field that has no value is omitted, never written as null, as in run outputs;
+readers treat a missing field as unset.
+
 GraphQL exposes a typed decision result on experiment-run, span, trace, and
 session annotations, parsed with the same models and null when the metadata
 doesn't match. The shared UI already renders refusal status, the question,
