@@ -13,9 +13,7 @@ ISSUE_NUMBER = 42
 SHA = "a" * 40
 REPORT = ReproReport(
     outcome=Outcome.REPRODUCED,
-    setup="Local Phoenix and SQLite",
-    steps="Open the trace list and change the sort order.",
-    observation="The sort order did not change.",
+    evidence="On local Phoenix with SQLite, changing the trace sort order had no effect.",
 )
 
 
@@ -56,14 +54,7 @@ def issue_run(
             )
         )
         scan = Mock(return_value=admission_problem)
-        run_agent = Mock(
-            return_value=ReproReport(
-                outcome=outcome,
-                setup=REPORT.setup,
-                steps=REPORT.steps,
-                observation=REPORT.observation,
-            )
-        )
+        run_agent = Mock(return_value=ReproReport(outcome=outcome, evidence=REPORT.evidence))
         publish = Mock()
         monkeypatch.setattr(repro, "read_repo_permission", lambda **kwargs: permission)
         monkeypatch.setattr(repro, "run_gh", gh)
@@ -106,7 +97,7 @@ def test_definitive_outcome_replaces_stale_label(
     gh.assert_called_with(
         "issue", "edit", str(ISSUE_NUMBER), "--add-label", wanted, "--remove-label", stale
     )
-    assert REPORT.observation in publish.call_args.kwargs["body"]
+    assert REPORT.evidence in publish.call_args.kwargs["body"]
     assert SHA in publish.call_args.kwargs["body"]
 
 
@@ -171,16 +162,10 @@ def test_edited_snapshot_does_not_receive_stale_results(
 
 
 def test_report_parser_requires_single_line_evidence() -> None:
-    report = {
-        "outcome": "reproduced",
-        "setup": REPORT.setup,
-        "steps": REPORT.steps,
-        "observation": REPORT.observation,
-    }
-    assert repro.parse_report(text=repro.REPORT_PREFIX + json.dumps(report)) == REPORT
-    report["steps"] += "\nExtra line"
+    text = f"{repro.REPORT_PREFIX}{REPORT.outcome}: {REPORT.evidence}"
+    assert repro.parse_report(text=text) == REPORT
     with pytest.raises(ValueError, match="reproduction evidence"):
-        repro.parse_report(text=repro.REPORT_PREFIX + json.dumps(report))
+        repro.parse_report(text=text + "\nExtra line")
 
 
 def test_session_mounts_only_the_pinned_public_repo(
@@ -191,8 +176,8 @@ def test_session_mounts_only_the_pinned_public_repo(
         json.dumps(
             {
                 "resources": {
-                    repro.REPRO_AGENT_LOCK_KEY: {"id": "repro-agent"},
-                    repro.REPRO_ENVIRONMENT_LOCK_KEY: {"id": "repro-environment"},
+                    "./agents/bug-reproducer.md": {"id": "repro-agent"},
+                    "./environments/phoenix-dev.yaml": {"id": "phoenix-dev-environment"},
                 }
             }
         )
@@ -210,7 +195,14 @@ def test_session_mounts_only_the_pinned_public_repo(
     )
 
     request = client.beta.sessions.create.call_args.kwargs
-    assert request["environment_id"] == "repro-environment"
+    agent = request["agent"]
+    assert agent["type"] == "agent_with_overrides"
+    assert agent["id"] == "repro-agent"
+    assert agent["mcp_servers"] == []
+    assert agent["tools"][0]["default_config"]["enabled"] is False
+    assert {tool["type"] for tool in agent["tools"]} == {"agent_toolset_20260401"}
+    assert "FACTORY_REPRO=" in agent["system"]
+    assert request["environment_id"] == "phoenix-dev-environment"
     assert "vault_ids" not in request
     assert request["resources"] == [
         {

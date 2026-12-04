@@ -148,15 +148,15 @@ A maintainer's part is to label an issue, or a `factory-candidate` someone witho
 
 ## Reproducing an issue
 
-Factory Repro runs when an issue opens with `bug` or when someone applies `bug`.
-It also checks newly labeled bugs after issue triage, since labels applied with
-`GITHUB_TOKEN` don't trigger another issue workflow. A maintainer with repository
-write access can add or reapply `factory-repro` to explicitly request an attempt.
+Factory Repro runs when an issue opens with `bug` or when a user applies `bug`.
+A maintainer with repository write access can add or reapply `factory-repro`.
+Labels applied with `GITHUB_TOKEN`, such as by automated triage, do not emit an
+Actions trigger. Use `factory-repro` to request a run for those reports.
 
 The admission scanner screens the issue snapshot before the reproducer receives it.
-The agent checks ordinary product behavior using synthetic data against a disposable
-Phoenix instance or local package pinned to the default-branch commit that triggered
-the run. The sandbox has no vaults, GitHub credentials, or external service tools.
+The existing `bug-reproducer` checks ordinary product behavior using synthetic data
+on a disposable checkout of the default-branch commit. The session receives no
+vaults or GitHub credentials, and its toolset excludes GitHub and Grafana.
 Reports of possible vulnerabilities and reports that need private data or an external
 deployment go to maintainer review.
 

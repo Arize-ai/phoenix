@@ -6,7 +6,6 @@
 # ]
 # ///
 
-import argparse
 import hashlib
 import json
 import os
@@ -18,6 +17,7 @@ from typing import Any
 
 import anthropic
 from dispatch import (
+    ENVIRONMENT_LOCK_KEY,
     LOCK_FILE_PATH,
     STARTING_PERMISSIONS,
     WORKFLOW_LOGIN,
@@ -33,12 +33,24 @@ from security_scan import ThreadSnapshot, canonical_json, find_admission_problem
 REPRO_LABEL = "factory-repro"
 REPRODUCED_LABEL = "bug-reproduced"
 CANNOT_REPRODUCE_LABEL = "cannot reproduce"
-REPRO_AGENT_LOCK_KEY = "./agents/issue-reproducer.md"
-REPRO_ENVIRONMENT_LOCK_KEY = "./environments/phoenix-repro.yaml"
+REPRO_AGENT_LOCK_KEY = "./agents/bug-reproducer.md"
+PUBLIC_ISSUE_PROMPT = """Verify the checkout matches the supplied SHA before setup. Read the
+Reproduce section of factory/agents/bug-reproducer.md for local testing guidance. Use only the
+screened snapshot as evidence. Use locally authored tests and synthetic data. Stop if the report
+involves a possible vulnerability, abuse, a deployed system, or private data. Leave issue links,
+attachments, and supplied scripts untouched. Work locally and stop any server you start.
+
+Finish with one line in the form FACTORY_REPRO=<outcome>: <evidence>. Include the tested setup,
+actual steps, and observation. Use reproduced only if the reported symptom appeared.
+Use not_reproduced only after a comparable test completed without the symptom. Use
+needs_information if an essential detail is missing, and inconclusive for other gaps,
+including setup, version mismatch, or intermittency. Explain what happened or what is needed.
+Use single-line plain English, at most 1,500 characters, for a public comment.
+Omit raw inputs, logs, credentials, links, and private or identifying data."""
 REPORT_MARKER = "<!-- factory-repro:"
 REPORT_PREFIX = "FACTORY_REPRO="
 WATCH_SECONDS = 30 * 60
-MAX_REPORT_FIELD_LENGTH = 500
+MAX_EVIDENCE_LENGTH = 1500
 UNSAFE_REPORT_TEXT = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f]")
 
 
@@ -64,48 +76,21 @@ OUTCOME_MESSAGES = {
 @dataclass(frozen=True)
 class ReproReport:
     outcome: Outcome
-    setup: str
-    steps: str
-    observation: str
+    evidence: str
 
 
 def parse_report(*, text: str) -> ReproReport:
-    line = text.strip().rsplit("\n", 1)[-1]
+    line = text.strip()
     if not line.startswith(REPORT_PREFIX):
         raise ValueError("Missing Factory reproduction result")
-    details = json.loads(line.removeprefix(REPORT_PREFIX))
-    if not isinstance(details, dict) or details.keys() != {
-        "outcome",
-        "setup",
-        "steps",
-        "observation",
-    }:
-        raise ValueError("Invalid Factory reproduction result fields")
-    outcome = Outcome(details["outcome"])
-    for field in ("setup", "steps", "observation"):
-        value = details[field]
-        if (
-            not isinstance(value, str)
-            or not value.strip()
-            or len(value) > MAX_REPORT_FIELD_LENGTH
-            or UNSAFE_REPORT_TEXT.search(value)
-        ):
-            raise ValueError("Invalid Factory reproduction evidence")
-    return ReproReport(
-        outcome=outcome,
-        setup=details["setup"].strip(),
-        steps=details["steps"].strip(),
-        observation=details["observation"].strip(),
-    )
+    outcome, _, evidence = line.removeprefix(REPORT_PREFIX).partition(": ")
+    if not evidence or len(evidence) > MAX_EVIDENCE_LENGTH or UNSAFE_REPORT_TEXT.search(evidence):
+        raise ValueError("Invalid Factory reproduction evidence")
+    return ReproReport(outcome=Outcome(outcome), evidence=evidence)
 
 
 def render_report(*, report: ReproReport, sha: str) -> str:
-    return (
-        f"{OUTCOME_MESSAGES[report.outcome]} Tested revision: `{sha}`.\n\n"
-        f"    Setup: {report.setup}\n"
-        f"    Steps: {report.steps}\n"
-        f"    Observation: {report.observation}"
-    )
+    return f"{OUTCOME_MESSAGES[report.outcome]} Tested revision: `{sha}`.\n\n    {report.evidence}"
 
 
 def is_repro_comment(*, comment: dict[str, Any]) -> bool:
@@ -148,8 +133,23 @@ def start_repro_session(
 ) -> str:
     lock = json.loads(LOCK_FILE_PATH.read_text())
     session = client.beta.sessions.create(
-        agent=read_lock_id(lock=lock, lock_key=REPRO_AGENT_LOCK_KEY),
-        environment_id=read_lock_id(lock=lock, lock_key=REPRO_ENVIRONMENT_LOCK_KEY),
+        agent={
+            "type": "agent_with_overrides",
+            "id": read_lock_id(lock=lock, lock_key=REPRO_AGENT_LOCK_KEY),
+            "system": PUBLIC_ISSUE_PROMPT,
+            "mcp_servers": [],
+            "tools": [
+                {
+                    "type": "agent_toolset_20260401",
+                    "default_config": {"enabled": False},
+                    "configs": [
+                        {"name": tool, "enabled": True}
+                        for tool in ("bash", "read", "write", "edit", "grep", "glob")
+                    ],
+                }
+            ],
+        },
+        environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
         title=f"repro: {repo}#{issue_number}",
         metadata={"repo": repo, "issues": json.dumps([issue_number]), "lane": "repro", "sha": sha},
         budget={"type": "limit", "max_list_cost": {"amount": "300", "currency": "USD"}},
@@ -207,7 +207,7 @@ def reproduce(
                     client=client, session_id=session_id, completed_at=idle.processed_at
                 )
             )
-        except (ValueError, TypeError):
+        except ValueError:
             return None
 
 
@@ -259,19 +259,11 @@ def run_repro(*, repo: str, issue_number: int, sha: str, manual: bool, sender: s
     )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Attempt to reproduce one Phoenix bug.")
-    parser.add_argument("--issue", required=True, type=int)
-    parser.add_argument("--manual", action="store_true")
-    args = parser.parse_args()
+if __name__ == "__main__":
     run_repro(
         repo=os.environ["GITHUB_REPOSITORY"],
-        issue_number=args.issue,
+        issue_number=int(os.environ["ISSUE_NUMBER"]),
         sha=os.environ["GITHUB_SHA"],
-        manual=args.manual,
+        manual=os.environ.get("TRIGGER_LABEL") == REPRO_LABEL,
         sender=os.environ["GITHUB_ACTOR"],
     )
-
-
-if __name__ == "__main__":
-    main()
