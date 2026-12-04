@@ -347,13 +347,9 @@ function EvaluatorTimeSeriesChart({
   const costAxisProps =
     metric === "cost"
       ? getCostAxisProps({
-          values: chartData.map((row) =>
-            series.reduce(
-              (total, { dataKey }) =>
-                total + (isDataKeyHidden(dataKey) ? 0 : (row[dataKey] ?? 0)),
-              0
-            )
-          ),
+          rows: chartData,
+          dataKeys: series.map(({ dataKey }) => dataKey),
+          isDataKeyHidden,
         })
       : undefined;
   // Hovering an evaluator in the legend brings its series forward.

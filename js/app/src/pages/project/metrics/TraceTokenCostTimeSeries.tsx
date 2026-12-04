@@ -130,11 +130,9 @@ export function TraceTokenCostTimeSeries({
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
     useInteractiveLegend();
   const costAxisProps = getCostAxisProps({
-    values: chartData.map(
-      (datum) =>
-        (isDataKeyHidden("prompt") ? 0 : (datum.prompt ?? 0)) +
-        (isDataKeyHidden("completion") ? 0 : (datum.completion ?? 0))
-    ),
+    rows: chartData,
+    dataKeys: ["prompt", "completion"],
+    isDataKeyHidden,
   });
   return (
     <TimeRangeChartBrush

@@ -1,7 +1,13 @@
 import { getCostAxisProps } from "../costAxis";
 
-function getTickLabels(values: number[]) {
-  const { ticks, tickFormatter } = getCostAxisProps({ values });
+const showAllDataKeys = () => false;
+
+function getTickLabels(costs: number[]) {
+  const { ticks, tickFormatter } = getCostAxisProps({
+    rows: costs.map((cost) => ({ cost })),
+    dataKeys: ["cost"],
+    isDataKeyHidden: showAllDataKeys,
+  });
   return ticks?.map(tickFormatter);
 }
 
@@ -38,10 +44,43 @@ describe("getCostAxisProps", () => {
 
   it("leaves the ticks to recharts when no cost is above zero", () => {
     const { domain, ticks, tickFormatter } = getCostAxisProps({
-      values: [0, 0],
+      rows: [{ cost: 0 }, { cost: 0 }],
+      dataKeys: ["cost"],
+      isDataKeyHidden: showAllDataKeys,
     });
     expect(domain).toBeUndefined();
     expect(ticks).toBeUndefined();
     expect(tickFormatter(0)).toEqual("$0");
+  });
+
+  it("fits the axis to the tallest stack of series", () => {
+    const { domain } = getCostAxisProps({
+      rows: [
+        { prompt: 0.0003, completion: 0.0005 },
+        { prompt: 0.0002, completion: null },
+        { prompt: 0.0004 },
+      ],
+      dataKeys: ["prompt", "completion"],
+      isDataKeyHidden: showAllDataKeys,
+    });
+    expect(domain).toEqual([0, 0.0008]);
+  });
+
+  it("refits the axis to the series the legend leaves visible", () => {
+    const { domain, ticks, tickFormatter } = getCostAxisProps({
+      rows: [
+        { prompt: 0.0003, completion: 0.0005 },
+        { prompt: 0.0002, completion: 0.004 },
+      ],
+      dataKeys: ["prompt", "completion"],
+      isDataKeyHidden: (dataKey) => dataKey === "completion",
+    });
+    expect(domain).toEqual([0, 0.0003]);
+    expect(ticks?.map(tickFormatter)).toEqual([
+      "$0",
+      "$0.0001",
+      "$0.0002",
+      "$0.0003",
+    ]);
   });
 });

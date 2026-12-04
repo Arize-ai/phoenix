@@ -11,17 +11,35 @@ export type CostAxisProps = Partial<RoundedLinearAxis> & {
 };
 
 /**
- * Props for a chart's cost axis: round ticks that fit the costs, labeled with
- * the decimals their step needs. With no cost above zero there is no step to
- * go by, so recharts places the ticks and `formatCost` labels them.
- * @param values Each bar's stacked cost, counting only visible series
+ * Props for a chart's cost axis: round ticks that fit the tallest stack of
+ * visible series, labeled with the decimals their step needs. Hiding a series
+ * in the legend takes its costs off the axis, so the axis fits what is drawn.
+ * With no cost above zero there is no step to go by, so recharts places the
+ * ticks and `formatCost` labels them.
+ * @param rows The chart's rows, one stacked bar each
+ * @param dataKeys The keys of the stacked cost series
+ * @param isDataKeyHidden Whether the legend hides a series
  */
-export function getCostAxisProps({
-  values,
+export function getCostAxisProps<DataKey extends string>({
+  rows,
+  dataKeys,
+  isDataKeyHidden,
 }: {
-  values: ReadonlyArray<number>;
+  rows: ReadonlyArray<Partial<Record<DataKey, unknown>>>;
+  dataKeys: ReadonlyArray<DataKey>;
+  isDataKeyHidden: (dataKey: DataKey) => boolean;
 }): CostAxisProps {
-  const axis = getRoundedLinearAxis({ values });
+  const visibleDataKeys = dataKeys.filter(
+    (dataKey) => !isDataKeyHidden(dataKey)
+  );
+  const axis = getRoundedLinearAxis({
+    values: rows.map((row) =>
+      visibleDataKeys.reduce((stackedCost, dataKey) => {
+        const cost = row[dataKey];
+        return stackedCost + (typeof cost === "number" ? cost : 0);
+      }, 0)
+    ),
+  });
   if (axis == null) {
     return { tickFormatter: formatCost };
   }

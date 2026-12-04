@@ -67,14 +67,15 @@ export function ExperimentCostChart({
           ? 0
           : (baselineExperiment.completionCost ?? 0));
   const costAxisProps = getCostAxisProps({
-    values: [
-      ...chartData.map(
-        (datum) =>
-          (isDataKeyHidden("prompt") ? 0 : (datum.prompt ?? 0)) +
-          (isDataKeyHidden("completion") ? 0 : (datum.completion ?? 0))
-      ),
-      baselineCost ?? 0,
+    rows: [
+      ...chartData,
+      {
+        prompt: baselineExperiment?.promptCost,
+        completion: baselineExperiment?.completionCost,
+      },
     ],
+    dataKeys: ["prompt", "completion"],
+    isDataKeyHidden,
   });
   return (
     <ChartEmptyStateOverlay
