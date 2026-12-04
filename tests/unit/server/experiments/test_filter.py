@@ -1,6 +1,9 @@
+from datetime import datetime, timezone
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.engine import Dialect
 
 from phoenix.db import models
 from phoenix.server.experiment_filters import (
@@ -17,9 +20,7 @@ from phoenix.server.experiments.filter import compile_experiment_filter
         'metadata["value"] in [0.7, 2]',
         'metadata["value"] not in [-1, 2]',
         'metadata["flag"] in [True, False]',
-        '"REFUND_%" in description',
         '"x" not in metadata["label"]',
-        'not (name == "x" or repetitions < 3)',
         "0 < repetitions < 3",
         'float(metadata["value"]) / repetitions > 0.2',
         'str(metadata["value"]) == "3"',
@@ -28,7 +29,6 @@ from phoenix.server.experiments.filter import compile_experiment_filter
         'created_at > "2026-01-01T00:00:00Z"',
         '"2026-01-01T00:00:00+01:00" > updated_at',
         'metadata["value"] is None',
-        "None is not description",
         "name in []",
         "name not in []",
         'metadata["x"] > metadata["y"]',
@@ -39,6 +39,106 @@ def test_compiles_for_both_databases(condition: str) -> None:
     statement = apply_experiment_filter(condition=condition, stmt=select(models.Experiment))
     for dialect in (sqlite.dialect(), postgresql.dialect()):  # type: ignore[no-untyped-call]
         assert "WHERE" in str(statement.compile(dialect=dialect))
+
+
+@pytest.mark.parametrize(
+    ("condition", "sqlite_predicate", "postgresql_predicate"),
+    [
+        (
+            'not (name == "x" or repetitions < 3)',
+            (
+                "NOT (experiments.name = ? OR "
+                "CAST(experiments.repetitions AS NUMERIC) < CAST(? AS NUMERIC))",
+                ("x", 3),
+            ),
+            (
+                "NOT (experiments.name = ?::VARCHAR OR "
+                "CAST(experiments.repetitions AS NUMERIC) < CAST(?::BIGINT AS NUMERIC))",
+                ("x", 3),
+            ),
+        ),
+        (
+            'name in ["alpha", "beta"]',
+            ("experiments.name IN (?, ?)", ("alpha", "beta")),
+            ("experiments.name IN (?::VARCHAR, ?::VARCHAR)", ("alpha", "beta")),
+        ),
+        (
+            '"REFUND_%" in description',
+            (
+                "text_contains(text_casefold(experiments.description), text_casefold(?)) = 1",
+                ("REFUND_%",),
+            ),
+            (
+                "experiments.description ILIKE concat(?::VARCHAR, "
+                "replace(replace(replace(?::VARCHAR, ?::VARCHAR, ?::VARCHAR), "
+                "?::VARCHAR, ?::VARCHAR), ?::VARCHAR, ?::VARCHAR), ?::VARCHAR)",
+                ("%", "REFUND_%", "\\", "\\\\", "%", r"\%", "_", r"\_", "%"),
+            ),
+        ),
+        (
+            'created_at > "2026-01-01T01:00:00+01:00"',
+            ("experiments.created_at > ?", (datetime(2026, 1, 1, tzinfo=timezone.utc),)),
+            (
+                "experiments.created_at > ?::TIMESTAMP WITH TIME ZONE",
+                (datetime(2026, 1, 1, tzinfo=timezone.utc),),
+            ),
+        ),
+        (
+            "None is not description",
+            ("experiments.description IS NOT NULL", ()),
+            ("experiments.description IS NOT NULL", ()),
+        ),
+    ],
+)
+def test_compiles_parameterized_predicate(
+    condition: str,
+    sqlite_predicate: tuple[str, tuple[object, ...]],
+    postgresql_predicate: tuple[str, tuple[object, ...]],
+) -> None:
+    statement = apply_experiment_filter(condition=condition, stmt=select(models.Experiment.id))
+    for dialect, (expected_sql, expected_parameters) in (
+        (sqlite.dialect(), sqlite_predicate),
+        (postgresql.dialect(paramstyle="qmark"), postgresql_predicate),  # type: ignore[no-untyped-call]
+    ):
+        compiled = statement.compile(dialect=dialect, compile_kwargs={"render_postcompile": True})
+        assert str(compiled).partition("\nWHERE ")[2] == expected_sql
+        assert tuple(compiled.params[name] for name in compiled.positiontup or ()) == (
+            expected_parameters
+        )
+
+
+@pytest.mark.parametrize(
+    ("dialect", "json_type_sql", "text_extraction_sql"),
+    [
+        (
+            sqlite.dialect(),
+            "json_type(experiments.metadata, ?) IN (?, ?)",
+            "CAST(CAST(JSON_EXTRACT(experiments.metadata, ?) AS VARCHAR) AS VARCHAR) END = ?",
+        ),
+        (
+            postgresql.dialect(paramstyle="qmark"),  # type: ignore[no-untyped-call]
+            "jsonb_typeof((experiments.metadata #> ?)) = ?::VARCHAR",
+            "CAST(CAST((experiments.metadata #>> ?) AS VARCHAR) AS VARCHAR) END = ?::VARCHAR",
+        ),
+    ],
+)
+def test_compiles_parameterized_metadata_path(
+    dialect: Dialect,
+    json_type_sql: str,
+    text_extraction_sql: str,
+) -> None:
+    statement = apply_experiment_filter(
+        condition='metadata["details"]["model"] == "gpt-5"',
+        stmt=select(models.Experiment.id),
+    )
+    compiled = statement.compile(dialect=dialect, compile_kwargs={"render_postcompile": True})
+    predicate = str(compiled).partition("\nWHERE ")[2]
+    assert json_type_sql in predicate
+    assert predicate.endswith(text_extraction_sql)
+    assert tuple(compiled.params[name] for name in (compiled.positiontup or ())[-2:]) == (
+        ["details", "model"],
+        "gpt-5",
+    )
 
 
 @pytest.mark.parametrize(
