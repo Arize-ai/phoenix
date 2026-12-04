@@ -133,6 +133,12 @@ export function DecisionPromptEditor({
   const decisionPrompt = usePlaygroundContext(
     selectPlaygroundInstanceDecisionPrompt(instanceId)
   );
+  const externalRevision = usePlaygroundContext((state) =>
+    decisionPromptId != null
+      ? (state.externallyUpdatedDecisionPromptRevisionById[decisionPromptId] ??
+        0)
+      : 0
+  );
   const updateDecisionPrompt = usePlaygroundContext(
     (state) => state.updateDecisionPrompt
   );
@@ -234,9 +240,9 @@ export function DecisionPromptEditor({
           </Alert>
         ) : null}
         <DecisionStateEditor
-          // Loading replaces the draft and its id; typing must keep the
-          // editor mounted.
-          editorKey={`${instanceId}-${decisionPromptId}`}
+          // Loading replaces the draft and its id, and an external edit bumps
+          // the revision; typing must keep the editor mounted.
+          editorKey={`${instanceId}-${decisionPromptId}-${externalRevision}`}
           state={state}
           templateFormat={templateFormat}
           isDisabled={isRunning}
@@ -264,6 +270,7 @@ export function DecisionPromptEditor({
               isDisabled={isRunning}
               canRemove={request.questions.length > 1}
               onTouch={touch}
+              externalRevision={externalRevision}
               onChange={(patch) => updateQuestion(question.id, patch)}
               onRemove={() => {
                 update({
