@@ -11,14 +11,16 @@ class DatasetEvaluatorFields(BaseModel):
     id: str
     name: str
     input_mapping: "DatasetEvaluatorFieldsInputMapping" = Field(alias="inputMapping")
-    output_configs: list[
-        Annotated[
-            Union[
-                "DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfig",
-                "DatasetEvaluatorFieldsOutputConfigsContinuousAnnotationConfig",
-                "DatasetEvaluatorFieldsOutputConfigsFreeformAnnotationConfig",
-            ],
-            Field(discriminator="typename__"),
+    output_configs: Optional[
+        list[
+            Annotated[
+                Union[
+                    "DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfig",
+                    "DatasetEvaluatorFieldsOutputConfigsContinuousAnnotationConfig",
+                    "DatasetEvaluatorFieldsOutputConfigsFreeformAnnotationConfig",
+                ],
+                Field(discriminator="typename__"),
+            ]
         ]
     ] = Field(alias="outputConfigs")
     evaluator: Union[
