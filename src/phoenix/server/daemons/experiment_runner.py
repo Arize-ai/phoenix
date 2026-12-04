@@ -243,9 +243,9 @@ def _output_configs_for_eval_run(
 
     Annotation and subscription chunk names come from each output config's ``name``.
     Prefer ``dataset_evaluators.output_configs`` from the database; fall back to the
-    hydrated evaluator only when the row has no stored configs.
+    hydrated evaluator only when the row stores NULL, which means it inherits.
     """
-    if dataset_evaluator.output_configs:
+    if dataset_evaluator.output_configs is not None:
         return list(dataset_evaluator.output_configs)
     return list(evaluator.output_configs)
 
