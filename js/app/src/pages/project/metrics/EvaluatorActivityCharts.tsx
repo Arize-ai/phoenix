@@ -3,11 +3,8 @@ import { graphql } from "react-relay";
 import type { TooltipContentProps } from "recharts";
 import {
   Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   ComposedChart,
-  LabelList,
   Line,
   Tooltip,
   XAxis,
@@ -19,6 +16,7 @@ import type { ColorPreviewShape } from "@phoenix/components/chart";
 import {
   CATEGORICAL_CHART_COLORS,
   ChartEmptyStateOverlay,
+  ChartPanel,
   ChartSkeleton,
   ChartResponsiveContainer,
   ChartTooltip,
@@ -29,14 +27,11 @@ import {
   compactYAxisProps,
   defaultCartesianGridProps,
   defaultTooltipProps,
-  defaultXAxisProps,
-  defaultYAxisProps,
   getCategoryChartColor,
   getCostAxisProps,
   InteractiveLegend,
   stackedBarSeparatorProps,
   TimeRangeChartBrush,
-  truncateModelName,
   useBinTimeTickFormatter,
   useCategoryChartColors,
   useGrayscaleCategoricalColors,
@@ -60,14 +55,16 @@ import {
   getQueueSizeRows,
   getQueueThroughputRows,
 } from "@phoenix/pages/project/metrics/queueThroughput";
-import type { ProjectMetricViewProps } from "@phoenix/pages/project/metrics/types";
+import type {
+  ProjectMetricChartPanelProps,
+  ProjectMetricViewProps,
+} from "@phoenix/pages/project/metrics/types";
 import {
   PROJECT_METRICS_CHART_SYNC_ID,
   useMetricQueryFetchKey,
 } from "@phoenix/pages/project/metrics/types";
 import {
   costFormatter,
-  formatPercentShort,
   intFormatter,
   intShortFormatter,
 } from "@phoenix/utils/numberFormatUtils";
@@ -83,11 +80,17 @@ import type {
 } from "./evaluatorActivity";
 import {
   getDurationTicks,
-  getEvaluatorCostRanking,
   getEvaluatorSeries,
   getEvaluatorTimeSeriesRows,
   hasEvaluatorMetricData,
 } from "./evaluatorActivity";
+import type { ResourceShareMetric } from "./resourceShare";
+import {
+  getResourceShareRows,
+  isTracedResourceShareMetric,
+  RESOURCE_SHARE_METRICS,
+} from "./resourceShare";
+import { ResourceShareChart, ResourceShareMenu } from "./ResourceShareChart";
 
 /**
  * A chart query's `resetKey` for `useRefreshingLazyLoadQuery`: its variables
@@ -185,6 +188,7 @@ function useEvaluatorActivity({
                   evaluatedCount
                   failedCount
                   cost
+                  evaluationSeconds
                 }
                 series {
                   timestamp
@@ -518,99 +522,70 @@ export function CostOverTimeByEvaluatorTimeSeries(
   );
 }
 
-export function CostByEvaluator({
+/** Each evaluator's part of the project's cost, time, or evaluations. */
+export function EvaluatorSharePanel({
+  title,
+  subtitle,
+  help,
+  fillHeight,
   projectId,
   timeRange,
-}: ProjectMetricViewProps) {
+}: ProjectMetricChartPanelProps) {
+  const [metric, setMetric] = useState<ResourceShareMetric>("cost");
+  const metricLabel = RESOURCE_SHARE_METRICS.find(
+    ({ id }) => id === metric
+  )?.label;
+  return (
+    <ChartPanel
+      title={`${title} · ${metricLabel}`}
+      subtitle={subtitle}
+      help={help}
+      fillHeight={fillHeight}
+      actions={<ResourceShareMenu metric={metric} onMetricChange={setMetric} />}
+    >
+      <EvaluatorShareChart
+        projectId={projectId}
+        timeRange={timeRange}
+        metric={metric}
+      />
+    </ChartPanel>
+  );
+}
+
+function EvaluatorShareChart({
+  projectId,
+  timeRange,
+  metric,
+}: Pick<ProjectMetricViewProps, "projectId" | "timeRange"> & {
+  metric: ResourceShareMetric;
+}) {
   const { isLoading, groups, series, getDataKey } = useEvaluatorActivity({
     projectId,
     timeRange,
   });
-  const getColor = useEvaluatorSeriesColor();
   if (isLoading) {
     return <ChartSkeleton />;
   }
-  const chartData = getEvaluatorCostRanking({ groups, series, getDataKey });
-  const seriesByDataKey = new Map(series.map((s) => [s.dataKey, s]));
+  const rows = getResourceShareRows({
+    groups,
+    metric,
+    series: series.map(({ dataKey, name, colorIndex }) => ({
+      key: dataKey,
+      name,
+      colorIndex,
+    })),
+    getSeriesKey: (group) => getDataKey(group.projectEvaluator?.id),
+  });
   return (
-    <ChartEmptyStateOverlay
-      isEmpty={chartData.length === 0}
-      message="No evaluator cost in this time range"
-      chartType="barHorizontal"
-    >
-      <ChartResponsiveContainer>
-        <BarChart
-          data={chartData}
-          layout="vertical"
-          margin={{ ...compactChartMargin, right: 56 }}
-          barSize={10}
-        >
-          <XAxis {...defaultXAxisProps} type="number" hide />
-          <YAxis
-            {...defaultYAxisProps}
-            dataKey="name"
-            type="category"
-            width={120}
-            axisLine={false}
-            tickLine={false}
-            tickMargin={4}
-            tickFormatter={truncateModelName}
-          />
-          <Tooltip
-            content={({ active, payload }) => {
-              const rank = payload?.[0]?.payload as
-                | (typeof chartData)[number]
-                | undefined;
-              if (!active || rank == null) {
-                return null;
-              }
-              const evaluatorSeries = seriesByDataKey.get(rank.dataKey);
-              return (
-                <ChartTooltip>
-                  <ChartTooltipItem
-                    color={
-                      evaluatorSeries
-                        ? getColor(evaluatorSeries)
-                        : "transparent"
-                    }
-                    shape="circle"
-                    name={rank.name}
-                    value={costFormatter(rank.cost)}
-                  />
-                  <Text size="S" color="text-700">
-                    {`${formatPercentShort(rank.share)} of the total`}
-                  </Text>
-                </ChartTooltip>
-              );
-            }}
-            {...defaultTooltipProps}
-          />
-          <Bar
-            dataKey="cost"
-            radius={2}
-            minPointSize={2}
-            isAnimationActive={false}
-          >
-            {chartData.map((rank) => {
-              const evaluatorSeries = seriesByDataKey.get(rank.dataKey);
-              return (
-                <Cell
-                  key={rank.dataKey}
-                  fill={evaluatorSeries ? getColor(evaluatorSeries) : undefined}
-                />
-              );
-            })}
-            <LabelList
-              dataKey="cost"
-              position="right"
-              formatter={(value) => costFormatter(Number(value))}
-              fill="var(--chart-axis-text-color)"
-              fontSize={12}
-            />
-          </Bar>
-        </BarChart>
-      </ChartResponsiveContainer>
-    </ChartEmptyStateOverlay>
+    <ResourceShareChart
+      rows={rows}
+      metric={metric}
+      emptyMessage={
+        isTracedResourceShareMetric(metric)
+          ? "Nothing traced by evaluators in this time range"
+          : "No evaluations in this time range"
+      }
+    />
   );
 }
 

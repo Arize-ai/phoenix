@@ -76,7 +76,6 @@ import {
   formatSamplingRate,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
-import { ProjectEvaluatorLoadCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import {
   EvaluatorResultsProvider,
   ProjectEvaluatorMeanScoreCellSkeleton,
@@ -100,6 +99,8 @@ import { ProjectEvaluatorSelectionToolbar } from "@phoenix/pages/project/evaluat
 import { ProjectEvaluatorsEmptyState } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsEmptyState";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
+import { ProjectEvaluatorTimeShareCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShareCell";
+import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 const PAGE_SIZE = 30;
@@ -152,12 +153,6 @@ const readRow = (
           oldestWaitingOrRetryingAt
         }
         tracingEnabled
-        evaluationLoad {
-          evaluationCount
-          meanEvaluationSeconds
-          shareOfEvaluationTime
-          excludesUntracedEvaluators
-        }
         evaluator {
           id
           kind
@@ -271,7 +266,11 @@ const readRow = (
   };
 };
 
-type TableRow = ReturnType<typeof readRow>;
+type TableRow = ReturnType<typeof readRow> & {
+  timeShare: { seconds: number; share: number } | undefined;
+  /** Whether the project's evaluation time leaves out an untraced evaluator. */
+  timeShareExcludesUntracedEvaluators: boolean;
+};
 
 export function ProjectEvaluatorsTable({
   project,
@@ -326,6 +325,15 @@ export function ProjectEvaluatorsTable({
         scoreTimeBinConfig: { type: "TimeBinConfig!" }
         includeMeanScore: { type: "Boolean!" }
       ) {
+        evaluationActivity(timeRange: $timeRange) {
+          excludesUntracedEvaluators
+          groups {
+            projectEvaluator {
+              id
+            }
+            evaluationSeconds
+          }
+        }
         evaluators(first: $first, after: $after, filter: $filter)
           @connection(key: "ProjectEvaluatorsTable_evaluators") {
           __id
@@ -478,10 +486,18 @@ export function ProjectEvaluatorsTable({
       },
     });
   }, [_loadNext, trimmedFilter, timeRange, scoreWindow, includeMeanScore]);
-  const tableData = useMemo(
-    () => data.evaluators.edges.map(({ node }) => readRow(node)),
-    [data.evaluators.edges]
-  );
+  const tableData = useMemo<TableRow[]>(() => {
+    const timeShares = getEvaluationTimeShares(data.evaluationActivity.groups);
+    return data.evaluators.edges.map(({ node }) => {
+      const row = readRow(node);
+      return {
+        ...row,
+        timeShare: timeShares.get(row.id),
+        timeShareExcludesUntracedEvaluators:
+          data.evaluationActivity.excludesUntracedEvaluators,
+      };
+    });
+  }, [data.evaluators.edges, data.evaluationActivity]);
   const evaluatorsById = useMemo<ProjectEvaluatorSelection>(
     () =>
       Object.fromEntries(
@@ -575,9 +591,13 @@ export function ProjectEvaluatorsTable({
         size: 130,
         meta: { textAlign: "right" },
         cell: ({ row }) => (
-          <ProjectEvaluatorLoadCell
-            evaluationLoad={row.original.evaluationLoad}
+          <ProjectEvaluatorTimeShareCell
+            timeShare={row.original.timeShare}
             isTracingEnabled={row.original.tracingEnabled}
+            excludesUntracedEvaluators={
+              row.original.timeShareExcludesUntracedEvaluators
+            }
+            scope="project"
           />
         ),
       },

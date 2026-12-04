@@ -8,6 +8,7 @@ export type EvaluatorActivityGroup = {
   readonly evaluatedCount: number;
   readonly failedCount: number;
   readonly cost: number | null;
+  readonly evaluationSeconds: number | null;
 };
 
 export type EvaluatorActivityBinGroup = {
@@ -170,53 +171,6 @@ export function hasEvaluatorMetricData({
     default:
       return assertUnreachable(metric);
   }
-}
-
-export type EvaluatorCostRank = {
-  dataKey: string;
-  name: string;
-  cost: number;
-  /** Percent of the evaluators' total cost, e.g. 84 for 84%. */
-  share: number;
-};
-
-/** The series that recorded a cost in the range, $0 included, most expensive first. */
-export function getEvaluatorCostRanking({
-  groups,
-  series,
-  getDataKey,
-}: {
-  groups: ReadonlyArray<EvaluatorActivityGroup>;
-  series: ReadonlyArray<EvaluatorSeries>;
-  getDataKey: (projectEvaluatorId: string | null | undefined) => string;
-}): EvaluatorCostRank[] {
-  const costByDataKey = new Map<string, number>();
-  for (const group of groups) {
-    if (group.cost == null) {
-      continue;
-    }
-    const dataKey = getDataKey(group.projectEvaluator?.id);
-    costByDataKey.set(dataKey, (costByDataKey.get(dataKey) ?? 0) + group.cost);
-  }
-  const totalCost = [...costByDataKey.values()].reduce(
-    (total, cost) => total + cost,
-    0
-  );
-  return series
-    .flatMap(({ dataKey, name }) => {
-      const cost = costByDataKey.get(dataKey);
-      return cost == null
-        ? []
-        : [
-            {
-              dataKey,
-              name,
-              cost,
-              share: totalCost > 0 ? (cost / totalCost) * 100 : 0,
-            },
-          ];
-    })
-    .sort((a, b) => b.cost - a.cost);
 }
 
 const DURATION_TICK_STEPS_SECONDS = [

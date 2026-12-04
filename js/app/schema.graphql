@@ -2843,6 +2843,12 @@ type EvaluationActivityGroup {
   evaluationSeconds: Float
 }
 
+"""What server-wide evaluation activity is grouped by."""
+enum EvaluationActivityGrouping {
+  PROJECT
+  PROJECT_EVALUATOR
+}
+
 type EvaluationChunk implements ChatCompletionSubscriptionPayload {
   datasetExampleId: ID
   repetitionNumber: Int
@@ -6147,9 +6153,9 @@ type Query {
   evaluationQueue: EvaluationQueue!
 
   """
-  Evaluation activity of every project evaluator on the server, grouped by project. Finished span evaluations are deleted once older than the online evaluation retention period, so a range reaching past it counts less than it covers.
+  Evaluation activity of every project evaluator on the server, grouped by project or by project evaluator. Finished span evaluations are deleted once older than the online evaluation retention period, so a range reaching past it counts less than it covers.
   """
-  evaluationActivity(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): EvaluationActivity!
+  evaluationActivity(timeRange: TimeRange!, timeBinConfig: TimeBinConfig, groupBy: EvaluationActivityGrouping! = PROJECT): EvaluationActivity!
 
   """
   Persisted assistant chat sessions, most recently active first. By default, users see their own sessions. Admins can pass viewerOnly: false to see all sessions. When authentication is disabled, all sessions are returned.
