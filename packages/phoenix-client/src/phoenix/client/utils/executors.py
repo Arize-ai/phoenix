@@ -341,8 +341,14 @@ class AsyncExecutor(Executor):
                         generate_task.cancel()
                         try:
                             await asyncio.wait_for(generate_task, timeout=1)
-                        except (asyncio.TimeoutError, asyncio.CancelledError):
+                        except asyncio.TimeoutError:
                             pass
+                        except asyncio.CancelledError:
+                            # The generation's own cancellation ends here; a cancellation of
+                            # this worker is the caller's and has to keep propagating.
+                            current_task = asyncio.current_task()
+                            if current_task is not None and current_task.cancelling():
+                                raise
                     details = cast(ExecutionDetails, execution_details[index])
                     details.log_exception(TimeoutError(f"Task timed out after {self.timeout}s"))
                     details.log_runtime(task_start_time)

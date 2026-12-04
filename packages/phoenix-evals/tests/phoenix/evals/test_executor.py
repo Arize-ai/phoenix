@@ -867,3 +867,34 @@ async def test_async_executor_cancel_restores_termination_signal_handler() -> No
         release.set()
         signal.signal(signal.SIGINT, previous_handler)
         await asyncio.sleep(0)
+
+
+async def test_async_executor_cancel_during_timeout_cleanup_starts_no_new_generation() -> None:
+    cleanup_started = asyncio.Event()
+    started_payloads: list[int] = []
+
+    async def generate(payload: int) -> int:
+        started_payloads.append(payload)
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            cleanup_started.set()
+            await asyncio.sleep(0.5)
+            raise
+        return payload
+
+    executor = AsyncExecutor(
+        generate,
+        timeout=1,
+        max_retries=1,
+        concurrency=1,
+        enable_dynamic_concurrency=False,
+    )
+    execution = asyncio.create_task(executor.execute([1]))
+    await cleanup_started.wait()
+
+    execution.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await execution
+
+    assert started_payloads == [1]
