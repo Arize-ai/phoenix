@@ -1506,11 +1506,7 @@ async def test_span_evaluator_skips_spans_that_arrived_before_it_started(
     async with db() as session:
         new_span = await _add_span(session, await session.get_one(models.Trace, trace.id))
 
-    producer = SpanEvaluationProducer(
-        db, visibility_lag_seconds=0, catch_up_scan_interval_seconds=0
-    )
-    await producer._tick()
-    await producer._tick()
+    await SpanEvaluationProducer(db, catch_up_scan_interval_seconds=0)._tick()
 
     async with db() as session:
         queued = set(

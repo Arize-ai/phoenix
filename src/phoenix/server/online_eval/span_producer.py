@@ -3,22 +3,30 @@
 The producer runs on every replica. The ``span-producer`` scan lease is advisory: it keeps
 one replica scanning at a time so scans aren't repeated, but no write is fenced on it.
 The unique (span, project evaluator) work-unit key absorbs duplicate inserts. Each tick
-takes the lease and runs retention cleanup, which deletes old finished work. When the high
-water is older than the visibility lag, the tick scans the window from the span cursor to
-the window end per project evaluator and adds the work it finds. A window spans at most
-``max_span_ids_per_tick`` ids, and after a window cut at that limit the next tick starts at
-once. An hourly catch-up scan re-reads a bounded id window behind the span cursor for spans
-an earlier scan passed over: those of an evaluator enabled while that scan ran, those of an
-evaluator whose filter failed when run, and spans that committed later than the visibility lag.
+takes the lease and runs retention cleanup, which deletes old finished work.
 
-The high water and when it was seen are kept in memory, so a replica that takes the lease
-over waits the visibility lag before its first scan.
+Each tick reads the next scan window, the span ids above the last window it read and at
+most ``max_span_ids_per_tick`` ids wide, and queues the window's work per project evaluator
+at once. It keeps the window as an observation: the window's high water, where it ends, its
+gaps (the ids in the window that were not there when it was read), and the database time of
+the read. When more span ids are there to read than the window took, the next tick starts at
+once. Once an observation is older than the visibility lag, a tick settles it: it queues work
+for the gap ids that now exist and moves the span cursor to the window's high water. A gap id
+still absent then is left to the hourly catch-up scan, which re-reads a bounded id window
+behind the span cursor for spans an earlier scan passed over: those read by a tick that loaded
+the evaluators before one was enabled, those of an evaluator whose filter failed when run, and
+spans that committed later than the visibility lag.
 
-Every cursor write is compare-and-set on the position it read, and a scan commits only if
-the cursor still holds the position it scanned against. Retention cleanup deletes finished
-span work below the retention floor, the cursor minus ``catch_up_scan_lookback_span_ids``,
-so no scan may commit against a position the cursor has left: its inserts could recreate
-work whose finished rows were already deleted.
+Observations are kept in memory, so a replica that takes the lease over, or a producer that
+restarts, reads again from the span cursor; spans that already have work are not queued
+again.
+
+Every cursor write is compare-and-set on the position it read, a scan commits only if the
+cursor still holds the position it scanned against, and observations that no longer start
+at the cursor are discarded. Retention cleanup deletes finished span work below the
+retention floor, the cursor minus ``catch_up_scan_lookback_span_ids``, so no scan may commit
+against a position the cursor has left: its inserts could recreate work whose finished rows
+were already deleted.
 """
 
 from __future__ import annotations
@@ -26,8 +34,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from bisect import bisect_right
+from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from operator import itemgetter
 from secrets import token_hex
 from typing import Optional
 
@@ -105,19 +116,30 @@ class _ActiveProjectEvaluator:
         return [sid for sid in span_ids if sample_key(sid) < self.sampling_rate]
 
 
+@dataclass(frozen=True)
+class _Observation:
+    """A scan window as it was read: the span ids above ``low_exclusive`` through the high
+    water, where the window ends, its gaps as the first and last id of each run of ids that
+    were absent, and the database time just after the ids were read."""
+
+    low_exclusive: int
+    high_water: int
+    gaps: tuple[tuple[int, int], ...]
+    observed_at: datetime
+
+
 class SpanEvaluationProducer(DaemonTask):
     """Add span evaluations from the span arrival log.
 
-    The span cursor, ``produced_through_id``, is a scan position in that log: spans above
-    it are still to be scanned, and spans at or below it were scanned for the SPAN project
-    evaluators active when the cursor passed them. It starts at the newest span, so older
-    spans are reached only by the catch-up scan's lookback
-    (``catch_up_scan_lookback_span_ids``), and no scan reaches an evaluator's span start
-    (``project_evaluator_state.span_start_rowid``): an evaluator evaluates only spans that
-    arrive after it is created, enabled, or given a new filter or sampling rate. Trace and
-    session evaluations are added
-    by the sweeping producers instead: a trace or session is due when it goes quiet, which
-    no position in an arrival log can express.
+    The span cursor, ``produced_through_id``, is a position in that log: every span at or
+    below it has had the full visibility lag, so it was scanned when its window was read or,
+    if it committed after that, when the window was settled. Spans above it may already
+    have work. The cursor starts at the newest span, so older spans are reached only by the
+    catch-up scan's lookback (``catch_up_scan_lookback_span_ids``), and no scan reaches an
+    evaluator's span start (``project_evaluator_state.span_start_rowid``), the newest span
+    when the evaluator was created, enabled, or given a new filter or sampling rate. Trace
+    and session evaluations are added by the sweeping producers instead: a trace or session
+    is due when it goes quiet, which no position in an arrival log can express.
     """
 
     def __init__(
@@ -143,8 +165,7 @@ class SpanEvaluationProducer(DaemonTask):
         self._publish_metrics = get_env_enable_prometheus()
         ONLINE_EVAL_ADDED_WORK_UNITS.labels(evaluation_target="SPAN")
         self._last_ingest_sample: Optional[tuple[int, datetime]] = None
-        # The high water and the database time it was read, until the cursor passes it.
-        self._observation: Optional[tuple[int, datetime]] = None
+        self._observations: deque[_Observation] = deque()
 
     async def _run(self) -> None:
         try:
@@ -161,8 +182,8 @@ class SpanEvaluationProducer(DaemonTask):
             await asyncio.shield(asyncio.ensure_future(self._lease.release()))
 
     async def _tick(self) -> bool:
-        """Run one tick, returning whether the cursor advanced through a window cut at
-        ``max_span_ids_per_tick``, so that more of the observed spans are already due."""
+        """Run one tick, returning whether its scan window was cut, so that more spans are
+        already there to read."""
         if not await self._lease.acquire():
             return False
         async with self._db() as session:
@@ -177,42 +198,35 @@ class SpanEvaluationProducer(DaemonTask):
         if cursor is None:
             return False
         produced_through_id = cursor.produced_through_id
+        if self._observations and self._observations[0].low_exclusive != produced_through_id:
+            self._observations.clear()
 
         await self._retention_cleanup(now)
 
-        # The observation the cursor has yet to pass, scanned up to once it is older than the
-        # visibility lag.
-        pending = self._observation
-        if pending is not None and pending[0] <= produced_through_id:
-            pending = None
-        window_end: Optional[int] = None
-        if pending is not None:
-            high_water, observed_at = pending
-            if (now - observed_at).total_seconds() >= self._visibility_lag_seconds:
-                window_end = min(high_water, produced_through_id + self._max_span_ids_per_tick)
-
         active = await self._load_active_project_evaluators()
+        if not await self._lease.renew():
+            return False
 
-        if window_end is not None:
-            if not await self._lease.renew():
+        while (
+            self._observations
+            and (now - self._observations[0].observed_at).total_seconds()
+            >= self._visibility_lag_seconds
+        ):
+            observation = self._observations[0]
+            if not await self._settle_observation(active, observation):
                 return False
-            if not await self._scan_window_and_advance(active, produced_through_id, window_end):
-                return False
-            produced_through_id = window_end
-            if pending is not None and window_end == pending[0]:
-                pending = None
+            produced_through_id = observation.high_water
 
-        if pending is None:
-            await self._record_observation(produced_through_id)
-        else:
-            await self._refresh_gauges(produced_through_id)
+        window_was_cut = await self._scan_next_window(active, produced_through_id)
+        if window_was_cut is None:
+            return False
 
         if time.monotonic() - self._last_catch_up_scan_at >= self._catch_up_scan_interval_seconds:
             if not await self._lease.renew():
                 return False
             await self._catch_up_scan(active, produced_through_id)
             self._last_catch_up_scan_at = time.monotonic()
-        return window_end is not None and pending is not None
+        return window_was_cut
 
     async def _load_cursor(self, session: AsyncSession) -> Optional[models.EvalSpanCursor]:
         """Read the cursor, starting it at the current span high water on first use."""
@@ -233,14 +247,18 @@ class SpanEvaluationProducer(DaemonTask):
         return await session.get(models.EvalSpanCursor, models.SPAN_CURSOR_ID)
 
     async def _clamp_cursor(self, cursor: models.EvalSpanCursor) -> Optional[models.EvalSpanCursor]:
-        """Lower the cursor, and every span start above it, to the live span high water, or
+        """Lower the cursor and every span start above the live span high water to it, or
         return None if another producer moved the cursor since it was loaded. SQLite reuses
-        the ids of deleted newest spans, so new spans arrive at or below the old position."""
+        the ids of deleted newest spans, so new spans arrive at or below the old positions."""
         async with self._db() as session:
             max_span_id = await session.scalar(select(func.max(models.Span.id))) or 0
+            await lower_span_starts(session, max_span_id)
+            if self._observations and max_span_id < self._observations[-1].high_water:
+                # The reused ids can fall inside windows already read.
+                self._observations.clear()
             if max_span_id >= cursor.produced_through_id:
                 return cursor
-            clamped = await session.scalar(
+            return await session.scalar(
                 update(models.EvalSpanCursor)
                 .where(
                     models.EvalSpanCursor.id == models.SPAN_CURSOR_ID,
@@ -249,11 +267,6 @@ class SpanEvaluationProducer(DaemonTask):
                 .values(produced_through_id=max_span_id)
                 .returning(models.EvalSpanCursor)
             )
-            if clamped is not None:
-                await lower_span_starts(session, max_span_id)
-                # The reused ids arrive after the observation, so they wait a fresh one.
-                self._observation = None
-            return clamped
 
     async def _retention_cleanup(self, now: datetime) -> None:
         retention_cutoff = now - timedelta(seconds=self._retention_seconds)
@@ -339,60 +352,116 @@ class SpanEvaluationProducer(DaemonTask):
                 )
         return active
 
-    async def _scan_window_and_advance(
+    async def _scan_next_window(
         self,
         active: list[_ActiveProjectEvaluator],
-        low_exclusive: int,
-        window_end: int,
-    ) -> bool:
-        """Queue the window's work and advance the cursor past the window, returning whether
-        the cursor advanced. If another producer moved the cursor, nothing is written."""
+        produced_through_id: int,
+    ) -> Optional[bool]:
+        """Read the next scan window, queue its work, and keep it as an observation, returning
+        whether the window was cut with more span ids there to read. If another producer moved
+        the cursor, nothing is written, the observations are discarded, and None is returned."""
+        low_exclusive = (
+            self._observations[-1].high_water if self._observations else produced_through_id
+        )
         async with self._db() as session:
-            queued_count = await self._queue_window(session, active, low_exclusive, window_end)
+            # The ids are read before the evaluator scans. Under READ COMMITTED each statement
+            # reads its own snapshot, so a span that commits in between is both a gap and
+            # scanned; read after the scans, it would be neither.
+            read_span_ids = list(
+                await session.scalars(
+                    select(models.Span.id)
+                    .where(models.Span.id > low_exclusive)
+                    .order_by(models.Span.id)
+                    .limit(self._max_span_ids_per_tick)
+                )
+            )
+            observed_at = await current_database_time(session, self._db.dialect)
+            high_water = min(
+                read_span_ids[-1] if read_span_ids else low_exclusive,
+                low_exclusive + self._max_span_ids_per_tick,
+            )
+            span_ids = read_span_ids[: bisect_right(read_span_ids, high_water)]
+            queued_count = 0
+            if span_ids:
+                queued_count = await self._queue_window(session, active, low_exclusive, high_water)
+                if not await self._cursor_is_at(session, produced_through_id):
+                    await session.rollback()
+                    self._observations.clear()
+                    logger.warning("Online-eval span producer scan rolled back: the cursor moved")
+                    return None
+        self._count_queued(queued_count)
+        if read_span_ids:
+            self._observations.append(
+                _Observation(
+                    low_exclusive=low_exclusive,
+                    high_water=high_water,
+                    gaps=tuple(
+                        (previous_id + 1, span_id - 1)
+                        for previous_id, span_id in zip(
+                            [low_exclusive, *span_ids], [*span_ids, high_water + 1]
+                        )
+                        if span_id > previous_id + 1
+                    ),
+                    observed_at=observed_at,
+                )
+            )
+        self._publish_span_cursor_lag(high_water - produced_through_id)
+        read_was_full = len(read_span_ids) == self._max_span_ids_per_tick
+        window_was_cut = read_was_full or len(span_ids) < len(read_span_ids)
+        if not window_was_cut:
+            self._publish_ingest_rate(high_water, observed_at)
+        return window_was_cut
+
+    async def _settle_observation(
+        self,
+        active: list[_ActiveProjectEvaluator],
+        observation: _Observation,
+    ) -> bool:
+        """Queue work for the observation's gap ids that now exist and move the cursor to its
+        high water, returning whether the cursor moved. If another producer moved the cursor,
+        nothing is written and the observations are discarded."""
+        async with self._db() as session:
+            queued_count = 0
+            if observation.gaps:
+                gap_span_ids: list[int] = []
+                for span_id in await session.scalars(
+                    select(models.Span.id)
+                    .where(models.Span.id.between(observation.gaps[0][0], observation.gaps[-1][1]))
+                    .order_by(models.Span.id)
+                ):
+                    _, last_gap_id = observation.gaps[
+                        bisect_right(observation.gaps, span_id, key=itemgetter(0)) - 1
+                    ]
+                    if span_id <= last_gap_id:
+                        gap_span_ids.append(span_id)
+                if gap_span_ids:
+                    queued_count = await self._queue_window(
+                        session,
+                        active,
+                        gap_span_ids[0] - 1,
+                        gap_span_ids[-1],
+                        span_ids=gap_span_ids,
+                    )
             advanced = (
                 await session.scalar(
                     update(models.EvalSpanCursor)
                     .where(
                         models.EvalSpanCursor.id == models.SPAN_CURSOR_ID,
-                        models.EvalSpanCursor.produced_through_id == low_exclusive,
+                        models.EvalSpanCursor.produced_through_id == observation.low_exclusive,
                     )
-                    .values(produced_through_id=window_end)
+                    .values(produced_through_id=observation.high_water)
                     .returning(models.EvalSpanCursor.id)
                 )
                 is not None
             )
             if not advanced:
                 await session.rollback()
+                self._observations.clear()
                 logger.warning("Online-eval span producer scan rolled back: the cursor moved")
                 return False
         self._count_queued(queued_count)
+        self._observations.popleft()
         return True
-
-    async def _record_observation(self, produced_through_id: int) -> None:
-        async with self._db() as session:
-            high_water = await session.scalar(select(func.max(models.Span.id)))
-            if high_water is None or high_water <= produced_through_id:
-                self._publish_span_cursor_lag(0)
-                return
-            # Stamp the observation with a time taken after the high-water read, never the
-            # tick start: the cleanup and scan work before this call can take much of the
-            # visibility lag, and a stale stamp ages the observation early, leaving spans
-            # that commit late to the slower catch-up scan.
-            observed_at = await current_database_time(session, self._db.dialect)
-        self._observation = (high_water, observed_at)
-        self._publish_span_cursor_lag(high_water - produced_through_id)
-        self._publish_ingest_rate(high_water, observed_at)
-
-    async def _refresh_gauges(self, produced_through_id: int) -> None:
-        """Publish the span cursor lag and ingest rate on a tick that leaves its pending
-        observation unconsumed: the observation is still aging, or its window was cut."""
-        if not self._publish_metrics:
-            return
-        async with self._db() as session:
-            high_water = await session.scalar(select(func.max(models.Span.id))) or 0
-            observed_at = await current_database_time(session, self._db.dialect)
-        self._publish_span_cursor_lag(max(high_water - produced_through_id, 0))
-        self._publish_ingest_rate(high_water, observed_at)
 
     def _publish_span_cursor_lag(self, lag: int) -> None:
         """How far the high water has run ahead of the span cursor."""
@@ -400,7 +469,8 @@ class SpanEvaluationProducer(DaemonTask):
             ONLINE_EVAL_SPAN_CURSOR_LAG_SPAN_IDS.set(lag)
 
     def _publish_ingest_rate(self, high_water: int, observed_at: datetime) -> None:
-        """Span arrival rate, differenced across this producer's own observations.
+        """Span arrival rate, differenced across this producer's reads that reached the newest
+        span.
 
         Sampled at the producer's tick because the producer is what observes the high
         water; reading it from a consumer took the sample at the wrong cadence and went dark
@@ -453,13 +523,17 @@ class SpanEvaluationProducer(DaemonTask):
         active: list[_ActiveProjectEvaluator],
         low_exclusive: int,
         high_inclusive: int,
+        *,
+        span_ids: Optional[list[int]] = None,
     ) -> int:
-        """Queue every sampled span in the window that has no work yet, evaluator by
-        evaluator, returning how many rows were queued."""
+        """Queue every sampled span in the window, or among ``span_ids`` in it, that has no
+        work yet, evaluator by evaluator, returning how many rows were queued."""
         queued_count = 0
         for project_evaluator in active:
             sampled_span_ids = project_evaluator.sampled(
-                await self._scan(session, project_evaluator, low_exclusive, high_inclusive)
+                await self._scan(
+                    session, project_evaluator, low_exclusive, high_inclusive, span_ids=span_ids
+                )
             )
             queued_count += await self._insert_work_units(
                 session, project_evaluator, sampled_span_ids
@@ -472,16 +546,18 @@ class SpanEvaluationProducer(DaemonTask):
         project_evaluator: _ActiveProjectEvaluator,
         low_exclusive: int,
         high_inclusive: int,
+        *,
+        span_ids: Optional[list[int]] = None,
     ) -> list[int]:
-        """Span ids in the window that still need work for this evaluator; none when its
-        filter fails when run, so one broken filter does not hold the cursor for the rest."""
+        """Span ids in the window, or among ``span_ids`` in it, that still need work for this
+        evaluator; none when its filter fails when run, so one broken filter does not hold the
+        cursor for the rest."""
         try:
+            stmt = project_evaluator.new_work_scan_stmt(low_exclusive, high_inclusive)
+            if span_ids is not None:
+                stmt = stmt.where(models.Span.id.in_(span_ids))
             async with session.begin_nested():
-                return list(
-                    await session.scalars(
-                        project_evaluator.new_work_scan_stmt(low_exclusive, high_inclusive)
-                    )
-                )
+                return list(await session.scalars(stmt))
         except (DBAPIError, OverflowError) as error:
             logger.warning(
                 f"Skipping project evaluator {project_evaluator.project_evaluator_id} for span "
