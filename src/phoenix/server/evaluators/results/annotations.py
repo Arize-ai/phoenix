@@ -49,6 +49,15 @@ def evaluation_result_to_model(
     )
 
 
+def dataset_binding_output_configs(
+    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
+) -> list[OutputConfigType]:
+    """The binding's own output configs, or its evaluator's when it stores none."""
+    if record.output_configs is not None:
+        return list(record.output_configs)
+    return stored_output_configs(evaluator)
+
+
 def stored_annotation_names(
     *,
     binding_name: str,

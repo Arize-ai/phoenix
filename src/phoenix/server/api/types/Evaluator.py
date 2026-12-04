@@ -66,6 +66,7 @@ from phoenix.server.evaluators.input_descriptions import (
     described_llm_input_schema,
 )
 from phoenix.server.evaluators.results.annotations import (
+    dataset_binding_output_configs,
     result_annotation,
     stored_annotation_names,
     stored_output_configs,
@@ -1411,7 +1412,7 @@ class DatasetEvaluator(Node):
         If an override is set, returns that. Otherwise, falls back to the base evaluator's configs.
         """
         record = await self._get_record(info)
-        configs_list = _binding_output_configs(
+        configs_list = dataset_binding_output_configs(
             record=record, evaluator=await self._get_evaluator(info, record)
         )
         return [
@@ -1438,7 +1439,7 @@ class DatasetEvaluator(Node):
     ) -> list[EvaluatorResultAnnotation]:
         record = await self._get_record(info)
         evaluator = await self._get_evaluator(info, record)
-        output_configs = _binding_output_configs(record=record, evaluator=evaluator)
+        output_configs = dataset_binding_output_configs(record=record, evaluator=evaluator)
         return _to_gql_result_annotations(
             names=stored_annotation_names(
                 binding_name=record.name.root, evaluator=evaluator, output_configs=output_configs
@@ -1523,15 +1524,6 @@ def _to_gql_result_annotations(
         )
         for name, config in zip(names, output_configs)
     ]
-
-
-def _binding_output_configs(
-    *, record: models.DatasetEvaluators, evaluator: Optional[models.Evaluator]
-) -> list[OutputConfigType]:
-    """The binding's own output configs, or its evaluator's when it stores none."""
-    if record.output_configs is not None:
-        return list(record.output_configs)
-    return stored_output_configs(evaluator)
 
 
 @strawberry.type

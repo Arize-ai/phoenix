@@ -13,6 +13,9 @@ from phoenix.db.types.annotation_configs import ContinuousOutputConfig, Optimiza
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import _add_project
+from tests.unit.db.types.test_decision_evaluators import questions as decision_questions
+from tests.unit.server.api.types.test_Evaluator import _continuous_config, _decision_evaluator
 
 
 async def test_detach_removes_trace_projects_atomically_and_keeps_definition_and_prompt(
@@ -359,3 +362,108 @@ async def test_wrong_typed_ids_are_invalid_argument_not_a_crash(
 
     # none of the refused calls above touched the binding created before them
     assert (await httpx_client.get(binding_route)).status_code == 200
+
+
+def _result_annotations(binding: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(item["name"], item["output_config"]["name"]) for item in binding["result_annotations"]]
+
+
+async def test_result_annotations_name_each_annotation_the_binding_writes(
+    httpx_client: httpx.AsyncClient, db: DbSessionFactory, sandbox_config: models.SandboxConfig
+) -> None:
+    async with db() as session:
+        dataset = models.Dataset(name=f"names-{token_hex(4)}", metadata_={})
+        project = await _add_project(session)
+        session.add(dataset)
+        await session.flush()
+    code_evaluators = {
+        config_names: models.CodeEvaluator(
+            name=Identifier(f"code-{token_hex(4)}"),
+            description=None,
+            metadata_={},
+            language=sandbox_config.language,
+            sandbox_config_id=sandbox_config.id,
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            output_configs=[_continuous_config(name) for name in config_names],
+            versions=[models.CodeEvaluatorVersion(source_code="def evaluate(output): ...")],
+        )
+        for config_names in (("depth",), ("depth", "clarity"))
+    }
+    decision_evaluator = await _decision_evaluator(db, questions=decision_questions()[:1])
+    bindings = {
+        "single": (code_evaluators[("depth",)], None),
+        "several": (code_evaluators[("depth", "clarity")], None),
+        "override": (code_evaluators[("depth", "clarity")], [_continuous_config("override")]),
+        "decision": (decision_evaluator, None),
+    }
+    async with db() as session:
+        session.add_all([evaluator for evaluator, _ in bindings.values()])
+        await session.flush()
+        for binding_name, (evaluator, binding_configs) in bindings.items():
+            session.add(
+                models.DatasetEvaluators(
+                    dataset_id=dataset.id,
+                    evaluator_id=evaluator.id,
+                    name=Identifier(binding_name),
+                    input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+                    output_configs=binding_configs,
+                    project_id=project.id,
+                )
+            )
+
+    response = await httpx_client.get(
+        f"v1/datasets/{GlobalID('Dataset', str(dataset.id))}/evaluators"
+    )
+    assert response.status_code == 200, response.text
+    listed = {binding["name"]: binding for binding in response.json()["data"]}
+    assert {name: _result_annotations(binding) for name, binding in listed.items()} == {
+        "single": [("single", "depth")],
+        "several": [("several.depth", "depth"), ("several.clarity", "clarity")],
+        "override": [("override", "override")],
+        "decision": [("decision.correct", "correct")],
+    }
+
+    for binding in listed.values():
+        fetched = await httpx_client.get(f"v1/dataset_evaluators/{binding['id']}")
+        assert fetched.status_code == 200, fetched.text
+        assert _result_annotations(fetched.json()["data"]) == _result_annotations(binding)
+
+
+async def test_create_and_patch_return_result_annotations(
+    httpx_client: httpx.AsyncClient, db: DbSessionFactory, sandbox_config: models.SandboxConfig
+) -> None:
+    async with db() as session:
+        dataset = models.Dataset(name=f"names-{token_hex(4)}", metadata_={})
+        evaluator = models.CodeEvaluator(
+            name=Identifier(f"code-{token_hex(4)}"),
+            description=None,
+            metadata_={},
+            language=sandbox_config.language,
+            sandbox_config_id=sandbox_config.id,
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            output_configs=[_continuous_config("depth"), _continuous_config("clarity")],
+            versions=[models.CodeEvaluatorVersion(source_code="def evaluate(output): ...")],
+        )
+        session.add_all([dataset, evaluator])
+        await session.flush()
+    created = await httpx_client.post(
+        f"v1/datasets/{GlobalID('Dataset', str(dataset.id))}/evaluators",
+        json={
+            "name": "rubric",
+            "input_mapping": {"literal_mapping": {}, "path_mapping": {}},
+            "evaluator_id": str(GlobalID("CodeEvaluator", str(evaluator.id))),
+        },
+    )
+    assert created.status_code == 201, created.text
+    binding = created.json()["data"]
+    assert _result_annotations(binding) == [
+        ("rubric.depth", "depth"),
+        ("rubric.clarity", "clarity"),
+    ]
+
+    patched = await httpx_client.patch(
+        f"v1/dataset_evaluators/{binding['id']}",
+        json={"output_configs": [_continuous_config("override").model_dump(mode="json")]},
+    )
+    assert patched.status_code == 200, patched.text
+    assert _result_annotations(patched.json()["data"]) == [("rubric", "override")]

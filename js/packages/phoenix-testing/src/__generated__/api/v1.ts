@@ -3910,6 +3910,11 @@ export interface components {
              * @description This binding's output config override; null means it inherits the evaluator's output configs.
              */
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
+            /**
+             * Result Annotations
+             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none. The list is empty when there are no output configs.
+             */
+            result_annotations: components["schemas"]["EvaluatorResultAnnotation"][];
         };
         /** DatasetEvaluatorResponseBody */
         DatasetEvaluatorResponseBody: {
@@ -4604,6 +4609,22 @@ export interface components {
             data: (components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"])[];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * EvaluatorResultAnnotation
+         * @description One annotation that an evaluator binding writes.
+         */
+        EvaluatorResultAnnotation: {
+            /**
+             * Name
+             * @description The name the annotation is stored under. It is the binding name when the binding has one output, and the binding name and the output name joined by a dot when it has several. A decision evaluator always joins the binding name and the question.
+             */
+            name: string;
+            /**
+             * Output Config
+             * @description The output config that describes this annotation.
+             */
+            output_config: components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"];
         };
         /** Experiment */
         Experiment: {
@@ -6199,6 +6220,11 @@ export interface components {
              * @description Quiet period for TRACE and SESSION evaluators; 0 for SPAN, which evaluates spans as they arrive.
              */
             evaluation_delay_seconds: number;
+            /**
+             * Result Annotations
+             * @description The annotations this binding writes, in output config order, each with the name it is stored under and the output config that describes it. The output configs are the binding's own, or the evaluator's when the binding has none. The list is empty when there are no output configs.
+             */
+            result_annotations: components["schemas"]["EvaluatorResultAnnotation"][];
         };
         /** ProjectEvaluatorResponseBody */
         ProjectEvaluatorResponseBody: {

@@ -643,31 +643,6 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
-class ProjectEvaluator(TypedDict):
-    id: str
-    project_id: str
-    evaluator_id: str
-    evaluator_type: Literal["llm", "code", "builtin", "decision"]
-    trace_project_id: str
-    name: str
-    evaluation_target: Literal["SPAN", "TRACE", "SESSION"]
-    sampling_rate: float
-    filter_condition: str
-    enabled: bool
-    tracing_enabled: bool
-    input_mapping: Optional[InputMapping]
-    evaluation_delay_seconds: int
-
-
-class ProjectEvaluatorResponseBody(TypedDict):
-    data: ProjectEvaluator
-
-
-class ProjectEvaluatorsResponseBody(TypedDict):
-    data: Sequence[ProjectEvaluator]
-    next_cursor: Optional[str]
-
-
 class ProjectRetentionPolicyData(TypedDict):
     project_id: str
     policy_id: Optional[str]
@@ -2649,35 +2624,6 @@ class CreateSpansRequestBody(TypedDict):
     data: Sequence[Span]
 
 
-class DatasetEvaluator(TypedDict):
-    id: str
-    dataset_id: str
-    evaluator_id: str
-    evaluator_type: Literal["llm", "code", "builtin", "decision"]
-    trace_project_id: str
-    name: str
-    input_mapping: InputMapping
-    description: Optional[str]
-    output_configs: Optional[
-        Sequence[
-            Union[
-                CategoricalAnnotationConfigData,
-                ContinuousAnnotationConfigData,
-                FreeformAnnotationConfigData,
-            ]
-        ]
-    ]
-
-
-class DatasetEvaluatorResponseBody(TypedDict):
-    data: DatasetEvaluator
-
-
-class DatasetEvaluatorsResponseBody(TypedDict):
-    data: Sequence[DatasetEvaluator]
-    next_cursor: Optional[str]
-
-
 class DecisionEvaluatorDefinition(TypedDict):
     type: Literal["decision"]
     id: str
@@ -2696,6 +2642,15 @@ class DecisionEvaluatorDefinition(TypedDict):
 
 class DeleteAnnotationConfigResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
+
+
+class EvaluatorResultAnnotation(TypedDict):
+    name: str
+    output_config: Union[
+        CategoricalAnnotationConfigData,
+        ContinuousAnnotationConfigData,
+        FreeformAnnotationConfigData,
+    ]
 
 
 class GetAgentSessionResponseBody(TypedDict):
@@ -2854,6 +2809,32 @@ class PhoenixUserMessageMetadata(TypedDict):
     editPermission: NotRequired[Literal["manual", "bypass"]]
 
 
+class ProjectEvaluator(TypedDict):
+    id: str
+    project_id: str
+    evaluator_id: str
+    evaluator_type: Literal["llm", "code", "builtin", "decision"]
+    trace_project_id: str
+    name: str
+    evaluation_target: Literal["SPAN", "TRACE", "SESSION"]
+    sampling_rate: float
+    filter_condition: str
+    enabled: bool
+    tracing_enabled: bool
+    input_mapping: Optional[InputMapping]
+    evaluation_delay_seconds: int
+    result_annotations: Sequence[EvaluatorResultAnnotation]
+
+
+class ProjectEvaluatorResponseBody(TypedDict):
+    data: ProjectEvaluator
+
+
+class ProjectEvaluatorsResponseBody(TypedDict):
+    data: Sequence[ProjectEvaluator]
+    next_cursor: Optional[str]
+
+
 class PromptAnthropicInvocationParameters(TypedDict):
     type: Literal["anthropic"]
     anthropic: PromptAnthropicInvocationParametersContent
@@ -2869,6 +2850,36 @@ class PromptMessage(TypedDict):
     content: Union[
         str, Sequence[Union[TextContentPart, ToolCallContentPart, ToolResultContentPart]]
     ]
+
+
+class DatasetEvaluator(TypedDict):
+    id: str
+    dataset_id: str
+    evaluator_id: str
+    evaluator_type: Literal["llm", "code", "builtin", "decision"]
+    trace_project_id: str
+    name: str
+    input_mapping: InputMapping
+    description: Optional[str]
+    output_configs: Optional[
+        Sequence[
+            Union[
+                CategoricalAnnotationConfigData,
+                ContinuousAnnotationConfigData,
+                FreeformAnnotationConfigData,
+            ]
+        ]
+    ]
+    result_annotations: Sequence[EvaluatorResultAnnotation]
+
+
+class DatasetEvaluatorResponseBody(TypedDict):
+    data: DatasetEvaluator
+
+
+class DatasetEvaluatorsResponseBody(TypedDict):
+    data: Sequence[DatasetEvaluator]
+    next_cursor: Optional[str]
 
 
 class EvaluatorDefinitionResponseBody(TypedDict):

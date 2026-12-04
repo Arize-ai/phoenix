@@ -8,9 +8,13 @@ from sqlalchemy import func, select
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
+from phoenix.db.types.evaluators import InputMapping
+from phoenix.db.types.identifier import Identifier
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.types import DbSessionFactory
 from tests.unit._helpers import _add_span, _add_trace
+from tests.unit.db.types.test_decision_evaluators import questions as decision_questions
+from tests.unit.server.api.types.test_Evaluator import _continuous_config, _decision_evaluator
 
 
 async def _binding_count(db: DbSessionFactory, project_id: int) -> int:
@@ -423,3 +427,68 @@ async def test_patch_reenabling_drops_queued_work_and_skips_earlier_spans(
             )
         }
     assert work == {spans[0].id: "DROPPED"}
+
+
+def _result_annotations(binding: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(item["name"], item["output_config"]["name"]) for item in binding["result_annotations"]]
+
+
+async def test_result_annotations_name_each_annotation_the_binding_writes(
+    httpx_client: httpx.AsyncClient, db: DbSessionFactory, sandbox_config: models.SandboxConfig
+) -> None:
+    project = await _project(db)
+
+    def code_evaluator(config_names: list[str]) -> models.CodeEvaluator:
+        return models.CodeEvaluator(
+            name=Identifier(f"code-{token_hex(4)}"),
+            description=None,
+            metadata_={},
+            language=sandbox_config.language,
+            sandbox_config_id=sandbox_config.id,
+            input_mapping=InputMapping(literal_mapping={}, path_mapping={}),
+            output_configs=[_continuous_config(name) for name in config_names],
+            versions=[models.CodeEvaluatorVersion(source_code="def evaluate(output): ...")],
+        )
+
+    evaluators = {
+        "single": code_evaluator(["depth"]),
+        "several": code_evaluator(["depth", "clarity"]),
+        "decision": await _decision_evaluator(db, questions=decision_questions()[:1]),
+    }
+    async with db() as session:
+        session.add_all(evaluators.values())
+        await session.flush()
+    for binding_name, evaluator in evaluators.items():
+        created = await httpx_client.post(
+            f"v1/projects/{GlobalID('Project', str(project.id))}/evaluators",
+            json={
+                "name": binding_name,
+                "evaluator_id": str(
+                    GlobalID(
+                        "DecisionEvaluator" if binding_name == "decision" else "CodeEvaluator",
+                        str(evaluator.id),
+                    )
+                ),
+                "evaluation_target": "SPAN",
+                "sampling_rate": 1.0,
+                "input_mapping": {"literal_mapping": {}, "path_mapping": {}},
+            },
+        )
+        assert created.status_code == 201, created.text
+        assert _result_annotations(created.json()["data"]) == _result_annotations(
+            (
+                await httpx_client.get(f"v1/project_evaluators/{created.json()['data']['id']}")
+            ).json()["data"]
+        )
+
+    response = await httpx_client.get(
+        f"v1/projects/{GlobalID('Project', str(project.id))}/evaluators"
+    )
+    assert response.status_code == 200, response.text
+    assert {
+        binding["name"]: _result_annotations(binding) for binding in response.json()["data"]
+    } == {
+        "single": [("single", "depth")],
+        "several": [("several.depth", "depth"), ("several.clarity", "clarity")],
+        "decision": [("decision.correct", "correct")],
+    }
