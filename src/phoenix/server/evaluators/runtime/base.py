@@ -74,14 +74,13 @@ class BaseEvaluator(ABC):
     """
 
     qualifies_single_output: ClassVar[bool] = False
+    """Whether a single output config's result is named "{name}.{config_name}"."""
 
     def annotation_names(self, name: str, output_configs: Sequence[OutputConfigType]) -> list[str]:
         """The annotation names this evaluator's results are stored under when run as `name`."""
         return result_annotation_names(
             name, output_configs, qualify_single_output=self.qualifies_single_output
         )
-
-    """Whether a single output config's result is named "{name}.{config_name}"."""
 
     @property
     def provider_client(self) -> Optional[EvaluatorProviderClient]:

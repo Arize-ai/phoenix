@@ -261,6 +261,11 @@ def _make_task_work_item(
     )
 
 
+def _bind_annotation_names(evaluator: MagicMock) -> None:
+    """Give a mocked evaluator the real naming rule, driven by its `qualifies_single_output`."""
+    evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+
+
 def _make_eval_work_item(
     running_experiment: RunningExperiment,
     *,
@@ -275,7 +280,7 @@ def _make_eval_work_item(
     evaluator.annotator_kind = "CODE"
     evaluator.name = "test-evaluator"
     evaluator.qualifies_single_output = False
-    evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+    _bind_annotation_names(evaluator)
     output_configs = []
     for output_name in output_names:
         output_config = MagicMock()
@@ -487,7 +492,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=91,
             name="quality-evaluator",
@@ -519,7 +524,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=92,
             name="quality-evaluator",
@@ -770,7 +775,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=42,
             name="quality-evaluator",
@@ -808,7 +813,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=77,
             name="quality-evaluator",
@@ -845,7 +850,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=88,
             name="quality-evaluator",
@@ -885,7 +890,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=89,
             name="quality-evaluator",
@@ -930,7 +935,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=95,
             name="quality-evaluator",
@@ -986,7 +991,7 @@ class TestRunningExperimentQueueLogic:
         evaluator = MagicMock()
         evaluator.name = "quality-evaluator"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         spec = EvaluatorRunSpec(
             dataset_evaluator_id=90,
             name="quality-evaluator",
@@ -2023,7 +2028,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         evaluator.evaluate = AsyncMock(return_value=[])
         work_item = EvaluatorTaskWorkItem(
             running_experiment=exp,
@@ -2196,7 +2201,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         evaluator.evaluate = AsyncMock(side_effect=RuntimeError("sandbox exploded"))
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()
@@ -2250,7 +2255,7 @@ class TestEvaluatorTaskWorkItem:
         evaluator.provider_client = None
         evaluator.annotator_kind = "CODE"
         evaluator.qualifies_single_output = False
-        evaluator.annotation_names = partial(BaseEvaluator.annotation_names, evaluator)
+        _bind_annotation_names(evaluator)
         evaluator.evaluate = AsyncMock(return_value=[error_result])
         exp = _running_evaluator_experiment(db, experiment, evaluator_task, evaluator)
         receive = exp.subscribe()
