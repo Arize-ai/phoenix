@@ -61,17 +61,19 @@ name, in Phoenix's vocabulary:
 
 ```json
 {
-  "urgent": {"type": "predicate", "probability": 0.93},
-  "team": {"type": "choice", "choice": "billing", "confidence": 0.8,
-           "probabilities": {"billing": 0.8, "technical": 0.2}},
-  "severity": {"type": "scale", "expected_level": 1.4, "confidence": 0.7,
-               "probabilities": [0.1, 0.4, 0.5]}
+  "answers": {
+    "urgent": {"type": "predicate", "probability": 0.93},
+    "team": {"type": "choice", "choice": "billing", "confidence": 0.8,
+             "probabilities": {"billing": 0.8, "technical": 0.2}},
+    "severity": {"type": "scale", "expected_level": 1.4, "confidence": 0.7,
+                 "probabilities": [0.1, 0.4, 0.5]}
+  }
 }
 ```
 
-This is Phoenix's normalized answer map, as used inside an experiment run's
-`output.task_output`. It is not the literal GraphQL response: GraphQL returns
-an ordered answer list with a `name` on each answer, camelCase fields such as
+This is Phoenix's normalized run output, stored as an experiment run's
+`output.task_output`, with the answers by question name under `answers`. It is not
+the literal GraphQL response: GraphQL returns an ordered answer list with a `name` on each answer, camelCase fields such as
 `expectedLevel`, and a list of `{value, probability}` pairs for a choice's
 probabilities. See
 [Run Output](#131-run-output) for the experiment envelope and
@@ -1181,11 +1183,17 @@ SDK's own retries off.
 ### 13.1 Run Output
 
 A run's output is the answers by question name, with no decision rule applied,
-stored as `{"task_output": <answers>}` with the answers shown in [A Decision, End
-to End](#2-a-decision-end-to-end).
+stored as `{"task_output": {"answers": {<question name>: <answer>}}}` with the
+answers shown in [A Decision, End to End](#2-a-decision-end-to-end). Run-level
+fields go beside `answers`, where they can't collide with question names, as a
+prompt run's output is an object of named fields.
 
-Keyed by name so evaluators reach values by path (`output.urgent.probability`),
-as a dataset's reference answers are usually keyed. The fields inside each
+An answer field that has no value is omitted, never written as null; readers
+treat a missing field as unset. New answer fields are optional with a default.
+
+Keyed by name so evaluators reach values by path
+(`output.answers.urgent.probability`), as a dataset's reference answers are
+usually keyed. The fields inside each
 answer are Phoenix's, though, and a dataset's need not match: the typed-decisions
 references carry `label` where a choice answer has `choice` (see
 [Decisions Before Release](#5-decisions-before-release)). The model that answered and
@@ -1193,7 +1201,7 @@ the usage stay on the `DECISION` span, which goes to the experiment's project,
 as a prompt run's output is the response alone.
 
 Evaluators read a decision run as they read a prompt run: `output` is the run's
-answers and `reference` is the example's output, where a dataset keeps its
+output, with the answers under `answers`, and `reference` is the example's output, where a dataset keeps its
 reference answers. Thresholds and other decision rules belong to the evaluator,
 so changing one never needs a new model call.
 

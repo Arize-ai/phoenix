@@ -61,7 +61,7 @@ describe("getDecisionRunAnswers", () => {
   it("reads every answer in the experiment's question order", () => {
     const answers = getDecisionRunAnswers({
       questions: decisionQuestions,
-      output,
+      output: { answers: output },
     });
     expect(answers?.map((answer) => answer.name)).toEqual([
       "is_recurring",
@@ -83,7 +83,9 @@ describe("getDecisionRunAnswers", () => {
     expect(
       getDecisionRunAnswers({
         questions: decisionQuestions,
-        output: JSON.stringify({ is_recurring: output.is_recurring }),
+        output: JSON.stringify({
+          answers: { is_recurring: output.is_recurring },
+        }),
       })
     ).toEqual([
       {
@@ -103,7 +105,7 @@ describe("getDecisionRunAnswers", () => {
   it("keeps refused questions beside answered ones", () => {
     const answers = getDecisionRunAnswers({
       questions: decisionQuestions,
-      output: { ...output, category: { type: "refusal" } },
+      output: { answers: { ...output, category: { type: "refusal" } } },
     });
     expect(answers?.map((answer) => answer.kind)).toEqual([
       "predicate",
@@ -132,7 +134,7 @@ describe("getDecisionRunAnswers", () => {
       const [answer] =
         getDecisionRunAnswers({
           questions,
-          output: { urgency: output.urgency },
+          output: { answers: { urgency: output.urgency } },
         }) ?? [];
       return answer?.kind === "scale"
         ? answer.levels.map((level) => level.label)
@@ -146,7 +148,11 @@ describe("getDecisionRunAnswers", () => {
     ["a missing output", null],
     ["an empty output", {}],
     ["a non-object output", "plain text"],
-    ["an output with a non-answer field", { ...output, note: "hi" }],
+    [
+      "an output with a non-answer field",
+      { answers: { ...output, note: "hi" } },
+    ],
+    ["an output of unnested answers", output],
   ])("falls back to the raw output for %s", (_, value) => {
     expect(
       getDecisionRunAnswers({ questions: decisionQuestions, output: value })
@@ -158,7 +164,9 @@ describe("getDecisionRunAnswers", () => {
       __typename: "%other",
     });
     expect(questions).toBeNull();
-    expect(getDecisionRunAnswers({ questions, output })).toBeNull();
+    expect(
+      getDecisionRunAnswers({ questions, output: { answers: output } })
+    ).toBeNull();
     expect(toDecisionTaskQuestions(null)).toBeNull();
   });
 });
@@ -167,7 +175,7 @@ describe("formatDecisionAnswers", () => {
   const answers =
     getDecisionRunAnswers({
       questions: decisionQuestions,
-      output: { ...output, urgency: { type: "refusal" } },
+      output: { answers: { ...output, urgency: { type: "refusal" } } },
     }) ?? [];
 
   it("puts every answer on one line, every non-negligible option included", () => {
@@ -180,7 +188,7 @@ describe("formatDecisionAnswers", () => {
     const urgency =
       getDecisionRunAnswers({
         questions: decisionQuestions,
-        output: { urgency: output.urgency },
+        output: { answers: { urgency: output.urgency } },
       }) ?? [];
     expect(formatDecisionAnswers(urgency)).toBe("urgency: high (1.80)");
   });

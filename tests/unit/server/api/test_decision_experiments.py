@@ -180,22 +180,22 @@ async def test_fixed_questions_run_as_a_decision_experiment(
     assert experiment["experiment"]["name"] == "playground-experiment decision:tev1:0.8b-mxfp8"
     results = [p for p in payloads if p["__typename"] == "ChatCompletionSubscriptionResult"]
     assert len(results) == 2
-    outputs = sorted(
-        (result["experimentRun"]["output"] for result in results), key=lambda o: list(o)
-    )
-    # Each run's output: answers keyed by question name, in Phoenix's vocabulary, the
-    # shape the dataset's reference answers are compared with. The mock answers alike.
+    outputs = [result["experimentRun"]["output"] for result in results]
+    # Each run's output: answers keyed by question name under "answers", in Phoenix's
+    # vocabulary. The mock answers alike.
     assert (
         outputs
         == [
             {
-                "decision": {"type": "predicate", "probability": 0.9},
-                "team": {
-                    "type": "choice",
-                    "choice": "billing",
-                    "confidence": 0.8,
-                    "probabilities": {"billing": 0.8, "technical": 0.2},
-                },
+                "answers": {
+                    "decision": {"type": "predicate", "probability": 0.9},
+                    "team": {
+                        "type": "choice",
+                        "choice": "billing",
+                        "confidence": 0.8,
+                        "probabilities": {"billing": 0.8, "technical": 0.2},
+                    },
+                }
             }
         ]
         * 2
@@ -359,7 +359,7 @@ async def test_dataset_evaluators_judge_decision_runs_as_they_judge_prompt_runs(
         input_mapping=InputMapping(
             literal_mapping={},
             path_mapping={
-                "actual": "$.output.team.choice",
+                "actual": "$.output.answers.team.choice",
                 "expected": "$.reference.team.label",
             },
         ),
