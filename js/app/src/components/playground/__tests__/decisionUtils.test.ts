@@ -454,6 +454,42 @@ describe("structured output", () => {
 });
 
 describe("runDecision output", () => {
+  it("omits a confidence the provider did not report", () => {
+    const output = toDecisionOutput({
+      model: "m",
+      answers: [
+        {
+          __typename: "ChoiceAnswer",
+          name: "department",
+          choice: "billing",
+          confidence: null,
+          choiceProbabilities: [{ value: "billing", probability: 1 }],
+        },
+        {
+          __typename: "ScaleAnswer",
+          name: "severity",
+          expectedLevel: 0.4,
+          confidence: null,
+          levelProbabilities: [
+            { level: 0, probability: 0.6 },
+            { level: 1, probability: 0.4 },
+          ],
+        },
+      ],
+      usage: { inputTokens: null, outputTokens: null },
+    });
+    expect(output.answers.department).toEqual({
+      type: "choice",
+      choice: "billing",
+      probabilities: { billing: 1 },
+    });
+    expect(output.answers.severity).toEqual({
+      type: "scale",
+      expected_level: 0.4,
+      probabilities: [0.6, 0.4],
+    });
+  });
+
   it("stores typed answers in the shape the result view reads", () => {
     const draft = createDecisionDraft();
     const output = toDecisionOutput({
@@ -621,6 +657,37 @@ describe("normalizeDecisionAnswer for experiment run outputs", () => {
   });
 });
 
+describe("normalizeDecisionAnswer for scale probability lists", () => {
+  it("skips entries that are neither numbers nor OpenAI-style objects", () => {
+    expect(
+      normalizeDecisionAnswer({
+        name: "urgency",
+        answer: {
+          type: "scale",
+          expected_level: 0.5,
+          probabilities: [
+            null,
+            "x",
+            { value: 1, label: "high", probability: 1 },
+          ],
+        },
+      })
+    ).toMatchObject({
+      kind: "scale",
+      levels: [{ index: 1, label: "high", probability: 1 }],
+    });
+  });
+
+  it("builds no rows from a list without numbers or objects", () => {
+    expect(
+      normalizeDecisionAnswer({
+        name: "urgency",
+        answer: { type: "scale", probabilities: ["not", "numbers"] },
+      })
+    ).toMatchObject({ kind: "scale", levels: [] });
+  });
+});
+
 describe("getChatForDecisionToPrompt", () => {
   it("asks an LLM the same questions when the decision has no messages", () => {
     const draft = createDecisionDraft();
@@ -657,37 +724,6 @@ describe("state validation", () => {
         draft: { ...base, state: jsonState(json) },
         templateFormat,
       }).state;
-describe("normalizeDecisionAnswer for scale probability lists", () => {
-  it("skips entries that are neither numbers nor OpenAI-style objects", () => {
-    expect(
-      normalizeDecisionAnswer({
-        name: "urgency",
-        answer: {
-          type: "scale",
-          expected_level: 0.5,
-          probabilities: [
-            null,
-            "x",
-            { value: 1, label: "high", probability: 1 },
-          ],
-        },
-      })
-    ).toMatchObject({
-      kind: "scale",
-      levels: [{ index: 1, label: "high", probability: 1 }],
-    });
-  });
-
-  it("builds no rows from a list without numbers or objects", () => {
-    expect(
-      normalizeDecisionAnswer({
-        name: "urgency",
-        answer: { type: "scale", probabilities: ["not", "numbers"] },
-      })
-    ).toMatchObject({ kind: "scale", levels: [] });
-  });
-});
-
     expect(errorFor("")).toBe("State cannot be empty");
     expect(errorFor('{"a": ')).toBe("The state is not valid JSON");
     expect(errorFor("3")).toBe(
