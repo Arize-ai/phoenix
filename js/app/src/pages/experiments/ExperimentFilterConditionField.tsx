@@ -58,7 +58,7 @@ export function ExperimentFilterConditionField({
       aria-label="Filter experiments"
       value={value}
       onChange={onChange}
-      placeholder='filter condition (e.g. metadata["model"] == "gpt-5")'
+      placeholder='filter condition (e.g. "text" in name)'
       completions={experimentFilterCompletions}
       snippets={experimentFilterSnippets}
       completionSources={completionSources}

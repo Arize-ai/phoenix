@@ -115,12 +115,17 @@ test.describe("Experiments filter condition", () => {
     page,
   }) => {
     await page.goto(`/datasets/${datasetId}/experiments`);
-    await filterField(page).click();
+    const field = filterField(page);
+    await expect(field).toHaveAttribute(
+      "aria-placeholder",
+      'filter condition (e.g. "text" in name)'
+    );
+    await field.click();
 
     const suggestions = page.getByRole("listbox").getByRole("option");
     await expect(suggestions).toHaveText([
+      /^search experiment name for text/,
       /^created after a date/,
-      /^search names for text/,
       /^match a metadata value/,
       /^name/,
       /^description/,

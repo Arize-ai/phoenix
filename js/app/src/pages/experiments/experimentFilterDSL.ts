@@ -57,8 +57,9 @@ export const experimentFilterCompletions: Completion[] = [
 
 export const experimentFilterSnippets: DSLFilterSnippet[] = [
   {
-    label: "search names for text",
+    label: "search experiment name for text",
     snippet: '"${text}" in name',
+    boost: 1,
   },
   {
     label: "created after a date",
