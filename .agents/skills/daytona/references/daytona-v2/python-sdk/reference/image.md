@@ -134,9 +134,13 @@ def follow_build_logs(image_id: str,
                       timeout: Optional[float] = None) -> BuildLogFollowResult
 ```
 
-Observe a submitted image build. `timeout` is the observation budget
-in seconds (not an execution TTL); omitted, `0` or a value above about
-24.8 days adds no deadline.
+Observe a submitted image build, by the image's ID or name.
+`timeout` is the observation budget in seconds (not an execution
+TTL); omitted, `0` or a value above about 24.8 days adds no deadline.
+
+`"search"` cannot be followed by name (`GET /images/search` is the
+search route): it raises `BadRequestError` before any request;
+follow such an image by its ID.
 
 #### ImagesService.get
 
@@ -192,10 +196,13 @@ Reads `GET /images/search` (every region, eventually consistent: an
 image you just created may be missing until the index catches up; `get`
 reads it at once) and, on a deployment without search, `GET /images`.
 
-`platform` picks the shared images Daytona publishes for every
-project: `"false"` (the server default) lists the project's own
-images, `"true"` lists only the non-deprecated platform images (the
-default one carries `default=True`), and `"any"` lists both.
+`platform` picks the shared images the platform publishes to every
+project of the deployment: `"false"` (the server default) lists the
+project's own images, `"true"` lists only the non-deprecated
+platform images (the default one, if the deployment has one, carries
+`default=True`), and `"any"` lists both. A deployment may publish
+no platform images, or no default: then create from an image you
+register with `pull` or `build`.
 
 #### ImagesService.promote
 
@@ -211,6 +218,11 @@ rename would silently relabel every sandbox created from it). A name
 that already exists raises `ImageNameTakenError`; a reserved
 prefix (`img_`, `snap_`, `sbx_`, `vol_`, `fn_`) raises
 `ImageNameReservedError`.
+
+The image is then read again by the id the promotion answered with, so
+the result reports the image's current state (its regions included),
+as `get` does. The name is applied once the promotion succeeds;
+a failed read afterwards raises its error.
 
 #### ImagesService.pull
 
@@ -260,9 +272,13 @@ async def follow_build_logs(image_id: str,
                             timeout: Optional[float] = None) -> BuildLogFollowResult
 ```
 
-Observe a submitted image build. `timeout` is the observation budget
-in seconds (not an execution TTL); omitted, `0` or a value above about
-24.8 days adds no deadline.
+Observe a submitted image build, by the image's ID or name.
+`timeout` is the observation budget in seconds (not an execution
+TTL); omitted, `0` or a value above about 24.8 days adds no deadline.
+
+`"search"` cannot be followed by name (`GET /images/search` is the
+search route): it raises `BadRequestError` before any request;
+follow such an image by its ID.
 
 #### AsyncImagesService.build
 
@@ -400,6 +416,11 @@ that already exists raises `ImageNameTakenError`; a reserved
 prefix (`img_`, `snap_`, `sbx_`, `vol_`, `fn_`) raises
 `ImageNameReservedError`.
 
+The image is then read again by the id the promotion answered with, so
+the result reports the image's current state (its regions included),
+as `get` does. The name is applied once the promotion succeeds;
+a failed read afterwards raises its error.
+
 #### AsyncImagesService.delete
 
 ```python
@@ -424,10 +445,13 @@ Reads `GET /images/search` (every region, eventually consistent: an
 image you just created may be missing until the index catches up; `get`
 reads it at once) and, on a deployment without search, `GET /images`.
 
-`platform` picks the shared images Daytona publishes for every
-project: `"false"` (the server default) lists the project's own
-images, `"true"` lists only the non-deprecated platform images (the
-default one carries `default=True`), and `"any"` lists both.
+`platform` picks the shared images the platform publishes to every
+project of the deployment: `"false"` (the server default) lists the
+project's own images, `"true"` lists only the non-deprecated
+platform images (the default one, if the deployment has one, carries
+`default=True`), and `"any"` lists both. A deployment may publish
+no platform images, or no default: then create from an image you
+register with `pull` or `build`.
 
 #### AsyncImagesService.iter
 

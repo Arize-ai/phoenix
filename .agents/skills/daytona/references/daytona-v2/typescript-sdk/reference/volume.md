@@ -7,6 +7,7 @@
 - [PullVolumeOptions](#pullvolumeoptions)
 - [PullVolumeResult](#pullvolumeresult)
 - [ListVolumesOptions](#listvolumesoptions)
+- [SearchVolumesOptions](#searchvolumesoptions)
 - [Volume](#volume)
 - [GetVolumeOptions](#getvolumeoptions)
 - [CreateVolumeOptions](#createvolumeoptions)
@@ -82,6 +83,12 @@ get(nameOrId: string, options: GetVolumeOptions = {}): Promise<Volume>;
 
 Get a volume by id or name; optionally create it when absent.
 
+`create: true` creates the volume named `nameOrId` when none is found.
+When another caller creates that name first (the create answers 409
+`CONFLICT`), the volume is read again by name, a few times over about a
+second, and returned; the conflict is thrown if it never becomes
+readable. Any other error is thrown as it is.
+
 **Parameters**:
 
 - `nameOrId` _string_
@@ -119,6 +126,20 @@ list(options: ListVolumesOptions = {}): Promise<ListResult<Volume>>;
 
 - `Promise<ListResult<Volume>>`
 
+#### search()
+
+```ts
+search(options: SearchVolumesOptions = {}): Promise<SearchResult<Volume>>;
+```
+
+**Parameters**:
+
+- `options` _SearchVolumesOptions = \{\}_
+
+**Returns**:
+
+- `Promise<SearchResult<Volume>>`
+
 ***
 
 ## SandboxVolumesService
@@ -152,7 +173,9 @@ Built by the SDK: get it from the client or a sandbox.
 pull(volumeId: string, options: PullVolumeOptions): Promise<PullVolumeResult>;
 ```
 
-One submission/check only. Pending and errors never trigger automatic retries.
+Submit/check a pull. A wait up to 30 seconds is one request; a longer one
+is spent in rounds of at most 30 seconds while the result is `pending`.
+The SDK never retries an error returned to it, and never generates an identity.
 `volumeId` is the attached volume's `vol_` ID or its UUID.
 
 **Parameters**:
@@ -171,9 +194,13 @@ One submission/check only. Pending and errors never trigger automatic retries.
 **Properties**:
 
 - `requestId` _string_ - Caller-owned identity. Retain it when checking pending work or retrying.
-- `timeoutSeconds?` _number_ - Server wait in seconds (0–30); omitted means 30. Does not cancel work.
-  Zero submits a new requestId, or returns a known one's last outcome without
-  retrying it; a wait above zero retries pending, unavailable or rate-limited work.
+- `timeoutSeconds?` _number_ - Wait in seconds; omitted means 30. Does not cancel work. Zero submits a
+  new requestId, or returns a known one's last outcome without retrying it;
+  during a wait above zero the sandbox itself retries pending, unavailable or
+  rate-limited work. Up to 30 seconds is one request the sandbox holds for that long. A longer wait
+  is spent in rounds of at most 30 seconds with the same requestId while the
+  result is `pending` (a value above 2,147,483.647, about 24.8 days, is no
+  deadline), so no request stays open for the whole wait.
 
 ***
 
@@ -194,6 +221,29 @@ One submission/check only. Pending and errors never trigger automatic retries.
 
 - `cursor?` _string_
 - `limit?` _number_
+
+***
+
+## SearchVolumesOptions
+
+**Properties**:
+
+- `q?` _string \| null_
+- `name?` _string \| null_
+- `namePrefix?` _string \| null_
+- `createdStartAt?` _SearchTimestamp \| null_
+- `createdEndAt?` _SearchTimestamp \| null_
+- `updatedStartAt?` _SearchTimestamp \| null_
+- `updatedEndAt?` _SearchTimestamp \| null_
+- `sort?` _'created_at' \| 'updated_at' \| 'name' \| 'used_bytes' \| 'last_used_at' \| 'size_gib' \| null_
+- `order?` _SearchOrder \| null_
+- `cursor?` _string \| null_
+- `limit?` _number \| null_
+- `types?` _Exclude\<VolumeType, 'unknown'\> \| readonly Exclude\<VolumeType, 'unknown'\>\[\] \| null_
+- `statuses?` _'ready' \| 'deleting' \| 'error' \| readonly ('ready' \| 'deleting' \| 'error')\[\] \| null_
+- `imported?` _boolean \| null_
+- `lastUsedStartAt?` _SearchTimestamp \| null_
+- `lastUsedEndAt?` _SearchTimestamp \| null_
 
 ***
 
@@ -251,7 +301,7 @@ A volume that preserves files between sandboxes.
 
 **Properties**:
 
-- `volumeId` _string_
+- `volumeId` _string_ - The volume's `vol_` ID or its name.
 - `mountPath` _string_ - An absolute path with no `..` component. The API normalizes it (repeated
   slashes, `.` components and a trailing slash are removed) and refuses `/`
   and any path on or beneath `/bin`, `/boot`, `/dev`, `/etc`, `/lib`,

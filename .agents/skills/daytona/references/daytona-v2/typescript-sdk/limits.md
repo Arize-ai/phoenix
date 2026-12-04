@@ -14,7 +14,7 @@ Limits come in three kinds. [Sandbox limits](#sandbox-limits) cap the size of a 
 
 ## Sandbox limits
 
-Sandbox limits cap the size of a single sandbox and how long it can run. They depend on the [plan](../platform/billing.md#get-the-plan): a sandbox without set limits can use up to the limits of its plan, and a request above them is rejected. The default and minimum size of a sandbox are listed under [resources](./sandboxes.md#resources).
+Sandbox limits cap the size of a single sandbox and how long it can run. They depend on the [plan](../platform/billing.md#get-the-plan): a sandbox without set limits can use up to the limits of its plan, and a request above them is rejected. The default and minimum size of a sandbox are listed under [resources](./linux-sandboxes.md#resources).
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Sandbox limits cap the size of a single sandbox and how long it can run. They de
 
 ## Organization limits
 
-Organization limits cap how many members an organization has and how many sandboxes, GPUs, Windows core licenses, and Mac reservations it uses at once. They depend on the [plan](../platform/billing.md#get-the-plan), and a request above a limit is rejected.
+Organization limits cap how many members an organization has and how many sandboxes, GPUs, Windows core licenses, and Mac reservations it uses at once. They depend on the [plan](../platform/billing.md#get-the-plan), and a request above a limit is rejected. Daytona also sets limits for each organization that it does not return, such as total sandboxes, volumes, images, and snapshots.
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -37,11 +37,10 @@ Organization limits cap how many members an organization has and how many sandbo
 | **Windows core licenses** | 10 | 50 | Custom |
 | **Mac reservations** | 10 | 50 | Custom |
 | **Secrets** | Unlimited | Unlimited | Unlimited |
-| **Snapshots** | Unlimited | Unlimited | Unlimited |
 
 ### Get organization limits
 
-Daytona provides methods to get the effective limits of an organization and the current usage counted against each one. When no limit applies, the cap is null. An API key reads the limits of its own organization, and its response leaves out the member counts.
+Daytona provides methods to get the effective limits of an organization and the current usage counted against each one. The cap is null when no limit applies or when Daytona does not return the limit. An API key reads the limits of its own organization, and its response leaves out the member counts.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -99,8 +98,8 @@ The error response is a JSON object with the following properties:
 | **`source`**           | The component that produced the error, `DAYTONA_API`.                                                                         |
 | **`retry_after_seconds`** | Seconds to wait before retrying, also sent as the `Retry-After` header. Present on `RATE_LIMITED` and `OVERLOADED` responses. |
 | **`limit`**            | On `LIMIT_EXCEEDED` responses, the limit hit, such as `max_concurrent_vms`.                                                   |
-| **`current`**          | The organization's current count for `limit`. Present on `LIMIT_EXCEEDED` responses.                                          |
-| **`max`**              | The organization's value for `limit`. Present on `LIMIT_EXCEEDED` responses.                                                  |
+| **`current`**          | The organization's current count for `limit`. Present on `LIMIT_EXCEEDED` responses, except for a limit that Daytona does not return. |
+| **`max`**              | The organization's value for `limit`. Present on `LIMIT_EXCEEDED` responses, except for a limit that Daytona does not return.  |
 | **`trace_id`**         | The request trace ID.                                                                                                         |
 
 **Response:**
@@ -115,7 +114,7 @@ The error response is a JSON object with the following properties:
 }
 ```
 
-The [Python](../python-sdk/README.md) and [TypeScript](./README.md) SDKs raise or throw a rate limit error for every 429 response, including the overloaded condition. A response for an exceeded limit raises a subclass of the rate limit error that also exposes the limit, the current usage, and the maximum. All SDK errors expose the HTTP status code, the error code, and the message:
+The [Python](../python-sdk/README.md) and [TypeScript](./README.md) SDKs raise or throw a rate limit error for every 429 response, including the overloaded condition, and the [Go](../go-sdk/README.md) SDK returns an error that matches ErrRateLimit. A response for an exceeded limit raises a subclass of the rate limit error, or in Go an error that also matches ErrLimitExceeded, which also exposes the limit, and the current usage and the maximum when the response carries them. All SDK errors expose the HTTP status code, the error code, and the message:
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -127,7 +126,11 @@ try {
   await daytona.v2.create()
 } catch (error) {
   if (error instanceof LimitExceededError) {
-    console.log(error.limit, error.current, error.max)
+    if (error.current !== undefined && error.max !== undefined) {
+      console.log(error.limit, error.current, error.max)
+    } else {
+      console.log(error.limit, error.message)
+    }
   } else if (error instanceof RateLimitError) {
     console.log(error.statusCode, error.code, error.message)
   }
@@ -148,7 +151,7 @@ Best practices keep a client within its limits and help it recover when a reques
 
 - **Distinguish `RATE_LIMITED` from `OVERLOADED`.** A `RATE_LIMITED` response means the project, organization, user, or sandbox sent too many requests; slow down the caller. An `OVERLOADED` response means the sandbox creation queue or the organization's admission queue is full; retry after the delay without reducing your request rate elsewhere.
 
-- **Do not retry `LIMIT_EXCEEDED` on a timer.** The request succeeds only after the count for the named `limit` drops below `max`. Stopping or deleting sandboxes frees concurrent slots once the sandbox leaves the stopping or deleting state; only deleting sandboxes frees `max_total_vms` slots. Build slots free when image builds finish, and deleting a volume, an image, or a snapshot frees the slot that each one holds.
+- **Do not retry `LIMIT_EXCEEDED` on a timer.** The request succeeds only after the count for the named `limit` drops below `max`. A response without `current` and `max` names a limit that Daytona does not return: free capacity under it, or contact support to raise it. Stopping or deleting sandboxes frees concurrent slots once the sandbox leaves the stopping or deleting state; only deleting sandboxes frees `max_total_vms` slots. Build slots free when image builds finish, and deleting a volume, an image, or a snapshot frees the slot that each one holds.
 
 - **Cache API responses.** Cache responses that change infrequently, such as [sandbox lists](./sandboxes.md#list-sandboxes), [available regions](./regions.md), and [snapshot information](./snapshots.md), to avoid unnecessary requests.
 

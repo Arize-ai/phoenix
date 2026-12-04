@@ -168,7 +168,7 @@ Use process control for servers, workers, and long jobs that run while the appli
 
 Start a background process to run a program without waiting for it to exit. A background process runs alongside the program that started it, which goes on with other work.
 
-A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy.
+A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy. The process counts as sandbox activity only while a request for it is open, so the [idle timeout](./linux-sandboxes.md#timeouts) of the sandbox can elapse while the process still runs.
 
 Use a background process for servers, workers, and long builds. The SDKs return a handle that waits for the process, reads its logs, and stops it. Give related processes a tag to [list](#list-processes) them and [stop them by tag](#stop-processes-by-tag) as one group. The CLI does not start background processes, and its process commands take the ID of an existing process, which [list processes](#list-processes) returns.
 
@@ -392,6 +392,11 @@ An entrypoint process is the program that an image names to run when a sandbox s
 The entrypoint of a sandbox is a system process, read like any other process but not changed.
 
 Get the details and logs of the entrypoint process to see what the sandbox started with and what it wrote. The entrypoint process cannot be signaled, written to, or deleted. The SDKs, the CLI, and the API also read the entrypoint logs that the control plane stores.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Logs** tab
+4. Open the **Entrypoint** tab
 
 ```typescript
 import { Daytona } from '@daytona/sdk'

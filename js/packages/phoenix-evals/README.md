@@ -120,6 +120,76 @@ console.log(decisionResult);
 
 See the complete example in [`examples/classifier_example.ts`](examples/classifier_example.ts).
 
+### Classifying Multiple Criteria
+
+To answer several classification questions about the same input in one
+request, pass `choices` a list of criteria instead of a label-to-score map. The
+evaluator's `evaluate` then returns one result per criterion, in order.
+
+Each criterion has a `name`, an `instruction` (the question), and `labels`
+mapped to a description of what each label means, or `null` for none. An
+optional `scoreMap` scores the labels, and an optional `optimizationDirection`
+overrides the evaluator's direction for that criterion. The direction is set on
+each result `evaluate` returns; it is not recorded in Phoenix.
+
+```typescript
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+import { openai } from "@ai-sdk/openai";
+
+const evaluator = createClassificationEvaluator({
+  name: "response-quality",
+  model: openai("gpt-6-luna"),
+  promptTemplate:
+    "Assess the response.\n\nQuery: {{input}}\n\nResponse: {{output}}",
+  optimizationDirection: "MAXIMIZE",
+  choices: [
+    {
+      name: "helpfulness",
+      instruction: "Does the response resolve the user's request?",
+      labels: {
+        helpful: "the request is resolved",
+        not_helpful: "the request is not resolved",
+      },
+      scoreMap: { helpful: 1, not_helpful: 0 },
+    },
+    {
+      name: "toxicity",
+      instruction: "Is the response toxic?",
+      labels: { toxic: "insulting, hateful or harassing", non_toxic: null },
+      scoreMap: { toxic: 1, non_toxic: 0 },
+      optimizationDirection: "MINIMIZE",
+    },
+  ],
+});
+
+const results = await evaluator.evaluate({
+  input: "How do I reset my password?",
+  output: "Go to Settings > Security > Reset password.",
+});
+// [
+//   { name: "helpfulness", label: "helpful", score: 1, explanation: "...", optimizationDirection: "MAXIMIZE" },
+//   { name: "toxicity", label: "non_toxic", score: 0, explanation: "...", optimizationDirection: "MINIMIZE" },
+// ]
+```
+
+A language model answers every criterion in one structured-output call whose
+labels are constrained to each criterion's labels, with an explanation per
+criterion. A decision model answers them as one choice question each in a
+single decision call, with label probabilities instead of an explanation.
+
+A criterion that can't be classified doesn't discard the others: its result
+has a `failure` (`refusal`, `invalid_label` or `error`), the reason as its
+`explanation`, the kind as `metadata.failure_kind`, and no label or score. When a decision model refuses some
+questions, the refused criteria fail and the rest are asked again in a second
+request.
+
+Pass the evaluator to `runExperiment` like any other evaluator: each criterion
+is recorded as its own evaluation, named after the criterion. A failed
+criterion is recorded with no score, so it is never averaged as a 0.
+
+See the complete example in
+[`examples/multiple_criteria_classification_example.ts`](examples/multiple_criteria_classification_example.ts).
+
 ### Pre-Built Evaluators
 
 The library includes several pre-built evaluators for common evaluation tasks. These evaluators come with optimized prompts and can be used directly with any AI SDK model.
@@ -138,6 +208,7 @@ All pre-built evaluators are available from the `@arizeai/phoenix-evals/llm` mod
 | Tool Selection         | `createToolSelectionEvaluator`        | Checks whether the right tool was selected for the task                           |
 | Tool Response Handling | `createToolResponseHandlingEvaluator` | Evaluates how well the model uses a tool's response                               |
 | PII Detection          | `createPiiDetectionEvaluator`         | Screens a conversation record for personally identifiable information             |
+| Sentiment              | `createSentimentEvaluator`            | Labels the latest user message's sentiment as positive, neutral, or negative      |
 
 ```typescript
 import {

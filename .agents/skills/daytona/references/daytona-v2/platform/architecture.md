@@ -70,7 +70,7 @@ The compute plane is the part of a platform where workloads run and their traffi
 
 The compute plane of a region is its fleet of runners, compute nodes that each host many sandboxes with dedicated resources, and the storage and proxy they share. Runners scale horizontally within shared and dedicated regions.
 
-Size a sandbox for its workload, because its runner gives it its own [resources](../python-sdk/sandboxes.md#resources) and nothing more. For the boundaries that runners enforce between sandboxes on one host, see [isolation](../python-sdk/isolation.md).
+Size a sandbox for its workload, because its runner gives it its own [resources](../python-sdk/linux-sandboxes.md#resources) and nothing more. For the boundaries that runners enforce between sandboxes on one host, see [isolation](../python-sdk/isolation.md).
 
 ### Sandbox runners
 
@@ -122,7 +122,7 @@ Write data that must outlive an ephemeral sandbox to a [volume](../python-sdk/vo
 | **Storage**                                                        | **Description**                                                                                                                                                                   |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Ephemeral sandbox**                                              | Writes go to the runner's NVMe scratch disk and are discarded when the sandbox is deleted.                                                                                       |
-| [**Persistent macOS sandbox**](../python-sdk/macos-sandboxes.md#when-a-reservation-ends) | The disk stays on its Mac across stop and start, and is exported as an image before the Mac is erased when the reservation ends.                                      |
+| [**Persistent macOS sandbox**](../python-sdk/macos-sandboxes.md#reservation-end) | The disk stays on its Mac across stop and start, and is exported as an image before the Mac is erased when the reservation ends.                                      |
 | [**VM snapshot**](../python-sdk/snapshots.md)                                 | Captures the disk of a sandbox, and its memory in a full snapshot, for restore.                                                                                                   |
 
 ### Volumes

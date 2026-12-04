@@ -76,7 +76,7 @@
     "prepack": "node ../../scripts/sync-package-docs.mjs phoenix-evals",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.152",

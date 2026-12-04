@@ -6,7 +6,7 @@ Persistence is how long the state of a sandbox lasts: the files on its disk, and
 
 Sandboxes are ephemeral by default. The writable filesystem of a sandbox exists only while the sandbox does, and deleting a sandbox discards its filesystem, memory, and processes. Persistence carries the files, installed tools, and running state of a sandbox over to the next one.
 
-Keep state beyond a sandbox by capturing it as an [image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-snapshots), or by writing it to external storage, such as a [volume](./volumes.md). Snapshots on this page are Linux snapshots that save memory and disk, and macOS sandboxes have no memory snapshots. A persistent macOS sandbox keeps its disk across stop and start, as [macOS filesystem persistence](./macos-sandboxes.md#filesystem-persistence) describes.
+Keep state beyond a sandbox by capturing it as an [image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-snapshots), or by writing it to external storage, such as a [volume](./volumes.md). Snapshots on this page are Linux snapshots that save memory and disk, and macOS sandboxes have no memory snapshots. A persistent [Linux](./linux-sandboxes.md#persistence) or [macOS](./macos-sandboxes.md#filesystem-persistence) sandbox also keeps its disk across stop and start.
 
 | **Layer**            | **What is preserved**                          | **Methods**                                                                     |
 | -------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -34,11 +34,17 @@ Persistence is used when the state of a sandbox must survive past the sandbox it
 
 - **Results that outlive the sandbox.** A sandbox writes its output to storage outside the sandbox, such as your own object storage, and the data stays after the sandbox is deleted. Data on a volume also stays, and a later sandbox can attach the same volume and read it. A disk volume mounts as a local filesystem, while a bucket volume writes straight to an S3 bucket.
 
-- **Work that survives timeouts and reclaims.** A timeout or a spot reclaim can delete a sandbox without a request from you, and a host failure loses an ephemeral sandbox, along with its state. Results on a volume or in a captured image stay when that happens. A persistent Windows or macOS sandbox is stopped on a timeout by default and keeps its disk.
+- **Work that survives timeouts and reclaims.** A timeout or a spot reclaim can delete a sandbox without a request from you, and a host failure loses an ephemeral sandbox, along with its state. Results on a volume or in a captured image stay when that happens. On a timeout, a persistent Linux sandbox is paused by default and a persistent Windows or macOS sandbox is stopped, so each keeps its disk.
 
 ## Filesystem persistence
 
 Filesystem persistence keeps the contents of a sandbox's disk, such as installed packages and build artifacts. A sandbox that starts from a preserved filesystem has its environment intact, with nothing to reinstall or rebuild.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Create Image**
+4. Enter the **Image name**
+5. Click **Create image**
 
 ```python
 from daytona import Daytona
@@ -82,11 +88,17 @@ print(response.stdout)  # requests is already installed
 
 Memory persistence keeps the runtime state of a sandbox: its running processes and everything loaded in memory. A sandbox that starts from preserved memory continues from the point it was saved, with its processes still running, instead of a clean boot.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Snapshot**
+4. Enter the **Snapshot name**
+5. Click **Create snapshot**
+
 ```python
 from daytona import Daytona
 
 daytona = Daytona()
-# Snapshot capture needs a persistent sandbox, one served from a warm template, or a restored one
+# A sandbox created from the default image can be captured
 sandbox = daytona.v2.create()
 
 # Start a server that runs in the background
@@ -122,7 +134,7 @@ print(response.stdout)  # 200
 > **Notes:**
 >
 > - **Permissions:** The requests require the `write:sandboxes`, `write:snapshots`, and `delete:sandboxes` permissions.
-> - **Prerequisites:** The source sandbox must be running. The source sandbox must be persistent, served from a warm template, or restored from a memory snapshot. A sandbox created from a captured image, such as `my-env`, or an ephemeral sandbox with a disk volume attached does not qualify.
+> - **Prerequisites:** The source sandbox must be running. The source sandbox must be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. An ephemeral sandbox created from a captured image, such as `my-env`, or a sandbox with a volume attached does not qualify.
 
 ## Persistence beyond a sandbox
 
@@ -150,12 +162,16 @@ Retention is how long a system keeps a resource before it removes the resource, 
 
 A sandbox is retained until it is deleted, either on a request or when its lifecycle acts on it. A timeout or a platform event can end a sandbox without a request from the user.
 
-Read the results of a sandbox before it is deleted, or keep them on a volume or in a captured image. When a [timeout](./linux-sandboxes.md#timeouts) elapses, the sandbox gets the action that is set for it: delete, or, for a persistent sandbox, stop. By default an ephemeral sandbox is deleted, and a persistent Windows or [macOS](./macos-sandboxes.md#lifecycle) sandbox is stopped. Timeouts and actions come from the lifecycle policy, project lifecycle defaults, or the platform default timeout.
+Read the results of a sandbox before it is deleted, or keep them on a volume or in a captured image. When a [timeout](./linux-sandboxes.md#timeouts) elapses, an ephemeral sandbox is deleted, and by default a persistent Linux sandbox is paused and a persistent Windows or [macOS](./macos-sandboxes.md#lifecycle) sandbox is stopped. Timeouts come from the lifecycle policy, the project's lifecycle defaults, or the platform default of 300 seconds.
 
-| **Platform event**                                          | **Effect**                                                                                                                                                                                                  |
+| **Event**                                                   | **Effect**                                                                                                                                                                                                  |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[Spot reclaim](./preemption.md#spot-sandboxes)**         | An ephemeral sandbox is deleted, a persistent Windows sandbox is stopped with its disk kept, and each records the time of the reclaim. |
+| **[Preemption](./preemption.md#spot-sandboxes)**           | An ephemeral sandbox is deleted, a persistent Windows sandbox is stopped with its disk kept, and each records the time of the reclaim. |
 | **Host failure**                                            | An ephemeral sandbox on the failed host is lost.                                                                                                                                                            |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **Delete**
 
 ```python
 from daytona import Daytona

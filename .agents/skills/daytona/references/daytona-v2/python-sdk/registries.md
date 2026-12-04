@@ -50,11 +50,11 @@ Store a credential for each private registry host that images come from, from th
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
-3. Enter the registry host, as `host[:port]`, in **Host**
-4. Select the registry kind in **Kind**: **Basic (username + password)**, **GitHub Container Registry**, **Google Container Registry**, **Amazon ECR (access keys)**, or **Amazon ECR (IAM role)**
-5. Enter the registry username in **Username**
-6. Enter the registry password or token in **Password / Token**
-7. Enter an optional description in **Description**
+3. Enter the host in **Host**
+4. Select the kind in **Kind**
+5. Enter the username in **Username**
+6. Enter the password or token in **Password / Token**
+7. Enter the description in **Description**
 8. Click **Add**
 
 **CLI:**
@@ -121,6 +121,14 @@ A Docker Hub credential covers every host name of Docker Hub, and image referenc
 
 Store a credential for Docker Hub to import private Docker Hub images into the project. Set it under docker.io from the CLI or the API, with the Docker Hub username, a token as the password, and the default `basic` kind. The credential is stored under `index.docker.io`. The hosts `docker.io`, `registry-1.docker.io`, and `registry.hub.docker.com` share the credential, as do image references without a registry host, such as `python:3.12`.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter `docker.io` in **Host**
+4. Select **Basic (username + password)** in **Kind**
+5. Enter the Docker Hub username in **Username**
+6. Enter the token in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -170,6 +178,14 @@ Google Artifact Registry is the container registry of Google. It serves private 
 A Google Artifact Registry credential is accepted only for a host of Google's registries, and each host holds its own credential. It holds a service account JSON key under a fixed username.
 
 Store a credential for Google Artifact Registry to import private images. In the dashboard, choose the **Google Container Registry** kind. The JSON key of the service account is the password.
+
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter the registry host in **Host**
+4. Select **Google Container Registry** in **Kind**
+5. Enter `_json_key` in **Username**
+6. Enter the service account JSON key in **Password / Token**
+7. Click **Add**
 
 **CLI:**
 
@@ -226,6 +242,14 @@ A GitHub Container Registry credential is accepted only for the registry host of
 
 Store a GitHub Container Registry credential once to import private images. To replace a leaked or expired token, store a credential for ghcr.io again. In the dashboard, choose the **GitHub Container Registry** kind. The credential uses the `ghcr` kind, which requires the host `ghcr.io`.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter `ghcr.io` in **Host**
+4. Select **GitHub Container Registry** in **Kind**
+5. Enter the GitHub username in **Username**
+6. Enter the personal access token in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -280,6 +304,14 @@ An Amazon ECR credential covers the private registry of one AWS account in one r
 
 Store a credential for Amazon ECR to import its private images. The `ecr` kind takes the AWS access key ID as the username and the secret access key as the password. AWS STS checks the keys when they are stored and refuses keys that AWS rejects or that belong to an AWS account other than the host's. A failed check leaves any existing credential for the host unchanged.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click **Add Registry**
+3. Enter the registry host in **Host**
+4. Select **Amazon ECR (access keys)** in **Kind**
+5. Enter the AWS access key ID in **Username**
+6. Enter the secret access key in **Password / Token**
+7. Click **Add**
+
 **CLI:**
 
 ```bash
@@ -333,6 +365,17 @@ Use a private registry image to boot sandboxes from an image that its registry s
 A sandbox never reads a private registry itself. The import into the project authenticates with the credential stored for the host in the image reference, and sandboxes boot from the registered [image](./images.md) that the import has produced inside the project.
 
 Store the credential for the host as in [container registries](#container-registries), import the private image, then create sandboxes from it by name. A Linux or GPU sandbox create takes the registered image name or ID, which must be ready first. Windows and macOS sandboxes ignore stored credentials.
+
+1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
+2. Click **Create Image**
+3. Enter the name in **Image Name**
+4. Enter the image reference in **Registry Reference**
+5. Click **Create**
+6. Wait until the image shows **Ready**
+7. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+8. Click **Create**
+9. Select the image in **Source**
+10. Click **Create Sandbox**
 
 ```python
 from daytona import Daytona
@@ -406,6 +449,9 @@ A get names the credential by its registry host and returns its stored details. 
 
 Use a get to check a credential's kind and username after you store it. To change a value, store one for the host again to replace it. The host is bare, with an optional port and no scheme or path. A get returns the host, kind, username, description, creation time, and last update time.
 
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Click the registry
+
 **CLI:**
 
 ```bash
@@ -442,6 +488,10 @@ Delete a registry credential to stop imports from authenticating against its reg
 A registry credential is the only credential for its host in the project, so after a delete, later pulls from that host can reach only the images that the host serves publicly.
 
 Delete a credential when the project no longer imports private images from its host. To replace a leaked or expired token, store a new credential instead. The [audit logs](./audit-logs.md) record credential deletes.
+
+1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
+2. Open the actions menu of the registry
+3. Click **Delete**
 
 **CLI:**
 

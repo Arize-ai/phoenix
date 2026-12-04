@@ -50,7 +50,7 @@ List audit logs from the dashboard to inspect single entries, or programmaticall
 | [**Outcomes**](#outcomes) | The result of the action.                      |
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Select a row to open the full log entry, including its metadata
+2. Click a row
 
 **CLI:**
 
@@ -119,8 +119,11 @@ Filters narrow the audit log of one organization to the entries that match every
 Filter audit logs by action, target, actor, status code, and time range to find the entries of one incident. Filters match exactly unless they name an operator. A request takes up to 10 filters.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Select a time range in the date range picker in the top-left corner of the page
-3. Add filters on action, target type, target ID, actor, or status code from the filter menu
+2. Click **Select date range**
+3. Select a time range
+4. Click **Filter**
+5. Select **Action**
+6. Select an action
 
 **CLI:**
 
@@ -180,8 +183,9 @@ Auto-refresh in the dashboard repeats the refresh at an interval, so new entries
 Refresh the list once before you read it, or turn on auto-refresh to watch activity as it happens. Auto-refresh stays off until you choose an interval.
 
 1. Go to [Daytona Audit Logs ↗](https://app.daytona.com/dashboard/audit-logs)
-2. Click the refresh icon in the top-right corner of the page to fetch the current page
-3. Select **10s**, **30s**, **1m**, **5m**, or **Auto**, which refreshes every 30 seconds, in the refresh control to refresh the list automatically
+2. Click **Refresh now**
+3. Click **Off**
+4. Select **Every 30s**
 
 ## List audit actions
 
@@ -327,6 +331,9 @@ Turn audit logging off to stop recording sandbox activity in the audit log of an
 The audit logging setting belongs to the organization and covers its workload-plane actions, such as sandbox activity. Management-plane actions, such as changes to the organization, its members, and its credentials, are always recorded.
 
 Turn capture off when the organization needs no record of sandbox activity. Audit logging is on by default, and every change to the setting is recorded as an update on the organization target. Turning capture off is not retroactive, so earlier entries stay readable until their 365-day retention ends. Both requests return the current state.
+
+1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
+2. Turn off **Capture organization activity**
 
 **API:**
 

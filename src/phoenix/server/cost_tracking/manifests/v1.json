@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-25T13:07:46Z",
-  "models_sha256": "26ada83dbfa533cc877644130637efa18172229e03f3917db4c72684bbeb2650",
+  "generated_at": "2026-12-03T13:10:01Z",
+  "models_sha256": "2a48c807752148b46b0814cc506481d589816850339f8352a39139eb15317996",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -5112,47 +5112,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4e-6,
+          "base_rate": 5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-6
+            "new_rate": 0.00001
           }
         },
         {
-          "base_rate": 0.00002,
+          "base_rate": 0.00003,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00003
+            "new_rate": 0.000045
           }
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-7
+            "new_rate": 1e-6
           }
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 6.25e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00001
+            "new_rate": 0.0000125
           }
         }
       ]
@@ -5255,6 +5255,57 @@
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
             "new_rate": 0.000025
+          }
+        }
+      ]
+    },
+    {
+      "name": "global.openai.gpt-6-cyber",
+      "name_pattern": "global\\.openai\\.gpt-6-cyber",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 0.00002,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00004
+          }
+        },
+        {
+          "base_rate": 0.0001,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00015
+          }
+        },
+        {
+          "base_rate": 2e-6,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-6
+          }
+        },
+        {
+          "base_rate": 0.000025,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00005
           }
         }
       ]
@@ -5612,6 +5663,108 @@
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
             "new_rate": 0.00001
+          }
+        }
+      ]
+    },
+    {
+      "name": "global.openai.gpt-daybreak-blue-6-luna",
+      "name_pattern": "global\\.openai\\.gpt-daybreak-blue-6-luna",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1e-7,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2e-7
+          }
+        },
+        {
+          "base_rate": 5e-7,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 7.5e-7
+          }
+        },
+        {
+          "base_rate": 1e-8,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2e-8
+          }
+        },
+        {
+          "base_rate": 1.25e-7,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.5e-7
+          }
+        }
+      ]
+    },
+    {
+      "name": "global.openai.gpt-daybreak-blue-6-sol",
+      "name_pattern": "global\\.openai\\.gpt-daybreak-blue-6-sol",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2e-6,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-6
+          }
+        },
+        {
+          "base_rate": 0.00001,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000015
+          }
+        },
+        {
+          "base_rate": 2e-7,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4e-7
+          }
+        },
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 5e-6
           }
         }
       ]
@@ -7427,47 +7580,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4e-6,
+          "base_rate": 5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-6
+            "new_rate": 0.00001
           }
         },
         {
-          "base_rate": 0.00002,
+          "base_rate": 0.00003,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00003
+            "new_rate": 0.000045
           }
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-7
+            "new_rate": 1e-6
           }
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 6.25e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00001
+            "new_rate": 0.0000125
           }
         }
       ]
@@ -7580,47 +7733,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4e-6,
+          "base_rate": 5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-6
+            "new_rate": 0.00001
           }
         },
         {
-          "base_rate": 0.00002,
+          "base_rate": 0.00003,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00003
+            "new_rate": 0.000045
           }
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-7
+            "new_rate": 1e-6
           }
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 6.25e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00001
+            "new_rate": 0.0000125
           }
         }
       ]
@@ -7848,7 +8001,13 @@
         {
           "base_rate": 0.000025,
           "is_prompt": true,
-          "token_type": "cache_write"
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.00005
+          }
         }
       ]
     },
@@ -8570,47 +8729,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4e-6,
+          "base_rate": 5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-6
+            "new_rate": 0.00001
           }
         },
         {
-          "base_rate": 0.00002,
+          "base_rate": 0.00003,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00003
+            "new_rate": 0.000045
           }
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8e-7
+            "new_rate": 1e-6
           }
         },
         {
-          "base_rate": 5e-6,
+          "base_rate": 6.25e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00001
+            "new_rate": 0.0000125
           }
         }
       ]
@@ -10792,17 +10951,17 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 3.3e-6,
+          "base_rate": 3.375e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 0.0000198,
+          "base_rate": 0.00002025,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 3.3e-7,
+          "base_rate": 3.375e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -10841,47 +11000,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 2.64e-7,
+          "base_rate": 2.7e-7,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 5.28e-7
+            "new_rate": 5.4e-7
           }
         },
         {
-          "base_rate": 1.584e-6,
+          "base_rate": 1.62e-6,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 2.376e-6
+            "new_rate": 2.43e-6
           }
         },
         {
-          "base_rate": 2.64e-8,
+          "base_rate": 2.7e-8,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 5.28e-8
+            "new_rate": 5.4e-8
           }
         },
         {
-          "base_rate": 3.3e-7,
+          "base_rate": 3.375e-7,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 6.6e-7
+            "new_rate": 6.75e-7
           }
         }
       ]
@@ -10892,47 +11051,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 2.64e-6,
+          "base_rate": 2.7e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 5.28e-6
+            "new_rate": 5.4e-6
           }
         },
         {
-          "base_rate": 0.00001584,
+          "base_rate": 0.0000162,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.00002376
+            "new_rate": 0.0000243
           }
         },
         {
-          "base_rate": 2.64e-7,
+          "base_rate": 2.7e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 5.28e-7
+            "new_rate": 5.4e-7
           }
         },
         {
-          "base_rate": 3.3e-6,
+          "base_rate": 3.375e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 6.6e-6
+            "new_rate": 6.75e-6
           }
         }
       ]
@@ -11936,47 +12095,47 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 4.4e-6,
+          "base_rate": 5.5e-6,
           "is_prompt": true,
           "token_type": "input",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8.8e-6
+            "new_rate": 0.000011
           }
         },
         {
-          "base_rate": 0.000022,
+          "base_rate": 0.000033,
           "is_prompt": false,
           "token_type": "output",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.000033
+            "new_rate": 0.0000495
           }
         },
         {
-          "base_rate": 4.4e-7,
+          "base_rate": 5.5e-7,
           "is_prompt": true,
           "token_type": "cache_read",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 8.8e-7
+            "new_rate": 1.1e-6
           }
         },
         {
-          "base_rate": 5.5e-6,
+          "base_rate": 6.875e-6,
           "is_prompt": true,
           "token_type": "cache_write",
           "customization": {
             "type": "threshold_based",
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
-            "new_rate": 0.000011
+            "new_rate": 0.00001375
           }
         }
       ]
@@ -12079,6 +12238,57 @@
             "key": "llm.token_count.prompt",
             "threshold": 272000.0,
             "new_rate": 0.0000275
+          }
+        }
+      ]
+    },
+    {
+      "name": "us.openai.gpt-6-cyber",
+      "name_pattern": "us\\.openai\\.gpt-6-cyber",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 0.000022,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000044
+          }
+        },
+        {
+          "base_rate": 0.00011,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000165
+          }
+        },
+        {
+          "base_rate": 2.2e-6,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-6
+          }
+        },
+        {
+          "base_rate": 0.0000275,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.000055
           }
         }
       ]
@@ -12441,6 +12651,108 @@
       ]
     },
     {
+      "name": "us.openai.gpt-daybreak-blue-6-luna",
+      "name_pattern": "us\\.openai\\.gpt-daybreak-blue-6-luna",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.1e-7,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.2e-7
+          }
+        },
+        {
+          "base_rate": 5.5e-7,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 8.25e-7
+          }
+        },
+        {
+          "base_rate": 1.1e-8,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.2e-8
+          }
+        },
+        {
+          "base_rate": 1.375e-7,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 2.75e-7
+          }
+        }
+      ]
+    },
+    {
+      "name": "us.openai.gpt-daybreak-blue-6-sol",
+      "name_pattern": "us\\.openai\\.gpt-daybreak-blue-6-sol",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2.2e-6,
+          "is_prompt": true,
+          "token_type": "input",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-6
+          }
+        },
+        {
+          "base_rate": 0.000011,
+          "is_prompt": false,
+          "token_type": "output",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 0.0000165
+          }
+        },
+        {
+          "base_rate": 2.2e-7,
+          "is_prompt": true,
+          "token_type": "cache_read",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 4.4e-7
+          }
+        },
+        {
+          "base_rate": 2.75e-6,
+          "is_prompt": true,
+          "token_type": "cache_write",
+          "customization": {
+            "type": "threshold_based",
+            "key": "llm.token_count.prompt",
+            "threshold": 272000.0,
+            "new_rate": 5.5e-6
+          }
+        }
+      ]
+    },
+    {
       "name": "cerebras/gemma-4-31b",
       "name_pattern": "gemma-4-31b",
       "source": "litellm",
@@ -12761,22 +13073,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 2e-6,
+          "base_rate": 4e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 0.00001,
+          "base_rate": 0.00002,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 1e-7,
+          "base_rate": 2e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 0.00001,
+          "base_rate": 0.00002,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -12788,22 +13100,22 @@
       "source": "litellm",
       "token_prices": [
         {
-          "base_rate": 2e-6,
+          "base_rate": 4e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 0.00001,
+          "base_rate": 0.00002,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 1e-7,
+          "base_rate": 2e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         },
         {
-          "base_rate": 0.00001,
+          "base_rate": 0.00002,
           "is_prompt": false,
           "token_type": "reasoning"
         }
@@ -12833,6 +13145,38 @@
           "base_rate": 7.5e-6,
           "is_prompt": false,
           "token_type": "reasoning"
+        }
+      ]
+    },
+    {
+      "name": "gemini/gemini-4-live",
+      "name_pattern": "gemini-4-live",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 7.5e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 3e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        },
+        {
+          "base_rate": 0.000012,
+          "is_prompt": false,
+          "token_type": "audio"
+        },
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "image"
         }
       ]
     },
@@ -13145,17 +13489,17 @@
       "provider": "groq",
       "token_prices": [
         {
-          "base_rate": 1.5e-7,
+          "base_rate": 3.3e-7,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 6e-7,
+          "base_rate": 7.1e-7,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.65e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -13828,6 +14172,29 @@
     {
       "name": "mistral/glm-5-2",
       "name_pattern": "glm-5-2",
+      "source": "litellm",
+      "provider": "mistralai",
+      "token_prices": [
+        {
+          "base_rate": 1.4e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.4e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.4e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "mistral/glm-5-latest",
+      "name_pattern": "glm-5-latest",
       "source": "litellm",
       "provider": "mistralai",
       "token_prices": [
@@ -14696,7 +15063,7 @@
           "token_type": "input"
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 3e-7,
           "is_prompt": false,
           "token_type": "output"
         },
@@ -14719,7 +15086,7 @@
           "token_type": "input"
         },
         {
-          "base_rate": 4e-7,
+          "base_rate": 3e-7,
           "is_prompt": false,
           "token_type": "output"
         },
@@ -14817,6 +15184,29 @@
         },
         {
           "base_rate": 3e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "mistral/zai-glm-5-4",
+      "name_pattern": "zai-glm-5-4",
+      "source": "litellm",
+      "provider": "mistralai",
+      "token_prices": [
+        {
+          "base_rate": 1.4e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 4.4e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.4e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -16549,6 +16939,29 @@
         },
         {
           "base_rate": 2e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "together_ai/stepfun-ai/Step-5",
+      "name_pattern": "stepfun-ai/Step-5",
+      "source": "litellm",
+      "provider": "together",
+      "token_prices": [
+        {
+          "base_rate": 1e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 2.7e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }

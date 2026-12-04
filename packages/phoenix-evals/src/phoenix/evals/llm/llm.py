@@ -400,7 +400,9 @@ class LLM:
             recorded on the ``generate_object`` span, not returned here.
         """
         schema = generate_classifications_schema(criteria, include_explanation)
-        method = _resolve_classification_method(criteria)
+        method = kwargs.pop("method", None)
+        if method is None:
+            method = _resolve_classification_method(criteria)
         raw: Dict[str, Any] = self.generate_object(prompt, schema, method=method, **kwargs)
         return ClassificationResponse(results=_parse_classifications(raw, criteria))
 
@@ -416,7 +418,9 @@ class LLM:
         See :meth:`generate_classifications`.
         """
         schema = generate_classifications_schema(criteria, include_explanation)
-        method = _resolve_classification_method(criteria)
+        method = kwargs.pop("method", None)
+        if method is None:
+            method = _resolve_classification_method(criteria)
         raw: Dict[str, Any] = await self.async_generate_object(
             prompt, schema, method=method, **kwargs
         )

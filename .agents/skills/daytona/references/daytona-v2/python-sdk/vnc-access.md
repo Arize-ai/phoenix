@@ -42,10 +42,9 @@ The desktop of a sandbox runs inside the sandbox and lasts until it is stopped o
 Start the desktop of a running sandbox from the dashboard or programmatically, which starts Xvfb, the window manager, x11vnc, and D-Bus when the image or runtime provides it. Once the desktop is ready, the dashboard connects a browser VNC viewer with mouse and keyboard control. If the desktop fails to start, the **Desktop** tab shows the failure cause and offers **Restart Desktop**. Use **Fullscreen** for a larger view, or **Reconnect** if the connection drops.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
-2. Open the sandbox you want to access
-3. Select the **Desktop** tab
-4. Click **Start Desktop** if the desktop is not started
-5. Click into the frame to control the desktop
+2. Click the sandbox
+3. Open the **Desktop** tab
+4. Click **Start Desktop**
 
 ```python
 from daytona import Daytona
@@ -82,6 +81,10 @@ Get the desktop status to learn whether a desktop is running before a step that 
 The status of a sandbox desktop reports its lifecycle state and whether it is active. A desktop is active only when it is ready, and inactive in every other state.
 
 Check whether the desktop of the sandbox is running before you connect a viewer or run computer use operations. The status field is active or inactive, and the desktop field reports the [desktop state](#desktop-states): not started, starting, ready, or failed.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Desktop** tab
 
 ```python
 from daytona import Daytona
@@ -127,6 +130,11 @@ Restart the desktop to replace its processes with a fresh desktop. A restart tea
 A restart of a sandbox desktop is valid from every state and is the only way out of the failed state. Application windows live inside the X server, so a restart returns an empty desktop.
 
 Restart a failed desktop, or a desktop whose X server exited, to get a working desktop back. Inspect the desktop before you restart it, because the restart clears all application windows. The response reports an active status and a ready desktop.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Desktop** tab
+4. Click **Restart Desktop**
 
 ```python
 from daytona import Daytona

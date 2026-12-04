@@ -202,7 +202,6 @@ def session_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mock:
                         dispatch.ENVIRONMENT_LOCK_KEY,
                         dispatch.VAULT_LOCK_KEY,
                         dispatch.GRAFANA_VAULT_LOCK_KEY,
-                        dispatch.DATADOG_VAULT_LOCK_KEY,
                     ]
                 }
             }

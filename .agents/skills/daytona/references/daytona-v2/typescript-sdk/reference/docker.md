@@ -71,6 +71,11 @@ budget runs out while Docker is still `starting` or `deferred`,
 including when a status request is still unanswered at
 the deadline. No request runs more than a fraction of a second past the
 deadline. `timeoutSeconds: 0`, or a value above about 24.8 days, waits without a deadline.
+A status read that fails transiently (no response, a stalled read, HTTP
+429 other than `LIMIT_EXCEEDED`, or a 5xx other than 501) is retried with
+back-off within the budget, never sooner than the 500 ms poll spacing;
+the timeout then carries the last failure as its `cause`. Other failures
+are thrown at once.
 
 **Parameters**:
 

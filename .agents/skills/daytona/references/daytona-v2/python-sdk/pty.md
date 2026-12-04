@@ -50,6 +50,11 @@ A PTY session belongs to one sandbox and runs as a process inside it, under a vi
 
 Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell. The SDKs return a session handle, and the SDK examples below that create no sandbox continue from it.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Terminal** tab
+4. Click **+**
+
 ```python
 from daytona import Daytona
 
@@ -264,6 +269,11 @@ Delete a PTY session to stop it and remove its record in one step. A delete comb
 A delete of a PTY session ends the session and its record together.
 
 Use a delete when no later step in your program needs the session or its output. A running session gets a termination signal, then the session record and its output are removed. Deleting a process that is not a PTY session fails and leaves it running.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Open the **Terminal** tab
+4. Click **×** on the session tab
 
 ```python
 from daytona import Daytona

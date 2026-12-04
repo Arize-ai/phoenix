@@ -15,7 +15,8 @@ from settings import PreviewSettings, parse_settings
 RAILWAY_API_URL = "https://backboard.railway.com/graphql/v2"
 PREVIEW_LABEL = "factory-preview"
 PREVIEW_PROJECT_PREFIX = "phoenix-preview-pr-"
-COMMENT_MARKER = "<!-- factory-preview -->"
+COMMENT_MARKER_PREFIX = "<!-- factory-preview "
+BUILDING_STATUS = "status=building"
 
 
 class RailwayError(Exception):
@@ -161,21 +162,48 @@ def preview_wanted(
         return False
 
 
-def find_comment(*, pr_number: int) -> Optional[str]:
-    comment_ids = run_gh(
+@dataclass(frozen=True)
+class PreviewComment:
+    id: str
+    marker: str
+
+    @property
+    def is_building(self) -> bool:
+        return BUILDING_STATUS in self.marker
+
+
+def run_comment_marker(*, run_id: int, is_building: bool) -> str:
+    status = f" {BUILDING_STATUS}" if is_building else ""
+    return f"{COMMENT_MARKER_PREFIX}run={run_id}{status} -->"
+
+
+def list_comments(*, pr_number: int) -> list[PreviewComment]:
+    """Oldest comments first."""
+    rows = run_gh(
         "api",
         "--paginate",
         f"repos/{{owner}}/{{repo}}/issues/{pr_number}/comments",
         "--jq",
-        f'.[] | select(.user.login == "github-actions[bot]") '
-        f"| select(.body | startswith({json.dumps(COMMENT_MARKER)})) | .id",
-    ).split()
-    return comment_ids[0] if comment_ids else None
+        '.[] | select(.user.login == "github-actions[bot]") '
+        f"| select(.body | startswith({json.dumps(COMMENT_MARKER_PREFIX)})) "
+        '| [.id, (.body | split("\n")[0])] | @tsv',
+    ).splitlines()
+    return [PreviewComment(*row.split("\t", 1)) for row in rows]
 
 
-def upsert_comment(*, pr_number: int, body: str) -> None:
-    body = f"{COMMENT_MARKER}\n{body}"
-    comment_id = find_comment(pr_number=pr_number)
+def find_run_comment(*, pr_number: int, run_id: int) -> Optional[PreviewComment]:
+    run_prefix = f"{COMMENT_MARKER_PREFIX}run={run_id} "
+    return next(
+        (
+            comment
+            for comment in list_comments(pr_number=pr_number)
+            if comment.marker.startswith(run_prefix)
+        ),
+        None,
+    )
+
+
+def write_comment(*, pr_number: int, comment_id: Optional[str], body: str) -> None:
     if comment_id is not None:
         run_gh(
             "api",
@@ -196,3 +224,32 @@ def upsert_comment(*, pr_number: int, body: str) -> None:
             "--silent",
             input_text=json.dumps({"body": body}),
         )
+
+
+def upsert_run_comment(
+    *, pr_number: int, run_id: int, body: str, is_building: bool = False
+) -> None:
+    """Each workflow run owns one comment, so a new preview never rewrites an earlier one."""
+    comment = find_run_comment(pr_number=pr_number, run_id=run_id)
+    marker = run_comment_marker(run_id=run_id, is_building=is_building)
+    write_comment(
+        pr_number=pr_number,
+        comment_id=comment.id if comment else None,
+        body=f"{marker}\n{body}",
+    )
+
+
+def resolve_building_comment(*, pr_number: int, run_id: int, body: str) -> None:
+    comment = find_run_comment(pr_number=pr_number, run_id=run_id)
+    if comment is not None and comment.is_building:
+        marker = run_comment_marker(run_id=run_id, is_building=False)
+        write_comment(pr_number=pr_number, comment_id=comment.id, body=f"{marker}\n{body}")
+
+
+def replace_latest_comment(*, pr_number: int, body: str) -> None:
+    comments = list_comments(pr_number=pr_number)
+    write_comment(
+        pr_number=pr_number,
+        comment_id=comments[-1].id if comments else None,
+        body=f"{COMMENT_MARKER_PREFIX}removed -->\n{body}",
+    )

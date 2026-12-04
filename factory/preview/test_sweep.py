@@ -100,7 +100,7 @@ def test_cleanup_retries_interrupted_project_deletion(monkeypatch: pytest.Monkey
     )
     monkeypatch.setattr(sweep, "railway", railway)
     comment = Mock()
-    monkeypatch.setattr(sweep, "upsert_comment", comment)
+    monkeypatch.setattr(sweep, "replace_latest_comment", comment)
 
     with pytest.raises(preview_project.RailwayError, match="connection failed"):
         sweep.run_cleanup(argparse.Namespace(pr=17))

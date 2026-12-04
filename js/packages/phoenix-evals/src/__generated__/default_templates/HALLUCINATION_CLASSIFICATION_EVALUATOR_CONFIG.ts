@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const HALLUCINATION_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const HALLUCINATION_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "hallucination",
   description: "Detect whether an assistant's response contains hallucinations — claims not supported by the input it came from (prior turns, tool calls and results, and any content read, retrieved, or provided).",
   optimizationDirection: "MINIMIZE",
@@ -77,4 +77,4 @@ Is the output above grounded or hallucinated?
   "hallucinated": 1,
   "grounded": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

@@ -65,11 +65,14 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `DELETE` | `/snapshots/{id}` | [Delete a snapshot](./snapshots.md#delete-a-snapshot) | [snapshots](./snapshots.md) |
 | `GET` | `/volumes` | [List volumes](./volumes.md#list-volumes) | [volumes](./volumes.md) |
 | `POST` | `/volumes` | [Create a volume](./volumes.md#create-a-volume) | [volumes](./volumes.md) |
+| `GET` | `/volumes/search` | [Search volumes](./volumes.md#search-volumes) | [volumes](./volumes.md) |
 | `GET` | `/volumes/{id}` | [Get a volume](./volumes.md#get-a-volume) | [volumes](./volumes.md) |
 | `DELETE` | `/volumes/{id}` | [Delete a volume](./volumes.md#delete-a-volume) | [volumes](./volumes.md) |
 | `GET` | `/secrets` | [List project secrets](./secrets.md#list-project-secrets) | [secrets](./secrets.md) |
+| `GET` | `/secrets/search` | [Search secrets](./secrets.md#search-secrets) | [secrets](./secrets.md) |
 | `GET` | `/secrets/{name}` | [Get a secret's metadata](./secrets.md#get-a-secrets-metadata) | [secrets](./secrets.md) |
 | `PUT` | `/secrets/{name}` | [Create or update a secret](./secrets.md#create-or-update-a-secret) | [secrets](./secrets.md) |
+| `PATCH` | `/secrets/{name}` | [Update a secret](./secrets.md#update-a-secret) | [secrets](./secrets.md) |
 | `DELETE` | `/secrets/{name}` | [Delete a secret](./secrets.md#delete-a-secret) | [secrets](./secrets.md) |
 | `GET` | `/registries` | [List project registry credentials](./registries.md#list-project-registry-credentials) | [registries](./registries.md) |
 | `GET` | `/registries/{host}` | [Get registry credential metadata](./registries.md#get-registry-credential-metadata) | [registries](./registries.md) |
@@ -148,6 +151,10 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `PATCH` | `/orgs/{org_id}/preview-warning` | [Update the preview warning setting](./organizations.md#update-the-preview-warning-setting) | [organizations](./organizations.md) |
 | `GET` | `/orgs/{org_id}/sso/connections` | [List single sign-on connections](./organizations.md#list-single-sign-on-connections) | [organizations](./organizations.md) |
 | `POST` | `/orgs/{org_id}/sso/setup-links` | [Create a single sign-on setup link](./organizations.md#create-a-single-sign-on-setup-link) | [organizations](./organizations.md) |
+| `GET` | `/orgs/{org_id}/webhooks` | [Get the organization's webhook status](./organizations.md#get-the-organizations-webhook-status) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/initialize` | [Create the organization's webhook application](./organizations.md#create-the-organizations-webhook-application) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/portal-access` | [Create a webhook portal session](./organizations.md#create-a-webhook-portal-session) | [organizations](./organizations.md) |
+| `POST` | `/orgs/{org_id}/webhooks/refresh-endpoints` | [Look up whether the organization has webhook endpoints](./organizations.md#look-up-whether-the-organization-has-webhook-endpoints) | [organizations](./organizations.md) |
 | `GET` | `/orgs/{org_id}/projects` | [List organization projects](./projects.md#list-organization-projects) | [projects](./projects.md) |
 | `POST` | `/orgs/{org_id}/projects` | [Create a project](./projects.md#create-a-project) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}` | [Get a project](./projects.md#get-a-project) | [projects](./projects.md) |
@@ -156,6 +163,8 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/projects/{project_id}/budget` | [Get the project budget](./projects.md#get-the-project-budget) | [projects](./projects.md) |
 | `PUT` | `/projects/{project_id}/budget` | [Set a project budget](./projects.md#set-a-project-budget) | [projects](./projects.md) |
 | `DELETE` | `/projects/{project_id}/budget` | [Reset a project budget](./projects.md#reset-a-project-budget) | [projects](./projects.md) |
+| `GET` | `/projects/{project_id}/data-policy` | [Get the project data policy](./projects.md#get-the-project-data-policy) | [projects](./projects.md) |
+| `PUT` | `/projects/{project_id}/data-policy` | [Set the project data policy](./projects.md#set-the-project-data-policy) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}/lifecycle-policy` | [Get the project lifecycle policy](./projects.md#get-the-project-lifecycle-policy) | [projects](./projects.md) |
 | `PATCH` | `/projects/{project_id}/lifecycle-policy` | [Update a project lifecycle policy](./projects.md#update-a-project-lifecycle-policy) | [projects](./projects.md) |
 | `GET` | `/projects/{project_id}/limits` | [Get the project limits](./projects.md#get-the-project-limits) | [projects](./projects.md) |

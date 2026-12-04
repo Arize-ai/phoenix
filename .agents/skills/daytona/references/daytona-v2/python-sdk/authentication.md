@@ -14,13 +14,14 @@ SDK, CLI, and API requests authenticate with a project [API key](./api-keys.md).
 
 ## Get an API key
 
-1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard/keys)
+1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Select the project in the header switcher
 3. Click **Create API Key**
-4. Enter **Key Name**
-5. Select **write:sandboxes** permission
-6. Click **Create API Key**
-7. Copy and save the API key as an environment variable
+4. Enter the name
+5. Select **Restricted**
+6. Select **Write** in the **Sandboxes** row
+7. Click **Create**
+8. Copy the API key
 
 ## Environment variables
 
