@@ -158,6 +158,24 @@ class TestCategoricalCoerce:
         with pytest.raises(ValueError, match="must not be bool"):
             _coerce_output({"label": "maybe", "score": True}, cat)
 
+    @pytest.mark.parametrize("user_score", [math.nan, math.inf, -math.inf])
+    def test_none_canonical_score_rejects_non_finite_user_score(self, user_score: float) -> None:
+        cat = _cat([("maybe", None)])  # type: ignore[list-item]
+        with pytest.raises(ValueError, match="finite"):
+            _coerce_output({"label": "maybe", "score": user_score}, cat)
+
+    @pytest.mark.parametrize("user_score", ["0.7", "high", [0.7]])
+    def test_none_canonical_score_rejects_non_numeric_user_score(self, user_score: object) -> None:
+        cat = _cat([("maybe", None)])  # type: ignore[list-item]
+        with pytest.raises(ValueError, match="must be a number"):
+            _coerce_output({"label": "maybe", "score": user_score}, cat)
+
+    def test_none_canonical_score_returns_user_score_as_float(self) -> None:
+        cat = _cat([("maybe", None)])  # type: ignore[list-item]
+        label, score, explanation = _coerce_output({"label": "maybe", "score": 1}, cat)
+        assert score == 1.0
+        assert isinstance(score, float)
+
     def test_dict_with_label_key_accepted(self) -> None:
         label, score, explanation = _coerce_output({"label": "pass"}, _cat())
         assert label == "pass"

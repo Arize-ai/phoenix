@@ -56,6 +56,7 @@ return {"label": "pass", "explanation": "The output matched the expected format.
 Notes:
 - The label must exactly match one of the configured values; unrecognized labels raise `ValueError`.
 - Including a `score` key in the dict that conflicts with the config's lookup value raises `ValueError`.
+- A `score` key must be a finite number (not a string, bool, `NaN` or `Infinity`). If the matched label has no configured score, this score is used.
 - Free-form `explanation` strings are always accepted and passed through to `EvaluationResult.explanation`.
 - Tuple shorthand (`return ("pass", 1.0)`) is **not** accepted; use the dict form if you need to supply additional fields.
 
