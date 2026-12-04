@@ -14,11 +14,11 @@ SQLEAN_REPO := https://github.com/nalgeon/sqlean.git
 # The release SQLEAN_COMMIT corresponds to, +<short sha> when the commit sits
 # ahead of it. check-sqlean-pin enforces that, and that setup.py's copy agrees
 # -- setup.py's is the one compiled in as what sqlean_version() reports.
-SQLEAN_VERSION := 0.29.0
+SQLEAN_VERSION := 0.29.1
 # Pinned by commit, not tag: a tag can be moved to different content, a commit
 # cannot, and git verifies every object it receives. Why a given pin was
 # chosen belongs in the commit that moved it.
-SQLEAN_COMMIT := 528537d8b768e0a2af4dba98f9d5aca2ceb76895
+SQLEAN_COMMIT := 073b371ae161680dd82a08880b9216c67deb5d71
 SQLEAN_MODULES := crypto define fileio fuzzy ipaddr math regexp stats text time uuid vsv
 
 prepare-src:

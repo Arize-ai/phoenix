@@ -22,7 +22,7 @@ log = logging.getLogger(__name__)
 
 PACKAGE_NAME = "sqlean"
 VERSION = "0.2.2"  # x-release-please-version
-SQLEAN_VERSION = "0.29.0"
+SQLEAN_VERSION = "0.29.1"
 
 SHORT_DESCRIPTION = "sqlite3 with extensions"
 LONG_DESCRIPTION = Path("README.md").read_text()
