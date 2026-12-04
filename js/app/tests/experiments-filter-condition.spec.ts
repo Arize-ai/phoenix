@@ -111,16 +111,25 @@ test.describe("Experiments filter condition", () => {
     await expectExperiments(page, ALL_EXPERIMENTS);
   });
 
-  test("shows common experiment suggestions before the metadata suggestion", async ({
+  test("ranks common experiment suggestions and fields ahead of metadata", async ({
     page,
   }) => {
     await page.goto(`/datasets/${datasetId}/experiments`);
     await filterField(page).click();
 
     const suggestions = page.getByRole("listbox").getByRole("option");
-    await expect(suggestions.first()).toContainText("created after a date");
-    await expect(suggestions.nth(1)).toContainText("search names for text");
-    await expect(suggestions.nth(2)).toContainText("match a metadata value");
+    await expect(suggestions).toHaveText([
+      /^created after a date/,
+      /^search names for text/,
+      /^match a metadata value/,
+      /^name/,
+      /^description/,
+      /^created_at/,
+      /^updated_at/,
+      /^repetitions/,
+      /^project_name/,
+      /^metadata/,
+    ]);
   });
 
   test("combines metadata conditions in the filter field", async ({ page }) => {
