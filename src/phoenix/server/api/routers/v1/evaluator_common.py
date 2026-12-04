@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Annotated, Iterator, Literal, Optional, Sequence, Union
 
 from pydantic import ConfigDict, Field, ValidationError
+from sqlalchemy.orm import with_polymorphic
 from starlette.requests import Request
 from strawberry.relay import GlobalID
 
@@ -27,6 +28,7 @@ from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.problem_details import ProblemException, problem_responses
 from phoenix.server.api.routers.v1.utils import Responses
 from phoenix.server.api.types.node import from_global_id_with_expected_type
+from phoenix.server.evaluators.results.annotations import BindingResultAnnotation
 from phoenix.server.evaluators.services import definitions
 
 EvaluatorType = Literal["llm", "code", "builtin", "decision"]
@@ -40,6 +42,17 @@ EVALUATOR_KIND_BY_TYPE: Mapping[EvaluatorType, models.EvaluatorKind] = {
 EVALUATOR_TYPE_BY_KIND: Mapping[models.EvaluatorKind, EvaluatorType] = {
     kind: eval_type for eval_type, kind in EVALUATOR_KIND_BY_TYPE.items()
 }
+
+POLYMORPHIC_EVALUATOR = with_polymorphic(
+    models.Evaluator,
+    [
+        models.LLMEvaluator,
+        models.CodeEvaluator,
+        models.BuiltinEvaluator,
+        models.DecisionEvaluator,
+    ],
+)
+"""Selects an evaluator with its kind-specific columns loaded, so no lazy load follows."""
 
 EvaluatorOutputConfig = Annotated[
     Union[
@@ -85,6 +98,48 @@ def output_configs_from_db(configs: Sequence[AnnotationConfigType]) -> list[Eval
         else:
             result.append(CategoricalAnnotationConfigData.model_validate(data))
     return result
+
+
+class EvaluatorResultAnnotation(V1RoutesBaseModel):
+    """One annotation that an evaluator binding writes."""
+
+    name: str = Field(
+        description=(
+            "The name the annotation is stored under. It is the binding name when the "
+            "binding has one output, and the binding name and the output name joined by a "
+            "dot when it has several. A decision evaluator always joins the binding name "
+            "and the question."
+        )
+    )
+    output_config: EvaluatorOutputConfig = Field(
+        description="The output config that describes this annotation."
+    )
+
+
+DATASET_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION = (
+    "The annotations this binding writes, in output config order, each with the name it "
+    "is stored under and the output config that describes it. The output configs are "
+    "the binding's `output_configs` override when it has one, and the evaluator's otherwise."
+)
+
+PROJECT_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION = (
+    "The annotations this binding writes, in output config order, each with the name it "
+    "is stored under and the output config that describes it. A project binding stores no "
+    "output configs, so they are always the evaluator's."
+)
+
+
+def result_annotations_from_db(
+    result_annotations: Sequence[BindingResultAnnotation],
+) -> list[EvaluatorResultAnnotation]:
+    """Convert the annotations a binding writes to their REST representation."""
+    return [
+        EvaluatorResultAnnotation(
+            name=annotation.name,
+            output_config=output_configs_from_db([annotation.output_config])[0],
+        )
+        for annotation in result_annotations
+    ]
 
 
 def evaluator_error_responses(status_codes: list[int]) -> Responses:

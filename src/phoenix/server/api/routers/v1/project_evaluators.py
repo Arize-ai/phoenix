@@ -18,13 +18,17 @@ from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.exceptions import NotFound
 from phoenix.server.api.routers.v1.evaluator_common import (
     EVALUATOR_TYPE_BY_KIND,
+    POLYMORPHIC_EVALUATOR,
+    PROJECT_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION,
     EvaluatorRequest,
+    EvaluatorResultAnnotation,
     decode_global_id,
     encode_global_id,
     evaluator_api_errors,
     evaluator_error_responses,
     evaluator_service_context,
     parse_global_id,
+    result_annotations_from_db,
 )
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.problem_details import ProblemDetailsRoute
@@ -35,6 +39,7 @@ from phoenix.server.api.routers.v1.utils import (
 )
 from phoenix.server.api.types.Evaluator import PROJECT_EVALUATOR_TRACING_ENABLED_DESCRIPTION
 from phoenix.server.authorization import is_not_locked
+from phoenix.server.evaluators.results.annotations import project_binding_result_annotations
 from phoenix.server.evaluators.services import project_bindings
 from phoenix.server.evaluators.services.management import EVALUATOR_TYPENAME_BY_KIND
 
@@ -134,6 +139,9 @@ class ProjectEvaluator(V1RoutesBaseModel):
             "as they arrive."
         )
     )
+    result_annotations: list[EvaluatorResultAnnotation] = Field(
+        description=PROJECT_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION
+    )
 
 
 class ProjectEvaluatorResponseBody(ResponseBody[ProjectEvaluator]):
@@ -149,8 +157,11 @@ async def _project_evaluator(session: AsyncSession, project_evaluator_id: str) -
     row_id = decode_global_id(project_evaluator_id, "ProjectEvaluator")
     pair = (
         await session.execute(
-            select(models.ProjectEvaluator, models.Evaluator.kind)
-            .join(models.Evaluator, models.ProjectEvaluator.evaluator_id == models.Evaluator.id)
+            select(models.ProjectEvaluator, POLYMORPHIC_EVALUATOR)
+            .join(
+                POLYMORPHIC_EVALUATOR,
+                models.ProjectEvaluator.evaluator_id == POLYMORPHIC_EVALUATOR.id,
+            )
             .where(
                 models.ProjectEvaluator.id == row_id,
                 models.ProjectEvaluator.deleted_at.is_(None),
@@ -170,8 +181,11 @@ async def _written_project_evaluator(
         return await _project_evaluator(session, project_evaluator_id)
 
 
-def _binding_response(row: models.ProjectEvaluator, kind: models.EvaluatorKind) -> ProjectEvaluator:
+def _binding_response(
+    row: models.ProjectEvaluator, evaluator: models.Evaluator
+) -> ProjectEvaluator:
     assert row.evaluator_id is not None
+    kind = evaluator.kind
     return ProjectEvaluator(
         id=encode_global_id("ProjectEvaluator", row.id),
         project_id=encode_global_id("Project", row.project_id),
@@ -186,6 +200,9 @@ def _binding_response(row: models.ProjectEvaluator, kind: models.EvaluatorKind) 
         tracing_enabled=row.tracing_enabled,
         input_mapping=row.input_mapping,
         evaluation_delay_seconds=row.evaluation_delay_seconds,
+        result_annotations=result_annotations_from_db(
+            project_binding_result_annotations(record=row, evaluator=evaluator)
+        ),
     )
 
 
@@ -257,8 +274,11 @@ async def get_project_evaluators(
         async with request.app.state.db.read() as session:
             project = await get_project_by_identifier(session, project_identifier)
             stmt = (
-                select(models.ProjectEvaluator, models.Evaluator.kind)
-                .join(models.Evaluator, models.ProjectEvaluator.evaluator_id == models.Evaluator.id)
+                select(models.ProjectEvaluator, POLYMORPHIC_EVALUATOR)
+                .join(
+                    POLYMORPHIC_EVALUATOR,
+                    models.ProjectEvaluator.evaluator_id == POLYMORPHIC_EVALUATOR.id,
+                )
                 .where(
                     models.ProjectEvaluator.project_id == project.id,
                     models.ProjectEvaluator.deleted_at.is_(None),

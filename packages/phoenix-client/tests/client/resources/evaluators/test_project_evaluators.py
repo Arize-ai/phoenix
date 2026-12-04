@@ -35,6 +35,7 @@ def _make_binding(**overrides: object) -> v1.ProjectEvaluator:
         "tracing_enabled": True,
         "input_mapping": None,
         "evaluation_delay_seconds": 0,
+        "result_annotations": [],
     }
     binding.update(overrides)  # type: ignore[typeddict-item]
     return binding

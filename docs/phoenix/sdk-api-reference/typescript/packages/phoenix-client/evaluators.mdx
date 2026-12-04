@@ -246,6 +246,8 @@ const binding = await createDatasetEvaluator({
 
 `description` and `outputConfigs` on a binding are overrides. Omit them on create, or set `description` or `output_configs` to `null` in an update, and the binding uses the evaluator's values and follows later changes to them.
 
+Every binding response includes `result_annotations`: the name each annotation is stored under, with the output config that describes it, in output config order. Read the names from it rather than rebuilding them from the binding name.
+
 ```ts
 import { updateDatasetEvaluator } from "@arizeai/phoenix-client/evaluators";
 

@@ -46,6 +46,7 @@ const binding: DatasetEvaluator = {
   input_mapping: INPUT_MAPPING,
   description: null,
   output_configs: null,
+  result_annotations: [],
 };
 
 describe("createDatasetEvaluator", () => {

@@ -16,9 +16,12 @@ from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.routers.v1.evaluator_common import (
+    DATASET_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION,
     EVALUATOR_TYPE_BY_KIND,
+    POLYMORPHIC_EVALUATOR,
     EvaluatorOutputConfig,
     EvaluatorRequest,
+    EvaluatorResultAnnotation,
     decode_global_id,
     encode_global_id,
     evaluator_api_errors,
@@ -27,6 +30,7 @@ from phoenix.server.api.routers.v1.evaluator_common import (
     output_configs_from_db,
     output_configs_to_db,
     parse_global_id,
+    result_annotations_from_db,
 )
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.problem_details import ProblemDetailsRoute
@@ -36,6 +40,7 @@ from phoenix.server.api.routers.v1.utils import (
     get_dataset_by_identifier,
 )
 from phoenix.server.authorization import is_not_locked
+from phoenix.server.evaluators.results.annotations import dataset_binding_result_annotations
 from phoenix.server.evaluators.services import dataset_bindings, decisions
 from phoenix.server.evaluators.services.management import EVALUATOR_TYPENAME_BY_KIND
 
@@ -108,8 +113,11 @@ class DatasetEvaluator(V1RoutesBaseModel):
         min_length=1,
         description=(
             "This binding's output config override; null means it inherits the evaluator's "
-            "output configs."
+            "output configs. The `result_annotations` field lists the output configs in effect."
         ),
+    )
+    result_annotations: list[EvaluatorResultAnnotation] = Field(
+        description=DATASET_EVALUATOR_RESULT_ANNOTATIONS_DESCRIPTION
     )
 
 
@@ -125,9 +133,10 @@ router = APIRouter(tags=["evaluators"], route_class=ProblemDetailsRoute)
 
 
 def _binding_response(
-    row: models.DatasetEvaluators, kind: models.EvaluatorKind
+    row: models.DatasetEvaluators, evaluator: models.Evaluator
 ) -> DatasetEvaluator:
     assert row.dataset_id is not None and row.evaluator_id is not None
+    kind = evaluator.kind
     return DatasetEvaluator(
         id=encode_global_id("DatasetEvaluator", row.id),
         dataset_id=encode_global_id("Dataset", row.dataset_id),
@@ -140,6 +149,9 @@ def _binding_response(
         output_configs=output_configs_from_db(list(row.output_configs))
         if row.output_configs is not None
         else None,
+        result_annotations=result_annotations_from_db(
+            dataset_binding_result_annotations(record=row, evaluator=evaluator)
+        ),
     )
 
 
@@ -148,8 +160,11 @@ async def _dataset_evaluator(session: AsyncSession, dataset_evaluator_id: str) -
     row_id = decode_global_id(dataset_evaluator_id, "DatasetEvaluator")
     pair = (
         await session.execute(
-            select(models.DatasetEvaluators, models.Evaluator.kind)
-            .join(models.Evaluator, models.Evaluator.id == models.DatasetEvaluators.evaluator_id)
+            select(models.DatasetEvaluators, POLYMORPHIC_EVALUATOR)
+            .join(
+                POLYMORPHIC_EVALUATOR,
+                POLYMORPHIC_EVALUATOR.id == models.DatasetEvaluators.evaluator_id,
+            )
             .where(
                 models.DatasetEvaluators.id == row_id,
                 models.DatasetEvaluators.deleted_at.is_(None),
@@ -279,9 +294,10 @@ async def get_dataset_evaluators(
         async with request.app.state.db.read() as session:
             dataset = await get_dataset_by_identifier(session, dataset_identifier)
             stmt = (
-                select(models.DatasetEvaluators, models.Evaluator.kind)
+                select(models.DatasetEvaluators, POLYMORPHIC_EVALUATOR)
                 .join(
-                    models.Evaluator, models.Evaluator.id == models.DatasetEvaluators.evaluator_id
+                    POLYMORPHIC_EVALUATOR,
+                    POLYMORPHIC_EVALUATOR.id == models.DatasetEvaluators.evaluator_id,
                 )
                 .where(
                     models.DatasetEvaluators.dataset_id == dataset.id,

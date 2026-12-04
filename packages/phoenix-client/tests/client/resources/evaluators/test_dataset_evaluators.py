@@ -32,6 +32,7 @@ def _make_binding(**overrides: object) -> v1.DatasetEvaluator:
         "input_mapping": INPUT_MAPPING,
         "description": None,
         "output_configs": None,
+        "result_annotations": [],
     }
     binding.update(overrides)  # type: ignore[typeddict-item]
     return binding
