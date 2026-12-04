@@ -74,6 +74,7 @@ from phoenix.server.decisions.validation import custom_provider_without_decision
 
 if TYPE_CHECKING:
     from google.genai.client import AsyncClient as GoogleAsyncClient
+    from google.genai.decisions import Answer as GeminiAnswer
     from openai import AsyncOpenAI
     from openai.types.decision import Answer as OpenAIAnswer
     from openai.types.decision_create_params import DecisionCreateParams
@@ -888,7 +889,7 @@ class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
         )
 
     @staticmethod
-    def _normalize(answer: Any) -> DecisionAnswer:
+    def _normalize(answer: GeminiAnswer) -> DecisionAnswer:
         if answer.type == "noul":
             return PredicateAnswer(probability=answer.noul)
         if answer.type == "choice":
