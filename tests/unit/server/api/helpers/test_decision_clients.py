@@ -1,4 +1,4 @@
-from typing import Any, cast
+from typing import Any, Sequence, cast
 from unittest.mock import MagicMock
 
 import httpx2
@@ -371,7 +371,7 @@ async def test_timeouts_and_connection_failures_are_transient(
     assert client.is_transient_error(raised.value)
 
 
-def _openai_score(level_values: list[int]) -> Any:
+def _openai_score(probabilities: Sequence[tuple[int, float]]) -> Any:
     from openai.types.decision import AnswerAnswerResourceScore
 
     return AnswerAnswerResourceScore.model_validate(
@@ -381,14 +381,15 @@ def _openai_score(level_values: list[int]) -> Any:
             "score": 0.5,
             "confidence": 0.9,
             "probabilities": [
-                {"value": level, "label": "x", "probability": 0.5} for level in level_values
+                {"value": level, "label": "x", "probability": probability}
+                for level, probability in probabilities
             ],
         }
     )
 
 
 def _typesafe_score(probabilities: dict[int, float]) -> Any:
-    from typesafe_sdk._core.response_types import ScoreAnswer as TypeSafeScoreAnswer
+    from typesafe_sdk import ScoreAnswer as TypeSafeScoreAnswer
 
     return TypeSafeScoreAnswer(
         type="score",
@@ -415,7 +416,7 @@ def _gemini_score(probabilities: dict[str, float]) -> Any:
 
 def test_provider_normalizers_reject_a_missing_level() -> None:
     with pytest.raises(ValueError, match="cover each level once"):
-        OpenAIDecisionClient._normalize(_openai_score([0, 2]))
+        OpenAIDecisionClient._normalize(_openai_score([(0, 0.5), (2, 0.5)]))
     with pytest.raises(ValueError, match="cover each level once"):
         TypeSafeDecisionClient._normalize(_typesafe_score({0: 0.5, 2: 0.5}))
     with pytest.raises(ValueError, match="cover each level once"):
@@ -425,28 +426,13 @@ def test_provider_normalizers_reject_a_missing_level() -> None:
 def test_provider_normalizers_reject_a_duplicate_level() -> None:
     # TypeSafe's int-keyed map can't repeat a level, so only the other two can.
     with pytest.raises(ValueError, match="Duplicate level probability"):
-        OpenAIDecisionClient._normalize(_openai_score([0, 0]))
+        OpenAIDecisionClient._normalize(_openai_score([(0, 0.5), (0, 0.5)]))
     with pytest.raises(ValueError, match="Duplicate level probability"):
         GoogleDecisionClient._normalize(_gemini_score({"0": 0.5, "00": 0.5}))
 
 
 def test_provider_normalizers_order_level_probabilities_by_level() -> None:
-    from openai.types.decision import AnswerAnswerResourceScore
-
-    openai = OpenAIDecisionClient._normalize(
-        AnswerAnswerResourceScore.model_validate(
-            {
-                "type": "score",
-                "name": "quality",
-                "score": 0.5,
-                "confidence": 0.9,
-                "probabilities": [
-                    {"value": 1, "label": "high", "probability": 0.7},
-                    {"value": 0, "label": "low", "probability": 0.3},
-                ],
-            }
-        )
-    )
+    openai = OpenAIDecisionClient._normalize(_openai_score([(1, 0.7), (0, 0.3)]))
     typesafe = TypeSafeDecisionClient._normalize(_typesafe_score({1: 0.7, 0: 0.3}))
     gemini = GoogleDecisionClient._normalize(_gemini_score({"1": 0.7, "0": 0.3}))
     for answer in (openai, typesafe, gemini):
