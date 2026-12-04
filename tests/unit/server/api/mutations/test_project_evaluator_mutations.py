@@ -1561,10 +1561,18 @@ async def test_set_project_evaluators_enabled_clears_queues_as_one_toggle_would(
     assert completed == {("TRACE", "cleared"): 6}
 
 
-@pytest.mark.parametrize("second_entry", ["unknown", "duplicate"])
+@pytest.mark.parametrize(
+    "enabled, second_entry",
+    [
+        pytest.param(False, "unknown", id="disabling-with-unknown"),
+        pytest.param(False, "duplicate", id="disabling-with-duplicate"),
+        pytest.param(True, "unknown", id="enabling-with-unknown"),
+    ],
+)
 async def test_set_project_evaluators_enabled_refuses_the_batch_and_writes_nothing(
     gql_client: AsyncGraphQLClient,
     db: DbSessionFactory,
+    enabled: bool,
     second_entry: str,
 ) -> None:
     project = await _add_project(db)
@@ -1573,7 +1581,9 @@ async def test_set_project_evaluators_enabled_refuses_the_batch_and_writes_nothi
     )
     assert result.data and not result.errors
     kept = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
-    await _queue_work(db, kept, ["PENDING"])
+    if enabled:
+        assert (await _set_enabled(gql_client, kept, False))["enabled"] is False
+    await _queue_work(db, kept, ["PENDING", "ERROR"])
     if second_entry == "unknown":
         other = str(GlobalID("ProjectEvaluator", "999999999"))
         expected_message = f"Project evaluator not found: {other}"
@@ -1586,8 +1596,8 @@ async def test_set_project_evaluators_enabled_refuses_the_batch_and_writes_nothi
         {
             "input": {
                 "evaluators": [
-                    {"projectEvaluatorId": kept, "enabled": False},
-                    {"projectEvaluatorId": other, "enabled": False},
+                    {"projectEvaluatorId": kept, "enabled": enabled},
+                    {"projectEvaluatorId": other, "enabled": enabled},
                 ]
             }
         },
@@ -1600,8 +1610,8 @@ async def test_set_project_evaluators_enabled_refuses_the_batch_and_writes_nothi
             models.ProjectEvaluator, int(GlobalID.from_id(kept).node_id)
         )
         assert project_evaluator is not None
-        assert project_evaluator.enabled is True
-    assert await _work_statuses(db, kept) == ["PENDING"]
+        assert project_evaluator.enabled is not enabled
+    assert await _work_statuses(db, kept) == ["PENDING", "ERROR"]
 
 
 async def test_set_project_evaluators_enabled_with_no_evaluators_changes_nothing(

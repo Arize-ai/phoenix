@@ -777,6 +777,19 @@ async def set_project_evaluators_enabled(
                 f"Project evaluator listed more than once: {entry.project_evaluator_id}"
             )
         enabled_by_id[project_evaluator_id] = entry.enabled
+    async with context.db() as session:
+        live_project_evaluator_ids = set(
+            await session.scalars(
+                select(models.ProjectEvaluator.id).where(
+                    models.ProjectEvaluator.id.in_(list(enabled_by_id)),
+                    models.ProjectEvaluator.deleted_at.is_(None),
+                )
+            )
+        )
+    for project_evaluator_id in enabled_by_id:
+        if project_evaluator_id not in live_project_evaluator_ids:
+            binding_gid = GlobalID("ProjectEvaluator", str(project_evaluator_id))
+            raise NotFound(f"Project evaluator not found: {binding_gid}")
     await clear_queued_work(
         context.db,
         [
