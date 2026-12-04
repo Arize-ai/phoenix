@@ -28,10 +28,6 @@ from phoenix.server.api.exceptions import (
 from phoenix.server.api.mutations import Mutation
 from phoenix.server.api.queries import Query
 from phoenix.server.api.subscriptions import Subscription
-from phoenix.server.api.types.BoundRedactedString import (
-    BoundRedactedString,
-    bound_redacted_string_scalar_definition,
-)
 from phoenix.server.api.types.ChatCompletionSubscriptionPayload import (
     ChatCompletionSubscriptionPayload,
 )
@@ -49,6 +45,10 @@ from phoenix.server.api.types.Identifier import identifier_scalar_definition
 from phoenix.server.api.types.RedactedString import (
     RedactedString,
     redacted_string_scalar_definition,
+)
+from phoenix.server.api.types.SealedString import (
+    SealedString,
+    sealed_string_scalar_definition,
 )
 from phoenix.server.api.types.SecretString import secret_string_scalar_definition
 
@@ -157,7 +157,7 @@ def build_graphql_schema(
                 CronExpression: cron_expression_scalar_definition,
                 SecretStr: secret_string_scalar_definition,
                 RedactedString: redacted_string_scalar_definition,
-                BoundRedactedString: bound_redacted_string_scalar_definition,
+                SealedString: sealed_string_scalar_definition,
             },
         ),
         types=list(

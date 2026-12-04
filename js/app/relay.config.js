@@ -13,7 +13,7 @@ module.exports = {
     CronExpression: "string",
     SecretString: "string",
     RedactedString: "string",
-    BoundRedactedString: "string",
+    SealedString: "string",
   },
   typescriptExcludeUndefinedFromNullableUnion: true,
   featureFlags: {

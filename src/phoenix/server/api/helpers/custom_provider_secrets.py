@@ -2,14 +2,15 @@
 
 Credentials are returned to clients as tokens that decrypt only under a context the
 server recomputes on every request: the provider's identity, the credential's field,
-and the destination the credential is sent to. A token therefore cannot be replayed
-against another provider, another field, or a changed destination to make the server
-send the plaintext somewhere the credential was never meant to go.
+the destination the credential is sent to, and a fingerprint of the provider's stored
+config. A token therefore cannot be replayed against another provider, another field,
+a changed destination, or a provider that has been saved since the token was issued,
+so it can never make the server send an outdated credential anywhere.
 """
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from typing_extensions import assert_never
 
@@ -39,16 +40,32 @@ REENTER_MESSAGE = (
     "Enter the credential again. The destination changed, or the redacted value "
     "is not valid for this provider."
 )
+UNBOUND_REENTER_MESSAGE = (
+    "A redacted credential can only be tested with the provider it belongs to. "
+    "Enter the credential again."
+)
 
 
-def _get_destination(config: GenerativeModelCustomerProviderConfig) -> dict[str, str | None]:
-    """Return the fields that decide where a request carrying the credential is sent."""
+def _get_bound_attributes(config: GenerativeModelCustomerProviderConfig) -> dict[str, str | None]:
+    """Return the fields that decide where, and as whom, a request carrying the credential goes.
+
+    These are the destination fields and, for Azure AD, the tenant, client and scope the
+    client secret is exchanged under.
+    """
     root = config.root
     if isinstance(root, OpenAICustomProviderConfig):
         kwargs = root.openai_client_kwargs
         return {"base_url": kwargs.base_url if kwargs else None}
     if isinstance(root, AzureOpenAICustomProviderConfig):
-        return {"azure_endpoint": root.azure_openai_client_kwargs.azure_endpoint}
+        attributes: dict[str, str | None] = {
+            "azure_endpoint": root.azure_openai_client_kwargs.azure_endpoint
+        }
+        method = root.azure_openai_authentication_method
+        if isinstance(method, AuthenticationMethodAzureADTokenProvider):
+            attributes["azure_tenant_id"] = method.azure_tenant_id
+            attributes["azure_client_id"] = method.azure_client_id
+            attributes["scope"] = method.scope
+        return attributes
     if isinstance(root, AnthropicCustomProviderConfig):
         kwargs_anthropic = root.anthropic_client_kwargs
         return {"base_url": kwargs_anthropic.base_url if kwargs_anthropic else None}
@@ -70,27 +87,39 @@ def build_secret_binding_context(
     provider_id: int,
     field_path: str,
     config: GenerativeModelCustomerProviderConfig,
+    stored_config: bytes,
 ) -> str:
     """Compute the context a credential token is bound to.
 
-    The SDK is part of it because an unset base URL resolves to a different default
-    host per SDK. Destination values are the stored ones, null included, so no
-    default host is encoded here. The provider's id is never reused (see the
-    ``sqlite_autoincrement`` table option), so it identifies the provider for good.
+    ``stored_config`` is the provider's encrypted config as currently saved, and
+    ``config`` is the one whose destination applies. Hashing the stored bytes makes any
+    save invalidate every token issued before it, so a token can never restore or send
+    a credential the provider no longer holds. The SDK is part of the context because an
+    unset base URL resolves to a different default host per SDK. Destination values are
+    the ones in ``config``, null included, so no default host is encoded here. The
+    provider's id is never reused (see the ``sqlite_autoincrement`` table option), so it
+    identifies the provider for good.
     """
-    context = [provider_id, config.root.type, field_path, _get_destination(config)]
+    context = [
+        provider_id,
+        config.root.type,
+        field_path,
+        _get_bound_attributes(config),
+        hashlib.sha256(stored_config).hexdigest(),
+    ]
     return hashlib.sha256(
         json.dumps(context, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
 
 
-def map_config_secrets(
+def _map_config_secrets(
     config: GenerativeModelCustomerProviderConfig,
     transform: SecretTransform,
 ) -> GenerativeModelCustomerProviderConfig:
-    """Return a copy of the config with each bound credential passed through ``transform``.
+    """Return a copy of the config with each credential passed through ``transform``.
 
-    Field paths are ``<sdk>.<credential location>`` and are part of what tokens bind to.
+    This is the single definition of which fields hold credentials. Field paths are
+    ``<sdk>.<credential location>`` and are part of what tokens bind to.
     """
     root = config.root
     if isinstance(root, OpenAICustomProviderConfig):
@@ -191,11 +220,26 @@ def map_config_secrets(
     assert_never(root)
 
 
+def iter_config_secrets(
+    config: GenerativeModelCustomerProviderConfig,
+) -> Iterator[tuple[str, str]]:
+    """Yield ``(field_path, secret_value)`` for each credential present in the config."""
+    secrets: list[tuple[str, str]] = []
+
+    def collect(field_path: str, value: str) -> str:
+        secrets.append((field_path, value))
+        return value
+
+    _map_config_secrets(config, collect)
+    yield from secrets
+
+
 def bind_config_secrets(
     *,
     redactor: Redactor,
     provider_id: int,
     config: GenerativeModelCustomerProviderConfig,
+    stored_config: bytes,
 ) -> GenerativeModelCustomerProviderConfig:
     """Replace each credential in a stored config with a token bound to that provider."""
 
@@ -206,25 +250,26 @@ def bind_config_secrets(
                 provider_id=provider_id,
                 field_path=field_path,
                 config=config,
+                stored_config=stored_config,
             ),
         )
 
-    return map_config_secrets(config, bind)
+    return _map_config_secrets(config, bind)
 
 
 def reject_redacted_secrets(
     *,
     config: GenerativeModelCustomerProviderConfig,
     message: str,
-) -> GenerativeModelCustomerProviderConfig:
-    """Require plaintext credentials, as when no provider exists yet to bind tokens to."""
+) -> None:
+    """Require plaintext credentials, as when no provider exists yet to bind tokens to.
 
-    def reject(field_path: str, value: str) -> str:
+    Raises:
+        BadRequest: if any credential is a redacted token, with ``message`` as the text.
+    """
+    for _, value in iter_config_secrets(config):
         if has_redaction_prefix(value):
             raise BadRequest(message)
-        return value
-
-    return map_config_secrets(config, reject)
 
 
 def unbind_config_secrets(
@@ -232,12 +277,14 @@ def unbind_config_secrets(
     redactor: Redactor,
     provider_id: int,
     config: GenerativeModelCustomerProviderConfig,
+    stored_config: bytes,
     message: str,
 ) -> GenerativeModelCustomerProviderConfig:
     """Resolve credential tokens in submitted config against the given provider.
 
     Plaintext credentials pass through. A token is decrypted only under the context
-    computed from this provider and the submitted destination.
+    computed from this provider, its currently stored config and the submitted
+    destination.
 
     Raises:
         BadRequest: if a token does not match, with ``message`` as the user-facing text.
@@ -253,9 +300,10 @@ def unbind_config_secrets(
                     provider_id=provider_id,
                     field_path=field_path,
                     config=config,
+                    stored_config=stored_config,
                 ),
             )
         except BoundTokenError:
             raise BadRequest(message) from None
 
-    return map_config_secrets(config, unbind)
+    return _map_config_secrets(config, unbind)

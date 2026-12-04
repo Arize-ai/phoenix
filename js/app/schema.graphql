@@ -27,14 +27,14 @@ directive @stream(
 
 type AWSBedrockAccessKeys {
   awsAccessKeyId: String!
-  awsSecretAccessKey: BoundRedactedString!
-  awsSessionToken: BoundRedactedString
+  awsSecretAccessKey: SealedString!
+  awsSessionToken: SealedString
 }
 
 input AWSBedrockAccessKeysInput {
   awsAccessKeyId: String!
-  awsSecretAccessKey: BoundRedactedString!
-  awsSessionToken: BoundRedactedString
+  awsSecretAccessKey: SealedString!
+  awsSessionToken: SealedString
 }
 
 type AWSBedrockAuthenticationMethod {
@@ -470,11 +470,11 @@ enum AnnotatorKind {
 }
 
 type AnthropicAuthenticationMethod {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
 }
 
 input AnthropicAuthenticationMethodInput {
-  apiKey: BoundRedactedString!
+  apiKey: SealedString!
 }
 
 type AnthropicClientKwargs {
@@ -550,19 +550,19 @@ enum AuthMethod {
 type AzureADTokenProvider {
   azureTenantId: String!
   azureClientId: String!
-  azureClientSecret: BoundRedactedString!
+  azureClientSecret: SealedString!
   scope: String!
 }
 
 input AzureOpenAIADTokenProviderInput {
   azureTenantId: String!
   azureClientId: String!
-  azureClientSecret: BoundRedactedString!
+  azureClientSecret: SealedString!
   scope: String
 }
 
 type AzureOpenAIAuthenticationMethod {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
   azureAdTokenProvider: AzureADTokenProvider
 
   """Use SDK default credentials (Managed Identity, Azure CLI, env vars)."""
@@ -570,7 +570,7 @@ type AzureOpenAIAuthenticationMethod {
 }
 
 input AzureOpenAIAuthenticationMethodInput @oneOf {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
   azureAdTokenProvider: AzureOpenAIADTokenProviderInput
 
   """Use SDK default credentials (Managed Identity, Azure CLI, env vars)."""
@@ -603,11 +603,6 @@ input AzureOpenAICustomProviderConfigInput {
   azureOpenaiClientKwargs: AzureOpenAIClientKwargsInput!
   openaiApiType: OpenAIApiType = RESPONSES
 }
-
-"""
-A credential on output is a token bound to the provider, the credential's field, and the provider's destination, so it only decrypts for that exact combination. On input it is either plaintext or such a token; the resolver decides, because only it knows the context the token must match.
-"""
-scalar BoundRedactedString
 
 input BranchAgentSessionInput {
   id: ID!
@@ -3989,11 +3984,11 @@ enum GenerativeProviderKey {
 }
 
 type GoogleGenAIAuthenticationMethod {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
 }
 
 input GoogleGenAIAuthenticationMethodInput {
-  apiKey: BoundRedactedString!
+  apiKey: SealedString!
 }
 
 type GoogleGenAIClientKwargs {
@@ -4371,7 +4366,7 @@ type Mutation {
     models: ProviderModelsInput = null
 
     """
-    The existing provider whose redacted credentials the input may carry. Redacted credentials are accepted only with this ID, and only while the input's destination matches that provider's; otherwise enter the credential in plaintext.
+    The existing provider whose redacted credentials the input may carry. Redacted credentials are accepted only with this ID, only while the input's destination matches that provider's, and only until the provider is next saved; otherwise enter the credential in plaintext.
     """
     providerId: ID = null
   ): TestGenerativeModelCustomProviderCredentialsResult!
@@ -4505,11 +4500,11 @@ enum OpenAIApiType {
 }
 
 type OpenAIAuthenticationMethod {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
 }
 
 input OpenAIAuthenticationMethodInput {
-  apiKey: BoundRedactedString!
+  apiKey: SealedString!
 }
 
 type OpenAIClientKwargs {
@@ -6479,6 +6474,11 @@ input ScaleQuestionInput {
 }
 
 """
+An opaque value issued by the server, which it can open only in the context it was issued for. Send it back unchanged to keep the stored value, or send plaintext to replace it.
+"""
+scalar SealedString
+
+"""
 An entity returned by global search. One of the searchable resource types: Project, Dataset, Experiment, or Prompt.
 """
 union SearchResult = Project | Dataset | Experiment | Prompt
@@ -7419,11 +7419,11 @@ type TruncateAgentSessionMutationPayload {
 }
 
 type TypeSafeAuthenticationMethod {
-  apiKey: BoundRedactedString
+  apiKey: SealedString
 }
 
 input TypeSafeAuthenticationMethodInput {
-  apiKey: BoundRedactedString!
+  apiKey: SealedString!
 }
 
 type TypeSafeClientKwargs {

@@ -1,5 +1,7 @@
 """Migration test for da8fecac5cb7 (custom provider ids are never reused)."""
 
+from datetime import datetime, timezone
+
 import sqlalchemy as sa
 from alembic.config import Config
 from sqlalchemy import Connection, text
@@ -40,11 +42,78 @@ def _referencing_tables(conn: Connection) -> set[str]:
     }
 
 
-def _count_rows_by_referencing_table(conn: Connection) -> dict[str, int]:
-    return {
-        table_name: conn.execute(text(f"SELECT count(*) FROM {table_name}")).scalar_one()
-        for table_name in sorted(_referencing_tables(conn))
-    }
+def _snapshot_references(conn: Connection) -> dict[tuple[str, str], list[tuple[object, ...]]]:
+    """Map each (table, foreign key column) to its rows' primary keys and referenced ids."""
+    inspector = sa.inspect(conn)
+    snapshot: dict[tuple[str, str], list[tuple[object, ...]]] = {}
+    for table_name in sorted(_referencing_tables(conn)):
+        key_columns = inspector.get_pk_constraint(table_name)["constrained_columns"]
+        for foreign_key in inspector.get_foreign_keys(table_name):
+            if foreign_key["referred_table"] != _TABLE:
+                continue
+            for column in foreign_key["constrained_columns"]:
+                selected = ", ".join([*key_columns, column])
+                rows = conn.execute(
+                    text(f"SELECT {selected} FROM {table_name} ORDER BY {', '.join(key_columns)}")
+                ).all()
+                snapshot[(table_name, column)] = [tuple(row) for row in rows]
+    return snapshot
+
+
+def _seed_experiment_tasks(conn: Connection, *, provider_id: int, decision_version_id: int) -> None:
+    now = datetime.now(timezone.utc)
+    dataset_id = _insert(
+        conn,
+        "INSERT INTO datasets (name, description, metadata, created_at, updated_at) "
+        "VALUES ('d', NULL, '{}', :now, :now)",
+        now=now,
+    )
+    dataset_version_id = _insert(
+        conn,
+        "INSERT INTO dataset_versions (dataset_id, description, metadata, created_at) "
+        "VALUES (:dataset_id, NULL, '{}', :now)",
+        dataset_id=dataset_id,
+        now=now,
+    )
+    for job_type in ("PROMPT", "DECISION"):
+        experiment_id = _insert(
+            conn,
+            "INSERT INTO experiments "
+            "(dataset_id, dataset_version_id, name, repetitions, metadata, created_at, "
+            "updated_at) VALUES (:dataset_id, :dataset_version_id, :name, 1, '{}', :now, :now)",
+            dataset_id=dataset_id,
+            dataset_version_id=dataset_version_id,
+            name=f"experiment-{job_type}",
+            now=now,
+        )
+        conn.execute(
+            text("INSERT INTO experiment_jobs (id, type) VALUES (:id, :type)"),
+            {"id": experiment_id, "type": job_type},
+        )
+        if job_type == "PROMPT":
+            conn.execute(
+                text(
+                    "INSERT INTO experiment_prompt_tasks (id, type, model_provider, model_name, "
+                    "custom_provider_id, template_type, template_format, template) "
+                    "VALUES (:id, 'PROMPT', 'OPENAI', 'm', :provider_id, 'CHAT', 'MUSTACHE', "
+                    '\'{"type": "chat", "messages": []}\')'
+                ),
+                {"id": experiment_id, "provider_id": provider_id},
+            )
+        else:
+            conn.execute(
+                text(
+                    "INSERT INTO experiment_decision_tasks (id, type, model_provider, "
+                    "model_name, custom_provider_id, config, decision_version_id) "
+                    "VALUES (:id, 'DECISION', 'OPENAI', 'm', :provider_id, '{}', "
+                    ":decision_version_id)"
+                ),
+                {
+                    "id": experiment_id,
+                    "provider_id": provider_id,
+                    "decision_version_id": decision_version_id,
+                },
+            )
 
 
 def _seed(conn: Connection) -> dict[str, int]:
@@ -95,6 +164,25 @@ def _seed(conn: Connection) -> dict[str, int]:
         user_id=user_id,
         provider_id=keep_id,
     )
+    now = datetime.now(timezone.utc)
+    decision_id = _insert(
+        conn,
+        "INSERT INTO decisions (name, metadata, created_at, updated_at) "
+        "VALUES ('triage', '{}', :now, :now)",
+        now=now,
+    )
+    decision_version_id = _insert(
+        conn,
+        "INSERT INTO decision_versions (decision_id, template_format, state, questions, "
+        "model_provider, model_name, custom_provider_id, metadata, created_at) "
+        "VALUES (:decision_id, 'MUSTACHE', "
+        "'{\"type\": \"json\", \"template\": \"{{state}}\"}', '[]', 'OPENAI', 'm', "
+        ":provider_id, '{}', :now)",
+        decision_id=decision_id,
+        provider_id=keep_id,
+        now=now,
+    )
+    _seed_experiment_tasks(conn, provider_id=keep_id, decision_version_id=decision_version_id)
     conn.commit()
     return {
         "keep_id": keep_id,
@@ -121,44 +209,31 @@ async def test_da8fecac5cb7_preserves_rows_and_references_and_stops_id_reuse(
 ) -> None:
     await _up(_engine, _alembic_config, _DOWN, _schema)
     seeded = await _run_async(_engine, _seed)
-    rows_before = await _run_async(_engine, _count_rows_by_referencing_table)
+    references_before = await _run_async(_engine, _snapshot_references)
     assert {
         "agent_sessions",
         "custom_provider_model_types",
+        "decision_versions",
+        "experiment_decision_tasks",
+        "experiment_prompt_tasks",
         "prompt_versions",
-    } <= set(rows_before)
+    } <= {table_name for table_name, _ in references_before}
+    for rows in references_before.values():
+        assert rows, "every referencing table is seeded"
+        assert {row[-1] for row in rows} == {seeded["keep_id"]}
 
     await _up(_engine, _alembic_config, _UP, _schema)
 
     def verify_upgrade(conn: Connection) -> int:
         assert _is_autoincrement(conn)
-        assert _count_rows_by_referencing_table(conn) == rows_before
+        assert _snapshot_references(conn) == references_before
         rows = conn.execute(
             text(f"SELECT id, name, provider, sdk, config FROM {_TABLE} ORDER BY id")
         ).all()
-        assert [(r.id, r.name, bytes(r.config)) for r in rows] == [
-            (seeded["keep_id"], "keep", b"encrypted-keep"),
-            (seeded["drop_id"], "drop-newest", b"encrypted-drop-newest"),
+        assert [(r.id, r.name, r.provider, r.sdk, bytes(r.config)) for r in rows] == [
+            (seeded["keep_id"], "keep", "openai", "openai", b"encrypted-keep"),
+            (seeded["drop_id"], "drop-newest", "openai", "openai", b"encrypted-drop-newest"),
         ]
-        for table_name, column, row_id in (
-            ("prompt_versions", "id", seeded["prompt_version_id"]),
-            ("agent_sessions", "id", seeded["agent_session_id"]),
-        ):
-            referenced = conn.execute(
-                text(f"SELECT custom_provider_id FROM {table_name} WHERE {column} = :id"),
-                {"id": row_id},
-            ).scalar_one()
-            assert referenced == seeded["keep_id"]
-        assert (
-            conn.execute(text("SELECT provider_id FROM custom_provider_model_types")).scalar_one()
-            == seeded["keep_id"]
-        )
-        assert (
-            conn.execute(
-                text("SELECT provider_id FROM custom_provider_model_profiles")
-            ).scalar_one()
-            == seeded["keep_id"]
-        )
 
         conn.execute(text(f"DELETE FROM {_TABLE} WHERE id = :id"), {"id": seeded["drop_id"]})
         new_id = _insert_provider(conn, "replacement")
@@ -173,7 +248,7 @@ async def test_da8fecac5cb7_preserves_rows_and_references_and_stops_id_reuse(
     def verify_downgrade(conn: Connection) -> None:
         if conn.dialect.name == "sqlite":
             assert not _is_autoincrement(conn)
-        assert _count_rows_by_referencing_table(conn) == rows_before
+        assert _snapshot_references(conn) == references_before
         ids = list(conn.scalars(text(f"SELECT id FROM {_TABLE} ORDER BY id")))
         assert ids == [seeded["keep_id"], new_id]
 

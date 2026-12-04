@@ -5,10 +5,7 @@ from __future__ import annotations
 from secrets import token_hex
 
 import pytest
-from strawberry.relay import GlobalID
 
-from phoenix.db.types import model_provider as mp
-from phoenix.server.api.helpers.custom_provider_secrets import build_secret_binding_context
 from phoenix.server.redaction import Redactor
 from tests.integration._helpers import _admin_auth, _AppInfo, _gql
 
@@ -63,20 +60,6 @@ def _openai_client_config(*, api_key: str, base_url: str, organization: str) -> 
     }
 
 
-def _unbind_api_key(*, redactor: Redactor, provider_id: str, token: str, base_url: str) -> str:
-    context = build_secret_binding_context(
-        provider_id=int(GlobalID.from_id(provider_id).node_id),
-        field_path="openai.api_key",
-        config=mp.GenerativeModelCustomerProviderConfig(
-            root=mp.OpenAICustomProviderConfig(
-                openai_authentication_method=mp.AuthenticationMethodApiKey(api_key="unused"),
-                openai_client_kwargs=mp.OpenAIClientKwargs(base_url=base_url),
-            )
-        ),
-    )
-    return redactor.unredact_bound(token=token, context=context)
-
-
 def _read_api_key_token(app: _AppInfo, provider_id: str) -> str:
     read, _ = _gql(app, _admin_auth(app), query=_READ_QUERY, variables={"id": provider_id})
     token = read["data"]["node"]["config"]["openaiAuthenticationMethod"]["apiKey"]
@@ -121,12 +104,7 @@ def test_bound_apikey_round_trips_through_live_server(_app: _AppInfo, _redactor:
 
     try:
         first_token = _read_api_key_token(_app, provider_id)
-        assert (
-            _unbind_api_key(
-                redactor=_redactor, provider_id=provider_id, token=first_token, base_url=_BASE_URL
-            )
-            == secret
-        )
+        assert secret not in first_token
 
         _gql(
             _app,
@@ -143,12 +121,21 @@ def test_bound_apikey_round_trips_through_live_server(_app: _AppInfo, _redactor:
         )
         second_token = _read_api_key_token(_app, provider_id)
         assert second_token != first_token
-        assert (
-            _unbind_api_key(
-                redactor=_redactor, provider_id=provider_id, token=second_token, base_url=_BASE_URL
+
+        with pytest.raises(RuntimeError, match="Enter the credential again"):
+            _gql(
+                _app,
+                _admin_auth(_app),
+                query=_PATCH_MUTATION,
+                variables={
+                    "input": {
+                        "id": provider_id,
+                        "clientConfig": _openai_client_config(
+                            api_key=first_token, base_url=_BASE_URL, organization="org-c"
+                        ),
+                    }
+                },
             )
-            == secret
-        )
 
         with pytest.raises(RuntimeError, match="Enter the credential again"):
             _gql(
