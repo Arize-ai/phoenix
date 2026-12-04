@@ -51,7 +51,7 @@ Apply these rules when deciding:
 
 </data>
 
-In the explanation, go through the source text and note the language of each substantive piece of content, then say which language carries the most of that content, or that several are approximately equally prevalent. Then set the label to exactly one of the supported labels, or mixed, or other.
+In the explanation, briefly identify the languages present and explain why the selected language predominates, or why the session is mixed. Then set the label to exactly one of the supported labels, or mixed, or other.
 `,
     },
   ],
