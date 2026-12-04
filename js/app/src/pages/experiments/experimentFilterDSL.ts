@@ -54,16 +54,16 @@ export const experimentFilterCompletions: Completion[] = [
 
 export const experimentFilterSnippets: DSLFilterSnippet[] = [
   {
-    label: "match a metadata value",
-    snippet: 'metadata["${key}"] == "${value}"',
-    boost: 1,
-  },
-  {
     label: "search names for text",
     snippet: '"${text}" in name',
   },
   {
     label: "created after a date",
     snippet: 'created_at > "${2026-01-01T00:00:00Z}"',
+  },
+  {
+    label: "match a metadata value",
+    snippet: 'metadata["${key}"] == "${value}"',
+    boost: -1,
   },
 ];
