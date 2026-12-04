@@ -462,6 +462,64 @@ class TestClassificationEvaluator:
                 choices=choices,
             )
 
+    @pytest.mark.parametrize(
+        "choices,message",
+        [
+            pytest.param({"good": "1", "bad": "0"}, "non-numeric score '1'", id="string score"),
+            pytest.param({"good": None, "bad": 0.0}, "non-numeric score None", id="None score"),
+            pytest.param(
+                {"good": ("high", "Good result"), "bad": ("low", "Bad result")},
+                "non-numeric score 'high'",
+                id="string score in tuple",
+            ),
+            pytest.param(
+                {"good": (1.0,), "bad": (0.0,)},
+                "must be a \\(score, description\\) tuple",
+                id="tuple without description",
+            ),
+            pytest.param(
+                {"good": (1.0, "Good result", "extra"), "bad": (0.0, "Bad result", "extra")},
+                "must be a \\(score, description\\) tuple",
+                id="tuple with extra item",
+            ),
+            pytest.param(
+                {"good": (1.0, 5), "bad": (0.0, 6)},
+                "must be a \\(score, description\\) tuple",
+                id="non-string description",
+            ),
+        ],
+    )
+    def test_classification_evaluator_rejects_malformed_choice_values(self, choices, message):
+        """Malformed scores or tuples fail at construction, naming the first bad label."""
+        with pytest.raises(ValueError, match=rf"choices\['good'\] .*{message}"):
+            ClassificationEvaluator(
+                name="test_evaluator",
+                llm=MockLLM(),
+                prompt_template="Test template with {input}",
+                choices=choices,
+            )
+
+    @pytest.mark.parametrize(
+        "choices",
+        [
+            pytest.param({"good": 1, "bad": 0}, id="int scores"),
+            pytest.param({"good": np.float64(1.0), "bad": np.int64(0)}, id="numpy scores"),
+            pytest.param({"good": (1, "Good result"), "bad": (0.5, "Bad result")}, id="tuples"),
+        ],
+    )
+    def test_classification_evaluator_accepts_numeric_choice_values(self, choices):
+        """Any real-number score is accepted, including NumPy scalars."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockLLM(),
+            prompt_template="Test template with {input}",
+            choices=choices,
+        )
+        assert evaluator.label_score_map == {
+            label: (value[0] if isinstance(value, tuple) else value)
+            for label, value in choices.items()
+        }
+
     def test_classification_evaluator_evaluate_success(self):
         """Test successful classification evaluation."""
         llm = MockLLM()
