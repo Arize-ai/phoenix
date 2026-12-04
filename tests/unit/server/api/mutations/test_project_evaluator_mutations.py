@@ -1345,23 +1345,65 @@ async def test_set_project_evaluator_enabled_toggles_only_enabled(
     assert disabled["samplingRate"] == created["samplingRate"]
 
 
+@pytest.mark.parametrize(
+    "write",
+    ["setProjectEvaluatorEnabled", "updateProjectLlmEvaluator", "updateProjectCodeEvaluator"],
+)
 async def test_disabling_clears_queued_evaluations_and_leaves_running_ones(
     gql_client: AsyncGraphQLClient,
     db: DbSessionFactory,
+    sandbox_config: models.SandboxConfig,
     monkeypatch: pytest.MonkeyPatch,
+    write: str,
 ) -> None:
     project = await _add_project(db)
-    result = await gql_client.execute(
-        _CREATE_LLM, {"input": _llm_input(project, name="toggled", text="{{input}}")}
-    )
-    assert result.data and not result.errors
-    toggled = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
-    await _queue_work(db, toggled, ["PENDING", "ERROR", "RUNNING"])
+    if write == "updateProjectCodeEvaluator":
+        result = await gql_client.execute(
+            _CREATE_CODE, {"input": _code_create_input(project, sandbox_config)}
+        )
+        assert result.data and not result.errors
+        toggled = result.data["createProjectCodeEvaluator"]["evaluator"]
+    else:
+        result = await gql_client.execute(
+            _CREATE_LLM, {"input": _llm_input(project, name="toggled", text="{{input}}")}
+        )
+        assert result.data and not result.errors
+        toggled = result.data["createProjectLlmEvaluator"]["evaluator"]
+    await _queue_work(db, toggled["id"], ["PENDING", "ERROR", "RUNNING"])
     completed = _count_completed_work(monkeypatch)
 
-    assert (await _set_enabled(gql_client, toggled, False))["enabled"] is False
-    assert await _work_statuses(db, toggled) == ["DROPPED", "DROPPED", "RUNNING"]
-    assert completed == {("TRACE", "cleared"): 2}
+    if write == "setProjectEvaluatorEnabled":
+        result = await gql_client.execute(
+            _SET_ENABLED, {"input": {"projectEvaluatorId": toggled["id"], "enabled": False}}
+        )
+    elif write == "updateProjectLlmEvaluator":
+        result = await gql_client.execute(
+            _UPDATE_LLM,
+            {
+                "input": _llm_update_input(
+                    project, toggled["id"], evaluationTarget="TRACE", enabled=False
+                )
+            },
+        )
+    else:
+        result = await gql_client.execute(
+            _UPDATE_CODE,
+            {
+                "input": {
+                    "projectEvaluatorId": toggled["id"],
+                    "name": toggled["name"],
+                    "samplingRate": toggled["samplingRate"],
+                    "evaluationTarget": "SPAN",
+                    "filterCondition": "",
+                    "enabled": False,
+                }
+            },
+        )
+
+    assert result.data and not result.errors
+    assert result.data[write]["evaluator"]["enabled"] is False
+    assert await _work_statuses(db, toggled["id"]) == ["DROPPED", "DROPPED", "RUNNING"]
+    assert completed == {(toggled["evaluationTarget"], "cleared"): 2}
 
 
 async def test_clear_after_disabling_stops_once_the_evaluator_is_enabled_again(
