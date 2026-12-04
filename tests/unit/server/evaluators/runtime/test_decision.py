@@ -192,10 +192,7 @@ def test_parsing_ignores_what_this_server_does_not_know(
     assert decision.answer == PredicateAnswer(probability=0.8)
 
     metadata["decision"]["answer"] = {"type": "multi_choice", "choices": ["a", "b"]}
-    decision = parse_decision_annotation(metadata)
-    assert isinstance(decision, AnsweredDecisionAnnotation)
-    assert decision.answer is None
-    assert decision.question.name == "correct"
+    assert parse_decision_annotation(metadata) is None
 
 
 def test_parsing_ignores_unknown_fields_in_nested_models(

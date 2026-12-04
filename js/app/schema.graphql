@@ -1897,9 +1897,7 @@ type DecisionAnnotation {
   """Null when the call failed."""
   question: DecisionAnnotationQuestion
 
-  """
-  The normalized answer, a refusal included; null when the call failed or the answer's type is unknown to this server.
-  """
+  """The normalized answer, a refusal included; null when the call failed."""
   answer: DecisionAnswer
 
   """The scoring settings applied to the answer; null when the call failed."""
