@@ -1018,7 +1018,7 @@ serve it too (section 10.5).
   labels. The state is sent as `input` text, JSON serialized.
 - **Answers.** `noul` is the predicate probability; a `score` is the
   probability-weighted average of level indices, Phoenix's `expected_level`,
-  and its string level keys become integers. `confidence` passes through.
+  and its level probabilities become a list in level order. `confidence` passes through.
 - **Blocks.** Gemini blocks the whole input, never one question, so a block is
   a `RefusalAnswer` for every question: an HTTP 400 whose `error.code` is
   `safety`, `prohibited_content`, `blocklist`, `image_safety`, or
