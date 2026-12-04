@@ -181,8 +181,6 @@ async def test_fixed_questions_run_as_a_decision_experiment(
     results = [p for p in payloads if p["__typename"] == "ChatCompletionSubscriptionResult"]
     assert len(results) == 2
     outputs = [result["experimentRun"]["output"] for result in results]
-    # Each run's output: answers keyed by question name under "answers", in Phoenix's
-    # vocabulary. The mock answers alike.
     assert (
         outputs
         == [

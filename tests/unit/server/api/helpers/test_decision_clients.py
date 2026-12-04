@@ -102,7 +102,7 @@ class TestValidateAnswers:
     def test_accepts_one_valid_answer_per_question(self) -> None:
         validate_answers(REQUEST, _valid_answers())
 
-    def test_confidence_is_optional_but_must_be_in_range_when_present(self) -> None:
+    def test_a_missing_confidence_is_valid(self) -> None:
         answers = {
             **_valid_answers(),
             "department": ChoiceAnswer(
@@ -197,20 +197,26 @@ class TestValidateAnswers:
             ),
             pytest.param(
                 "severity",
+                ScaleAnswer(expected_level=0.5, confidence=1.5, probabilities=[0.5, 0.5]),
+                "Invalid confidence",
+                id="scale-confidence-above-one",
+            ),
+            pytest.param(
+                "severity",
                 ScaleAnswer(expected_level=7.0, confidence=0.9, probabilities=[0.5, 0.5]),
-                "Unknown scale level",
+                "Expected level out of range",
                 id="expected-level-out-of-range",
             ),
             pytest.param(
                 "severity",
                 ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities=[1.0]),
-                "Unknown scale level",
+                "Scale probabilities must have one entry per level",
                 id="too-few-level-probabilities",
             ),
             pytest.param(
                 "severity",
                 ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities=[0.2, 0.3, 0.5]),
-                "Unknown scale level",
+                "Scale probabilities must have one entry per level",
                 id="too-many-level-probabilities",
             ),
         ],
@@ -365,87 +371,91 @@ async def test_timeouts_and_connection_failures_are_transient(
     assert client.is_transient_error(raised.value)
 
 
-@pytest.mark.parametrize(
-    "level_keys,message",
-    [
-        pytest.param(["0", "00"], "Duplicate level probability", id="duplicate"),
-        pytest.param(["0", "2"], "cover each level once", id="missing"),
-    ],
-)
-def test_provider_normalizers_reject_invalid_level_probabilities(
-    level_keys: list[str], message: str
-) -> None:
-    from types import SimpleNamespace
-
+def _openai_score(level_values: list[int]) -> Any:
     from openai.types.decision import AnswerAnswerResourceScore
 
-    openai_answer = AnswerAnswerResourceScore.model_validate(
+    return AnswerAnswerResourceScore.model_validate(
         {
             "type": "score",
             "name": "quality",
             "score": 0.5,
             "confidence": 0.9,
             "probabilities": [
-                {"value": int(level), "label": "x", "probability": 0.5} for level in level_keys
+                {"value": level, "label": "x", "probability": 0.5} for level in level_values
             ],
         }
     )
-    with pytest.raises(ValueError, match=message):
-        OpenAIDecisionClient._normalize(openai_answer)
 
-    keyed_answer = SimpleNamespace(
+
+def _typesafe_score(probabilities: dict[int, float]) -> Any:
+    from typesafe_sdk._core.response_types import ScoreAnswer as TypeSafeScoreAnswer
+
+    return TypeSafeScoreAnswer(
         type="score",
         score=0.5,
         confidence=0.9,
-        probabilities={key: 0.5 for key in level_keys},
+        legend={level: "x" for level in probabilities},
+        probabilities=probabilities,
     )
-    with pytest.raises(ValueError, match=message):
-        TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
 
+
+def _gemini_score(probabilities: dict[str, float]) -> Any:
     from google.genai.decisions import ScoreAnswer as GeminiScoreAnswer
 
-    gemini_answer = GeminiScoreAnswer.model_validate(
+    return GeminiScoreAnswer.model_validate(
         {
             "type": "score",
             "score": 0.5,
             "confidence": 0.9,
-            "probabilities": {key: 0.5 for key in level_keys},
-            "legend": {key: "x" for key in level_keys},
+            "probabilities": probabilities,
+            "legend": {key: "x" for key in probabilities},
         }
     )
-    with pytest.raises(ValueError, match=message):
-        GoogleDecisionClient._normalize(gemini_answer)
+
+
+def test_provider_normalizers_reject_a_missing_level() -> None:
+    with pytest.raises(ValueError, match="cover each level once"):
+        OpenAIDecisionClient._normalize(_openai_score([0, 2]))
+    with pytest.raises(ValueError, match="cover each level once"):
+        TypeSafeDecisionClient._normalize(_typesafe_score({0: 0.5, 2: 0.5}))
+    with pytest.raises(ValueError, match="cover each level once"):
+        GoogleDecisionClient._normalize(_gemini_score({"0": 0.5, "2": 0.5}))
+
+
+def test_provider_normalizers_reject_a_duplicate_level() -> None:
+    # TypeSafe's int-keyed map can't repeat a level, so only the other two can.
+    with pytest.raises(ValueError, match="Duplicate level probability"):
+        OpenAIDecisionClient._normalize(_openai_score([0, 0]))
+    with pytest.raises(ValueError, match="Duplicate level probability"):
+        GoogleDecisionClient._normalize(_gemini_score({"0": 0.5, "00": 0.5}))
 
 
 def test_provider_normalizers_order_level_probabilities_by_level() -> None:
-    from types import SimpleNamespace
+    from openai.types.decision import AnswerAnswerResourceScore
 
-    keyed_answer = SimpleNamespace(
-        type="score", score=0.5, confidence=0.9, probabilities={"1": 0.7, "0": 0.3}
-    )
-    typesafe = TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
-    assert isinstance(typesafe, ScaleAnswer)
-    assert typesafe.probabilities == [0.3, 0.7]
-
-    from google.genai.decisions import ScoreAnswer as GeminiScoreAnswer
-
-    gemini = GoogleDecisionClient._normalize(
-        GeminiScoreAnswer.model_validate(
+    openai = OpenAIDecisionClient._normalize(
+        AnswerAnswerResourceScore.model_validate(
             {
                 "type": "score",
+                "name": "quality",
                 "score": 0.5,
                 "confidence": 0.9,
-                "probabilities": {"1": 0.7, "0": 0.3},
-                "legend": {"0": "low", "1": "high"},
+                "probabilities": [
+                    {"value": 1, "label": "high", "probability": 0.7},
+                    {"value": 0, "label": "low", "probability": 0.3},
+                ],
             }
         )
     )
-    assert isinstance(gemini, ScaleAnswer)
-    assert gemini.probabilities == [0.3, 0.7]
+    typesafe = TypeSafeDecisionClient._normalize(_typesafe_score({1: 0.7, 0: 0.3}))
+    gemini = GoogleDecisionClient._normalize(_gemini_score({"1": 0.7, "0": 0.3}))
+    for answer in (openai, typesafe, gemini):
+        assert isinstance(answer, ScaleAnswer)
+        assert answer.probabilities == [0.3, 0.7]
 
 
-def test_openai_normalize_rejects_duplicate_probabilities() -> None:
-    from openai.types.decision import AnswerAnswerResourceChoice, AnswerAnswerResourceScore
+def test_openai_normalize_rejects_duplicate_choice_probabilities() -> None:
+    from openai.types.decision import AnswerAnswerResourceChoice
 
     choice_answer = AnswerAnswerResourceChoice.model_validate(
         {
@@ -461,18 +471,3 @@ def test_openai_normalize_rejects_duplicate_probabilities() -> None:
     )
     with pytest.raises(ValueError, match="Duplicate choice probability"):
         OpenAIDecisionClient._normalize(choice_answer)
-
-    scale_answer = AnswerAnswerResourceScore.model_validate(
-        {
-            "type": "score",
-            "name": "quality",
-            "score": 0.5,
-            "confidence": 0.9,
-            "probabilities": [
-                {"value": 0, "label": "low", "probability": 0.5},
-                {"value": 0, "label": "low", "probability": 0.5},
-            ],
-        }
-    )
-    with pytest.raises(ValueError, match="Duplicate level probability"):
-        OpenAIDecisionClient._normalize(scale_answer)
