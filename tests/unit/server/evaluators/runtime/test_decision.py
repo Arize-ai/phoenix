@@ -151,9 +151,11 @@ def test_scale_metadata_keeps_the_asked_levels(
     results = project(definition, response())
     [scale] = [question for question in definition.questions if question.type == "scale"]
     assert results["quality"]["metadata"]["decision"]["question"]["levels"] == [
-        {"label": level.label, "description": level.description} for level in scale.levels
+        level.model_dump(mode="json", exclude_none=True) for level in scale.levels
     ]
-    assert results["correct"]["metadata"]["decision"]["question"]["levels"] is None
+    correct = results["correct"]["metadata"]["decision"]
+    assert "levels" not in correct["question"]
+    assert "custom_provider_id" not in correct
     route = results["route"]["metadata"]["decision"]["question"]
     assert [choice["value"] for choice in route["choices"]] == ["accept", "review"]
     for result in results.values():
