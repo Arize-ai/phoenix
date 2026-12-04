@@ -742,7 +742,7 @@ px dataset upload examples.csv --name qa --input-keys question --format raw --no
 
 ### `px dataset export <dataset-identifier>`
 
-Export a dataset's examples in a downloadable format, to stdout or a file.
+Export a dataset's examples as the file Phoenix renders for them, to stdout or a file. The identifier is a dataset name or its ID as shown in the UI.
 
 ```bash
 px dataset export query_response                             # JSONL to stdout
@@ -755,11 +755,13 @@ px dataset export query_response --format openai-evals --version <version-id>
 | Option | Description | Default |
 |--------|-------------|---------|
 | `--format <format>` | `csv`, `jsonl`, `openai-evals`, or `openai-ft` | `jsonl` |
-| `--output <path>` | Write to file instead of stdout | stdout |
-| `--version <id>` | Export a specific dataset version | latest |
+| `--output <path>` | Write to a file instead of stdout; `-` writes to stdout | stdout |
+| `--version <id>` | Export a specific version; it must belong to the dataset | latest |
 | `--endpoint <url>` | Phoenix API endpoint | From env |
 | `--api-key <key>` | Phoenix API key | From env |
-| `--no-progress` | Disable progress indicators | off |
+| `--no-progress` | Disable progress indicators | — |
+
+The body is written exactly as the server returns it, so a redirect and `--output` produce the same file. A CSV export can be uploaded again with `px dataset upload data.csv --name copy --input-keys input.question --output-keys output.answer`.
 
 ### `px dataset-labels list|add|remove|replace --dataset <name-or-id>`
 

@@ -23,6 +23,11 @@ import {
 import { writeError, writeOutput, writeProgress } from "../io";
 import { collectString } from "../optionParsers";
 import {
+  describeRequestError,
+  outputPathProblem,
+  writeExport,
+} from "../rawExport";
+import {
   countArrowStreamRows,
   countCsvDataRows,
   countJsonlRows,
@@ -561,8 +566,8 @@ function normalizeDatasetExportFormat(
  * Download a dataset's examples as text in the requested format.
  *
  * Each format maps to a dedicated endpoint; the typed `client.GET` calls are
- * kept per path so the generated OpenAPI types still narrow, and the response
- * validation is shared so the error handling lives in one place.
+ * kept per path so the generated OpenAPI types still narrow. A non-2xx response
+ * never returns here: the client throws `HttpError`, which the handler reports.
  */
 async function downloadDataset(
   client: PhoenixClient,
@@ -601,17 +606,48 @@ async function downloadDataset(
       break;
   }
 
-  if (response.error !== undefined) {
-    const detail =
-      typeof response.error === "string"
-        ? response.error
-        : JSON.stringify(response.error);
-    throw new Error(`Failed to export dataset: ${detail}`);
-  }
-
   // An empty dataset or version returns 200 with an empty body, which openapi-fetch
   // reports as `data: undefined`. That is a successful empty export, not a failure.
   return response.data ?? "";
+}
+
+const MAX_VERSION_PAGES = 100;
+
+/**
+ * Whether `versionId` is certainly not one of the dataset's versions. The export
+ * endpoints do not check it and return an empty file, which would read as an empty
+ * dataset. Paging stops at a cap or a repeated cursor, so a list that never ends cannot
+ * hang the command; when the check is cut short, the export goes ahead.
+ */
+async function datasetLacksVersion(
+  client: PhoenixClient,
+  datasetId: string,
+  versionId: string
+): Promise<boolean> {
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_VERSION_PAGES; page += 1) {
+    const response = await client.GET("/v1/datasets/{id}/versions", {
+      params: { path: { id: datasetId }, query: { cursor, limit: 1000 } },
+    });
+    const body = response.data;
+    if (!body) {
+      return false;
+    }
+    if (body.data.some((version) => version.version_id === versionId)) {
+      return false;
+    }
+    const next = body.next_cursor;
+    if (!next) {
+      return true;
+    }
+    if (seen.has(next)) {
+      return false;
+    }
+    seen.add(next);
+    cursor = next;
+  }
+  return false;
 }
 
 /**
@@ -728,6 +764,12 @@ async function datasetExportHandler(
     process.exit(ExitCode.INVALID_ARGUMENT);
   }
 
+  const outputProblem = outputPathProblem(options.output);
+  if (outputProblem) {
+    writeError({ message: outputProblem });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
   try {
     const config = resolveConfig({
       cliOptions: {
@@ -753,6 +795,15 @@ async function datasetExportHandler(
 
     const datasetId = await resolveDatasetId({ client, datasetIdentifier });
 
+    if (
+      options.version &&
+      (await datasetLacksVersion(client, datasetId, options.version))
+    ) {
+      throw new Error(
+        `Version "${options.version}" not found in dataset "${datasetIdentifier}"`
+      );
+    }
+
     writeProgress({
       message: `Exporting dataset ${datasetIdentifier} as ${format}...`,
       noProgress: !options.progress,
@@ -765,20 +816,17 @@ async function datasetExportHandler(
       options.version
     );
 
-    if (options.output) {
-      fs.writeFileSync(options.output, data, "utf-8");
+    // The body is written exactly as the server returned it, so a stdout
+    // redirect and `--output` produce the same file.
+    if (writeExport({ data, output: options.output }) === "file") {
       writeProgress({
         message: `Wrote dataset ${datasetIdentifier} to ${options.output}`,
         noProgress: !options.progress,
       });
-    } else {
-      // Write the body exactly as the server returned it (no trailing newline
-      // added) so `export --format csv > out.csv` matches `--output out.csv`.
-      process.stdout.write(data);
     }
   } catch (error) {
     writeError({
-      message: `Error exporting dataset: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Error exporting dataset: ${await describeRequestError(error)}`,
     });
     process.exit(getExitCodeForError(error));
   }
@@ -1031,7 +1079,10 @@ export function createDatasetExportCommand(): Command {
       "Export format: csv, jsonl, openai-evals, or openai-ft",
       "jsonl"
     )
-    .option("--output <path>", "Write export to a file instead of stdout")
+    .option(
+      "--output <path>",
+      "Write the export to a file instead of stdout (- for stdout)"
+    )
     .option("--version <id>", "Export a specific dataset version")
     .option("--no-progress", "Disable progress indicators")
     .action(datasetExportHandler);

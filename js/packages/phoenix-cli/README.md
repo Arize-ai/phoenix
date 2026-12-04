@@ -529,16 +529,33 @@ version objects, including `metadata`, and preserve the original timestamp strin
 
 ### `px dataset export <dataset-identifier>`
 
-Export a dataset's examples in a downloadable format. `--format` defaults to `jsonl`; output goes to stdout unless `--output` is given.
+Export a dataset's examples as the file Phoenix renders for them. The identifier is a dataset name or its ID as shown in the UI. Output goes to stdout unless `--output` names a file.
 
 ```bash
 px dataset export my-dataset                              # JSONL to stdout
 px dataset export my-dataset --format csv --output data.csv
 px dataset export my-dataset --format openai-ft           # OpenAI fine-tuning JSONL
 px dataset export my-dataset --format openai-evals --version <version-id>
+px dataset export RGF0YXNldDox --no-progress | head -5    # by ID, piped
 ```
 
-Formats: `csv`, `jsonl`, `openai-evals`, `openai-ft`.
+| Option              | Description                                              | Default             |
+| ------------------- | -------------------------------------------------------- | ------------------- |
+| `--format <format>` | `csv`, `jsonl`, `openai-evals`, or `openai-ft`           | `jsonl`             |
+| `--output <path>`   | Write the export to a file; `-` writes to stdout         | stdout              |
+| `--version <id>`    | Export a specific version; it must belong to the dataset | Latest version      |
+| `--endpoint <url>`  | Phoenix API endpoint                                     | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                                          | Configured API key  |
+| `--no-progress`     | Suppress progress output                                 | Progress enabled    |
+
+The body is written exactly as the server returns it, so `> data.csv` and `--output data.csv` produce the same file. CSV columns are `input.*`, `output.*`, and `metadata.*`, so an export can be uploaded again:
+
+```bash
+px dataset export my-dataset --format csv --output data.csv
+px dataset upload data.csv --name my-dataset-copy --input-keys input.question --output-keys output.answer
+```
+
+---
 
 ### `px dataset-labels list|add|remove|replace --dataset <name-or-id>`
 

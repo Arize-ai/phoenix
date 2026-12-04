@@ -1,4 +1,8 @@
-import { createClient, type PhoenixClient } from "@arizeai/phoenix-client";
+import {
+  createClient,
+  HttpError,
+  type PhoenixClient,
+} from "@arizeai/phoenix-client";
 
 import { createOAuthFetch, hasOAuthCredentials } from "./authFetch";
 import type { PhoenixConfig } from "./config";
@@ -128,15 +132,26 @@ function looksLikePhoenixDatasetId(datasetIdentifier: string): boolean {
   return /^[0-9a-fA-F]+$/.test(trimmed);
 }
 
+/** The ID the UI and API show: a GlobalID, base64 of `Dataset:<number>`. */
+function isDatasetGlobalId(datasetIdentifier: string): boolean {
+  const trimmed = datasetIdentifier.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(trimmed)) return false;
+  return /^Dataset:\d+$/.test(Buffer.from(trimmed, "base64").toString("utf8"));
+}
+
 /**
  * Resolve dataset identifier to dataset ID
- * If the identifier looks like a Phoenix dataset ID (hex string), returns it as-is; otherwise fetches by name.
+ * If the identifier looks like a Phoenix dataset ID (a GlobalID or a hex string), returns it
+ * as-is; otherwise fetches by name.
  */
 export async function resolveDatasetId({
   client,
   datasetIdentifier,
 }: ResolveDatasetIdOptions): Promise<string> {
-  if (looksLikePhoenixDatasetId(datasetIdentifier)) {
+  if (
+    isDatasetGlobalId(datasetIdentifier) ||
+    looksLikePhoenixDatasetId(datasetIdentifier)
+  ) {
     return datasetIdentifier;
   }
 
@@ -164,6 +179,10 @@ export async function resolveDatasetId({
 
     return datasets[0].id;
   } catch (error) {
+    // Network and HTTP failures keep their type, so the exit code and the server's reason survive.
+    if (error instanceof TypeError || error instanceof HttpError) {
+      throw error;
+    }
     throw new Error(
       `Failed to resolve dataset "${datasetIdentifier}": ${error instanceof Error ? error.message : String(error)}`
     );

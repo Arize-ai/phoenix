@@ -1179,6 +1179,9 @@ describe("dataset export", () => {
   it("propagates --version as the version_id query param", async () => {
     const captured: { versionId?: string | null } = {};
     mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) =>
+        response(200).json({ data: [datasetVersion("v7")], next_cursor: null })
+      ),
       http.get("/v1/datasets/{id}/csv", ({ request, response }) => {
         captured.versionId = new URL(request.url).searchParams.get(
           "version_id"
@@ -1272,8 +1275,183 @@ describe("dataset export", () => {
     ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
 
     expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    // The client throws on a 404 before the body is read; the server's reason still shows.
     expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
-      "Error exporting dataset"
+      "Error exporting dataset: Dataset not found (HTTP 404)"
     );
   });
+
+  it("shows the server's JSON reason for a rejected request", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", () =>
+        HttpResponse.json(
+          { detail: "Invalid dataset ID format: abc123" },
+          { status: 422 }
+        )
+      )
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(["export", DATASET_ID, ...BASE_ARGS], {
+        from: "user",
+      })
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "Invalid dataset ID format: abc123 (HTTP 422)"
+    );
+  });
+
+  it("treats a GlobalID from the UI as an ID, not a name", async () => {
+    const globalId = Buffer.from("Dataset:103").toString("base64");
+    const captured: { id?: string } = {};
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ params, response }) => {
+        captured.id = params.id;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    captureCliOutput();
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", globalId, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.id).toBe(globalId);
+  });
+
+  it("rejects a --version that is not one of the dataset's versions", async () => {
+    let exported = false;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) =>
+        response(200).json({ data: [datasetVersion("v1")], next_cursor: null })
+      ),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) => {
+        exported = true;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", DATASET_ID, "--version", "v9", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(exported).toBe(false);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      `Version "v9" not found in dataset "${DATASET_ID}"`
+    );
+  });
+
+  it("stops paging versions that never end and lets the export run", async () => {
+    let pages = 0;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) => {
+        pages += 1;
+        return response(200).json({ data: [], next_cursor: `cursor-${pages}` });
+      }),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--version", "v1", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(pages).toBe(100);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("treats --output - as stdout", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--output", "-", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+    expect(fs.existsSync("-")).toBe(false);
+  });
+
+  it("rejects an --output path it cannot write before downloading", async () => {
+    let requested = false;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) => {
+        requested = true;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "px-dataset-export-"));
+    try {
+      for (const [output, message] of [
+        [
+          path.join(dir, "missing", "out.jsonl"),
+          "--output directory does not exist",
+        ],
+        [dir, "is a directory"],
+      ]) {
+        const io = captureCliOutput();
+        mockProcessExit();
+        await expect(
+          createDatasetCommand().parseAsync(
+            ["export", DATASET_ID, "--output", output, ...BASE_ARGS],
+            { from: "user" }
+          )
+        ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+        expect(String(io.stderr.mock.calls.at(-1)?.[0])).toContain(message);
+      }
+      expect(requested).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits NETWORK_ERROR when name resolution cannot reach the server", async () => {
+    mock.server.use(http.get("/v1/datasets", () => HttpResponse.error()));
+    captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", "my-dataset", ...BASE_ARGS],
+        {
+          from: "user",
+        }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.NETWORK_ERROR}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.NETWORK_ERROR);
+  });
 });
+
+function datasetVersion(versionId: string) {
+  return {
+    version_id: versionId,
+    description: null,
+    metadata: {},
+    created_at: "2026-01-01T00:00:00Z",
+  };
+}
