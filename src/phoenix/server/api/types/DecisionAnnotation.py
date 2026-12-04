@@ -59,10 +59,7 @@ class DecisionAnnotation:
         description="Null when the call failed."
     )
     answer: Optional[DecisionAnswer] = strawberry.field(
-        description=(
-            "The normalized answer, a refusal included; null when the call failed or the "
-            "answer's type is unknown to this server."
-        )
+        description="The normalized answer, a refusal included; null when the call failed."
     )
     scoring: Optional[DecisionQuestionScoring] = strawberry.field(
         description="The scoring settings applied to the answer; null when the call failed."
@@ -110,9 +107,7 @@ def to_gql_decision_annotation(decision: metadata.DecisionAnnotation) -> Decisio
             if question.levels is not None
             else None,
         ),
-        answer=to_gql_answer(question.name, decision.answer, choice_order)
-        if decision.answer is not None
-        else None,
+        answer=to_gql_answer(question.name, decision.answer, choice_order),
         scoring=to_gql_question_scoring(question.name, decision.scoring, choice_order),
         requested_model=decision.requested_model,
         resolved_model=decision.resolved_model,

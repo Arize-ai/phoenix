@@ -13,8 +13,6 @@ from pydantic import (
     ConfigDict,
     Field,
     ValidationError,
-    ValidatorFunctionWrapHandler,
-    field_validator,
 )
 from typing_extensions import override
 
@@ -88,26 +86,13 @@ class AnsweredDecisionAnnotation(_AnnotationModel):
 
     status: Literal["answered", "refused"]
     question: DecisionAnnotationQuestion
-    answer: Optional[DecisionAnswer] = None
+    answer: DecisionAnswer
     scoring: DecisionQuestionScoring
     requested_model: str
     resolved_model: Optional[str] = None
     provider: ModelProvider
     custom_provider_id: Optional[int] = None
     source: Optional[EvaluatorSource] = None
-
-    @field_validator("answer", mode="wrap")
-    @classmethod
-    def _unreadable_answer_is_unset(
-        cls, value: Any, handler: ValidatorFunctionWrapHandler
-    ) -> Optional[DecisionAnswer]:
-        # Any client can write this metadata, so an answer type this server doesn't
-        # know must not hide the rest of the payload.
-        try:
-            answer: Optional[DecisionAnswer] = handler(value)
-        except ValidationError:
-            return None
-        return answer
 
 
 class ErroredDecisionAnnotation(_AnnotationModel):
@@ -136,8 +121,8 @@ def decision_annotation_metadata(decision: DecisionAnnotation) -> dict[str, Any]
 def parse_decision_annotation(metadata: Any) -> Optional[DecisionAnnotation]:
     """The decision payload in an annotation's metadata, or None when it has none or it
     doesn't match the format. Metadata is ordinary JSON any client can write, so a match
-    means the format, not which evaluator wrote it, and fields this server doesn't know
-    are ignored rather than rejected."""
+    means the format, not which evaluator wrote it. Fields this server doesn't know are
+    ignored rather than rejected, but an unknown answer or question type is not a match."""
     if not isinstance(metadata, dict) or "decision" not in metadata:
         return None
     try:
