@@ -1,6 +1,6 @@
 """Where a decision runs: a built-in provider, or a custom provider."""
 
-from typing import Callable, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence
 
 import strawberry
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -88,7 +88,7 @@ class DecisionConnectionInput:
         decrypt: Callable[[bytes], bytes],
         allowed_provider_names: Optional[frozenset[str]],
         credentials: Sequence[GenerativeCredentialInput] = (),
-    ) -> DecisionClient:
+    ) -> DecisionClient[Any]:
         """The client for this connection.
 
         ``credentials`` are added to a built-in provider's own; a custom provider brings
