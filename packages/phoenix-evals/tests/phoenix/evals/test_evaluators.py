@@ -463,35 +463,57 @@ class TestClassificationEvaluator:
             )
 
     @pytest.mark.parametrize(
-        "choices,message",
+        "choices,label,message",
         [
-            pytest.param({"good": "1", "bad": "0"}, "non-numeric score '1'", id="string score"),
-            pytest.param({"good": None, "bad": 0.0}, "non-numeric score None", id="None score"),
+            pytest.param(
+                {"good": "1", "bad": "0"}, "good", "non-numeric score '1'", id="string score"
+            ),
+            pytest.param(
+                {"good": None, "bad": 0.0}, "good", "non-numeric score None", id="None score"
+            ),
             pytest.param(
                 {"good": ("high", "Good result"), "bad": ("low", "Bad result")},
+                "good",
                 "non-numeric score 'high'",
                 id="string score in tuple",
             ),
             pytest.param(
                 {"good": (1.0,), "bad": (0.0,)},
+                "good",
                 "must be a \\(score, description\\) tuple",
                 id="tuple without description",
             ),
             pytest.param(
                 {"good": (1.0, "Good result", "extra"), "bad": (0.0, "Bad result", "extra")},
+                "good",
                 "must be a \\(score, description\\) tuple",
                 id="tuple with extra item",
             ),
             pytest.param(
                 {"good": (1.0, 5), "bad": (0.0, 6)},
+                "good",
                 "must be a \\(score, description\\) tuple",
                 id="non-string description",
             ),
+            pytest.param(
+                {"good": 1.0, "bad": "0"},
+                "bad",
+                "non-numeric score '0'",
+                id="string score on a later label",
+            ),
+            pytest.param(
+                {"good": (1.0, "Good result"), "bad": (0.0,)},
+                "bad",
+                "must be a \\(score, description\\) tuple",
+                id="short tuple on a later label",
+            ),
         ],
     )
-    def test_classification_evaluator_rejects_malformed_choice_values(self, choices, message):
+    def test_classification_evaluator_rejects_malformed_choice_values(
+        self, choices, label, message
+    ):
         """Malformed scores or tuples fail at construction, naming the first bad label."""
-        with pytest.raises(ValueError, match=rf"choices\['good'\] .*{message}"):
+        with pytest.raises(ValueError, match=rf"choices\['{label}'\] .*{message}"):
             ClassificationEvaluator(
                 name="test_evaluator",
                 llm=MockLLM(),
