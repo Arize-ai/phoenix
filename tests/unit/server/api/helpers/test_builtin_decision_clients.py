@@ -232,38 +232,28 @@ class TestAzureOpenAIDecisions:
         assert attributes["decision.system"] == "openai"
         assert attributes["decision.provider"] == "azure"
 
-    async def test_a_request_endpoint_uses_a_stored_key_not_the_env_key(
+    async def test_a_request_endpoint_never_receives_a_stored_key(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from phoenix.server.encryption import EncryptionService
 
-        monkeypatch.setenv("AZURE_OPENAI_API_KEY", "env-key")
-        monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://server.openai.azure.com")
+        monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
         encryption = EncryptionService()
         async with db() as session:
             session.add(
                 models.Secret(key="AZURE_OPENAI_API_KEY", value=encryption.encrypt(b"stored-key"))
             )
             await session.commit()
-        request_endpoint = "https://request.openai.azure.com"
         async with db() as session:
-            client = await get_decision_client(
-                provider=GenerativeProviderKey.AZURE_OPENAI,
-                model_name=AZURE_DEPLOYMENT,
-                base_url=request_endpoint,
-                credentials=None,
-                session=session,
-                decrypt=encryption.decrypt,
-            )
-        with respx.mock(assert_all_called=True) as router:
-            route = router.post(f"{request_endpoint}/openai/v1/decisions").respond(
-                200, json=OPENAI_DECISION_RESPONSE
-            )
-            await client.create(request=REQUEST, tracer=_tracer())
-        sent = route.calls[0].request
-        assert str(sent.url) == f"{request_endpoint}/openai/v1/decisions"
-        assert sent.headers["authorization"] == "Bearer stored-key"
-        assert "env-key" not in sent.headers["authorization"]
+            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+                await get_decision_client(
+                    provider=GenerativeProviderKey.AZURE_OPENAI,
+                    model_name=AZURE_DEPLOYMENT,
+                    base_url="https://request.openai.azure.com",
+                    credentials=None,
+                    session=session,
+                    decrypt=encryption.decrypt,
+                )
 
     async def test_a_request_endpoint_uses_the_request_key(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
@@ -292,7 +282,7 @@ class TestAzureOpenAIDecisions:
         monkeypatch.setenv("AZURE_OPENAI_API_KEY", "env-key")
         monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", AZURE_ENDPOINT)
         async with db() as session:
-            with pytest.raises(BadRequest, match="custom base URL cannot be used"):
+            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
                     model_name=AZURE_DEPLOYMENT,

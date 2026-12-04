@@ -124,35 +124,35 @@ async def resolve_provider_api_key(
     decrypt: Callable[[bytes], bytes],
     env_var_names: Sequence[str],
     client_base_url: str | None,
-    provider_label: str,
 ) -> str | None:
     """Resolve a provider API key and enforce the custom-base-URL guard.
 
-    Resolution priority: client-supplied credential -> DB-encrypted secret ->
-    process environment variable, trying each name in ``env_var_names`` at each step.
+    Without a client-supplied destination, the resolution priority is: request
+    credential -> DB-encrypted secret -> process environment variable, trying each
+    name in ``env_var_names`` at each step.
 
-    Security: a server-configured (environment variable) API key must never be
-    sent to a client-supplied base URL — doing so would leak that credential to
-    the client-controlled host (SSRF / credential exfiltration). When the key
-    would fall through to an environment variable and the caller also supplied a
-    custom ``base_url``, the request is rejected. A key from the request itself or
-    from a DB secret is allowed with a custom base URL.
+    Security: a client-supplied base URL or endpoint is controlled by the requester, so
+    the only credential ever sent to it is one supplied with that same request. Stored
+    secrets and environment variables belong to the server operator and are never
+    used there, otherwise any member could send them to a host they control. When a
+    destination is supplied and no request credential is present, the request is
+    rejected if a stored secret or environment variable exists; if none exists there
+    is nothing to leak and None is returned.
     """
     for name in env_var_names:
         if from_input := get_credential_from_input(credentials, name):
             return from_input
     secrets = await resolve_secrets(session, decrypt, *env_var_names)
-    for name in env_var_names:
-        if from_secret := secrets.get(name):
-            return from_secret
-    from_env = next((value for name in env_var_names if (value := getenv(name))), None)
-    if from_env and client_base_url:
+    from_server = next(
+        (value for name in env_var_names if (value := secrets.get(name))),
+        None,
+    ) or next((value for name in env_var_names if (value := getenv(name))), None)
+    if from_server and client_base_url:
         raise BadRequest(
-            f"A custom base URL cannot be used with the server-configured "
-            f"{provider_label} API key. Provide an API key with the request, "
-            f"or store one as a Phoenix secret, to use a custom base URL."
+            "A custom base URL requires an API key provided with the request; stored "
+            "secrets and server environment variables are not sent to custom URLs."
         )
-    return from_env
+    return from_server
 
 
 def checked_base_url(base_url: str) -> str:
@@ -232,7 +232,6 @@ async def resolve_builtin_config(
             decrypt=decrypt,
             env_var_names=endpoint.api_key_env_vars,
             client_base_url=client_base_url,
-            provider_label=endpoint.label,
         )
         if not api_key and _requires_key(endpoint, resolved):
             raise BadRequest(
@@ -285,8 +284,8 @@ async def resolve_azure_openai_config(
     """Resolve built-in Azure OpenAI from the request, stored secrets, and environment.
 
     ``endpoint`` is the request's resource URL (``https://<resource>.openai.azure.com``).
-    A server-configured ``AZURE_OPENAI_API_KEY`` is never sent to that URL. With no key
-    at all, the config uses default Azure credentials.
+    Only a key supplied with the request is sent to that URL. With no endpoint in the request
+    and no key at all, the config uses default Azure credentials.
 
     Args:
         endpoint: Resource URL supplied with this request, or None to use
@@ -311,8 +310,15 @@ async def resolve_azure_openai_config(
         decrypt=decrypt,
         env_var_names=("AZURE_OPENAI_API_KEY",),
         client_base_url=endpoint_override,
-        provider_label=GenerativeProviderKey.AZURE_OPENAI.value,
     )
+    if endpoint_override and not api_key:
+        # Default Azure credentials are server-held identity; they must not reach a
+        # requester-chosen host either.
+        raise BadRequest(
+            "A custom Azure endpoint requires an API key provided with the request; "
+            "stored secrets, server environment variables and default credentials are "
+            "not sent to custom endpoints."
+        )
     azure_endpoint = endpoint_override or getenv("AZURE_OPENAI_ENDPOINT")
     if not azure_endpoint:
         raise BadRequest(
