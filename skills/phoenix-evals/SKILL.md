@@ -53,9 +53,7 @@ Other Phoenix skills cover the neighboring jobs:
    as 1. See [pre-built](references/pre-built.md).
 5. **Check a judge before people act on its numbers.** Human labels are the strongest
    check (see phoenix-judge-alignment). When there are none yet, a small labeled set of
-   common and edge cases that you write yourself can be enough to start. Judge the
-   per-class rates (recall and precision, or TPR and TNR) against a stated numeric bar
-   and return a trust verdict, not an overall accuracy number alone.
+   common and edge cases that you write yourself can be enough to start.
 
 ### Score data in Phoenix
 
