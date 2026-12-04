@@ -103,6 +103,8 @@ export function getDecisionAnnotationName({
  * Handles the outputConfigs array for multi-output evaluator support.
  * A decision binding's output configs are named after its questions, so they
  * are renamed to the annotation names its results are stored under.
+ * The outputs of any other binding with several outputs are stored as
+ * `{binding}.{config}`.
  */
 export function datasetEvaluatorToAnnotationConfigs(
   evaluator: DatasetEvaluatorForConfig
@@ -129,8 +131,14 @@ export function datasetEvaluatorToAnnotationConfigs(
     );
   }
   if (evaluator.outputConfigs && evaluator.outputConfigs.length > 0) {
+    const isMultiOutput = evaluator.outputConfigs.length > 1;
     return evaluator.outputConfigs.map((config) =>
-      outputConfigToAnnotationConfig(config, evaluator.name)
+      outputConfigToAnnotationConfig(
+        isMultiOutput
+          ? { ...config, name: `${evaluator.name}.${config.name ?? ""}` }
+          : config,
+        evaluator.name
+      )
     );
   }
 
