@@ -9,6 +9,7 @@ Covers:
 
 import pytest
 
+from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
 from phoenix.evals.llm.prompts import PromptTemplate
 from phoenix.evals.metrics.completeness import CompletenessEvaluator
 from phoenix.evals.metrics.conciseness import ConcisenessEvaluator
@@ -16,6 +17,7 @@ from phoenix.evals.metrics.correctness import CorrectnessEvaluator
 from phoenix.evals.metrics.document_relevance import DocumentRelevanceEvaluator
 from phoenix.evals.metrics.faithfulness import FaithfulnessEvaluator
 from phoenix.evals.metrics.hallucination import HallucinationEvaluator
+from phoenix.evals.metrics.language_detection import LanguageDetectionEvaluator
 from phoenix.evals.metrics.pii_detection import PiiDetectionEvaluator
 from phoenix.evals.metrics.refusal import RefusalEvaluator
 from phoenix.evals.metrics.retrieval_relevance import RetrievalRelevanceEvaluator
@@ -104,6 +106,11 @@ ALL_EVALUATORS = [
         id="UserFrictionEvaluator",
     ),
     pytest.param(
+        LanguageDetectionEvaluator,
+        {"session": "User: Hello.\nAssistant: Hi, how can I help?"},
+        id="LanguageDetectionEvaluator",
+    ),
+    pytest.param(
         PiiDetectionEvaluator,
         {"conversation": "User: Reset my account. My email is jane.doe@acme.com"},
         id="PiiDetectionEvaluator",
@@ -166,7 +173,6 @@ class TestKwargsForwarding:
     def test_kwargs_forwarded_to_super(self, EvaluatorClass, eval_input):
         """Constructing with extra kwargs should not raise TypeError."""
         llm = MockLLM()
-        # Just verifying no TypeError is raised — previously this would fail
         ev = EvaluatorClass(llm=llm, temperature=0.0, max_tokens=256)
         assert ev is not None
 
@@ -176,6 +182,73 @@ class TestKwargsForwarding:
         llm = MockLLM()
         ev = EvaluatorClass(llm=llm, temperature=0.5)
         assert ev.invocation_parameters.get("temperature") == 0.5
+
+
+def test_language_detection_offers_label_list_as_one_criterion_with_no_score() -> None:
+    """Language detection offers its labels as a single criterion and yields a label, no score,
+    neutral direction.
+
+    Its choices are a bare label list rather than a score map, so the single criterion carries
+    no score map and the resulting ``Score`` has its ``label`` with ``score=None`` and
+    ``direction == "neutral"``.
+    """
+    expected_labels = [
+        "english",
+        "mandarin_chinese",
+        "hindi",
+        "spanish",
+        "french",
+        "arabic",
+        "portuguese",
+        "russian",
+        "japanese",
+        "german",
+        "korean",
+        "italian",
+        "indonesian",
+        "bengali",
+        "turkish",
+        "mixed",
+        "other",
+    ]
+
+    class RecordingMockLLM:
+        """Returns the first label of each criterion and records the criteria it was asked."""
+
+        def __init__(self) -> None:
+            self.provider = "openai"
+            self.model = "test-model"
+            self.last_criteria = None
+
+        def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+            self.last_criteria = criteria
+            return ClassificationResponse(
+                results={
+                    name: ClassificationResult(
+                        label=next(iter(criterion["labels"])),
+                        explanation="mock explanation",
+                    )
+                    for name, criterion in criteria.items()
+                }
+            )
+
+    llm = RecordingMockLLM()
+    evaluator = LanguageDetectionEvaluator(llm=llm)
+
+    scores = evaluator.evaluate({"session": "User: Hello."})
+
+    # The judge is offered the full label set as a single criterion.
+    assert llm.last_criteria is not None
+    assert len(llm.last_criteria) == 1
+    [criterion] = llm.last_criteria.values()
+    assert list(criterion["labels"]) == expected_labels
+
+    # A bare label list has no score map, so the Score carries the label and no score.
+    assert len(scores) == 1
+    score = scores[0]
+    assert score.label == "english"
+    assert score.score is None
+    assert score.direction == "neutral"
 
 
 # ---------------------------------------------------------------------------
@@ -193,15 +266,21 @@ class RecordingMockLLM:
         self.last_prompt = None
         self.last_labels = None
 
-    def generate_classification(self, prompt, labels, include_explanation, method):
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
         self.last_prompt = prompt
-        self.last_labels = labels
-        return {"label": self._label, "explanation": "mock explanation"}
+        [criterion] = criteria.values()
+        self.last_labels = list(criterion["labels"])
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(label=self._label, explanation="mock explanation")
+                for name in criteria
+            }
+        )
 
-    async def async_generate_classification(self, prompt, labels, include_explanation, method):
-        self.last_prompt = prompt
-        self.last_labels = labels
-        return {"label": self._label, "explanation": "mock explanation"}
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
+    ):
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
 
 
 def test_sentiment_evaluator_classifies_negative() -> None:

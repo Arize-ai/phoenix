@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "sentiment",
   description: "Classify the sentiment a user expresses in a message as positive, negative, or neutral.",
   optimizationDirection: "NEUTRAL",
@@ -64,4 +64,4 @@ Reason through what feeling, if any, the user expresses in the latest message. T
   "neutral": 0,
   "negative": -1
 },
-};
+} satisfies ClassificationEvaluatorConfig;
