@@ -1,11 +1,25 @@
 import { isTextUIPart } from "ai";
-import { type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 
 import {
   getAssistantMessageMetadata,
   type AgentUIMessage,
 } from "@phoenix/agent/chat/types";
 import { authApiFetch } from "@phoenix/api/authApiFetch";
+import {
+  Alert,
+  Button,
+  Dialog,
+  Flex,
+  Form,
+  Label,
+  Popover,
+  PopoverArrow,
+  Text,
+  TextArea,
+  TextField,
+  View,
+} from "@phoenix/components";
 import { MessageAction } from "@phoenix/components/ai/message/MessageAction";
 import { MessageActions } from "@phoenix/components/ai/message/MessageActions";
 import { MessageCopyAction } from "@phoenix/components/ai/message/MessageCopyAction";
@@ -37,6 +51,7 @@ type AnnotationPayloadBase = {
   result: {
     label: AssistantFeedback;
     score: number;
+    explanation?: string;
   };
 };
 
@@ -67,20 +82,29 @@ function toFeedbackResult(feedback: AssistantFeedback) {
 
 /**
  * Best-effort extraction of a human-readable error message from a failed
- * annotation response. Falls back to the raw body or status code if the body
- * is empty or not JSON with a `detail` field.
+ * annotation request. openapi-fetch has already read the response body into
+ * `error`, so the body cannot be read again here. Falls back to the status
+ * code if the error has no string `detail`.
  */
-async function getResponseErrorMessage(response: Response) {
-  const text = await response.text();
-  if (!text) {
-    return `Request failed with status ${response.status}`;
+function getAnnotationErrorMessage({
+  error,
+  status,
+}: {
+  error: unknown;
+  status: number;
+}) {
+  if (typeof error === "string" && error.length > 0) {
+    return error;
   }
-  try {
-    const parsed = JSON.parse(text) as { detail?: string };
-    return typeof parsed.detail === "string" ? parsed.detail : text;
-  } catch {
-    return text;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "detail" in error &&
+    typeof error.detail === "string"
+  ) {
+    return error.detail;
   }
+  return `Request failed with status ${status}`;
 }
 
 /**
@@ -94,7 +118,7 @@ async function postAnnotation(
     | { endpoint: "/v1/trace_annotations"; payload: TraceAnnotationPayload }
 ) {
   const params = { query: { sync: true } } as const;
-  const { response } =
+  const { response, error } =
     args.endpoint === "/v1/span_annotations"
       ? await authApiFetch.POST("/v1/span_annotations", {
           params,
@@ -106,7 +130,9 @@ async function postAnnotation(
         });
 
   if (!response.ok) {
-    throw new Error(await getResponseErrorMessage(response));
+    throw new Error(
+      getAnnotationErrorMessage({ error, status: response.status })
+    );
   }
 }
 
@@ -130,24 +156,148 @@ async function deleteAnnotations(args: {
   };
   const path = { project_identifier: projectName };
 
-  const [{ response: spanResponse }, { response: traceResponse }] =
-    await Promise.all([
-      authApiFetch.DELETE(
-        "/v1/projects/{project_identifier}/span_annotations",
-        { params: { path, query } }
-      ),
-      authApiFetch.DELETE(
-        "/v1/projects/{project_identifier}/trace_annotations",
-        { params: { path, query } }
-      ),
-    ]);
+  const [
+    { response: spanResponse, error: spanError },
+    { response: traceResponse, error: traceError },
+  ] = await Promise.all([
+    authApiFetch.DELETE("/v1/projects/{project_identifier}/span_annotations", {
+      params: { path, query },
+    }),
+    authApiFetch.DELETE("/v1/projects/{project_identifier}/trace_annotations", {
+      params: { path, query },
+    }),
+  ]);
 
   if (!spanResponse.ok) {
-    throw new Error(await getResponseErrorMessage(spanResponse));
+    throw new Error(
+      getAnnotationErrorMessage({
+        error: spanError,
+        status: spanResponse.status,
+      })
+    );
   }
   if (!traceResponse.ok) {
-    throw new Error(await getResponseErrorMessage(traceResponse));
+    throw new Error(
+      getAnnotationErrorMessage({
+        error: traceError,
+        status: traceResponse.status,
+      })
+    );
   }
+}
+
+/**
+ * Writes a `user_feedback` annotation to both the root span and the trace.
+ * Throws if either write fails.
+ */
+async function postFeedbackAnnotations(args: {
+  feedback: AssistantFeedback;
+  explanation?: string;
+  identifier: string;
+  messageId: string;
+  sessionId: string;
+  turnTraceContext: { traceId: string; rootSpanId: string };
+}) {
+  const { feedback, explanation, identifier, messageId, sessionId } = args;
+  const { traceId, rootSpanId } = args.turnTraceContext;
+  const base = {
+    annotator_kind: "HUMAN" as const,
+    identifier,
+    metadata: {
+      assistant_message_id: messageId,
+      feedback,
+      root_span_id: rootSpanId,
+      session_id: sessionId,
+      trace_id: traceId,
+    },
+    name: FEEDBACK_ANNOTATION_NAME,
+    result: { ...toFeedbackResult(feedback), explanation },
+  };
+  await Promise.all([
+    postAnnotation({
+      endpoint: "/v1/span_annotations",
+      payload: { ...base, span_id: rootSpanId },
+    }),
+    postAnnotation({
+      endpoint: "/v1/trace_annotations",
+      payload: { ...base, trace_id: traceId },
+    }),
+  ]);
+}
+
+/**
+ * Popover form that adds an optional explanation to positive feedback that
+ * was already saved.
+ */
+function PositiveFeedbackExplanationForm({
+  onSubmitExplanation,
+  onClose,
+}: {
+  onSubmitExplanation: (explanation: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [explanation, setExplanation] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const hasExplanation = explanation.trim().length > 0;
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!hasExplanation) {
+      return;
+    }
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await onSubmitExplanation(explanation.trim());
+      onClose();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Failed to save the explanation"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog aria-label="Explain positive feedback">
+      <Form onSubmit={handleSubmit}>
+        <View padding="size-200">
+          <Flex direction="column" gap="size-100">
+            {error ? <Alert variant="danger">{error}</Alert> : null}
+            <TextField
+              value={explanation}
+              onChange={setExplanation}
+              isDisabled={isSubmitting}
+              autoFocus
+            >
+              <Label>What was good about this response?</Label>
+              <TextArea rows={3} />
+              <Text slot="description">
+                Optional. Your thumbs-up is already saved.
+              </Text>
+            </TextField>
+            <Flex direction="row" justifyContent="end" gap="size-100">
+              <Button size="S" variant="quiet" onPress={onClose}>
+                Skip
+              </Button>
+              <Button
+                size="S"
+                type="submit"
+                variant={hasExplanation ? "primary" : "default"}
+                isDisabled={!hasExplanation || isSubmitting}
+              >
+                Send
+              </Button>
+            </Flex>
+          </Flex>
+        </View>
+      </Form>
+    </Dialog>
+  );
 }
 
 /**
@@ -156,7 +306,8 @@ async function deleteAnnotations(args: {
  * - Thumbs up / thumbs down: writes a `user_feedback` annotation to both the
  *   root span and the trace. Clicking the active button again deletes the
  *   annotation (undo). Requires the message to carry `traceId`, `rootSpanId`,
- *   and `sessionId` metadata.
+ *   and `sessionId` metadata. After a thumbs up is saved, a popover asks for
+ *   an optional explanation, which updates the same annotation.
  * - Copy: copies the assistant's text response to the clipboard.
  * - Trace: opens the associated trace in a new tab. Requires `traceId`.
  *
@@ -184,6 +335,8 @@ export function AssistantMessageActions({
   const [selectedFeedback, setSelectedFeedback] =
     useState<AssistantFeedback | null>(null);
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
+  const [isExplanationOpen, setIsExplanationOpen] = useState(false);
+  const thumbsUpRef = useRef<HTMLButtonElement>(null);
 
   const messageText = getAssistantMessageText(message);
   const hasMessageText = messageText.trim().length > 0;
@@ -209,16 +362,17 @@ export function AssistantMessageActions({
     );
   };
 
+  // Combining username with message id scopes the identifier to one
+  // user+message pair. Re-submitting upserts the existing record, and the
+  // delete path can safely use delete_all=true without touching other messages.
+  const identifier = `${viewer?.username ?? "anon"}:${message.id}`;
+
   const handleFeedback = async (feedback: AssistantFeedback) => {
     if (!canAnnotate || !turnTraceContext || isSubmittingFeedback) {
       return;
     }
-    const { traceId, rootSpanId } = turnTraceContext;
     const { sessionId } = metadata;
-    // Combining username with message id scopes the identifier to one
-    // user+message pair. Re-submitting upserts the existing record, and the
-    // delete path can safely use delete_all=true without touching other messages.
-    const identifier = `${viewer?.username ?? "anon"}:${message.id}`;
+    setIsExplanationOpen(false);
 
     setIsSubmittingFeedback(true);
 
@@ -238,32 +392,16 @@ export function AssistantMessageActions({
       return;
     }
 
-    const base = {
-      annotator_kind: "HUMAN" as const,
-      identifier,
-      metadata: {
-        assistant_message_id: message.id,
-        feedback,
-        root_span_id: rootSpanId,
-        session_id: sessionId,
-        trace_id: traceId,
-      },
-      name: FEEDBACK_ANNOTATION_NAME,
-      result: toFeedbackResult(feedback),
-    };
-
     try {
-      await Promise.all([
-        postAnnotation({
-          endpoint: "/v1/span_annotations",
-          payload: { ...base, span_id: rootSpanId },
-        }),
-        postAnnotation({
-          endpoint: "/v1/trace_annotations",
-          payload: { ...base, trace_id: traceId },
-        }),
-      ]);
+      await postFeedbackAnnotations({
+        feedback,
+        identifier,
+        messageId: message.id,
+        sessionId,
+        turnTraceContext,
+      });
       setSelectedFeedback(feedback);
+      setIsExplanationOpen(feedback === "positive");
     } catch {
       // Swallow errors; UI state simply won't reflect the feedback.
     } finally {
@@ -271,11 +409,26 @@ export function AssistantMessageActions({
     }
   };
 
+  const handleSubmitExplanation = async (explanation: string) => {
+    if (!metadata || !turnTraceContext) {
+      return;
+    }
+    await postFeedbackAnnotations({
+      feedback: "positive",
+      explanation,
+      identifier,
+      messageId: message.id,
+      sessionId: metadata.sessionId,
+      turnTraceContext,
+    });
+  };
+
   return (
     <MessageToolbar>
       <MessageActions>
         {canAnnotate ? (
           <MessageAction
+            ref={thumbsUpRef}
             label="Thumbs up"
             tooltip={
               selectedFeedback === "positive"
@@ -324,6 +477,19 @@ export function AssistantMessageActions({
         ) : null}
         {children}
       </MessageActions>
+      <Popover
+        triggerRef={thumbsUpRef}
+        isOpen={isExplanationOpen}
+        onOpenChange={setIsExplanationOpen}
+        placement="bottom start"
+        style={{ width: "320px" }}
+      >
+        <PopoverArrow />
+        <PositiveFeedbackExplanationForm
+          onSubmitExplanation={handleSubmitExplanation}
+          onClose={() => setIsExplanationOpen(false)}
+        />
+      </Popover>
     </MessageToolbar>
   );
 }

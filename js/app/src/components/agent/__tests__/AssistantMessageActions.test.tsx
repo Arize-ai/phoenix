@@ -1,0 +1,208 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
+import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
+import type { AgentUIMessage } from "@phoenix/agent/chat/types";
+import { ThemeProvider } from "@phoenix/contexts";
+import { AgentContext } from "@phoenix/contexts/AgentContext";
+import { createAgentStore } from "@phoenix/store/agentStore";
+
+import { AssistantMessageActions } from "../AssistantMessageActions";
+
+installTestMatchMedia();
+installTestStorage();
+
+const MESSAGE: AgentUIMessage = {
+  id: "message-1",
+  role: "assistant",
+  parts: [{ type: "text", text: "Here is your answer." }],
+  metadata: {
+    phoenix: {
+      type: "assistant",
+      sessionId: "session-1",
+      turnTraceContext: {
+        traceId: "trace-1",
+        rootSpanId: "span-1",
+        startedAt: "2026-01-01T00:00:00.000Z",
+      },
+    },
+  },
+};
+
+type RecordedRequest = { method: string; url: string; body: unknown };
+
+let container: HTMLDivElement;
+let root: Root;
+let requests: RecordedRequest[];
+let failNextExplanation: boolean;
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  requests = [];
+  failNextExplanation = false;
+  vi.stubGlobal("fetch", async (input: Request) => {
+    const text = await input.text();
+    const body = text ? JSON.parse(text) : null;
+    requests.push({ method: input.method, url: input.url, body });
+    const hasExplanation = body?.data?.[0]?.result?.explanation != null;
+    if (hasExplanation && failNextExplanation) {
+      return new Response(JSON.stringify({ detail: "Annotation rejected" }), {
+        status: 422,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ data: [{ id: "annotation-1" }] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+});
+
+afterEach(() => {
+  act(() => {
+    root.unmount();
+  });
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+async function renderActions() {
+  const store = createAgentStore({});
+  await act(async () => {
+    root.render(
+      <ThemeProvider themeMode="light" disableBodyTheme>
+        <AgentContext.Provider value={store}>
+          <AssistantMessageActions message={MESSAGE} />
+        </AgentContext.Provider>
+      </ThemeProvider>
+    );
+  });
+}
+
+function getButtonByLabel(label: string) {
+  const button = document.querySelector<HTMLButtonElement>(
+    `button[aria-label="${label}"]`
+  );
+  if (!button) {
+    throw new Error(`Expected a "${label}" button`);
+  }
+  return button;
+}
+
+function getButtonByText(text: string) {
+  const button = Array.from(document.querySelectorAll("button")).find(
+    (candidate) => candidate.textContent === text
+  );
+  if (!button) {
+    throw new Error(`Expected a "${text}" button`);
+  }
+  return button;
+}
+
+function findExplanationField() {
+  return document.querySelector<HTMLTextAreaElement>("textarea");
+}
+
+async function pressButton(button: HTMLButtonElement) {
+  await act(async () => {
+    button.click();
+  });
+}
+
+async function typeExplanation(text: string) {
+  const textarea = findExplanationField();
+  if (!textarea) {
+    throw new Error("Expected the explanation field to render");
+  }
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    "value"
+  )?.set;
+  await act(async () => {
+    setValue?.call(textarea, text);
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+function getAnnotationPosts() {
+  return requests.filter((request) => request.method === "POST");
+}
+
+describe("AssistantMessageActions", () => {
+  it("asks for an optional explanation after a thumbs up is saved", async () => {
+    await renderActions();
+
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    expect(getAnnotationPosts()).toHaveLength(2);
+    expect(findExplanationField()).not.toBeNull();
+  });
+
+  it("does not ask for an explanation after a thumbs down", async () => {
+    await renderActions();
+
+    await pressButton(getButtonByLabel("Thumbs down"));
+
+    expect(getAnnotationPosts()).toHaveLength(2);
+    expect(findExplanationField()).toBeNull();
+  });
+
+  it("updates the same span and trace annotations with the explanation", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    const [spanPost, tracePost] = getAnnotationPosts();
+
+    await typeExplanation("  Clear and correct.  ");
+    await pressButton(getButtonByText("Send"));
+
+    const explanationPosts = getAnnotationPosts().slice(2);
+    expect(explanationPosts).toHaveLength(2);
+    const urls = explanationPosts.map((request) => new URL(request.url));
+    expect(urls.map((url) => url.pathname).sort()).toEqual(
+      [new URL(spanPost.url).pathname, new URL(tracePost.url).pathname].sort()
+    );
+    for (const request of explanationPosts) {
+      const [annotation] = (
+        request.body as {
+          data: {
+            identifier: string;
+            result: { label: string; score: number; explanation: string };
+          }[];
+        }
+      ).data;
+      expect(annotation.identifier).toBe("anon:message-1");
+      expect(annotation.result).toEqual({
+        label: "positive",
+        score: 1,
+        explanation: "Clear and correct.",
+      });
+    }
+    expect(findExplanationField()).toBeNull();
+  });
+
+  it("keeps the thumbs up without sending anything when skipped", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+
+    await pressButton(getButtonByText("Skip"));
+
+    expect(getAnnotationPosts()).toHaveLength(2);
+    expect(findExplanationField()).toBeNull();
+  });
+
+  it("shows the error and keeps the explanation when saving it fails", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    failNextExplanation = true;
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.body.textContent).toContain("Annotation rejected");
+    expect(findExplanationField()?.value).toBe("Clear and correct.");
+  });
+});
