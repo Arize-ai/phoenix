@@ -55,6 +55,7 @@ Omit raw inputs, logs, credentials, links, and private or identifying data."""
 REPORT_MARKER = "<!-- factory-repro:"
 REPORT_PREFIX = "FACTORY_REPRO="
 WATCH_SECONDS = 30 * 60
+BUDGET_CENTS = 1000
 MAX_EVIDENCE_LENGTH = 1500
 UNSAFE_REPORT_TEXT = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u206f]")
 
@@ -85,7 +86,7 @@ class ReproReport:
 
 
 def parse_report(*, text: str) -> ReproReport:
-    line = text.strip()
+    line = text.strip().rsplit("\n", 1)[-1]
     if not line.startswith(REPORT_PREFIX):
         raise ValueError("Missing Factory reproduction result")
     outcome, _, evidence = line.removeprefix(REPORT_PREFIX).partition(": ")
@@ -157,7 +158,7 @@ def start_repro_session(
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
         title=f"repro: {repo}#{issue_number}",
         metadata={"repo": repo, "issues": json.dumps([issue_number]), "lane": "repro", "sha": sha},
-        budget={"type": "limit", "max_list_cost": {"amount": "300", "currency": "USD"}},
+        budget={"type": "limit", "max_list_cost": {"amount": str(BUDGET_CENTS), "currency": "USD"}},
         resources=[
             {
                 "type": "github_repository",

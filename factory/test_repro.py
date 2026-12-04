@@ -162,10 +162,11 @@ def test_edited_snapshot_does_not_receive_stale_results(
     assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
 
 
-def test_report_parser_requires_single_line_evidence() -> None:
+def test_report_parser_reads_the_final_line() -> None:
     text = f"{repro.REPORT_PREFIX}{REPORT.outcome}: {REPORT.evidence}"
     assert repro.parse_report(text=text) == REPORT
-    with pytest.raises(ValueError, match="reproduction evidence"):
+    assert repro.parse_report(text=f"I wrote a test under /tmp.\n{text}\n") == REPORT
+    with pytest.raises(ValueError, match="reproduction result"):
         repro.parse_report(text=text + "\nExtra line")
 
 

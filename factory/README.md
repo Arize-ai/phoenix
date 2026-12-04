@@ -164,7 +164,7 @@ Factory adds `bug-reproduced` when the attempt confirms the symptom. When a comp
 test completes without seeing it, Factory adds `cannot reproduce`. Each definitive
 result clears the opposite label. Inconclusive attempts and requests for more details
 leave the result labels alone. The workflow comments on the issue with the result and
-leaves the issue open.
+leaves the issue open. Each session has a spend cap of $10 at list price.
 
 The workflow uses the existing `FACTORY_ANTHROPIC_API_KEY` secret and the resource IDs
 that Factory Sync publishes to `factory-state`. The GitHub job needs `contents: read`
