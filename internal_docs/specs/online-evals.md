@@ -150,11 +150,11 @@ before it was disabled. A span evaluator also starts again at now when its filte
 rate changes, so a widened selection does not reach back over spans already passed. Trace and
 session decisions already made are final, so their selection edits need nothing.
 
-A span evaluator's span start is the span cursor, which trails the newest span by about the
-visibility lag. The producer has usually read the spans between the two before the evaluator
-starts, so they are evaluated only if the hourly catch-up scan reaches them or a producer reads
-their window again after a restart. A trace or session counts if it has activity after the start,
-within the 60-second visibility lag. Older data belongs to backfill, which is a separate feature.
+A span evaluator's span start is the newest span id when it starts, and it evaluates the spans
+above it. A span whose insert took its id before the start and that commits after it is not evaluated
+when a span with a higher id committed first. A trace or session counts if it has activity after
+the start, within the 60-second visibility lag. Older data belongs to backfill, which is a
+separate feature.
 
 Start points are written in the same transaction as the configuration change, through the one
 write path that GraphQL, REST, and the CLI share.

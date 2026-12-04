@@ -1085,6 +1085,42 @@ async def test_editing_a_span_evaluator_does_not_requeue_evaluated_spans(
     assert statuses == {evaluated_span.id: "DONE"}
 
 
+async def test_span_evaluator_enabled_after_its_spans_were_read_gets_no_work_for_them(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(3)]
+    _, project_evaluator_id = await _seed_criteria(db, project.id)
+    async with db() as session:
+        await session.execute(
+            update(models.ProjectEvaluator)
+            .where(models.ProjectEvaluator.id == project_evaluator_id)
+            .values(enabled=False)
+        )
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    producer = SpanEvaluationProducer(
+        db, visibility_lag_seconds=0, catch_up_scan_interval_seconds=0
+    )
+    await producer._tick()
+    async with db() as session:
+        await apply_project_evaluator_patch(
+            session,
+            await session.get_one(models.ProjectEvaluator, project_evaluator_id),
+            ProjectEvaluatorPatch(enabled=True),
+        )
+
+    await producer._tick()
+
+    assert (await _get_cursor(db)).produced_through_id == spans[-1].id
+    assert await _work_unit_span_rowids(db) == []
+    async with db() as session:
+        new_span = await _add_span(session, await session.get_one(models.Trace, trace.id))
+    await producer._tick()
+    assert await _work_unit_span_rowids(db) == [new_span.id]
+
+
 async def test_reaper_deletes_aged_terminal_work_outside_the_lookback(
     db: DbSessionFactory,
 ) -> None:

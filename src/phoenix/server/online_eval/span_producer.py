@@ -13,9 +13,9 @@ the read. When more span ids are there to read than the window took, the next ti
 once. Once an observation is older than the visibility lag, a tick settles it: it queues work
 for the gap ids that now exist and moves the span cursor to the window's high water. A gap id
 still absent then is left to the hourly catch-up scan, which re-reads a bounded id window
-behind the span cursor for spans an earlier scan passed over: those read before an evaluator
-was enabled, those of an evaluator whose filter failed when run, and spans that committed
-later than the visibility lag.
+behind the span cursor for spans an earlier scan passed over: those read by a tick that loaded
+the evaluators before one was enabled, those of an evaluator whose filter failed when run, and
+spans that committed later than the visibility lag.
 
 Observations are kept in memory, so a replica that takes the lease over, or a producer that
 restarts, reads again from the span cursor; spans that already have work are not queued
@@ -136,7 +136,7 @@ class SpanEvaluationProducer(DaemonTask):
     if it committed after that, when the window was settled. Spans above it may already
     have work. The cursor starts at the newest span, so older spans are reached only by the
     catch-up scan's lookback (``catch_up_scan_lookback_span_ids``), and no scan reaches an
-    evaluator's span start (``project_evaluator_state.span_start_rowid``), the span cursor
+    evaluator's span start (``project_evaluator_state.span_start_rowid``), the newest span
     when the evaluator was created, enabled, or given a new filter or sampling rate. Trace
     and session evaluations are added by the sweeping producers instead: a trace or session
     is due when it goes quiet, which no position in an arrival log can express.
