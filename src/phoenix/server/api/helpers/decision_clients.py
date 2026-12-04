@@ -187,11 +187,10 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
             if answer.choice not in values or set(answer.probabilities) != values:
                 raise ValueError("Unknown choice")
         elif isinstance(answer, ScaleAnswer) and isinstance(question, ScaleQuestion):
-            top = len(question.levels) - 1
-            if not 0 <= answer.expected_level <= top or len(answer.probabilities) != len(
-                question.levels
-            ):
-                raise ValueError("Unknown scale level")
+            if not 0 <= answer.expected_level <= len(question.levels) - 1:
+                raise ValueError("Expected level out of range")
+            if len(answer.probabilities) != len(question.levels):
+                raise ValueError("Scale probabilities must have one entry per level")
 
 
 def _order_level_probabilities(items: Iterable[tuple[int, float]]) -> list[float]:
@@ -544,9 +543,7 @@ class TypeSafeDecisionClient(DecisionClient):
             return ScaleAnswer(
                 expected_level=answer.score,
                 confidence=answer.confidence,
-                probabilities=_order_level_probabilities(
-                    (int(level), probability) for level, probability in answer.probabilities.items()
-                ),
+                probabilities=_order_level_probabilities(answer.probabilities.items()),
             )
         raise ValueError(f"Unsupported TypeSafe answer type {answer.type!r}")
 

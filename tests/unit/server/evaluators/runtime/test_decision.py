@@ -154,6 +154,11 @@ def test_scale_metadata_keeps_the_asked_levels(
     assert results["quality"]["metadata"]["decision"]["question"]["levels"] == [
         level.model_dump(mode="json", exclude_none=True) for level in scale.levels
     ]
+    assert results["quality"]["metadata"]["decision"]["answer"]["probabilities"] == [
+        0.5,
+        0.25,
+        0.25,
+    ]
     correct = results["correct"]["metadata"]["decision"]
     assert "levels" not in correct["question"]
     assert "custom_provider_id" not in correct
@@ -161,17 +166,6 @@ def test_scale_metadata_keeps_the_asked_levels(
     assert [choice["value"] for choice in route["choices"]] == ["accept", "review"]
     for result in results.values():
         assert parse_decision_annotation(result["metadata"]) is not None
-
-
-def test_scale_metadata_stores_probabilities_as_a_list_in_level_order(
-    definition: InlineDecisionEvaluatorDefinition,
-) -> None:
-    decision_response = response()
-    decision_response.answers["quality"] = ScaleAnswer(
-        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
-    )
-    quality = project(definition, decision_response)["quality"]
-    assert quality["metadata"]["decision"]["answer"]["probabilities"] == [0.1, 0.1, 0.8]
 
 
 def test_metadata_that_does_not_match_the_format_is_not_a_decision() -> None:
