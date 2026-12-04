@@ -11,9 +11,15 @@ Treat previews as partial secret disclosure wherever redacted values are stored.
 """
 
 import base64
+import binascii
 from contextvars import ContextVar
+from secrets import token_bytes
 
+from cryptography.exceptions import InvalidTag
 from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 _FERNET_KEY_LENGTH = 32
 
@@ -33,6 +39,19 @@ _PREVIEW_TAIL = 4
 _MIN_LEN_FOR_PREVIEW = 32
 _WIRE_PREFIX = f"{_DELIM}{_MARKER}{_DELIM}"
 
+# Distinct HKDF label so bound tokens never share a key with plain Fernet tokens.
+_BOUND_KEY_INFO = b"phoenix.redaction.bound-token.v1"
+_BOUND_NONCE_LENGTH = 12
+
+
+def has_redaction_prefix(value: str) -> bool:
+    """Return whether the value is shaped like a redacted token rather than plaintext."""
+    return value.startswith(_WIRE_PREFIX)
+
+
+class BoundTokenError(ValueError):
+    """Raised when a bound token is malformed or was issued for a different context."""
+
 
 class Redactor:
     """Symmetric redact/unredact with the deployment redaction key."""
@@ -41,6 +60,14 @@ class Redactor:
         if len(key) != _FERNET_KEY_LENGTH:
             raise ValueError("redaction key must be 32 bytes")
         self._fernet = Fernet(base64.urlsafe_b64encode(key))
+        self._bound_cipher = AESGCM(
+            HKDF(
+                algorithm=hashes.SHA256(),
+                length=_FERNET_KEY_LENGTH,
+                salt=None,
+                info=_BOUND_KEY_INFO,
+            ).derive(key)
+        )
 
     @staticmethod
     def _build_preview(data: str) -> str:
@@ -73,6 +100,46 @@ class Redactor:
         if not sep or not payload:
             return token
         return self._fernet.decrypt(payload.encode("ascii")).decode("utf-8")
+
+    def redact_bound(self, *, plaintext: str, context: str) -> str:
+        """Redact plaintext into a token that only decrypts under the same context.
+
+        The context is authenticated but not stored in the token, so a token
+        copied into a request whose server-computed context differs is rejected.
+        The wire format matches ``redact`` so clients treat both alike.
+        """
+        if not plaintext:
+            return plaintext
+        nonce = token_bytes(_BOUND_NONCE_LENGTH)
+        ciphertext = self._bound_cipher.encrypt(
+            nonce, plaintext.encode("utf-8"), context.encode("utf-8")
+        )
+        payload = base64.urlsafe_b64encode(nonce + ciphertext).decode("ascii")
+        preview = self._build_preview(plaintext)
+        return f"{_WIRE_PREFIX}{preview}{_DELIM}{payload}"
+
+    def unredact_bound(self, *, token: str, context: str) -> str:
+        """Recover the plaintext of a bound token.
+
+        Raises:
+            BoundTokenError: if the token is malformed, was not produced by
+                ``redact_bound``, or was issued for a different context.
+        """
+        if not has_redaction_prefix(token):
+            raise BoundTokenError("not a redacted token")
+        _, sep, payload = token[len(_WIRE_PREFIX) :].partition(_DELIM)
+        if not sep or not payload:
+            raise BoundTokenError("malformed token")
+        try:
+            raw = base64.urlsafe_b64decode(payload.encode("ascii"))
+            if len(raw) <= _BOUND_NONCE_LENGTH:
+                raise BoundTokenError("malformed token")
+            plaintext = self._bound_cipher.decrypt(
+                raw[:_BOUND_NONCE_LENGTH], raw[_BOUND_NONCE_LENGTH:], context.encode("utf-8")
+            )
+            return plaintext.decode("utf-8")
+        except (InvalidTag, binascii.Error, UnicodeError) as error:
+            raise BoundTokenError("token does not match its context") from error
 
 
 # No default — access via `get_redactor()` which raises if unbound.

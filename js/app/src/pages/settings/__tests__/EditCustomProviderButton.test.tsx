@@ -313,3 +313,73 @@ it("keeps served models when the SDK changes to Azure OpenAI", async () => {
   ).toEqual({ apiKey: "az-key" });
   expect(input.models).toBeUndefined();
 });
+
+it("tests an existing provider's connection by its ID and shows the server's re-enter error on save", async () => {
+  const environment = createMockEnvironment();
+  const user = userEvent.setup();
+  await act(async () => {
+    root.render(
+      <RelayEnvironmentProvider environment={environment}>
+        <ThemeProvider themeMode="light" disableBodyTheme>
+          <EditCustomProviderButton
+            providerId="provider-id"
+            providerName="proxy"
+          />
+        </ThemeProvider>
+      </RelayEnvironmentProvider>
+    );
+  });
+  const edit = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Edit provider"]'
+  );
+  if (!edit) throw new Error("Missing edit button");
+  await act(() => user.click(edit));
+  await act(async () => {
+    environment.mock.resolveMostRecentOperation((operation) =>
+      MockPayloadGenerator.generate(operation, {
+        Node: () => ({ __typename: "GenerativeModelCustomProvider" }),
+        GenerativeModelCustomProvider: () => ({
+          id: "provider-id",
+          name: "proxy",
+          description: null,
+          sdk: "OPENAI",
+          provider: "openai",
+          user: null,
+          models: { chat: { names: [] }, decision: null },
+          config: {
+            __typename: "UnparsableConfig",
+            parseError: "Cannot decrypt",
+          },
+        }),
+      })
+    );
+  });
+  const dialog = document.querySelector('[role="dialog"]');
+  const apiKey = dialog?.querySelector<HTMLInputElement>(
+    'input[placeholder="sk-..."]'
+  );
+  if (!apiKey) throw new Error("Missing API key input");
+  await act(() => user.type(apiKey, "sk-new"));
+
+  const buttonNamed = (name: string) => {
+    const button = [...(dialog?.querySelectorAll("button") ?? [])].find(
+      (candidate) => candidate.textContent === name
+    );
+    if (!button) throw new Error(`Missing ${name} button`);
+    return button;
+  };
+  await act(() => user.click(buttonNamed("Test connection")));
+  expect(
+    environment.mock.getMostRecentOperation().request.variables.providerId
+  ).toBe("provider-id");
+
+  await act(() => user.click(buttonNamed("Update Provider")));
+  await act(async () => {
+    environment.mock.rejectMostRecentOperation(
+      new Error(
+        `Error fetching GraphQL query 'PatchMutation' with variables '{}': ${JSON.stringify([{ message: "Enter the credential again." }])}`
+      )
+    );
+  });
+  expect(dialog?.textContent).toContain("Enter the credential again.");
+});

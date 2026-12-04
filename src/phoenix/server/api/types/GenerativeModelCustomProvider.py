@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Callable, Union
+from typing import TYPE_CHECKING, Annotated, Callable, TypeVar, Union
 
 import strawberry
 from pydantic import ValidationError
@@ -14,12 +14,14 @@ from phoenix.db import models as db_models
 from phoenix.db.types import model_provider as mp
 from phoenix.server.api.context import Context
 from phoenix.server.api.helpers.client_registry import CLIENT_REGISTRY
+from phoenix.server.api.helpers.custom_provider_secrets import bind_config_secrets
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
+from phoenix.server.api.types.BoundRedactedString import BoundRedactedString
 from phoenix.server.api.types.GenerativeProvider import (
     CONFIG_TYPE_TO_GENERATIVE_PROVIDER_KEY,
 )
 from phoenix.server.api.types.ModelType import ModelType
-from phoenix.server.api.types.RedactedString import RedactedString
+from phoenix.server.redaction import get_redactor
 
 if TYPE_CHECKING:
     from phoenix.server.api.types.User import User
@@ -80,7 +82,7 @@ class ProviderModels:
 class AzureADTokenProvider:
     azure_tenant_id: str
     azure_client_id: str
-    azure_client_secret: RedactedString
+    azure_client_secret: BoundRedactedString
     scope: str
 
     @classmethod
@@ -88,18 +90,18 @@ class AzureADTokenProvider:
         return cls(
             azure_tenant_id=provider.azure_tenant_id,
             azure_client_id=provider.azure_client_id,
-            azure_client_secret=RedactedString(provider.azure_client_secret),
+            azure_client_secret=BoundRedactedString(provider.azure_client_secret),
             scope=provider.scope,
         )
 
 
 @strawberry.type
 class OpenAIAuthenticationMethod:
-    api_key: RedactedString | None = UNSET
+    api_key: BoundRedactedString | None = UNSET
 
     @classmethod
     def from_orm(cls, method: mp.OpenAIAuthenticationMethod) -> Self:
-        return cls(api_key=RedactedString(method.api_key))
+        return cls(api_key=BoundRedactedString(method.api_key))
 
 
 @strawberry.type
@@ -142,7 +144,7 @@ class OpenAICustomProviderConfig:
 
 @strawberry.type
 class AzureOpenAIAuthenticationMethod:
-    api_key: RedactedString | None = UNSET
+    api_key: BoundRedactedString | None = UNSET
     azure_ad_token_provider: AzureADTokenProvider | None = UNSET
     default_credentials: bool | None = strawberry.field(
         default=UNSET,
@@ -153,7 +155,7 @@ class AzureOpenAIAuthenticationMethod:
     def from_orm(cls, method: mp.AzureOpenAIAuthenticationMethod) -> Self:
         if method.type == "api_key":
             return cls(
-                api_key=RedactedString(method.api_key),
+                api_key=BoundRedactedString(method.api_key),
                 azure_ad_token_provider=None,
                 default_credentials=None,
             )
@@ -208,11 +210,11 @@ class AzureOpenAICustomProviderConfig:
 
 @strawberry.type
 class AnthropicAuthenticationMethod:
-    api_key: RedactedString | None = UNSET
+    api_key: BoundRedactedString | None = UNSET
 
     @classmethod
     def from_orm(cls, method: mp.AnthropicAuthenticationMethod) -> Self:
-        return cls(api_key=RedactedString(method.api_key))
+        return cls(api_key=BoundRedactedString(method.api_key))
 
 
 @strawberry.type
@@ -252,16 +254,16 @@ class AWSBedrockAccessKeys:
     """AWS access key credentials."""
 
     aws_access_key_id: str
-    aws_secret_access_key: RedactedString
-    aws_session_token: RedactedString | None = UNSET
+    aws_secret_access_key: BoundRedactedString
+    aws_session_token: BoundRedactedString | None = UNSET
 
     @classmethod
     def from_orm(cls, method: mp.AWSBedrockAuthenticationMethodAccessKeys) -> Self:
         return cls(
             aws_access_key_id=method.aws_access_key_id,
-            aws_secret_access_key=RedactedString(method.aws_secret_access_key),
+            aws_secret_access_key=BoundRedactedString(method.aws_secret_access_key),
             aws_session_token=(
-                RedactedString(method.aws_session_token)
+                BoundRedactedString(method.aws_session_token)
                 if method.aws_session_token is not None
                 else None
             ),
@@ -326,11 +328,11 @@ class AWSBedrockCustomProviderConfig:
 
 @strawberry.type
 class GoogleGenAIAuthenticationMethod:
-    api_key: RedactedString | None = UNSET
+    api_key: BoundRedactedString | None = UNSET
 
     @classmethod
     def from_orm(cls, method: mp.GoogleGenAIAuthenticationMethod) -> Self:
-        return cls(api_key=RedactedString(method.api_key))
+        return cls(api_key=BoundRedactedString(method.api_key))
 
 
 @strawberry.type
@@ -381,11 +383,11 @@ class GoogleGenAICustomProviderConfig:
 
 @strawberry.type
 class TypeSafeAuthenticationMethod:
-    api_key: RedactedString | None = UNSET
+    api_key: BoundRedactedString | None = UNSET
 
     @classmethod
     def from_orm(cls, method: mp.TypeSafeAuthenticationMethod) -> Self:
-        return cls(api_key=RedactedString(method.api_key))
+        return cls(api_key=BoundRedactedString(method.api_key))
 
 
 @strawberry.type
@@ -420,6 +422,8 @@ class TypeSafeCustomProviderConfig:
         )
 
 
+_ConfigT = TypeVar("_ConfigT", bound=mp.GenerativeModelCustomerProviderConfigType)
+
 # Union type for polymorphic config field
 CustomProviderConfig = Annotated[
     Union[
@@ -439,8 +443,23 @@ def _parse_config(
     sdk: db_models.GenerativeModelSDK,
     encrypted_config: bytes,
     decrypt: Callable[[bytes], bytes],
+    *,
+    provider_id: int,
 ) -> CustomProviderConfig:
-    """Parse the encrypted config based on the SDK type."""
+    """Parse the encrypted config based on the SDK type.
+
+    Credentials are emitted as tokens bound to this provider and its destination.
+    """
+    redactor = get_redactor()
+
+    def bind(config: _ConfigT) -> _ConfigT:
+        bound = bind_config_secrets(
+            redactor=redactor,
+            provider_id=provider_id,
+            config=mp.GenerativeModelCustomerProviderConfig(root=config),
+        )
+        return bound.root  # type: ignore[return-value]
+
     try:
         data = decrypt(encrypted_config)
     except ValueError:
@@ -449,22 +468,22 @@ def _parse_config(
     try:
         if sdk == "openai":
             openai_config = mp.OpenAICustomProviderConfig.model_validate_json(data)
-            return OpenAICustomProviderConfig.from_orm(openai_config)
+            return OpenAICustomProviderConfig.from_orm(bind(openai_config))
         elif sdk == "azure_openai":
             azure_config = mp.AzureOpenAICustomProviderConfig.model_validate_json(data)
-            return AzureOpenAICustomProviderConfig.from_orm(azure_config)
+            return AzureOpenAICustomProviderConfig.from_orm(bind(azure_config))
         elif sdk == "anthropic":
             anthropic_config = mp.AnthropicCustomProviderConfig.model_validate_json(data)
-            return AnthropicCustomProviderConfig.from_orm(anthropic_config)
+            return AnthropicCustomProviderConfig.from_orm(bind(anthropic_config))
         elif sdk == "aws_bedrock":
             bedrock_config = mp.AWSBedrockCustomProviderConfig.model_validate_json(data)
-            return AWSBedrockCustomProviderConfig.from_orm(bedrock_config)
+            return AWSBedrockCustomProviderConfig.from_orm(bind(bedrock_config))
         elif sdk == "google_genai":
             google_config = mp.GoogleGenAICustomProviderConfig.model_validate_json(data)
-            return GoogleGenAICustomProviderConfig.from_orm(google_config)
+            return GoogleGenAICustomProviderConfig.from_orm(bind(google_config))
         elif sdk == "typesafe":
             typesafe_config = mp.TypeSafeCustomProviderConfig.model_validate_json(data)
-            return TypeSafeCustomProviderConfig.from_orm(typesafe_config)
+            return TypeSafeCustomProviderConfig.from_orm(bind(typesafe_config))
         else:
             assert_never(sdk)
     except ValidationError:
@@ -555,7 +574,12 @@ class GenerativeModelCustomProvider(Node):
                     (self.id, db_models.GenerativeModelCustomProvider.config),
                 ]
             )
-        return _parse_config(sdk, encrypted_config, info.context.decrypt)
+        return _parse_config(
+            sdk,
+            encrypted_config,
+            info.context.decrypt,
+            provider_id=self.id,
+        )
 
     @strawberry.field(description="The user that created this provider.")  # type: ignore
     async def user(

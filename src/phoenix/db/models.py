@@ -4006,6 +4006,7 @@ def validate_secret_config(_: Any, __: Any, target: "Secret") -> None:
 
 class GenerativeModelCustomProvider(HasId):
     __tablename__ = "generative_model_custom_providers"
+    __table_args__ = (dict(sqlite_autoincrement=True),)
     name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     description: Mapped[Optional[str]]
     provider: Mapped[str] = mapped_column(String, nullable=False)

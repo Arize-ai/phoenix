@@ -33,7 +33,8 @@ describe("CustomProviderForm decision models", () => {
   function render(
     initialValues?: ProviderFormData,
     onSubmit: (data: ProviderFormData) => void = vi.fn(),
-    onDirtyChange?: (isDirty: boolean) => void
+    onDirtyChange?: (isDirty: boolean) => void,
+    providerId?: string
   ) {
     act(() => {
       root.render(
@@ -43,6 +44,7 @@ describe("CustomProviderForm decision models", () => {
               onSubmit={onSubmit}
               onCancel={vi.fn()}
               initialValues={initialValues}
+              providerId={providerId}
               onDirtyChange={onDirtyChange}
             />
           </ThemeProvider>
@@ -151,6 +153,36 @@ describe("CustomProviderForm decision models", () => {
     );
     expect(container.textContent).toContain("Connection works");
     expect(container.textContent).toContain("Decision models: connected");
+  });
+
+  it("names the provider in the connection test only when editing one", async () => {
+    const user = userEvent.setup();
+    const values = {
+      ...(createDefaultFormData("OPENAI") as ProviderFormData),
+      name: "proxy",
+      openai_api_key: "sk-test",
+    } as ProviderFormData;
+    for (const providerId of [undefined, "provider-id"]) {
+      render(values, vi.fn(), undefined, providerId);
+      const button = [...container.querySelectorAll("button")].find(
+        (candidate) => candidate.textContent === "Test connection"
+      );
+      if (!button) throw new Error("no test button");
+      await act(() => user.click(button));
+      const operation = environment.mock.getMostRecentOperation();
+      expect(operation.request.variables.providerId).toBe(providerId ?? null);
+      await act(async () =>
+        environment.mock.resolve(operation, {
+          data: {
+            testGenerativeModelCustomProviderCredentials: {
+              error: null,
+              chat: { error: null },
+              decision: null,
+            },
+          },
+        })
+      );
+    }
   });
 
   it("shows which model type failed the connection test", async () => {

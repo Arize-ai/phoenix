@@ -38,6 +38,12 @@ from phoenix.server.api.auth import IsAdminIfAuthEnabled, IsLocked, IsNotReadOnl
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.builtin_providers import check_provider_base_urls
+from phoenix.server.api.helpers.custom_provider_secrets import (
+    CREATE_REENTER_MESSAGE,
+    REENTER_MESSAGE,
+    reject_redacted_secrets,
+    unbind_config_secrets,
+)
 from phoenix.server.api.helpers.decision_clients import (
     custom_provider_decision_client_class,
     custom_provider_decision_client_factory,
@@ -57,6 +63,7 @@ from phoenix.server.api.types.GenerativeModelCustomProvider import (
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.redaction import get_redactor
 
 
 @strawberry.type(description="The check of one model type a custom provider serves.")
@@ -656,6 +663,7 @@ class GenerativeModelCustomProviderMutationMixin:
             config_obj = input.client_config.to_orm()
         except ValidationError as e:
             raise BadRequest(f"Invalid client config: {e}") from e
+        config_obj = reject_redacted_secrets(config=config_obj, message=CREATE_REENTER_MESSAGE)
         check_provider_base_urls(config_obj.root)
         provider_models = (
             input.models.to_orm() if input.models else default_provider_models(config_obj.root.type)
@@ -733,6 +741,12 @@ class GenerativeModelCustomProviderMutationMixin:
                     new_config = input.client_config.to_orm()
                 except ValidationError as e:
                     raise BadRequest(f"Invalid client config: {e}") from e
+                new_config = unbind_config_secrets(
+                    redactor=get_redactor(),
+                    provider_id=provider.id,
+                    config=new_config,
+                    message=REENTER_MESSAGE,
+                )
                 check_provider_base_urls(new_config.root)
                 new_sdk = new_config.root.type
 
@@ -803,6 +817,17 @@ class GenerativeModelCustomProviderMutationMixin:
                 ),
             ),
         ] = None,
+        provider_id: Annotated[
+            GlobalID | None,
+            strawberry.argument(
+                description=(
+                    "The existing provider whose redacted credentials the input may carry. "
+                    "Redacted credentials are accepted only with this ID, and only while "
+                    "the input's destination matches that provider's; otherwise enter the "
+                    "credential in plaintext."
+                ),
+            ),
+        ] = None,
     ) -> TestGenerativeModelCustomProviderCredentialsResult:
         """
         Check the provider's connection for each model type it serves. Chat models are
@@ -814,6 +839,28 @@ class GenerativeModelCustomProviderMutationMixin:
             config = input.to_orm()
         except ValidationError as e:
             raise BadRequest(f"Invalid client config: {e}") from e
+        if provider_id is None:
+            config = reject_redacted_secrets(config=config, message=REENTER_MESSAGE)
+        else:
+            try:
+                provider_row_id = from_global_id_with_expected_type(
+                    provider_id, GenerativeModelCustomProvider.__name__
+                )
+            except ValueError:
+                raise BadRequest(f'Invalid provider id: "{provider_id}"')
+            stored_sdk = (
+                await info.context.data_loaders.generative_model_custom_provider_fields.load(
+                    (provider_row_id, models.GenerativeModelCustomProvider.sdk)
+                )
+            )
+            if stored_sdk is None:
+                raise NotFound(f"Provider with ID '{provider_id}' not found")
+            config = unbind_config_secrets(
+                redactor=get_redactor(),
+                provider_id=provider_row_id,
+                config=config,
+                message=REENTER_MESSAGE,
+            )
         check_provider_base_urls(config.root)
         served = (
             provider_models.to_orm()

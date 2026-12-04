@@ -1,6 +1,8 @@
-from secrets import token_bytes, token_hex
+from secrets import token_hex
 from typing import Any
 
+import pytest
+from cryptography.fernet import InvalidToken
 from pydantic import SecretStr
 from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
@@ -12,7 +14,14 @@ from phoenix.db.types.decisions import JsonState
 from phoenix.db.types.identifier import Identifier as mp_identifier
 from phoenix.db.types.prompts import PromptTemplateFormat
 from phoenix.server.api.auth import IsAdminIfAuthEnabled, IsNotReadOnly, IsNotViewer
+from phoenix.server.api.helpers.custom_provider_secrets import (
+    CREATE_REENTER_MESSAGE,
+    REENTER_MESSAGE,
+)
 from phoenix.server.api.mutations import Mutation
+from phoenix.server.api.mutations import (
+    generative_model_custom_provider_mutations as mutation_module,
+)
 from phoenix.server.api.mutations.generative_model_custom_provider_mutations import (
     _redact_provider_error,
 )
@@ -24,12 +33,12 @@ from tests.unit.graphql import AsyncGraphQLClient
 _REDACTED_PREFIX = "\ue000REDACTED\ue000"
 
 
-def _assert_redacted_equals(redactor: Redactor, value: Any, expected: str) -> None:
+def _assert_bound_token(redactor: Redactor, value: Any, plaintext: str) -> None:
     assert isinstance(value, str), f"expected str, got {type(value).__name__}: {value!r}"
     assert value.startswith(_REDACTED_PREFIX), f"field was not redacted on output: {value!r}"
-    assert redactor.unredact(value) == expected, (
-        f"redacted value did not round-trip to {expected!r}"
-    )
+    assert plaintext not in value
+    with pytest.raises(InvalidToken):
+        redactor.unredact(value)
 
 
 async def _fetch_provider_via_node_query(
@@ -241,9 +250,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert isinstance(openai_provider["createdAt"], str)
         assert isinstance(openai_provider["updatedAt"], str)
         config = openai_provider["config"]
-        _assert_redacted_equals(
-            redactor, config["openaiAuthenticationMethod"]["apiKey"], "sk-test-key"
-        )
+        _assert_bound_token(redactor, config["openaiAuthenticationMethod"]["apiKey"], "sk-test-key")
         assert config["openaiClientKwargs"]["baseUrl"] == "https://api.openai.com/v1"
         assert config["openaiClientKwargs"]["organization"] == "org-123"
         assert config["openaiClientKwargs"]["project"] == "proj-456"
@@ -280,7 +287,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert azure_provider["description"] == "Test Azure OpenAI provider"
         assert azure_provider["provider"] == "azure"
         azure_config = azure_provider["config"]
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor, azure_config["azureOpenaiAuthenticationMethod"]["apiKey"], "azure-key-123"
         )
         assert azure_config["azureOpenaiAuthenticationMethod"]["azureAdTokenProvider"] is None
@@ -331,7 +338,7 @@ class TestGenerativeModelCustomProviderMutations:
         ]
         assert token_provider["azureTenantId"] == "tenant-123"
         assert token_provider["azureClientId"] == "client-456"
-        _assert_redacted_equals(redactor, token_provider["azureClientSecret"], "secret-789")
+        _assert_bound_token(redactor, token_provider["azureClientSecret"], "secret-789")
         assert token_provider["scope"] == "https://cognitiveservices.azure.com/.default"
 
         # Create Anthropic provider
@@ -368,7 +375,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert anthropic_provider["description"] == "Test Anthropic provider"
         assert anthropic_provider["provider"] == "anthropic"
         anthropic_config = anthropic_provider["config"]
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor, anthropic_config["anthropicAuthenticationMethod"]["apiKey"], "sk-ant-test-key"
         )
         assert anthropic_config["anthropicClientKwargs"]["baseUrl"] == "https://api.anthropic.com"
@@ -408,7 +415,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert google_provider["description"] == "Test Google GenAI provider"
         assert google_provider["provider"] == "google"
         google_config = google_provider["config"]
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor,
             google_config["googleGenaiAuthenticationMethod"]["apiKey"],
             "google-api-key-123",
@@ -455,7 +462,7 @@ class TestGenerativeModelCustomProviderMutations:
         aws_config = aws_provider["config"]
         access_keys = aws_config["awsBedrockAuthenticationMethod"]["accessKeys"]
         assert access_keys["awsAccessKeyId"] == "AKIAIOSFODNN7EXAMPLE"
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor, access_keys["awsSecretAccessKey"], "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
         )
         assert access_keys["awsSessionToken"] is None
@@ -499,9 +506,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert aws_session_provider is not None
         assert aws_session_provider["name"] == aws_session_name
         access_keys = aws_session_provider["config"]["awsBedrockAuthenticationMethod"]["accessKeys"]
-        _assert_redacted_equals(
-            redactor, access_keys["awsSessionToken"], "FwoGZXIvYXdzEBYaDExample"
-        )
+        _assert_bound_token(redactor, access_keys["awsSessionToken"], "FwoGZXIvYXdzEBYaDExample")
         assert aws_session_provider["config"]["awsBedrockClientKwargs"]["regionName"] == "us-west-2"
 
         # ===== DEFAULT CREDENTIALS TESTS =====
@@ -707,7 +712,7 @@ class TestGenerativeModelCustomProviderMutations:
         )
         assert updated_provider_config is not None
         updated_config = updated_provider_config["config"]
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor, updated_config["openaiAuthenticationMethod"]["apiKey"], "sk-updated-key"
         )
         assert updated_config["openaiClientKwargs"]["baseUrl"] == "https://updated.openai.com"
@@ -796,7 +801,7 @@ class TestGenerativeModelCustomProviderMutations:
         assert switched_provider["name"] == switched_sdk_name
         # Verify Azure OpenAI config is present
         switched_config = switched_provider["config"]
-        _assert_redacted_equals(
+        _assert_bound_token(
             redactor,
             switched_config["azureOpenaiAuthenticationMethod"]["apiKey"],
             "azure-key-compat",
@@ -837,39 +842,242 @@ class TestGenerativeModelCustomProviderMutations:
         assert nonexistent_delete_result.data is not None
         assert nonexistent_delete_result.data["deleteGenerativeModelCustomProvider"]["id"]
 
-    async def test_redacted_token_echo_preserves_secret(
+    async def _create_openai_provider(
+        self,
+        gql_client: AsyncGraphQLClient,
+        *,
+        api_key: str,
+        base_url: str,
+    ) -> str:
+        result = await gql_client.execute(
+            query=self.QUERY,
+            variables={
+                "input": {
+                    "name": f"test-bound-{token_hex(4)}",
+                    "provider": "openai",
+                    "clientConfig": {
+                        "openai": {
+                            "openaiAuthenticationMethod": {"apiKey": api_key},
+                            "openaiClientKwargs": {"baseUrl": base_url},
+                        }
+                    },
+                }
+            },
+            operation_name="CreateGenerativeModelCustomProviderMutation",
+        )
+        assert not result.errors
+        assert result.data is not None
+        provider_id: str = result.data["createGenerativeModelCustomProvider"]["provider"]["id"]
+        return provider_id
+
+    @staticmethod
+    def _openai_config(*, api_key: str, base_url: str) -> dict[str, Any]:
+        return {
+            "openai": {
+                "openaiAuthenticationMethod": {"apiKey": api_key},
+                "openaiClientKwargs": {"baseUrl": base_url},
+            }
+        }
+
+    async def _patch_config(
+        self,
+        gql_client: AsyncGraphQLClient,
+        *,
+        provider_id: str,
+        client_config: dict[str, Any],
+    ) -> Any:
+        return await gql_client.execute(
+            query=self.QUERY,
+            variables={"input": {"id": provider_id, "clientConfig": client_config}},
+            operation_name="PatchGenerativeModelCustomProvider",
+        )
+
+    async def _read_token(self, gql_client: AsyncGraphQLClient, provider_id: str) -> str:
+        provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
+        token: str = provider["config"]["openaiAuthenticationMethod"]["apiKey"]
+        assert token.startswith(_REDACTED_PREFIX)
+        return token
+
+    @staticmethod
+    async def _stored_config(
+        db: DbSessionFactory, provider_id: str
+    ) -> mp.OpenAICustomProviderConfig:
+        encryption = EncryptionService(secret=SecretStr(""))
+        async with db() as session:
+            blob = await session.scalar(
+                select(models.GenerativeModelCustomProvider.config).where(
+                    models.GenerativeModelCustomProvider.id
+                    == int(GlobalID.from_id(provider_id).node_id)
+                )
+            )
+        assert blob is not None
+        return mp.OpenAICustomProviderConfig.model_validate_json(encryption.decrypt(blob))
+
+    async def _stored_api_key(self, db: DbSessionFactory, provider_id: str) -> str:
+        config = await self._stored_config(db, provider_id)
+        assert isinstance(config.openai_authentication_method, mp.AuthenticationMethodApiKey)
+        return config.openai_authentication_method.api_key
+
+    async def test_token_round_trips_through_patch_when_destination_is_unchanged(
         self,
         gql_client: AsyncGraphQLClient,
         db: DbSessionFactory,
-        redactor: Redactor,
     ) -> None:
-        encryption = EncryptionService(secret=SecretStr(""))
-
-        async def stored_api_key(provider_id: str) -> str:
-            rowid = int(GlobalID.from_id(provider_id).node_id)
-            async with db() as session:
-                blob = await session.scalar(
-                    select(models.GenerativeModelCustomProvider.config).where(
-                        models.GenerativeModelCustomProvider.id == rowid
-                    )
-                )
-            assert blob is not None
-            config = mp.OpenAICustomProviderConfig.model_validate_json(encryption.decrypt(blob))
-            assert isinstance(config.openai_authentication_method, mp.AuthenticationMethodApiKey)
-            return config.openai_authentication_method.api_key
-
         secret = token_hex(16)
+        provider_id = await self._create_openai_provider(
+            gql_client, api_key=secret, base_url="https://llm.example.com/v1"
+        )
+        token = await self._read_token(gql_client, provider_id)
+        assert secret not in token
 
-        # Create with a client-redacted apiKey — server's parse_value must un-redact.
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(api_key=token, base_url="https://llm.example.com/v1"),
+        )
+        assert not result.errors
+        assert await self._stored_api_key(db, provider_id) == secret
+
+    async def test_token_from_create_payload_is_valid_for_the_next_patch(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        """The payload of a write is built from the in-memory row, the next read from the
+        database; both must bind to the same context."""
+        secret = token_hex(16)
+        query = """
+          mutation Create($input: CreateGenerativeModelCustomProviderMutationInput!) {
+            createGenerativeModelCustomProvider(input: $input) {
+              provider {
+                id
+                config {
+                  ... on OpenAICustomProviderConfig {
+                    openaiAuthenticationMethod { apiKey }
+                  }
+                }
+              }
+            }
+          }
+        """
+        created = await gql_client.execute(
+            query=query,
+            variables={
+                "input": {
+                    "name": f"test-payload-{token_hex(4)}",
+                    "provider": "openai",
+                    "clientConfig": self._openai_config(
+                        api_key=secret, base_url="https://llm.example.com/v1"
+                    ),
+                }
+            },
+            operation_name="Create",
+        )
+        assert not created.errors
+        assert created.data is not None
+        payload = created.data["createGenerativeModelCustomProvider"]["provider"]
+        token = payload["config"]["openaiAuthenticationMethod"]["apiKey"]
+        assert token.startswith(_REDACTED_PREFIX)
+
+        result = await self._patch_config(
+            gql_client,
+            provider_id=payload["id"],
+            client_config=self._openai_config(api_key=token, base_url="https://llm.example.com/v1"),
+        )
+        assert not result.errors
+        assert await self._stored_api_key(db, payload["id"]) == secret
+
+    async def test_token_cannot_be_patched_onto_a_changed_destination(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        secret = token_hex(16)
+        provider_id = await self._create_openai_provider(
+            gql_client, api_key=secret, base_url="https://llm.example.com/v1"
+        )
+        token = await self._read_token(gql_client, provider_id)
+
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key=token, base_url="https://attacker.example/v1"
+            ),
+        )
+        assert result.errors
+        assert result.errors[0].message == REENTER_MESSAGE
+        config = await self._stored_config(db, provider_id)
+        assert config.openai_client_kwargs is not None
+        assert config.openai_client_kwargs.base_url == "https://llm.example.com/v1"
+        assert await self._stored_api_key(db, provider_id) == secret
+
+    async def test_token_cannot_create_a_provider_pointing_elsewhere(
+        self,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        provider_id = await self._create_openai_provider(
+            gql_client, api_key=token_hex(16), base_url="https://llm.example.com/v1"
+        )
+        token = await self._read_token(gql_client, provider_id)
+
+        for base_url in ("https://attacker.example/v1", "https://llm.example.com/v1"):
+            result = await gql_client.execute(
+                query=self.QUERY,
+                variables={
+                    "input": {
+                        "name": f"test-steal-{token_hex(4)}",
+                        "provider": "openai",
+                        "clientConfig": self._openai_config(api_key=token, base_url=base_url),
+                    }
+                },
+                operation_name="CreateGenerativeModelCustomProviderMutation",
+            )
+            assert result.errors
+            assert result.errors[0].message == CREATE_REENTER_MESSAGE
+
+    async def test_token_cannot_be_patched_onto_another_provider(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        """A second provider created with a dummy key and the victim's destination or an
+        attacker destination still cannot adopt the victim's token."""
+        victim_secret = token_hex(16)
+        victim_id = await self._create_openai_provider(
+            gql_client, api_key=victim_secret, base_url="https://llm.example.com/v1"
+        )
+        victim_token = await self._read_token(gql_client, victim_id)
+
+        for base_url in ("https://attacker.example/v1", "https://llm.example.com/v1"):
+            attacker_id = await self._create_openai_provider(
+                gql_client, api_key="dummy-key", base_url=base_url
+            )
+            result = await self._patch_config(
+                gql_client,
+                provider_id=attacker_id,
+                client_config=self._openai_config(api_key=victim_token, base_url=base_url),
+            )
+            assert result.errors
+            assert result.errors[0].message == REENTER_MESSAGE
+            assert await self._stored_api_key(db, attacker_id) == "dummy-key"
+
+    async def test_token_cannot_move_between_credential_fields(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        endpoint = "https://res.openai.azure.com"
         created = await gql_client.execute(
             query=self.QUERY,
             variables={
                 "input": {
-                    "name": f"test-redact-roundtrip-{token_hex(2)}",
-                    "provider": "openai",
+                    "name": f"test-swap-{token_hex(4)}",
+                    "provider": "azure",
                     "clientConfig": {
-                        "openai": {
-                            "openaiAuthenticationMethod": {"apiKey": redactor.redact(secret)},
+                        "azureOpenai": {
+                            "azureOpenaiAuthenticationMethod": {"apiKey": token_hex(16)},
+                            "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
                         }
                     },
                 }
@@ -879,66 +1087,122 @@ class TestGenerativeModelCustomProviderMutations:
         assert not created.errors
         assert created.data is not None
         provider_id = created.data["createGenerativeModelCustomProvider"]["provider"]["id"]
-        assert await stored_api_key(provider_id) == secret
+        provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
+        token = provider["config"]["azureOpenaiAuthenticationMethod"]["apiKey"]
 
-        # Echo the server-emitted redacted token back on patch — DB must still hold plaintext.
-        read_back = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
-        echoed = read_back["config"]["openaiAuthenticationMethod"]["apiKey"]
-        patched = await gql_client.execute(
-            query=self.QUERY,
-            variables={
-                "input": {
-                    "id": provider_id,
-                    "clientConfig": {
-                        "openai": {
-                            "openaiAuthenticationMethod": {"apiKey": echoed},
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config={
+                "azureOpenai": {
+                    "azureOpenaiAuthenticationMethod": {
+                        "azureAdTokenProvider": {
+                            "azureTenantId": "tenant",
+                            "azureClientId": "client",
+                            "azureClientSecret": token,
                         }
                     },
+                    "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
                 }
             },
-            operation_name="PatchGenerativeModelCustomProvider",
         )
-        assert not patched.errors
-        assert await stored_api_key(provider_id) == secret
+        assert result.errors
+        assert result.errors[0].message == REENTER_MESSAGE
 
-    async def test_stale_redacted_token_surfaces_user_facing_error(
+    async def test_garbage_redacted_value_is_rejected_with_a_user_facing_error(
         self,
         gql_client: AsyncGraphQLClient,
+        redactor: Redactor,
     ) -> None:
-        """A redacted token from a different redactor must produce a user-facing
-        error, not the generic 'an unexpected error occurred' mask.
-        """
-        other_redactor = Redactor(token_bytes(32))
-        stale_token = other_redactor.redact("sk-original")
-
-        result = await gql_client.execute(
-            query="""
-            mutation Create($input: CreateGenerativeModelCustomProviderMutationInput!) {
-                createGenerativeModelCustomProvider(input: $input) { provider { id } }
-            }
-            """,
-            variables={
-                "input": {
-                    "name": f"test-stale-{token_hex(4)}",
-                    "provider": "openai",
-                    "clientConfig": {
-                        "openai": {
-                            "openaiAuthenticationMethod": {"apiKey": stale_token},
-                        }
-                    },
-                }
-            },
-            operation_name="Create",
+        provider_id = await self._create_openai_provider(
+            gql_client, api_key=token_hex(16), base_url="https://llm.example.com/v1"
         )
-        assert result.errors, "expected a GraphQL error for a stale redacted token"
-        assert len(result.errors) == 1
-        message = result.errors[0].message
-        # Must be the clean inner message — not the generic mask, and not the
-        # graphql-core "Variable '$input' got invalid value ..." prefix that
-        # leaks the raw submitted token and variable path.
-        assert message == (
-            "Invalid redacted string. Please fetch the correct redacted value from the server."
-        ), message
+        plain_token = redactor.redact("sk-original")
+        for value in (plain_token, _REDACTED_PREFIX + "x" + "\ue000" + "not-a-token"):
+            result = await self._patch_config(
+                gql_client,
+                provider_id=provider_id,
+                client_config=self._openai_config(
+                    api_key=value, base_url="https://llm.example.com/v1"
+                ),
+            )
+            assert result.errors
+            assert result.errors[0].message == REENTER_MESSAGE
+
+    TEST_CREDENTIALS = """
+      mutation TestCredentials(
+        $input: GenerativeModelCustomerProviderConfigInput!
+        $providerId: ID
+      ) {
+        testGenerativeModelCustomProviderCredentials(input: $input, providerId: $providerId) {
+          error
+        }
+      }
+    """
+
+    async def test_credentials_check_accepts_a_token_only_for_its_provider_and_destination(
+        self,
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sent: list[tuple[str, str | None]] = []
+
+        async def record_outbound(config: mp.GenerativeModelCustomerProviderConfig) -> None:
+            root = config.root
+            assert isinstance(root, mp.OpenAICustomProviderConfig)
+            method = root.openai_authentication_method
+            assert isinstance(method, mp.AuthenticationMethodApiKey)
+            kwargs = root.openai_client_kwargs
+            sent.append((method.api_key, kwargs.base_url if kwargs else None))
+
+        monkeypatch.setattr(mutation_module, "_test_chat_credentials", record_outbound)
+
+        secret = token_hex(16)
+        provider_id = await self._create_openai_provider(
+            gql_client, api_key=secret, base_url="https://llm.example.com/v1"
+        )
+        other_id = await self._create_openai_provider(
+            gql_client, api_key="dummy-key", base_url="https://llm.example.com/v1"
+        )
+        token = await self._read_token(gql_client, provider_id)
+
+        async def run(*, base_url: str, provider_id: str | None) -> Any:
+            return await gql_client.execute(
+                query=self.TEST_CREDENTIALS,
+                variables={
+                    "input": self._openai_config(api_key=token, base_url=base_url),
+                    "providerId": provider_id,
+                },
+                operation_name="TestCredentials",
+            )
+
+        ok = await run(base_url="https://llm.example.com/v1", provider_id=provider_id)
+        assert not ok.errors
+        assert sent == [(secret, "https://llm.example.com/v1")]
+
+        sent.clear()
+        for rejected in (
+            await run(base_url="https://attacker.example/v1", provider_id=provider_id),
+            await run(base_url="https://llm.example.com/v1", provider_id=None),
+            await run(base_url="https://attacker.example/v1", provider_id=None),
+            await run(base_url="https://llm.example.com/v1", provider_id=other_id),
+        ):
+            assert rejected.errors
+            assert rejected.errors[0].message == REENTER_MESSAGE
+        assert sent == []
+
+        plaintext = await gql_client.execute(
+            query=self.TEST_CREDENTIALS,
+            variables={
+                "input": self._openai_config(
+                    api_key="typed-key", base_url="https://new.example/v1"
+                ),
+                "providerId": None,
+            },
+            operation_name="TestCredentials",
+        )
+        assert not plaintext.errors
+        assert sent == [("typed-key", "https://new.example/v1")]
 
 
 class TestRedactProviderError:

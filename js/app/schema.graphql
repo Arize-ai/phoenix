@@ -27,14 +27,14 @@ directive @stream(
 
 type AWSBedrockAccessKeys {
   awsAccessKeyId: String!
-  awsSecretAccessKey: RedactedString!
-  awsSessionToken: RedactedString
+  awsSecretAccessKey: BoundRedactedString!
+  awsSessionToken: BoundRedactedString
 }
 
 input AWSBedrockAccessKeysInput {
   awsAccessKeyId: String!
-  awsSecretAccessKey: RedactedString!
-  awsSessionToken: RedactedString
+  awsSecretAccessKey: BoundRedactedString!
+  awsSessionToken: BoundRedactedString
 }
 
 type AWSBedrockAuthenticationMethod {
@@ -470,11 +470,11 @@ enum AnnotatorKind {
 }
 
 type AnthropicAuthenticationMethod {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
 }
 
 input AnthropicAuthenticationMethodInput {
-  apiKey: RedactedString!
+  apiKey: BoundRedactedString!
 }
 
 type AnthropicClientKwargs {
@@ -550,19 +550,19 @@ enum AuthMethod {
 type AzureADTokenProvider {
   azureTenantId: String!
   azureClientId: String!
-  azureClientSecret: RedactedString!
+  azureClientSecret: BoundRedactedString!
   scope: String!
 }
 
 input AzureOpenAIADTokenProviderInput {
   azureTenantId: String!
   azureClientId: String!
-  azureClientSecret: RedactedString!
+  azureClientSecret: BoundRedactedString!
   scope: String
 }
 
 type AzureOpenAIAuthenticationMethod {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
   azureAdTokenProvider: AzureADTokenProvider
 
   """Use SDK default credentials (Managed Identity, Azure CLI, env vars)."""
@@ -570,7 +570,7 @@ type AzureOpenAIAuthenticationMethod {
 }
 
 input AzureOpenAIAuthenticationMethodInput @oneOf {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
   azureAdTokenProvider: AzureOpenAIADTokenProviderInput
 
   """Use SDK default credentials (Managed Identity, Azure CLI, env vars)."""
@@ -603,6 +603,11 @@ input AzureOpenAICustomProviderConfigInput {
   azureOpenaiClientKwargs: AzureOpenAIClientKwargsInput!
   openaiApiType: OpenAIApiType = RESPONSES
 }
+
+"""
+A credential on output is a token bound to the provider, the credential's field, and the provider's destination, so it only decrypts for that exact combination. On input it is either plaintext or such a token; the resolver decides, because only it knows the context the token must match.
+"""
+scalar BoundRedactedString
 
 input BranchAgentSessionInput {
   id: ID!
@@ -3984,11 +3989,11 @@ enum GenerativeProviderKey {
 }
 
 type GoogleGenAIAuthenticationMethod {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
 }
 
 input GoogleGenAIAuthenticationMethodInput {
-  apiKey: RedactedString!
+  apiKey: BoundRedactedString!
 }
 
 type GoogleGenAIClientKwargs {
@@ -4364,6 +4369,11 @@ type Mutation {
     The model types to check, as the provider would serve them; the SDK's default when omitted.
     """
     models: ProviderModelsInput = null
+
+    """
+    The existing provider whose redacted credentials the input may carry. Redacted credentials are accepted only with this ID, and only while the input's destination matches that provider's; otherwise enter the credential in plaintext.
+    """
+    providerId: ID = null
   ): TestGenerativeModelCustomProviderCredentialsResult!
   deleteGenerativeModelCustomProvider(input: DeleteGenerativeModelCustomProviderMutationInput!): DeleteGenerativeModelCustomProviderMutationPayload!
   createModel(input: CreateModelMutationInput!): CreateModelMutationPayload!
@@ -4495,11 +4505,11 @@ enum OpenAIApiType {
 }
 
 type OpenAIAuthenticationMethod {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
 }
 
 input OpenAIAuthenticationMethodInput {
-  apiKey: RedactedString!
+  apiKey: BoundRedactedString!
 }
 
 type OpenAIClientKwargs {
@@ -7409,11 +7419,11 @@ type TruncateAgentSessionMutationPayload {
 }
 
 type TypeSafeAuthenticationMethod {
-  apiKey: RedactedString
+  apiKey: BoundRedactedString
 }
 
 input TypeSafeAuthenticationMethodInput {
-  apiKey: RedactedString!
+  apiKey: BoundRedactedString!
 }
 
 type TypeSafeClientKwargs {
