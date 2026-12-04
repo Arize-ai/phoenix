@@ -66,17 +66,19 @@ from phoenix.server.api.helpers.client_registry import (
     PROVIDER_DEFAULT,
     register_client,
 )
-from phoenix.server.api.helpers.model_clients import Dependency, ModelClient
+from phoenix.server.api.helpers.model_clients import ClientT, Dependency, ModelClient
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
 from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
 from phoenix.server.decisions.validation import custom_provider_without_decisions_error
 
 if TYPE_CHECKING:
+    from google.genai.client import AsyncClient as GoogleAsyncClient
+    from openai import AsyncOpenAI
     from openai.types.decision import Answer as OpenAIAnswer
     from openai.types.decision_create_params import DecisionCreateParams
     from openai.types.decision_create_params import Question as OpenAIQuestion
     from typesafe_sdk import Answer as TypeSafeAnswer
-    from typesafe_sdk import Content, NoulCriteria, NoulModel
+    from typesafe_sdk import AsyncTypeSafeClient, Content, NoulCriteria, NoulModel
     from typesafe_sdk import QuestionModel as TypeSafeQuestion
 
     class SystemOneRequest(TypedDict):
@@ -263,7 +265,7 @@ def _fail(span: OtelSpan, message: str, error_class: type[BadRequest] = BadReque
     return error_class(message)
 
 
-class DecisionClient(ModelClient[Any]):
+class DecisionClient(ModelClient[ClientT]):
     """A model client whose call is a decision: a non-streaming request answered
     without chat/tool emulation."""
 
@@ -405,7 +407,7 @@ TYPESAFE_DECISION_MODELS: tuple[str, ...] = (
     (PROVIDER_DEFAULT, *TYPESAFE_DECISION_MODELS),
     model_type="DECISION",
 )
-class TypeSafeDecisionClient(DecisionClient):
+class TypeSafeDecisionClient(DecisionClient["AsyncTypeSafeClient"]):
     """TypeSafe System One. Any System One-compatible host (OpenRouter, a LiteLLM
     proxy, self-hosted vLLM Decision models) works through ``TYPESAFE_BASE_URL``."""
 
@@ -526,7 +528,7 @@ class TypeSafeDecisionClient(DecisionClient):
 OPENAI_DECISION_MODELS: tuple[str, ...] = ("gpt-6-luna",)
 
 
-class _OpenAIDecisionsAPIClient(DecisionClient):
+class _OpenAIDecisionsAPIClient(DecisionClient["AsyncOpenAI"]):
     """OpenAI Decisions API request and response handling.
 
     OpenAI and Azure OpenAI both speak this API. Only OpenAI is a base URL plus
@@ -732,7 +734,7 @@ input."""
     (PROVIDER_DEFAULT, *GOOGLE_DECISION_MODELS),
     model_type="DECISION",
 )
-class GoogleDecisionClient(DecisionClient):
+class GoogleDecisionClient(DecisionClient["GoogleAsyncClient"]):
     """Gemini Decisions API client (``/v1beta/decisions``)."""
 
     provider_key = GenerativeProviderKey.GOOGLE
@@ -956,7 +958,9 @@ class OllamaDecisionClient(TypeSafeDecisionClient):
     )
 
 
-def decision_client_class(provider_key: GenerativeProviderKey) -> Optional[type[DecisionClient]]:
+def decision_client_class(
+    provider_key: GenerativeProviderKey,
+) -> Optional[type[DecisionClient[Any]]]:
     client_class = CLIENT_REGISTRY.get_client(provider_key, model_type="DECISION")
     assert client_class is None or issubclass(client_class, DecisionClient)
     return client_class
@@ -967,7 +971,7 @@ def _require_model_name(model_name: str) -> None:
         raise BadRequest("A decision model name is required.")
 
 
-def _require_dependencies(client_class: type[DecisionClient]) -> None:
+def _require_dependencies(client_class: type[DecisionClient[Any]]) -> None:
     if not client_class.dependencies_are_installed():
         names = ", ".join(dependency.name for dependency in client_class.dependencies())
         raise BadRequest(f"Install {names} to run decision models.")
@@ -982,7 +986,7 @@ async def get_decision_client(
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
     allowed_provider_names: Optional[frozenset[str]] = None,
-) -> DecisionClient:
+) -> DecisionClient[Any]:
     """Resolve the decision client for a built-in ``provider``."""
     if allowed_provider_names is not None and provider.name not in allowed_provider_names:
         raise BadRequest("This decision provider is not permitted by the server configuration.")
@@ -1023,7 +1027,7 @@ def is_decision_custom_provider_config(
 
 def custom_provider_decision_client_class(
     config: GenerativeModelCustomerProviderConfigType, *, provider_name: str
-) -> type[DecisionClient]:
+) -> type[DecisionClient[Any]]:
     if isinstance(config, (OpenAICustomProviderConfig, AzureOpenAICustomProviderConfig)):
         # Azure's factory returns AsyncOpenAI rooted at ``{endpoint}/openai/v1/``, where
         # Azure serves the OpenAI Decisions API, so the OpenAI client works unchanged.
@@ -1037,7 +1041,11 @@ def custom_provider_decision_client_class(
 
 def custom_provider_decision_client_factory(
     config: DecisionCustomProviderConfig,
-) -> ClientFactory[Any]:
+) -> (
+    ClientFactory[AsyncOpenAI]
+    | ClientFactory[AsyncTypeSafeClient]
+    | ClientFactory[GoogleAsyncClient]
+):
     check_provider_base_urls(config)
     return config.get_client_factory()
 
@@ -1048,7 +1056,7 @@ async def get_custom_provider_decision_client(
     model_name: str,
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
-) -> DecisionClient:
+) -> DecisionClient[Any]:
     """Resolve the decision client for a custom provider.
 
     Raises:
@@ -1102,7 +1110,7 @@ async def resolve_decision_client(
     credentials: Optional[Sequence[GenerativeCredentialInput]] = None,
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
-) -> DecisionClient:
+) -> DecisionClient[Any]:
     """Resolve either a custom-provider or built-in DecisionClient."""
     if custom_provider_id is not None:
         return await get_custom_provider_decision_client(
