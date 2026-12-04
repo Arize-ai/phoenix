@@ -57,7 +57,7 @@ tracer_provider = register(
 ## Run Atomic Agents
 
 <Info>
-  OpenAI retires `gpt-5-mini` and `gpt-5-mini-2025-08-07` on its direct API on December 11, 2026. This example uses `gpt-5.6-terra`, with reasoning disabled for [function calling through Chat Completions](https://developers.openai.com/api/docs/guides/function-calling) and matches the [Atomic Agents Phoenix example](https://github.com/Eigenwise/atomic-agents/tree/v2.16.2/atomic-examples/phoenix-tracing). See the [deprecation schedule](https://developers.openai.com/api/docs/deprecations) for details.
+  OpenAI retires `gpt-5-mini` and `gpt-5-mini-2025-08-07` on its direct API on December 11, 2026. This guide uses `gpt-5.6-terra`, the same model as the [Atomic Agents Phoenix example](https://github.com/Eigenwise/atomic-agents/tree/v2.16.2/atomic-examples/phoenix-tracing). The guide sets `reasoning_effort` to `none` for [function calling through Chat Completions](https://developers.openai.com/api/docs/guides/function-calling). See the [deprecation schedule](https://developers.openai.com/api/docs/deprecations) for details.
 </Info>
 
 Atomic Agents has no built-in tool-calling loop: your code calls an agent, then a tool, then another agent. Each call is a root span on its own, so wrap a unit of work in a parent span to see one trace per turn:
