@@ -266,6 +266,9 @@ def _get_content_from_message_contents(message: Mapping[str, Any]) -> Optional[s
     LLM_OUTPUT_MESSAGES.{i}.MESSAGE_CONTENTS.{j}.MESSAGE_CONTENT_TEXT (and
     MESSAGE_CONTENT_TYPE) for each content block, so after unflatten
     message.contents is a list of blocks; we take message_content.text from each.
+
+    Reasoning blocks are skipped: they also carry message_content.text (e.g. the
+    summary of a Responses API reasoning item), but they are not the reply.
     """
     contents = get_attribute_value(message, MESSAGE_CONTENTS)
     if not isinstance(contents, Sequence) or isinstance(contents, str):
@@ -273,6 +276,8 @@ def _get_content_from_message_contents(message: Mapping[str, Any]) -> Optional[s
     parts: list[str] = []
     for item in contents:
         if isinstance(item, Mapping):
+            if get_attribute_value(item, MESSAGE_CONTENT_TYPE) == "reasoning":
+                continue
             text = get_attribute_value(item, MESSAGE_CONTENT_TEXT)
             if isinstance(text, str):
                 parts.append(text)
@@ -362,6 +367,7 @@ MESSAGE_TOOL_CALLS = MessageAttributes.MESSAGE_TOOL_CALLS
 
 # MessageContentAttributes (e.g. OpenAI Responses API output)
 MESSAGE_CONTENT_TEXT = MessageContentAttributes.MESSAGE_CONTENT_TEXT
+MESSAGE_CONTENT_TYPE = MessageContentAttributes.MESSAGE_CONTENT_TYPE
 
 # OpenInferenceSpanKindValues
 LLM = OpenInferenceSpanKindValues.LLM.value
