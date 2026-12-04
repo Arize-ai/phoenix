@@ -246,9 +246,25 @@ describe("experiment get", () => {
     ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
 
     expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    // The client throws on a 404 before the body is read; the server's reason still shows.
     expect(stderrSpy).toHaveBeenCalledWith(
-      expect.stringContaining("Error fetching experiment")
+      expect.stringContaining(
+        "Error fetching experiment: Experiment not found (HTTP 404)"
+      )
     );
+  });
+
+  it("rejects an empty experiment ID before any request", async () => {
+    const stderrSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockProcessExit();
+
+    await expect(
+      createExperimentCommand().parseAsync(["get", "", ...BASE_ARGS], {
+        from: "user",
+      })
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(stderrSpy).toHaveBeenCalledWith("Experiment ID is empty.");
   });
 });
 
@@ -379,7 +395,99 @@ describe("experiment export", () => {
 
     expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
     expect(stderrSpy).toHaveBeenCalledWith(
-      expect.stringContaining("Error exporting experiment")
+      expect.stringContaining(
+        "Error exporting experiment: Experiment not found (HTTP 404)"
+      )
     );
+  });
+
+  it("shows the server's JSON reason, such as an experiment with no runs", async () => {
+    mock.server.use(
+      http.get("/v1/experiments/{experiment_id}/json", () =>
+        HttpResponse.json({ detail: "Experiment has no runs" }, { status: 404 })
+      )
+    );
+    const stderrSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockProcessExit();
+
+    await expect(
+      createExperimentCommand().parseAsync(
+        ["export", "exp-001", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(stderrSpy).toHaveBeenCalledWith(
+      expect.stringContaining("Experiment has no runs (HTTP 404)")
+    );
+  });
+
+  it("rejects an empty experiment ID before any request", async () => {
+    // `onUnhandledRequest: "error"` would fail the test if a request went out.
+    const stderrSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockProcessExit();
+
+    await expect(
+      createExperimentCommand().parseAsync(["export", "  ", ...BASE_ARGS], {
+        from: "user",
+      })
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(stderrSpy).toHaveBeenCalledWith("Experiment ID is empty.");
+  });
+
+  it("treats --output - as stdout", async () => {
+    mock.server.use(
+      http.get("/v1/experiments/{experiment_id}/json", ({ response }) =>
+        response(200).text(RUNS_JSON)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createExperimentCommand().parseAsync(
+      ["export", "exp-001", "--output", "-", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(stdout).toHaveBeenCalledWith(RUNS_JSON);
+    expect(fs.existsSync("-")).toBe(false);
+  });
+
+  it("rejects an --output path it cannot write before downloading", async () => {
+    let requested = false;
+    mock.server.use(
+      http.get("/v1/experiments/{experiment_id}/json", ({ response }) => {
+        requested = true;
+        return response(200).text(RUNS_JSON);
+      })
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "px-experiment-export-"));
+    try {
+      for (const [output, message] of [
+        [
+          path.join(dir, "missing", "out.json"),
+          "--output directory does not exist",
+        ],
+        [dir, "is a directory"],
+      ]) {
+        const stderrSpy = vi
+          .spyOn(console, "error")
+          .mockImplementation(() => {});
+        mockProcessExit();
+        await expect(
+          createExperimentCommand().parseAsync(
+            ["export", "exp-001", "--output", output, ...BASE_ARGS],
+            { from: "user" }
+          )
+        ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+        expect(String(stderrSpy.mock.calls.at(-1)?.[0])).toContain(message);
+      }
+      expect(requested).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -14,6 +14,11 @@ import { assertDeletesEnabled, confirmOrExit } from "../confirm";
 import { ExitCode, getExitCodeForError } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
 import {
+  describeRequestError,
+  outputPathProblem,
+  writeExport,
+} from "../rawExport";
+import {
   formatExperimentJsonOutput,
   type OutputFormat,
 } from "./formatExperiment";
@@ -74,8 +79,8 @@ interface ExperimentExportOptions extends CommonOptions<"csv" | "json"> {
  * Download an experiment's runs as text in the requested format.
  *
  * Keeps the two typed `client.GET` calls so the generated OpenAPI types still
- * narrow each path, but shares the response validation so the error handling
- * lives in one place.
+ * narrow each path. A non-2xx response never returns here: the client throws
+ * `HttpError`, which the handlers report with the server's reason.
  */
 async function downloadExperiment(
   client: PhoenixClient,
@@ -93,15 +98,18 @@ async function downloadExperiment(
           parseAs: "text",
         });
 
-  if (response.error || response.data === undefined) {
-    const detail =
-      typeof response.error === "string"
-        ? response.error
-        : JSON.stringify(response.error);
-    throw new Error(`Failed to download experiment: ${detail}`);
-  }
+  return response.data ?? "";
+}
 
-  return response.data as string;
+/**
+ * An unset shell variable (`"$EXP_ID"`) arrives as an empty ID, which would request
+ * `/v1/experiments//json` and get the web app's HTML back; reject it up front.
+ */
+function exitOnEmptyExperimentId(experimentId: string): void {
+  if (!experimentId.trim()) {
+    writeError({ message: "Experiment ID is empty." });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
 }
 
 /**
@@ -214,6 +222,7 @@ async function experimentGetHandler(
   experimentId: string,
   options: ExperimentGetOptions
 ): Promise<void> {
+  exitOnEmptyExperimentId(experimentId);
   try {
     const userSpecifiedFormat =
       process.argv.includes("--format") ||
@@ -280,7 +289,7 @@ async function experimentGetHandler(
     }
   } catch (error) {
     writeError({
-      message: `Error fetching experiment: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Error fetching experiment: ${await describeRequestError(error)}`,
     });
     process.exit(getExitCodeForError(error));
   }
@@ -300,6 +309,14 @@ async function experimentExportHandler(
     writeError({
       message: error instanceof Error ? error.message : String(error),
     });
+    process.exit(ExitCode.INVALID_ARGUMENT);
+  }
+
+  exitOnEmptyExperimentId(experimentId);
+
+  const outputProblem = outputPathProblem(options.output);
+  if (outputProblem) {
+    writeError({ message: outputProblem });
     process.exit(ExitCode.INVALID_ARGUMENT);
   }
 
@@ -328,20 +345,17 @@ async function experimentExportHandler(
 
     const data = await downloadExperiment(client, experimentId, format);
 
-    if (options.output) {
-      fs.writeFileSync(options.output, data, "utf-8");
+    // The body is written exactly as the server returned it, so a stdout
+    // redirect and `--output` produce the same file.
+    if (writeExport({ data, output: options.output }) === "file") {
       writeProgress({
         message: `Wrote experiment ${experimentId} to ${options.output}`,
         noProgress: !options.progress,
       });
-    } else {
-      // Write the body exactly as the server returned it (no trailing newline
-      // added) so `export --format csv > out.csv` matches `--output out.csv`.
-      process.stdout.write(data);
     }
   } catch (error) {
     writeError({
-      message: `Error exporting experiment: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Error exporting experiment: ${await describeRequestError(error)}`,
     });
     process.exit(getExitCodeForError(error));
   }
@@ -474,7 +488,10 @@ export function createExperimentExportCommand(): Command {
     .option("--endpoint <url>", "Phoenix API endpoint")
     .option("--api-key <key>", "Phoenix API key for authentication")
     .option("--format <format>", "Export format: csv or json", "json")
-    .option("--output <path>", "Write export to a file instead of stdout")
+    .option(
+      "--output <path>",
+      "Write the export to a file instead of stdout (- for stdout)"
+    )
     .option("--no-progress", "Disable progress indicators")
     .action(experimentExportHandler);
 }
