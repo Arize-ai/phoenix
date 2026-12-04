@@ -1,5 +1,6 @@
 import { isTextUIPart } from "ai";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { useInteractOutside } from "react-aria";
 
 import {
   getAssistantMessageMetadata,
@@ -354,6 +355,18 @@ export function AssistantMessageActions({
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [isExplanationOpen, setIsExplanationOpen] = useState(false);
   const thumbsUpRef = useRef<HTMLButtonElement>(null);
+  const explanationPopoverRef = useRef<HTMLDivElement>(null);
+
+  // A non-modal popover only closes on blur, so a press on text or empty
+  // space would leave it open. Close it on any outside press instead, except
+  // while the explanation saves.
+  useInteractOutside({
+    ref: explanationPopoverRef,
+    isDisabled: !isExplanationOpen || isSubmittingFeedback,
+    onInteractOutside: () => {
+      setIsExplanationOpen(false);
+    },
+  });
 
   const messageText = getAssistantMessageText(message);
   const hasMessageText = messageText.trim().length > 0;
@@ -506,6 +519,7 @@ export function AssistantMessageActions({
         {children}
       </MessageActions>
       <Popover
+        ref={explanationPopoverRef}
         triggerRef={thumbsUpRef}
         isOpen={isExplanationOpen}
         onOpenChange={(isOpen) => {
