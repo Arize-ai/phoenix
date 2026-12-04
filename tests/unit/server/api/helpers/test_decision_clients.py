@@ -405,19 +405,6 @@ def test_provider_normalizers_reject_invalid_level_probabilities(
         GoogleDecisionClient._normalize(keyed_answer)
 
 
-def test_gemini_normalizer_accepts_answers_without_confidence() -> None:
-    from types import SimpleNamespace
-
-    choice = GoogleDecisionClient._normalize(
-        SimpleNamespace(type="choice", choice="a", probabilities={"a": 1.0})
-    )
-    scale = GoogleDecisionClient._normalize(
-        SimpleNamespace(type="score", score=0.5, probabilities={"0": 0.5, "1": 0.5})
-    )
-    assert isinstance(choice, ChoiceAnswer) and choice.confidence is None
-    assert isinstance(scale, ScaleAnswer) and scale.confidence is None
-
-
 def test_provider_normalizers_order_level_probabilities_by_level() -> None:
     from types import SimpleNamespace
 

@@ -892,13 +892,13 @@ class GoogleDecisionClient(DecisionClient):
         if answer.type == "choice":
             return ChoiceAnswer(
                 choice=answer.choice,
-                confidence=getattr(answer, "confidence", None),
+                confidence=answer.confidence,
                 probabilities=dict(answer.probabilities),
             )
         if answer.type == "score":
             return ScaleAnswer(
                 expected_level=answer.score,
-                confidence=getattr(answer, "confidence", None),
+                confidence=answer.confidence,
                 probabilities=_order_level_probabilities(
                     (int(index), probability) for index, probability in answer.probabilities.items()
                 ),
