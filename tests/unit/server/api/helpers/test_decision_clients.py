@@ -18,6 +18,7 @@ from phoenix.server.api.helpers.decision_clients import (
     DecisionAnswer,
     DecisionRequest,
     DecisionTransientError,
+    GoogleDecisionClient,
     OllamaDecisionClient,
     OpenAIDecisionClient,
     PredicateAnswer,
@@ -59,7 +60,7 @@ def _valid_answers() -> dict[str, DecisionAnswer]:
         "department": ChoiceAnswer(
             choice="billing", confidence=0.8, probabilities={"billing": 0.8, "technical": 0.2}
         ),
-        "severity": ScaleAnswer(expected_level=0.7, confidence=0.6, probabilities={0: 0.3, 1: 0.7}),
+        "severity": ScaleAnswer(expected_level=0.7, confidence=0.6, probabilities=[0.3, 0.7]),
     }
 
 
@@ -128,7 +129,7 @@ class TestValidateAnswers:
         [
             pytest.param(
                 "urgent",
-                ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities={}),
+                ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities=[]),
                 "Answer type does not match question",
                 id="type-mismatch",
             ),
@@ -186,15 +187,21 @@ class TestValidateAnswers:
             ),
             pytest.param(
                 "severity",
-                ScaleAnswer(expected_level=7.0, confidence=0.9, probabilities={0: 0.5, 1: 0.5}),
+                ScaleAnswer(expected_level=7.0, confidence=0.9, probabilities=[0.5, 0.5]),
                 "Unknown scale level",
                 id="expected-level-out-of-range",
             ),
             pytest.param(
                 "severity",
-                ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities={7: 1.0}),
+                ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities=[1.0]),
                 "Unknown scale level",
-                id="unknown-level-probability",
+                id="too-few-level-probabilities",
+            ),
+            pytest.param(
+                "severity",
+                ScaleAnswer(expected_level=0.5, confidence=0.9, probabilities=[0.2, 0.3, 0.5]),
+                "Unknown scale level",
+                id="too-many-level-probabilities",
             ),
         ],
     )
@@ -346,6 +353,58 @@ async def test_timeouts_and_connection_failures_are_transient(
         )
     assert str(raised.value) == message.format(provider=client_class.provider_key.value)
     assert client.is_transient_error(raised.value)
+
+
+@pytest.mark.parametrize(
+    "level_keys,message",
+    [
+        pytest.param(["0", "00"], "Duplicate level probability", id="duplicate"),
+        pytest.param(["0", "2"], "cover each level once", id="missing"),
+    ],
+)
+def test_provider_normalizers_reject_invalid_level_probabilities(
+    level_keys: list[str], message: str
+) -> None:
+    from types import SimpleNamespace
+
+    from openai.types.decision import AnswerAnswerResourceScore
+
+    openai_answer = AnswerAnswerResourceScore.model_validate(
+        {
+            "type": "score",
+            "name": "quality",
+            "score": 0.5,
+            "confidence": 0.9,
+            "probabilities": [
+                {"value": int(level), "label": "x", "probability": 0.5} for level in level_keys
+            ],
+        }
+    )
+    with pytest.raises(ValueError, match=message):
+        OpenAIDecisionClient._normalize(openai_answer)
+
+    keyed_answer = SimpleNamespace(
+        type="score",
+        score=0.5,
+        confidence=0.9,
+        probabilities={key: 0.5 for key in level_keys},
+    )
+    with pytest.raises(ValueError, match=message):
+        TypeSafeDecisionClient._normalize(keyed_answer)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=message):
+        GoogleDecisionClient._normalize(keyed_answer)
+
+
+def test_provider_normalizers_order_level_probabilities_by_level() -> None:
+    from types import SimpleNamespace
+
+    keyed_answer = SimpleNamespace(
+        type="score", score=0.5, confidence=0.9, probabilities={"1": 0.7, "0": 0.3}
+    )
+    for normalize in (TypeSafeDecisionClient._normalize, GoogleDecisionClient._normalize):
+        answer = normalize(keyed_answer)  # type: ignore[arg-type]
+        assert isinstance(answer, ScaleAnswer)
+        assert answer.probabilities == [0.3, 0.7]
 
 
 def test_openai_normalize_rejects_duplicate_probabilities() -> None:

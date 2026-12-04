@@ -1065,12 +1065,9 @@ function toOutputAnswer(
         type: "scale",
         expected_level: answer.expectedLevel,
         confidence: answer.confidence,
-        probabilities: Object.fromEntries(
-          (answer.levelProbabilities ?? []).map(({ level, probability }) => [
-            level,
-            probability,
-          ])
-        ),
+        probabilities: [...(answer.levelProbabilities ?? [])]
+          .sort((left, right) => left.level - right.level)
+          .map(({ probability }) => probability),
       };
     case "RefusalAnswer":
       return { type: "refusal" };

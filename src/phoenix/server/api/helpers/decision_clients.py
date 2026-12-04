@@ -14,6 +14,7 @@ from typing import (
     Callable,
     ClassVar,
     Hashable,
+    Iterable,
     Literal,
     Mapping,
     Optional,
@@ -126,8 +127,8 @@ class ScaleAnswer(_Answer):
     """The probability-weighted average of the levels; it can fall between levels."""
     confidence: float
     """The model's certainty in ``expected_level``, from 0 to 1; not a probability."""
-    probabilities: dict[int, float]
-    """Probability per level index."""
+    probabilities: list[float]
+    """Probability per level; position is the level index."""
 
 
 class RefusalAnswer(_Answer):
@@ -169,7 +170,11 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
         else:
             if not 0 <= answer.confidence <= 1:
                 raise ValueError("Invalid confidence")
-            probabilities = list(answer.probabilities.values())
+            probabilities = (
+                answer.probabilities
+                if isinstance(answer, ScaleAnswer)
+                else list(answer.probabilities.values())
+            )
         if not all(0 <= probability <= 1 for probability in probabilities):
             raise ValueError("Invalid probability")
         if isinstance(answer, ChoiceAnswer) and isinstance(question, ChoiceQuestion):
@@ -178,10 +183,26 @@ def validate_answers(request: DecisionRequest, answers: dict[str, DecisionAnswer
                 raise ValueError("Unknown choice")
         elif isinstance(answer, ScaleAnswer) and isinstance(question, ScaleQuestion):
             top = len(question.levels) - 1
-            if not 0 <= answer.expected_level <= top or set(answer.probabilities) != set(
-                range(top + 1)
+            if not 0 <= answer.expected_level <= top or len(answer.probabilities) != len(
+                question.levels
             ):
                 raise ValueError("Unknown scale level")
+
+
+def _order_level_probabilities(items: Iterable[tuple[int, float]]) -> list[float]:
+    """Probabilities in level order from ``(level index, probability)`` pairs.
+
+    Raises:
+        ValueError: A level is repeated, or the levels are not exactly ``0..n-1``.
+    """
+    by_level: dict[int, float] = {}
+    for level, probability in items:
+        if level in by_level:
+            raise ValueError("Duplicate level probability")
+        by_level[level] = probability
+    if set(by_level) != set(range(len(by_level))):
+        raise ValueError("Level probabilities must cover each level once")
+    return [by_level[level] for level in range(len(by_level))]
 
 
 def _token_count(count: Any) -> int | None:
@@ -518,7 +539,9 @@ class TypeSafeDecisionClient(DecisionClient):
             return ScaleAnswer(
                 expected_level=answer.score,
                 confidence=answer.confidence,
-                probabilities=dict(answer.probabilities),
+                probabilities=_order_level_probabilities(
+                    (int(level), probability) for level, probability in answer.probabilities.items()
+                ),
             )
         raise ValueError(f"Unsupported TypeSafe answer type {answer.type!r}")
 
@@ -657,11 +680,12 @@ class _OpenAIDecisionsAPIClient(DecisionClient):
                 },
                 strict=True,
             )
-        levels = {item.value: item.probability for item in answer.probabilities}
-        if len(levels) != len(answer.probabilities):
-            raise ValueError("Duplicate level probability")
         return ScaleAnswer(
-            expected_level=answer.score, confidence=answer.confidence, probabilities=levels
+            expected_level=answer.score,
+            confidence=answer.confidence,
+            probabilities=_order_level_probabilities(
+                (item.value, item.probability) for item in answer.probabilities
+            ),
         )
 
 
@@ -872,13 +896,12 @@ class GoogleDecisionClient(DecisionClient):
                 probabilities=dict(answer.probabilities),
             )
         if answer.type == "score":
-            levels = {
-                int(index): probability for index, probability in answer.probabilities.items()
-            }
-            if len(levels) != len(answer.probabilities):
-                raise ValueError("Duplicate level probability")
             return ScaleAnswer(
-                expected_level=answer.score, confidence=answer.confidence, probabilities=levels
+                expected_level=answer.score,
+                confidence=answer.confidence,
+                probabilities=_order_level_probabilities(
+                    (int(index), probability) for index, probability in answer.probabilities.items()
+                ),
             )
         raise ValueError(f"Unsupported Gemini answer type {answer.type!r}")
 

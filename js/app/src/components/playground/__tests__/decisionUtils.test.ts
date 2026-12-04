@@ -488,7 +488,7 @@ describe("runDecision output", () => {
       type: "scale",
       expected_level: 0.4,
       confidence: 0.7,
-      probabilities: { 0: 0.6, 1: 0.4 },
+      probabilities: [0.6, 0.4],
     });
     expect(output.answers.department).toMatchObject({
       probabilities: { billing: 0.8, technical: 0.2 },
@@ -604,7 +604,7 @@ describe("normalizeDecisionAnswer for experiment run outputs", () => {
           type: "scale",
           expected_level: 1.3,
           confidence: 0.4,
-          probabilities: { "0": 0.2, "1": 0.3, "2": 0.5 },
+          probabilities: [0.2, 0.3, 0.5],
         },
       })
     ).toMatchObject({

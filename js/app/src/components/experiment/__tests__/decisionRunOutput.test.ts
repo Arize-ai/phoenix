@@ -52,7 +52,7 @@ const output = {
     type: "scale",
     expected_level: 1.8,
     confidence: 0.6,
-    probabilities: { 0: 0.1, 1: 0.0, 2: 0.9 },
+    probabilities: [0.1, 0.0, 0.9],
   },
   is_recurring: { type: "predicate", probability: 0.1 },
 };

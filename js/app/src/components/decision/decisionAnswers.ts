@@ -201,7 +201,19 @@ function normalizeScaleAnswer({
   }> = [];
   if (Array.isArray(answer.probabilities)) {
     answer.probabilities.forEach((entry, position) => {
-      if (!isStringKeyedObject(entry)) return;
+      if (!isStringKeyedObject(entry)) {
+        levels.push({
+          index: position,
+          label: getScaleLevelLabel({
+            index: position,
+            reportedLabel: undefined,
+            legend,
+            question,
+          }),
+          probability: toFiniteNumber(entry),
+        });
+        return;
+      }
       const index = toFiniteNumber(entry.value) ?? position;
       levels.push({
         index,

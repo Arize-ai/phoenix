@@ -128,8 +128,8 @@ def to_gql_answer(
             expected_level=answer.expected_level,
             confidence=answer.confidence,
             probabilities=[
-                LevelProbability(level=level, probability=answer.probabilities[level])
-                for level in sorted(answer.probabilities)
+                LevelProbability(level=level, probability=probability)
+                for level, probability in enumerate(answer.probabilities)
             ],
         )
     if isinstance(answer, decision_clients.RefusalAnswer):
