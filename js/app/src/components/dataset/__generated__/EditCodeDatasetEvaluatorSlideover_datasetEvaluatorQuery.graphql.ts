@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2929224dcf344631e9ee911ee1efcbd7>>
+ * @generated SignedSource<<eca814468886eb080a1d5e93b09da797>>
  * @lightSyntaxTransform
  */
 
@@ -93,7 +93,7 @@ export type EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery$data = {
         // This will never be '%other', but we need some
         // value in case none of the concrete values match.
         readonly __typename: "%other";
-      }>;
+      }> | null;
     };
     readonly id: string;
   };

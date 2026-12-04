@@ -1553,7 +1553,11 @@ type DatasetEvaluator implements Node {
   dataset: Dataset!
   evaluator: Evaluator!
   description: String
-  outputConfigs: [BuiltInEvaluatorOutputConfig!]!
+
+  """
+  The output configs this dataset evaluator stores as its own, replacing its evaluator's. Null when it stores none and so uses its evaluator's output configs. Read resultAnnotations for the output configs in effect.
+  """
+  outputConfigs: [BuiltInEvaluatorOutputConfig!]
 
   """
   The annotations this evaluator writes, in output config order, each with the name it is stored under and the output config that describes it.

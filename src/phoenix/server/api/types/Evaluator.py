@@ -1402,19 +1402,20 @@ class DatasetEvaluator(Node):
             return builtin.description if builtin else None
         return evaluator.description
 
-    @strawberry.field
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "The output configs this dataset evaluator stores as its own, replacing its "
+            "evaluator's. Null when it stores none and so uses its evaluator's output "
+            "configs. Read resultAnnotations for the output configs in effect."
+        )
+    )
     async def output_configs(
         self,
         info: Info[Context, None],
-    ) -> list[BuiltInEvaluatorOutputConfig]:
-        """
-        Returns the effective output_configs for this dataset evaluator.
-        If an override is set, returns that. Otherwise, falls back to the base evaluator's configs.
-        """
+    ) -> Optional[list[BuiltInEvaluatorOutputConfig]]:
         record = await self._get_record(info)
-        configs_list = dataset_binding_output_configs(
-            record=record, evaluator=await self._get_evaluator(info, record)
-        )
+        if record.output_configs is None:
+            return None
         return [
             _to_gql_output_config(
                 config,
@@ -1422,7 +1423,7 @@ class DatasetEvaluator(Node):
                 id_prefix="DatasetEvaluator",
                 evaluator_id=self.id,
             )
-            for config in configs_list
+            for config in record.output_configs
             if isinstance(
                 config, (CategoricalOutputConfig, ContinuousOutputConfig, FreeformOutputConfig)
             )
