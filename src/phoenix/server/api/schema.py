@@ -46,6 +46,10 @@ from phoenix.server.api.types.RedactedString import (
     RedactedString,
     redacted_string_scalar_definition,
 )
+from phoenix.server.api.types.SealedString import (
+    SealedString,
+    sealed_string_scalar_definition,
+)
 from phoenix.server.api.types.SecretString import secret_string_scalar_definition
 
 logger = logging.getLogger(__name__)
@@ -153,6 +157,7 @@ def build_graphql_schema(
                 CronExpression: cron_expression_scalar_definition,
                 SecretStr: secret_string_scalar_definition,
                 RedactedString: redacted_string_scalar_definition,
+                SealedString: sealed_string_scalar_definition,
             },
         ),
         types=list(

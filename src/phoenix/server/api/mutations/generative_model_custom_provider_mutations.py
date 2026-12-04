@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from secrets import token_hex
-from typing import Annotated, Any, Iterator, Literal, Mapping, Sequence
+from typing import Annotated, Any, Literal, Mapping, Sequence
 
 import anyio
 import sqlalchemy as sa
@@ -12,24 +12,15 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore
 from starlette.requests import Request
 from strawberry import UNSET, Info
 from strawberry.relay import GlobalID
-from typing_extensions import assert_never
 
 from phoenix.db import models
 from phoenix.db.types.model_provider import (
     MODEL_TYPES,
-    AnthropicCustomProviderConfig,
-    AuthenticationMethodApiKey,
-    AuthenticationMethodAzureADTokenProvider,
-    AuthenticationMethodDefaultCredentials,
-    AWSBedrockAuthenticationMethodAccessKeys,
-    AWSBedrockCustomProviderConfig,
-    AzureOpenAICustomProviderConfig,
     ClientFactory,
     DecisionSDK,
     GenerativeModelCustomerProviderConfig,
     GoogleGenAICustomProviderConfig,
     ModelTypeKey,
-    OpenAICustomProviderConfig,
     ProviderModels,
     TypeSafeCustomProviderConfig,
     default_provider_models,
@@ -38,6 +29,14 @@ from phoenix.server.api.auth import IsAdminIfAuthEnabled, IsLocked, IsNotReadOnl
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.builtin_providers import check_provider_base_urls
+from phoenix.server.api.helpers.custom_provider_secrets import (
+    CREATE_REENTER_MESSAGE,
+    REENTER_MESSAGE,
+    UNBOUND_REENTER_MESSAGE,
+    iter_config_secrets,
+    reject_redacted_secrets,
+    unbind_config_secrets,
+)
 from phoenix.server.api.helpers.decision_clients import (
     custom_provider_decision_client_class,
     custom_provider_decision_client_factory,
@@ -57,6 +56,7 @@ from phoenix.server.api.types.GenerativeModelCustomProvider import (
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.redaction import get_redactor
 
 
 @strawberry.type(description="The check of one model type a custom provider serves.")
@@ -80,47 +80,6 @@ class TestGenerativeModelCustomProviderCredentialsResult:
     )
 
 
-def _iter_secret_values(
-    config: GenerativeModelCustomerProviderConfig,
-) -> Iterator[str]:
-    """Yield the user-supplied secret values present in a provider config.
-
-    Used to scrub these values from upstream provider error messages — e.g.
-    OpenAI's "Incorrect API key provided: <key>" echoes the rejected key back.
-    """
-    root = config.root
-    if isinstance(root, OpenAICustomProviderConfig):
-        yield root.openai_authentication_method.api_key
-    elif isinstance(root, AzureOpenAICustomProviderConfig):
-        method = root.azure_openai_authentication_method
-        if isinstance(method, AuthenticationMethodApiKey):
-            yield method.api_key
-        elif isinstance(method, AuthenticationMethodAzureADTokenProvider):
-            yield method.azure_client_secret
-        elif isinstance(method, AuthenticationMethodDefaultCredentials):
-            return
-        else:
-            assert_never(method)
-    elif isinstance(root, AnthropicCustomProviderConfig):
-        yield root.anthropic_authentication_method.api_key
-    elif isinstance(root, AWSBedrockCustomProviderConfig):
-        method_aws = root.aws_bedrock_authentication_method
-        if isinstance(method_aws, AWSBedrockAuthenticationMethodAccessKeys):
-            yield method_aws.aws_secret_access_key
-            if method_aws.aws_session_token:
-                yield method_aws.aws_session_token
-        elif isinstance(method_aws, AuthenticationMethodDefaultCredentials):
-            return
-        else:
-            assert_never(method_aws)
-    elif isinstance(root, GoogleGenAICustomProviderConfig):
-        yield root.google_genai_authentication_method.api_key
-    elif isinstance(root, TypeSafeCustomProviderConfig):
-        yield root.typesafe_authentication_method.api_key
-    else:
-        assert_never(root)
-
-
 def _redact_provider_error(
     error: BaseException,
     config: GenerativeModelCustomerProviderConfig,
@@ -135,7 +94,8 @@ def _redact_provider_error(
     message = str(error)
     # Replace longer secrets first so a short secret that is a substring of a
     # longer one doesn't shadow it.
-    for secret in sorted(set(_iter_secret_values(config)), key=len, reverse=True):
+    secrets = {value for _, value in iter_config_secrets(config)}
+    for secret in sorted(secrets, key=len, reverse=True):
         if secret.strip():
             message = message.replace(secret, "[REDACTED]")
     return message
@@ -656,6 +616,7 @@ class GenerativeModelCustomProviderMutationMixin:
             config_obj = input.client_config.to_orm()
         except ValidationError as e:
             raise BadRequest(f"Invalid client config: {e}") from e
+        reject_redacted_secrets(config=config_obj, message=CREATE_REENTER_MESSAGE)
         check_provider_base_urls(config_obj.root)
         provider_models = (
             input.models.to_orm() if input.models else default_provider_models(config_obj.root.type)
@@ -733,6 +694,13 @@ class GenerativeModelCustomProviderMutationMixin:
                     new_config = input.client_config.to_orm()
                 except ValidationError as e:
                     raise BadRequest(f"Invalid client config: {e}") from e
+                new_config = unbind_config_secrets(
+                    redactor=get_redactor(),
+                    provider_id=provider.id,
+                    config=new_config,
+                    stored_config=provider.config,
+                    message=REENTER_MESSAGE,
+                )
                 check_provider_base_urls(new_config.root)
                 new_sdk = new_config.root.type
 
@@ -803,6 +771,17 @@ class GenerativeModelCustomProviderMutationMixin:
                 ),
             ),
         ] = None,
+        provider_id: Annotated[
+            GlobalID | None,
+            strawberry.argument(
+                description=(
+                    "The existing provider whose redacted credentials the input may carry. "
+                    "Redacted credentials are accepted only with this ID, only while the "
+                    "input's destination matches that provider's, and only until the "
+                    "provider is next saved; otherwise enter the credential in plaintext."
+                ),
+            ),
+        ] = None,
     ) -> TestGenerativeModelCustomProviderCredentialsResult:
         """
         Check the provider's connection for each model type it serves. Chat models are
@@ -814,6 +793,29 @@ class GenerativeModelCustomProviderMutationMixin:
             config = input.to_orm()
         except ValidationError as e:
             raise BadRequest(f"Invalid client config: {e}") from e
+        if provider_id is None:
+            reject_redacted_secrets(config=config, message=UNBOUND_REENTER_MESSAGE)
+        else:
+            try:
+                provider_row_id = from_global_id_with_expected_type(
+                    provider_id, GenerativeModelCustomProvider.__name__
+                )
+            except ValueError:
+                raise BadRequest(f'Invalid provider id: "{provider_id}"')
+            stored_config = (
+                await info.context.data_loaders.generative_model_custom_provider_fields.load(
+                    (provider_row_id, models.GenerativeModelCustomProvider.config)
+                )
+            )
+            if stored_config is None:
+                raise NotFound(f"Provider with ID '{provider_id}' not found")
+            config = unbind_config_secrets(
+                redactor=get_redactor(),
+                provider_id=provider_row_id,
+                config=config,
+                stored_config=stored_config,
+                message=REENTER_MESSAGE,
+            )
         check_provider_base_urls(config.root)
         served = (
             provider_models.to_orm()

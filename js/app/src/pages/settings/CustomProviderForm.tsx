@@ -42,6 +42,7 @@ import {
   SDK_OPTIONS,
 } from "@phoenix/constants/generativeConstants";
 import { httpHeadersJSONSchema } from "@phoenix/schemas/httpHeadersSchema";
+import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { CustomProviderFormTestCredentialsMutation } from "./__generated__/CustomProviderFormTestCredentialsMutation.graphql";
 import { providerFormSchema } from "./customProviderFormSchema";
@@ -106,7 +107,9 @@ export interface ChatModelsFormData {
  * OpenAI SDK configuration.
  */
 export interface OpenAIFormData
-  extends BaseProviderFormData, ChatModelsFormData, DecisionModelsFormData {
+  extends BaseProviderFormData,
+    ChatModelsFormData,
+    DecisionModelsFormData {
   sdk: "OPENAI";
   openai_api_type: OpenAIApiTypeForm;
   openai_api_key: string;
@@ -121,7 +124,9 @@ export interface OpenAIFormData
  * Supports both API key and Azure AD token provider authentication.
  */
 export interface AzureOpenAIFormData
-  extends BaseProviderFormData, ChatModelsFormData, DecisionModelsFormData {
+  extends BaseProviderFormData,
+    ChatModelsFormData,
+    DecisionModelsFormData {
   sdk: "AZURE_OPENAI";
   openai_api_type: OpenAIApiTypeForm;
   azure_endpoint: string;
@@ -140,7 +145,8 @@ export interface AzureOpenAIFormData
  * Anthropic SDK configuration.
  */
 export interface AnthropicFormData
-  extends BaseProviderFormData, ChatModelsFormData {
+  extends BaseProviderFormData,
+    ChatModelsFormData {
   sdk: "ANTHROPIC";
   anthropic_api_key: string;
   anthropic_base_url?: string;
@@ -152,7 +158,8 @@ export interface AnthropicFormData
  * Supports both explicit access keys and environment credentials (IAM role).
  */
 export interface AWSBedrockFormData
-  extends BaseProviderFormData, ChatModelsFormData {
+  extends BaseProviderFormData,
+    ChatModelsFormData {
   sdk: "AWS_BEDROCK";
   aws_region: string;
   aws_auth_method: AWSAuthMethod;
@@ -167,7 +174,9 @@ export interface AWSBedrockFormData
  * Google GenAI SDK configuration.
  */
 export interface GoogleGenAIFormData
-  extends BaseProviderFormData, ChatModelsFormData, DecisionModelsFormData {
+  extends BaseProviderFormData,
+    ChatModelsFormData,
+    DecisionModelsFormData {
   sdk: "GOOGLE_GENAI";
   google_api_key: string;
   google_base_url?: string;
@@ -178,7 +187,8 @@ export interface GoogleGenAIFormData
  * TypeSafe SDK configuration.
  */
 export interface TypeSafeFormData
-  extends BaseProviderFormData, DecisionModelsFormData {
+  extends BaseProviderFormData,
+    DecisionModelsFormData {
   sdk: "TYPESAFE";
   typesafe_api_key: string;
   typesafe_base_url?: string;
@@ -202,6 +212,11 @@ export interface ProviderFormProps {
   onCancel: () => void;
   /** Initial values for editing an existing provider. If not provided, creates a new provider with OPENAI defaults. */
   initialValues?: ProviderFormData;
+  /**
+   * The provider being edited. Its stored credentials are masked in the form, and the
+   * server accepts a masked credential in a connection test only for this provider.
+   */
+  providerId?: string;
   isSubmitting?: boolean;
   onDirtyChange?: (isDirty: boolean) => void;
 }
@@ -1141,6 +1156,7 @@ export const ProviderForm = ({
   onSubmit,
   onCancel,
   initialValues,
+  providerId,
   isSubmitting = false,
   onDirtyChange,
 }: ProviderFormProps) => {
@@ -1245,6 +1261,7 @@ export const ProviderForm = ({
           // behind when the SDK changes.
           key={`connection-${sdk}`}
           sdk={sdk}
+          providerId={providerId}
           control={control}
           getValues={getValues}
           isSubmitting={isSubmitting}
@@ -1275,8 +1292,8 @@ export const ProviderForm = ({
           {isSubmitting
             ? "Saving..."
             : initialValues
-              ? "Update Provider"
-              : "Create Provider"}
+            ? "Update Provider"
+            : "Create Provider"}
         </Button>
       </DialogFooter>
     </Form>
@@ -1287,10 +1304,12 @@ const testCredentialsMutation = graphql`
   mutation CustomProviderFormTestCredentialsMutation(
     $input: GenerativeModelCustomerProviderConfigInput!
     $models: ProviderModelsInput
+    $providerId: ID
   ) {
     testGenerativeModelCustomProviderCredentials(
       input: $input
       models: $models
+      providerId: $providerId
     ) {
       error
       chat {
@@ -1419,9 +1438,9 @@ function hasRequiredCredentials(
       // azure_ad_token_provider
       return Boolean(
         hasBaseConfig &&
-        credentials.azure_tenant_id &&
-        credentials.azure_client_id &&
-        credentials.azure_client_secret
+          credentials.azure_tenant_id &&
+          credentials.azure_client_id &&
+          credentials.azure_client_secret
       );
     }
     case "ANTHROPIC":
@@ -1435,8 +1454,8 @@ function hasRequiredCredentials(
       }
       return Boolean(
         hasRegion &&
-        credentials.aws_access_key_id &&
-        credentials.aws_secret_access_key
+          credentials.aws_access_key_id &&
+          credentials.aws_secret_access_key
       );
     }
     case "GOOGLE_GENAI":
@@ -1452,10 +1471,12 @@ function useTestCredentials({
   control,
   getValues,
   sdk,
+  providerId,
 }: {
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
   sdk: GenerativeModelSDK;
+  providerId?: string;
 }) {
   const [commitTestCredentials] =
     useMutation<CustomProviderFormTestCredentialsMutation>(
@@ -1507,12 +1528,12 @@ function useTestCredentials({
   const testStatus: TestStatus = isTesting
     ? "testing"
     : isStale || lastTestResult == null
-      ? "idle"
-      : lastTestResult.status;
+    ? "idle"
+    : lastTestResult.status;
   const errorMessage =
     testStatus === "idle" || testStatus === "testing"
       ? null
-      : (lastTestResult?.errorMessage ?? null);
+      : lastTestResult?.errorMessage ?? null;
 
   const handleTest = useCallback(async () => {
     if (!canTest) return;
@@ -1530,6 +1551,7 @@ function useTestCredentials({
           variables: {
             input: buildClientConfig(formValues),
             models: buildProviderModels(formValues),
+            providerId: providerId ?? null,
           },
           onCompleted: (response) => resolve(response),
           onError: (error) => reject(error),
@@ -1586,7 +1608,7 @@ function useTestCredentials({
         type: "set_result",
         payload: {
           status: "error",
-          errorMessage: err instanceof Error ? err.message : "Test failed",
+          errorMessage: getMutationErrorMessage(err),
           checks: [],
           testedValuesSignature,
         },
@@ -1594,7 +1616,7 @@ function useTestCredentials({
     } finally {
       dispatchTestConnectionState({ type: "complete" });
     }
-  }, [canTest, commitTestCredentials, getValues]);
+  }, [canTest, commitTestCredentials, getValues, providerId]);
 
   const hasResult = testStatus !== "idle" && testStatus !== "testing";
   const clear = () => dispatchTestConnectionState({ type: "clear" });
@@ -1602,7 +1624,7 @@ function useTestCredentials({
   const checks =
     testStatus === "idle" || testStatus === "testing"
       ? []
-      : (lastTestResult?.checks ?? []);
+      : lastTestResult?.checks ?? [];
 
   return {
     canTest,
@@ -1628,11 +1650,13 @@ const CONNECTION_SUBTITLES: Readonly<Record<GenerativeModelSDK, string>> = {
 
 function ConnectionSection({
   sdk,
+  providerId,
   control,
   getValues,
   isSubmitting,
 }: {
   sdk: GenerativeModelSDK;
+  providerId?: string;
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
   isSubmitting: boolean;
@@ -1646,7 +1670,7 @@ function ConnectionSection({
     checks,
     handleTest,
     clear,
-  } = useTestCredentials({ control, getValues, sdk });
+  } = useTestCredentials({ control, getValues, sdk, providerId });
 
   return (
     <ProviderFormSection
@@ -1686,8 +1710,8 @@ function ConnectionSection({
             testStatus === "valid"
               ? "Connection works"
               : testStatus === "invalid"
-                ? "Connection check failed"
-                : "Connection Error"
+              ? "Connection check failed"
+              : "Connection Error"
           }
           dismissable
           onDismissClick={clear}
