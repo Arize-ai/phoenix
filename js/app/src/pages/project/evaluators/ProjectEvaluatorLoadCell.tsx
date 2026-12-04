@@ -88,20 +88,3 @@ export function ProjectEvaluatorLoad({
     </TooltipTrigger>
   );
 }
-
-/** The evaluators table's load cell. */
-export function ProjectEvaluatorLoadCell({
-  evaluationLoad,
-  isTracingEnabled,
-}: {
-  evaluationLoad: ProjectEvaluatorEvaluationLoad;
-  isTracingEnabled: boolean;
-}) {
-  return (
-    <ProjectEvaluatorLoad
-      evaluationLoad={evaluationLoad}
-      isTracingEnabled={isTracingEnabled}
-      fontFamily="mono"
-    />
-  );
-}

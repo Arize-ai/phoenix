@@ -237,6 +237,33 @@ async def test_server_activity_is_grouped_by_project(db: DbSessionFactory) -> No
     assert [activity_bin.queue_size for activity_bin in activity.series] == [2, 2, 3]
 
 
+async def test_server_activity_can_be_grouped_by_evaluator(db: DbSessionFactory) -> None:
+    seeded = await _seed(db)
+    activity = await load_evaluation_activity(
+        db,
+        project_id=None,
+        start=_at(12),
+        end=_at(15),
+        by_evaluator=True,
+        **_EVERY_BIN_FIELD,
+    )
+    first, second = seeded.first_project_id, seeded.second_project_id
+    span, trace = seeded.span_evaluator_id, seeded.trace_evaluator_id
+    session = seeded.session_evaluator_id
+
+    assert (activity.evaluated_count, activity.failed_count) == (3, 2)
+    assert activity.cost == _approx(3.75)
+    assert activity.groups == (
+        ActivityGroup(first, span, 2, 1, _approx(1.75), _approx(2)),
+        ActivityGroup(first, trace, 1, 0, None, None),
+        ActivityGroup(second, session, 0, 1, _approx(2.0), _approx(1)),
+    )
+    assert [activity_bin.groups for activity_bin in activity.series][1] == (
+        ActivityBinGroup(first, span, 1, 1, 1, _approx(2595), None),
+        ActivityBinGroup(second, session, 0, 0, 1, None, _approx(2.0)),
+    )
+
+
 async def test_activity_says_when_it_leaves_out_untraced_evaluators(
     db: DbSessionFactory,
 ) -> None:
@@ -393,6 +420,9 @@ async def test_evaluation_activity_graphql(
                 evaluatedCount
                 groups { project { id } projectEvaluator { id } }
             }
+            byEvaluator: evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {
+                groups { projectEvaluator { id } evaluationSeconds }
+            }
             project: node(id: $projectId) {
                 ... on Project {
                     evaluationActivity(timeRange: $timeRange, timeBinConfig: {scale: HOUR}) {
@@ -423,6 +453,12 @@ async def test_evaluation_activity_graphql(
     assert server["groups"] == [
         {"project": {"id": str(GlobalID("Project", str(project_id)))}, "projectEvaluator": None}
         for project_id in (seeded.first_project_id, seeded.second_project_id)
+    ]
+    session = str(GlobalID("ProjectEvaluator", str(seeded.session_evaluator_id)))
+    assert response.data["byEvaluator"]["groups"] == [
+        {"projectEvaluator": {"id": span}, "evaluationSeconds": _approx(2)},
+        {"projectEvaluator": {"id": trace}, "evaluationSeconds": None},
+        {"projectEvaluator": {"id": session}, "evaluationSeconds": _approx(1)},
     ]
 
     project: dict[str, Any] = response.data["project"]["evaluationActivity"]

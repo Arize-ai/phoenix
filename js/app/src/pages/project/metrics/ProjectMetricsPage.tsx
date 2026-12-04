@@ -22,6 +22,7 @@ const METRIC_PAGE_ROWS: ProjectMetricChartKey[][] = [
   ["traces"],
   ["latency"],
   ["cost", "top_models_by_cost"],
+  ["cost_over_time_by_evaluator", "evaluator_share"],
   ["tokens", "top_models_by_tokens"],
   ["prompt_token_details", "completion_token_details"],
   ["llm_spans", "llm_span_errors"],

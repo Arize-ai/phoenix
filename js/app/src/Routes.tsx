@@ -679,7 +679,7 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Project Metrics",
                     description:
-                      "View project time-series metrics, token usage breakdowns, cache read/write token charts, and observability panels.",
+                      "View project time-series metrics, token usage breakdowns, cache read/write token charts, evaluator cost and each evaluator's share of cost, time, and evaluations, and observability panels.",
                   },
                 }}
               />
@@ -1162,7 +1162,7 @@ export const appRouteObjects = createRoutesFromElements(
                 agentRoute: {
                   label: "Project Evaluators",
                   description:
-                    "Every project evaluator running online across all projects: the shared evaluation queue, each evaluator's status, queued evaluations, lag, load, failure rate and cost, and clearing every project's queue.",
+                    "Every project evaluator running online across all projects: the shared evaluation queue, each evaluator's status, queued evaluations, lag, eval time share, failure rate and cost, each project's or evaluator's share of cost, time, and evaluations, and clearing every project's queue.",
                 },
               }}
             />
