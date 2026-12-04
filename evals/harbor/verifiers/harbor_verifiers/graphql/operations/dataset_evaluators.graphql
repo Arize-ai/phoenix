@@ -29,7 +29,7 @@ fragment DatasetEvaluatorFields on DatasetEvaluator {
     pathMapping
     literalMapping
   }
-  outputConfigs {
+  outputConfigsOverride {
     ...EvaluatorOutputConfigFields
   }
   evaluator {

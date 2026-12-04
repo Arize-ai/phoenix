@@ -36,7 +36,7 @@ class Client(BaseClient):
                 pathMapping
                 literalMapping
               }
-              outputConfigs {
+              outputConfigsOverride {
                 ...EvaluatorOutputConfigFields
               }
               evaluator {

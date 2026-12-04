@@ -149,7 +149,7 @@ function EditCodeDatasetEvaluatorSlideoverContent({
                   literalMapping
                   pathMapping
                 }
-                outputConfigs {
+                outputConfigsOverride {
                   __typename
                   ... on CategoricalAnnotationConfig {
                     name
@@ -335,7 +335,7 @@ function EditCodeDatasetEvaluatorSlideoverContent({
   const evaluatorSourceCode = currentVersion.sourceCode;
 
   const storedOutputConfigs =
-    datasetEvaluator.outputConfigs ?? evaluator.outputConfigs;
+    datasetEvaluator.outputConfigsOverride ?? evaluator.outputConfigs;
   const loadedOutputConfigs = (
     storedOutputConfigs?.length
       ? storedOutputConfigs

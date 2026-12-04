@@ -77,7 +77,7 @@ export const fetchPlaygroundEvaluatorDatasetEvaluatorFragment = graphql`
       literalMapping
       pathMapping
     }
-    outputConfigsOverride: outputConfigs {
+    outputConfigsOverride {
       ...fetchPlaygroundEvaluator_output @relay(mask: false)
     }
     evaluator {

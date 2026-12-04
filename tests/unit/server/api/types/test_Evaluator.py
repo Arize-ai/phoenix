@@ -677,7 +677,7 @@ class TestBuiltInEvaluatorOutputConfig:
 
 
 class TestDatasetEvaluatorBuiltinOutputConfig:
-    """Tests for DatasetEvaluator.outputConfigs, the binding's stored override."""
+    """Tests for DatasetEvaluator.outputConfigsOverride, the binding's stored override."""
 
     @pytest.fixture
     async def _test_data(
@@ -791,7 +791,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on CategoricalAnnotationConfig {
                                 name
@@ -811,7 +811,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "contains_no_override"
-        assert node["outputConfigs"] is None
+        assert node["outputConfigsOverride"] is None
 
     async def test_categorical_builtin_with_override(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
@@ -823,7 +823,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                     ... on DatasetEvaluator {
                         name
                         description
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on CategoricalAnnotationConfig {
                                 name
@@ -847,7 +847,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         node = resp.data["node"]
         assert node["name"] == "contains_with_override"
         assert node["description"] == "Overridden description"
-        output_configs = node["outputConfigs"]
+        output_configs = node["outputConfigsOverride"]
         assert isinstance(output_configs, list) and len(output_configs) >= 1
         output_config = output_configs[0]
         assert output_config["__typename"] == "CategoricalAnnotationConfig"
@@ -865,7 +865,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on ContinuousAnnotationConfig {
                                 name
@@ -886,7 +886,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "levenshtein_no_override"
-        assert node["outputConfigs"] is None
+        assert node["outputConfigsOverride"] is None
 
     async def test_continuous_builtin_with_override(
         self, _test_data: dict[str, Any], gql_client: AsyncGraphQLClient
@@ -897,7 +897,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on ContinuousAnnotationConfig {
                                 name
@@ -918,7 +918,7 @@ class TestDatasetEvaluatorBuiltinOutputConfig:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "levenshtein_with_override"
-        output_configs = node["outputConfigs"]
+        output_configs = node["outputConfigsOverride"]
         assert isinstance(output_configs, list) and len(output_configs) >= 1
         output_config = output_configs[0]
         assert output_config["__typename"] == "ContinuousAnnotationConfig"
@@ -1137,7 +1137,7 @@ class TestBuiltInEvaluatorMultiOutput:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on CategoricalAnnotationConfig {
                                 name
@@ -1155,7 +1155,7 @@ class TestBuiltInEvaluatorMultiOutput:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "contains_overridden"
-        output_configs = node["outputConfigs"]
+        output_configs = node["outputConfigsOverride"]
         assert isinstance(output_configs, list)
         assert len(output_configs) >= 1
         config = output_configs[0]
@@ -1172,7 +1172,7 @@ class TestBuiltInEvaluatorMultiOutput:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on ContinuousAnnotationConfig {
                                 name
@@ -1189,7 +1189,7 @@ class TestBuiltInEvaluatorMultiOutput:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "levenshtein_overridden"
-        output_configs = node["outputConfigs"]
+        output_configs = node["outputConfigsOverride"]
         assert isinstance(output_configs, list)
         assert len(output_configs) >= 1
         config = output_configs[0]
@@ -1248,7 +1248,7 @@ class TestBuiltInEvaluatorMultiOutput:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs {
+                        outputConfigsOverride {
                             __typename
                             ... on CategoricalAnnotationConfig {
                                 name
@@ -1263,7 +1263,7 @@ class TestBuiltInEvaluatorMultiOutput:
         )
         assert not resp.errors and resp.data
         node = resp.data["node"]
-        output_configs = node["outputConfigs"]
+        output_configs = node["outputConfigsOverride"]
         assert isinstance(output_configs, list)
         assert len(output_configs) == 0
 
@@ -1308,7 +1308,7 @@ class TestBuiltInEvaluatorMultiOutput:
                 node(id: $id) {
                     ... on DatasetEvaluator {
                         name
-                        outputConfigs { __typename }
+                        outputConfigsOverride { __typename }
                         resultAnnotations {
                             outputConfig {
                                 __typename
@@ -1323,7 +1323,7 @@ class TestBuiltInEvaluatorMultiOutput:
         assert not resp.errors and resp.data
         node = resp.data["node"]
         assert node["name"] == "contains_null_output_configs"
-        assert node["outputConfigs"] is None
+        assert node["outputConfigsOverride"] is None
         result_annotations = node["resultAnnotations"]
         assert len(result_annotations) >= 1
         output_config = result_annotations[0]["outputConfig"]

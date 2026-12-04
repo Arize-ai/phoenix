@@ -1411,7 +1411,7 @@ class DatasetEvaluator(Node):
             "configs. Read resultAnnotations for the output configs in effect."
         )
     )
-    async def output_configs(
+    async def output_configs_override(
         self,
         info: Info[Context, None],
     ) -> Optional[list[EvaluatorOutputConfig]]:

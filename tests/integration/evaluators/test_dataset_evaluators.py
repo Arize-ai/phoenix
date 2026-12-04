@@ -72,7 +72,7 @@ def test_code_binding_overrides_and_cross_api_readback(
         query($id: ID!) {
           node(id: $id) { ... on DatasetEvaluator {
             name description inputMapping { literalMapping pathMapping }
-            outputConfigs { ... on ContinuousAnnotationConfig { name } }
+            outputConfigsOverride { ... on ContinuousAnnotationConfig { name } }
             resultAnnotations { outputConfig { ... on ContinuousAnnotationConfig { name } } }
           } }
         }
@@ -83,7 +83,7 @@ def test_code_binding_overrides_and_cross_api_readback(
         "name": "dataset-only",
         "description": "updated shared description",
         "inputMapping": {"literalMapping": {"output": "dataset value"}, "pathMapping": {}},
-        "outputConfigs": None,
+        "outputConfigsOverride": None,
         "resultAnnotations": [{"outputConfig": {"name": "score"}}],
     }
     assert client.delete(route).status_code == 204

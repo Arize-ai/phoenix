@@ -71,7 +71,7 @@ class TestDatasetLLMEvaluatorMutations:
             id
             name
             description
-            outputConfigs {
+            outputConfigsOverride {
               ... on CategoricalAnnotationConfig {
                 name
                 description
@@ -188,10 +188,10 @@ class TestDatasetLLMEvaluatorMutations:
         llm_evaluator_data = dataset_evaluator["evaluator"]
         assert dataset_evaluator["name"] == "test-evaluator"
         assert dataset_evaluator["description"] == "test description"
-        assert len(dataset_evaluator["outputConfigs"]) == 1
-        assert dataset_evaluator["outputConfigs"][0]["name"] == "correctness"
-        assert dataset_evaluator["outputConfigs"][0]["description"] == "description"
-        assert len(dataset_evaluator["outputConfigs"][0]["values"]) == 2
+        assert len(dataset_evaluator["outputConfigsOverride"]) == 1
+        assert dataset_evaluator["outputConfigsOverride"][0]["name"] == "correctness"
+        assert dataset_evaluator["outputConfigsOverride"][0]["description"] == "description"
+        assert len(dataset_evaluator["outputConfigsOverride"][0]["values"]) == 2
         assert llm_evaluator_data["kind"] == "LLM"
         await self._verify_prompt_version_messages(
             gql_client, llm_evaluator_data["promptVersion"]["id"], "Eval {{input}}"
@@ -1158,7 +1158,7 @@ class TestUpdateDatasetLLMEvaluatorMutation:
             id
             updatedAt
             name
-            outputConfigs {
+            outputConfigsOverride {
               ... on CategoricalAnnotationConfig {
                 name
                 description
@@ -1264,7 +1264,7 @@ class TestUpdateDatasetLLMEvaluatorMutation:
         updated_evaluator = result.data["updateDatasetLlmEvaluator"]["evaluator"]
         assert updated_evaluator["name"] == "updated-evaluator-name"
         # The binding inherits the evaluator's renamed output, new labels, and direction.
-        assert updated_evaluator["outputConfigs"] == [
+        assert updated_evaluator["outputConfigsOverride"] == [
             dict(
                 name="result",
                 description="updated output description",
@@ -1394,7 +1394,7 @@ class TestUpdateDatasetLLMEvaluatorMutation:
         updated_evaluator = result.data["updateDatasetLlmEvaluator"]["evaluator"]
         assert updated_evaluator["name"] == "multi-output-evaluator"
 
-        output_configs = updated_evaluator["outputConfigs"]
+        output_configs = updated_evaluator["outputConfigsOverride"]
         assert len(output_configs) == 2
         assert output_configs[0]["name"] == "quality"
         assert output_configs[0]["description"] == "quality assessment"
@@ -2362,8 +2362,8 @@ class TestUpdateDatasetLLMEvaluatorMutation:
             assert db_dataset_evaluator.description == "saved description"
             assert db_dataset_evaluator.output_configs == db_llm_evaluator.output_configs
 
-        output_configs_fields = """
-            outputConfigs {
+        output_config_fields = """
+            {
               ... on CategoricalAnnotationConfig {
                 name
                 description
@@ -2378,11 +2378,11 @@ class TestUpdateDatasetLLMEvaluatorMutation:
                 node(id: $id) {{
                   ... on DatasetEvaluator {{
                     description
-                    {output_configs_fields}
+                    outputConfigsOverride {output_config_fields}
                     evaluator {{
                       ... on LLMEvaluator {{
                         description
-                        {output_configs_fields}
+                        outputConfigs {output_config_fields}
                       }}
                     }}
                   }}
@@ -2396,7 +2396,7 @@ class TestUpdateDatasetLLMEvaluatorMutation:
         evaluator = node["evaluator"]
         assert node["description"] == evaluator["description"] == "saved description"
         assert (
-            node["outputConfigs"]
+            node["outputConfigsOverride"]
             == evaluator["outputConfigs"]
             == [
                 dict(
@@ -4234,7 +4234,7 @@ class TestMultiOutputEvaluators:
             id
             name
             description
-            outputConfigs {
+            outputConfigsOverride {
               ... on CategoricalAnnotationConfig {
                 name
                 description
@@ -4268,7 +4268,7 @@ class TestMultiOutputEvaluators:
           evaluator {
             id
             name
-            outputConfigs {
+            outputConfigsOverride {
               ... on CategoricalAnnotationConfig {
                 name
                 description
@@ -4415,14 +4415,14 @@ class TestMultiOutputEvaluators:
         dataset_evaluator = result.data["createDatasetLlmEvaluator"]["evaluator"]
 
         # Verify all output configs are returned
-        assert len(dataset_evaluator["outputConfigs"]) == 2
-        config_names = [c["name"] for c in dataset_evaluator["outputConfigs"]]
+        assert len(dataset_evaluator["outputConfigsOverride"]) == 2
+        config_names = [c["name"] for c in dataset_evaluator["outputConfigsOverride"]]
         assert "quality" in config_names
         assert "relevance" in config_names
 
         # Verify first config details
         quality_config = next(
-            c for c in dataset_evaluator["outputConfigs"] if c["name"] == "quality"
+            c for c in dataset_evaluator["outputConfigsOverride"] if c["name"] == "quality"
         )
         assert quality_config["description"] == "Quality assessment"
         assert quality_config["optimizationDirection"] == "MAXIMIZE"
@@ -4430,7 +4430,7 @@ class TestMultiOutputEvaluators:
 
         # Verify second config details
         relevance_config = next(
-            c for c in dataset_evaluator["outputConfigs"] if c["name"] == "relevance"
+            c for c in dataset_evaluator["outputConfigsOverride"] if c["name"] == "relevance"
         )
         assert relevance_config["description"] == "Relevance assessment"
         assert len(relevance_config["values"]) == 2
@@ -4603,7 +4603,7 @@ class TestMultiOutputEvaluators:
         dataset_evaluator = result.data["createDatasetBuiltinEvaluator"]["evaluator"]
 
         # Verify the custom config was applied
-        output_configs = dataset_evaluator["outputConfigs"]
+        output_configs = dataset_evaluator["outputConfigsOverride"]
         assert len(output_configs) >= 1
         matched_config = next((c for c in output_configs if c["name"] == base_config_name), None)
         assert matched_config is not None
@@ -4674,7 +4674,7 @@ class TestMultiOutputEvaluators:
         dataset_evaluator = result.data["createDatasetBuiltinEvaluator"]["evaluator"]
 
         # Verify the continuous config is returned with bounds
-        output_configs = dataset_evaluator["outputConfigs"]
+        output_configs = dataset_evaluator["outputConfigsOverride"]
         assert len(output_configs) >= 1
 
         # Find the continuous config

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<95907dc65b8eb46b17841f3f588ecc54>>
+ * @generated SignedSource<<ab14e0a8d27fd622bcc34c77bc0a15f3>>
  * @lightSyntaxTransform
  */
 
@@ -54,7 +54,7 @@ export type EditLLMDatasetEvaluatorSlideover_evaluator$data = {
     readonly pathMapping: any;
   };
   readonly name: string;
-  readonly outputConfigs: ReadonlyArray<{
+  readonly outputConfigsOverride: ReadonlyArray<{
     readonly lowerBound?: number | null;
     readonly name?: string;
     readonly optimizationDirection?: OptimizationDirection;
@@ -260,7 +260,7 @@ return {
       "args": null,
       "concreteType": null,
       "kind": "LinkedField",
-      "name": "outputConfigs",
+      "name": "outputConfigsOverride",
       "plural": true,
       "selections": [
         (v3/*:: as any*/),
@@ -934,6 +934,6 @@ return {
 };
 })();
 
-(node as any).hash = "5d7cfaaeef344a5a7bad59b1a3cddb93";
+(node as any).hash = "11ad365185eea49698420ae32d4bae82";
 
 export default node;

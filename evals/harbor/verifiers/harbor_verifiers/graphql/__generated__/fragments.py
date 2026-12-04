@@ -11,18 +11,18 @@ class DatasetEvaluatorFields(BaseModel):
     id: str
     name: str
     input_mapping: "DatasetEvaluatorFieldsInputMapping" = Field(alias="inputMapping")
-    output_configs: Optional[
+    output_configs_override: Optional[
         list[
             Annotated[
                 Union[
-                    "DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfig",
-                    "DatasetEvaluatorFieldsOutputConfigsContinuousAnnotationConfig",
-                    "DatasetEvaluatorFieldsOutputConfigsFreeformAnnotationConfig",
+                    "DatasetEvaluatorFieldsOutputConfigsOverrideCategoricalAnnotationConfig",
+                    "DatasetEvaluatorFieldsOutputConfigsOverrideContinuousAnnotationConfig",
+                    "DatasetEvaluatorFieldsOutputConfigsOverrideFreeformAnnotationConfig",
                 ],
                 Field(discriminator="typename__"),
             ]
         ]
-    ] = Field(alias="outputConfigs")
+    ] = Field(alias="outputConfigsOverride")
     evaluator: Union[
         "DatasetEvaluatorFieldsEvaluatorEvaluator",
         "DatasetEvaluatorFieldsEvaluatorCodeEvaluator",
@@ -34,20 +34,24 @@ class DatasetEvaluatorFieldsInputMapping(BaseModel):
     literal_mapping: Any = Field(alias="literalMapping")
 
 
-class DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfig(BaseModel):
+class DatasetEvaluatorFieldsOutputConfigsOverrideCategoricalAnnotationConfig(BaseModel):
     typename__: Literal["CategoricalAnnotationConfig"] = Field(alias="__typename")
     name: str
     description: Optional[str]
     optimization_direction: OptimizationDirection = Field(alias="optimizationDirection")
-    values: list["DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfigValues"]
+    values: list[
+        "DatasetEvaluatorFieldsOutputConfigsOverrideCategoricalAnnotationConfigValues"
+    ]
 
 
-class DatasetEvaluatorFieldsOutputConfigsCategoricalAnnotationConfigValues(BaseModel):
+class DatasetEvaluatorFieldsOutputConfigsOverrideCategoricalAnnotationConfigValues(
+    BaseModel
+):
     label: str
     score: Optional[float]
 
 
-class DatasetEvaluatorFieldsOutputConfigsContinuousAnnotationConfig(BaseModel):
+class DatasetEvaluatorFieldsOutputConfigsOverrideContinuousAnnotationConfig(BaseModel):
     typename__: Literal["ContinuousAnnotationConfig"] = Field(alias="__typename")
     name: str
     description: Optional[str]
@@ -56,7 +60,7 @@ class DatasetEvaluatorFieldsOutputConfigsContinuousAnnotationConfig(BaseModel):
     upper_bound: Optional[float] = Field(alias="upperBound")
 
 
-class DatasetEvaluatorFieldsOutputConfigsFreeformAnnotationConfig(BaseModel):
+class DatasetEvaluatorFieldsOutputConfigsOverrideFreeformAnnotationConfig(BaseModel):
     typename__: Literal["FreeformAnnotationConfig"] = Field(alias="__typename")
     name: str
     description: Optional[str]

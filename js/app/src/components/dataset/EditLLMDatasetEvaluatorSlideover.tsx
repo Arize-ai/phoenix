@@ -164,7 +164,7 @@ const EditEvaluatorDialog = ({
             literalMapping
             pathMapping
           }
-          outputConfigs {
+          outputConfigsOverride {
             ... on CategoricalAnnotationConfig {
               name
               optimizationDirection
@@ -257,7 +257,7 @@ const EditEvaluatorDialog = ({
     const includeExplanation = inferIncludeExplanationFromPrompt(
       datasetEvaluator.evaluator.promptVersion?.tools
     );
-    const loadedOutputConfigs = (datasetEvaluator.outputConfigs ??
+    const loadedOutputConfigs = (datasetEvaluator.outputConfigsOverride ??
       datasetEvaluator.evaluator.outputConfigs) as
       | Mutable<ClassificationEvaluatorAnnotationConfig>[]
       | undefined;

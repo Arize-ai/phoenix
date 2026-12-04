@@ -109,7 +109,7 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
                 name
                 description
                 ... on DatasetEvaluator {
-                  outputConfigs {
+                  outputConfigsOverride {
                     ... on CategoricalAnnotationConfig {
                       name
                       optimizationDirection
@@ -196,7 +196,7 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
   const evaluatorGlobalName = evaluator.name;
   const evaluatorDescription = datasetEvaluator.description;
   const evaluatorId = evaluator.id;
-  const loadedOutputConfigs = (datasetEvaluator.outputConfigs ??
+  const loadedOutputConfigs = (datasetEvaluator.outputConfigsOverride ??
     evaluator.outputConfigs) as
     | Mutable<
         | ContinuousEvaluatorAnnotationConfig
