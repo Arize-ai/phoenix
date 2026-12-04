@@ -1,0 +1,112 @@
+name: Factory Repro
+
+on:
+  issues:
+    types: [opened, labeled]
+  # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [Claude Issue Triage on Open, Claude Issue Triage Sweep]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  select-issues:
+    if: >-
+      github.repository == 'Arize-ai/phoenix' &&
+      github.ref_name == github.event.repository.default_branch &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == github.event.repository.default_branch) ||
+       (github.event_name == 'issues' &&
+        ((github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'bug')) ||
+         (github.event.action == 'labeled' && contains(fromJSON('["bug","factory-repro"]'), github.event.label.name)))))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+    outputs:
+      issues: ${{ steps.select.outputs.issues }}
+    steps:
+      - name: Select labeled issues
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          TRIAGE_TITLE: ${{ github.event.workflow_run.display_title }}
+          TRIAGE_WORKFLOW: ${{ github.event.workflow_run.name }}
+          TRIAGE_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+          TRIAGE_FINISHED_AT: ${{ github.event.workflow_run.updated_at }}
+        run: |
+          if [[ "$TRIAGE_WORKFLOW" == "Claude Issue Triage on Open" ]]; then
+            if [[ ! "$TRIAGE_TITLE" =~ ^Triage\ issue\ #([1-9][0-9]*)$ ]]; then
+              exit 0
+            fi
+            ISSUE=${BASH_REMATCH[1]}
+          fi
+          if [[ -n "$ISSUE" ]]; then
+            jq -nrc --argjson issue "$ISSUE" '"issues=" + ([$issue] | tojson)' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$TRIAGE_WORKFLOW" != "Claude Issue Triage Sweep" ||
+                -z "$TRIAGE_STARTED_AT" || -z "$TRIAGE_FINISHED_AT" ]]; then
+            exit 0
+          fi
+          # GITHUB_TOKEN label writes do not emit an Actions trigger. Read GitHub's own
+          # event history, scoped to the sweep's label-write window.
+          page=1
+          while :; do
+            events=$(gh api "repos/$GITHUB_REPOSITORY/issues/events?per_page=100&page=$page")
+            jq -r --arg start "$TRIAGE_STARTED_AT" --arg finish "$TRIAGE_FINISHED_AT" '
+              .[] | select(.created_at >= $start and .created_at <= $finish and
+                           .event == "labeled" and .label.name == "bug" and
+                           .actor.login == "github-actions[bot]" and
+                           (.issue.pull_request | not)) | .issue.number
+            ' <<< "$events"
+            if jq -e --arg start "$TRIAGE_STARTED_AT" 'length < 100 or .[-1].created_at < $start' <<< "$events" >/dev/null; then
+              break
+            fi
+            page=$((page + 1))
+          done | jq -cs '"issues=" + (unique | tojson)' -r >> "$GITHUB_OUTPUT"
+
+  reproduce:
+    needs: select-issues
+    if: needs.select-issues.outputs.issues != '' && needs.select-issues.outputs.issues != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        issue: ${{ fromJSON(needs.select-issues.outputs.issues) }}
+    concurrency:
+      group: factory-repro-${{ matrix.issue }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: pyproject.toml
+          resolution-strategy: lowest
+          python-version: "3.12"
+      - name: Load Factory's Managed Agents state
+        run: |
+          git fetch --quiet --depth=1 origin factory-state
+          git show FETCH_HEAD:claude-lock.json > factory/claude-lock.json
+      - name: Screen and reproduce
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
+          ISSUE: ${{ matrix.issue }}
+          TRIGGER_LABEL: ${{ github.event.label.name }}
+        run: |
+          args=(--issue "$ISSUE")
+          if [[ "$TRIGGER_LABEL" == factory-repro ]]; then
+            args+=(--manual)
+          fi
+          uv run --script factory/repro.py "${args[@]}"

@@ -146,6 +146,30 @@ Automatic reviews capture the head SHA from the event that opened the PR as read
 
 A maintainer's part is to label an issue, or a `factory-candidate` someone without write access wrote, answer the questions on a `NEEDS_DECISION` comment, and review PRs once they leave draft, as deeply as the assessment's review depth says. Each run leaves one factory comment. It says the session started, and the result replaces it when the session ends: as a new comment, which notifies, unless the factory posted a review that already did. To run an issue again, re-add the `factory` label. To request another Factory Review, re-add `factory-review`, then act on the verdict label it leaves.
 
+## Reproducing an issue
+
+Factory Repro runs when an issue opens with `bug` or when someone applies `bug`.
+It also checks newly labeled bugs after issue triage, since labels applied with
+`GITHUB_TOKEN` don't trigger another issue workflow. A maintainer with repository
+write access can add or reapply `factory-repro` to explicitly request an attempt.
+
+The admission scanner screens the issue snapshot before the reproducer receives it.
+The agent checks ordinary product behavior using synthetic data against a disposable
+Phoenix instance or local package pinned to the default-branch commit that triggered
+the run. The sandbox has no vaults, GitHub credentials, or external service tools.
+Reports of possible vulnerabilities and reports that need private data or an external
+deployment go to maintainer review.
+
+Factory adds `bug-reproduced` when the attempt confirms the symptom. When a comparable
+test completes without seeing it, Factory adds `cannot reproduce`. Each definitive
+result clears the opposite label. Inconclusive attempts and requests for more details
+leave the result labels alone. The workflow comments on the issue with the result and
+leaves the issue open.
+
+The workflow uses the existing `FACTORY_ANTHROPIC_API_KEY` secret and the resource IDs
+that Factory Sync publishes to `factory-state`. The GitHub job needs `contents: read`
+for checkout and `issues: write` for labels and comments.
+
 ## Previewing a PR
 
 When a factory bug or feature PR leaves draft, `dispatch.py` adds `factory-preview`. A maintainer can also add the label to a same-repository PR opened by a user with Write, Maintain, or Admin access. Forks and `factory/pr-*` copies are excluded.

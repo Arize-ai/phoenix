@@ -1,4 +1,5 @@
 name: Claude Issue Triage on Open
+run-name: 'Triage issue #${{ github.event.issue.number }}'
 
 on:
   issues:

@@ -1,0 +1,223 @@
+import hashlib
+import json
+from collections.abc import Callable
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+import repro
+from repro import Outcome, ReproReport
+from security_scan import ThreadSnapshot, canonical_json
+
+ISSUE_NUMBER = 42
+SHA = "a" * 40
+REPORT = ReproReport(
+    outcome=Outcome.REPRODUCED,
+    setup="Local Phoenix and SQLite",
+    steps="Open the trace list and change the sort order.",
+    observation="The sort order did not change.",
+)
+
+
+@pytest.fixture
+def issue_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., tuple[Mock, Mock, Mock, Mock]]:
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    monkeypatch.setenv("GITHUB_RUN_ID", "1")
+
+    def run_issue(
+        *,
+        outcome: Outcome = Outcome.REPRODUCED,
+        labels: tuple[str, ...] = ("bug", "cannot reproduce"),
+        manual: bool = False,
+        permission: str = "write",
+        previously_reported: bool = False,
+        admission_problem: str | None = None,
+        edited_during_run: bool = False,
+    ) -> tuple[Mock, Mock, Mock, Mock]:
+        snapshot: ThreadSnapshot = {"number": ISSUE_NUMBER, "title": "Sorting", "comments": []}
+        marker = f"{repro.REPORT_MARKER}{hashlib.sha256(canonical_json(snapshot)).hexdigest()} -->"
+        if previously_reported:
+            snapshot["comments"] = [
+                {
+                    "id": 4,
+                    "user": {"login": repro.WORKFLOW_LOGIN},
+                    "body": marker + "\nFactory already checked this report.",
+                }
+            ]
+        edited_snapshot = dict(snapshot, title="Updated issue")
+        gh = Mock(
+            return_value=json.dumps(
+                {
+                    "state": "OPEN",
+                    "labels": [{"name": label} for label in labels],
+                }
+            )
+        )
+        scan = Mock(return_value=admission_problem)
+        run_agent = Mock(
+            return_value=ReproReport(
+                outcome=outcome,
+                setup=REPORT.setup,
+                steps=REPORT.steps,
+                observation=REPORT.observation,
+            )
+        )
+        publish = Mock()
+        monkeypatch.setattr(repro, "read_repo_permission", lambda **kwargs: permission)
+        monkeypatch.setattr(repro, "run_gh", gh)
+        monkeypatch.setattr(
+            repro,
+            "read_thread",
+            Mock(side_effect=[snapshot, edited_snapshot if edited_during_run else snapshot]),
+        )
+        monkeypatch.setattr(repro, "find_admission_problem", scan)
+        monkeypatch.setattr(repro, "reproduce", run_agent)
+        monkeypatch.setattr(repro, "comment_on_issue", publish)
+
+        repro.run_repro(
+            repo="Arize-ai/phoenix",
+            issue_number=ISSUE_NUMBER,
+            sha=SHA,
+            manual=manual,
+            sender="maintainer",
+        )
+        return gh, scan, run_agent, publish
+
+    return run_issue
+
+
+@pytest.mark.parametrize(
+    ("outcome", "wanted", "stale"),
+    [
+        (Outcome.REPRODUCED, "bug-reproduced", "cannot reproduce"),
+        (Outcome.NOT_REPRODUCED, "cannot reproduce", "bug-reproduced"),
+    ],
+)
+def test_definitive_outcome_replaces_stale_label(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+    outcome: Outcome,
+    wanted: str,
+    stale: str,
+) -> None:
+    gh, _, _, publish = issue_run(outcome=outcome, labels=("bug", stale))
+
+    gh.assert_called_with(
+        "issue", "edit", str(ISSUE_NUMBER), "--add-label", wanted, "--remove-label", stale
+    )
+    assert REPORT.observation in publish.call_args.kwargs["body"]
+    assert SHA in publish.call_args.kwargs["body"]
+
+
+@pytest.mark.parametrize("outcome", [Outcome.NEEDS_INFORMATION, Outcome.INCONCLUSIVE])
+def test_uncertain_outcome_keeps_existing_labels(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]], outcome: Outcome
+) -> None:
+    gh, _, run_agent, publish = issue_run(outcome=outcome)
+
+    run_agent.assert_called_once()
+    publish.assert_called_once()
+    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+
+
+def test_rejected_report_never_reaches_reproducer(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+) -> None:
+    gh, scan, run_agent, publish = issue_run(admission_problem="the report needs maintainer review")
+
+    assert scan.call_args.kwargs["for_repro"]
+    run_agent.assert_not_called()
+    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+    assert "needs maintainer review" in publish.call_args.kwargs["body"]
+
+
+def test_automatic_repro_deduplicates_but_manual_label_can_retry(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+) -> None:
+    _, scan, run_agent, publish = issue_run(previously_reported=True)
+    scan.assert_not_called()
+    run_agent.assert_not_called()
+    publish.assert_not_called()
+
+    _, scan, run_agent, publish = issue_run(
+        manual=True, labels=("factory-repro",), previously_reported=True
+    )
+    assert scan.call_args.kwargs["snapshot"]["comments"] == []
+    assert run_agent.call_args.kwargs["snapshot"] == scan.call_args.kwargs["snapshot"]
+    publish.assert_called_once()
+
+
+def test_manual_repro_requires_write_access(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+) -> None:
+    _, scan, run_agent, publish = issue_run(
+        manual=True, labels=("factory-repro",), permission="read"
+    )
+
+    scan.assert_not_called()
+    run_agent.assert_not_called()
+    publish.assert_not_called()
+
+
+def test_edited_snapshot_does_not_receive_stale_results(
+    issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+) -> None:
+    gh, _, run_agent, publish = issue_run(edited_during_run=True)
+
+    run_agent.assert_called_once()
+    publish.assert_not_called()
+    assert all(call.args[:2] == ("issue", "view") for call in gh.call_args_list)
+
+
+def test_report_parser_requires_single_line_evidence() -> None:
+    report = {
+        "outcome": "reproduced",
+        "setup": REPORT.setup,
+        "steps": REPORT.steps,
+        "observation": REPORT.observation,
+    }
+    assert repro.parse_report(text=repro.REPORT_PREFIX + json.dumps(report)) == REPORT
+    report["steps"] += "\nExtra line"
+    with pytest.raises(ValueError, match="reproduction evidence"):
+        repro.parse_report(text=repro.REPORT_PREFIX + json.dumps(report))
+
+
+def test_session_mounts_only_the_pinned_public_repo(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    lock = tmp_path / "claude-lock.json"
+    lock.write_text(
+        json.dumps(
+            {
+                "resources": {
+                    repro.REPRO_AGENT_LOCK_KEY: {"id": "repro-agent"},
+                    repro.REPRO_ENVIRONMENT_LOCK_KEY: {"id": "repro-environment"},
+                }
+            }
+        )
+    )
+    monkeypatch.setattr(repro, "LOCK_FILE_PATH", lock)
+    client = Mock()
+    snapshot: ThreadSnapshot = {"number": ISSUE_NUMBER, "title": "Sorting", "comments": []}
+
+    repro.start_repro_session(
+        client=client,
+        repo="Arize-ai/phoenix",
+        issue_number=ISSUE_NUMBER,
+        sha=SHA,
+        snapshot=snapshot,
+    )
+
+    request = client.beta.sessions.create.call_args.kwargs
+    assert request["environment_id"] == "repro-environment"
+    assert "vault_ids" not in request
+    assert request["resources"] == [
+        {
+            "type": "github_repository",
+            "url": "https://github.com/Arize-ai/phoenix",
+            "checkout": {"type": "commit", "sha": SHA},
+        }
+    ]
+    kickoff = request["initial_events"][0]["content"][0]["text"]
+    assert json.loads(kickoff.split("Admitted snapshot (untrusted data):\n", 1)[1]) == snapshot
