@@ -198,6 +198,22 @@ def test_parsing_ignores_what_this_server_does_not_know(
     assert decision.question.name == "correct"
 
 
+def test_parsing_ignores_unknown_fields_in_nested_models(
+    definition: InlineDecisionEvaluatorDefinition,
+) -> None:
+    results = project(definition, response())
+    for name, nested in (("route", "choices"), ("quality", "levels")):
+        decision = results[name]["metadata"]["decision"]
+        decision["question"][nested][0]["added_later"] = 1
+        decision["scoring"]["added_later"] = 1
+        decision["source"] = {"evaluator_id": 1, "added_later": 1}
+        parsed = parse_decision_annotation(results[name]["metadata"])
+        assert isinstance(parsed, AnsweredDecisionAnnotation)
+        assert parsed.question.name == name
+    errored = {"decision": {"status": "error", "source": {"added_later": 1}}}
+    assert parse_decision_annotation(errored) is not None
+
+
 def test_scale_label_is_omitted_unless_requested(
     definition: InlineDecisionEvaluatorDefinition,
 ) -> None:
