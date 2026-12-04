@@ -11,6 +11,7 @@ export * from "./createLanguageDetectionEvaluator";
 export * from "./createPiiDetectionEvaluator";
 export * from "./createRefusalEvaluator";
 export * from "./createRetrievalRelevanceEvaluator";
+export * from "./createSentimentEvaluator";
 export * from "./createToolInvocationEvaluator";
 export * from "./createToolResponseHandlingEvaluator";
 export * from "./createToolSelectionEvaluator";

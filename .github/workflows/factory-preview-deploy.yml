@@ -14,6 +14,38 @@ permissions:
   contents: read
 
 jobs:
+  announce:
+    name: Comment that the preview is building
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the base branch for the scripts
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: base
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: base/pyproject.toml
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Post this run's PR comment
+        working-directory: base/factory/preview
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          uv run --script deploy.py announce
+          --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --run-url "$RUN_URL"
+
   build:
     name: Build preview images
     runs-on: ubuntu-latest
@@ -197,3 +229,38 @@ jobs:
           --pr "$PR_NUMBER" --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA"
           --seed "$SEED_SUMMARY" --run-url "$RUN_URL"
           --baseline "$PREVIEW_BASELINE" --database "$PREVIEW_DATABASE"
+
+  finish:
+    name: Close out the PR comment
+    needs: [announce, deploy]
+    # Covers failed, cancelled and superseded runs, which never reach the deploy script's comment.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the base branch for the scripts
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: base
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: base/pyproject.toml
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+          enable-cache: false
+      - name: Rewrite the comment if it still says building
+        working-directory: base/factory/preview
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          uv run --script deploy.py finish
+          --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --run-url "$RUN_URL"

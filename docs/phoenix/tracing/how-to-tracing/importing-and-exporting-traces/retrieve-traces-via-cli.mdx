@@ -115,6 +115,7 @@ The commands support additional flags to filter and format the output:
 | `-n, --limit <int>` | `trace list` | Maximum number of traces to fetch | 10 |
 | `--last-n-minutes <int>` | `trace list` | Only fetch traces from the last N minutes | No filter |
 | `--since <timestamp>` | `trace list` | Only fetch traces since a specific time (ISO 8601 format) | No filter |
+| `--error` / `--no-error` | `trace list` | Only fetch traces with (or without) an ERROR span. Mutually exclusive. Requires Phoenix server >= 20.12.0 | No filter |
 | `--project <name>` | `trace get`, `trace list` | Override the configured project | From env |
 | `--format <type>` | All commands | Output format: `pretty`, `json`, or `raw` | `pretty` |
 | `--file <path>` | `trace get` | Save the fetched trace to a file instead of printing | stdout |
@@ -314,8 +315,8 @@ Each span includes [OpenInference](https://github.com/Arize-ai/openinference) se
 ### Debug a Failed Agent Run
 
 ```bash
-# Fetch recent traces and find errors
-px trace list --limit 20 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Fetch recent traces with errors
+px trace list --error --limit 20 --format raw --no-progress | jq .
 ```
 
 Then ask your AI assistant:
@@ -350,9 +351,8 @@ px trace list --limit 50 --format raw --no-progress | \
 The CLI is designed to work seamlessly in shell pipelines:
 
 ```bash
-# Count traces with errors
-px trace list --limit 100 --format raw --no-progress | \
-  jq '[.[] | select(.status == "ERROR")] | length'
+# Count traces with errors (up to 100)
+px trace list --error --limit 100 --format raw --no-progress | jq length
 
 # Extract all LLM models used
 px trace list --limit 50 --format raw --no-progress | \

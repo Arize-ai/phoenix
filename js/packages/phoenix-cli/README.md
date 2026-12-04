@@ -281,7 +281,8 @@ Automatic updates are supported for global `npm`, `pnpm`, `bun`, and standard
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project. All output is JSON.
+Fetch recent traces from the configured project. All output is JSON. With
+`--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # stdout (pretty)
@@ -290,23 +291,27 @@ px trace list ./my-traces --limit 50             # save as JSON files to directo
 px trace list --last-n-minutes 60 --limit 20     # filter by time window
 px trace list --since 2026-01-13T10:00:00Z       # since ISO timestamp
 px trace list --since 2026-01-13T10:00:00Z --until 2026-01-14T10:00:00Z # time range
+px trace list --error --last-n-minutes 60        # only traces with an ERROR span
+px trace list --no-error --limit 20              # only traces with no ERROR spans
 ```
 
-| Option                      | Description                                                 | Default  |
-| --------------------------- | ----------------------------------------------------------- | -------- |
-| `[directory]`               | Save traces as JSON files to directory                      | stdout   |
-| `-n, --limit <number>`      | Number of traces (newest first)                             | 10       |
-| `--last-n-minutes <number>` | Only traces from the last N minutes                         | —        |
-| `--since <timestamp>`       | Traces since ISO timestamp                                  | —        |
-| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive) | —        |
-| `--format <format>`         | `pretty`, `json`, or `raw`                                  | `pretty` |
-| `--no-progress`             | Suppress progress output                                    | —        |
-| `--include-annotations`     | Include trace and span annotations                          | —        |
-| `--include-notes`           | Include trace and span notes                                | —        |
+| Option                      | Description                                                  | Default  |
+| --------------------------- | ------------------------------------------------------------ | -------- |
+| `[directory]`               | Save traces as JSON files to directory                       | stdout   |
+| `-n, --limit <number>`      | Number of traces (newest first)                              | 10       |
+| `--last-n-minutes <number>` | Only traces from the last N minutes                          | —        |
+| `--since <timestamp>`       | Traces since ISO timestamp                                   | —        |
+| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive)  | —        |
+| `--error`                   | Only traces with at least one ERROR span (server >= 20.12.0) | —        |
+| `--no-error`                | Only traces with no ERROR spans (server >= 20.12.0)          | —        |
+| `--format <format>`         | `pretty`, `json`, or `raw`                                   | `pretty` |
+| `--no-progress`             | Suppress progress output                                     | —        |
+| `--include-annotations`     | Include trace and span annotations                           | —        |
+| `--include-notes`           | Include trace and span notes                                 | —        |
 
 ```bash
-# Find ERROR traces
-px trace list --limit 50 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find ERROR traces (filtered on the server; Phoenix >= 20.12.0)
+px trace list --error --limit 50 --format raw --no-progress | jq .
 
 # Sort by duration, take top 5 slowest
 px trace list --limit 20 --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'
@@ -477,6 +482,26 @@ Use `px dataset-versions list <dataset-identifier>` to discover version IDs for
 
 ---
 
+### `px dataset upload <file>`
+
+Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add
+the examples to the dataset named by `--name`, creating it if needed. Rows
+identical to examples already in the dataset are skipped, so appending an
+unchanged file creates nothing, and the output says so. A file with no rows is
+refused instead of creating an empty dataset. The format is detected from the
+extension; use `--file-format` to override it. A `.json` file must contain an
+array of row objects, and an `.arrow` file must be in the Arrow IPC stream
+format. Progress output shows the row count and file size before the upload and
+the elapsed time after it.
+
+```bash
+px dataset upload examples.csv --name qa --input-keys question --output-keys answer
+px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append
+px dataset upload rows.json --name qa --input-keys question --input-keys context --metadata-keys source --format raw --no-progress | jq .dataset_id
+```
+
+---
+
 ### `px dataset-versions list <dataset-identifier>`
 
 List all versions of a dataset by name or ID, newest first. The table shows each
@@ -618,6 +643,49 @@ px prompt get my-evaluator --tag production --format json | jq '.template'
 
 Use `px prompt-versions list <prompt-identifier>` to discover version IDs for
 `--version`.
+
+---
+
+### `px prompt create`
+
+Create a prompt version from a JSON file, from message flags, or from both. If the prompt name already exists, the CLI adds the version as the new latest version. To print the existing latest version instead, pass `--if-not-exists`. The command prints the created or existing prompt version.
+
+```bash
+px prompt create --name greeting --template 'Hello {{name}}'
+px prompt create --name qa --system 'You answer briefly.' --template '{{question}}' --param temperature=0.2
+px prompt create --name qa --model-provider ANTHROPIC --model-name claude-sonnet-5-5 --message 'user={{question}}' --param max_tokens=1024
+px prompt get qa --format json --no-progress > qa.json   # Edit qa.json, then save it as a new version
+px prompt create --name qa --file qa.json
+cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw --no-progress | jq -r '.id'
+```
+
+| Option                           | Description                                                                                                                                                                                                                                                 | Default                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--name <name>`                  | Prompt name (required)                                                                                                                                                                                                                                      | —                                                                               |
+| `--if-not-exists`                | If the prompt exists, print its latest version instead of adding one                                                                                                                                                                                        | —                                                                               |
+| `--file <path>`                  | Prompt version JSON, such as the output of `px prompt get --format json`, or `-` for stdin                                                                                                                                                                  | —                                                                               |
+| `--system <text>`                | System message, placed first                                                                                                                                                                                                                                | —                                                                               |
+| `--messages-file <path>`         | JSON array of messages, or `-` for stdin                                                                                                                                                                                                                    | —                                                                               |
+| `--message <role=text>`          | One message, such as `user=Hello`. You can use this flag more than one time                                                                                                                                                                                 | —                                                                               |
+| `--template <text>`              | User message, placed last                                                                                                                                                                                                                                   | —                                                                               |
+| `--template-file <path>`         | Read the user message from a file, or from stdin with `-`                                                                                                                                                                                                   | —                                                                               |
+| `--model-provider <provider>`    | Model provider, such as `OPENAI`, `ANTHROPIC`, or `GOOGLE`                                                                                                                                                                                                  | The file's provider, then `OPENAI`                                              |
+| `--model-name <name>`            | Model name. Required when no default applies                                                                                                                                                                                                                | The file's model if the provider is unchanged, then `gpt-5.6-luna` for `OPENAI` |
+| `--invocation-parameters <json>` | Invocation parameters as a JSON object                                                                                                                                                                                                                      | —                                                                               |
+| `--param <key=value>`            | One invocation parameter, such as `temperature=0`. It sets a field inside `invocation_parameters.<provider>`. The CLI parses the value as JSON. If the value is not valid JSON, the CLI uses the text as a string. You can use this flag more than one time | —                                                                               |
+| `--tools-file <path>`            | Tools JSON: a tools object, or an array of function tools such as `[{"type": "function", "function": {"name": "search", "parameters": {...}}}]`, or `-` for stdin                                                                                           | —                                                                               |
+| `--response-format-file <path>`  | Response format JSON, or `-` for stdin                                                                                                                                                                                                                      | —                                                                               |
+| `--template-format <format>`     | `MUSTACHE`, `F_STRING`, or `NONE`                                                                                                                                                                                                                           | The file's format, then `MUSTACHE`                                              |
+| `--description <text>`           | Version description. The server also uses it for a new prompt                                                                                                                                                                                               | —                                                                               |
+| `--metadata <json>`              | Prompt metadata as a JSON object. The server uses it only for a new prompt                                                                                                                                                                                  | —                                                                               |
+| `--format <format>`              | `pretty`, `json`, `raw`, or `text`                                                                                                                                                                                                                          | `pretty`                                                                        |
+| `--endpoint <url>`               | Phoenix API endpoint                                                                                                                                                                                                                                        | From env                                                                        |
+| `--api-key <key>`                | Phoenix API key                                                                                                                                                                                                                                             | From env                                                                        |
+| `--no-progress`                  | Disable progress indicators                                                                                                                                                                                                                                 | —                                                                               |
+
+The CLI puts messages in this order: `--system`, `--messages-file`, each `--message`, then `--template`. Message flags replace the messages from `--file`. Other flags replace the matching fields from `--file`. Invocation parameters merge in this order: `--file`, `--invocation-parameters`, then each `--param`. If `--model-provider` changes to a provider with different parameters, for example from `ANTHROPIC` to `OPENAI`, the CLI drops the parameters from `--file`.
+
+The server validates the provider and the invocation parameters. For example, `ANTHROPIC` requires `max_tokens`. Pass at most one of `--template` or `--template-file`. Only one flag can read from stdin. Names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit, for example `my-prompt`.
 
 ---
 

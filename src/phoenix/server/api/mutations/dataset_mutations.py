@@ -1,4 +1,4 @@
-import asyncio
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Optional, cast
@@ -47,8 +47,11 @@ from phoenix.server.api.utils import (
     delete_dataset_and_stop_experiments,
     delete_projects,
     delete_traces,
+    gather_cleanup_tasks,
 )
 from phoenix.server.dml_event import DatasetDeleteEvent, DatasetInsertEvent
+
+logger = logging.getLogger(__name__)
 
 _MAX_REPORTED_EXTERNAL_ID_CONFLICTS = 10
 _MAX_REPORTED_EXAMPLE_IDS = 10
@@ -494,10 +497,11 @@ class DatasetMutationMixin:
         )
         if deleted is None:
             raise NotFound(f"Unknown dataset: {input.dataset_id}")
-        await asyncio.gather(
-            delete_projects(info.context.db, *deleted.project_names),
-            delete_traces(info.context.db, *deleted.eval_trace_ids),
-            return_exceptions=True,
+        await gather_cleanup_tasks(
+            ("projects", delete_projects(info.context.db, *deleted.project_names)),
+            ("eval traces", delete_traces(info.context.db, *deleted.eval_trace_ids)),
+            logger=logger,
+            context=f"dataset {deleted.dataset.id}",
         )
         info.context.event_queue.put(DatasetDeleteEvent((deleted.dataset.id,)))
         return DatasetMutationPayload(

@@ -80,6 +80,8 @@ Submit all changes to `main`.
 
 Feature branches, meaning any long-lived branch other than `main`, are owned by the core maintainers. Community PRs must not target a feature branch or change one. We close PRs that do.
 
+We reserve work on ongoing feature branches and milestones for the Phoenix team. Their umbrella issues and GitHub sub-issues carry the `feature-branch` label. We close community PRs linked to those issues, even when the PR targets `main`.
+
 Code that lands in `main` must be compatible with the latest stable release. It may contain additional features but no breaking changes. We should be able to release a new minor version from the tip of `main` at any time.
 
 ## Bugs

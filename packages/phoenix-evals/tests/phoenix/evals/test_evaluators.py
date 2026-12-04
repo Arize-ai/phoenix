@@ -2,25 +2,30 @@
 import json
 import warnings
 from typing import Any, Dict, List, Optional
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from phoenix.evals._criteria import ClassificationResponse, ClassificationResult
 from phoenix.evals.evaluators import (
     ClassificationEvaluator,
+    Criterion,
     EnforcedString,
     Evaluator,
     LLMEvaluator,
     Score,
     SmartString,
+    _criterion_label_score_map,
+    _validate_criterion,
     create_classifier,
     create_evaluator,
     evaluate_dataframe,
     to_thread,
 )
 from phoenix.evals.llm import LLM, PromptTemplate
+from phoenix.evals.llm.types import ObjectGenerationMethod
 
 
 # --- Shared Mock Classes ---
@@ -32,13 +37,25 @@ class MockLLM(LLM):
         self.provider = "openai"
         self.model = model
 
-    def generate_classification(self, prompt: str, labels, include_explanation: bool, method):
-        return {"label": "good", "explanation": "This is a good result"}
+    @staticmethod
+    def _first_label(labels):
+        return labels[0] if isinstance(labels, list) else next(iter(labels))
 
-    async def async_generate_classification(
-        self, prompt: str, labels, include_explanation: bool, method
+    def generate_classifications(self, prompt, criteria, include_explanation=True, method=None):
+        return ClassificationResponse(
+            results={
+                name: ClassificationResult(
+                    label=self._first_label(c["labels"]),
+                    explanation="This is a good result",
+                )
+                for name, c in criteria.items()
+            }
+        )
+
+    async def async_generate_classifications(
+        self, prompt, criteria, include_explanation=True, method=None
     ):
-        return {"label": "good", "explanation": "This is a good result"}
+        return self.generate_classifications(prompt, criteria, include_explanation, method)
 
 
 class TestScore:
@@ -392,13 +409,13 @@ class TestClassificationEvaluator:
         [
             pytest.param(
                 ["good", "bad"],
-                ["good", "bad"],
+                {"good": None, "bad": None},
                 None,
                 id="List choices with no score mapping",
             ),
             pytest.param(
                 {"good": 1.0, "bad": 0.0},
-                ["good", "bad"],
+                {"good": None, "bad": None},
                 {"good": 1.0, "bad": 0.0},
                 id="Dict choices with score mapping",
             ),
@@ -422,9 +439,165 @@ class TestClassificationEvaluator:
         )
 
         assert evaluator.name == "test_evaluator"
-        assert evaluator.labels == expected_labels
-        assert evaluator.label_score_map == expected_score_map
+        assert evaluator.criteria[0]["labels"] == expected_labels
+        assert _criterion_label_score_map(evaluator.criteria[0]) == expected_score_map
         assert evaluator.include_explanation is True
+
+    @pytest.mark.parametrize(
+        "choices,expected_labels,expected_score_map",
+        [
+            pytest.param(
+                ["good", "bad"],
+                {"good": None, "bad": None},
+                None,
+                id="List choices normalize to one criterion",
+            ),
+            pytest.param(
+                {"good": 1.0, "bad": 0.0},
+                {"good": None, "bad": None},
+                {"good": 1.0, "bad": 0.0},
+                id="Score-map choices normalize to one criterion",
+            ),
+            pytest.param(
+                {"good": (1.0, "Good result"), "bad": (0.0, "Bad result")},
+                {"good": "Good result", "bad": "Bad result"},
+                {"good": 1.0, "bad": 0.0},
+                id="Tuple choices: criterion keeps score map, labels keep descriptions",
+            ),
+        ],
+    )
+    def test_legacy_choices_normalize_to_single_criterion(
+        self, choices, expected_labels, expected_score_map
+    ):
+        """Legacy formats collapse to one criterion named after the evaluator (parity rule)."""
+        evaluator = ClassificationEvaluator(
+            name="test_evaluator",
+            llm=MockLLM(),
+            prompt_template="Test template with {input}",
+            choices=choices,
+            direction="minimize",
+        )
+
+        assert len(evaluator.criteria) == 1
+        criterion = evaluator.criteria[0]
+        assert criterion["name"] == "test_evaluator"
+        assert criterion["instruction"] == ""
+        assert criterion["labels"] == expected_labels
+        assert criterion.get("direction") == "minimize"  # inherits the evaluator's direction
+        if expected_score_map is None:
+            # No scores -> the key is omitted, not set to None.
+            assert "score_map" not in criterion
+        else:
+            assert criterion["score_map"] == expected_score_map
+
+    def test_criteria_list_choices_passthrough(self):
+        """The new List[Criterion] format passes through, one criterion each."""
+        criteria = [
+            Criterion(
+                name="helpfulness", instruction="How helpful", labels={"poor": None, "good": None}
+            ),
+            Criterion(
+                name="accuracy",
+                instruction="How accurate",
+                labels={"wrong": None, "right": None},
+                score_map={"wrong": 0.0, "right": 1.0},
+                direction="minimize",
+            ),
+        ]
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=MockLLM(),
+            prompt_template="Rate this: {input}",
+            choices=criteria,
+            direction="maximize",
+        )
+
+        assert [c["name"] for c in evaluator.criteria] == ["helpfulness", "accuracy"]
+        # Missing per-criterion direction inherits the evaluator's; explicit one is kept.
+        assert evaluator.criteria[0].get("direction") == "maximize"
+        assert evaluator.criteria[1].get("direction") == "minimize"
+        assert evaluator.criteria[0]["labels"] == {"poor": None, "good": None}
+        assert _criterion_label_score_map(evaluator.criteria[0]) is None
+
+    def test_criteria_list_accepts_plain_dicts(self):
+        """Criteria may be given as plain dicts."""
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=MockLLM(),
+            prompt_template="Rate this: {input}",
+            choices=[
+                {
+                    "name": "clarity",
+                    "instruction": "How clear",
+                    "labels": {"no": None, "yes": None},
+                    "score_map": {"no": 0, "yes": 1},
+                },
+            ],
+        )
+
+        assert isinstance(evaluator.criteria[0], dict)
+        assert evaluator.criteria[0]["name"] == "clarity"
+        assert _criterion_label_score_map(evaluator.criteria[0]) == {"no": 0, "yes": 1}
+
+    def test_explicit_method_override_is_forwarded(self, openai_api_key):
+        llm = LLM(provider="openai", model="gpt-4o", client="openai")
+        llm._sync_adapter = MagicMock()
+        llm._sync_adapter.generate_object.return_value = {"quality": {"label": "good"}}
+
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=llm,
+            prompt_template="Rate this: {input}",
+            choices=["good", "bad"],
+            method=ObjectGenerationMethod.TOOL_CALLING,
+        )
+        evaluator.evaluate({"input": "some text"})
+
+        _, kwargs = llm._sync_adapter.generate_object.call_args
+        assert kwargs["method"] is ObjectGenerationMethod.TOOL_CALLING
+
+    async def test_explicit_method_override_is_forwarded_async(self, openai_api_key):
+        llm = LLM(provider="openai", model="gpt-4o", client="openai")
+        llm._async_adapter = MagicMock()
+        llm._async_adapter.async_generate_object = AsyncMock(
+            return_value={"quality": {"label": "good"}}
+        )
+
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=llm,
+            prompt_template="Rate this: {input}",
+            choices=["good", "bad"],
+            method=ObjectGenerationMethod.TOOL_CALLING,
+        )
+        await evaluator.async_evaluate({"input": "some text"})
+
+        _, kwargs = llm._async_adapter.async_generate_object.call_args
+        assert kwargs["method"] is ObjectGenerationMethod.TOOL_CALLING
+
+    @pytest.mark.parametrize(
+        "criterion,match",
+        [
+            pytest.param(
+                {"name": "c", "instruction": "d", "labels": {}},
+                "at least one label",
+                id="empty-labels",
+            ),
+            pytest.param(
+                {"name": "c", "instruction": "d", "labels": ["a", "b"]},
+                "labels must be a label->description dict",
+                id="list-labels",
+            ),
+            pytest.param(
+                {"name": "c", "instruction": "d", "labels": {"a": None}, "score_map": {"z": 1}},
+                "score_map has labels not in labels",
+                id="score-map-unknown-label",
+            ),
+        ],
+    )
+    def test_criterion_validation(self, criterion, match):
+        with pytest.raises(ValueError, match=match):
+            _validate_criterion(criterion)
 
     @pytest.mark.parametrize("choices", [[], {}, None], ids=["empty-list", "empty-dict", "none"])
     def test_classification_evaluator_rejects_empty_choices(self, choices):
@@ -468,9 +641,13 @@ class TestClassificationEvaluator:
         assert result[0].score == 1.0
 
     def test_classification_evaluator_invalid_label(self):
-        """Test classification evaluation with invalid label."""
+        """An invalid label becomes a failure Score (no score/label), not an exception."""
         llm = MockLLM()
-        llm.generate_classification = MagicMock(return_value={"label": "invalid"})
+        llm.generate_classifications = MagicMock(
+            return_value=ClassificationResponse(
+                results={"test_evaluator": ClassificationResult(label="invalid")}
+            )
+        )
 
         template = "Test template with {input}"
         choices = ["good", "bad"]
@@ -479,8 +656,11 @@ class TestClassificationEvaluator:
             name="test_evaluator", llm=llm, prompt_template=template, choices=choices
         )
 
-        with pytest.raises(ValueError, match="received invalid label"):
-            evaluator._evaluate({"input": "test"})
+        [score] = evaluator._evaluate({"input": "test"})
+        assert score.score is None
+        assert score.label is None
+        assert "received invalid label" in score.explanation
+        assert score.metadata["failure_kind"] == "invalid_label"
 
     @pytest.mark.asyncio
     async def test_classification_evaluator_async_evaluate_success(self):
@@ -524,6 +704,182 @@ class TestClassificationEvaluator:
         assert len(result) == 1
         assert result[0].name == "sentiment"
         assert result[0].label == "good"  # MockLLM returns "good"
+
+    def test_multiple_criteria_return_one_score_each(self):
+        """A List[Criterion] evaluator yields one Score per criterion, each with its own
+        name, score map, and direction."""
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=MockLLM(),
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(
+                    name="helpfulness",
+                    instruction="How helpful?",
+                    labels={"good": None, "bad": None},
+                    score_map={"good": 1, "bad": 0},
+                ),
+                Criterion(
+                    name="accuracy",
+                    instruction="How accurate?",
+                    labels={"right": None, "wrong": None},
+                    direction="minimize",
+                ),
+            ],
+        )
+
+        scores = evaluator._evaluate({"text": "..."})
+
+        assert [s.name for s in scores] == ["helpfulness", "accuracy"]
+        # MockLLM returns each criterion's first label.
+        assert scores[0].label == "good" and scores[0].score == 1
+        assert scores[1].label == "right" and scores[1].score is None
+        assert scores[0].direction == "maximize"  # inherited from the evaluator default
+        assert scores[1].direction == "minimize"  # per-criterion override
+        assert all(s.metadata["model"] == "test-model" for s in scores)
+
+    async def test_multiple_criteria_async(self):
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=MockLLM(),
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="a", instruction="qa", labels={"x": None, "y": None}),
+                Criterion(name="b", instruction="qb", labels={"x": None, "y": None}),
+            ],
+        )
+
+        scores = await evaluator._async_evaluate({"text": "..."})
+
+        assert [s.name for s in scores] == ["a", "b"]
+
+    def test_multiple_criteria_invalid_label_isolates_the_failure(self):
+        """An off-list label for one criterion fails only that criterion; siblings are kept."""
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(
+            return_value=ClassificationResponse(
+                results={
+                    "a": ClassificationResult(label="x"),
+                    "b": ClassificationResult(label="nope"),  # invalid for criterion b
+                }
+            )
+        )
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=llm,
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="a", instruction="qa", labels={"x": None, "y": None}),
+                Criterion(name="b", instruction="qb", labels={"x": None, "y": None}),
+            ],
+        )
+
+        scores = {s.name: s for s in evaluator._evaluate({"text": "..."})}
+        # Sibling 'a' is a normal Score; 'b' is an isolated failure (no score/label).
+        assert scores["a"].label == "x"
+        assert scores["b"].score is None
+        assert scores["b"].label is None
+        assert scores["b"].metadata["failure_kind"] == "invalid_label"
+        assert "'b' received invalid label 'nope'" in scores["b"].explanation
+
+    def test_multi_criterion_requires_non_empty_description(self):
+        """User-supplied criteria must each carry a non-empty instruction (the question)."""
+        with pytest.raises(ValueError, match="non-empty instruction"):
+            ClassificationEvaluator(
+                name="review",
+                llm=MockLLM(),
+                prompt_template="review: {text}",
+                choices=[Criterion(name="a", instruction="", labels={"x": None, "y": None})],
+            )
+
+    def test_criteria_list_forwards_description_and_resolves_method(self, openai_api_key):
+        """The List[Criterion] path must send each criterion's ``instruction`` to the backend as
+        that property's ``description``, omit the ``explanation`` property when
+        ``include_explanation=False``, and pick ``TOOL_CALLING`` for criteria whose choices
+        carry descriptions. ``MockLLM`` can't catch these because it ignores both the schema
+        and the ``method`` kwarg, so use a real ``LLM`` with only ``generate_object`` stubbed."""
+        from phoenix.evals import LLM
+
+        llm = LLM(provider="openai", model="gpt-4o", client="openai")
+        llm._sync_adapter = MagicMock()
+        llm._sync_adapter.generate_object.return_value = {"relevance": {"label": "relevant"}}
+
+        criterion = Criterion(
+            name="relevance",
+            instruction="Is the answer relevant to the question?",
+            labels={
+                "relevant": "The answer addresses the question.",
+                "irrelevant": "The answer does not address the question.",
+            },
+            score_map={"relevant": 1, "irrelevant": 0},
+        )
+        evaluator = ClassificationEvaluator(
+            name="my eval",
+            llm=llm,
+            prompt_template="judge: {x}",
+            choices=[criterion],
+            include_explanation=False,
+        )
+
+        [score] = evaluator._evaluate({"x": "1"})
+        assert score.name == "relevance" and score.label == "relevant" and score.score == 1
+
+        args, kwargs = llm._sync_adapter.generate_object.call_args
+        schema = args[1]
+        prop = schema["properties"]["relevance"]
+
+        # instruction reaches the backend as the criterion property's description (instructions).
+        assert prop["description"] == criterion["instruction"]
+        # include_explanation=False => no explanation property on the criterion object.
+        assert "explanation" not in prop["properties"]
+        # choices carrying descriptions => TOOL_CALLING, not AUTO.
+        assert kwargs["method"] == ObjectGenerationMethod.TOOL_CALLING
+
+    def test_choices_list_mixing_criterion_and_string_raises(self):
+        """A list mixing a Criterion with plain strings is rejected, not silently filtered."""
+        with pytest.raises(ValueError, match="mixing them is not supported"):
+            ClassificationEvaluator(
+                name="e",
+                llm=MockLLM(),
+                prompt_template="t {x}",
+                choices=[Criterion(name="q", instruction="d", labels={"a": None, "b": None}), "a"],
+            )
+
+    def test_legacy_empty_name_evaluator_constructs_and_evaluates(self):
+        """Regression: a legacy (non-List[Criterion]) evaluator with an empty name constructed
+        and evaluated on ``main``. The refactor wraps legacy choices in an internally-built
+        Criterion, so the Criterion name check must not leak onto legacy evaluators."""
+        evaluator = ClassificationEvaluator(
+            name="",
+            llm=MockLLM(),
+            prompt_template="t {x}",
+            choices=["good", "bad"],
+        )
+        [score] = evaluator._evaluate({"x": "1"})
+        assert score.name == "" and score.label == "good"
+
+    def test_criteria_list_rejects_empty_name(self):
+        """The List[Criterion] format still rejects an empty criterion name."""
+        with pytest.raises(ValueError, match="Criterion.name must be a non-empty string"):
+            ClassificationEvaluator(
+                name="e",
+                llm=MockLLM(),
+                prompt_template="t {x}",
+                choices=[Criterion(name="", instruction="d", labels={"a": None, "b": None})],
+            )
+
+    def test_multi_criterion_rejects_duplicate_names(self):
+        """Two criteria sharing a name would collapse to one question, so it is rejected."""
+        with pytest.raises(ValueError, match="names must be unique.*'q'"):
+            ClassificationEvaluator(
+                name="review",
+                llm=MockLLM(),
+                prompt_template="review: {text}",
+                choices=[
+                    Criterion(name="q", instruction="d", labels={"a": None, "b": None}),
+                    Criterion(name="q", instruction="d2", labels={"a": None, "c": None}),
+                ],
+            )
 
 
 class TestCreateEvaluatorAsync:
@@ -767,6 +1123,31 @@ class TestCreateEvaluatorDecorator:
     @pytest.mark.parametrize(
         ("returned", "expected_score", "expected_label"),
         [
+            ((0.8, True), 0.8, "True"),
+            ((True, 0.8), 0.8, "True"),
+            ((False, 0.25), 0.25, "False"),
+            ((1, False), 1, "False"),
+            ((True,), 1.0, "True"),
+            ((True, False), 0.0, "True"),
+            ((0.8,), 0.8, None),
+        ],
+    )
+    def test_create_evaluator_tuple_number_and_bool_ignore_order(
+        self, returned, expected_score, expected_label
+    ):
+        """A bool is the label and a number is the score, whichever comes first."""
+
+        @create_evaluator(name="order_evaluator", kind="code")
+        def test_func(input_text: str) -> tuple:
+            return returned
+
+        score = test_func.evaluate({"input_text": "test"})[0]
+        assert score.score == expected_score
+        assert score.label == expected_label
+
+    @pytest.mark.parametrize(
+        ("returned", "expected_score", "expected_label"),
+        [
             pytest.param(np.int64(3), 3, None, id="np.int64"),
             pytest.param(np.float32(0.25), 0.25, None, id="np.float32"),
             pytest.param(np.bool_(True), 1.0, "True", id="np.bool_"),
@@ -916,8 +1297,8 @@ class TestFactoryFunctions:
     @pytest.mark.parametrize(
         "choices,expected_labels",
         [
-            pytest.param(["good", "bad"], ["good", "bad"], id="List choices"),
-            pytest.param({"good": 1.0, "bad": 0.0}, ["good", "bad"], id="Dict choices"),
+            pytest.param(["good", "bad"], {"good": None, "bad": None}, id="List choices"),
+            pytest.param({"good": 1.0, "bad": 0.0}, {"good": None, "bad": None}, id="Dict choices"),
         ],
     )
     def test_create_classifier_basic(self, choices, expected_labels):
@@ -931,7 +1312,7 @@ class TestFactoryFunctions:
 
         assert isinstance(evaluator, ClassificationEvaluator)
         assert evaluator.name == "test_classifier"
-        assert evaluator.labels == expected_labels
+        assert evaluator.criteria[0]["labels"] == expected_labels
         assert evaluator.llm == llm
 
     @pytest.mark.parametrize("choices", [[], {}, None], ids=["empty-list", "empty-dict", "none"])
@@ -970,6 +1351,59 @@ class TestIntrospectionAndSchema:
         # Only 'a' should be required
         assert set(schema["input_schema"]["required"]) == {"a"}
         assert schema["input_schema"]["properties"]["k"]["type"] in {"integer", "number"}
+
+    def test_describe_criteria_empty_for_non_classification(self):
+        @create_evaluator(name="simple_eval", direction="maximize")
+        def simple_eval(output: str) -> Score:
+            return Score(score=1.0)
+
+        # A non-classification evaluator has no criteria.
+        assert simple_eval.describe()["criteria"] == []
+
+    def test_describe_criteria_single_criterion_classifier(self):
+        evaluator = ClassificationEvaluator(
+            name="relevance",
+            llm=MockLLM(),
+            prompt_template="judge: {x}",
+            choices={"relevant": (1, "addresses it"), "irrelevant": 0},
+        )
+        [criterion] = evaluator.describe()["criteria"]
+        assert criterion["name"] == "relevance"
+        assert "kind" not in criterion  # kind is the evaluator's, at the top level only
+        # labels is a uniform {label: description|None} map.
+        assert criterion["labels"] == {"relevant": "addresses it", "irrelevant": None}
+        assert criterion["score_map"] == {"relevant": 1, "irrelevant": 0}
+
+    def test_describe_criteria_multi_criterion_one_entry_each(self):
+        evaluator = ClassificationEvaluator(
+            name="quality",
+            llm=MockLLM(),
+            prompt_template="review: {x}",
+            direction="maximize",
+            choices=[
+                Criterion(
+                    name="helpfulness",
+                    instruction="How helpful?",
+                    labels={"poor": None, "good": None},
+                ),
+                Criterion(
+                    name="accuracy",
+                    instruction="How accurate?",
+                    labels={"wrong": None, "right": None},
+                    score_map={"wrong": 0, "right": 1},
+                    direction="minimize",
+                ),
+            ],
+        )
+        criteria = evaluator.describe()["criteria"]
+        assert [c["name"] for c in criteria] == ["helpfulness", "accuracy"]
+        # Per-criterion direction is reflected (inherited vs explicit).
+        assert criteria[0]["direction"] == "maximize"
+        assert criteria[1]["direction"] == "minimize"
+        # Bare label list -> all-None label map, no score map.
+        assert criteria[0]["labels"] == {"poor": None, "good": None}
+        assert criteria[0].get("score_map") is None
+        assert criteria[1]["score_map"] == {"wrong": 0, "right": 1}
 
 
 class TestEvaluatorRequiredFieldsAndBinding:
@@ -1543,6 +1977,55 @@ class TestEvaluateDataframe:
         assert exec_details[0]["status"] == "COMPLETED"
         assert exec_details[1]["status"] == "FAILED"
         assert len(exec_details[1]["exceptions"]) > 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    @pytest.mark.parametrize("fail_all", [True, False], ids=["all_fail", "partial_fail"])
+    async def test_rerun_clears_scores_of_failed_rows(self, run_async: bool, fail_all: bool):
+        """Re-evaluating a result DataFrame must not keep scores from the previous run."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        failing_texts: set[str] = set()
+
+        @create_evaluator(name="rerun_quality", kind="code")
+        def quality(text: str) -> float:
+            if text in failing_texts:
+                raise ValueError(f"cannot evaluate {text}")
+            return float(len(text))
+
+        @create_evaluator(name="unrelated", kind="code")
+        def unrelated(text: str) -> float:
+            return float(len(text) + 10)
+
+        async def evaluate(dataframe: pd.DataFrame, evaluators: List[Evaluator]) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=evaluators,
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        dataframe = pd.DataFrame({"text": ["first", "second"]}, index=[10, 20])
+        first = await evaluate(dataframe, [quality, unrelated])
+        assert [score["score"] for score in first["rerun_quality_score"]] == [5.0, 6.0]
+        first_snapshot = first.copy(deep=True)
+
+        failing_texts.update(dataframe["text"] if fail_all else ["first"])
+        result = await evaluate(first, [quality])
+
+        pd.testing.assert_frame_equal(first, first_snapshot)
+        pd.testing.assert_series_equal(result["unrelated_score"], first_snapshot["unrelated_score"])
+        statuses = [details["status"] for details in result["rerun_quality_execution_details"]]
+        assert statuses == (["FAILED", "FAILED"] if fail_all else ["FAILED", "COMPLETED"])
+        for text, score in zip(result["text"], result["rerun_quality_score"]):
+            if text in failing_texts:
+                assert score is None
+            else:
+                assert score["score"] == float(len(text))
 
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
