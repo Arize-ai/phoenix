@@ -382,6 +382,9 @@ Pydantic models in `decision_evaluators.py` that both writers build from:
 
 A field that has no value is omitted, never written as null, as in run outputs;
 readers treat a missing field as unset.
+Any client can write this metadata, so the server parses it leniently: unknown
+fields are ignored, and an answer of a type it doesn't know is read as no answer
+while the rest of the payload is kept.
 
 GraphQL exposes a typed decision result on experiment-run, span, trace, and
 session annotations, parsed with the same models and null when the metadata

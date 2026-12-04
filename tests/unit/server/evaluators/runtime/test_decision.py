@@ -26,6 +26,7 @@ from phoenix.server.api.helpers.decision_clients import (
 )
 from phoenix.server.evaluators.runtime.base import EvaluationResult
 from phoenix.server.evaluators.runtime.decision import (
+    AnsweredDecisionAnnotation,
     DecisionEvaluator,
     parse_decision_annotation,
     project_decision_response,
@@ -177,6 +178,24 @@ def test_metadata_that_does_not_match_the_format_is_not_a_decision() -> None:
     assert parse_decision_annotation({}) is None
     assert parse_decision_annotation({"decision": {"status": "answered"}}) is None
     assert parse_decision_annotation({"decision": {"status": "error"}}) is not None
+
+
+def test_parsing_ignores_what_this_server_does_not_know(
+    definition: InlineDecisionEvaluatorDefinition,
+) -> None:
+    metadata = project(definition, response())["correct"]["metadata"]
+    metadata["decision"]["answer"]["reason"] = "SAFETY"
+    metadata["decision"]["question"]["hint"] = "new"
+    metadata["decision"]["added_later"] = True
+    decision = parse_decision_annotation(metadata)
+    assert isinstance(decision, AnsweredDecisionAnnotation)
+    assert decision.answer == PredicateAnswer(probability=0.8)
+
+    metadata["decision"]["answer"] = {"type": "multi_choice", "choices": ["a", "b"]}
+    decision = parse_decision_annotation(metadata)
+    assert isinstance(decision, AnsweredDecisionAnnotation)
+    assert decision.answer is None
+    assert decision.question.name == "correct"
 
 
 def test_scale_label_is_omitted_unless_requested(
