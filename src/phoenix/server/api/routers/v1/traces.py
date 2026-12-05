@@ -788,7 +788,12 @@ async def transfer_traces(
         )
         traces = (
             await session.execute(
-                select(models.Trace.id, models.Trace.trace_id, models.Trace.project_rowid).where(
+                select(
+                    models.Trace.id,
+                    models.Trace.trace_id,
+                    models.Trace.project_rowid,
+                    models.Trace.project_session_rowid,
+                ).where(
                     or_(
                         models.Trace.id.in_(trace_rowids),
                         models.Trace.trace_id.in_(otel_trace_ids),
@@ -806,6 +811,11 @@ async def transfer_traces(
         if len(source_project_rowids) > 1:
             raise HTTPException(
                 detail="Cannot transfer traces from multiple projects",
+                status_code=422,
+            )
+        if any(trace.project_session_rowid is not None for trace in traces):
+            raise HTTPException(
+                detail="Cannot transfer traces attached to a session",
                 status_code=422,
             )
         result = await session.execute(

@@ -1,5 +1,5 @@
 from asyncio import sleep
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -15,7 +15,7 @@ from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue, KeyValue
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 from opentelemetry.proto.trace.v1.trace_pb2 import ResourceSpans, ScopeSpans
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -817,3 +817,44 @@ async def test_transfer_traces_unparseable_identifier(
         },
     )
     assert response.status_code == 404
+
+
+async def test_transfer_traces_rejects_session_attached_trace(
+    db: DbSessionFactory,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    src_rowid, trace_rowids = await _project_with_traces(db, "session-src", 2, "8888")
+    dest_rowid, _ = await _project_with_traces(db, "session-dst", 0, "8889")
+    async with db() as session:
+        session_rowid = await session.scalar(
+            insert(models.ProjectSession)
+            .values(
+                session_id="rest-session-1",
+                project_id=src_rowid,
+                start_time=datetime.now(timezone.utc),
+                end_time=datetime.now(timezone.utc),
+            )
+            .returning(models.ProjectSession.id)
+        )
+        assert session_rowid is not None
+        await session.execute(
+            update(models.Trace)
+            .where(models.Trace.id == trace_rowids[0])
+            .values(project_session_rowid=session_rowid)
+        )
+    response = await httpx_client.post(
+        "v1/traces/transfer",
+        json={
+            "trace_identifiers": [str(GlobalID("Trace", str(rowid))) for rowid in trace_rowids],
+            "destination_project_identifier": "session-dst",
+        },
+    )
+    assert response.status_code == 422
+    assert "Cannot transfer traces attached to a session" in response.text
+    async with db() as session:
+        project_rowids = (
+            await session.scalars(
+                select(models.Trace.project_rowid).where(models.Trace.id.in_(trace_rowids))
+            )
+        ).all()
+    assert set(project_rowids) == {src_rowid}

@@ -256,6 +256,57 @@ class TestTraceTransferMutationMixin:
         )
         assert result.errors
 
+    async def test_transfer_traces_fails_with_session_attached_trace(
+        self,
+        gql_client: AsyncGraphQLClient,
+        trace_transfer_fixture: dict[str, int],
+        db: DbSessionFactory,
+    ) -> None:
+        source_project_id = trace_transfer_fixture["source_project_id"]
+        dest_project_id = trace_transfer_fixture["dest_project_id"]
+        trace1_id = trace_transfer_fixture["trace1_id"]
+
+        async with db() as session:
+            session_rowid = await session.scalar(
+                select(models.ProjectSession.id).where(
+                    models.ProjectSession.project_id == source_project_id
+                )
+            )
+            assert session_rowid is not None
+            session_trace_id = await session.scalar(
+                insert(models.Trace)
+                .values(
+                    trace_id="test-session-trace-id",
+                    project_rowid=source_project_id,
+                    project_session_rowid=session_rowid,
+                    start_time=datetime.fromisoformat("2021-01-01T00:02:00.000+00:00"),
+                    end_time=datetime.fromisoformat("2021-01-01T00:03:00.000+00:00"),
+                )
+                .returning(models.Trace.id)
+            )
+            assert session_trace_id is not None
+
+        result = await gql_client.execute(
+            self.TRANSFER_TRACES_MUTATION,
+            variables={
+                "traceIds": [
+                    str(GlobalID("Trace", str(trace1_id))),
+                    str(GlobalID("Trace", str(session_trace_id))),
+                ],
+                "projectId": str(GlobalID("Project", str(dest_project_id))),
+            },
+        )
+        assert result.errors
+        assert "Cannot transfer traces attached to a session" in result.errors[0].message
+
+        async with db() as session:
+            traces = (
+                await session.scalars(
+                    select(models.Trace).where(models.Trace.id.in_([trace1_id, session_trace_id]))
+                )
+            ).all()
+            assert all(trace.project_rowid == source_project_id for trace in traces)
+
 
 @pytest.fixture
 async def trace_transfer_fixture(db: DbSessionFactory) -> dict[str, int]:
@@ -292,7 +343,6 @@ async def trace_transfer_fixture(db: DbSessionFactory) -> dict[str, int]:
             .values(
                 trace_id="test-trace-id-1",
                 project_rowid=source_project_id,
-                project_session_rowid=session_id,
                 start_time=datetime.fromisoformat("2021-01-01T00:00:00.000+00:00"),
                 end_time=datetime.fromisoformat("2021-01-01T00:01:00.000+00:00"),
             )
@@ -364,7 +414,6 @@ async def trace_transfer_fixture(db: DbSessionFactory) -> dict[str, int]:
             .values(
                 trace_id="test-trace-id-2",
                 project_rowid=source_project_id,
-                project_session_rowid=session_id,
                 start_time=datetime.fromisoformat("2021-01-01T00:01:00.000+00:00"),
                 end_time=datetime.fromisoformat("2021-01-01T00:02:00.000+00:00"),
             )
