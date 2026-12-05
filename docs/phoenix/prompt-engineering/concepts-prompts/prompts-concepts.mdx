@@ -72,7 +72,8 @@ F-String variables use single `{`s:
 ```
 
 Use named fields such as `{question}`. Positional fields such as `{}` and `{0}` are unsupported.
-Use dot notation for nested fields, such as `{user.name}`, and integer indices for list items, such as `{items[0]}`.
+In dataset runs and SDK or API calls, use dot notation for nested fields such as `{user.name}` and integer indices for list items such as `{items[0]}`.
+For manual Playground inputs, use flat names such as `{user_name}`.
 
 Double each brace to render it literally. For example, `{{example}}` renders as `{example}` without adding a Playground input.
 
