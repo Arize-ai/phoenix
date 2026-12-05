@@ -1726,11 +1726,13 @@ class TestMiniMaxProvider:
     def test_registry_includes_target_models(self) -> None:
         assert PLAYGROUND_CLIENT_REGISTRY.list_models(GenerativeProviderKey.MINIMAX) == [
             "MiniMax-M3.1-Flash",
+            "MiniMax-M4",
             "MiniMax-M3",
         ]
 
     @pytest.mark.parametrize(
-        "model_name", ["MiniMax-M3.1-Flash", "MiniMax-M3", "MiniMax-M2.7", "custom-model"]
+        "model_name",
+        ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "custom-model"],
     )
     def test_registry_preserves_custom_model_support(self, model_name: str) -> None:
         assert (
@@ -1745,7 +1747,7 @@ class TestMiniMaxProvider:
             ("https://api.minimaxi.com/v1", "https://api.minimaxi.com/v1/"),
         ],
     )
-    @pytest.mark.parametrize("model_name", ["MiniMax-M3.1-Flash", "MiniMax-M3"])
+    @pytest.mark.parametrize("model_name", ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"])
     async def test_builtin_client_uses_configured_endpoint(
         self,
         db: DbSessionFactory,
