@@ -313,19 +313,26 @@ async def _get_pydantic_ai_model_from_generative_model_custom_provider(
             provider=anthropic_provider,
         )
     if config.type == "google_genai":
+        from google.genai.client import Client as GoogleGenAIClient
+        from google.genai.types import HttpOptions
+
         google_kwargs = config.google_genai_client_kwargs
         http_options = google_kwargs.http_options if google_kwargs else None
-        # TODO(mikeldking): preserve get_client_factory timeout semantics when
-        # custom Google provider headers are configured.
-        google_provider = GoogleProvider(
+        google_client = GoogleGenAIClient(
             api_key=config.google_genai_authentication_method.api_key,
-            base_url=http_options.base_url if http_options else None,
-            http_client=(
-                httpx2.AsyncClient(headers=http_options.headers)
-                if http_options and http_options.headers
-                else None
+            vertexai=False,
+            http_options=HttpOptions(
+                api_version="v1beta",
+                timeout=1_200_000,
+                base_url=http_options.base_url if http_options else None,
+                httpx_async_client=(
+                    httpx2.AsyncClient(headers=http_options.headers)
+                    if http_options and http_options.headers
+                    else None
+                ),
             ),
         )
+        google_provider = GoogleProvider(client=google_client)
         return GoogleModel(model_name, provider=google_provider)
     if config.type == "aws_bedrock":
         bedrock_kwargs = config.aws_bedrock_client_kwargs
@@ -437,7 +444,15 @@ def _get_pydantic_ai_model_from_builtin_provider(
                 "An API key is required for Google GenAI models. "
                 "Set GEMINI_API_KEY or GOOGLE_API_KEY in the environment or Phoenix secrets."
             )
-        google_provider = GoogleProvider(api_key=api_key)
+        from google.genai.client import Client as GoogleGenAIClient
+        from google.genai.types import HttpOptions
+
+        google_client = GoogleGenAIClient(
+            api_key=api_key,
+            vertexai=False,
+            http_options=HttpOptions(api_version="v1beta", timeout=1_200_000),
+        )
+        google_provider = GoogleProvider(client=google_client)
         return GoogleModel(params.model_name, provider=google_provider)
     if params.provider == ModelProvider.AWS:
         bedrock_provider = BedrockProvider(
