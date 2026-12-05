@@ -292,6 +292,39 @@ class TestAzureOpenAIDecisions:
                     decrypt=lambda value: value,
                 )
 
+    async def test_a_request_endpoint_without_a_key_never_uses_default_credentials(
+        self, db: DbSessionFactory
+    ) -> None:
+        async with db() as session:
+            with pytest.raises(BadRequest, match="A custom Azure endpoint requires an API key"):
+                await get_decision_client(
+                    provider=GenerativeProviderKey.AZURE_OPENAI,
+                    model_name=AZURE_DEPLOYMENT,
+                    base_url="https://attacker.openai.azure.com",
+                    credentials=None,
+                    session=session,
+                    decrypt=lambda value: value,
+                )
+
+    async def test_the_server_endpoint_in_the_request_uses_the_server_key(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("AZURE_OPENAI_API_KEY", "azure-key")
+        monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", AZURE_ENDPOINT)
+        async with db() as session:
+            client = await get_decision_client(
+                provider=GenerativeProviderKey.AZURE_OPENAI,
+                model_name=AZURE_DEPLOYMENT,
+                base_url=f"{AZURE_ENDPOINT.upper()}:443/",
+                credentials=None,
+                session=session,
+                decrypt=lambda value: value,
+            )
+        with respx.mock(assert_all_called=True) as router:
+            route = router.post(AZURE_DECISIONS_URL).respond(200, json=OPENAI_DECISION_RESPONSE)
+            await client.create(request=REQUEST, tracer=_tracer())
+        assert route.calls[0].request.headers["authorization"] == "Bearer azure-key"
+
     async def test_a_missing_endpoint_names_the_variable(self, db: DbSessionFactory) -> None:
         async with db() as session:
             with pytest.raises(

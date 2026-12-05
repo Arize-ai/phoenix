@@ -31,8 +31,9 @@ class BuiltInDecisionConnectionInput:
         description=(
             "Send the request to this endpoint instead of the provider default. For Azure "
             "OpenAI, this is the resource endpoint (https://<resource>.openai.azure.com). "
-            "Requires an API key in `credentials` or a stored secret; the server-configured "
-            "key is never sent to a custom URL."
+            "Stored secrets and server environment variables are sent only to the "
+            "provider's own or the server-configured endpoint; for any other endpoint, "
+            "provide the API key in `credentials`."
         ),
     )
     credentials: Optional[list[GenerativeCredentialInput]] = strawberry.field(

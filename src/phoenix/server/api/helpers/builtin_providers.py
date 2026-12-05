@@ -58,6 +58,9 @@ class BuiltInEndpoint:
     base_url_drops_v1: bool = False
     """Strip a trailing ``/v1`` when ``base_url_env_var`` is shared with an OpenAI-compatible
     ``.../v1`` chat endpoint but this SDK appends ``/v1/...`` itself."""
+    sdk_base_url: Optional[str] = None
+    """The URL the SDK uses when given none. A request URL with its origin is the
+    provider's own destination, not a custom one."""
     organization_env_var: Optional[str] = None
     project_env_var: Optional[str] = None
 
@@ -137,7 +140,8 @@ async def resolve_provider_api_key(
     used there, otherwise any member could send them to a host they control. When a
     destination is supplied and no request credential is present, the request is
     rejected if a stored secret or environment variable exists; if none exists there
-    is nothing to leak and None is returned.
+    is nothing to leak and None is returned. A URL with the same origin as the server's
+    own destination is not client-supplied and is passed as None.
     """
     for name in env_var_names:
         if from_input := get_credential_from_input(credentials, name):
@@ -175,6 +179,30 @@ def _host(url: str) -> str:
     return urlsplit(url).netloc.lower()
 
 
+def _get_custom_destination(*, requested_url: str | None, server_url: str | None) -> str | None:
+    """Return ``requested_url`` unless it has the same origin as ``server_url``.
+
+    The scheme, host and port decide who receives the key, so another path on the
+    server's own destination is not custom.
+    """
+    if requested_url is None or server_url is None:
+        return requested_url
+    try:
+        if _get_origin(requested_url) == _get_origin(server_url):
+            return None
+    except ValueError:
+        pass
+    return requested_url
+
+
+def _get_origin(url: str) -> tuple[str, str | None, int | None]:
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    return scheme, parts.hostname, parts.port or {"http": 80, "https": 443}.get(scheme)
+
+
 def _strip_v1_path_suffix(url: str) -> str:
     from urllib.parse import urlsplit, urlunsplit
 
@@ -207,11 +235,10 @@ async def resolve_builtin_config(
     """Resolve ``endpoint`` into a provider config using request overrides, DB secrets,
     and env vars."""
     client_base_url = (base_url or "").strip() or None
-    resolved = (
-        client_base_url
-        or (getenv(endpoint.base_url_env_var) if endpoint.base_url_env_var else None)
-        or endpoint.default_base_url
-    )
+    server_base_url = (
+        getenv(endpoint.base_url_env_var) if endpoint.base_url_env_var else None
+    ) or endpoint.default_base_url
+    resolved = client_base_url or server_base_url
     if resolved is None and endpoint.base_url_required:
         example = f" (e.g., {endpoint.base_url_example})" if endpoint.base_url_example else ""
         raise BadRequest(
@@ -231,7 +258,10 @@ async def resolve_builtin_config(
             session=session,
             decrypt=decrypt,
             env_var_names=endpoint.api_key_env_vars,
-            client_base_url=client_base_url,
+            client_base_url=_get_custom_destination(
+                requested_url=client_base_url,
+                server_url=server_base_url or endpoint.sdk_base_url,
+            ),
         )
         if not api_key and _requires_key(endpoint, resolved):
             raise BadRequest(
@@ -284,7 +314,8 @@ async def resolve_azure_openai_config(
     """Resolve built-in Azure OpenAI from the request, stored secrets, and environment.
 
     ``endpoint`` is the request's resource URL (``https://<resource>.openai.azure.com``).
-    Only a key supplied with the request is sent to that URL. With no endpoint in the request
+    Unless it has the same origin as ``AZURE_OPENAI_ENDPOINT``, only a key supplied with
+    the request is sent to it. With no endpoint in the request
     and no key at all, the config uses default Azure credentials.
 
     Args:
@@ -301,17 +332,21 @@ async def resolve_azure_openai_config(
 
     Raises:
         BadRequest: No endpoint is configured, the endpoint is not a usable URL, or the
-            only available key is the server's and the request supplied an endpoint.
+            only available key is the server's and the request supplied a custom endpoint.
     """
     endpoint_override = (endpoint or "").strip() or None
+    server_endpoint = getenv("AZURE_OPENAI_ENDPOINT")
+    custom_endpoint = _get_custom_destination(
+        requested_url=endpoint_override, server_url=server_endpoint
+    )
     api_key = await resolve_provider_api_key(
         credentials=credentials,
         session=session,
         decrypt=decrypt,
         env_var_names=("AZURE_OPENAI_API_KEY",),
-        client_base_url=endpoint_override,
+        client_base_url=custom_endpoint,
     )
-    if endpoint_override and not api_key:
+    if custom_endpoint and not api_key:
         # Default Azure credentials are server-held identity; they must not reach a
         # requester-chosen host either.
         raise BadRequest(
@@ -319,7 +354,7 @@ async def resolve_azure_openai_config(
             "stored secrets, server environment variables and default credentials are "
             "not sent to custom endpoints."
         )
-    azure_endpoint = endpoint_override or getenv("AZURE_OPENAI_ENDPOINT")
+    azure_endpoint = endpoint_override or server_endpoint
     if not azure_endpoint:
         raise BadRequest(
             f"An Azure endpoint is required for Azure OpenAI {models_label}. "
