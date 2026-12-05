@@ -413,12 +413,14 @@ The current baseline is indicated by a **baseline** badge next to the experiment
 
 ## Compare Experiment Runs
 
-In Phoenix 22.1 or later, open the experiment comparison for a dataset. Select an example row in the grid or list to open the side-by-side panel. The base experiment stays on the left. Choose the comparison experiment on the right.
+Open a dataset's **Experiments** tab, select the experiments, and choose **Compare**.
+
+The side-by-side panel requires Phoenix 22.1.0 or later. Open it by selecting an example row in the grid or list. The base experiment stays on the left. Its **baseline** badge marks the reference for this comparison. The dataset can have a different saved baseline. Choose a comparison experiment on the right.
 
 - In **Details**, compare annotations, outputs, reference outputs, inputs, and metadata. Read annotation deltas relative to the base experiment.
 - In **Traces**, inspect each run’s trace and select spans independently in each lane.
 
-Press `j` or `k` to change the example. Use the left and right arrow keys to step through repetitions in the active lane. Press `Esc` to close the panel.
+Press `j` or the down arrow for the next example. Press `k` or the up arrow for the previous example. If a lane has more than one repetition, focus that lane and use the left or right arrow to change repetitions. Press `Esc` to close the panel.
 
 Copy the page URL to share the selected example, comparison experiment, mode, and repetition in each lane.
 
