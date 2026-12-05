@@ -6,7 +6,7 @@ Audit logs are records of the actions in an organization and its sandboxes: who 
 
 Daytona records audit logs for every organization. Each entry records an action, the actor and credential behind it, its target, and the result. Management-plane actions, such as changes to members and credentials, are always recorded, and the capture of workload-plane actions, such as sandbox activity, can be turned off. Entries are retained for 365 days.
 
-Use audit logs to trace security incidents and review member access and role changes for compliance. Read them in the dashboard, or query them with the CLI and the API to filter entries in scripts. Querying them requires the Enterprise [plan](../platform/billing.md#get-the-plan), and entries are recorded on every plan.
+Use audit logs to trace security incidents and review member access and role changes for compliance. Read them in the dashboard, or query them programmatically to filter entries in scripts. Querying them requires the Enterprise [plan](../platform/billing.md#get-the-plan), and entries are recorded on every plan.
 
 ## Contents
 
@@ -39,8 +39,6 @@ The audit log of an organization holds the entries of each project, and of organ
 
 List audit logs from the dashboard to inspect single entries, or programmatically to collect them in a script. The list returns entries newest first, one page at a time, and each page holds the cursor of the next one. On plans other than Enterprise, the dashboard shows the audit log table as disabled and empty under an Enterprise notice.
 
-**Dashboard columns:**
-
 | **Column**                | **Description**                                |
 | ------------------------- | ---------------------------------------------- |
 | **Time**                  | The timestamp of the action.                   |
@@ -61,10 +59,6 @@ daytona audit list --org {organizationId}
 | **Flag** | **Description** |
 | --- | --- |
 | `--org` | Sets the organization to read.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
 
 **API:**
 
@@ -88,6 +82,9 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs' \
       "actor_email": "user@example.com",
       "actor_key_id": null,
       "actor_key_prefix": null,
+      "actor_service_account_id": null,
+      "actor_created_by": null,
+      "actor_partner": null,
       "action": "create",
       "target_type": "sandbox",
       "target_id": "{sandboxId}",
@@ -104,11 +101,7 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `org_id` | Sets the organization to read.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
+| `cursor` | Continues from a previous page. |
 
 ### Filter audit logs
 
@@ -134,7 +127,7 @@ daytona audit list --org {organizationId} --limit 100 --action create --target-t
 | **Flag** | **Description** |
 | --- | --- |
 | `--action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
-| `--action-not-in` | Leaves out entries with any of the listed actions.<br />**Format:** a comma-separated list<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `stop,start` |
+| `--action-not-in` | Leaves out entries with any of the listed actions.<br />**Maximum:** 100 actions<br />**Format:** a comma-separated list<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `stop,start` |
 | `--actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
 | `--all` | Lists every page. |
 | `--cursor` | Continues from a previous page. |
@@ -144,10 +137,6 @@ daytona audit list --org {organizationId} --limit 100 --action create --target-t
 | `--status` | Filters by HTTP status code.<br />**Example:** `500` |
 | `--target-id` | Filters by the ID of the affected resource. |
 | `--target-type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
 
 **API:**
 
@@ -160,6 +149,7 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs?limit=100&action=
 | --- | --- |
 | `action` | Filters by action.<br />**Value:** the [audit actions](#list-audit-actions)<br />**Example:** `create` |
 | `actor` | Filters by actor.<br />**Format:** a user ID or API key ID |
+| `actor_partner` | Filters by the partner application that authenticated the actor. |
 | `cursor` | Continues from a previous page. |
 | `end_at` | Filters out entries recorded at or after this time.<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-02T00:00:00Z` |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
@@ -167,12 +157,6 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs?limit=100&action=
 | `status` | Filters by HTTP status code.<br />**Example:** `500` |
 | `target_id` | Filters by the ID of the affected resource. |
 | `target_type` | Filters by target type.<br />**Value:** the [target types](#list-audit-actions)<br />**Example:** `sandbox` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).
-> - **Compatibility:** A filter field[op]=value applies one operator: `eq`, `not`, `in`, `not_in`, `gt`, `gte`, `lt`, or `lte`. The range operators `gt`, `gte`, `lt`, and `lte` apply only to status.
-> - **Limits:** `in` and `not_in` take up to 100 comma-separated values. Each request accepts at most 10 filters.
 
 ### Refresh audit logs
 
@@ -268,6 +252,9 @@ Read the fields to trace an action to its actor, credential, and request origin.
 | `actor_email`      | string \| null   | Email of the user who performed the action                                        |
 | `actor_key_id`     | string \| null   | ID of the API key used, or `null` when the actor is a signed-in user              |
 | `actor_key_prefix` | string \| null   | Prefix of the API key used, for identifying a key without exposing it             |
+| `actor_service_account_id` | string \| null | ID of the service account that performed the action                          |
+| `actor_created_by` | string \| null   | ID of the user who created the API key used, or `null` when the caller cannot view organization members |
+| `actor_partner`    | string \| null   | Partner application that authenticated the actor                                  |
 | `action`           | string           | Operation executed (e.g. `create`, `start`, `stop`)                               |
 | `target_type`      | string           | Resource type affected (e.g. `sandbox`, `snapshot`)                               |
 | `target_id`        | string \| null   | ID of the affected resource                                                       |
@@ -361,12 +348,7 @@ curl 'https://api.daytona.com/orgs/{organizationId}/audit-logs/config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `disabled` | Turns workload-plane capture off.<br />**Required** |
-| `org_id` | Sets the organization.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The requests require a signed-in user token, not an API key.
+| `disabled` | Turns workload-plane capture off, or back on.<br />**Required** |
 
 ## Permissions
 

@@ -56,10 +56,6 @@ for await (const event of handle.streamLogs()) {
 }
 ```
 
-> **Notes:**
->
-> - **Recovery:** streamLogs() does not reopen a dropped connection, so [resume](#resume-a-stream) from the cursor of the last event. If retention has removed that position, the stream yields a warning event and continues from the oldest frame still kept.
-
 ### Stream events
 
 Stream events are the typed messages that a server sends over an open connection, each with a name and a payload. A server-sent event also carries an ID that a client sends back to resume.
@@ -102,10 +98,6 @@ for await (const event of handle.streamLogs()) {
   }
 }
 ```
-
-> **Notes:**
->
-> - **Results:** The stream ends after the eof event.
 
 ### Resume a stream
 
@@ -168,11 +160,7 @@ for (const frame of page.items) {
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `limit`       | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with other values clamped to that range |
-
-> **Notes:**
->
-> - **Polling:** A read without a cursor starts at the first frame the process wrote, which [log retention](#log-retention) can evict.
+| `limit`       | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Minimum:** `1`<br />**Maximum:** `5000` |
 
 ### Paginate logs
 
@@ -209,13 +197,8 @@ console.log(`${frames.length} frames in ${pages} pages, ${stdout.length} bytes o
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `cursor`      | Starts the page strictly after this cursor. A read from an evicted position fails with an error that names the oldest retained position, and a stream warns and continues from there.<br />**Default:** the first frame, and the read fails the same way once that frame is evicted |
-| `limit`       | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with other values clamped to that range |
-
-> **Notes:**
->
-> - **Limits:** A [frame](#log-frames) holds up to 64 KiB of output, so one frame can hold many lines.
-> - **Polling:** While the process runs, an empty page means the read caught up; read on from the next cursor.
+| `cursor`      | Starts the page strictly after this cursor.<br />**Default:** the first frame |
+| `limit`       | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Minimum:** `1`<br />**Maximum:** `5000` |
 
 ### Binary output
 
@@ -223,7 +206,7 @@ Binary output is output that is not text, such as compressed data or images, and
 
 The output of a process in a sandbox is kept as raw bytes, and the encoding chosen for a read decides in which form those bytes reach the client.
 
-Read binary output in base64 to get it without loss. The default text encoding replaces bytes that are not valid UTF-8. Base64 encoding returns the raw bytes of each frame as standard base64 with padding. In the CLI, use JSON output with base64, because table output is not binary-safe.
+Read binary output in base64 to get it without loss. The default text encoding replaces bytes that are not valid UTF-8. Base64 encoding returns the raw bytes of each frame as standard base64 with padding.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -319,18 +302,14 @@ await handle.delete()
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `cursor`      | Starts the page strictly after this cursor. A read from an evicted position fails with an error that names the oldest retained position, and a stream warns and continues from there.<br />**Default:** the first frame, and the read fails the same way once that frame is evicted |
+| `cursor`      | Starts the page strictly after this cursor.<br />**Default:** the first frame |
 | `keepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `on_exit_ttl`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none`<br />**Example:** `"until_cleanup"` |
-
-> **Notes:**
->
-> - **Lifetime:** The record of a process started with until_cleanup stays until the process is deleted.
 
 ## Permissions
 
 Log streaming runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                   |
 | --------------------- | ---------------------------- |

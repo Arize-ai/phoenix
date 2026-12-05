@@ -6,7 +6,7 @@ Exchange a signed-in session for a short-lived access token.
 
 `POST /auth/token`
 
-Returns a project-scoped token for `daytona:api` or an organization-scoped token for `daytona:analytics`.
+Returns a project-scoped token for `daytona:api`, an organization-scoped token for `daytona:analytics`, or a project-scoped analytics token for `daytona:analytics:project`.
 
 **Auth:** `oidc_jwt`
 
@@ -18,10 +18,10 @@ Token exchange request. `audience`, `org_id`, and `project_id` may each appear a
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped token. Any other value is refused; the parameter may not be repeated. |
+| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped analytics token, or `daytona:analytics:project` for a project-scoped analytics token. Any other value is refused; the parameter may not be repeated. |
 | `grant_type` | string | Yes | Must be `urn:ietf:params:oauth:grant-type:token-exchange`. |
 | `org_id` | string (uuid) \| null | No | The organization for the analytics token. Required when `audience` is `daytona:analytics`; omitted (or `null`) otherwise. |
-| `project_id` | string (uuid) \| null | No | The project for the API token. Required when `audience` is absent or `daytona:api`; omitted (or `null`) when `audience` is `daytona:analytics`. |
+| `project_id` | string (uuid) \| null | No | The project for the token. Required when `audience` is absent, `daytona:api`, or `daytona:analytics:project`; omitted (or `null`) when `audience` is `daytona:analytics`. |
 | `resource` | string \| null | No | RFC 8693 target resource. Explicit down-scoping is not supported; omit this parameter. |
 | `scope` | string \| null | No | RFC 8693 scope request. Explicit down-scoping is not supported; omit this parameter. |
 | `subject_token` | string | Yes | The sign-in token. It must match the bearer token on the request. |
@@ -31,10 +31,10 @@ Token exchange request. `audience`, `org_id`, and `project_id` may each appear a
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped token. Any other value is refused; the parameter may not be repeated. |
+| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped analytics token, or `daytona:analytics:project` for a project-scoped analytics token. Any other value is refused; the parameter may not be repeated. |
 | `grant_type` | string | Yes | Must be `urn:ietf:params:oauth:grant-type:token-exchange`. |
 | `org_id` | string (uuid) \| null | No | The organization for the analytics token. Required when `audience` is `daytona:analytics`; omitted (or `null`) otherwise. |
-| `project_id` | string (uuid) \| null | No | The project for the API token. Required when `audience` is absent or `daytona:api`; omitted (or `null`) when `audience` is `daytona:analytics`. |
+| `project_id` | string (uuid) \| null | No | The project for the token. Required when `audience` is absent, `daytona:api`, or `daytona:analytics:project`; omitted (or `null`) when `audience` is `daytona:analytics`. |
 | `resource` | string \| null | No | RFC 8693 target resource. Explicit down-scoping is not supported; omit this parameter. |
 | `scope` | string \| null | No | RFC 8693 scope request. Explicit down-scoping is not supported; omit this parameter. |
 | `subject_token` | string | Yes | The sign-in token. It must match the bearer token on the request. |
@@ -48,5 +48,6 @@ Token exchange request. `audience`, `org_id`, and `project_id` may each appear a
 | 400 | The token exchange request is invalid (`BAD_REQUEST`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 401 | Missing or invalid authentication (`UNAUTHORIZED`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 | 404 | Project or organization not found | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
+| 429 | The request was rate limited, the service is overloaded, a limit was reached, or the sandbox is busy (`RATE_LIMITED`, `OVERLOADED`, `LIMIT_EXCEEDED`, `DELETE_LOCK_TIMEOUT`, `TOO_MANY_REQUESTS`) | [ErrorBody](./schemas.md#errorbody) (`application/json`) |
 
 ---

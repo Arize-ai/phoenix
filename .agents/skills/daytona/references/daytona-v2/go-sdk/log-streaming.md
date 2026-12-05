@@ -83,10 +83,6 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Recovery:** StreamLogs() does not reopen a dropped connection, so [resume](#resume-a-stream) from the cursor of the last event. If retention has removed that position, the stream yields a warning event and continues from the oldest frame still kept.
-
 ### Stream events
 
 Stream events are the typed messages that a server sends over an open connection, each with a name and a payload. A server-sent event also carries an ID that a client sends back to resume.
@@ -153,10 +149,6 @@ func main() {
 	}
 }
 ```
-
-> **Notes:**
->
-> - **Results:** The stream ends after the eof event.
 
 ### Resume a stream
 
@@ -225,10 +217,6 @@ func main() {
 | ------------- | --------------- |
 | `Cursor`      | Starts the stream strictly after this cursor. |
 
-> **Notes:**
->
-> - **Clients:** Logs() yields only the frames of the stream; use StreamLogs() to also receive its state, warning, and eof events.
-
 ## Retrieve all existing logs
 
 Retrieve all existing logs to read the output that a process has written up to now. A log read returns what is stored at the moment of the request, unlike a stream, which waits for more.
@@ -285,12 +273,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `Limit` | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with larger values clamped to `5000`<br />**Example:** `500` |
-
-> **Notes:**
->
-> - **Polling:** A read without a cursor starts at the first frame the process wrote, which [log retention](#log-retention) can evict.
-> - **Clients:** In Go, LogPage() reads one page of the existing logs, and Logs() follows the stream.
+| `Limit` | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Minimum:** `1`<br />**Maximum:** `5000` |
 
 ### Paginate logs
 
@@ -364,13 +347,8 @@ func main() {
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `Cursor` | Starts the page strictly after this cursor. A read from an evicted position fails with an error that names the oldest retained position, and a stream warns and continues from there.<br />**Default:** the first frame, and the read fails the same way once that frame is evicted |
-| `Limit` | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with larger values clamped to `5000`<br />**Example:** `500` |
-
-> **Notes:**
->
-> - **Limits:** A [frame](#log-frames) holds up to 64 KiB of output, so one frame can hold many lines.
-> - **Polling:** While the process runs, an empty page means the read caught up; read on from the next cursor.
+| `Cursor` | Starts the page strictly after this cursor.<br />**Default:** the first frame |
+| `Limit` | Sets the maximum number of frames on the page.<br />**Default:** `1000`<br />**Minimum:** `1`<br />**Maximum:** `5000` |
 
 ### Binary output
 
@@ -378,7 +356,7 @@ Binary output is output that is not text, such as compressed data or images, and
 
 The output of a process in a sandbox is kept as raw bytes, and the encoding chosen for a read decides in which form those bytes reach the client.
 
-Read binary output in base64 to get it without loss. The default text encoding replaces bytes that are not valid UTF-8. Base64 encoding returns the raw bytes of each frame as standard base64 with padding. In the CLI, use JSON output with base64, because table output is not binary-safe.
+Read binary output in base64 to get it without loss. The default text encoding replaces bytes that are not valid UTF-8. Base64 encoding returns the raw bytes of each frame as standard base64 with padding.
 
 **main.go:**
 
@@ -543,18 +521,14 @@ func main() {
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `Cursor` | Starts the page strictly after this cursor. A read from an evicted position fails with an error that names the oldest retained position, and a stream warns and continues from there.<br />**Default:** the first frame, and the read fails the same way once that frame is evicted |
+| `Cursor` | Starts the page strictly after this cursor.<br />**Default:** the first frame |
 | `KeepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `daytona.ProcessKeepLogsOnExitTTL`<br />**Value:** `daytona.ProcessKeepLogsUntilCleanup`, `daytona.ProcessKeepLogsOnExitTTL`, or `daytona.ProcessKeepLogsNone`<br />**Example:** `daytona.ProcessKeepLogsUntilCleanup` |
-
-> **Notes:**
->
-> - **Lifetime:** The record of a process started with until_cleanup stays until the process is deleted.
 
 ## Permissions
 
 Log streaming runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                   |
 | --------------------- | ---------------------------- |

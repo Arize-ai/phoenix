@@ -8,15 +8,6 @@ Daytona applies network limits to the outbound traffic of each sandbox, from ope
 
 Use network limits to keep untrusted code or an agent from reaching hosts it was not given. Set the policy when you create a sandbox, and replace or remove it later without recreating it. Egress is open by default.
 
-| **Concept**            | **Description**                                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| **Network policy**     | The rules that limit the outbound traffic of a sandbox.                            |
-| **Egress**             | Network traffic that leaves a sandbox for outside destinations.                    |
-| **Network allow list** | The IP addresses and address ranges that a sandbox can reach.                      |
-| **Domain allow list**  | The hostnames that a sandbox can reach.                                            |
-| **Wildcard**           | A domain entry that matches the subdomains of a domain.                            |
-| **Policy status**      | The state of a policy change, which shows whether the sandbox enforces the policy. |
-
 ## Contents
 
 - [Use cases](#use-cases)
@@ -39,6 +30,8 @@ Network limits are used when code in a sandbox must not reach arbitrary hosts.
 - **Sensitive data.** A sandbox that processes private files or datasets reaches only the hosts on its allow list. DNS is filtered as well, so a name that is not on the list does not resolve. Egress is open by default, so the sandbox gets its policy when it is created.
 
 - **Restrict after setup.** A sandbox installs its dependencies with open egress, and its policy is updated to block all egress before untrusted code runs. The update applies in the background, and the policy status reads applied once the sandbox enforces it. An update works while the sandbox is running, paused, or stopped.
+
+- **Corporate egress gateways.** A Linux sandbox sends its web traffic through a forward proxy that the organization runs, so its requests leave from the proxy. The proxy credentials stay in a project secret and never enter the sandbox. Traffic to addresses on the network allow list skips the proxy.
 
 ## Create sandboxes with network restrictions
 
@@ -92,10 +85,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `NetworkPolicy` | Sets the outbound network policy.<br />**Format:** BlockAll, AllowCIDRs, and AllowDomains<br />**Example:** `&daytona.NetworkPolicySpec{BlockAll: &blockAll, AllowDomains: &domains}` |
+| `NetworkPolicy` | Sets the outbound network policy.<br />**Format:** BlockAll, AllowCIDRs, AllowDomains, and OutboundProxy<br />**Example:** `&daytona.NetworkPolicySpec{BlockAll: &blockAll, AllowDomains: &domains}` |
 | `BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false`<br />**Format:** a pointer to a bool<br />**Rules:** not `false` with AllowDomains |
 | `AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format)<br />**Rules:** only with BlockAll set to `true` or with AllowDomains<br />**Example:** `[]string{"1.1.1.1/32"}` |
 | `AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** a pointer to a list in the [domain allow list format](#domain-allow-list-format)<br />**Rules:** not with BlockAll set to `false`<br />**Example:** `&domains` |
+| `OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret<br />**Example:** `&daytona.OutboundProxySpec{URL: "https://proxy.example.com:8443"}` |
+| `URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `"https://proxy.example.com:8443"` |
+| `CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https URL, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `"PROXY_CREDENTIALS"` |
 
 ### Block all egress
 
@@ -255,6 +251,57 @@ func main() {
 | --- | --- |
 | `AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** a pointer to a list in the [domain allow list format](#domain-allow-list-format)<br />**Rules:** not with BlockAll set to `false`<br />**Example:** `&domains` |
 
+### Route egress through a proxy
+
+Route egress through a proxy to send the web traffic of a sandbox through a forward proxy, such as a corporate gateway. A forward proxy makes each request on behalf of its client, so the destination sees the address of the proxy instead of the address of the client.
+
+A proxy route of a sandbox sends its web egress to one HTTP or HTTPS forward proxy, except traffic to addresses on the network allow list. A policy read shows the proxy address and the name of the secret that holds its credentials, which code in the sandbox never sees.
+
+Route egress through a proxy when a sandbox must reach the internet through a gateway that your organization controls. When the proxy needs a username and password, [create a secret](./secrets.md#create-a-secret) for them first, because the policy names the secret. Only Linux sandboxes take a proxy route.
+
+**main.go:**
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	// Send web egress through a forward proxy that takes a username and password
+	sandbox, err := client.Create(ctx, "", &daytona.CreateOptions{
+		NetworkPolicy: &daytona.NetworkPolicySpec{
+			OutboundProxy: &daytona.OutboundProxySpec{
+				URL:               "https://proxy.example.com:8443",
+				CredentialsSecret: "PROXY_CREDENTIALS",
+			},
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(sandbox.ID())
+}
+```
+
+| **Parameter** | **Description** |
+| --- | --- |
+| `OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret<br />**Example:** `&daytona.OutboundProxySpec{URL: "https://proxy.example.com:8443"}` |
+| `URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `"https://proxy.example.com:8443"` |
+| `CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https URL, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `"PROXY_CREDENTIALS"` |
+
 ## Network allow list format
 
 A network allow list names allowed destinations by IPv4 address, as a single address or a CIDR block that covers a range. Traffic to an address outside the list is not allowed.
@@ -367,10 +414,6 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux, GPU, or macOS sandbox.
-
 ### Update network policy
 
 Update a network policy to replace the restrictions of an existing sandbox, for example to block all egress once its dependencies are installed with open egress. A policy update swaps one set of network rules for another without recreating the sandbox.
@@ -424,14 +467,9 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `spec` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** BlockAll, AllowCIDRs, and AllowDomains, as at [create](#create-sandboxes-with-network-restrictions)<br />**Example:** `daytona.NetworkPolicySpec{BlockAll: &blockAll, AllowDomains: &domains}` |
+| `spec` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** BlockAll, AllowCIDRs, AllowDomains, and OutboundProxy, as at [create](#create-sandboxes-with-network-restrictions)<br />**Example:** `daytona.NetworkPolicySpec{BlockAll: &blockAll, AllowDomains: &domains}` |
+| `OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy)<br />**Example:** `&daytona.OutboundProxySpec{URL: "https://proxy.example.com:8443"}` |
 | `IfMatch` | Sets the revision token of the policy that the update replaces.<br />**Required**<br />**Format:** the ETag field of the last get or update |
-
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux, GPU, or macOS sandbox that is running, paused, or stopped.
-> - **Polling:** Get the network policy until its status is `applied`, because the update applies in the background. A `failed` status means the sandbox could not apply the policy, and the policy is retried.
-> - **Recovery:** An update fails while the sandbox is changing state, such as booting, pausing, or stopping, so retry once the sandbox is running, paused, or stopped. An update with an outdated ETag is rejected so that it cannot overwrite the newer policy; get the policy again, then retry the update with its current ETag.
 
 ### Reset network policy
 
@@ -480,12 +518,6 @@ func main() {
 | --- | --- |
 | `IfMatch` | Sets the revision token of the policy that the reset replaces.<br />**Required**<br />**Format:** the ETag field of the last get or update |
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux, GPU, or macOS sandbox that is running, paused, or stopped.
-> - **Results:** Once the reset applies, the desired and applied policies are `null`.
-> - **Polling:** Get the network policy until its status is `applied`, because the reset applies in the background.
-
 ### Test network access
 
 Test network access to confirm that a policy allows the expected destinations and blocks all others, from inside the sandbox it restricts. A network test sends a request to a destination and reports whether it connects, so it checks the policy in force.
@@ -529,7 +561,7 @@ python3 -c "import urllib.request as u; print(u.urlopen('https://example.com', t
 
 Network policies belong to a sandbox and use the sandbox permissions of its project. Two permissions govern access, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-The [audit logs](./audit-logs.md) record network policy updates.
+A policy that names a secret for the [proxy credentials](#route-egress-through-a-proxy) also needs the secrets read permission, except in an update that keeps the secret and proxy address of the current policy. The [audit logs](./audit-logs.md) record network policy updates.
 
 | **Permission**        | **Grants**                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------- |

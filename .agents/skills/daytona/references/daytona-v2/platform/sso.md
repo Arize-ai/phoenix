@@ -42,11 +42,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/sso/setup-links' \
 | --- | --- |
 | `intent` | Sets the setup area that the Admin Portal opens.<br />**Required**<br />**Value:** `sso` for single sign-on or `dsync` for directory sync<br />**Example:** `"sso"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](./billing.md#get-the-plan). The request requires a signed-in user token, not an API key. The organization must be a collaborative organization.
-> - **Lifetime:** The setup link expires five minutes after it is created.
-
 ## List SSO connections
 
 List the SSO connections configured for the organization in the Admin Portal. An organization that has not completed the setup has no connections.
@@ -62,10 +57,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/sso/connections?limit=100' \
 | --- | --- |
 | `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](./billing.md#get-the-plan). The request requires a signed-in user token, not an API key.
 
 ## Permissions
 

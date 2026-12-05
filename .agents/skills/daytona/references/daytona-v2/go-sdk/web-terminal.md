@@ -84,7 +84,7 @@ Attach to a session to share a web terminal shell with a program. Several client
 
 Web terminal sessions are PTY processes, named with a web-term prefix and a number that sets the tab title. Clients attached to one session share its shell, keystrokes, and output.
 
-Attach from code to send input to a shell that a person opened in the browser, and to read its output. The web terminal shows only its own sessions as tabs and does not touch PTY sessions started through the SDK or the API. A live session can also be fetched by its name.
+Attach from code to send input to a shell that a person opened in the browser, and to read its output. The web terminal shows only its own sessions as tabs and does not touch PTY sessions started from code. A live session can also be fetched by its name.
 
 **main.go:**
 
@@ -155,11 +155,6 @@ func main() {
 | `data` | Sets the input to write to the terminal.<br />**Required**<br />**Example:** `[]byte("echo \"Hello from the SDK\"\n")` |
 | `Kind` | Filters by process kind.<br />**Value:** `daytona.ProcessKindExec`, `daytona.ProcessKindPTY`, `daytona.ProcessKindCode`, or `daytona.ProcessKindSession`<br />**Example:** `daytona.ProcessKindPTY` |
 | `State` | Filters by process state.<br />**Default:** `daytona.ProcessListStateAll`<br />**Value:** `daytona.ProcessListStateRunning`, `daytona.ProcessListStateTerminal`, or `daytona.ProcessListStateAll`<br />**Example:** `daytona.ProcessListStateRunning` |
-
-> **Notes:**
->
-> - **Placeholders:** `{sandboxId}` is the ID of the sandbox whose web terminal is open in the dashboard.
-> - **Clients:** In Go, close the connection that Attach returns, because the caller owns it and closing it does not stop the process.
 
 ## Permissions
 

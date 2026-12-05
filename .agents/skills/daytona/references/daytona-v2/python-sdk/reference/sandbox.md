@@ -5,6 +5,8 @@
 - [Sandbox](#sandbox)
 - [AsyncSandbox](#asyncsandbox)
 - [SandboxEventsConfig](#sandboxeventsconfig)
+- [SandboxSecretAttachment](#sandboxsecretattachment)
+- [SandboxSecretBinding](#sandboxsecretbinding)
 - [SandboxSecretsInfo](#sandboxsecretsinfo)
 - [SandboxLifecycleJSON](#sandboxlifecyclejson)
 - [SandboxHandleJSON](#sandboxhandlejson)
@@ -156,9 +158,11 @@ value above about 24.8 days, = no deadline); running out raises `RequestTimeoutE
 `error` state raises `SandboxTerminalStateError` (one the
 events hub reports is confirmed with one read first, while the wait
 has budget left and unless it already came from a full read). A 404 while
-waiting counts as destroyed. A destroyed sandbox does not guarantee
-that its image can already be deleted: image deletion may still
-answer 409 for a while.
+waiting counts as destroyed. Deleting the sandbox's image or snapshot
+right afterwards may still be refused with 409 for a while:
+`images.delete()` and `snapshots.delete()` retry it when the API
+answers `SANDBOX_TRANSITION_IN_PROGRESS`, and raise a plain
+`CONFLICT` at once.
 
 #### Sandbox.entrypoint\_logs
 
@@ -278,7 +282,13 @@ a running source waits for `started`, even if a macOS fork is
 temporarily `stopped` while its source releases the disk. A fork of
 a paused or stopped macOS source waits for `stopped`. Forks of a
 persistent Linux source otherwise rest `paused` for a memory fork of a paused source, else
-`stopped` (call `start()`). Like `create()`, `fork()` never raises
+`stopped` (call `start()`). A fork that waits reads its source just
+before the request; a source read while it moves (`queued`,
+`creating` or `starting` toward `started`, `pausing` toward
+`paused`, `stopping` toward `stopped`) counts as the state it
+moves to, since the API forks it from there, and a source read as
+`unknown`, `error`, `destroying` or `destroyed` waits for the
+first of `started`, `paused` and `stopped`. Like `create()`, `fork()` never raises
 because of how the wait ended: the default 60-second budget may return
 a not-yet-started handle. When the budget runs out or the fork fails,
 it returns the handle — check `fork.state`.
@@ -338,13 +348,17 @@ Read the sandbox's metadata from the API again.
 #### Sandbox.replace\_secrets
 
 ```python
-def replace_secrets(*, secrets: Sequence[str], if_match: str) -> SandboxSecretsInfo
+def replace_secrets(*,
+                    secrets: Sequence[Union[str, SandboxSecretAttachment]],
+                    if_match: str) -> SandboxSecretsInfo
 ```
 
 Replace the full set of project secrets attached to this sandbox (`PUT /sandboxes/{id}/secrets`).
 
-`secrets` names project secrets; unchanged names remain attached. `if_match` is
-the `etag` of the last read; a stale one raises `PreconditionFailedError`. The change
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects. An omitted, `None` or empty `env` preserves an existing attachment's alias.
+Send `[]` to detach all secrets. `if_match` is the `etag` of the last read;
+a stale one raises `PreconditionFailedError`. The change
 applies asynchronously: poll `get_secrets` until `status` is `applied`. Running
 processes keep their environment; processes started afterwards see the new names.
 
@@ -433,8 +447,8 @@ value above about 24.8 days, = no deadline). A resume that cannot finish ends `s
 raises `SandboxTerminalStateError`. A macOS sandbox is read once
 more after the events stream reports `started`, while budget
 remains, for its boot mode and reservation; a failed read keeps the
-observed success. Other fields, `spot_evicted_at` and the
-`lifecycle_policy` deadlines included, are as of the last read.
+observed success. Other fields, `started_at`, `spot_evicted_at` and
+the `lifecycle_policy` deadlines included, are as of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal
 surfaces as its typed error. A sandbox that is not paused, or whose
@@ -528,8 +542,8 @@ A stopped macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
 stream reports `started`, while budget remains, for its boot mode and
 reservation; a failed read keeps the observed success). Other fields,
-`spot_evicted_at` and the `lifecycle_policy` deadlines included,
-are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
+`started_at`, `spot_evicted_at` and the `lifecycle_policy`
+deadlines included, are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
 `DISK_NOT_READY` while its disk is not ready yet (retry later),
 `NO_FREE_SLOT` when no Mac of the organization has space for its
 size, `MAC_DISK_FULL` when the Mac with space is low on free disk
@@ -593,7 +607,8 @@ def update_lifecycle_policy(*,
                             timeout_seconds: Optional[int] = None,
                             on_timeout: Optional[LifecycleAction] = None,
                             idle_expiry_seconds: Optional[int] = None,
-                            on_idle_timeout: Optional[LifecycleAction] = None) -> SandboxLifecycle
+                            on_idle_timeout: Optional[LifecycleAction] = None,
+                            wake_on_request: Optional[bool] = None) -> SandboxLifecycle
 ```
 
 Update this sandbox's lifecycle policy; omitted knobs stay unchanged.
@@ -601,6 +616,8 @@ Update this sandbox's lifecycle policy; omitted knobs stay unchanged.
 `timeout_seconds` re-anchors the deadline from now (`>= 1`; the timeout
 cannot be disabled). `idle_expiry_seconds=DISABLED` clears the idle pair;
 arming it on a sandbox with no idle policy requires `on_idle_timeout`.
+`wake_on_request=True` enables automatic start/resume on incoming
+authenticated toolbox, SSH and private-preview requests for persistent Linux only; `False` disables it.
 Setting either action to `"delete"` — or touching a pair whose current
 or resulting action is `"delete"` — requires the API key to hold
 `delete:sandboxes` in addition to `write:sandboxes`. A sandbox that
@@ -613,6 +630,13 @@ def update_network_policy(*,
                           network_policy: NetworkPolicyInput,
                           if_match: str) -> NetworkPolicyInfo
 ```
+
+Replace the sandbox's whole network policy.
+
+Fields left out are not kept from the current policy: an update with
+only `outbound_proxy` drops `block_all` and the allow lists (open
+egress through the proxy), and one without `outbound_proxy` removes
+the proxy. `if_match` is the `etag` of the last read or update.
 
 #### Sandbox.wait
 
@@ -635,7 +659,8 @@ wait raises, except after a `destroyed` report, once the budget is
 spent, or when that state already came from a full read; when that
 read is skipped or fails, the handle carries the reported state and the
 wait raises it. The handle takes an event's state and error message (an
-event without one clears the handle's), and keeps its other fields, `spot_evicted_at`, the
+event without one clears the handle's), and keeps its other fields, `started_at`,
+`stopped_at`, `updated_at`, `spot_evicted_at`, the
 `lifecycle_policy` deadlines and the activity clock included, as of
 the last read (`refresh_data` reloads them). Only `start`
 and `resume` of a macOS sandbox read once more after the target
@@ -699,6 +724,16 @@ def cpu_max() -> Optional[float]
 ```
 
 CPU limit (the boot shape), in cores; `None` when the API did not report it.
+
+#### Sandbox.created\_at
+
+```python
+@property
+def created_at() -> Optional[datetime]
+```
+
+When the sandbox was created; `None` until a read reports it (a
+`create*()` or `fork()` handle whose wait read nothing).
 
 #### Sandbox.disk
 
@@ -947,6 +982,48 @@ def spot() -> Optional[bool]
 def spot_evicted_at() -> Optional[datetime]
 ```
 
+#### Sandbox.ssh\_gateway\_host
+
+```python
+@property
+def ssh_gateway_host() -> Optional[str]
+```
+
+The host of the SSH gateway for the sandbox's region, as of the
+handle's last read; `None` until a read reports it. The detail read
+(`refresh_data`, `Daytona.get`) reports it; list and search
+items may omit it, and a `create*()` or `fork()` handle whose wait
+read nothing carries none: call `refresh_data`. Not part of
+`to_json`.
+
+Connect as the user `<sandbox id>#<token>`, with a token from
+`create_access_token(operations=["ssh"])`:
+`ssh -p <ssh_gateway_port> '<sandbox id>#<token>@<ssh_gateway_host>'`.
+
+#### Sandbox.ssh\_gateway\_port
+
+```python
+@property
+def ssh_gateway_port() -> Optional[int]
+```
+
+The port of the SSH gateway for the sandbox's region, as of the
+handle's last read; `None` until a read reports it (see
+`ssh_gateway_host`). A reported `0` is no port, `None`.
+
+#### Sandbox.started\_at
+
+```python
+@property
+def started_at() -> Optional[datetime]
+```
+
+When the sandbox most recently started, as of the handle's last read.
+
+A lifecycle wait decided by a sandbox-state event updates only the
+state and the error, so after `start()` this can still be the value
+read before it: call `refresh_data` for the new one.
+
 #### Sandbox.state
 
 ```python
@@ -955,6 +1032,26 @@ def state() -> SandboxState
 ```
 
 The last observed state; `"unknown"` before any read and for a state this SDK does not know.
+
+#### Sandbox.stopped\_at
+
+```python
+@property
+def stopped_at() -> Optional[datetime]
+```
+
+When the sandbox most recently stopped, as of the handle's last read
+(like `started_at`, not refreshed by a wait an event decided).
+
+#### Sandbox.updated\_at
+
+```python
+@property
+def updated_at() -> Optional[datetime]
+```
+
+When the sandbox was last updated, as of the handle's last read
+(`refresh_data`, `Daytona.get`, a list or search page).
 
 #### Sandbox.user
 
@@ -1190,6 +1287,49 @@ def lifecycle_policy() -> Optional[SandboxLifecycle]
 def forked_from() -> Optional[str]
 ```
 
+#### AsyncSandbox.created\_at
+
+```python
+@property
+def created_at() -> Optional[datetime]
+```
+
+When the sandbox was created; `None` until a read reports it (a
+`create*()` or `fork()` handle whose wait read nothing).
+
+#### AsyncSandbox.updated\_at
+
+```python
+@property
+def updated_at() -> Optional[datetime]
+```
+
+When the sandbox was last updated, as of the handle's last read
+(`refresh_data`, `Daytona.get`, a list or search page).
+
+#### AsyncSandbox.started\_at
+
+```python
+@property
+def started_at() -> Optional[datetime]
+```
+
+When the sandbox most recently started, as of the handle's last read.
+
+A lifecycle wait decided by a sandbox-state event updates only the
+state and the error, so after `start()` this can still be the value
+read before it: call `refresh_data` for the new one.
+
+#### AsyncSandbox.stopped\_at
+
+```python
+@property
+def stopped_at() -> Optional[datetime]
+```
+
+When the sandbox most recently stopped, as of the handle's last read
+(like `started_at`, not refreshed by a wait an event decided).
+
 #### AsyncSandbox.reservation\_id
 
 ```python
@@ -1208,6 +1348,35 @@ which omit it: `refresh_data()` reads it.
 @property
 def user() -> Optional[str]
 ```
+
+#### AsyncSandbox.ssh\_gateway\_host
+
+```python
+@property
+def ssh_gateway_host() -> Optional[str]
+```
+
+The host of the SSH gateway for the sandbox's region, as of the
+handle's last read; `None` until a read reports it. The detail read
+(`refresh_data`, `Daytona.get`) reports it; list and search
+items may omit it, and a `create*()` or `fork()` handle whose wait
+read nothing carries none: call `refresh_data`. Not part of
+`to_json`.
+
+Connect as the user `<sandbox id>#<token>`, with a token from
+`create_access_token(operations=["ssh"])`:
+`ssh -p <ssh_gateway_port> '<sandbox id>#<token>@<ssh_gateway_host>'`.
+
+#### AsyncSandbox.ssh\_gateway\_port
+
+```python
+@property
+def ssh_gateway_port() -> Optional[int]
+```
+
+The port of the SSH gateway for the sandbox's region, as of the
+handle's last read; `None` until a read reports it (see
+`ssh_gateway_host`). A reported `0` is no port, `None`.
 
 #### AsyncSandbox.error
 
@@ -1472,7 +1641,8 @@ wait raises, except after a `destroyed` report, once the budget is
 spent, or when that state already came from a full read; when that
 read is skipped or fails, the handle carries the reported state and the
 wait raises it. The handle takes an event's state and error message (an
-event without one clears the handle's), and keeps its other fields, `spot_evicted_at`, the
+event without one clears the handle's), and keeps its other fields, `started_at`,
+`stopped_at`, `updated_at`, `spot_evicted_at`, the
 `lifecycle_policy` deadlines and the activity clock included, as of
 the last read (`refresh_data` reloads them). Only `start`
 and `resume` of a macOS sandbox read once more after the target
@@ -1514,8 +1684,8 @@ A stopped macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
 stream reports `started`, while budget remains, for its boot mode and
 reservation; a failed read keeps the observed success). Other fields,
-`spot_evicted_at` and the `lifecycle_policy` deadlines included,
-are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
+`started_at`, `spot_evicted_at` and the `lifecycle_policy`
+deadlines included, are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It raises `ConflictError` with
 `DISK_NOT_READY` while its disk is not ready yet (retry later),
 `NO_FREE_SLOT` when no Mac of the organization has space for its
 size, `MAC_DISK_FULL` when the Mac with space is low on free disk
@@ -1575,8 +1745,8 @@ value above about 24.8 days, = no deadline). A resume that cannot finish ends `s
 raises `SandboxTerminalStateError`. A macOS sandbox is read once
 more after the events stream reports `started`, while budget
 remains, for its boot mode and reservation; a failed read keeps the
-observed success. Other fields, `spot_evicted_at` and the
-`lifecycle_policy` deadlines included, are as of the last read.
+observed success. Other fields, `started_at`, `spot_evicted_at` and
+the `lifecycle_policy` deadlines included, are as of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal
 surfaces as its typed error. A sandbox that is not paused, or whose
@@ -1667,7 +1837,13 @@ a running source waits for `started`, even if a macOS fork is
 temporarily `stopped` while its source releases the disk. A fork of
 a paused or stopped macOS source waits for `stopped`. Forks of a
 persistent Linux source otherwise rest `paused` for a memory fork of a paused source, else
-`stopped` (call `start()`). Like `create()`, `fork()` never raises
+`stopped` (call `start()`). A fork that waits reads its source just
+before the request; a source read while it moves (`queued`,
+`creating` or `starting` toward `started`, `pausing` toward
+`paused`, `stopping` toward `stopped`) counts as the state it
+moves to, since the API forks it from there, and a source read as
+`unknown`, `error`, `destroying` or `destroyed` waits for the
+first of `started`, `paused` and `stopped`. Like `create()`, `fork()` never raises
 because of how the wait ended: the default 60-second budget may return
 a not-yet-started handle. When the budget runs out or the fork fails,
 it returns the handle — check `fork.state`.
@@ -1685,9 +1861,11 @@ value above about 24.8 days, = no deadline); running out raises `RequestTimeoutE
 `error` state raises `SandboxTerminalStateError` (one the
 events hub reports is confirmed with one read first, while the wait
 has budget left and unless it already came from a full read). A 404 while
-waiting counts as destroyed. A destroyed sandbox does not guarantee
-that its image can already be deleted: image deletion may still
-answer 409 for a while.
+waiting counts as destroyed. Deleting the sandbox's image or snapshot
+right afterwards may still be refused with 409 for a while:
+`images.delete()` and `snapshots.delete()` retry it when the API
+answers `SANDBOX_TRANSITION_IN_PROGRESS`, and raise a plain
+`CONFLICT` at once.
 
 #### AsyncSandbox.update\_lifecycle\_policy
 
@@ -1696,7 +1874,8 @@ async def update_lifecycle_policy(*,
                                   timeout_seconds: Optional[int] = None,
                                   on_timeout: Optional[LifecycleAction] = None,
                                   idle_expiry_seconds: Optional[int] = None,
-                                  on_idle_timeout: Optional[LifecycleAction] = None) -> SandboxLifecycle
+                                  on_idle_timeout: Optional[LifecycleAction] = None,
+                                  wake_on_request: Optional[bool] = None) -> SandboxLifecycle
 ```
 
 Update this sandbox's lifecycle policy; omitted knobs stay unchanged.
@@ -1704,6 +1883,8 @@ Update this sandbox's lifecycle policy; omitted knobs stay unchanged.
 `timeout_seconds` re-anchors the deadline from now (`>= 1`; the timeout
 cannot be disabled). `idle_expiry_seconds=DISABLED` clears the idle pair;
 arming it on a sandbox with no idle policy requires `on_idle_timeout`.
+`wake_on_request=True` enables automatic start/resume on incoming
+authenticated toolbox, SSH and private-preview requests for persistent Linux only; `False` disables it.
 Setting either action to `"delete"` — or touching a pair whose current
 or resulting action is `"delete"` — requires the API key to hold
 `delete:sandboxes` in addition to `write:sandboxes`. A sandbox that
@@ -1747,6 +1928,13 @@ async def update_network_policy(*,
                                 if_match: str) -> NetworkPolicyInfo
 ```
 
+Replace the sandbox's whole network policy.
+
+Fields left out are not kept from the current policy: an update with
+only `outbound_proxy` drops `block_all` and the allow lists (open
+egress through the proxy), and one without `outbound_proxy` removes
+the proxy. `if_match` is the `etag` of the last read or update.
+
 #### AsyncSandbox.reset\_network\_policy
 
 ```python
@@ -1769,14 +1957,16 @@ Returns names and revisions only, never values. `etag` is the `If-Match` value f
 
 ```python
 async def replace_secrets(*,
-                          secrets: Sequence[str],
+                          secrets: Sequence[Union[str, SandboxSecretAttachment]],
                           if_match: str) -> SandboxSecretsInfo
 ```
 
 Replace the full set of project secrets attached to this sandbox (`PUT /sandboxes/{id}/secrets`).
 
-`secrets` names project secrets; unchanged names remain attached. `if_match` is
-the `etag` of the last read; a stale one raises `PreconditionFailedError`. The change
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects. An omitted, `None` or empty `env` preserves an existing attachment's alias.
+Send `[]` to detach all secrets. `if_match` is the `etag` of the last read;
+a stale one raises `PreconditionFailedError`. The change
 applies asynchronously: poll `get_secrets` until `status` is `applied`. Running
 processes keep their environment; processes started afterwards see the new names.
 
@@ -1932,13 +2122,46 @@ Configuration for the sandbox-state events hub.
 `enabled` — set to `False` (or `DAYTONA_SANDBOX_EVENTS=0`) to fall
 back to long-poll for every wait.  `reconcile_interval` is in seconds
 (`0` / `None` disables the timer).  `idle_close` (seconds) closes
-idle sockets; `None` keeps them open indefinitely.
+idle sockets; `None` keeps them open indefinitely.  Many processes that
+share one credential can set `idle_close` to stay under the server's
+per-credential socket limit.
 
 **Attributes**:
 
 - `enabled` _bool = True_
 - `reconcile_interval` _Optional\[float\] = 60.0_
 - `idle_close` _Optional\[float\] = None_
+
+## SandboxSecretAttachment
+
+```python
+class SandboxSecretAttachment(TypedDict)
+```
+
+Attach a project secret by name, optionally under an environment variable alias.
+
+Omitting `env`, or passing `None` or `""`, sends no alias: create uses
+`name`, and replacement keeps an already attached secret's current alias.
+An alias other than `name` needs server support for aliases.
+
+**Attributes**:
+
+- `name` _str_
+- `env` _NotRequired\[Optional\[str\]\]_
+
+## SandboxSecretBinding
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class SandboxSecretBinding()
+```
+
+An attached secret and the environment variable it is injected under.
+
+**Attributes**:
+
+- `name` _str_
+- `env` _str_
 
 ## SandboxSecretsInfo
 
@@ -1957,6 +2180,7 @@ class SandboxSecretsInfo()
 - `error` _Optional\[str\] = None_
 - `capture_status` _Optional\[str\] = None_
 - `capture_unresolved_count` _Optional\[int\] = None_
+- `bindings` _tuple\[SandboxSecretBinding, ...\] = ()_
 
 ## SandboxLifecycleJSON
 
@@ -1976,6 +2200,7 @@ The lifecycle policy inside `SandboxHandleJSON` (timestamps RFC 3339).
 - `idleTimeoutAt` _str_
 - `lastActivityAt` _str_
 - `lastActivitySource` _str_
+- `wakeOnRequest` _bool_
 
 ## SandboxHandleJSON
 
@@ -2018,6 +2243,10 @@ Timestamps are RFC 3339 strings.
 - `user` _str_
 - `error` _str_
 - `imageBuildId` _str_
+- `createdAt` _str_
+- `updatedAt` _str_
+- `startedAt` _str_
+- `stoppedAt` _str_
 
 ## SandboxLimits
 
@@ -2070,10 +2299,13 @@ when the idle pair is not armed or the sandbox has never been active.
 `timeout_at`, `idle_timeout_at`, `last_activity_at` and
 `last_activity_source` are server-derived and read-only. An action the
 SDK does not know yet (a newer server) is passed through as its wire
-string.
+string. `wake_on_request` reports whether incoming authenticated toolbox, SSH and private-preview
+requests start or resume the sandbox; set it with
+`update_lifecycle_policy(wake_on_request=...)`.
 
 **Attributes**:
 
+- `wake_on_request` _bool_
 - `timeout_seconds` _Optional\[int\] = None_
 - `on_timeout` _Optional\[str\] = None_
 - `timeout_at` _Optional\[datetime\] = None_

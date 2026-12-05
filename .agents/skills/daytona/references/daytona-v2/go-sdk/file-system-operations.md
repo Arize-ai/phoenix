@@ -6,7 +6,7 @@ File system operations are the actions that read and change files and directorie
 
 Daytona runs file system operations on the isolated filesystem of each sandbox, without shell commands inside the sandbox. Each operation acts on one sandbox, and every path it takes is an absolute path in the filesystem of that sandbox.
 
-Use file system operations to upload inputs before code runs and download results after it. The SDKs provide them in the sandbox's file system module, and each one runs through the API.
+Use file system operations to upload inputs before code runs and download results after it. To work on files with shell commands instead, run them with [process execution](./process-execution.md).
 
 ## Contents
 
@@ -141,11 +141,6 @@ func main() {
 | `path` | Sets the directory to list.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace"` |
 | `Depth` | Sets how many directory levels to list.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** `32` |
 
-> **Notes:**
->
-> - **Prerequisites:** The directory must exist in the sandbox.
-> - **Limits:** A listing more than one level deep holds at most 10,000 entries.
-
 ## Get directory or file information
 
 Get directory or file information to read the metadata of one entry. File metadata describes a file or directory without its content, such as who owns it and when it last changed.
@@ -204,10 +199,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the file or directory to describe.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/data/file.txt"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
 
 ## Create directories
 
@@ -328,10 +319,6 @@ func main() {
 | `data` | Sets the bytes to write.<br />**Required**<br />**Example:** `data` |
 | `Atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-
 ### Upload multiple files
 
 Upload multiple files to write several files to the sandbox in one request. A batch upload sends each file as a separate part of the request, each with its own destination path.
@@ -393,12 +380,6 @@ func main() {
 | `files` | Sets the files to write.<br />**Required**<br />**Format:** absolute sandbox paths mapped to bytes<br />**Example:** `map[string][]byte{"/home/daytona/data/file1.txt": []byte("hello")}` |
 | `Atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-> - **Effects:** A destination that is not a regular file, or a denied permission, fails the whole request, and the files written before it stay.
-> - **Results:** The result lists each file written with its byte count, and an error message for each failed file, so check the errors.
-
 ### Upload large files
 
 Upload large files to send files from local disk that are too large to hold in memory. A streamed upload reads the file in chunks and sends each chunk as it is read.
@@ -416,6 +397,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
 	"go.daytona.com/sdk/v2"
 )
@@ -441,6 +423,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// Stream from any io.Reader, such as an open file or a pipe
+	file, err := os.Open("large_dataset.csv")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer file.Close()
+	if err = sandbox.FS().Upload(ctx, "/home/daytona/workspace/dataset-copy.csv", file, nil); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
@@ -448,14 +440,9 @@ func main() {
 | --- | --- |
 | `localPath` | Sets the local file to upload.<br />**Required**<br />**Format:** a path to a regular file<br />**Example:** `"large_dataset.csv"` |
 | `remotePath` | Sets the destination path in the sandbox.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/dataset.csv"` |
+| `r` | Sets the reader that Upload streams into the remote file.<br />**Required**<br />**Format:** an io.Reader, closed when the request ends if it is an io.ReadCloser<br />**Example:** `file` |
 | `Atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `false` |
 | `OnProgress` | Reports upload progress.<br />**Format:** a function that takes a TransferProgress with the bytes sent so far and the total size in bytes<br />**Example:** `func(p daytona.TransferProgress) { fmt.Println(p.Bytes) }` |
-
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-> - **Effects:** Without Atomic, a stopped upload leaves the bytes sent so far at the destination.
-> - **Clients:** In Go, cancel the context passed to UploadFile to stop the upload.
 
 ## Download files
 
@@ -522,10 +509,6 @@ func main() {
 | `path` | Sets the file to download.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/file1.txt"` |
 | `MaxResponseBytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `daytona.NoLimit` for no limit<br />**Example:** `10485760` |
 
-> **Notes:**
->
-> - **Prerequisites:** The file must exist in the sandbox.
-
 ##### Download a text file
 
 Download a text file to read its content as a string. Text is stored as bytes in a character encoding such as UTF-8, and decoding turns the bytes back into characters.
@@ -576,10 +559,6 @@ func main() {
 | --- | --- |
 | `path` | Sets the file to download.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/file1.txt"` |
 | `MaxResponseBytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `daytona.NoLimit` for no limit<br />**Example:** `10485760` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file must exist in the sandbox. The file must be valid UTF-8.
 
 ### Download multiple files
 
@@ -643,11 +622,6 @@ func main() {
 | `paths` | Sets the files to download.<br />**Required**<br />**Format:** a list of absolute paths<br />**Example:** `[]string{"/home/daytona/data/file1.txt"}` |
 | `MaxResponseBytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `daytona.NoLimit` for no limit<br />**Example:** `10485760` |
 
-> **Notes:**
->
-> - **Prerequisites:** Each path that exists must name a regular file that the sandbox user can read, otherwise the whole request fails before any file is sent.
-> - **Results:** The call holds every downloaded file in memory before it returns.
-
 ### Download large files
 
 Download large files to save files from the sandbox to local disk without holding them in memory. A streamed download writes the file to disk in chunks as the data arrives.
@@ -665,6 +639,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"os"
 
 	"go.daytona.com/sdk/v2"
 )
@@ -696,6 +671,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// Stream into any io.Writer, such as an open file or a hash
+	out, err := os.Create("streamed_copy.bin")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer out.Close()
+	if err = sandbox.FS().Download(ctx, "/home/daytona/workspace/large-file.bin", out, nil); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
@@ -703,13 +688,8 @@ func main() {
 | --- | --- |
 | `remotePath` | Sets the file to download from the sandbox.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/large-file.bin"` |
 | `localPath` | Sets the local destination.<br />**Required**<br />**Example:** `"local_copy.bin"` |
+| `w` | Sets the writer that Download streams the remote file into. Download does not close it.<br />**Required**<br />**Format:** an io.Writer<br />**Example:** `out` |
 | `OnProgress` | Reports download progress.<br />**Format:** a function that takes a TransferProgress with the bytes received so far and the total size in bytes, or nil when the total is unknown<br />**Example:** `func(p daytona.TransferProgress) { fmt.Println(p.Bytes) }` |
-
-> **Notes:**
->
-> - **Prerequisites:** The parent directory of the local destination must exist.
-> - **Effects:** A replaced destination file keeps its permission bits. A new destination file gets mode 0600.
-> - **Clients:** In Go, cancel the context passed to DownloadFile to stop the download.
 
 ## Delete files
 
@@ -766,10 +746,6 @@ func main() {
 | `path` | Sets the file or directory to delete.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/file.txt"` |
 | `Recursive` | Deletes a directory and everything in it.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
-
 ## File permissions
 
 File permissions decide which users can access a file or directory and in which ways. Each entry belongs to an owner and a group, and its permission mode sets the access of each class of user.
@@ -820,11 +796,6 @@ func main() {
 | `Group` | Sets the group.<br />**Format:** a numeric group ID or a group name<br />**Rules:** at least one of Group, Mode, or Owner<br />**Example:** `"1000"` |
 | `Mode` | Sets the permission mode.<br />**Format:** an octal string<br />**Rules:** at least one of Group, Mode, or Owner<br />**Example:** `"644"` |
 | `Owner` | Sets the owner.<br />**Format:** a numeric user ID or a user name<br />**Rules:** at least one of Group, Mode, or Owner<br />**Example:** `"1000"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
-> - **Compatibility:** Windows sandboxes cannot change the owner or group.
 
 ## Search files by pattern
 
@@ -885,10 +856,6 @@ func main() {
 | --- | --- |
 | `path` | Sets the directory to search.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace"` |
 | `pattern` | Sets the file name pattern to match.<br />**Required**<br />**Format:** a file name pattern with asterisk and question mark wildcards<br />**Example:** `"*.py"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The search path must exist in the sandbox, and the sandbox user must be able to read it.
 
 ## Find and replace text in files
 
@@ -965,11 +932,6 @@ func main() {
 | `files` | Sets the files to rewrite.<br />**Required**<br />**Format:** a list of absolute file paths<br />**Example:** `[]string{"/home/daytona/workspace/file1.txt"}` |
 | `replacement` | Sets the replacement text.<br />**Required**<br />**Example:** `"new_text"` |
 
-> **Notes:**
->
-> - **Effects:** A file the sandbox user cannot write fails the whole request, and the files already rewritten stay rewritten.
-> - **Results:** Each find match holds the file, the line number counted from 1, and the full line.
-
 ## Move or rename directory or file
 
 Move or rename a directory or file to change its path. A rename changes the name of an entry, and a move changes the directory that holds the entry.
@@ -1027,11 +989,6 @@ func main() {
 | --- | --- |
 | `source` | Sets the file or directory to move.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/data/file.txt"` |
 | `destination` | Sets the new path.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/archive/file.txt"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The source file or directory must exist in the sandbox.
-> - **Effects:** Missing parent directories of the destination are created.
 
 ## Watch for file changes
 
@@ -1098,13 +1055,6 @@ func main() {
 | `path` | Sets the directory to watch.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/src"` |
 | `OnExit` | Runs once when the watch ends.<br />**Format:** a function that takes the error that ended the watch, or nil after Stop |
 | `Recursive` | Watches subdirectories of the directory, including ones created later.<br />**Default:** `false` |
-
-> **Notes:**
->
-> - **Prerequisites:** The directory must exist in the sandbox.
-> - **Limits:** A recursive watch covers at most 4096 directories. A sandbox runs at most 128 watches at a time.
-> - **Results:** Events yields file changes and overflow notifications in order, so check Overflow on each event to tell when the watch dropped events. Each event is a create, write, remove, rename, or permission change.
-> - **Clients:** In Go, call Stop when done, even if Events is never read. Leaving the Events loop or canceling its context also stops the watch.
 
 ### Wait for the watch to end
 
@@ -1229,16 +1179,11 @@ func main() {
 | `path` | Sets the sandbox file that the URL downloads or uploads.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/report.pdf"` |
 | `ExpiresIn` | Sets the lifetime of the URL.<br />**Default:** `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `7*24*time.Hour`<br />**Format:** whole seconds |
 
-> **Notes:**
->
-> - **Compatibility:** Windows sandboxes cannot have presigned URLs.
-> - **Lifetime:** The expiry is the current whole second plus the lifetime, so a URL can expire up to 1 second early. A URL stops working when its sandbox stops, unless the sandbox is persistent, and when the sandbox fails or is deleted. Old URLs can still work for up to 30 seconds after the signing key is rotated.
-
 ## Permissions
 
 File system access runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:fs operation grants the toolbox file operations of a single sandbox, without an API key, but cannot sign presigned URLs or rotate the signing key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:fs operation grants the toolbox file operations of a single sandbox, without an API key, but cannot sign presigned URLs or rotate the signing key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                                                                |
 | --------------------- | ----------------------------------------------------------------------------------------- |

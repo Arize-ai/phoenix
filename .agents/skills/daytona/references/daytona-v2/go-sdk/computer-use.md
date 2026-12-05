@@ -6,7 +6,7 @@ Computer use is the control of a graphical desktop in a sandbox by an AI agent o
 
 Daytona ships the desktop with the sandbox runtime, so it works on any Linux image. The desktop is a virtual display that exists from a start to a stop. Application windows live in it and do not survive a restart, and a sandbox reboot resets the desktop to not started.
 
-Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. The same API drives Windows and macOS sandboxes. Computer Use is the programmatic API for AI agents, and [VNC](./vnc-access.md) is the visual interface where a person watches or takes over the same desktop while an agent works.
+Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. The same operations drive Windows and macOS sandboxes. Computer Use is the programmatic route for AI agents, and [VNC](./vnc-access.md) is the visual interface where a person watches or takes over the same desktop while an agent works.
 
 ## Contents
 
@@ -98,7 +98,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution of the last start, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `&daytona.ComputerUseResolution{Width: 1920, Height: 1080}` |
+| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `&daytona.ComputerUseResolution{Width: 1920, Height: 1080}` |
 
 ## Stop Computer Use
 
@@ -197,7 +197,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the current resolution<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `&daytona.ComputerUseResolution{Width: 1920, Height: 1080}` |
+| `Resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `&daytona.ComputerUseResolution{Width: 1920, Height: 1080}` |
 
 ## Get status
 
@@ -205,7 +205,7 @@ Get the status of the desktop to learn whether it accepts actions. A desktop mov
 
 The status of a sandbox desktop reports its state and, for a failed desktop, the cause. The failure evidence lasts for one boot, and a sandbox reboot resets the desktop to not started.
 
-Get the status before the first action, while a start is in progress, and after an error. The status field is active only while the desktop field is ready, and the cause object is present only when the desktop is failed. The SDKs map an unrecognized state or cause code to unknown and keep its raw value in a separate field, as the last table lists.
+Get the status before the first action, while a start is in progress, and after an error. The status field is active only while the desktop field is ready, and the cause object is present only when the desktop is failed.
 
 | **`desktop`**     | **`status`** | **Meaning**                                                                                               |
 | ----------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
@@ -317,10 +317,6 @@ func main() {
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `"xvfb"` |
 
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
-
 ## Get all process statuses
 
 Get all process statuses to see the state of the whole desktop at once. One view of every process shows which part of a desktop stopped or failed.
@@ -383,10 +379,6 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Results:** RestartBackoff holds the restart backoff as a `time.Duration`, and PID is nil when the process reports no ID.
-
 ## Restart process
 
 Restart a process to bring one part of a desktop back without tearing down the rest. A process supervisor restarts the programs it watches when they exit, and stops after a set number of fast failures so that a broken program does not restart forever.
@@ -435,10 +427,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `wm`, or `x11vnc`<br />**Example:** `"wm"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ## Get process logs
 
@@ -489,10 +477,6 @@ func main() {
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `"x11vnc"` |
 
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
-
 ## Get process errors
 
 Get process errors to read only the error output of a desktop process. Programs write errors to a stream separate from their normal output, so the errors of a program can be read on their own.
@@ -541,10 +525,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `"x11vnc"` |
-
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
 
 ## Mouse operations
 
@@ -605,10 +585,6 @@ func main() {
 | `Button` | Sets the mouse button.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle`<br />**Example:** `daytona.ComputerUseMouseButtonRight` |
 | `Double` | Makes the click a double click.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Move
 
 Move the pointer to place it over a point on the screen without pressing a button. Applications react to a pointer that rests over an element, for example by showing a tooltip.
@@ -659,10 +635,6 @@ func main() {
 | `position` | Sets the point to move the pointer to.<br />**Required**<br />**Example:** `daytona.ComputerUsePoint{X: 100, Y: 200}` |
 | `X` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767`<br />**Example:** `100` |
 | `Y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767`<br />**Example:** `200` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Drag
 
@@ -719,10 +691,6 @@ func main() {
 | `End` | Sets the end point in screen pixels.<br />**Required**<br />**Format:** a ComputerUsePoint whose X and Y are screen pixels from -32768 to 32767<br />**Example:** `daytona.ComputerUsePoint{X: 150, Y: 150}` |
 | `Button` | Sets the mouse button to hold.<br />**Default:** `daytona.ComputerUseMouseButtonLeft`<br />**Value:** `daytona.ComputerUseMouseButtonLeft`, `daytona.ComputerUseMouseButtonRight`, or `daytona.ComputerUseMouseButtonMiddle`<br />**Example:** `daytona.ComputerUseMouseButtonRight` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Scroll
 
 Scroll to turn the mouse wheel over a point on the screen. The application under the pointer decides how far one turn of the wheel moves its content.
@@ -778,10 +746,6 @@ func main() {
 | `Direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `daytona.ComputerUseScrollUp` or `daytona.ComputerUseScrollDown`<br />**Example:** `daytona.ComputerUseScrollDown` |
 | `Amount` | Sets the number of wheel ticks.<br />**Default:** `1`<br />**Minimum:** `0`<br />**Maximum:** `100` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Get position
 
 Get the position of the pointer to learn where it is on the screen. A program that shares the desktop with a person cannot assume that the pointer is where the program left it.
@@ -826,10 +790,6 @@ func main() {
 	fmt.Printf("Mouse is at: %d, %d\n", position.X, position.Y)
 }
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ## Keyboard operations
 
@@ -887,11 +847,6 @@ func main() {
 | `text` | Sets the text to type.<br />**Required**<br />**Maximum:** 4096 Unicode code points<br />**Example:** `"Hello, World!"` |
 | `Delay` | Sets the pause between characters, rounded up to whole milliseconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `time.Second` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Limits:** The number of characters multiplied by the delay must not exceed 25 seconds.
-
 ### Press
 
 Press a key to send one key stroke, with or without modifier keys held down. A modifier key, such as Ctrl or Shift, changes what another key does while it is held.
@@ -940,10 +895,6 @@ func main() {
 | `key` | Sets the key to press.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name<br />**Example:** `"enter"` |
 | `Modifiers` | Sets the modifier keys to hold during the press, in order.<br />**Value:** `daytona.ComputerUseModifierCtrl`, `daytona.ComputerUseModifierAlt`, `daytona.ComputerUseModifierShift`, or `daytona.ComputerUseModifierCmd`<br />**Example:** `[]daytona.ComputerUseKeyboardModifier{daytona.ComputerUseModifierCtrl, daytona.ComputerUseModifierShift}` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Press a hotkey
 
 Press a hotkey to send a combination of keys as one command. A hotkey, such as Ctrl+C, is a chord of modifier keys and one key, pressed together.
@@ -991,17 +942,13 @@ func main() {
 | --- | --- |
 | `keys` | Sets the key combination to press.<br />**Required**<br />**Format:** [supported key](#supported-keys) names joined by plus signs, with the key last<br />**Example:** `"ctrl+c"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Supported keys
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
 Key names in a sandbox are case-insensitive, and several keys have aliases. A single character keeps its case, so an uppercase A presses Shift and lowercase a.
 
-Use these names for the key and modifiers parameters of a [press](#press), and for each part of the keys parameter of a [hotkey](#press-a-hotkey). The modifiers type in the SDKs lists ctrl, alt, shift, and cmd. The API accepts those four, their aliases, and any other supported key name as a modifier.
+Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). Modifiers accept a smaller set of names in some tabs, as the Request table of each tab lists. For a character outside the keymap of the display, use [type](#type) instead.
 
 | **Category**  | **Keys**                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -1044,7 +991,7 @@ Get the tree to read the accessibility structure of an interface in one call. Th
 
 The tree in a sandbox starts at the root that its scope selects, which is one application or all of them, and holds the nodes within the traversal bounds.
 
-Read the tree to explore an unfamiliar application, and [find nodes](#find-nodes) when the role or the name of the element is known. The SDKs return at most 256 levels below the root. The API returns the whole subtree within the traversal budget when the maximum depth is omitted or is set to -1.
+Read the tree to explore an unfamiliar application, and [find nodes](#find-nodes) when the role or the name of the element is known. A large tree can reach the traversal bounds, and the response then marks it truncated.
 
 **main.go:**
 
@@ -1088,10 +1035,6 @@ func main() {
 | `scope` | Sets the root of the search.<br />**Required**<br />**Value:** `daytona.ComputerUseA11yScopeFocused`, `daytona.ComputerUseA11yScopePID`, or `daytona.ComputerUseA11yScopeAll`<br />**Example:** `daytona.ComputerUseA11yScopeFocused` |
 | `MaxDepth` | Limits the depth below the root.<br />**Default:** `256`<br />**Minimum:** `0`<br />**Maximum:** `256`<br />**Value:** `0` for the root only |
 | `PID` | Selects the application by the ID of its process.<br />**Rules:** only with the scope `daytona.ComputerUseA11yScopePID` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Find nodes
 
@@ -1160,10 +1103,6 @@ func main() {
 | `Role` | Matches the node role exactly.<br />**Example:** `"button"` |
 | `States` | Requires every listed state on the node.<br />**Format:** a list of state names<br />**Value:** the [node states](#find-nodes)<br />**Example:** `[]string{"enabled", "focusable"}` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Focus node
 
 Focus a node to make it the element that receives keyboard input. One element of a desktop has focus at a time, and typed text goes to that element.
@@ -1219,10 +1158,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the node to focus.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Invoke node
 
@@ -1281,10 +1216,6 @@ func main() {
 | `id` | Sets the node to invoke.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
 | `Action` | Sets the action to run.<br />**Default:** the node's click action, or its first action<br />**Format:** a name from the node's actions list<br />**Example:** `"click"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Set node value
 
 Set the value of a node to write text into an editable element in one step. Editable elements, such as text fields and text areas, hold their content as text that a program can replace directly.
@@ -1340,17 +1271,13 @@ func main() {
 | `id` | Sets the node to write to.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
 | `value` | Sets the text that replaces the content of the node.<br />**Required**<br />**Example:** `"hello"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Screenshot operations
 
 Screenshot operations capture the pixels of a screen as an image. A program that controls a desktop reads screenshots to see the result of its last action and to find the next element.
 
 A screenshot in a sandbox captures the virtual screen, without the cursor.
 
-Use screenshot operations to check the state of an application after each action. Screenshots return the image, its encoded size in bytes, and the pointer coordinates when the cursor is requested. The SDKs take every variant through one screenshot method, where a region selects the region variant and a format, quality, or scale selects the compressed one. The show cursor parameter works with every variant and does not select the compressed one.
+Use screenshot operations to check the state of an application after each action. Screenshots return the image, its encoded size in bytes, and the pointer coordinates when the cursor is requested.
 
 ### Take full screen
 
@@ -1400,11 +1327,6 @@ func main() {
 	}
 }
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Results:** Data holds the decoded image bytes, not base64 text.
 
 ### Take region
 
@@ -1456,11 +1378,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `Region` | Sets the screen rectangle to capture.<br />**Format:** x, y, width, and height in pixels, with a width and height of at least `1`<br />**Example:** `&daytona.ComputerUseRegion{X: 100, Y: 100, Width: 300, Height: 200}` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Results:** Data holds the decoded image bytes, not base64 text.
 
 ### Take compressed
 
@@ -1518,11 +1435,6 @@ func main() {
 | `Scale` | Resizes the captured image by a factor.<br />**Default:** `1.0`<br />**Minimum:** `0.1`<br />**Maximum:** `1.0` |
 | `ShowCursor` | Returns the pointer coordinates with the screenshot.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Results:** Data holds the decoded image bytes, not base64 text.
-
 ### Take compressed region
 
 Take a compressed region screenshot to capture one rectangle of the screen as a smaller image. It combines the smaller area of a region with the smaller encoding of compression.
@@ -1579,18 +1491,13 @@ func main() {
 | `Quality` | Sets the JPEG quality.<br />**Default:** `85`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `Region` | Sets the screen rectangle to capture.<br />**Format:** x, y, width, and height in pixels, with a width and height of at least `1`<br />**Example:** `&daytona.ComputerUseRegion{X: 0, Y: 0, Width: 800, Height: 600}` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Results:** Data holds the decoded image bytes, not base64 text.
-
 ## Screen recording
 
 Screen recording is the capture of a desktop as a video over time. A recording shows a sequence of actions and their effects, which a single screenshot cannot show.
 
 A recording in a sandbox is an MP4 file that is captured at 10 frames per second and stored inside the sandbox. It runs until a stop or one of its caps ends it.
 
-Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline. The TypeScript SDK and the API use camelCase field names, the Python SDK snake_case names, and the Go SDK exported names.
+Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline.
 
 | **Field**              | **Description**                                                                                           |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -1660,11 +1567,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Label` | Sets the prefix of the file name. A longer label is truncated to 120 characters.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore<br />**Example:** `"login-flow"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
+| `Label` | Sets the prefix of the file name.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore<br />**Example:** `"login-flow"` |
 
 ### Stop recording
 
@@ -1723,10 +1626,6 @@ func main() {
 | --- | --- |
 | `id` | Sets the recording to stop.<br />**Required**<br />**Format:** a recording ID |
 
-> **Notes:**
->
-> - **Results:** Duration and SizeBytes are nil until the sandbox reports them.
-
 ### List recordings
 
 List recordings to find the recordings that a desktop holds. A list shows recordings that are still running next to finished ones, with the status of each.
@@ -1774,10 +1673,6 @@ func main() {
 	}
 }
 ```
-
-> **Notes:**
->
-> - **Results:** Duration and SizeBytes are nil until the sandbox reports them.
 
 ### Get recording
 
@@ -1836,10 +1731,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the recording to get.<br />**Required**<br />**Format:** a recording ID |
-
-> **Notes:**
->
-> - **Results:** Duration and SizeBytes are nil until the sandbox reports them.
 
 ### Delete recording
 
@@ -1900,7 +1791,7 @@ Download a recording to copy its video file from the sandbox to local disk. A do
 
 A download in a sandbox streams the file from the daemon, and an active recording can be downloaded with the part of the file written so far.
 
-Download a recording file after a [stop](#stop-recording) returns a completed recording. The SDKs hold the whole file in memory and return it as bytes, so write it to disk yourself.
+Download a recording file after a [stop](#stop-recording) returns a completed recording. To find the ID of a recording from an earlier session, [list the recordings](#list-recordings) in the sandbox first.
 
 **main.go:**
 
@@ -2012,10 +1903,6 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Get windows
 
 Get windows to list the windows open on a desktop. Each application draws in one or more windows, and the window manager keeps track of them.
@@ -2064,15 +1951,11 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Permissions
 
 Computer Use runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the desktop or toolbox operation grants the same access to one sandbox, without an API key. The sandbox read permission alone grants no toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the desktop or toolbox operation grants the same access to one sandbox, without an API key. The sandbox read permission alone grants no toolbox access.
 
 | **Permission**        | **Grants**                                                        |
 | --------------------- | ----------------------------------------------------------------- |

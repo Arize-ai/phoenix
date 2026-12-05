@@ -15,6 +15,7 @@
 - [LogChannel](#logchannel)
 - [LogEncoding](#logencoding)
 - [LogFrame](#logframe)
+- [PTYAttachOptions](#ptyattachoptions)
 - [PTYOptions](#ptyoptions)
 - [ProcessHandleJSON](#processhandlejson)
 - [ProcessInfo](#processinfo)
@@ -58,8 +59,9 @@ Obtain it from Sandbox.PTY.
 func (s *PTY) Connect(ctx context.Context, id string) (*PTYConnection, error)
 ```
 
-Connect attaches to an existing terminal by process ID or live alias.
-The context bounds the returned connection's lifetime.
+Connect attaches to an existing terminal by process ID or live alias, with
+live output only; to replay earlier output, use ProcessHandle.Attach with
+PTYAttachOptions.Cursor. The context bounds the returned connection's lifetime.
 
 #### PTY.Create
 
@@ -67,8 +69,13 @@ The context bounds the returned connection's lifetime.
 func (s *PTY) Create(ctx context.Context, command string, opts *PTYOptions) (*PTYConnection, error)
 ```
 
-Create starts a terminal and attaches to it. The context bounds the returned
-connection's lifetime. If an accepted create record is malformed or attaching fails, Create attempts to delete the
+Create starts a terminal and attaches to it. The connection delivers the
+terminal's output from its start, including what it wrote before the
+connection opened. With KeepLogs ProcessKeepLogsNone the sandbox drops the
+log when the process ends, so the output of one that ends before the
+connection opens is not delivered. The context bounds the returned
+connection's lifetime.
+If an accepted create record is malformed or attaching fails, Create attempts to delete the
 process with a separate, at-most-five-second cleanup budget and returns the
 original error.
 
@@ -216,13 +223,15 @@ rich interpreter results; use Interpreter.Run for those.
 #### ProcessHandle.Attach
 
 ```go
-func (h *ProcessHandle) Attach(ctx context.Context) (*PTYConnection, error)
+func (h *ProcessHandle) Attach(ctx context.Context, opts ...*PTYAttachOptions) (*PTYConnection, error)
 ```
 
 Attach connects to this process's terminal. Known non-PTY kinds return
 ErrUnsupportedOperation; an ID-only handle lets the server decide.
-The request timeout bounds opening only, while ctx and Client.Close bound
-the connection's entire lifetime. The caller must close the connection.
+Without a cursor the connection carries live output only; pass at most one
+options value. The request timeout bounds opening only, while ctx and
+Client.Close bound the connection's entire lifetime. The caller must close
+the connection.
 
 **Example**:
 
@@ -379,9 +388,13 @@ Wait observes completion. Nil options wait indefinitely; a positive Timeout
 returns reason timed_out without stopping execution. The wait is a series of
 requests the sandbox holds for at most 30 seconds each (each read is bounded
 at 35 seconds), so no single request stays open for the whole budget; a
-dropped or stalled round is retried within the budget. A timed-out wait may
-return a few seconds past the budget: the process record is read once after
-the last round, so a process that ended with it is reported.
+dropped or stalled round is retried within the budget. A round that ends
+timed_out is followed by a read of the process record, which tells an expired
+round from the process's own execution timeout, unless a record already
+showed that the process has none and the round answered a bare timed_out (no
+exit code, no signal). A timed-out wait may return a few seconds past the
+budget: the process record is read once after the last round, so a process
+that ended with it is reported.
 Cancellation and transport errors return err. Non-zero exit codes are
 successful observations, not errors.
 
@@ -508,6 +521,8 @@ func (s *Processes) KillAll(ctx context.Context, tag string, opts *KillAllProces
 KillAll stops tagged processes and their descendants, retaining logs and records.
 It returns stopped IDs. ErrProcessKillIncomplete is safe to retry;
 ErrUnsupportedOperation indicates unavailable process containment (including macOS).
+A session created with the tag is itself a tagged process: KillAll ends its
+shell along with its commands, and the session cannot run more commands.
 
 #### Processes.List
 
@@ -722,10 +737,14 @@ type ExecOptions struct {
 	// does not replace that error or confirm the process stopped; Reason is unknown.
 	// Any failure after process creation returns a partial result with ProcessID
 	// and unknown Reason, including without writers. Non-writer failures do not
-	// stop the process or retry the stream. Reconnect ProcessID
+	// stop the process. Reconnect ProcessID
 	// to wait, resume logs from the last delivered cursor, or stop the process.
 	// With Stdout or Stderr set, the run follows its output on one log stream for
 	// the whole run, bounded only by Timeout and ctx, not in 30-second wait rounds.
+	// A stream that drops (a connection that fails or resets, a stream cut before
+	// its end, the client's own request timeout, HTTP 429 other than
+	// LIMIT_EXCEEDED, or a 5xx other than 501) is resumed from its last cursor, up
+	// to three times in a row without a new event.
 	Stdout io.Writer
 	// Stderr receives live stderr, serialized with Stdout calls (the same writer is safe).
 	// Writer failures have the same result and best-effort cleanup semantics as Stdout.
@@ -752,6 +771,8 @@ KillAllProcessesOptions bounds how long a tag-wide kill waits.
 ```go
 type KillProcessOptions struct {
 	// Signal defaults to TERM and must be a bare name, not SIGTERM (case-insensitive).
+	// An interactive shell (a PTY started with no command) ignores TERM: stop
+	// one with HUP or KILL, or set EscalateAfter to follow TERM with KILL.
 	Signal ProcessSignal
 	// EscalateAfter sends EscalateTo after this delay; nil disables escalation.
 	// A pointer permits explicit immediate escalation (zero). The delay rounds up
@@ -857,6 +878,20 @@ type LogFrame struct {
 ```
 
 LogFrame is a replayable frame; Data uses the requested Encoding.
+
+## PTYAttachOptions
+
+```go
+type PTYAttachOptions struct {
+	// Cursor replays the terminal output written after this log cursor (from
+	// LogPage or StreamLogs) before live output. Empty attaches live only. A
+	// cursor the sandbox no longer has, or does not accept, ends the
+	// connection: Read returns an ErrConnection error.
+	Cursor string
+}
+```
+
+PTYAttachOptions configures ProcessHandle.Attach. Nil selects live output only.
 
 ## PTYOptions
 

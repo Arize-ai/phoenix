@@ -41,7 +41,7 @@ An SSH gateway is a server that accepts SSH connections for many hosts and forwa
 
 The SSH gateway of a sandbox serves the sandbox's region and stands between the client and the SSH server inside the sandbox. It accepts the SSH handshake without client authentication and authorizes the connection afterwards, so a rejected connection closes right after the handshake instead of failing with a password prompt.
 
-Connect to the regional SSH gateway of the sandbox with the sandbox ID and a credential in the username, joined by a hash character. The credential is a sandbox access token that allows SSH or a project API key. The gateway accepts either the region-tagged sandbox ID that the API returns or the bare UUID. The gateway then proxies the session to the SSH server inside the sandbox, once the credential is valid for that sandbox.
+Connect to the regional SSH gateway of the sandbox with the sandbox ID and a credential in the username, joined by a hash character. The credential is a sandbox access token that allows SSH or a project API key. Once the credential is valid for that sandbox, the gateway proxies the session to the SSH server inside the sandbox.
 
 **CLI:**
 
@@ -53,19 +53,13 @@ ssh -p 2222 '<sandboxId>#<token>'@<sshGatewayHost>
 | --- | --- |
 | `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be `running`. The credential must be valid and unexpired, belong to the sandbox's project, and allow SSH to it. The sandbox ID must belong to a known sandbox in a region that the gateway serves. The username must hold a `#` separator with a non-empty sandbox ID before it and a non-empty credential after it, and the gateway splits it on the first `#`. The gateway rejects a connection that fails any of these conditions.
-> - **Placeholders:** The SSH gateway host differs by region; the examples here use `<sshGatewayHost>` in its place. Use the host that the **SSH** tab of the dashboard shows, or read the values of the ssh_gateway_host and ssh_gateway_port fields from the [sandbox details](#connect-to-a-sandbox).
-> - **Recovery:** The SSH server in the sandbox closes connections until it installs its host key, so retry a connection that closes right after the sandbox starts running.
-
 ## Connect to a sandbox
 
 Connect to a sandbox to open an SSH session in it from your own computer. An SSH connection runs from a local client to the sandbox and stays open until one side closes it.
 
 An SSH connection to a sandbox runs through the gateway of its region and stays open while the sandbox runs. The credential in the username decides which sandbox it reaches.
 
-Connect to a running sandbox from the dashboard or programmatically. The dashboard builds an SSH command that carries an access token, which allows SSH to the sandbox and expires after 15 minutes. A new token is created each time the **SSH** tab opens, and the token stays masked until you reveal it. The CLI resolves the SSH gateway and runs the system SSH client, and the API returns the host and port of the gateway for the sandbox's region.
+Connect to a running sandbox from the dashboard or programmatically. The dashboard builds an SSH command that carries an access token, which allows SSH to the sandbox and expires after 15 minutes. A new token is created each time the **SSH** tab opens, and the token stays masked until you reveal it.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -90,12 +84,6 @@ daytona sandbox ssh {sandboxId} -L 8080:localhost:8080
 | --- | --- |
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT<br />**Example:** `8080:localhost:8080` |
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be running. The OpenSSH ssh client must be on your PATH.
-> - **Clients:** SSH flags after the sandbox ID go to ssh before the destination, up to the first argument that does not start with `-` and is not the value of a flag such as -L or -p. Use `--` to end the SSH flags when the remote command itself starts with `-`. The remaining arguments become the remote command.
-> - **Behaviour:** The CLI finds the SSH gateway for the sandbox's region and puts your credential in the username.
-
 **API:**
 
 ```bash
@@ -106,12 +94,6 @@ curl 'https://api.daytona.com/sandboxes/{sandboxId}' \
 # Connect with the gateway host and port from the response
 ssh -p 2222 '<sandboxId>#<token>'@<sshGatewayHost>
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be running.
-> - **Order:** Build the SSH command from the ssh_gateway_host and ssh_gateway_port fields of the response, the sandbox ID, and a [sandbox access token](#create-an-ssh-token) or your API key.
-> - **Results:** The ssh_gateway_port field is `2222` unless the deployment configures another. Both fields are absent when the region's gateway cannot be resolved.
 
 ### Create an SSH token
 
@@ -169,14 +151,8 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `Operations` | Sets the operations the token allows.<br />**Default:** every operation the caller can grant<br />**Value:** `toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`, `ssh`, `sandbox:stop`, `sandbox:pause`, or `sandbox:delete`<br />**Example:** `[]string{"ssh"}` |
-| `Ports` | Sets the private preview ports the token reaches.<br />**Default:** every private preview port of the sandbox<br />**Format:** a list of up to 128 port numbers from 1 to 65535, other than 2280, 2281, and 22220<br />**Value:** `[]int{}` for no private preview port<br />**Example:** `[]int{}` |
+| `Ports` | Sets the private preview ports the token reaches.<br />**Default:** every private preview port of the sandbox<br />**Format:** a list of port numbers from 1 to 65535, other than 2280, 2281, and 22220, with duplicates merged and at most 128 different ports<br />**Value:** `[]int{}` for no private preview port<br />**Example:** `[]int{}` |
 | `TTL` | Sets the token lifetime.<br />**Default:** the deployment default, `time.Hour` unless the deployment overrides it<br />**Minimum:** `time.Second`<br />**Maximum:** the deployment cap, `24*time.Hour` by default<br />**Format:** a whole number of seconds |
-
-> **Notes:**
->
-> - **Placeholders:** Put the access token after the hash character in the SSH username.
-> - **Effects:** The empty list of ports limits the token to SSH, and a token created without a list of ports also reaches every private preview port of the sandbox.
-> - **Lifetime:** The gateway checks the token only when a connection opens, so an open session stays connected after the token expires, and a new connection with an expired token is refused.
 
 ## Run commands and transfer files
 
@@ -230,10 +206,6 @@ ssh -p 2222 -N -L 8080:localhost:8080 '<sandboxId>#<token>'@<sshGatewayHost>
 | `-L` | Forwards a local port to an address that resolves inside the sandbox.<br />**Format:** LOCAL_PORT:HOST:PORT<br />**Example:** `8080:localhost:8080` |
 | `-N` | Runs no remote command, so the connection only forwards ports. |
 | `-p` | Sets the port of the SSH gateway.<br />**Example:** `2222` |
-
-> **Notes:**
->
-> - **Compatibility:** The gateway rejects remote forwarding with `-R`. The gateway does not support Unix socket forwarding with `-L` or `-R` and socket paths. The gateway does not support agent forwarding with `-A`.
 
 ## Connect from an IDE
 
@@ -289,7 +261,7 @@ A connection lifetime is the time from the moment a client connects to the momen
 
 An SSH session on a sandbox stays open for as long as the sandbox is running. The gateway closes the client connection promptly when the sandbox stops running or is deleted, and reconnecting with the same command attaches to the sandbox again.
 
-Wrap ssh in a reconnect loop or use autossh for long interactive sessions. SSH traffic counts toward the [idle timeout](./linux-sandboxes.md#timeouts) once the in-sandbox SSH server answers, and then whenever bytes flow from the client into the sandbox. A one-shot command without a terminal keeps the sandbox active while it runs, but an idle shell, or a terminal command that only produces output, does not. Type into the session or reconnect to reset the idle clock.
+Wrap ssh in a reconnect loop or use autossh for long interactive sessions. SSH traffic counts toward the [idle timeout](./lifecycle.md#timeouts) once the in-sandbox SSH server answers, and then whenever bytes flow from the client into the sandbox. A one-shot command without a terminal keeps the sandbox active while it runs, but an idle shell, or a terminal command that only produces output, does not. Type into the session or reconnect to reset the idle clock.
 
 **CLI:**
 
@@ -313,7 +285,7 @@ Treat a host key change warning for a gateway host you have connected to before 
 
 ## Permissions
 
-SSH access is governed by the sandbox permissions of the project. You can grant these permissions to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md). Without an API key, a [sandbox access token](./sandboxes.md#create-an-access-token) with the ssh operation grants SSH access to a single sandbox. Only members whose project API key has the sandbox write permission see the **SSH** tab in the dashboard.
+SSH access is governed by the sandbox permissions of the project. You can grant these permissions to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md). Without an API key, a [sandbox access token](./operations.md#create-an-access-token) with the ssh operation grants SSH access to a single sandbox. Only members whose project API key has the sandbox write permission see the **SSH** tab in the dashboard.
 
 Getting the sandbox to connect to requires the sandbox read permission, and a token that also allows the delete operation requires the sandbox delete permission. SSH access is stateless, with no per-sandbox access list. A sandbox access token reaches only its sandbox and only the operations and private preview ports it allows, until it expires. A project API key reaches every sandbox in the project and the API, so prefer a token for SSH.
 

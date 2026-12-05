@@ -17,11 +17,11 @@ Read these **only when your task requires them**. Each links to a Mintlify docum
 
 | Reference | When to read |
 |------|-------------|
-| [Components](https://mintlify.com/docs/components.md) | Adding or modifying components (callouts, cards, steps, tabs, accordions, code groups, fields, frames, icons, tooltips, badges, trees, mermaid, MDX, panels, prompts, colors, tiles, updates, views). Also covers table column widths. |
+| [Components](https://mintlify.com/docs/components.md) | Adding or modifying components (callouts, cards, steps, tabs, accordions, code groups, fields, frames, icons, tooltips, badges, lists, tables, quotes, trees, mermaid, MDX, panels, prompts, colors, updates). Covers which components each theme version renders, and table column widths. |
 | [Global settings](https://mintlify.com/docs/organize/settings.md) | Changing docs.json settings (theme, colors, logo, fonts, appearance, navbar, footer, banner, redirects, SEO, integrations, API config). Also covers snippets, hidden pages, .mintignore, custom CSS/JS, and the complete frontmatter fields table. |
 | [Navigation](https://mintlify.com/docs/organize/navigation.md) | Modifying site navigation structure (groups, tabs, anchors, dropdowns, products, versions, languages, OpenAPI, and SDK references in nav). |
 | [API playground](https://mintlify.com/docs/api-playground/overview.md) | Setting up API documentation (OpenAPI, AsyncAPI, MDX manual API pages, extensions, playground config). |
-| [CLI commands](https://mintlify.com/docs/cli/commands.md) | Running common CLI commands (dev, validate, add-domain, analytics, score, broken-links, a11y, format, and config) and their key flags. |
+| [CLI commands](https://mintlify.com/docs/cli/commands.md) | Running common CLI commands (dev, validate, upgrade, add-domain, analytics, score, broken-links, a11y, format, and config) and their key flags. |
 | [Product context](https://raw.githubusercontent.com/mintlify/docs/main/agent-context/context/skills/mintlify/reference/product-context.md) | Before substantial content work (new site, broad restructure, first-time section setup) — check for and maintain `.mintlify/product-brief.md`. |
 | [Custom scripts](https://mintlify.com/docs/customize/custom-scripts.md) | Customizing appearance or browser behavior with CSS, JavaScript, React snippets, selectors, or CSS variables. |
 | [Writing pages](https://raw.githubusercontent.com/mintlify/docs/main/agent-context/context/skills/mintlify/reference/writing.md) | Before creating a page or writing more than a sentence or two: the no-invention rule, page creation and editing steps, quality bar, audience, titles and descriptions, links. |
@@ -127,13 +127,50 @@ Mintlify changes often, so don't rely on what you remember about it. When a deta
 
 Before substantial content work, read [Product context](https://raw.githubusercontent.com/mintlify/docs/main/agent-context/context/skills/mintlify/reference/product-context.md) and check for `.mintlify/product-brief.md`.
 
-Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration.
+Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration. Note `theme` and `themeVersion` before you choose components, page modes, or CSS selectors; see [Theme versions](#theme-versions).
 
 For appearance or browser behavior changes, read [Custom scripts](https://mintlify.com/docs/customize/custom-scripts.md).
 
 Search for existing content before creating new pages. You may need to update an existing page, add a section, or link to existing content rather than duplicating.
 
 Read 2-3 similar pages to match the site's voice, structure, and formatting.
+
+## Theme versions
+
+The `mint`, `maple`, `luma`, `linden`, `almond`, and `sequoia` themes have a version 2, set with `"themeVersion": 2` next to `theme` in `docs.json`. New sites get version 2. If `themeVersion` is unset, the site renders version 1. Other themes (`palm`, `willow`, `aspen`) only have version 1, and a site that sets `themeVersion: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
+
+What differs on version 2:
+
+- **Components:** these render only their content, or nothing, so use the replacement:
+
+  | Version 1 | Version 2 replacement |
+  |-----------|-----------------------|
+  | `<Tip>` | `<Check>` or another callout |
+  | `<CardGroup>` | `<Columns>` (same `cols`) |
+  | `<Tile>` | `<Card>` with `img` and `href` |
+  | `<View>` | `<Tabs>`, or `<CodeGroup>` for code |
+  | `<GitHub>`, `<GitHub.Repo>` | `<Card>` with `icon="github"` and the repository `href` |
+  | `<SnippetGroup>` | `<CodeGroup>` |
+  | `<Param>` | `<ParamField>` |
+  | `<ApiPlayground>` | A playground generated from OpenAPI or AsyncAPI |
+  | `<Popup>`, `<PopupTrigger>`, `<PopupContent>` | A `twoslash` code fence |
+
+  Version 2 adds `<List>`, `<Table>` parts, `<Quote>`, and new props on Steps, Columns, Badge, Mermaid, and code fences. See [Components](https://mintlify.com/docs/components.md).
+- **Page modes:** `wide`, `center`, and `frame` are removed; those pages use the default layout. `custom` and `assistant` work as in version 1.
+- **Custom CSS and JS:** version 1 IDs and classes (`#sidebar`, `#content-area`, `.callout`, `data-search-item`, and others) don't exist. Target `[data-layout-item="..."]` and `[data-component-item="..."]`. See [Custom scripts](https://mintlify.com/docs/customize/custom-scripts.md).
+
+When you don't know the version, write content that renders on both: `<Columns>` instead of `<CardGroup>`, `<Check>` or `<Note>` instead of `<Tip>`, `<Tabs>` instead of `<View>`.
+
+### Upgrade a site to version 2
+
+Only upgrade when the user asks. Run `mint instructions upgrade` for the current agent guide, then:
+
+1. Make sure the folder that contains `docs.json` is in a Git repository with no uncommitted changes. `mint upgrade` stops without editing anything otherwise.
+2. Run `mint update`, then `mint upgrade` in that folder. Don't set `themeVersion` by hand first: on a site that is already on version 2, `mint upgrade` only reports and applies no fixes. Don't run `mint upgrade --agent` yourself; it starts another coding agent.
+3. `mint upgrade` applies the fixes with one safe answer (such as `<Tip>` to `<Check>` and `<CardGroup>` to `<Columns>`), sets `themeVersion`, and prints what to fix by hand, including custom CSS and JS that use version 1 hooks. Work through that report.
+4. Run `mint validate`; on version 2 sites it runs component checks, and `mint validate --fix` applies the safe fixes. Preview with `mint dev`.
+
+Without a CLI (for example, through the Mintlify MCP server), follow `https://mintlify.com/docs/customize/upgrade-theme.md`.
 
 ## File format
 
@@ -196,7 +233,7 @@ keywords: ["relevant", "search", "terms"]
 | `icon` | string | Lucide, Font Awesome, or Tabler icon name. Also accepts a single emoji, a URL, or a file path. |
 | `tag` | string | Label next to page title in sidebar (e.g., "NEW"). |
 | `hidden` | boolean | Remove from sidebar. Page still accessible by URL. |
-| `mode` | string | Page layout: `default`, `wide`, `custom`, `frame`, `center`, `assistant`. |
+| `mode` | string | Page layout: `default`, `custom`, `assistant`. Theme version 1 also has `wide`, `frame`, and `center`. |
 | `keywords` | array | Search terms for internal search and SEO. |
 | `api` | string | API endpoint for interactive playground (e.g., `"POST /users"`). |
 | `openapi` | string | OpenAPI endpoint reference (e.g., `"GET /endpoint"`). |
@@ -205,14 +242,13 @@ For the complete list including `searchable`, `boost`, `deprecated`, `related`, 
 
 ## Quick component reference
 
-Below are the most commonly used components. For full props and all 26 components, read [Components](https://mintlify.com/docs/components.md).
+Below are the most commonly used components. They render on both theme versions. For full props, version differences, and every component, read [Components](https://mintlify.com/docs/components.md).
 
 ### Callouts
 
 ```mdx
 <Note>Supplementary information, safe to skip.</Note>
 <Info>Helpful context such as permissions or prerequisites.</Info>
-<Tip>Recommendations or best practices.</Tip>
 <Warning>Potentially destructive actions or important caveats.</Warning>
 <Check>Success confirmation or completed status.</Check>
 <Danger>Critical warnings about data loss or breaking changes.</Danger>
@@ -288,7 +324,7 @@ Use `<Columns>` to arrange cards (or other content) in a grid. `cols` accepts 1-
 
 ## CLI commands
 
-Install with `npm i -g mint`. Key commands: `mint dev` (local preview), `mint validate`, `mint broken-links`, `mint a11y`, `mint score`, `mint analytics` (traffic, search, feedback, and assistant conversations; Pro and Enterprise plans), `mint new`, `mint signup`, `mint instructions` (current guidance for completing specific tasks). Read [CLI commands](https://mintlify.com/docs/cli/commands.md) for full flags and subcommands.
+Install with `npm i -g mint`. Key commands: `mint dev` (local preview), `mint validate`, `mint upgrade` (move a site to theme version 2), `mint broken-links`, `mint a11y`, `mint score`, `mint analytics` (traffic, search, feedback, and assistant conversations; Pro and Enterprise plans), `mint new`, `mint signup`, `mint instructions` (current guidance for completing specific tasks). Read [CLI commands](https://mintlify.com/docs/cli/commands.md) for full flags and subcommands.
 
 After you edit pages, run `mint validate --no-build --format json` for a fast check and `mint validate --fix` to apply automatic fixes. Run a full `mint validate` before you push.
 
@@ -309,5 +345,6 @@ After you edit pages, run `mint validate --no-build --format json` for a fast ch
 - Missing language tag on a code block (use ` ```python `, not ` ``` `).
 - Using relative paths (`../page`) instead of root-relative (`/section/page`).
 - Forgetting to add new pages to `docs.json` navigation.
+- Using `<Tip>`, `<CardGroup>`, or another version 1 component, a `wide`, `center`, or `frame` page mode, or version 1 CSS selectors on a theme version 2 site.
 - Images without alt text.
 - Adding file extensions to internal links (`/page.mdx` instead of `/page`).

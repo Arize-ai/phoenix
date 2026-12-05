@@ -53,13 +53,13 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-response = sandbox.process.run("ls -la")
+response = sandbox.exec("ls -la")
 print(response.exit_code, response.stdout)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `timeout` | Sets how many seconds run() waits for the command to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `60` |
+| `timeout` | Sets how many seconds exec() waits for the command to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `60` |
 
 ### Set the user and shell
 
@@ -67,7 +67,7 @@ Set the user and shell to control which account runs a command and which program
 
 A command in a sandbox runs as a user of its image, under a shell from that image.
 
-Set the user to run a command as a specific account, and set the shell when the command needs the syntax of a specific shell. The user must exist in the image, and the shell must be installed in it. The CLI has no shell setting, so run the shell as the program instead.
+Set the user to run a command as a specific account, and set the shell when the command needs the syntax of a specific shell. The user must exist in the image, and the shell must be installed in it.
 
 ```python
 from daytona import Daytona
@@ -83,10 +83,6 @@ print(response.output)
 | --- | --- |
 | `shell` | Sets the shell that runs the command.<br />**Default:** `bash`, or `sh` if bash is not installed<br />**Format:** a path, or a name looked up on PATH<br />**Example:** `"sh"` |
 | `user` | Sets the OS user that runs the command.<br />**Example:** `"nobody"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The user must exist in the image, and the shell must be installed in it.
 
 ### Update the environment
 
@@ -114,17 +110,13 @@ print(response.stdout)
 | `env` | Adds or replaces environment variables.<br />**Maximum:** under 128 KiB per KEY=VALUE entry, 1 MiB for all variables added to the sandbox, and for the whole environment 32,767 UTF-16 characters on Windows or 512 KiB on macOS<br />**Format:** non-empty names without =, NUL, or line breaks, not starting with RLP_ or DAYTONA_, and values without NUL<br />**Rules:** no name that is also in unset<br />**Example:** `{"LOG_LEVEL": "debug"}` |
 | `unset` | Removes environment variables set by an earlier update or when the sandbox was created.<br />**Format:** names in the same format as in env<br />**Rules:** no name that is also in env<br />**Example:** `["HTTP_PROXY"]` |
 
-> **Notes:**
->
-> - **Compatibility:** The names starting with DAYTONA_ that an update accepts are DAYTONA_SANDBOX_TOKEN, DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, DAYTONA_DOCKER_START, DAYTONA_FN_PORT, and DAYTONA_FN_HANDLER.
-
 ### Execute interactive commands
 
 Execute an interactive command to send it input while it runs. Standard input, or stdin, is the stream a program reads its input from, and closing it signals the end of the input.
 
 An interactive command in a sandbox starts with its standard input open and accepts input only while it runs. A command that has exited no longer accepts input.
 
-Use an interactive command for programs that read their input from stdin, such as filters. Start the command with stdin open, write input to it, and close stdin when the command has received all of its input. The CLI writes piped input to the command and then ends the input. For an interactive terminal, use a [pseudo terminal (PTY)](./pty.md) instead.
+Use an interactive command for programs that read their input from stdin, such as filters. Start the command with stdin open, write input to it, and close stdin when the command has received all of its input. For an interactive terminal, use a [pseudo terminal (PTY)](./pty.md) instead.
 
 ```python
 from daytona import Daytona
@@ -149,10 +141,6 @@ print(wait.exit_code)
 | --- | --- |
 | `stdin` | Sets whether the command accepts input after it starts.<br />**Default:** `"closed"`<br />**Value:** `"open"` or `"closed"`<br />**Example:** `"open"` |
 
-> **Notes:**
->
-> - **Order:** Write the input and close stdin while the command runs; an exited process accepts no input.
-
 ## Process control
 
 Process control is the management of a program after it starts, while it runs in the background. The program that started a process keeps its identifier and uses it to observe or end the process.
@@ -165,9 +153,9 @@ Use process control for servers, workers, and long jobs that run while the appli
 
 Start a background process to run a program without waiting for it to exit. A background process runs alongside the program that started it, which goes on with other work.
 
-A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy. The process counts as sandbox activity only while a request for it is open, so the [idle timeout](./linux-sandboxes.md#timeouts) of the sandbox can elapse while the process still runs.
+A background process in a sandbox runs until it exits or is stopped. How long its record and logs stay after it exits depends on its log retention policy. The process counts as sandbox activity only while a request for it is open, so the [idle timeout](./lifecycle.md#timeouts) of the sandbox can elapse while the process still runs.
 
-Use a background process for servers, workers, and long builds. The SDKs return a handle that waits for the process, reads its logs, and stops it. Give related processes a tag to [list](#list-processes) them and [stop them by tag](#stop-processes-by-tag) as one group. The CLI does not start background processes, and its process commands take the ID of an existing process, which [list processes](#list-processes) returns.
+Use a background process for servers, workers, and long builds. Give related processes a tag to [list](#list-processes) them and [stop them by tag](#stop-processes-by-tag) as one group.
 
 ```python
 from daytona import Daytona
@@ -235,17 +223,11 @@ Check the state and the reason of a process to tell a normal exit from a stop, a
 
 ### Log retention
 
-Log retention is the period for which a sandbox keeps the output and the run record of a program after it ends. A longer period keeps the output readable later and uses more storage.
+Log retention is the set of rules that decide how long a sandbox keeps the output of a program and how much of the output it keeps. Output outside those rules is removed.
 
 The log retention of a process in a sandbox is set when the process starts. Once the record of a process is removed, the process can no longer be waited on or read.
 
-Choose how long the record and logs of a process are kept after it exits. Keep them until cleanup when the logs must stay readable, and discard the logs when only the exit result matters. For the size caps and the eviction of retained output, see [log streaming](./log-streaming.md#log-retention).
-
-| **Policy**          | **Behavior**                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| **`until_cleanup`** | Kept until the process is deleted (`DELETE /processes/{id}`). Default for API requests that set `name`, for sessions, and for the SDK `pty` namespace. |
-| **`on_exit_ttl`**   | Kept for 10 to 11 minutes after exit, then removed. Default for API requests without `name`, other than sessions, and for the SDK `start` and `run` methods. The `run` method does not accept `none`. |
-| **`none`**          | Logs are discarded as soon as the process exits and can no longer be read. The record is kept for the same 10 to 11 minutes, so `wait` still returns the exit result. |
+Choose how long the record and logs of a process are kept after it exits. Keep them until cleanup when the logs must stay readable, and discard the logs when only the exit result matters. The policies, their defaults, and the size caps are in [log retention](./log-streaming.md#log-retention).
 
 ```python
 from daytona import Daytona
@@ -272,7 +254,7 @@ Wait for a process to get its result once it finishes. A wait holds the caller u
 
 A wait on a process in a sandbox returns the exit result of the process and does not end the process. A wait that times out leaves the process running.
 
-Wait for a process before a step that needs its result. Without a timeout, the SDKs wait until the process ends, the API waits 60 seconds, and the CLI waits 10 minutes. If the wait time elapses first, the result has the timed-out reason and no exit code, and the process keeps running.
+Wait for a process before a step that needs its result. If the wait time elapses first, the result has the timed-out reason and no exit code, and the process keeps running.
 
 ```python
 from daytona import Daytona
@@ -297,7 +279,7 @@ Stop a process to end it before it finishes. A signal is a message the operating
 
 A stopped process in a sandbox ends in the terminal state and records the signal that stopped it.
 
-Stop a process when its work is done or it no longer responds. The SDKs send the terminate signal by default. For a process that ignores it, set an escalation signal, sent if the process still runs after a wait of up to 10 minutes. The escalation signal is the kill signal by default.
+Stop a process when its work is done or it no longer responds. For a process that ignores the first signal, set an escalation signal, sent if the process still runs after a wait of up to 10 minutes. The escalation signal is the kill signal by default.
 
 ```python
 from daytona import Daytona
@@ -314,7 +296,7 @@ handle.kill()
 | **Parameter** | **Description** |
 | --- | --- |
 | `escalate_after` | Sets how many seconds to wait before sending the escalation signal to a process that still runs.<br />**Minimum:** `0`<br />**Maximum:** `600`<br />**Example:** `5` |
-| `escalate_to` | Sets the escalation signal.<br />**Default:** `"KILL"`<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"QUIT"` |
+| `escalate_to` | Sets the escalation signal.<br />**Default:** `"KILL"`<br />**Rules:** only with escalate_after<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"QUIT"` |
 | `signal` | Sets the signal to send.<br />**Default:** `"TERM"`<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"INT"` |
 
 ### Stop processes by tag
@@ -343,11 +325,6 @@ print(stopped)
 | `tag` | Sets the tag of the processes to stop. The tag can be used again right after the call.<br />**Required**<br />**Example:** `"web"` |
 | `timeout` | Sets how many seconds the call waits for the processes to exit.<br />**Default:** `10`<br />**Minimum:** more than `0`<br />**Maximum:** `60` |
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux sandbox with process containment.
-> - **Recovery:** The call is safe to repeat when processes under the tag are still running at the timeout, or when another start or stop under that tag is still in progress.
-
 ### Reconnect to a process
 
 Reconnect to a process to control it from a client other than the one that started it. Reconnecting attaches a new client to a running process through an identifier that the first client kept.
@@ -375,18 +352,13 @@ result = handle.wait()
 | --- | --- |
 | `process` | Sets the process that connect() reconnects to.<br />**Required**<br />**Format:** the dict from to_json(), a process ID, or the name of a running process |
 
-> **Notes:**
->
-> - **Lifetime:** A process name resolves only while the process runs, so reconnect by ID after it exits.
-> - **Clients:** `connect()` sends no request.
-
 ### Entrypoint process
 
 An entrypoint process is the program that an image names to run when a sandbox starts from it. An image names it so that every instance started from the image runs the same program first.
 
 The entrypoint of a sandbox is a system process, read like any other process but not changed.
 
-Get the details and logs of the entrypoint process to see what the sandbox started with and what it wrote. The entrypoint process cannot be signaled, written to, or deleted. The SDKs, the CLI, and the API also read the entrypoint logs that the control plane stores.
+Get the details and logs of the entrypoint process to see what the sandbox started with and what it wrote. The entrypoint process cannot be signaled, written to, or deleted. The control plane also stores the entrypoint logs, which you can read apart from the process logs.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -426,7 +398,7 @@ Create a session to get a shell that keeps its state across commands. A shell st
 
 A session in a sandbox applies its working directory and environment variables to its commands.
 
-Create a session for commands that share state. Give the session a name to address it by that name instead of its ID while it runs. The CLI does not create sessions or run commands in them, and its process commands take the ID of an existing session, which [list sessions](#list-sessions) returns.
+Create a session for commands that share state. Give the session a name to address it by that name instead of its ID while it runs.
 
 ```python
 from daytona import Daytona
@@ -446,10 +418,6 @@ print(session.id)
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"build-session"` |
 | `shell` | Sets the shell of the session.<br />**Default:** `bash`, or `sh` if bash is not installed<br />**Format:** a path or name of a POSIX shell<br />**Value:** `bash`, `sh`, `dash`, `zsh`, or `ksh`<br />**Example:** `"zsh"` |
 | `tag` | Sets the tag that every command in the session takes.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period<br />**Example:** `"build"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The shell must be installed in the image.
 
 ### Execute session commands
 
@@ -509,10 +477,6 @@ result = session.run("pwd")
 | **Parameter** | **Description** |
 | --- | --- |
 | `session` | Sets the session that connect_session() reconnects to.<br />**Required**<br />**Format:** the dict from to_json(), or a session ID |
-
-> **Notes:**
->
-> - **Clients:** Reconnect through the process module of the sandbox that the session belongs to.
 
 ### Get session status
 
@@ -615,7 +579,7 @@ Resource management is the release of what a program holds once the program no l
 
 A process in a sandbox that is kept until cleanup holds its record and logs until it is deleted. Deleting the process removes both, and stops the process first if it still runs.
 
-Delete a process kept until cleanup when you no longer need its record and logs. The API applies this policy to sessions and to named processes. The SDKs apply it to PTYs and sessions, and to other processes only when the request sets it. The entrypoint process cannot be deleted.
+Delete a process kept until cleanup when you no longer need its record and logs. Sessions are kept until cleanup by default, so delete each one when its work is done. The entrypoint process cannot be deleted.
 
 ```python
 from daytona import Daytona
@@ -639,7 +603,7 @@ finally:
 
 Process execution runs through the toolbox of a sandbox. Toolbox access is governed by one project permission, and access to the control-plane entrypoint logs by another. You can grant both permissions to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants toolbox access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants toolbox access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                                        |
 | --------------------- | ----------------------------------------------------------------- |

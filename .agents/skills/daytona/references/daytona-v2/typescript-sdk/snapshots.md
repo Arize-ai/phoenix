@@ -8,19 +8,17 @@ Daytona saves a snapshot as a running sandbox frozen at one moment, under a name
 
 Use snapshots to start sandboxes with a server, kernel, or model already loaded, or to branch several sandboxes from one state. To save only the filesystem of a sandbox, [capture an image](./images.md#capture-images) instead. To name a registry image or a Dockerfile build, [pull](./images.md#pull-images) or [build](./images.md#build-images) an image.
 
-| **Concept**       | **Description**                                                                         |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| **Snapshot**      | A capture of the memory, processes, and disk of a running sandbox at one point in time. |
-| **Full snapshot** | A snapshot of both the memory and the disk of a sandbox.                                |
-| **Checkpoint**    | A snapshot of the processes, memory, and GPU memory of a running GPU workload.          |
-| **Restore**       | The creation of a new sandbox that continues from a snapshot.                           |
-| **Region**        | The geographic area where a snapshot is stored.                                         |
+| **Snapshots** | [**Linux**](./linux-sandboxes.md) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md) | [**GPU**](../platform/gpu-sandboxes.md) |
+| --- | --- | --- | --- | --- |
+| [**Image capture**](./images.md#capture-images) | ✓ | ✓ | ✓ | ✗ |
+| [**Full snapshot**](#full-snapshot) | ✓ | ✗ | ✗ | ✗ |
+| [**Checkpoint**](#checkpoint) | ✗ | ✗ | ✗ | ✓ |
 
 ## Contents
 
 - [Use cases](#use-cases)
 - [Create snapshots](#create-snapshots)
-- [Restore snapshots](#restore-snapshots)
+- [Create sandboxes from snapshots](#create-sandboxes-from-snapshots)
 - [Operations](#operations)
 - [Permissions](#permissions)
 
@@ -42,9 +40,17 @@ Snapshots let a new sandbox resume a running state without booting and repeating
 
 Create a snapshot to copy the memory and disk of a running sandbox at one point in time. The copy holds everything the sandbox needs to continue from there: processes, memory, and files.
 
-A snapshot is taken from a running sandbox. The sandbox is paused while its memory and disk are captured and resumes afterwards, so a failed capture leaves the source running as before.
+A capture of a sandbox pauses it while its memory and disk are copied, then resumes it, so a failed capture leaves it running. The class of the sandbox decides the kind: a Linux sandbox gives a full snapshot, and a GPU sandbox a checkpoint.
 
-Create a snapshot of a running sandbox and wait until it is ready, then [restore it](#restore-snapshots) into new sandboxes. Deleting the source sandbox during the capture fails the snapshot. The source can be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. The snapshot starts as pending, is building while the host captures the sandbox, and becomes ready when the capture of the sandbox finishes.
+Create a snapshot of a running sandbox and wait until it is ready, then [create sandboxes from it](#create-sandboxes-from-snapshots). Each kind has its own requirements for the source, as [full snapshots](#full-snapshot) and [checkpoints](#checkpoint) describe. Deleting the source sandbox during the capture fails the snapshot.
+
+### Full snapshot
+
+A full snapshot is a saved copy of both the memory and the disk of a running Linux sandbox. A restore from it resumes the captured processes instead of starting them again, so a program that has loaded stays loaded.
+
+A full snapshot of a sandbox is a capture of its memory and its disk from the same moment, so the processes and the files they write stay consistent. It records the sandbox as it booted, so only a sandbox that its host can resume from memory can be captured.
+
+Create a full snapshot after a server or a model has loaded, so restored sandboxes skip the load time. To save only the files, [capture an image](./images.md#capture-images) instead. A sandbox with volumes attached cannot be captured.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -67,31 +73,21 @@ console.log(snapshot.id, snapshot.kind, snapshot.status)
 | --- | --- |
 | `name` | Sets the snapshot name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `'my-snapshot'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be running. The sandbox must be persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
-> - **Compatibility:** A sandbox that is not persistent and was created from a filesystem snapshot, or a sandbox with volumes attached, cannot be captured. Windows and macOS sandboxes cannot be captured.
-> - **Polling:** Repeat daytona.v2.snapshots.get() with wait set to `'ready'` until the status is `ready` or `failed`.
+### Checkpoint
 
-| **Kind**         | **Captures**                                         | **Restore behavior**                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`full`**       | Memory and disk of a Linux sandbox                   | Resumes the captured processes and memory. Requires a sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox. Restores in its home region. Where cross-region restore is enabled, a snapshot of a sandbox that is not persistent also restores in a region whose hosts have the same CPU model and hypervisor version. |
-| **`checkpoint`** | Processes, memory, and GPU memory of a GPU sandbox   | Resumes in a new GPU sandbox. See [GPU sandboxes](../platform/gpu-sandboxes.md).                                                                                          |
+A checkpoint is a saved copy of a running GPU workload together with its GPU memory. It freezes the processes on the CPU and the GPU at one moment, so a long job continues from that moment instead of from the start.
 
-| **Status**      | **Meaning**                                                                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Accepted; the capture job is queued on the sandbox's host.                                                                                                                  |
-| `building`  | The host is pausing, copying, and packing the sandbox state.                                                                                                                |
-| `ready`     | Restorable.                                                                                                                                                                 |
-| `failed`    | `error` carries the reason. The source sandbox keeps running.                                                                                                     |
+A checkpoint of a GPU sandbox is a capture that records the resources of its source, and a restore gets exactly those resources, never a resized set. It restores only in a new GPU sandbox on a host whose GPUs and driver match it.
 
-## Restore snapshots
+Create a checkpoint during a long GPU job, then resume the job in a new [GPU sandbox](../platform/gpu-sandboxes.md) from that point. The request is the same as for a [full snapshot](#full-snapshot), sent for a GPU sandbox. A GPU sandbox with volumes attached cannot be checkpointed.
 
-Restore a snapshot to load the captured memory and disk into a new sandbox, which continues from the captured point. The same snapshot can be restored many times, and each restore produces an identical copy of the captured state.
+## Create sandboxes from snapshots
 
-A restored sandbox is a new sandbox that continues the processes and memory of the source, with its CPU, memory, disk, and persistence. The snapshot depends on the CPU model and hypervisor version of the host it was captured on.
+Create sandboxes from a snapshot to load the captured memory and disk into new sandboxes, which continue from the captured point. One snapshot can create many sandboxes, and each starts from an identical copy of the captured state.
 
-Restore a snapshot once for a fast start, or many times to branch several sandboxes from one state. The restore runs on the capturing host when that host can take it, and otherwise on another host of the region with the same CPU model and hypervisor version. Where cross-region restore is enabled, a restore in another region waits while the snapshot is copied.
+A sandbox created from a snapshot is a new sandbox that continues the processes and memory of the source, with its CPU, memory, disk, and persistence. The snapshot depends on the CPU model and hypervisor version of the host it was captured on.
+
+Create one sandbox for a fast start, or many that branch from the same state. The sandbox runs on the capturing host when that host can take it, and otherwise on a host of the region with the same CPU model and hypervisor version. Where cross-region restore is enabled, a create in another region waits while the snapshot is copied.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -112,16 +108,11 @@ const sandbox = await daytona.v2.createFromSnapshot('my-snapshot')
 | `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum<br />**Example:** `600` |
 | `idempotencyKey` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'run-42-restore'` |
 | `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each<br />**Example:** `{ team: 'research' }` |
-| `lifecyclePolicy` | Sets the timeouts of the sandbox.<br />**Format:** timeoutSeconds and onTimeout, and idleExpirySeconds and onIdleTimeout<br />**Example:** `{ timeoutSeconds: 3600, onTimeout: 'delete' }` |
+| `lifecyclePolicy` | Sets the timeouts of the sandbox.<br />**Format:** timeoutSeconds and onTimeout, idleExpirySeconds and onIdleTimeout, and wakeOnRequest<br />**Example:** `{ timeoutSeconds: 3600, onTimeout: 'delete' }` |
 | `name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_<br />**Example:** `'my-sandbox'` |
 | `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp`<br />**Example:** `[{ port: 8080 }]` |
 | `region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization<br />**Example:** `'earth'` |
 | `waitSeconds` | Sets how many seconds the call waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait<br />**Example:** `120` |
-
-> **Notes:**
->
-> - **Prerequisites:** The snapshot must be ready.
-> - **Recovery:** When no host of the region with the same CPU model and hypervisor version can take the restore, the restore is refused, so retry it later.
 
 ## Operations
 
@@ -129,7 +120,7 @@ Operations on snapshots act on captures that already exist in a project. They re
 
 A snapshot lives in its project under a unique name, independent of its source sandbox, so deleting the source does not affect it. It stays in place while a sandbox restored from it exists.
 
-Use the operations below to list the snapshots of a project, get one by ID or name, and delete the ones you no longer restore from. The status of a snapshot shows whether a capture is still in progress, ready to restore, or failed. Each operation requires the matching snapshot [permission](#permissions).
+Use the operations below to find a snapshot to create sandboxes from, or to delete the ones you no longer need. The status of a snapshot shows whether a capture is still in progress, ready to use, or failed. Each operation requires the matching [permission](#permissions).
 
 ### List snapshots
 
@@ -137,7 +128,7 @@ List snapshots to see their name, kind, status, and home region. A paginated lis
 
 A list of snapshots covers one project and returns its snapshots one page at a time. Each entry holds the same details that a get of the snapshot returns.
 
-Use a list to find the name or ID of a snapshot to [restore](#restore-snapshots), or to check the status of recent captures. To read every page, [iterate over all snapshots](#iterate-over-all-snapshots). The SDKs and the CLI list from the search index, so a snapshot captured moments before a list can be missing from it until the index includes the snapshot.
+Use a list to find the name or ID of a snapshot to [create sandboxes from](#create-sandboxes-from-snapshots), or to check the status of recent captures. To read every page, [iterate over all snapshots](#iterate-over-all-snapshots).
 
 **Snapshot fields:**
 
@@ -171,14 +162,10 @@ for (const snapshot of page.items) {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page. |
+| `cursor` | Continues from a previous page.<br />**Format:** the nextCursor of the previous page |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `name` | Filters by exact snapshot name.<br />**Example:** `'my-snapshot'` |
 | `sandboxId` | Filters by the sandbox the snapshots were captured from.<br />**Format:** a sandbox ID<br />**Example:** `sandbox.id` |
-
-> **Notes:**
->
-> - **Results:** A snapshot captured moments before can be missing from the list until the search index has it. Each snapshot uses camelCase field names, except where a field's description says otherwise.
 
 ##### Iterate over all snapshots
 
@@ -186,7 +173,7 @@ Iterate over all snapshots to read every page of the list in one pass. Iteration
 
 Iteration over the snapshots of a project yields the snapshots of every page in turn. Each page continues where the previous one ended, and the iteration ends after the last page.
 
-Use iteration when a script needs every snapshot of the project rather than one page. The SDKs and the CLI follow every page for you, and the API returns one page for each request.
+Use iteration when a script needs every snapshot of the project rather than one page. A snapshot captured moments before can be missing until the search index has it.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -221,6 +208,7 @@ console.log(snapshot.kind, snapshot.status, snapshot.memoryBytes)
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshotId` | Sets the snapshot to get.<br />**Required**<br />**Format:** a snapshot ID, or a snapshot name other than search<br />**Example:** `'my-snapshot'` |
+| `wait` | Holds the request until the snapshot is ready or failed.<br />**Value:** `'ready'` |
 
 ### Delete snapshots
 
@@ -246,15 +234,11 @@ await daytona.v2.snapshots.delete('{snapshotId}')
 | --- | --- |
 | `snapshotId` | Sets the snapshot to delete.<br />**Required**<br />**Format:** a snapshot name or ID<br />**Example:** `'my-snapshot'` |
 
-> **Notes:**
->
-> - **Prerequisites:** Every sandbox restored from the snapshot must be fully deleted.
-
 ## Permissions
 
 Snapshots are scoped to a project. Three permissions govern access to them, and you can grant each one to an [organization role](./organizations.md#roles) or to an [API key](./api-keys.md).
 
-Restoring a snapshot creates a sandbox, so it requires the permission to create sandboxes, and creating a snapshot of a sandbox requires the permission to write sandboxes as well as snapshots. The [audit logs](./audit-logs.md) record snapshot creates and deletes.
+Creating a sandbox from a snapshot requires the permission to create sandboxes, and creating a snapshot of a sandbox requires the permission to write sandboxes as well as snapshots. The [audit logs](./audit-logs.md) record snapshot creates and deletes.
 
 | **Permission**         | **Grants**             |
 | ---------------------- | ---------------------- |

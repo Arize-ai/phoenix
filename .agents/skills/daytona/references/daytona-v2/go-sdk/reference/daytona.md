@@ -24,11 +24,14 @@
 - [NetworkPolicySpec](#networkpolicyspec)
 - [Option](#option)
 - [OrganizationLimits](#organizationlimits)
+- [OutboundProxy](#outboundproxy)
+- [OutboundProxySpec](#outboundproxyspec)
 - [Page](#page)
 - [PortMapping](#portmapping)
 - [ProjectAPIKey](#projectapikey)
 - [ProjectAPIKeyContext](#projectapikeycontext)
 - [ProjectBudget](#projectbudget)
+- [RegistryKind](#registrykind)
 - [Resources](#resources)
 - [SandboxEventsConfig](#sandboxeventsconfig)
 - [SandboxLimits](#sandboxlimits)
@@ -219,7 +222,10 @@ BuildTimeout has its own readiness budget; it never consumes the sandbox's
 Wait budget. A failed build returns ImageBuildFailedError, including its image
 ID; an exhausted build budget returns ImageBuildTimeoutError, which names
 the still-building image and matches ErrRequestTimeout. Neither creates a
-sandbox. Caller context cancellation applies to both stages.
+sandbox. A suspended organization (ErrOrgSuspended) or a project at its
+monthly budget (ErrProjectBudgetExceeded) refuses a new Dockerfile build; a
+bare registry builder is an import, not refused there, and only the sandbox
+create can refuse it. Caller context cancellation applies to both stages.
 
 After image readiness, errors and returned handles behave exactly as Create:
 an accepted create returns its last observed handle even when its wait fails.
@@ -503,7 +509,9 @@ func (c *Client) ProjectBudget(ctx context.Context) (*ProjectBudget, error)
 ProjectBudget returns the API key project's monthly budget.
 The key needs read:spending. An unset budget has nil MonthlyLimitCents and
 zero PeriodStartDate. Malformed responses return ErrBadRequest.
-While over budget, sandbox creation/start can return ErrProjectBudgetExceeded.
+While over budget, creating, starting, resuming, restarting or forking a
+sandbox, reserving or renewing a Mac, and starting a Dockerfile image build
+can return ErrProjectBudgetExceeded.
 
 **Example**:
 
@@ -525,6 +533,14 @@ if budget.MonthlyLimitCents != nil {
 	fmt.Println("Monthly budget in cents:", *budget.MonthlyLimitCents)
 }
 ```
+
+#### Client.Registries
+
+```go
+func (c *Client) Registries() *Registries
+```
+
+Registries returns the project's registry credential service without performing I/O.
 
 #### Client.Reservations
 
@@ -559,7 +575,10 @@ func (c *Client) Search(ctx context.Context, opts *SearchSandboxesOptions) (*Sea
 
 Search returns one page and its hit count. Unlike List it never falls back
 when search is unavailable. ErrSearchNotConfigured and ErrSearchUnavailable
-distinguish those deployment conditions.
+distinguish those deployment conditions. Results come in the order of
+opts.Sort and opts.Order (creation time, newest first, by default), never by
+relevance; opts.Q matches whole words of the name or image reference, and a
+Q shaped like a sandbox ID also matches that sandbox.
 
 #### Client.SearchAll
 
@@ -718,8 +737,12 @@ type CreateMacOSOptions struct {
 	Volumes []VolumeMount
 	// Env sets environment variables; nil omits it and an empty map sends {}.
 	Env map[string]string
-	// Secrets attaches project secret names; nil omits it.
+	// Secrets attaches project secret names; nil omits it and an empty slice sends [].
+	// It cannot accompany SecretAttachments.
 	Secrets []string
+	// SecretAttachments attaches project secrets with optional environment aliases.
+	// Nil omits it and an empty slice sends []. It cannot accompany Secrets.
+	SecretAttachments []SandboxSecretAttachment
 	// Resources sizes the sandbox; nil uses the defaults described by MacOSResources.
 	Resources *MacOSResources
 	// Persistent retains disk across stop/start and memory across pause/resume.
@@ -773,7 +796,11 @@ type CreateOptions struct {
 	// CPUType is an optional platform CPU selector.
 	CPUType string
 	// Secrets lists project secret names; nil omits it and an empty slice sends [].
+	// It cannot accompany SecretAttachments.
 	Secrets []string
+	// SecretAttachments attaches project secrets with optional environment aliases.
+	// Nil omits it and an empty slice sends []. It cannot accompany Secrets.
+	SecretAttachments []SandboxSecretAttachment
 	// Spot selects interruptible capacity; nil uses the platform default.
 	Spot *bool
 	// Persistent preserves disk across Stop/Start and enables Pause/Resume,
@@ -873,6 +900,10 @@ type LifecyclePolicyOptions struct {
 	IdleExpiry time.Duration
 	// OnIdleTimeout selects the inactivity action, with OnTimeout's restrictions.
 	OnIdleTimeout LifecycleAction
+	// WakeOnRequest lets authenticated toolbox, SSH and private-preview requests
+	// start a stopped or resume a paused persistent Linux sandbox. Nil omits it; false disables it.
+	// Snapshot restores inherit persistence, which is checked by the API.
+	WakeOnRequest *bool
 }
 ```
 
@@ -951,6 +982,8 @@ type NetworkPolicy struct {
 	AllowCIDRs []string
 	// AllowDomains is nil when the domain allow-list is absent.
 	AllowDomains []string
+	// OutboundProxy is nil when egress is not proxied.
+	OutboundProxy *OutboundProxy
 }
 ```
 
@@ -995,6 +1028,9 @@ type NetworkPolicySpec struct {
 	// to a nil slice sends null; a pointer to an empty slice sends [].
 	// A non-null domain list cannot be combined with BlockAll=false.
 	AllowDomains *[]string
+	// OutboundProxy sends web egress through an HTTP or HTTPS forward proxy;
+	// nil leaves egress unproxied. Linux only: macOS sandboxes refuse it.
+	OutboundProxy *OutboundProxySpec
 }
 ```
 
@@ -1132,6 +1168,38 @@ type OrganizationLimits struct {
 
 OrganizationLimits describes an organization's limits and current usage.
 
+## OutboundProxy
+
+```go
+type OutboundProxy struct {
+	// URL is normalized: <scheme>://<host>:<port>.
+	URL string
+	// CredentialsSecret is empty when the proxy is used without credentials.
+	CredentialsSecret string
+}
+```
+
+OutboundProxy is the forward proxy a policy sends egress through, as the API
+reports it.
+
+## OutboundProxySpec
+
+```go
+type OutboundProxySpec struct {
+	// URL is http:// or https://, a host and an optional port.
+	URL string
+	// CredentialsSecret names a project secret whose value is
+	// username:password, sent to the proxy as basic proxy authorization. It
+	// needs an https URL, and the secret's allowed domains must include the
+	// proxy host (["*"] for an IP address host). Empty uses the proxy without
+	// credentials and sends no credentials_secret.
+	CredentialsSecret string
+}
+```
+
+OutboundProxySpec is the forward proxy a network-policy request sends web
+egress through.
+
 ## Page
 
 ```go
@@ -1236,6 +1304,32 @@ type ProjectBudget struct {
 
 ProjectBudget describes the project's monthly spend at list price, before
 credits. Spend observations can lag usage by several minutes.
+
+## RegistryKind
+
+```go
+type RegistryKind string
+```
+
+RegistryKind is how a registry credential authenticates.
+
+```go
+const (
+	// RegistryKindUnknown denotes a kind this release does not know; see Registry.RawKind.
+	RegistryKindUnknown RegistryKind = "unknown"
+	// RegistryKindBasic is a username and password.
+	RegistryKindBasic RegistryKind = "basic"
+	// RegistryKindGHCR is a GitHub Container Registry token.
+	RegistryKindGHCR RegistryKind = "ghcr"
+	// RegistryKindGCR is a Google Container Registry or Artifact Registry key.
+	RegistryKindGCR RegistryKind = "gcr"
+	// RegistryKindECR is an Amazon ECR access key pair.
+	RegistryKindECR RegistryKind = "ecr"
+	// RegistryKindECRRole is an IAM role the platform assumes; the username is
+	// the role ARN and no password is needed.
+	RegistryKindECRRole RegistryKind = "ecr_role"
+)
+```
 
 ## Resources
 

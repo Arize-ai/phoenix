@@ -8,6 +8,7 @@ SDK, CLI, and API requests authenticate with a project [API key](./api-keys.md).
 
 - [Get an API key](#get-an-api-key)
 - [Environment variables](#environment-variables)
+- [Connect to the API](#connect-to-the-api)
 - [Authenticate the SDK](#authenticate-the-sdk)
 - [Authenticate the CLI](#authenticate-the-cli)
 - [Authenticate API requests](#authenticate-api-requests)
@@ -42,11 +43,6 @@ Environment variables are named text values that a process inherits from the pro
 DAYTONA_API_KEY=YOUR_API_KEY
 ```
 
-> **Notes:**
->
-> - **Compatibility:** The SDKs and the CLI read only the process environment, not `.env` files.
-> - **Order:** Load the file into the process environment before the Daytona client starts, for example with the `python-dotenv` package in Python or with `node --env-file=.env` in Node.js.
-
 **Bash/Zsh:**
 
 ```bash
@@ -57,6 +53,25 @@ export DAYTONA_API_KEY=YOUR_API_KEY
 
 ```powershell
 $env:DAYTONA_API_KEY="YOUR_API_KEY"
+```
+
+## Connect to the API
+
+Connect to the API to send the requests that create and manage sandboxes. A connection to a service needs its address and a credential, and reading both from the environment keeps them out of the source code that calls the service.
+
+A connection to the Daytona API reaches every sandbox and Mac reservation, and the SDKs and the CLI use its address by default. The API authenticates with a project API key.
+
+Connect before you create a sandbox or reserve a Mac programmatically. [Create a project API key](./api-keys.md#create-an-api-key) from the dashboard, then set it in the [environment](#environment-variables). Install SDK 2.x and the latest CLI with the commands in the tabs.
+
+| **Service**     | **Address**                   |
+| --------------- | ----------------------------- |
+| **Dashboard**   | **`https://app.daytona.com`** |
+| **Daytona API** | **`https://api.daytona.com`** |
+
+```python
+from daytona import Daytona
+
+daytona = Daytona()  # reads DAYTONA_API_KEY
 ```
 
 ## Authenticate the SDK
@@ -86,11 +101,6 @@ sandbox = daytona.v2.create(region="earth")
 | `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization<br />**Example:** `"earth"` |
 | `request_timeout` | Sets the time limit of one request in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit<br />**Example:** `120` |
 
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Compatibility:** The client takes either an API key or a JWT with a project ID, not both.
-
 ### Close the client
 
 Close the client when your program no longer needs it. Closing releases the network resources the client holds between calls, such as the connection that reports sandbox state changes. It does not stop or delete any sandbox, and closing the client twice does nothing.
@@ -107,10 +117,6 @@ daytona = Daytona()
 sandbox = daytona.v2.create()
 daytona.close()
 ```
-
-> **Notes:**
->
-> - **Clients:** In asynchronous code, close an AsyncDaytona client with async with or await daytona.close().
 
 ## Authenticate the CLI
 
@@ -154,11 +160,6 @@ daytona sandbox create --api-key YOUR_API_KEY --api-url https://api.daytona.com
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period<br />**Example:** `work` |
 | `--token` | Stores a static credential in the profile in place of a sign-in. |
 
-> **Notes:**
->
-> - **Effects:** Logging out revokes only the API keys that the CLI created for the session, not a credential stored with --token.
-> - **Clients:** Without a terminal, daytona login signs in with a device code.
-
 ### Profiles
 
 A profile is a named connection: an API URL, a credential, and the selected organization and project. One machine can keep several profiles, for example one per organization or deployment, and switch between them without signing in again. A command uses the profile it names, then the profile in the environment, then the active profile, then the profile named default. Signing in to a new profile creates it, and makes it active only when no profile is active yet. Deleting the active profile makes the default profile active when it exists, otherwise no profile is active.
@@ -186,12 +187,6 @@ daytona profile delete work
 | --- | --- |
 | `--profile` | Selects a saved profile other than the active one.<br />**Default:** the DAYTONA_PROFILE environment variable, then the active profile, then the profile named default<br />**Format:** 1 to 64 ASCII letters, digits, periods, underscores, and hyphens, other than a single or double period<br />**Example:** `work` |
 
-> **Notes:**
->
-> - **Prerequisites:** A profile named by --profile or DAYTONA_PROFILE must exist, unless daytona login creates it.
-> - **Effects:** Deleting a profile tries to revoke the CLI's API keys for it, which otherwise expire after 24 hours.
-> - **Confirmation:** daytona profile delete asks for confirmation at a terminal and requires --yes otherwise.
-
 ### Confirmation prompts
 
 At a terminal, the CLI asks for confirmation before destructive and billable commands. The setting applies to every profile on the machine. Turning it off removes the prompt only: when the CLI is not attached to a terminal, prints JSON or YAML, or runs with the CI environment variable set, those commands still require an explicit confirmation.
@@ -213,11 +208,6 @@ daytona config path
 | --- | --- |
 | `confirm` | Sets whether destructive and billable commands ask for confirmation at a terminal.<br />**Default:** `true` |
 
-> **Notes:**
->
-> - **Clients:** The config directory is DAYTONA_CONFIG_DIR when set, else the daytona directory in XDG_CONFIG_HOME, else `~/.config/daytona`.
-> - **Confirmation:** Pass --yes or set DAYTONA_YES to `1` to confirm without a prompt, for example in scripts and CI.
-
 ## Authenticate API requests
 
 Send the API key as a bearer token in the authorization header of every request. A bearer token grants access to whoever presents it, without any further proof of identity, which is why it is sent only over encrypted connections such as HTTPS.
@@ -226,8 +216,5 @@ Send the API key as a bearer token in the authorization header of every request.
 
 ```bash
 curl 'https://api.daytona.com/sandboxes' \
-  --request POST \
-  --header 'Content-Type: application/json' \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --data '{}'
+  --header 'Authorization: Bearer YOUR_API_KEY'
 ```

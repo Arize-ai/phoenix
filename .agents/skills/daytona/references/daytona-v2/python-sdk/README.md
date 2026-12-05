@@ -8,13 +8,6 @@ Daytona provides the Python SDK as a synchronous root client and an asynchronous
 
 Use the Python SDK to run sandboxes from Python 3.10 or later. Send every new operation through the v2 namespace, and use the v0 namespace only for code that still depends on the v0 platform. Import resource types, such as Sandbox and ImageBuilder, from daytona.v2.
 
-| **Concept**              | **Description**                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| **Root client**          | The object a program creates first, which holds the credential and the connections.   |
-| **Asynchronous client**  | A client whose methods are coroutines that a program awaits instead of blocking on.   |
-| **Version namespace**    | The part of a client that targets one version of the platform interface.              |
-| **Client configuration** | The credential and connection settings that a client is created with.                 |
-
 ## Contents
 
 - [Install the Python SDK](#install-the-python-sdk)
@@ -49,7 +42,7 @@ Configure the client to choose its credential and how it connects to the platfor
 
 A client configuration is copied when the root client is created, so later changes to it have no effect on that client.
 
-Configure the client in code, or leave a field unset to read it from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT scoped to a project for v2 or to an organization for v0. The configuration has no API URL or region field, so pass the region to each v2 create. The [DaytonaConfig reference](./reference/daytona.md#daytonaconfig) lists every field.
+Configure the client in code, or leave a field unset to read it from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT scoped to a project for v2 or to an organization for v0. The configuration has no endpoint URL or region field, so pass the region to each v2 create. The [DaytonaConfig reference](./reference/daytona.md#daytonaconfig) lists every field.
 
 **Sync:**
 
@@ -216,6 +209,7 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Services](./reference/services.md)
 - [Types](./reference/types.md)
 - [Shared errors](./reference/shared-errors.md)
 - [Errors](./reference/errors.md)

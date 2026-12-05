@@ -6,7 +6,7 @@ Git operations are the version control actions that an AI agent or a program run
 
 Daytona runs Git operations on repositories inside a sandbox, without shell commands in the sandbox. Each operation acts on one repository at a path in the sandbox, and the repository stays in the sandbox filesystem between operations. Public and private repositories work the same way, and differ only in the credentials that a call passes.
 
-Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. Run them through the SDKs or the API, or run Git commands in a shell with [process execution](./process-execution.md). An operation that reaches a remote runs for at most 31 minutes in the sandbox.
+Use Git operations when an agent works on code from a repository in a sandbox and shares its changes. Run them from code, or run Git commands in a shell with [process execution](./process-execution.md). An operation that reaches a remote runs for at most 31 minutes in the sandbox.
 
 ## Contents
 
@@ -70,10 +70,6 @@ sandbox.git.clone("https://github.com/octocat/Spoon-Knife.git", "/home/daytona/w
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit<br />**Example:** `600` |
 | `username` | Sets the username for the remote.<br />**Rules:** only with password<br />**Example:** `"git"` |
 
-> **Notes:**
->
-> - **Timeouts:** When the call stops waiting, the clone keeps running in the sandbox, so another clone into the same destination fails because the directory is not empty.
-
 ## Get repository status
 
 Get the status of a repository to see what changed since the last commit. The status of a Git repository compares the working tree and the index with the current commit, and compares the current branch with its upstream branch on a remote.
@@ -102,10 +98,6 @@ for file in status.file_status or []:
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required**<br />**Example:** `"/home/daytona/workspace/repo"` |
-
-> **Notes:**
->
-> - **Results:** The extra field of a renamed file holds its original path, and it is empty for every other file.
 
 ## Branch operations
 
@@ -321,11 +313,6 @@ sandbox.git.push(
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit<br />**Example:** `600` |
 | `username` | Sets the username for the remote.<br />**Rules:** only with password<br />**Example:** `"git"` |
 
-> **Notes:**
->
-> - **Placeholders:** YOUR_ORG/YOUR_REPO is a GitHub repository that you can push to. YOUR_GITHUB_TOKEN is a GitHub personal access token with write access to the repository.
-> - **Limits:** The sandbox stops a push that runs longer than 31 minutes.
-
 ### Pull changes
 
 Pull changes to bring the commits of a remote branch into a local branch. A pull fetches the new commits and adds them to the local branch, by moving the branch forward or by merging two diverged lines of work.
@@ -352,11 +339,6 @@ sandbox.git.pull("/home/daytona/workspace/repo")
 | `remote` | Sets the remote to pull from.<br />**Default:** the upstream remote of the current branch, or `origin` when branch is set<br />**Format:** the name of a configured remote<br />**Example:** `"upstream"` |
 | `timeout` | Sets how long the SDK waits for the call in seconds.<br />**Default:** `1800`<br />**Value:** `0` for no limit<br />**Example:** `600` |
 | `username` | Sets the username for the remote.<br />**Rules:** only with password<br />**Example:** `"git"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The current branch must have an upstream branch, unless the call sets a remote or a branch.
-> - **Limits:** The sandbox stops a pull that runs longer than 31 minutes.
 
 ## Initialize a repository
 
@@ -461,10 +443,6 @@ for commit in history.items:
 | --- | --- |
 | `path` | Sets the path of the repository in the sandbox.<br />**Required**<br />**Example:** `"/home/daytona/workspace/repo"` |
 
-> **Notes:**
->
-> - **Results:** Each entry holds the full hash, the subject of the message, the author name and email, and the author timestamp. The subject is the first paragraph of the message, with its lines joined by spaces. The timestamp is a timezone-aware datetime that keeps the UTC offset that the commit records.
-
 ## Manage remotes
 
 Manage remotes to set where a repository pushes to and pulls from. A remote is a name for the URL of another copy of the repository, and a clone names its source origin.
@@ -523,10 +501,6 @@ editor = sandbox.git.get_config("core.editor")
 | `path` | Sets the path of the repository for the local scope.<br />**Rules:** required when scope is `local`<br />**Example:** `"/home/daytona/workspace/repo"` |
 | `scope` | Sets the configuration scope.<br />**Default:** `global`<br />**Value:** `global` or `local`<br />**Example:** `"local"` |
 
-> **Notes:**
->
-> - **Prerequisites:** Setting a value with a [sandbox access token](./sandboxes.md#create-an-access-token) also requires the `toolbox:exec` operation.
-
 ## Configure user
 
 Configure the user to set the name and email that Git records as the author of new commits. Git reads both from its configuration, and every commit carries them.
@@ -552,10 +526,6 @@ sandbox.git.set_config("user.email", "john@example.com")
 | `value` | Sets the configuration value.<br />**Required**<br />**Example:** `"John Doe"` |
 | `path` | Sets the path of the repository for the local scope.<br />**Rules:** required when scope is `local`<br />**Example:** `"/home/daytona/workspace/repo"` |
 | `scope` | Sets the configuration scope.<br />**Default:** `global`<br />**Value:** `global` or `local`<br />**Example:** `"local"` |
-
-> **Notes:**
->
-> - **Prerequisites:** Setting a value with a [sandbox access token](./sandboxes.md#create-an-access-token) also requires the `toolbox:exec` operation.
 
 ## Authenticate credentials
 
@@ -591,15 +561,11 @@ sandbox.git.push(
 | `password` | Sets the password or personal access token for the remote.<br />**Rules:** only with username |
 | `username` | Sets the username for the remote.<br />**Rules:** only with password<br />**Example:** `"git"` |
 
-> **Notes:**
->
-> - **Placeholders:** YOUR_ORG/YOUR_REPO is a GitHub repository that you can push to. YOUR_GITHUB_TOKEN is a GitHub personal access token with write access to the repository.
-
 ## Permissions
 
 Git access runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:git operation grants the same access to a single sandbox, without an API key, and setting a Git configuration value also needs the toolbox:exec operation. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:git operation grants the same access to a single sandbox, without an API key, and setting a Git configuration value also needs the toolbox:exec operation. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------- |

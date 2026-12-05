@@ -8,17 +8,6 @@ Daytona keeps a volume as storage that belongs to a project rather than to any s
 
 Use volumes to keep files across sandboxes and to share data between sandboxes that run at the same time. A sandbox attaches up to 8 volumes when it is created and keeps them until it is deleted. Linux sandboxes attach disk and bucket volumes, and macOS sandboxes attach only disk volumes. Windows and GPU sandboxes do not attach volumes.
 
-| **Concept**         | **Description**                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| **Volume**          | Storage that mounts in a sandbox as a directory and outlives the sandbox.                        |
-| **Disk volume**     | A volume that stores a tree of files as a filesystem.                                            |
-| **Bucket volume**   | A volume backed by an object storage bucket, such as an S3 bucket.                               |
-| **Managed bucket**  | A bucket that the platform creates and deletes together with its volume.                         |
-| **External bucket** | A bucket that its owner creates and manages outside the platform.                                |
-| **Mount**           | The attachment of a volume to a directory in a sandbox.                                          |
-| **Commit**          | The saving of the changes a sandbox makes on a volume so that other sandboxes can read them.     |
-| **Pull**            | The update of the copy of a volume in a sandbox with the changes that other sandboxes committed. |
-
 ## Contents
 
 - [Use cases](#use-cases)
@@ -106,7 +95,7 @@ External bucket volumes are mounts of a bucket that its user owns, on AWS S3 or 
 
 The volume stores only the bucket settings: no bucket is created for it, and deleting the volume leaves the bucket and its objects in place. The access key and the secret key are read from the project's [secrets](./secrets.md) and used outside the sandbox, so sandbox code reads and writes the bucket through the mount and never receives either of the keys.
 
-Use an external bucket volume to give sandboxes access to data that already lives in your bucket. Create the two project secrets first, then create the volume in the dashboard, with the CLI, or with the API. The Python, TypeScript, and Go SDKs do not create external bucket volumes.
+Use an external bucket volume to give sandboxes access to data that already lives in your bucket. Create the two project secrets first, then create the volume.
 
 | **Endpoint** | **Path style** | **Host in each secret's allowed domains** |
 | ------------ | -------------- | ----------------------------------------- |
@@ -127,65 +116,35 @@ Use an external bucket volume to give sandboxes access to data that already live
 10. Enter the secret key secret name in **Secret key — secret name**
 11. Click **Create**
 
-**CLI:**
+```typescript
+import { Daytona } from '@daytona/sdk'
 
-```bash
-daytona volume create corp-data --type bucket --bucket corp-data --bucket-region us-east-1 \
-  --prefix datasets/ --access-key-secret AWS_KEY --secret-key-secret AWS_SECRET
+const daytona = new Daytona()
+const volume = await daytona.v2.volumes.create({
+  name: 'corp-data',
+  bucket: {
+    name: 'corp-data',
+    region: 'us-east-1',
+    prefix: 'datasets/',
+    accessKeySecret: 'AWS_KEY',
+    secretKeySecret: 'AWS_SECRET',
+  },
+})
+console.log(volume.id, volume.status)
 ```
 
-| **Flag** | **Description** |
+| **Parameter** | **Description** |
 | --- | --- |
-| `--type` | Sets the volume type.<br />**Required**<br />**Value:** `bucket` |
-| `--bucket` | Sets the name of your bucket.<br />**Required**<br />**Format:** 3 to 63 lowercase letters, digits, periods, and hyphens, starting and ending with a letter or digit<br />**Example:** `corp-data` |
-| `--access-key-secret` | Sets the project secret that holds the access key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `AWS_KEY` |
-| `--secret-key-secret` | Sets the project secret that holds the secret key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `AWS_SECRET` |
-| `--bucket-region` | Sets the S3 region of the bucket.<br />**Default:** the default bucket region of the deployment<br />**Format:** 1 to 64 lowercase letters, digits, and hyphens<br />**Example:** `us-east-1` |
-| `--endpoint` | Sets the endpoint of an S3-compatible service.<br />**Default:** AWS S3<br />**Format:** an http or https URL with a public host<br />**Example:** `https://storage.googleapis.com` |
-| `--path-style` | Sends requests with path-style addressing instead of virtual-hosted addressing.<br />**Default:** `false` |
-| `--prefix` | Limits the volume to keys under a prefix.<br />**Maximum:** 511 characters<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `datasets/` |
-
-> **Notes:**
->
-> - **Prerequisites:** Two project secrets must hold the access key and the secret key, each with allowed domains that include the host that requests to the bucket are signed for. See [host allowlist](./secrets.md#host-allowlist).
-
-**API:**
-
-```bash
-curl 'https://api.daytona.com/volumes' \
-  --request POST \
-  --header 'Authorization: Bearer YOUR_API_KEY' \
-  --header 'Content-Type: application/json' \
-  --data '{
-  "name": "corp-data",
-  "type": "bucket",
-  "bucket": {
-    "name": "corp-data",
-    "region": "us-east-1",
-    "prefix": "datasets/",
-    "credentials": {
-      "access_key_secret": "AWS_KEY",
-      "secret_key_secret": "AWS_SECRET"
-    }
-  }
-}'
-```
-
-| **Field** | **Description** |
-| --- | --- |
-| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `"corp-data"` |
-| `bucket.name` | Sets the name of your bucket.<br />**Required**<br />**Format:** 3 to 63 lowercase letters, digits, periods, and hyphens, starting and ending with a letter or digit<br />**Example:** `"corp-data"` |
-| `bucket.region` | Sets the S3 region of the bucket.<br />**Default:** the default bucket region of the deployment<br />**Format:** 1 to 64 lowercase letters, digits, and hyphens<br />**Example:** `"us-east-1"` |
-| `bucket.endpoint` | Sets the endpoint of an S3-compatible service.<br />**Default:** AWS S3<br />**Format:** an http or https URL with a public host<br />**Example:** `"https://storage.googleapis.com"` |
-| `bucket.prefix` | Limits the volume to keys under a prefix.<br />**Maximum:** 511 characters<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `"datasets/"` |
-| `bucket.path_style` | Sends requests with path-style addressing instead of virtual-hosted addressing.<br />**Default:** `false` |
-| `bucket.credentials.access_key_secret` | Sets the project secret that holds the access key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `"AWS_KEY"` |
-| `bucket.credentials.secret_key_secret` | Sets the project secret that holds the secret key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `"AWS_SECRET"` |
-| `type` | Sets the volume type.<br />**Value:** `bucket`<br />**Rules:** required when bucket is set |
-
-> **Notes:**
->
-> - **Prerequisites:** Two project secrets must hold the access key and the secret key, each with allowed domains that include the host that requests to the bucket are signed for. See [host allowlist](./secrets.md#host-allowlist).
+| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `'corp-data'` |
+| `bucket` | Sets your bucket.<br />**Required**<br />**Example:** `{ name: 'corp-data', accessKeySecret: 'AWS_KEY', secretKeySecret: 'AWS_SECRET' }` |
+| `bucket.name` | Sets the name of your bucket.<br />**Required**<br />**Format:** 3 to 63 lowercase letters, digits, periods, and hyphens, starting and ending with a letter or digit<br />**Example:** `'corp-data'` |
+| `bucket.accessKeySecret` | Sets the project secret that holds the access key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `'AWS_KEY'` |
+| `bucket.secretKeySecret` | Sets the project secret that holds the secret key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `'AWS_SECRET'` |
+| `bucket.region` | Sets the S3 region of the bucket.<br />**Default:** the default bucket region of the deployment<br />**Format:** 1 to 64 lowercase letters, digits, and hyphens<br />**Example:** `'us-east-1'` |
+| `bucket.endpoint` | Sets the endpoint of an S3-compatible service.<br />**Default:** AWS S3<br />**Format:** an http or https URL with a public host<br />**Example:** `'https://storage.googleapis.com'` |
+| `bucket.pathStyle` | Sends requests with path-style addressing instead of virtual-hosted addressing.<br />**Default:** `false` |
+| `bucket.prefix` | Limits the volume to keys under a prefix.<br />**Maximum:** 511 characters<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `'datasets/'` |
+| `type` | Sets the volume type.<br />**Default:** `'bucket'` when bucket is set<br />**Value:** `bucket` |
 
 ## Attach volumes
 
@@ -220,15 +179,9 @@ const sandbox = await daytona.v2.create({
 | --- | --- |
 | `volumes` | Attaches volumes to the sandbox.<br />**Maximum:** 8 volumes<br />**Example:** `[{ volumeId: 'training-data', mountPath: '/mnt/data' }]` |
 | `volumes[].volumeId` | Sets the volume to mount.<br />**Required**<br />**Format:** a volume name or ID<br />**Rules:** unique in the sandbox<br />**Example:** `'training-data'` |
-| `volumes[].mountPath` | Sets the path of the mount inside the sandbox.<br />**Required**<br />**Format:** an absolute path without .., other than / and paths at or under /bin, /boot, /dev, /etc, /lib, /lib32, /lib64, /mnt/scratch, /overlay, /proc, /sbin, /sys, and /usr, with no segment over 255 characters<br />**Rules:** unique in the sandbox, not under another mount path<br />**Example:** `'/mnt/data'` |
+| `volumes[].mountPath` | Sets the path of the mount inside the sandbox.<br />**Required**<br />**Format:** an absolute path without control characters or .., other than / and paths at or under /bin, /boot, /dev, /etc, /lib, /lib32, /lib64, /mnt/scratch, /overlay, /proc, /sbin, /sys, and /usr<br />**Rules:** unique in the sandbox, not under another mount path<br />**Example:** `'/mnt/data'` |
 | `volumes[].subpath` | Sets the part of the volume that appears at the mount path: a directory of a disk volume, or a key prefix under the prefix of a bucket volume.<br />**Maximum:** 511 bytes, together with the prefix of a bucket volume<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `'run-1'` |
 | `volumes[].readOnly` | Mounts the volume without write access.<br />**Default:** `false`<br />**Rules:** only for a bucket volume |
-
-> **Notes:**
->
-> - **Prerequisites:** Each volume must exist in the project and have the `ready` status.
-> - **Compatibility:** A macOS sandbox attaches only disk volumes, read-write, and cannot be persistent with volumes. A sandbox with bucket volumes must be created in a region whose hosts mount bucket volumes. createMacos() takes the same volumes list to attach disk volumes to a macOS sandbox.
-> - **Recovery:** When the sandbox fails because no host in its region can fetch its image, create it in a region where the image is available.
 
 ## Disk volume data
 
@@ -289,14 +242,6 @@ console.log(result.status, result.manifestId)
 | `requestId` | Sets the identity of the pull.<br />**Required**<br />**Format:** 1 to 128 ASCII letters, digits, underscores, and hyphens<br />**Example:** `'refresh-42'` |
 | `timeoutSeconds` | Sets how many seconds to wait for the pull.<br />**Default:** `30`<br />**Minimum:** `0`<br />**Value:** `0` for no wait, above `2147483.647` for no deadline<br />**Example:** `10` |
 
-> **Notes:**
->
-> - **Prerequisites:** The volume must be a disk volume attached to a Linux sandbox.
-> - **Limits:** A sandbox starts at most one new pull of a volume per second.
-> - **Lifetime:** A request ID returns its earlier definitive result only within the current session.
-> - **Polling:** A pull can take longer than its wait. Repeat it with the same request ID while the status is `pending`, which means that the pull has no result yet.
-> - **Clients:** Use a new request ID for each pull; an ID with a `pulled` or `unchanged` result returns it again. A wait over 30 seconds is sent as several requests of at most 30 seconds with the same request ID.
-
 ## Bucket volume data
 
 Object storage keeps data as whole objects under keys in a bucket, read and written over the network instead of as blocks on a disk. Every client of the bucket sees the same objects.
@@ -346,7 +291,7 @@ Iterate over all volumes to read every volume of the project without handling pa
 
 The iterator fetches the next page of the list when the current page is exhausted, and it stops at the last page, when the server returns no cursor.
 
-Use the iterator in the Python, TypeScript, or Go SDK when a script needs to process every volume of the project in a single loop, one volume at a time.
+Use the iterator when a script needs to process every volume of the project in a single loop, one volume at a time. To find only some of them, [search volumes](#search-volumes) instead.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -378,7 +323,12 @@ for (const volume of page.items) {
 
 | **Parameter** | **Description** |
 | --- | --- |
+| `createdEndAt` | Filters by creation time, exclusive upper bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-02-01T00:00:00Z'` |
+| `createdStartAt` | Filters by creation time, inclusive lower bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-01-01T00:00:00Z'` |
 | `cursor` | Continues from a previous page.<br />**Format:** the nextCursor of a previous page with the same filters and sort |
+| `imported` | Returns volumes imported by the [migration from Daytona v0](../platform/migrate-from-v0.md) when `true`, and native volumes when `false`.<br />**Default:** both |
+| `lastUsedEndAt` | Filters by last-use time, exclusive upper bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-02-01T00:00:00Z'` |
+| `lastUsedStartAt` | Filters by last-use time, inclusive lower bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-01-01T00:00:00Z'` |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 | `name` | Matches one volume name exactly.<br />**Example:** `'training-data'` |
 | `namePrefix` | Matches the names that start with this prefix, with letter case.<br />**Example:** `'training-'` |
@@ -387,10 +337,8 @@ for (const volume of page.items) {
 | `sort` | Sets the sort field.<br />**Default:** `created_at`<br />**Value:** `created_at`, `updated_at`, `name`, `used_bytes`, `last_used_at`, or `size_gib`<br />**Example:** `'used_bytes'` |
 | `statuses` | Filters by status.<br />**Format:** one status or a list of statuses<br />**Value:** `ready`, `deleting`, or `error`<br />**Example:** `'ready'` |
 | `types` | Filters by volume type.<br />**Format:** one type or a list of types<br />**Value:** `disk` or `bucket`<br />**Example:** `'disk'` |
-
-> **Notes:**
->
-> - **Results:** The page holds the number of matches in total, which is exact when totalRelation is `eq` and a lower bound when it is `gte`.
+| `updatedEndAt` | Filters by last-modified time, exclusive upper bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-02-01T00:00:00Z'` |
+| `updatedStartAt` | Filters by last-modified time, inclusive lower bound.<br />**Format:** a Date or an RFC 3339 string<br />**Example:** `'2026-01-01T00:00:00Z'` |
 
 ### Get a volume
 
@@ -417,10 +365,6 @@ const cache = await daytona.v2.volumes.get('scratch-cache', { create: true })
 | `create` | Creates a disk volume with this name and the default size when none exists.<br />**Default:** `false`<br />**Rules:** has no effect with idOnly |
 | `idOnly` | Resolves the value only as an ID, without a name fallback.<br />**Default:** `false`<br />**Rules:** turns off create |
 
-> **Notes:**
->
-> - **Behaviour:** With create set, a volume that another caller creates under the same name at the same moment is read and returned. The call fails only when that volume stays unreadable for about a second.
-
 ### Delete volumes
 
 Delete a volume by name or ID to remove it from the project once no sandbox needs its data. A delete releases storage that is no longer needed.
@@ -445,12 +389,6 @@ await daytona.v2.volumes.delete('training-data')
 | --- | --- |
 | `nameOrId` | Sets the volume to delete.<br />**Required**<br />**Format:** a volume name or ID<br />**Example:** `'training-data'` |
 | `idOnly` | Resolves the value only as an ID, without a name fallback.<br />**Default:** `false` |
-
-> **Notes:**
->
-> - **Prerequisites:** Every sandbox that attached the volume must be deleted.
-> - **Lifetime:** A deleted sandbox releases its hold on the volume shortly after it reports deleted.
-> - **Recovery:** When the delete fails because a deleted sandbox has not yet released the volume, retry it after a few seconds. When the delete of a managed bucket fails, retry it.
 
 ## Permissions
 

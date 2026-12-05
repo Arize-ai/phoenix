@@ -6,11 +6,11 @@ Isolation is the separation of sandboxes that share the same hosts, so that each
 
 Sandboxes are isolated by default. The sandbox is the unit of isolation: many sandboxes share hardware, and each one keeps its state to itself. Each sandbox is a hardware-isolated virtual machine with its own kernel, and code in it cannot read another sandbox's filesystem or memory.
 
-Use the three boundaries to decide what code in a sandbox can reach. Runtime isolation covers its kernel and resources, network isolation its traffic, and project isolation its access to data and credentials. A sandbox is not on a shared network with other sandboxes, and its credentials and API access are scoped to the project the sandbox belongs to.
+Use the three boundaries to decide what code in a sandbox can reach. Runtime isolation covers its kernel and resources, network isolation its traffic, and project isolation its access to data and credentials. A sandbox is not on a shared network with other sandboxes, and its credentials and platform access are scoped to its project.
 
 | **Boundary** | **What is separated**                                        | **Methods**                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Runtime**  | Kernel, processes, filesystem, and memory of each sandbox    | [**Sandboxes**](./sandboxes.md) <br /> [**Resources**](./linux-sandboxes.md#resources)                                                                      |
+| **Runtime**  | Kernel, processes, filesystem, and memory of each sandbox    | [**Sandboxes**](../platform/sandboxes.md) <br /> [**Resources**](./linux-sandboxes.md#resources)                                                                      |
 | **Network**  | Traffic entering (ingress) and leaving (egress) each sandbox | [**Network policy**](./network-limits.md) <br /> [**Preview**](./preview.md) <br /> [**Ports**](./linux-sandboxes.md#create-a-linux-sandbox) |
 | **Project**  | Access to sandboxes, data, and credentials                   | [**Projects**](./projects.md) <br /> [**API keys**](./api-keys.md#scopes) <br /> [**Secrets**](./secrets.md)                       |
 
@@ -24,21 +24,21 @@ Use the three boundaries to decide what code in a sandbox can reach. Runtime iso
 
 Runtime isolation is the separation of what runs inside one sandbox from the host it executes on and from every other sandbox. Under hardware virtualization, the hypervisor on the host enforces the boundary, not the guest operating system inside the virtual machine.
 
-Runtime isolation of a sandbox is enforced by the hypervisor, not by the guest. Each sandbox runs as a virtual machine with its own kernel, filesystem, and network stack, and code inside it cannot observe or interfere with other sandboxes or the host. Resources are part of the runtime boundary, and the guest kernel sees only the resources of its own virtual machine.
+Runtime isolation of a sandbox is enforced by the hypervisor, not by the guest. Each sandbox runs as a virtual machine with its own kernel, filesystem, and network stack, and code inside it cannot reach other sandboxes or the host. The guest kernel sees only the resources of its own virtual machine.
 
-Size the resources of a sandbox for the tools that run inside it, because those tools see only its own [**vCPU**, **memory**, and **disk**](./linux-sandboxes.md#resources). Linux sandboxes run on Firecracker, Windows and GPU sandboxes on Cloud Hypervisor, and macOS sandboxes on Apple's Virtualization framework, as [hardware virtualization](./sandboxes.md#virtualization) describes. Raise the memory guarantee to give tools that size themselves from total memory at startup more memory when they start.
+Size the [resources](./linux-sandboxes.md#resources) of a sandbox for the tools that run inside it, because those tools see only its own. See [hardware virtualization](../platform/sandboxes.md#virtualization) for the virtual machine monitor of each sandbox type. Raise the memory guarantee for tools that size themselves from total memory at startup.
 
 | **Resource**             | **What the guest reports**                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **CPU count**            | The guest boots with the vCPUs of the sandbox's CPU limit, so the CPU count it reports is the limit, not the guarantee. Tools that size themselves from the number of CPUs, such as parallel test runners and build tools, start one worker for each vCPU of the limit. |
-| **Memory at boot**       | A Linux sandbox whose memory limit is above its guarantee can boot with its guaranteed memory, or **1GiB** when the guarantee is lower, plus **1GiB**. Tools that size themselves from total memory at startup, such as a Java virtual machine choosing its default heap, see this starting amount. |
+| **CPU count**            | The guest boots with the vCPUs of the sandbox's CPU limit, 2 for each core of a Linux sandbox and 1 for each core of a macOS sandbox, so the CPU count it reports follows the limit, not the guarantee. Tools that size themselves from the number of CPUs, such as parallel test runners and build tools, start one worker for each of these vCPUs. |
+| **Memory at boot**       | A Linux sandbox whose memory limit is at least **1GiB** above its boot memory can boot with its guaranteed memory, or **1GiB** when the guarantee is lower, and gets **1GiB** more right after boot. Tools that size themselves from total memory at startup, such as a Java virtual machine choosing its default heap, see this starting amount. |
 | **Memory while running** | Daytona attaches memory as the workload uses it, up to the limit, and can detach it once freed, so the total the guest reports changes while the sandbox runs. |
 
 **CLI:**
 
 ```bash
 # Run inside a sandbox, for example: daytona sandbox exec {sandboxId} -- nproc
-nproc                         # vCPUs at the sandbox's CPU limit
+nproc                         # 2 vCPUs per core of the sandbox's CPU limit
 grep MemTotal /proc/meminfo   # memory attached to the virtual machine now
 ```
 
@@ -48,7 +48,7 @@ Network isolation is the control of the traffic that leaves a sandbox, called eg
 
 Network isolation of a sandbox controls each direction separately. Sandboxes never share a network, and one sandbox reaches another only through an endpoint that the other exposes.
 
-Lock down egress with a [network policy](./network-limits.md), and open ingress per endpoint with a [preview](./preview.md) or [SSH access](./ssh-access.md). Egress is open by default and is locked down per sandbox. Ingress is closed by default, and no port of a sandbox is reachable until it is exposed.
+Lock down egress with a [network policy](./network-limits.md), and open ingress per endpoint with a [preview](./preview.md) or [SSH access](./ssh-access.md). Egress is open by default, and ingress is closed until a port is exposed.
 
 | **Direction**           | **Default**                                | **Controls**                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,15 +81,13 @@ cidr_restricted = daytona.v2.create(
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `network_policy` | Sets the outbound network policy.<br />**Format:** block_all, allow_domains, and allow_cidrs<br />**Example:** `{"block_all": True}` |
+| `network_policy` | Sets the outbound network policy.<br />**Format:** block_all, allow_domains, allow_cidrs, and outbound_proxy<br />**Example:** `{"block_all": True}` |
 | `block_all` | Denies all egress that is not explicitly allowed.<br />**Default:** `True` with allow_domains, otherwise `False`<br />**Rules:** not `False` with allow_domains |
 | `allow_domains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format)<br />**Rules:** not with block_all set to `False`<br />**Example:** `["example.com", "*.daytona.io"]` |
 | `allow_cidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format)<br />**Rules:** only with block_all set to `True` or with allow_domains<br />**Example:** `["1.1.1.1/32", "208.80.152.0/22"]` |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Compatibility:** Network policies work on Linux, GPU, and macOS sandboxes, and not on Windows sandboxes.
+| `outbound_proxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentials_secret<br />**Example:** `{"url": "https://proxy.example.com:8443"}` |
+| `url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `"https://proxy.example.com:8443"` |
+| `credentials_secret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https url, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `"PROXY_CREDENTIALS"` |
 
 **Inbound:**
 
@@ -119,9 +117,9 @@ sandbox.ports.expose(8080, public=True)
 
 Project isolation is the separation of tenants that share one platform, so that each tenant reaches only its own resources and credentials. Access control enforces the boundary.
 
-Project isolation of a sandbox is enforced at the boundary of its project. A sandbox belongs to exactly one project, and a project API key cannot see or operate on resources of another project.
+Project isolation of a sandbox is enforced at the boundary of its project. A sandbox and every resource it uses belong to exactly one project, and a project API key cannot see or operate on resources of another project.
 
-Use [projects](./projects.md) to separate tenants, and narrow access within a project with scoped API keys and secrets. Projects are the unit of isolation, and every sandbox, image, snapshot, volume, secret, and project API key belongs to exactly one project. [Organizations](./organizations.md) are the unit of membership and billing, and organization API keys are scoped to the whole organization.
+Use [projects](./projects.md) to separate tenants, and narrow access within a project with scoped API keys and secrets. [Organizations](./organizations.md) are the unit of membership and billing, and organization API keys are scoped to the whole organization.
 
 | **Mechanism**                                                | **What it scopes**            | **How it works**                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -149,14 +147,8 @@ daytona key mint --project PROJECT_ID \
 | --- | --- |
 | `--permission` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names, comma-separated or one per flag<br />**Example:** `write:sandboxes,delete:sandboxes` |
 | `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** a Go duration in whole seconds, counted from now, or an RFC 3339 timestamp<br />**Example:** `720h` |
-| `--name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `tenant-a-key` |
+| `--name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters<br />**Example:** `tenant-a-key` |
 | `--project` | Selects the project that the key belongs to.<br />**Format:** a project ID or name<br />**Example:** `default` |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:project_api_keys` permission.
-> - **Prerequisites:** The request requires a user session from daytona login.
-> - **Results:** Store the token from the create response, because no other response returns it.
 
 **API:**
 
@@ -177,14 +169,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 | --- | --- |
 | `project_permissions` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names<br />**Example:** `["write:sandboxes", "delete:sandboxes"]` |
 | `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp<br />**Example:** `"2027-01-01T00:00:00Z"` |
-| `name` | Sets the key name.<br />**Default:** `default`<br />**Example:** `"tenant-a-key"` |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:project_api_keys` permission.
-> - **Prerequisites:** The request requires a user access token, not an API key.
-> - **Placeholders:** PROJECT_ID is the ID of the project that the key belongs to.
-> - **Results:** Store the token from the create response, because no other response returns it.
+| `name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters<br />**Example:** `"tenant-a-key"` |
 
 **Secrets:**
 
@@ -216,7 +201,3 @@ print(result.stdout)  # dtns_..., the placeholder
 | `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Example:** `"secret-value"` |
 | `allowed_domains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `["*"]` for any verified host<br />**Example:** `["api.example.com"]` |
 | `secrets` | Attaches project secrets by name.<br />**Example:** `["MY_API_KEY"]` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:secrets` and `write:sandboxes` permissions.

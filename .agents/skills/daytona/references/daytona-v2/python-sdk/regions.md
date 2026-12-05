@@ -8,14 +8,6 @@ Daytona runs every sandbox in a **region** and places it on available capacity w
 
 Use a region to place sandboxes close to their users and data, and to set the price multiplier that a sandbox is billed at. Choose the region when you create a sandbox, and read the regions an organization can use before you choose.
 
-## Create sandboxes in a region
-
-Create sandboxes in a region to run them in a chosen area. Placement is the choice of the host that a workload runs on, within the area that the workload is allowed to use.
-
-A create in a region places the sandbox on a host inside that region. A create that names a region covering other regions, such as Earth, places the sandbox in one of the regions inside it.
-
-Set the region in the create request of a sandbox. A create that names a covering region is refused when no region inside it is available.
-
 | **Region** | **ID** | **Multiplier** |
 | --- | --- | --- |
 | **Earth** | `earth` | 1.0× |
@@ -43,13 +35,6 @@ sandbox = daytona.v2.create(region="earth")
 | --- | --- |
 | `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization<br />**Example:** `"earth"` |
 
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Results:** The region of the returned sandbox is the region that the create named, such as `earth`, until the sandbox is read again.
-> - **Recovery:** A create refused because placement passed its deadline or met database contention can be retried with the same idempotency key.
-> - **Behaviour:** The SDKs and the CLI send an idempotency key with every create.
-
 ## Operations
 
 Operations on regions are reads of the locations that a platform offers. A client reads them to choose where a sandbox runs and what it costs there.
@@ -75,10 +60,6 @@ daytona region list
 # Print each region with its parent_region_ids as JSON
 daytona region list --output json
 ```
-
-> **Notes:**
->
-> - **Permissions:** The PRICE MULTIPLIER column requires `read:billing` permission in the selected organization.
 
 **API:**
 
@@ -107,22 +88,9 @@ Use the multipliers to compare the cost of regions before you choose one. The li
 daytona region list
 ```
 
-> **Notes:**
->
-> - **Permissions:** The PRICE MULTIPLIER column requires `read:billing` permission in the selected organization.
-
 **API:**
 
 ```bash
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/region-multipliers' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-| **Field** | **Description** |
-| --- | --- |
-| `org_id` | Sets the organization to read.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `read:billing` permission.
-> - **Prerequisites:** The request requires a signed-in user token or an [organization API key](./api-keys.md#organization-api-keys).

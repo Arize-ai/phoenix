@@ -48,7 +48,7 @@ Start a PTY session to run a shell or a program in a terminal inside a sandbox. 
 
 A PTY session belongs to one sandbox and runs as a process inside it, under a virtual terminal with a size in columns and rows. It runs until its program exits or until it is killed.
 
-Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell. The SDKs return a session handle, and the SDK examples below that create no sandbox continue from it.
+Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -65,10 +65,6 @@ sandbox = daytona.v2.create()
 handle = sandbox.pty.start()
 print(handle.id)
 ```
-
-> **Notes:**
->
-> - **Lifetime:** The SDKs keep the record and output of an exited session until it is [deleted](#kill-pty-session).
 
 ```python
 from daytona import Daytona
@@ -88,10 +84,6 @@ handle = sandbox.pty.start("python3 -i", terminal=TerminalSize(cols=100, rows=40
 | `keep_logs` | Sets how long the record and output are kept after the session exits.<br />**Default:** `"until_cleanup"`<br />**Value:** `"until_cleanup"`, `"on_exit_ttl"`, or `"none"`<br />**Example:** `"on_exit_ttl"` |
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
 | `terminal` | Sets the terminal size in columns and rows.<br />**Default:** `TerminalSize(cols=80, rows=24)`<br />**Minimum:** `1` for cols and rows<br />**Maximum:** `65535` for cols and rows, or `32767` on Windows |
-
-> **Notes:**
->
-> - **Behaviour:** The TERM variable is `xterm-256color` unless env sets it.
 
 ## Name PTY session
 
@@ -116,10 +108,6 @@ info = sandbox.process.get("dev-shell")
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
-
-> **Notes:**
->
-> - **Lifetime:** The name resolves only while the session runs.
 
 ## Configure shell, user, and timeout
 
@@ -148,11 +136,6 @@ handle = sandbox.pty.start(
 | `shell` | Sets the shell that runs the session.<br />**Default:** on Linux and macOS, the login shell of the user, or the first of `bash`, `zsh`, and `sh` in the image, and on Windows, `pwsh.exe`, or `powershell.exe` when PowerShell 7 is missing<br />**Format:** a path, or a name looked up on PATH<br />**Example:** `"/bin/bash"` |
 | `user` | Sets the OS user that the session runs as.<br />**Example:** `"root"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The user must exist in /etc/passwd of the sandbox.
-> - **Compatibility:** On Linux and macOS, a session without a shell runs through the login shell of the user, so a user whose login shell is nologin cannot run commands.
-
 ## Connect to PTY session
 
 Connect to a PTY session to drive a terminal that already runs. A client connected to a running terminal sends keystrokes to it and receives its output, as a terminal window does.
@@ -169,19 +152,18 @@ sandbox = daytona.v2.create()
 process_id = sandbox.pty.start().id
 
 handle = sandbox.pty.connect(process_id)
-handle.write_stdin('echo "Reconnected"\n')
+connection = handle.attach()
 
-# The Python SDK has no WebSocket attach. Use write_stdin() and
-# stream_logs() instead.
+connection.write('echo "Reconnected"\n')
+print(connection.read().decode(), end="")
+
+# Disconnect; the session keeps running
+connection.close()
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `process` | Sets the PTY session that connect() reconnects to.<br />**Required**<br />**Format:** the dict from to_json(), a process ID, or the name of a running process |
-
-> **Notes:**
->
-> - **Placeholders:** process_id is the ID of the session, from the handle that started it or from [listing PTY sessions](#list-pty-sessions).
 
 ## List PTY sessions
 
@@ -259,7 +241,7 @@ handle.delete()
 | **Parameter** | **Description** |
 | --- | --- |
 | `escalate_after` | Sets how many seconds to wait before sending the escalation signal to a session that still runs.<br />**Minimum:** `0`<br />**Maximum:** `600`<br />**Example:** `5` |
-| `escalate_to` | Sets the escalation signal.<br />**Default:** `"KILL"`<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"QUIT"` |
+| `escalate_to` | Sets the escalation signal.<br />**Default:** `"KILL"`<br />**Rules:** only with escalate_after<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"QUIT"` |
 | `signal` | Sets the signal to send.<br />**Default:** `"TERM"`<br />**Value:** `"TERM"`, `"KILL"`, `"INT"`, `"HUP"`, `"QUIT"`, `"USR1"`, or `"USR2"`<br />**Example:** `"INT"` |
 
 ### Delete a PTY session
@@ -305,16 +287,16 @@ sandbox = daytona.v2.create()
 handle = sandbox.pty.start()
 
 handle.resize(150, 40)
+
+# Resize through an open terminal connection to the same session
+with handle.attach() as connection:
+    connection.resize(120, 30)
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `150` |
 | `rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `40` |
-
-> **Notes:**
->
-> - **Compatibility:** You can resize only PTY sessions.
 
 ## Send input
 
@@ -362,10 +344,6 @@ for frame in page.items:
 | --- | --- |
 | `encoding` | Sets the encoding of the frame data.<br />**Default:** `"text"`<br />**Value:** `"text"` or `"base64"`<br />**Example:** `"base64"` |
 | `limit` | Sets the number of log frames in a page.<br />**Default:** `1000`<br />**Value:** `1` to `5000`, with other values clamped to that range |
-
-> **Notes:**
->
-> - **Results:** In text encoding, bytes that are not valid UTF-8 are replaced, and in base64 encoding, the raw bytes are returned unchanged as standard padded base64. A read without a cursor starts at the first frame that the session wrote, so once retention has evicted that frame, read from first_available_cursor instead.
 
 ## Replay output from a cursor
 
@@ -423,10 +401,6 @@ print(result.reason, result.exit_code)
 | --- | --- |
 | `timeout` | Sets how many seconds wait() waits for the session to exit.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `30` |
 
-> **Notes:**
->
-> - **Timeouts:** If the wait time elapses first, the reason is `timed_out` with no signal; the session keeps running.
-
 ## Interactive commands
 
 Interactive commands are commands that a person or a program types into a running shell one after another. The shell runs each command and prints a prompt for the next one.
@@ -443,13 +417,13 @@ from daytona import Daytona
 daytona = Daytona()
 sandbox = daytona.v2.create()
 
-handle = sandbox.pty.start()
+connection = sandbox.pty.attach()
+handle = connection.handle
 
 # Print output in the background
 def pump():
-    for event in handle.stream_logs():
-        if event.type == "log":
-            print(event.frame.data, end="")
+    for chunk in connection:
+        print(chunk.decode(errors="replace"), end="")
 
 reader = threading.Thread(target=pump, daemon=True)
 reader.start()
@@ -461,7 +435,7 @@ for command in [
     "python3 -c 'print(2 + 2)'",
     "exit",
 ]:
-    handle.write_stdin(command + "\n")
+    connection.write(command + "\n")
 
 result = handle.wait()
 reader.join(timeout=5)
@@ -505,7 +479,7 @@ Resource management is the cleanup of what a program holds, such as processes, o
 
 An exited PTY session stays in the sandbox as a record with its output. The record and the output last until the session is deleted or its retention ends.
 
-Remove a PTY session when you no longer need it. The SDKs keep the record and output of exited sessions until they are deleted, so delete the session in a final block.
+Remove a PTY session when you no longer need it, because its record and output stay in the sandbox until it is deleted or its retention ends. Delete it in a final block, so the cleanup runs even when a step fails.
 
 ```python
 from daytona import Daytona
@@ -526,7 +500,7 @@ finally:
 
 A PTY session runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                       |
 | --------------------- | ------------------------------------------------ |

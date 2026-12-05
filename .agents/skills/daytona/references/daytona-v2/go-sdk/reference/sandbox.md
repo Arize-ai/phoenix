@@ -332,6 +332,11 @@ Fork copies this sandbox and returns the fork's last observed handle. Fork
 requires a persistent sandbox (CreateOptions.Persistent); others return
 ErrConflict. A running source waits for Started; a paused Linux memory fork waits for Paused; all
 other forks wait for Stopped. Waiting forks refresh the source before POST.
+A waiting fork reads its source just before the POST. A source read while
+it moves (queued, creating or starting toward started, pausing toward
+paused, stopping toward stopped) counts as the state it moves to, since the
+API forks it from there; a source read as unknown, error, destroying or
+destroyed waits for the first of Started, Paused and Stopped.
 NoWait skips every GET, including the source refresh. Accepted forks return
 their handle with a nil error when the wait times out, fails a read, or ends
 in a terminal state; check State() or Info(). If the server accepted the request,
@@ -498,6 +503,20 @@ func (s *Sandbox) Refresh(ctx context.Context) error
 Refresh reloads metadata. It returns ErrNotFound if the sandbox no longer
 exists, or ErrClientClosed after the owning client closes.
 
+#### Sandbox.ReplaceSecretAttachments
+
+```go
+func (s *Sandbox) ReplaceSecretAttachments(
+	ctx context.Context, attachments []SandboxSecretAttachment, opts *IfMatchOptions,
+) (*SandboxSecretsInfo, error)
+```
+
+ReplaceSecretAttachments replaces all attached project secrets and their aliases.
+Nil or empty attachments remove them all. IfMatch is required; a stale ETag
+returns ErrStaleSecretsRevision without retrying. Empty Env preserves an existing
+alias, or uses Name for a new attachment. The change applies asynchronously;
+only subsequently started processes receive the updated environment.
+
 #### Sandbox.ReplaceSecrets
 
 ```go
@@ -584,8 +603,8 @@ A macOS sandbox is read once more after the events stream reports started,
 while budget remains, for its boot mode and reservation; a failed read keeps
 the observed success. Client.Resume by ID knows the class only when a read
 during the wait reported it, and otherwise makes no such read. Other fields,
-SpotEvictedAt and the lifecycle-policy deadlines included, are as of the
-last read.
+StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
+of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal returns its
 typed error. A sandbox that is not paused, or whose saved state is
@@ -694,8 +713,8 @@ without a request; its return to stopped or paused is a
 state (up to one 30-second slice). A macOS sandbox is read once more after
 the events stream reports started, while budget remains, for its boot mode
 and reservation; a failed read keeps the observed success. Other fields,
-SpotEvictedAt and the lifecycle-policy deadlines included, are as of the
-last read.
+StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
+of the last read.
 NoWait skips settling and completion; for an in-progress stop/pause it sends
 start immediately and lets the API decide whether it can accept the request.
 Timeout returns ErrRequestTimeout; terminal failures return *SandboxTerminalStateError.
@@ -822,7 +841,10 @@ func (s *Sandbox) UpdateNetworkPolicy(
 ) (*NetworkPolicyInfo, error)
 ```
 
-UpdateNetworkPolicy replaces the desired policy using the last read's ETag.
+UpdateNetworkPolicy replaces the whole desired policy using the last read's
+ETag. Fields left unset are not kept from the current policy: a spec with
+only OutboundProxy drops BlockAll and the allow lists (open egress through
+the proxy), and one with a nil OutboundProxy removes the proxy.
 Invalid policy combinations return ErrBadRequest before I/O. A stale ETag
 returns ErrStaleNetworkPolicyRevision, without retrying the update.
 
@@ -882,8 +904,9 @@ a probe after about ten seconds (sooner for a short wait with no frames).
 A bounded wait reserves up to five seconds for authoritative API reads
 regardless of socket activity. A wait decided by a target event makes no
 further request: the handle takes the event's state and error message, and
-keeps its other fields, SpotEvictedAt, the lifecycle-policy deadlines and the
-activity clock included, as of the last read (Refresh reloads them). A
+keeps its other fields, StartedAt, StoppedAt, UpdatedAt, SpotEvictedAt, the
+lifecycle-policy deadlines and the activity clock included, as of the last
+read (Refresh reloads them). A
 terminal event (error, destroying) gets one confirming read, except after a
 destroyed report or once the budget is spent; when that read is skipped or
 fails, the handle carries the reported state and the wait returns it. A wait
@@ -1031,6 +1054,9 @@ ImageRef identifies the image a sandbox booted.
 
 ```go
 type LifecyclePolicy struct {
+	// WakeOnRequest reports whether authenticated toolbox, SSH and private-preview
+	// requests start or resume the sandbox.
+	WakeOnRequest bool
 	// Timeout is the lifetime budget; nil is absent and zero disables expiry.
 	Timeout *time.Duration
 	// OnTimeout is the action taken at the lifetime deadline.
@@ -1204,6 +1230,14 @@ type SandboxHandleJSON struct {
 	Error *string `json:"error,omitempty"`
 	// ImageBuildID identifies the associated image build.
 	ImageBuildID *string `json:"imageBuildId,omitempty"`
+	// CreatedAt is the server's RFC 3339 creation timestamp verbatim.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// UpdatedAt is the server's RFC 3339 update timestamp verbatim.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	// StartedAt is the server's RFC 3339 last start timestamp verbatim.
+	StartedAt string `json:"startedAt,omitempty"`
+	// StoppedAt is the server's RFC 3339 last stop timestamp verbatim.
+	StoppedAt string `json:"stoppedAt,omitempty"`
 }
 ```
 
@@ -1259,14 +1293,31 @@ type SandboxInfo struct {
 	ReservationID string
 	// ImageBuildID identifies the associated image build.
 	ImageBuildID string
-	// CreatedAt is the creation timestamp, or zero when absent.
+	// SSHGatewayHost is the SSH gateway host for the sandbox's region as of
+	// the last read, or empty when not reported. Get and Refresh report it;
+	// list and search items may omit it. A handle from Create or Fork has no
+	// gateway until a read fills it, so call Refresh first. Connect as the user
+	// "<sandbox id>#<token>" with a token from CreateAccessToken granting
+	// "ssh". It is not part of ToJSON.
+	SSHGatewayHost string
+	// SSHGatewayPort is the SSH gateway port as of the last read, or zero when
+	// not reported (a reported 0 is no port either).
+	SSHGatewayPort int
+	// CreatedAt is the creation timestamp, or zero when absent (a create or
+	// fork handle no read has filled).
 	CreatedAt time.Time
-	// UpdatedAt is the update timestamp, or zero when absent.
+
+	// UpdatedAt is the update timestamp as of the last read, or zero when absent.
 	UpdatedAt time.Time
-	// StartedAt is the last start timestamp, or zero when absent.
+
+	// StartedAt is the last start timestamp as of the last read, or zero when
+	// absent. A wait an events frame decides does not refresh it.
 	StartedAt time.Time
-	// StoppedAt is the last stop timestamp, or zero when absent.
+
+	// StoppedAt is the last stop timestamp as of the last read, or zero when
+	// absent. A wait an events frame decides does not refresh it.
 	StoppedAt time.Time
+
 	// LastActivityAt is the last activity timestamp, or zero when absent.
 	LastActivityAt time.Time
 	// CreateTimeoutAt is the create deadline, or zero when absent.
@@ -1284,6 +1335,8 @@ Nil optional fields mean not reported. Labels are nil before a detail read.
 
 ```go
 type SandboxLifecycleJSON struct {
+	// WakeOnRequest allows authenticated requests to start or resume the sandbox.
+	WakeOnRequest bool `json:"wakeOnRequest"`
 	// TimeoutSeconds is the lifetime budget; zero disables expiry.
 	TimeoutSeconds *int64 `json:"timeoutSeconds,omitempty"`
 	// OnTimeout is the open server-defined lifetime action.
@@ -1347,7 +1400,11 @@ const (
 
 ```go
 type SearchSandboxesOptions struct {
-	// Q is free text or an exact ID.
+	// Q is free text, matched word by word: a sandbox matches when any word of
+	// Q is a word of its name or image reference (whole words, no prefix
+	// matching: use NamePrefix or ImageRefPrefix). A Q shaped like a sandbox
+	// ID also matches that sandbox. Results follow Sort and Order (newest
+	// first by default), not relevance.
 	Q string
 	// NamePrefix filters by name prefix.
 	NamePrefix string

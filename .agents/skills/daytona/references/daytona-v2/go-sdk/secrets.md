@@ -8,14 +8,6 @@ Daytona injects secrets into the outbound HTTPS traffic of a sandbox without eve
 
 Use secrets to give any sandbox an LLM API key or a database password while keeping the plaintext out of its environment, file system, process arguments, and logs. Code in the sandbox can use the credential to reach an approved host but cannot read the value or send it to any other host. An approved host that echoes the credential returns only the placeholder, because the proxy rewrites responses too.
 
-| **Field**           | **Description**                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Name**            | Unique name within the project, 1 to 256 letters, digits, and underscores, not starting with a digit. Doubles as the environment variable name in the sandbox. |
-| **Value**           | The plaintext value, up to 64 KiB. Encrypted at rest and never returned by the API after creation.                                               |
-| **Description**     | Optional human-readable description.                                                                                                             |
-| **Allowed Domains** | Allowlist of hosts the secret may be sent to. Supports exact hosts, wildcard subdomains, or any verified host. Required.                 |
-| **Updated At**      | Timestamp of the last write.                                                                                                                     |
-
 ## Contents
 
 - [Use cases](#use-cases)
@@ -220,17 +212,13 @@ func main() {
 | --- | --- |
 | `Secrets` | Attaches project secrets by name at sandbox create.<br />**Example:** `[]string{"MY_API_KEY"}` |
 
-> **Notes:**
->
-> - **Compatibility:** A [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), or [GPU](../platform/gpu-sandboxes.md) sandbox takes secrets at create in the same way.
-
 ## Get sandbox secrets
 
 Get sandbox secrets to see which secrets are attached to a sandbox and whether the sandbox has applied them. The attached secrets are named, never shown as values or placeholders.
 
 The secrets of a sandbox change in the background, so a read reports a change as pending until the sandbox has the new set. A sandbox restored from a snapshot or forked also reports a capture status, which shows whether it received every secret its source had.
 
-Get the secrets before every [replace](#update-secrets-in-a-sandbox), because the replace must send back the revision tag of the read. After a replace, repeat the get until the change is applied or has failed with an error.
+Get the secrets before every [replace](#update-secrets-in-a-sandbox), because the replace sends back the revision tag of the read. The CLI reads the current tag itself when none is given. After a replace, repeat the get until the change is applied or has failed with an error.
 
 **main.go:**
 
@@ -266,17 +254,13 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux sandbox without GPUs.
-
 ## Update secrets in a sandbox
 
 Update secrets in a sandbox to attach or detach secrets after the sandbox is created. An update replaces the full set of secrets attached to the sandbox.
 
 A replace names every secret the sandbox keeps: names left out are detached, names that stay keep their placeholders, and new names get new ones. The sandbox applies the change in the background. Running processes keep their environment, and later processes see the new names.
 
-Send the revision tag of the last [get](#get-sandbox-secrets) in every replace. If the secrets changed since then, the replace fails instead of overwriting, so get them again and retry with the new tag. The replace reports the change as pending, and a later get reports it as applied or failed with an error.
+Send the revision tag of the last [get](#get-sandbox-secrets) in every replace. If the secrets changed since that get, the replace fails instead of overwriting, so get them again and retry with the new tag. The replace reports the change as pending, and a later get reports it as applied or failed with an error.
 
 **main.go:**
 
@@ -316,6 +300,19 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(updated.Status) // pending until the sandbox applies the change
+
+	// Replace the secrets and set the environment variable each one is injected under
+	aliased, err := sandbox.ReplaceSecretAttachments(ctx,
+		[]daytona.SandboxSecretAttachment{
+			{Name: "MY_API_KEY"},
+			{Name: "GITHUB_TOKEN", Env: "GH_TOKEN"},
+		},
+		&daytona.IfMatchOptions{IfMatch: updated.ETag},
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(aliased.Status)
 }
 ```
 
@@ -323,11 +320,7 @@ func main() {
 | --- | --- |
 | `secrets` | Sets the full list of project secret names attached to the sandbox.<br />**Required**<br />**Format:** names without duplicates<br />**Value:** `nil` for no secrets<br />**Example:** `[]string{"MY_API_KEY", "GITHUB_TOKEN"}` |
 | `IfMatch` | Sets the revision tag from the last read.<br />**Required**<br />**Format:** the ETag of the last GetSecrets() or ReplaceSecrets() result<br />**Example:** `current.ETag` |
-
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must be a Linux sandbox without GPUs. The sandbox must be running, paused, or stopped. A sandbox in a transition, or with a memory snapshot or fork in progress, must settle first.
-> - **Polling:** Repeat GetSecrets() until the status is `applied`.
+| `attachments` | Sets every secret that ReplaceSecretAttachments leaves attached, each with the environment variable it is injected under.<br />**Required**<br />**Format:** SandboxSecretAttachment values with a Name and an optional Env, which keeps an existing alias or uses Name when it is empty<br />**Example:** `{Name: "GITHUB_TOKEN", Env: "GH_TOKEN"}` |
 
 ## Verify substitution
 
@@ -445,10 +438,6 @@ func main() {
 }
 ```
 
-> **Notes:**
->
-> - **Clients:** To send the full header value instead, store `Basic Base64(username:password)` as the secret value, and then send `Authorization: $BASIC_AUTH`.
-
 ### Git over HTTPS
 
 Git over HTTPS authenticates a clone, fetch, or push with HTTP Basic Auth: a username and a token, Base64-encoded in the Authorization header. Hosts such as GitHub accept a personal access token as the password.
@@ -505,10 +494,6 @@ func main() {
 	fmt.Println(response.Output)
 }
 ```
-
-> **Notes:**
->
-> - **Placeholders:** YOUR_GITHUB_TOKEN is a GitHub personal access token with read access to the repository.
 
 ## Operations
 
@@ -568,7 +553,7 @@ Iterate over all secrets to read every page of the list in one pass. Iteration o
 
 Iteration over the secrets of a project requests the pages one after another and yields the secrets one at a time. The iteration ends after the last page.
 
-Use iteration when a script needs every secret of the project, without requesting each page yourself. In the CLI, the list command follows every page with the all flag.
+Use iteration when a script needs every secret of the project, without requesting each page yourself. To read one page at a time, [list secrets](#list-secrets) instead.
 
 **main.go:**
 
@@ -654,10 +639,6 @@ func main() {
 | `Q` | Matches free text against any part of the name or the description, ignoring letter case.<br />**Example:** `"openai"` |
 | `Sort` | Sets the sort field.<br />**Default:** `daytona.SecretSearchSortName`<br />**Value:** `daytona.SecretSearchSortName`, `daytona.SecretSearchSortCreatedAt`, or `daytona.SecretSearchSortUpdatedAt`<br />**Example:** `daytona.SecretSearchSortUpdatedAt` |
 
-> **Notes:**
->
-> - **Results:** The page holds the number of matches in Total, which is exact when TotalRelation is `eq` and a lower bound when it is `gte`.
-
 ### Get a secret
 
 Get a secret to read its allowed domains, description, and update time by name. A get reads one resource by its identifier and changes nothing on the server.
@@ -702,11 +683,11 @@ func main() {
 
 ### Update a secret
 
-Update a secret to change its value or the hosts it may be sent to. An update overwrites the stored fields of an existing resource and keeps its identifier.
+Update a secret to change its value, its description, or the hosts it may be sent to. An update overwrites the stored fields of an existing resource and keeps its identifier.
 
-An update of a secret is the same write as a create, and it replaces the stored value. The current value cannot be shown, so every update carries a new value.
+A full update of a secret is the same write as a create and replaces the stored value. A partial update changes only the fields it sends and can keep the stored value. The CLI updates an existing secret in part, always with a new value.
 
-Update a secret from the dashboard or programmatically. The API and the SDKs require the allowed domains and replace them. The API also clears the description when the request omits it, while the SDKs keep it unless a new one is given. The CLI keeps the stored description and allowed domains unless the command sets new ones.
+Update a secret from the dashboard or from code when its value or hosts change. Each tab's Request table shows what its update keeps of the stored description and hosts. To change the hosts or the description without the value, [update part of a secret](#update-part-of-a-secret).
 
 1. Go to [Daytona Secrets ↗](https://app.daytona.com/dashboard/secrets)
 2. Click **⋯** next to the secret
@@ -750,6 +731,34 @@ func main() {
 | `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host<br />**Example:** `[]string{"api.example.com", "*.example.com"}` |
 | `Description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `new("")` for no description<br />**Example:** `new("Example API key")` |
 
+##### Update part of a secret
+
+Update part of a secret to change only some of its fields and keep the rest. A partial update sends only the fields it changes, and the stored values of the other fields stay as they are.
+
+A partial update of a secret changes any of its value, allowed hosts, and description, and it never creates a secret. Without a new value, the allowed hosts can only shrink: every host in the request must already be allowed by the stored hosts.
+
+Use a partial update to narrow the hosts of a secret or to change its description without entering the value again. To add a host, send a new value in the same request.
+
+**API:**
+
+```bash
+# Without value, every host must already be allowed by the stored hosts
+curl 'https://api.daytona.com/secrets/MY_API_KEY' \
+  --request PATCH \
+  --header 'Authorization: Bearer YOUR_API_KEY' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "allowed_domains": ["api.example.com"],
+  "description": "Example API key"
+}'
+```
+
+| **Field** | **Description** |
+| --- | --- |
+| `allowed_domains` | Sets the hosts that the secret may be sent to.<br />**Default:** the stored hosts<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Rules:** only hosts that the stored hosts allow, when value is not set<br />**Value:** `["*"]` for any verified host<br />**Example:** `["api.example.com"]` |
+| `description` | Sets the description.<br />**Default:** the stored description<br />**Maximum:** 1 KiB<br />**Value:** `null` for no description<br />**Example:** `"Example API key"` |
+| `value` | Sets the new secret value.<br />**Default:** the stored value<br />**Maximum:** 64 KiB<br />**Example:** `"new-secret-value"` |
+
 ### Delete a secret
 
 Delete a secret to remove a credential that the project no longer needs. Deletion removes a resource permanently, together with the data stored only in it.
@@ -792,11 +801,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the secret to delete by name.<br />**Required**<br />**Example:** `"MY_API_KEY"` |
-
-> **Notes:**
->
-> - **Prerequisites:** No sandbox or bucket volume may reference the secret.
-> - **Order:** To detach the secret from a sandbox, [replace the sandbox secrets](#update-secrets-in-a-sandbox) first.
 
 ## Permissions
 

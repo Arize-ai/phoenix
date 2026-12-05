@@ -81,6 +81,8 @@
 - [SecretAlreadyExistsError](#secretalreadyexistserror)
 - [SnapshotTooLargeError](#snapshottoolargeerror)
 - [SandboxNotRunningError](#sandboxnotrunningerror)
+- [SandboxWakingError](#sandboxwakingerror)
+- [SandboxStartFailedError](#sandboxstartfailederror)
 - [KernelUnavailableError](#kernelunavailableerror)
 - [AddonUnavailableError](#addonunavailableerror)
 - [FileNotFoundError](#filenotfounderror)
@@ -414,6 +416,11 @@ fails reports `started`, and a `resume()` that cannot finish reports
 - `rawState?` _string_
 - `reason?` _string_ - The server's explanation of `state`, when it gave one (for example why a
   deletion did not finish); the message ends with it.
+- `operation?` _string_ - The call whose wait ended: `'start'`, `'stop'`, `'pause'`, `'resume'`,
+  `'restart'`, `'delete'` or `'wait'`, and the message reads
+  `pause did not complete: sandbox <id> is started`. `undefined` on an
+  error built without one, whose message reads
+  `sandbox <id> reached terminal state <state>`.
 
 ### Constructors
 
@@ -776,6 +783,18 @@ running, such as a stopped one. Start the sandbox and retry. Not a
 
 ***
 
+## SandboxWakingError
+
+Waking is still in progress (503). Ordinary toolbox calls are not retried automatically.
+
+***
+
+## SandboxStartFailedError
+
+The requested sandbox start failed (409).
+
+***
+
 ## KernelUnavailableError
 
 ***
@@ -1101,3 +1120,4 @@ Options of `SandboxTerminalStateError` beyond its sandbox id and state.
 
 - `rawState?` _string_ - The state string the server sent, when it differs from the public `state`.
 - `reason?` _string_ - The server's explanation of the state (for example why a deletion did not finish).
+- `operation?` _string_ - The call whose wait ended (`'start'`, `'stop'`, `'pause'`, `'resume'`, `'restart'`, `'delete'` or `'wait'`).
