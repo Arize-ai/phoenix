@@ -30,6 +30,7 @@ import type { RemoveProjectDataFormMutation } from "./__generated__/RemoveProjec
 type RemoveProjectDataFormProps = {
   projectId: string;
   onComplete: () => void;
+  onCancel?: () => void;
 };
 
 type RemoveProjectDataFormParams = {
@@ -144,7 +145,12 @@ export function RemoveProjectDataForm(props: RemoveProjectDataFormProps) {
         borderTopColor="default"
         borderTopWidth="thin"
       >
-        <Flex direction="row" justifyContent="end">
+        <Flex direction="row" justifyContent="end" gap="size-100">
+          {props.onCancel ? (
+            <Button size="S" onPress={props.onCancel} isDisabled={isCommitting}>
+              Cancel
+            </Button>
+          ) : null}
           <Button
             type="submit"
             variant="danger"
