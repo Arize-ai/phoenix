@@ -13,6 +13,7 @@ import {
   createDataRouterNavigationStateSource,
   registerRouterNavigationStateSource,
 } from "@phoenix/agent/tools/navigation/routerStateRegistry";
+import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
 import type { DatasetEvaluatorDetailsLoaderData } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
 import { datasetEvaluatorDetailsLoader } from "@phoenix/pages/dataset/evaluators/datasetEvaluatorDetailsLoader";
 import { DatasetEvaluatorDetailsPage } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorDetailsPage";
@@ -24,6 +25,10 @@ import {
 } from "@phoenix/pages/dataset/evaluators/EvaluatorTracePage";
 import { EvaluatorsPage } from "@phoenix/pages/evaluators/EvaluatorsPage";
 import { evaluatorsPageLoader } from "@phoenix/pages/evaluators/evaluatorsPageLoader";
+import {
+  experimentsLoader,
+  revalidateExperiments,
+} from "@phoenix/pages/experiments/experimentsLoader";
 import { RootLayout } from "@phoenix/pages/RootLayout";
 import { settingsPromptsPageLoader } from "@phoenix/pages/settings/prompts/settingsPromptsPageLoader";
 import { RetentionPolicyDetailsDrawer } from "@phoenix/pages/settings/RetentionPolicyDetailsDrawer";
@@ -183,6 +188,24 @@ export const revalidateOnDatasetChange: ShouldRevalidateFunction = ({
 }) => {
   if (currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
   return currentParams.datasetId !== nextParams.datasetId;
+};
+
+// The dataset loaders don't read the search string, so a change to only the
+// search string, such as the experiments table's filter condition, skips them.
+// Other navigations, including same-URL requests (useRevalidator), defer to
+// the router's default, so dataset counts still refresh between tabs.
+export const revalidateUnlessOnlySearchChanges: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}) => {
+  if (
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search
+  ) {
+    return false;
+  }
+  return defaultShouldRevalidate;
 };
 
 // :promptId's loader always revalidates so versions saved elsewhere show up,
@@ -603,10 +626,11 @@ export const appRouteObjects = createRoutesFromElements(
             shouldRevalidate={revalidateOnDatasetChange}
             handle={{
               crumb: (data: DatasetLoaderData) => data?.dataset?.name,
+              crumbSearchParams: [EXPERIMENT_FILTER_CONDITION_PARAM],
               agentRoute: {
                 label: "Dataset Experiments",
                 description:
-                  "View dataset experiments, experiment runs, and evaluation results.",
+                  "View dataset experiments, experiment runs, and evaluation results. Filter experiments by name, metadata, and other fields with filter expressions.",
               },
               copy: (data: DatasetLoaderData) => [
                 {
@@ -622,16 +646,27 @@ export const appRouteObjects = createRoutesFromElements(
               ],
             }}
           >
-            <Route element={<DatasetPage />} loader={datasetLoader}>
-              <Route index element={<ExperimentsPage />} />
+            <Route
+              element={<DatasetPage />}
+              loader={datasetLoader}
+              shouldRevalidate={revalidateUnlessOnlySearchChanges}
+            >
+              <Route
+                index
+                element={<ExperimentsPage />}
+                loader={experimentsLoader}
+                shouldRevalidate={revalidateExperiments}
+              />
               <Route
                 path="experiments"
                 element={<ExperimentsPage />}
+                loader={experimentsLoader}
+                shouldRevalidate={revalidateExperiments}
                 handle={{
                   agentRoute: {
                     label: "Dataset Experiments",
                     description:
-                      "View dataset experiments, experiment runs, and evaluation results.",
+                      "View dataset experiments, experiment runs, and evaluation results. Filter experiments by name, metadata, and other fields with filter expressions.",
                   },
                 }}
               >
