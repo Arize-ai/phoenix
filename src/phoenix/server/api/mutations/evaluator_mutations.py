@@ -28,6 +28,7 @@ from phoenix.db.types.annotation_configs import (
 )
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.identifier import Identifier as IdentifierModel
+from phoenix.db.types.prompts import normalize_invocation_parameters_for_write
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.evaluators import (
@@ -61,6 +62,7 @@ from phoenix.server.api.types.SandboxConfig import (
     SandboxConfig,
 )
 from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.dml_event import ProjectInsertEvent
 from phoenix.server.sandbox import SANDBOX_ADAPTERS
 from phoenix.server.sandbox.types import SandboxRuntimeContext, SandboxValidationUnavailable
 from phoenix.server.types import DbSessionFactory
@@ -387,6 +389,12 @@ class CreateDatasetLLMEvaluatorInput:
 
 
 @strawberry.input
+class CreateDatasetLLMEvaluatorFromExistingInput:
+    source_dataset_evaluator_id: GlobalID
+    name: Identifier
+
+
+@strawberry.input
 class UpdateDatasetLLMEvaluatorInput:
     dataset_evaluator_id: GlobalID
     dataset_id: GlobalID
@@ -679,6 +687,142 @@ class EvaluatorMutationMixin:
             evaluator=DatasetEvaluator(
                 id=dataset_evaluator_record.id, db_record=dataset_evaluator_record
             ),
+            query=Query(),
+        )
+
+    @strawberry.mutation(permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked])  # type: ignore
+    async def create_dataset_llm_evaluator_from_existing(
+        self, info: Info[Context, None], input: CreateDatasetLLMEvaluatorFromExistingInput
+    ) -> DatasetEvaluatorMutationPayload:
+        """Create a copy of an LLM evaluator and its prompt in the same dataset."""
+        try:
+            source_dataset_evaluator_id = from_global_id_with_expected_type(
+                global_id=input.source_dataset_evaluator_id,
+                expected_type_name=DatasetEvaluator.__name__,
+            )
+        except ValueError as error:
+            raise BadRequest("Invalid source dataset evaluator ID") from error
+
+        user_id: int | None = None
+        assert isinstance(request := info.context.request, Request)
+        if "user" in request.scope:
+            assert isinstance(user := request.user, PhoenixUser)
+            user_id = int(user.identity)
+
+        try:
+            async with info.context.db() as session:
+                source = (
+                    await session.execute(
+                        select(models.DatasetEvaluators, models.Dataset.name)
+                        .join(models.Dataset)
+                        .where(models.DatasetEvaluators.id == source_dataset_evaluator_id)
+                    )
+                ).one_or_none()
+                if source is None:
+                    raise NotFound("Source dataset evaluator not found")
+                source_link, dataset_name = source
+                source_evaluator = await session.get(models.LLMEvaluator, source_link.evaluator_id)
+                if source_evaluator is None:
+                    raise BadRequest("Source dataset evaluator must be an LLM evaluator")
+
+                source_prompt = await session.get(models.Prompt, source_evaluator.prompt_id)
+                if source_prompt is None:
+                    raise NotFound("Source evaluator prompt not found")
+                source_version_query = select(models.PromptVersion).where(
+                    models.PromptVersion.prompt_id == source_prompt.id
+                )
+                if source_evaluator.prompt_version_tag_id is not None:
+                    source_version_query = source_version_query.join(models.PromptVersionTag).where(
+                        models.PromptVersionTag.id == source_evaluator.prompt_version_tag_id,
+                        models.PromptVersionTag.prompt_id == source_prompt.id,
+                    )
+                else:
+                    source_version_query = source_version_query.order_by(
+                        models.PromptVersion.id.desc()
+                    ).limit(1)
+                source_version = await session.scalar(source_version_query)
+                if source_version is None:
+                    raise NotFound("Source evaluator prompt version not found")
+
+                evaluator_name = await _generate_unique_evaluator_name(session, input.name)
+                prompt_name = IdentifierModel.model_validate(
+                    f"{input.name}-evaluator-{token_hex(4)}"
+                )
+                prompt_version = models.PromptVersion(
+                    user_id=user_id,
+                    description=source_version.description,
+                    template_type=source_version.template_type,
+                    template_format=source_version.template_format,
+                    template=source_version.template,
+                    invocation_parameters=normalize_invocation_parameters_for_write(
+                        source_version.invocation_parameters
+                    ),
+                    tools=source_version.tools,
+                    response_format=source_version.response_format,
+                    model_provider=source_version.model_provider,
+                    model_name=source_version.model_name,
+                    custom_provider_id=source_version.custom_provider_id,
+                    metadata_=source_version.metadata_,
+                )
+                prompt = models.Prompt(
+                    name=prompt_name,
+                    source_prompt_id=source_prompt.id,
+                    description=source_prompt.description,
+                    metadata_=source_prompt.metadata_,
+                    prompt_versions=[prompt_version],
+                )
+                prompt_tag = models.PromptVersionTag(
+                    name=prompt_name,
+                    prompt=prompt,
+                    prompt_version=prompt_version,
+                    user_id=user_id,
+                )
+                project = _get_project_for_dataset_evaluator(
+                    dataset_name=dataset_name,
+                    dataset_evaluator_name=str(evaluator_name),
+                )
+                dataset_evaluator = models.DatasetEvaluators(
+                    dataset_id=source_link.dataset_id,
+                    name=input.name,
+                    description=source_link.description,
+                    output_configs=source_link.output_configs,
+                    input_mapping=source_link.input_mapping,
+                    user_id=user_id,
+                    project=project,
+                )
+                session.add(
+                    models.LLMEvaluator(
+                        name=evaluator_name,
+                        description=source_evaluator.description,
+                        kind="LLM",
+                        output_configs=source_evaluator.output_configs,
+                        metadata_=source_evaluator.metadata_,
+                        user_id=user_id,
+                        prompt=prompt,
+                        prompt_version_tag=prompt_tag,
+                        dataset_evaluators=[dataset_evaluator],
+                    )
+                )
+                await session.flush()
+                await _ensure_evaluator_prompt_label(session, prompt.id)
+        except (PostgreSQLIntegrityError, SQLiteIntegrityError) as error:
+            message = str(error)
+            if (
+                "uq_dataset_evaluators_dataset_id_name" in message
+                or (
+                    "UNIQUE constraint failed: dataset_evaluators.dataset_id, "
+                    "dataset_evaluators.name"
+                )
+                in message
+            ):
+                raise BadRequest(
+                    f"An evaluator with name '{input.name}' already exists for this dataset"
+                ) from error
+            raise
+
+        info.context.event_queue.put(ProjectInsertEvent((project.id,)))
+        return DatasetEvaluatorMutationPayload(
+            evaluator=DatasetEvaluator(id=dataset_evaluator.id, db_record=dataset_evaluator),
             query=Query(),
         )
 
