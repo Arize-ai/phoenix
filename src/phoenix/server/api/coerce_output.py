@@ -110,13 +110,21 @@ def _validate_triple_categorical(
     looked_up_score = label_to_score[label]
 
     # User-supplied score must match the canonical lookup for the label.
+    user_score: Optional[float] = None
     if triple.score is not None:
         if isinstance(triple.score, bool):
             raise ValueError(
                 f"'score' must not be bool; got {triple.score!r}. "
                 f"Categorical score is determined by the config lookup for label {label!r}."
             )
+        if not isinstance(triple.score, (int, float)):
+            raise ValueError(
+                f"'score' must be a number, got {type(triple.score).__name__!r}: "
+                f"{triple.score!r}\nValid shapes:\n{shapes}"
+            )
         user_score = float(triple.score)
+        if math.isnan(user_score) or math.isinf(user_score):
+            raise ValueError(f"Score must be a finite number; got {triple.score!r}")
         if looked_up_score is not None and user_score != looked_up_score:
             raise ValueError(
                 f"Score {user_score!r} does not match the configured score "
@@ -124,7 +132,7 @@ def _validate_triple_categorical(
                 f"Remove the 'score' key or use the canonical value {looked_up_score!r}."
             )
 
-    score = looked_up_score if looked_up_score is not None else triple.score
+    score = looked_up_score if looked_up_score is not None else user_score
     return Triple(label=label, score=score, explanation=triple.explanation)
 
 
