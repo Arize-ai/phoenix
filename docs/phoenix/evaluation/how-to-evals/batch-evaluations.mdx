@@ -9,8 +9,8 @@ title: "Batch Evaluations"
 
 Both methods run multiple evaluators over a pandas dataframe. The output is an augmented dataframe with two added columns per score:
 
-1. `{score_name}_score` contains the JSON serialized score (or None if the evaluation failed)
-2. `{evaluator_name}_execution_details` contains information about the execution status, duration, and any exceptions that occurred.
+1. `{score_name}_score` contains a Python dictionary, or `None` if the evaluation failed.
+2. `{evaluator_name}_execution_details` contains a dictionary with `status`, `exceptions`, and `execution_seconds`. The status values are `DID NOT RUN`, `COMPLETED`, `COMPLETED WITH RETRIES`, and `FAILED`.
 
 #### Notes:
 
