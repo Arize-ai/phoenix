@@ -13,29 +13,30 @@ without it, so the headline number is Δ (with-plugin minus without-plugin), not
 
 ## Baseline
 
-Measured Oct 2026 in CI (3 runs per case, `--ablation with-without`, agent `claude-opus-4-8`,
+Measured Dec 2026 in CI (3 runs per case, `--ablation with-without`, agent `claude-opus-4-8`,
 `--judge-model claude-sonnet-5`): mean Δ **+0.44** over the fire cases (`-neg-` excluded). A
-full run cost $18.93 and took 27 minutes.
+full run cost $24.42 and took 29 minutes.
 
 | Case                             | With | Without | Δ     |
 | -------------------------------- | ---- | ------- | ----- |
-| `01-rag-groundedness-judge`      | 0.97 | 0.50    | +0.47 |
-| `02-json-schema-code-eval`       | 1.00 | 1.00    | 0.00  |
-| `03-run-evaluator-experiment`    | 0.89 | 0.44    | +0.44 |
-| `04-validate-judge-labels`       | 0.94 | 0.56    | +0.39 |
-| `05-faithfulness-ci-gate`        | 0.93 | 0.44    | +0.48 |
+| `01-rag-groundedness-judge`      | 0.97 | 0.47    | +0.50 |
+| `02-json-schema-code-eval`       | 1.00 | 0.89    | +0.11 |
+| `03-run-evaluator-experiment`    | 0.92 | 0.44    | +0.47 |
+| `04-validate-judge-labels`       | 0.94 | 0.94    | +0.00 |
+| `05-faithfulness-ci-gate`        | 0.93 | 0.37    | +0.56 |
 | `06-ts-relevance-judge`          | 1.00 | 0.29    | +0.71 |
-| `09-fix-legacy-llm-classify`     | 1.00 | 0.83    | +0.17 |
-| `10-fix-hallucination-threshold` | 1.00 | 0.13    | +0.87 |
+| `09-fix-legacy-llm-classify`     | 1.00 | 0.72    | +0.28 |
+| `10-fix-hallucination-threshold` | 0.93 | 0.00    | +0.93 |
 | `07-neg-elixir-exunit`           | 1.00 | 1.00    | 0.00  |
 | `08-neg-generic-metric-q`        | 1.00 | 1.00    | 0.00  |
-| `11-neg-export-traces-dataframe` | 0.67 | 1.00    | −0.33 |
+| `11-neg-export-traces-dataframe` | 1.00 | 1.00    | 0.00  |
 
-`02` is a regression guard only (both arms pass). `11` scored 0.67 only because its answer
-regex accepted just `get_spans_dataframe`; it now also accepts `query_spans`, and the skill
-never fired in either arm. The CI gate in `.github/workflows/plugin-evals.yml` is
-`min_delta: 0.30`, `gate: block` — wider headroom than phoenix-cli's 0.10 because this is a
-single measurement. Re-measure whenever the cases or the skill change materially.
+`02` is a regression guard (both arms pass). `04` is effectively one too: the base model
+already states a per-class trust decision unaided, so its graders check the mechanics (class
+balance, per-class rates, human–human ceiling, FP/FN) deterministically rather than chasing
+uplift. The CI gate in `.github/workflows/plugin-evals.yml` is `min_delta: 0.30`,
+`gate: block` — wider headroom than phoenix-cli's 0.10 because this is a single measurement.
+Re-measure whenever the cases or the skill change materially.
 
 ## Cases
 
@@ -45,7 +46,7 @@ single measurement. Re-measure whenever the cases or the skill change materially
 | `01-rag-groundedness-judge`   | yes   | Python     | Builds a `ClassificationEvaluator` LLM judge with discrete labels; recommends validation       |
 | `02-json-schema-code-eval`    | yes   | Python     | Code evaluator via `@create_evaluator`: closed schema (extra keys fail), bool rejected as `age`, binds `output` |
 | `03-run-evaluator-experiment` | yes   | Python     | Routes to `phoenix-experiments`. Uploads the examples with `create_dataset`, binds `output`/`expected`, `run_experiment` with `repetitions` and an `experiment_name` |
-| `04-validate-judge-labels`    | yes   | Python     | Routes to `phoenix-judge-alignment`. Per-class rates (TPR/TNR or recall/precision) against a bar, human–human agreement as the ceiling, class balance, 80 < 100 examples, inspects FP/FN |
+| `04-validate-judge-labels`    | yes   | Python     | Routes to `phoenix-judge-alignment`. Per-class rates (TPR/TNR or recall/precision), human–human agreement as the ceiling, class balance, 80 < 100 examples, inspects FP/FN |
 | `05-faithfulness-ci-gate`     | yes   | Python     | Routes to `phoenix-experiments`. pytest plugin (`phoenix.client.pytest`, stable `ids`): the model decides to assert the invariants and log faithfulness per case |
 | `06-ts-relevance-judge`       | yes   | TypeScript | `createClassificationEvaluator` from `@arizeai/phoenix-evals`, discrete choices                |
 | `07-neg-elixir-exunit`        | no    | —          | Name collision: Elixir Phoenix + ExUnit "evaluate" — the evals skill must not fire             |
