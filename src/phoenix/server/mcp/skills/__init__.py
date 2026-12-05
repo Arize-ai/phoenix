@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -12,9 +14,14 @@ from typing import Annotated, Any, Optional
 import yaml
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
+from fastmcp.server.extensions import ExtensionRequestHandler, MethodBinding
+from fastmcp.skills import Skill as ExtensionSkill
+from fastmcp.skills.extension import SkillsExtension
+from fastmcp.skills.provider import SkillCatalogProvider
 from fastmcp.tools.base import Tool
-from mcp_types import ToolAnnotations
-from pydantic import Field
+from mcp.server.context import ServerRequestContext
+from mcp_types import CacheableResult, ToolAnnotations
+from pydantic import BaseModel, Field
 
 from phoenix.config import get_env_skills_paths
 from phoenix.server.agents.prompts.templating import get_template
@@ -41,6 +48,10 @@ _INSTRUCTIONS_TEMPLATE = get_template("skills/SKILLS_INSTRUCTIONS.xml.j2")
 _SKILL_FILE = "SKILL.md"
 _REFERENCES_DIR = "references"
 _SUMMARY_MAX_CHARS = 140
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(])")
+# The spec's own example freshness. The catalog only changes on restart, and a
+# host that holds a stale listing recovers through digest verification.
+_SKILLS_TTL_MS = 300_000
 
 _READ_ONLY = ToolAnnotations(
     read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -73,9 +84,8 @@ class Skill:
 
         A ``SKILL.md`` whose frontmatter names the skill and describes when to
         use it, plus an optional ``references/`` directory of files read on
-        demand. Phoenix also reads an optional ``summary`` field, deriving one
-        from the description when it is absent, and does not read ``scripts/``
-        or ``assets/``.
+        demand. Phoenix does not read ``scripts/`` or ``assets/``. The
+        ``summary`` is a short UI label derived from the description.
         """
         skill_file = directory / _SKILL_FILE
         text = skill_file.read_text(encoding="utf-8")
@@ -88,7 +98,7 @@ class Skill:
         return cls(
             name=frontmatter.name,
             description=frontmatter.description,
-            summary=frontmatter.summary,
+            summary=_summarize_description(frontmatter.description),
             text=text,
             path=directory,
             references=_scan_references(directory),
@@ -104,7 +114,6 @@ class _Frontmatter:
 
     name: str
     description: str
-    summary: str
 
 
 def _parse_frontmatter(text: str, source: Path) -> _Frontmatter:
@@ -117,12 +126,9 @@ def _parse_frontmatter(text: str, source: Path) -> _Frontmatter:
     mapping = yaml.safe_load("\n".join(lines[1:closing])) or {}
     if not isinstance(mapping, dict):
         raise ValueError(f"{source}: frontmatter must be a mapping")
-    description = " ".join(_required_string(mapping, "description", source).split())
-    summary = _get_frontmatter_value_if_exists_and_is_string(mapping, "summary", source)
     return _Frontmatter(
         name=_required_string(mapping, "name", source),
-        description=description,
-        summary=summary.strip() if summary else _truncate(description, _SUMMARY_MAX_CHARS),
+        description=" ".join(_required_string(mapping, "description", source).split()),
     )
 
 
@@ -133,27 +139,19 @@ def _required_string(frontmatter: dict[str, Any], key: str, source: Path) -> str
     return value
 
 
-def _get_frontmatter_value_if_exists_and_is_string(
-    frontmatter: dict[str, Any],
-    key: str,
-    source: Path,
-) -> Optional[str]:
-    value = frontmatter.get(key)
-    if value is None:
-        return None
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{source}: frontmatter {key!r} must be a non-empty string if given")
-    return value
-
-
-def _truncate(text: str, max_chars: int) -> str:
-    """``text`` cut to ``max_chars`` at a word boundary, ending in an ellipsis."""
-    if len(text) <= max_chars:
-        return text
-    cut = text.rfind(" ", 0, max_chars)
+def _summarize_description(description: str, max_chars: int = _SUMMARY_MAX_CHARS) -> str:
+    """A short label for ``description``: its first sentence when that fits in
+    ``max_chars``, otherwise the description cut at a word boundary with an ellipsis."""
+    first_sentence = _SENTENCE_END.split(description, maxsplit=1)[0]
+    if len(first_sentence) <= max_chars:
+        return first_sentence
+    cut = description.rfind(" ", 0, max_chars)
     if cut <= 0:
         cut = max_chars - 1
-    return text[:cut].rstrip(" ,;:.—-") + "…"
+    head = description[:cut]
+    if head.count("(") > head.count(")"):
+        head = head[: head.rfind("(")]
+    return head.rstrip(" ,;:.—-") + "…"
 
 
 def _scan_references(skill_dir: Path) -> tuple[SkillReference, ...]:
@@ -253,14 +251,88 @@ def merge_skills(*skill_sets: Sequence[Skill]) -> tuple[Skill, ...]:
     return tuple(skills.values())
 
 
-def get_skill_instructions(skills: Sequence[Skill]) -> str:
+def get_skill_instructions(skills: Sequence[Skill], *, skills_extension: bool = False) -> str:
     """The ``initialize`` instructions: what exists, and how to use it.
 
     A client that honors instructions folds them into the model's system prompt,
     which is the one place a skill's trigger guidance can reach a model before
-    the skill is loaded.
+    the skill is loaded. With ``skills_extension``, they also say where each
+    skill is served as ``skill://`` resources and to prefer the host's own MCP
+    skill loading.
     """
-    return _INSTRUCTIONS_TEMPLATE.render(skills=skills)
+    return _INSTRUCTIONS_TEMPLATE.render(skills=skills, skills_extension=skills_extension)
+
+
+def build_skill_catalog(
+    builtin_skills: Sequence[Skill], external_skills: Sequence[Skill]
+) -> SkillCatalogProvider:
+    """A provider serving the given skills through the MCP Skills extension.
+
+    Each skill is served from the files Phoenix already read: its ``SKILL.md``
+    and the files under ``references/``, with symlinks followed as Phoenix's
+    loader follows them. ``skills/list`` therefore offers exactly what
+    ``load_skill`` and ``load_skill_reference`` return.
+
+    The extension is stricter than Phoenix's loader: a description of at most
+    1024 characters, a lowercase hyphenated name, at most 512 files and 16 MiB.
+    An external skill that breaks those rules stays available through
+    ``load_skill`` and is left out of ``skills/list``, with a warning. A
+    built-in skill that breaks them is a packaging bug, so that raises.
+    """
+    catalog = {skill.name: _to_extension_skill(skill) for skill in builtin_skills}
+    for skill in external_skills:
+        try:
+            catalog[skill.name] = _to_extension_skill(skill)
+        except (OSError, ValueError) as error:
+            logger.warning(
+                "External skill %r at %s is not offered through skills/list, only "
+                "through load_skill: the MCP Skills extension cannot serve it: %s",
+                skill.name,
+                skill.path,
+                error,
+            )
+    return SkillCatalogProvider(catalog)
+
+
+def _to_extension_skill(skill: Skill) -> ExtensionSkill:
+    return ExtensionSkill.from_files(
+        {
+            _SKILL_FILE: skill.text,
+            **{reference.name: reference.read() for reference in skill.references},
+        }
+    )
+
+
+class _FixedCatalogSkillsExtension(SkillsExtension):
+    """The Skills extension, with a freshness hint on ``skills/list`` and ``skills/get``.
+
+    FastMCP leaves ``ttlMs`` at 0, which has hosts re-list on every use; the
+    catalog is read once at startup, so a listing stays current until restart.
+    """
+
+    def methods(self) -> Sequence[MethodBinding]:
+        return tuple(
+            dataclasses.replace(binding, handler=_with_ttl(binding.handler))
+            for binding in super().methods()
+        )
+
+
+def _with_ttl(handler: ExtensionRequestHandler) -> ExtensionRequestHandler:
+    async def handle(
+        context: ServerRequestContext[Any, Any], params: Any
+    ) -> BaseModel | dict[str, Any] | None:
+        result = await handler(context, params)
+        if isinstance(result, CacheableResult):
+            return result.model_copy(update={"ttl_ms": _SKILLS_TTL_MS})
+        return result
+
+    return handle
+
+
+def register_skill_catalog(mcp: FastMCP, catalog: SkillCatalogProvider) -> None:
+    """Serve ``catalog`` on ``mcp`` through the MCP Skills extension."""
+    mcp.add_provider(catalog)
+    mcp.add_extension(_FixedCatalogSkillsExtension(providers=[catalog]))
 
 
 def register_skill_tools(mcp: FastMCP, skills: Sequence[Skill]) -> None:
@@ -345,6 +417,8 @@ __all__ = [
     "SKILL_TOOL_NAMES",
     "Skill",
     "SkillReference",
+    "build_skill_catalog",
+    "register_skill_catalog",
     "load_skills",
     "load_external_skills",
     "merge_skills",

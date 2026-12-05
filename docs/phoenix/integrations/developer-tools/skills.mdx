@@ -3,7 +3,7 @@ title: "Skills"
 description: Teach your coding agent Phoenix's conventions for tracing, evals, error analysis, and the CLI, so it gets them right the first time.
 ---
 
-A skill is a set of instructions your coding agent loads when a task matches it, such as instrumenting an app or writing an evaluator. Phoenix ships five, in the [Phoenix repository](https://github.com/Arize-ai/phoenix/tree/main/skills).
+A skill is a set of instructions your coding agent loads when a task matches it, such as instrumenting an app or writing an evaluator. Phoenix's public skills are in the [Phoenix repository](https://github.com/Arize-ai/phoenix/tree/main/skills).
 
 ## Get the skills
 
@@ -11,11 +11,16 @@ If you [connected your agent](/docs/phoenix/integrations/developer-tools/coding-
 
 | How your agent connects | Skills it gets | How they stay current |
 | --- | --- | --- |
-| [MCP server](/docs/phoenix/integrations/mcp) | Four: every skill except `phoenix-cli` | They ship with Phoenix, so they match the version of the Phoenix server you connect to. |
-| [Claude Code, Codex, or Cursor plugin](/docs/phoenix/integrations/developer-tools/coding-agents#plugins) | All five, as files | They update when you update the plugin. |
+| [MCP server](/docs/phoenix/integrations/mcp) | Every public skill except `phoenix-cli` | They ship with Phoenix, so they match the version of the Phoenix server you connect to. |
+| [Claude Code, Codex, or Cursor plugin](/docs/phoenix/integrations/developer-tools/coding-agents#plugins) | Every public skill, as files | They update when you update the plugin. |
 | `npx skills add` | The ones you pick, as files | They're a copy. Rerun the command to update them. |
 
-The MCP server lists each skill's name and a short summary in the instructions it sends when your agent connects. The agent loads a skill's full instructions with the `load_skill` tool only when a task needs them. Your own [custom skills](#add-your-own-skills) reach agents the same way.
+The MCP server delivers skills in one of two ways, depending on your agent:
+
+- **Native MCP skills.** Agents that support the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) list the server's skills next to your local ones and load them like local skills. [VS Code](https://code.visualstudio.com/updates/v1_147) and [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) support it. See their docs for the versions, settings, and plan requirements.
+- **The `load_skill` tool.** Other agents read each skill's name and description in the instructions the server sends when they connect. The agent loads a skill's full instructions with `load_skill` only when a task needs them.
+
+Your own [custom skills](#add-your-own-skills) reach agents the same way.
 
 `phoenix-cli` isn't served over MCP because it runs `px` commands in a shell. To use it, install it as a file.
 
@@ -29,7 +34,7 @@ npx skills add Arize-ai/phoenix
 
 The command asks which skills and agents to install for. To install one skill, add `--skill`, for example `--skill phoenix-cli`.
 
-Install skills as files when your agent has no MCP support, or when you use the [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli) without a plugin and want the `phoenix-cli` skill. An agent with both files and the MCP server sees four of the skills from both sources. That's expected. If the two copies differ, the MCP copy is the one that matches your Phoenix server.
+Install skills as files when your agent has no MCP support, or when you use the [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli) without a plugin and want the `phoenix-cli` skill. An agent with both files and the MCP server sees the MCP skills from both sources. That's expected. If the two copies differ, the MCP copy is the one that matches your Phoenix server.
 
 ## What your agent can do with them
 
@@ -42,6 +47,12 @@ Install skills as files when your agent has no MCP support, or when you use the 
   </Card>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/eval.avif" title="phoenix-evals" href="https://github.com/Arize-ai/phoenix/blob/main/skills/phoenix-evals/SKILL.md">
     Build and run evaluators for AI/LLM apps across code-based and LLM-as-judge workflows.
+  </Card>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/experiment.avif" title="phoenix-experiments" href="https://github.com/Arize-ai/phoenix/blob/main/skills/phoenix-experiments/SKILL.md">
+    Test changes to an LLM app or prompt with datasets and experiments, and compare runs to decide what ships.
+  </Card>
+  <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/judge.avif" title="phoenix-judge-alignment" href="https://github.com/Arize-ai/phoenix/blob/main/skills/phoenix-judge-alignment/SKILL.md">
+    Check an LLM-as-a-judge evaluator against human labels, revise its prompt, and decide whether to trust it.
   </Card>
   <Card img="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/topics/trace.avif" title="phoenix-tracing" href="https://github.com/Arize-ai/phoenix/blob/main/skills/phoenix-tracing/SKILL.md">
     Implement OpenInference tracing conventions and instrumentation in Python and TypeScript.
@@ -71,4 +82,4 @@ Set `PHOENIX_SKILLS_PATHS` on the Phoenix server to one or more directories of y
 PHOENIX_SKILLS_PATHS=/opt/skills/team-analysis,/srv/agents/skills
 ```
 
-Each skill is a directory named after the `name` in its `SKILL.md` frontmatter, which also needs a `description`.
+Each skill is a directory named after the `name` in its `SKILL.md` frontmatter, which also needs a `description`. The MCP server serves the skill's `SKILL.md` and the files under `references/`. For a skill to also appear in `skills/list`, it must follow the [Agent Skills specification](https://agentskills.io/specification): for example, a `name` of 64 characters or fewer that uses lowercase letters, digits, and single hyphens, with no hyphen at either end, and a `description` of 1,024 characters or fewer. If a skill breaks these rules, the server logs a warning and serves it through `load_skill` only.
