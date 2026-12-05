@@ -79,9 +79,27 @@ See [Configuring the decision model](https://arize.com/docs/phoenix/evaluation/h
 `LLM` passes extra keyword arguments to the provider client's constructor, so a bad
 keyword fails when you construct `LLM`. Invocation parameters vary by provider and
 model. Some reasoning models reject `temperature`, so omit it unless the provider
-supports it. When the user names a judge model, use exactly that model. Use
-`sync_client_kwargs=` and `async_client_kwargs=` for client options such as
-`base_url`.
+supports it. When the user names a judge model, use exactly that model.
+
+`LLM` and `DecisionModel` both take `sync_client_kwargs=` and `async_client_kwargs=`
+for options that apply to only one client, such as different timeouts. They merge
+over the shared keyword arguments, so a key set in both places takes the
+client-specific value:
+
+```python
+judge_llm = LLM(
+    provider="openai",
+    model="gpt-4o",
+    base_url="https://my-proxy.example.com/v1",
+    sync_client_kwargs={"timeout": 60.0},
+    async_client_kwargs={"timeout": 120.0},
+)
+```
+
+LiteLLM has no client object, so with `provider="litellm"` (or a provider served
+through the LiteLLM client) the keyword arguments given to `LLM`, such as `api_key`,
+`base_url`, or `aws_region_name`, are sent with every completion call. Keyword
+arguments passed to a single generation call override them.
 
 ## TypeScript
 
