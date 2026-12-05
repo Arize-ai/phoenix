@@ -8,12 +8,6 @@ Daytona provides the Go SDK as one client for the v2 platform, in the package da
 
 Use the Go SDK to run sandboxes from Go 1.26 or later. Pass a context.Context as the first argument of every call that reaches the platform, because a canceled context stops the call and its wait. Pass nil as the last argument of a call to use the default options.
 
-| **Concept**              | **Description**                                                                     |
-| ------------------------ | ----------------------------------------------------------------------------------- |
-| **Client**               | The object a program creates first, which holds the credential and the connections. |
-| **Handle**               | An object that stands for one sandbox or resource and sends its calls.              |
-| **Client configuration** | The credential and connection settings that a client is created with.               |
-
 ## Contents
 
 - [Install the Go SDK](#install-the-go-sdk)
@@ -45,7 +39,7 @@ Configure the client to choose its credential and how it connects to the platfor
 
 A client configuration is read once, when the client is created, and the client makes no network request until its first call.
 
-Configure the client with option functions, or pass no option to read the credential from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT with a project. The configuration has no API URL or region option, so pass the region to each create. The [Option reference](./reference/daytona.md#option) lists every option.
+Configure the client with option functions, or pass no option to read the credential from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT with a project. The configuration has no endpoint URL or region option, so pass the region to each create. The [Option reference](./reference/daytona.md#option) lists every option.
 
 **Go:**
 
@@ -183,4 +177,6 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Registry](./reference/registry.md)
+- [RegistryModel](./reference/registry-model.md)
 - [Errors](./reference/errors.md)

@@ -48,7 +48,7 @@ Start a PTY session to run a shell or a program in a terminal inside a sandbox. 
 
 A PTY session belongs to one sandbox and runs as a process inside it, under a virtual terminal with a size in columns and rows. It runs until its program exits or until it is killed.
 
-Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell. The SDKs return a session handle, and the SDK examples below that create no sandbox continue from it.
+Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -89,10 +89,6 @@ func main() {
 	fmt.Println(handle.ID())
 }
 ```
-
-> **Notes:**
->
-> - **Lifetime:** The SDKs keep the record and output of an exited session until it is [deleted](#kill-pty-session).
 
 **main.go:**
 
@@ -136,10 +132,6 @@ func main() {
 | `KeepLogs` | Sets how long the record and output are kept after the session exits.<br />**Default:** `daytona.ProcessKeepLogsUntilCleanup`<br />**Value:** `daytona.ProcessKeepLogsUntilCleanup`, `daytona.ProcessKeepLogsOnExitTTL`, or `daytona.ProcessKeepLogsNone`<br />**Example:** `daytona.ProcessKeepLogsOnExitTTL` |
 | `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
 | `Terminal` | Sets the terminal size in columns and rows.<br />**Default:** `&daytona.TerminalSize{Cols: 80, Rows: 24}`<br />**Minimum:** `1` for Cols and Rows<br />**Maximum:** `65535` for Cols and Rows, or `32767` on Windows |
-
-> **Notes:**
->
-> - **Behaviour:** The TERM variable is `xterm-256color` unless Env sets it.
 
 ## Name PTY session
 
@@ -193,10 +185,6 @@ func main() {
 | --- | --- |
 | `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
 
-> **Notes:**
->
-> - **Lifetime:** The name resolves only while the session runs.
-
 ## Configure shell, user, and timeout
 
 Configure the shell, user, and timeout of a PTY session to control what runs in the terminal and for how long. A login shell is the shell that an operating system assigns to a user account, and the user that a process runs as decides which files and commands the process can reach.
@@ -248,11 +236,6 @@ func main() {
 | `Shell` | Sets the shell that runs the session.<br />**Default:** on Linux and macOS, the login shell of the user, or the first of `"bash"`, `"zsh"`, and `"sh"` in the image, and on Windows, `"pwsh.exe"`, or `"powershell.exe"` when PowerShell 7 is missing<br />**Format:** a path, or a name looked up on PATH<br />**Example:** `"/bin/bash"` |
 | `User` | Sets the OS user that the session runs as.<br />**Example:** `"root"` |
 
-> **Notes:**
->
-> - **Prerequisites:** The user must exist in /etc/passwd of the sandbox.
-> - **Compatibility:** On Linux and macOS, a session without a shell runs through the login shell of the user, so a user whose login shell is nologin cannot run commands.
-
 ## Connect to PTY session
 
 Connect to a PTY session to drive a terminal that already runs. A client connected to a running terminal sends keystrokes to it and receives its output, as a terminal window does.
@@ -268,9 +251,8 @@ package main
 
 import (
 	"context"
-	"io"
+	"fmt"
 	"log"
-	"os"
 
 	"go.daytona.com/sdk/v2"
 )
@@ -299,11 +281,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	go io.Copy(os.Stdout, connection)
-
 	if _, err := connection.Write([]byte("echo \"Reconnected\"\n")); err != nil {
 		log.Fatal(err)
 	}
+	buf := make([]byte, 4096)
+	n, err := connection.Read(buf)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(string(buf[:n]))
 
 	// Disconnect; the session keeps running
 	if err := connection.Close(); err != nil {
@@ -315,12 +301,6 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the PTY session that Connect attaches to.<br />**Required**<br />**Format:** a process ID, or the name of a running process |
-
-> **Notes:**
->
-> - **Placeholders:** processID is the ID of the session, from the handle that started it or from [listing PTY sessions](#list-pty-sessions).
-> - **Results:** Read earlier output with LogPage(). If the session has already exited, the connection closes without output.
-> - **Clients:** The context passed to `Connect()` bounds the lifetime of the connection.
 
 ## List PTY sessions
 
@@ -487,7 +467,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `EscalateAfter` | Sets how long to wait before sending the escalation signal to a session that still runs.<br />**Minimum:** `0`<br />**Maximum:** `10*time.Minute`<br />**Example:** `new(5*time.Second)` |
-| `EscalateTo` | Sets the escalation signal.<br />**Default:** `daytona.ProcessSignalKill`<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2`<br />**Example:** `daytona.ProcessSignalQuit` |
+| `EscalateTo` | Sets the escalation signal.<br />**Default:** `daytona.ProcessSignalKill`<br />**Rules:** only with EscalateAfter<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2`<br />**Example:** `daytona.ProcessSignalQuit` |
 | `Signal` | Sets the signal to send.<br />**Default:** `daytona.ProcessSignalTerminate`<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2`<br />**Example:** `daytona.ProcessSignalInterrupt` |
 
 ### Delete a PTY session
@@ -584,18 +564,25 @@ func main() {
 	if err := handle.Resize(ctx, daytona.TerminalSize{Cols: 150, Rows: 40}); err != nil {
 		log.Fatal(err)
 	}
+
+	// Resize through an open terminal connection
+	connection, err := sandbox.PTY().Connect(ctx, handle.ID())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer connection.Close()
+	if err := connection.Resize(ctx, daytona.TerminalSize{Cols: 120, Rows: 30}); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
 | **Parameter** | **Description** |
 | --- | --- |
 | `size` | Sets the terminal size in columns and rows.<br />**Required** |
+| `id` | Sets the PTY session that Connect opens a terminal connection to.<br />**Required**<br />**Format:** a process ID<br />**Example:** `handle.ID()` |
 | `Cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `150` |
 | `Rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `40` |
-
-> **Notes:**
->
-> - **Compatibility:** You can resize only PTY sessions.
 
 ## Send input
 
@@ -698,10 +685,6 @@ func main() {
 | --- | --- |
 | `Encoding` | Sets the encoding of the frame data.<br />**Default:** `daytona.LogEncodingText`<br />**Value:** `daytona.LogEncodingText` or `daytona.LogEncodingBase64`<br />**Example:** `daytona.LogEncodingBase64` |
 | `Limit` | Sets the number of log frames in a page.<br />**Default:** `0`<br />**Value:** `0` to `5000`, with `0` for the server default of 1000 frames and larger values clamped to `5000` |
-
-> **Notes:**
->
-> - **Results:** In text encoding, bytes that are not valid UTF-8 are replaced, and in base64 encoding, the raw bytes are returned unchanged as standard padded base64. A read without a cursor starts at the first frame that the session wrote, so once retention has evicted that frame, read from FirstAvailableCursor instead.
 
 ## Replay output from a cursor
 
@@ -829,10 +812,6 @@ func main() {
 | --- | --- |
 | `Timeout` | Sets how long Wait waits for the session to exit.<br />**Default:** no limit<br />**Value:** `daytona.WaitForever` for no limit<br />**Example:** `30*time.Second` |
 
-> **Notes:**
->
-> - **Timeouts:** If the wait time elapses first, the reason is `daytona.ProcessReasonTimedOut` with no signal; the session keeps running.
-
 ## Interactive commands
 
 Interactive commands are commands that a person or a program types into a running shell one after another. The shell runs each command and prints a prompt for the next one.
@@ -907,10 +886,6 @@ func main() {
 	}
 }
 ```
-
-> **Notes:**
->
-> - **Results:** The connection streams only output written after it opens, so the shell's first prompt can be missing from the stream; read that prompt with handle.LogPage().
 
 ## Long-running processes
 
@@ -989,7 +964,7 @@ Resource management is the cleanup of what a program holds, such as processes, o
 
 An exited PTY session stays in the sandbox as a record with its output. The record and the output last until the session is deleted or its retention ends.
 
-Remove a PTY session when you no longer need it. The SDKs keep the record and output of exited sessions until they are deleted, so delete the session in a final block.
+Remove a PTY session when you no longer need it, because its record and output stay in the sandbox until it is deleted or its retention ends. Delete it in a final block, so the cleanup runs even when a step fails.
 
 **main.go:**
 
@@ -1045,7 +1020,7 @@ func run(ctx context.Context) error {
 
 A PTY session runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                       |
 | --------------------- | ------------------------------------------------ |

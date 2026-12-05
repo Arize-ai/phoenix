@@ -6,7 +6,7 @@ File system operations are the actions that read and change files and directorie
 
 Daytona runs file system operations on the isolated filesystem of each sandbox, without shell commands inside the sandbox. Each operation acts on one sandbox, and every path it takes is an absolute path in the filesystem of that sandbox.
 
-Use file system operations to upload inputs before code runs and download results after it. The SDKs provide them in the sandbox's file system module, and each one runs through the API.
+Use file system operations to upload inputs before code runs and download results after it. To work on files with shell commands instead, run them with [process execution](./process-execution.md).
 
 ## Contents
 
@@ -113,11 +113,6 @@ for file in files.items:
 | `path` | Sets the directory to list.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace"` |
 | `depth` | Sets how many directory levels to list.<br />**Default:** `1`<br />**Minimum:** `1`<br />**Maximum:** `32` |
 
-> **Notes:**
->
-> - **Prerequisites:** The directory must exist in the sandbox.
-> - **Limits:** A listing more than one level deep holds at most 10,000 entries.
-
 ## Get directory or file information
 
 Get directory or file information to read the metadata of one entry. File metadata describes a file or directory without its content, such as who owns it and when it last changed.
@@ -149,10 +144,6 @@ print(f"Mode: {info.mode}")
 | **Parameter** | **Description** |
 | --- | --- |
 | `path` | Sets the file or directory to describe.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/data/file.txt"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
 
 ## Create directories
 
@@ -223,10 +214,6 @@ with open("local_file.txt", "rb") as f:
 | `content` | Sets the bytes to write.<br />**Required**<br />**Example:** `f.read()` |
 | `atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `False` |
 
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-
 ### Upload multiple files
 
 Upload multiple files to write several files to the sandbox in one request. A batch upload sends each file as a separate part of the request, each with its own destination path.
@@ -263,12 +250,6 @@ for error in result.errors:
 | `files` | Sets the files to write.<br />**Required**<br />**Format:** absolute sandbox paths mapped to bytes<br />**Example:** `{"/home/daytona/data/file1.txt": b"hello"}` |
 | `atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `False` |
 
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-> - **Effects:** A destination that is not a regular file, or a denied permission, fails the whole request, and the files written before it stay.
-> - **Results:** The result lists each file written with its byte count, and an error message for each failed file, so check the errors.
-
 ### Upload large files
 
 Upload large files to send files from local disk that are too large to hold in memory. A streamed upload reads the file in chunks and sends each chunk as it is read.
@@ -291,16 +272,11 @@ sandbox.fs.upload_file("large_dataset.csv", "/home/daytona/workspace/dataset.csv
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `local_path` | Sets the local file to upload.<br />**Required**<br />**Example:** `"large_dataset.csv"` |
+| `local_path` | Sets the local file to upload.<br />**Required**<br />**Format:** a path to a regular file<br />**Example:** `"large_dataset.csv"` |
 | `remote_path` | Sets the destination path in the sandbox.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/dataset.csv"` |
 | `atomic` | Writes through a temporary file in the destination directory, then renames it into place.<br />**Default:** `False` |
 | `cancel` | Stops the upload when the event is set.<br />**Format:** a threading.Event or an asyncio.Event<br />**Example:** `threading.Event()` |
 | `on_progress` | Reports upload progress.<br />**Format:** a callback that takes the bytes sent so far and the total size in bytes<br />**Example:** `on_progress` |
-
-> **Notes:**
->
-> - **Compatibility:** An atomic upload cannot write to a volume mount.
-> - **Effects:** Without atomic, a stopped upload leaves the bytes sent so far at the destination.
 
 ## Download files
 
@@ -340,10 +316,6 @@ print(content.decode("utf-8"))
 | `path` | Sets the file to download.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/file1.txt"` |
 | `max_response_bytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `0` for no limit<br />**Example:** `10485760` |
 
-> **Notes:**
->
-> - **Prerequisites:** The file must exist in the sandbox.
-
 ##### Download a text file
 
 Download a text file to read its content as a string. Text is stored as bytes in a character encoding such as UTF-8, and decoding turns the bytes back into characters.
@@ -367,10 +339,6 @@ print(content)
 | --- | --- |
 | `path` | Sets the file to download.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/file1.txt"` |
 | `max_response_bytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `0` for no limit<br />**Example:** `10485760` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file must exist in the sandbox. The file must be valid UTF-8.
 
 ### Download multiple files
 
@@ -405,11 +373,6 @@ for error in result.errors:
 | `paths` | Sets the files to download.<br />**Required**<br />**Format:** a list of absolute paths<br />**Example:** `["/home/daytona/data/file1.txt"]` |
 | `max_response_bytes` | Sets the largest response body the call accepts, in bytes.<br />**Default:** the cap of the client<br />**Value:** `0` for no limit<br />**Example:** `10485760` |
 
-> **Notes:**
->
-> - **Prerequisites:** Each path that exists must name a regular file that the sandbox user can read, otherwise the whole request fails before any file is sent.
-> - **Results:** The call holds every downloaded file in memory before it returns.
-
 ### Download large files
 
 Download large files to save files from the sandbox to local disk without holding them in memory. A streamed download writes the file to disk in chunks as the data arrives.
@@ -437,11 +400,6 @@ sandbox.fs.download_file("/home/daytona/workspace/large-file.bin", "local_copy.b
 | `local_path` | Sets the local destination.<br />**Required**<br />**Example:** `"local_copy.bin"` |
 | `cancel` | Stops the download when the event is set.<br />**Format:** a threading.Event or an asyncio.Event<br />**Example:** `threading.Event()` |
 | `on_progress` | Reports download progress.<br />**Format:** a callback that takes the bytes received so far and the total size in bytes, or None when the total is unknown<br />**Example:** `on_progress` |
-
-> **Notes:**
->
-> - **Prerequisites:** The parent directory of the local destination must exist.
-> - **Effects:** A replaced destination file keeps its permission bits.
 
 ## Delete files
 
@@ -472,10 +430,6 @@ sandbox.fs.remove("/home/daytona/workspace/file.txt")
 | `path` | Sets the file or directory to delete.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/file.txt"` |
 | `recursive` | Deletes a directory and everything in it.<br />**Default:** `False` |
 
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
-
 ## File permissions
 
 File permissions decide which users can access a file or directory and in which ways. Each entry belongs to an owner and a group, and its permission mode sets the access of each class of user.
@@ -500,11 +454,6 @@ sandbox.fs.chmod("/home/daytona/workspace/file.txt", mode="644")
 | `group` | Sets the group.<br />**Format:** a numeric group ID or a group name<br />**Rules:** at least one of group, mode, or owner<br />**Example:** `"1000"` |
 | `mode` | Sets the permission mode.<br />**Format:** an octal string<br />**Rules:** at least one of group, mode, or owner<br />**Example:** `"644"` |
 | `owner` | Sets the owner.<br />**Format:** a numeric user ID or a user name<br />**Rules:** at least one of group, mode, or owner<br />**Example:** `"1000"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The file or directory must exist in the sandbox.
-> - **Compatibility:** Windows sandboxes cannot change the owner or group.
 
 ## Search files by pattern
 
@@ -537,10 +486,6 @@ for file in result.items:
 | --- | --- |
 | `path` | Sets the directory to search.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace"` |
 | `pattern` | Sets the file name pattern to match.<br />**Required**<br />**Format:** a file name pattern with asterisk and question mark wildcards<br />**Example:** `"*.py"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The search path must exist in the sandbox, and the sandbox user must be able to read it.
 
 ## Find and replace text in files
 
@@ -581,11 +526,6 @@ for item in result.items:
 | `files` | Sets the files to rewrite.<br />**Required**<br />**Format:** a list of absolute file paths<br />**Example:** `["/home/daytona/workspace/file1.txt"]` |
 | `new_value` | Sets the replacement text.<br />**Required**<br />**Example:** `"new_text"` |
 
-> **Notes:**
->
-> - **Effects:** A file the sandbox user cannot write fails the whole request, and the files already rewritten stay rewritten.
-> - **Results:** Each find match holds the file, the line number counted from 1, and the full line.
-
 ## Move or rename directory or file
 
 Move or rename a directory or file to change its path. A rename changes the name of an entry, and a move changes the directory that holds the entry.
@@ -617,11 +557,6 @@ sandbox.fs.move("/home/daytona/workspace/data/file.txt", "/home/daytona/workspac
 | --- | --- |
 | `source` | Sets the file or directory to move.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/data/file.txt"` |
 | `destination` | Sets the new path.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/archive/file.txt"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The source file or directory must exist in the sandbox.
-> - **Effects:** Missing parent directories of the destination are created.
 
 ## Watch for file changes
 
@@ -659,13 +594,6 @@ handle.stop()
 | `on_exit` | Runs once when the watch ends.<br />**Format:** a function or coroutine function that takes the error that ended the watch, or None after stop() |
 | `on_overflow` | Runs when the watch drops events.<br />**Format:** a function or coroutine function without arguments |
 | `recursive` | Watches subdirectories of the directory, including ones created later.<br />**Default:** `False` |
-
-> **Notes:**
->
-> - **Prerequisites:** The directory must exist in the sandbox.
-> - **Limits:** A recursive watch covers at most 4096 directories. A sandbox runs at most 128 watches at a time.
-> - **Results:** Each event is a create, write, remove, rename, or permission change.
-> - **Clients:** An exception raised in on_event or on_overflow ends the watch.
 
 ### Wait for the watch to end
 
@@ -728,16 +656,11 @@ sandbox.rotate_signing_key()
 | `path` | Sets the sandbox file that the URL downloads or uploads.<br />**Required**<br />**Format:** an absolute path<br />**Example:** `"/home/daytona/workspace/report.pdf"` |
 | `expires_in_seconds` | Sets the lifetime of the URL in seconds.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `604800` |
 
-> **Notes:**
->
-> - **Compatibility:** Windows sandboxes cannot have presigned URLs.
-> - **Lifetime:** The expiry is the current whole second plus the lifetime, so a URL can expire up to 1 second early. A URL stops working when its sandbox stops, unless the sandbox is persistent, and when the sandbox fails or is deleted. Old URLs can still work for up to 30 seconds after the signing key is rotated.
-
 ## Permissions
 
 File system access runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:fs operation grants the toolbox file operations of a single sandbox, without an API key, but cannot sign presigned URLs or rotate the signing key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:fs operation grants the toolbox file operations of a single sandbox, without an API key, but cannot sign presigned URLs or rotate the signing key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                                                                |
 | --------------------- | ----------------------------------------------------------------------------------------- |

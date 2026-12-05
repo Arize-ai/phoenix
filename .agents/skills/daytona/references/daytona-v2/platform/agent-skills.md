@@ -2,7 +2,7 @@
 
 An agent skill for creating and running sandboxes on the Daytona platform.
 
-An agent skill for creating and running sandboxes on the Daytona platform. Includes references and practical patterns for two Daytona versions: Daytona v2 (current) and Daytona v0.
+An agent skill for creating and running sandboxes on the Daytona platform. Includes references and practical patterns for two Daytona versions: Daytona v2 and Daytona v0.
 
 ## Installation
 

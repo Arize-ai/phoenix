@@ -321,6 +321,11 @@ Submit a builder without waiting for the image to become ready.
 Local files are archived and uploaded first, with the same timeouts as
 `buildFromContext`. With local files, `name` and `idleExpirySeconds` cannot
 be combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build throws
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.fromRegistry(...)` with no further
+steps) is an import, which starts no build and is not refused.
 
 **Parameters**:
 
@@ -350,7 +355,9 @@ uploaded is reused without uploading it again. `name` and
 `idleExpirySeconds` cannot be combined: idle expiry applies only to
 anonymous images. `timeoutSeconds` bounds the build request after the
 upload (see `BuildFromContextOptions`). Resolves once the build is
-submitted; wait with `get(id, { wait: 'ready' })`.
+submitted; wait with `get(id, { wait: 'ready' })`. A suspended
+organization or a project at its monthly budget refuses a new Dockerfile
+build, as in `build`.
 
 **Parameters**:
 
@@ -366,6 +373,14 @@ submitted; wait with `get(id, { wait: 'ready' })`.
 ```ts
 delete(imageId: string): Promise<void>;
 ```
+
+Delete an image by id or name. While the only sandboxes still using it
+are being deleted, the API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`,
+which this method retries for up to 30 seconds (honouring its retry hint),
+or, on an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a live
+sandbox still uses the image, throws `ConflictError` at once; right after
+deleting a sandbox, retry it after a moment.
 
 **Parameters**:
 

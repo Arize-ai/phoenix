@@ -26,7 +26,16 @@ def __init__() -> None
 def delete(snapshot_id: str, /) -> None
 ```
 
-Delete a snapshot (409 while sandboxes still depend on it).
+Delete a snapshot by id or name.
+
+While the only sandboxes still referencing the snapshot are being
+deleted, the API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`,
+which this method retries for up to 30 seconds (honouring its retry
+hint), or, on an API that does not send that code for deletes yet, a
+plain `CONFLICT`. A plain `CONFLICT`, which is also the answer
+while a live sandbox still references the snapshot, raises
+`ConflictError` at once; right after deleting a sandbox, retry
+it after a moment.
 
 #### SnapshotsService.get
 
@@ -134,7 +143,16 @@ request; read such a snapshot by its ID.
 async def delete(snapshot_id: str, /) -> None
 ```
 
-Delete a snapshot (409 while sandboxes still depend on it).
+Delete a snapshot by id or name.
+
+While the only sandboxes still referencing the snapshot are being
+deleted, the API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`,
+which this method retries for up to 30 seconds (honouring its retry
+hint), or, on an API that does not send that code for deletes yet, a
+plain `CONFLICT`. A plain `CONFLICT`, which is also the answer
+while a live sandbox still references the snapshot, raises
+`ConflictError` at once; right after deleting a sandbox, retry
+it after a moment.
 
 ## Snapshot
 

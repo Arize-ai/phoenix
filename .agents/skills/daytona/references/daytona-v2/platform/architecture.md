@@ -37,7 +37,7 @@ The control plane is the part of a platform that records the state that requests
 
 The control plane of a sandbox is the API and database of the region that owns it, joined to the runners only by a job queue. Every region runs its own control plane, and the home region also holds the accounts of every organization.
 
-Send every lifecycle request to the API endpoint, which routes it to the control plane of the region that owns the sandbox. Choose that region when you create the sandbox, as [regions](../python-sdk/regions.md) describes.
+Send every lifecycle request to the same endpoint, which routes it to the control plane of the region that owns the sandbox. Choose that region when you create the sandbox, as [regions](../python-sdk/regions.md) describes.
 
 ### API
 
@@ -86,7 +86,7 @@ The sandbox daemon is an agent that runs inside each sandbox so that clients can
 
 The daemon of a sandbox is a Rust program that runs as its init process, from a read-only layer that the runner adds at boot. An image does not need to include it, and it serves both the Toolbox API and the SSH server that the SSH gateway connects to.
 
-Call the daemon through an SDK or the [Toolbox API](../api/README.md#toolbox-api) to work with the files and processes of a running sandbox. Each Toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). The daemon answers only while the sandbox runs.
+Call the daemon from code, or directly through its [Toolbox](../api/README.md#toolbox-api) endpoints, to work with the files and processes of a running sandbox. Each Toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). The daemon answers only while the sandbox runs.
 
 ### Proxy
 
@@ -94,11 +94,11 @@ The proxy is a reverse proxy: a server that receives client connections and forw
 
 The proxy of a region is a stateless service that forwards each connection straight to a sandbox, bypassing the API. It resolves the sandbox to its address on the runner overlay network and connects to the daemon or to a port inside the sandbox.
 
-Reach a running sandbox through the proxy endpoint that fits the client; an SDK uses the Toolbox endpoint for you. Expose a port with a [preview URL](../python-sdk/preview.md), or open a shell through the [SSH gateway](../python-sdk/ssh-access.md).
+Reach a running sandbox through the proxy endpoint that fits the client and its credential. Expose a port with a [preview URL](../python-sdk/preview.md), or open a shell through the [SSH gateway](../python-sdk/ssh-access.md).
 
 | **Endpoint**                         | **Routing and authentication**                                                                                                                                                                                                                         |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Toolbox**                          | Path-based routing at `/toolbox/{sandboxId}/...` with a project API key, a [sandbox access token](../python-sdk/sandboxes.md#create-an-access-token), or a platform token, and authenticated traffic resets the [idle timeout](../python-sdk/linux-sandboxes.md#timeouts). |
+| **Toolbox**                          | Path-based routing at `/toolbox/{sandboxId}/...` with a project API key, a [sandbox access token](../python-sdk/operations.md#create-an-access-token), or a platform token, and authenticated traffic resets the [idle timeout](../python-sdk/lifecycle.md#timeouts). |
 | [**Preview**](../python-sdk/preview.md)         | Host-based routing at `{port}-{sandboxId}.{preview-domain}` with an API key, a preview token, or a signed URL unless the endpoint is public, and authenticated traffic resets the idle timeout.                                                      |
 | [**SSH gateway**](../python-sdk/ssh-access.md)  | Port `2222` with `<sandboxId>#<credential>` as the username, where the credential is a project API key or a sandbox token that allows SSH, and authenticated sessions reset the idle timeout.                                                        |
 | [**VNC**](../python-sdk/vnc-access.md)          | A WebSocket bridge to the sandbox desktop that the dashboard and VNC clients use.                                                                                                                                                                      |

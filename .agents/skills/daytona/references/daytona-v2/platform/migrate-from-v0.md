@@ -20,6 +20,7 @@ Every migration request is scoped to the organization's default project, and a r
 - [Get the migration summary](#get-the-migration-summary)
 - [List Daytona v0 sandboxes](#list-daytona-v0-sandboxes)
 - [Import a Daytona v0 sandbox](#import-a-daytona-v0-sandbox)
+- [Upgrade code to SDK 2.x](#upgrade-code-to-sdk-2x)
 - [Permissions](#permissions)
 
 ## Get the migration summary
@@ -46,10 +47,6 @@ curl 'https://api.daytona.com/migration/v0/summary' \
   "personal": false
 }
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The API key must belong to the organization's default project.
 
 ## List Daytona v0 sandboxes
 
@@ -100,12 +97,6 @@ curl 'https://api.daytona.com/migration/v0/sandboxes?limit=100&cursor={nextCurso
 | `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
-> **Notes:**
->
-> - **Prerequisites:** The API key must belong to the organization's default project.
-> - **Results:** The reason field is present only when importable is `false`. The set of reason values is open, so handle a reason value that you do not recognize. The imported_sandbox_id field is present only while the sandbox that the import created exists.
-> - **Polling:** A page can hold fewer entries than limit and not be the last, so read until next_cursor is `null`.
-
 ## Import a Daytona v0 sandbox
 
 Import an archived Daytona v0 sandbox as a new persistent sandbox in the default project. The import registers the sandbox's last Daytona v0 backup as an image, converts the image to the current format, and creates the sandbox from it in the default project's region. The new sandbox waits in the queued state until the conversion finishes. The original Daytona v0 sandbox keeps working and is labeled with the ID of the sandbox the import created.
@@ -154,14 +145,6 @@ curl 'https://api.daytona.com/migration/v0/sandboxes/{v0Id}/import' \
 | **Field** | **Description** |
 | --- | --- |
 | `force` | Creates another sandbox even when a live import of the sandbox exists.<br />**Default:** `false` |
-| `v0_id` | Sets the Daytona v0 sandbox to import.<br />**Format:** a Daytona v0 sandbox ID, a UUID<br />**Example:** `0b6c5c43-7a52-4c1f-9a42-3f0c3d7f2a11` |
-
-> **Notes:**
->
-> - **Prerequisites:** The API key must belong to the organization's default project. The Daytona v0 sandbox must be an archived container sandbox with a completed backup.
-> - **Effects:** The imported sandbox starts without the variables in secret_env_vars, so set them on it.
-> - **Results:** A new import has the `queued` status while its image converts.
-> - **Recovery:** When v0_labeled is `false`, repeat the call to set the label again.
 
 The import carries the following settings from the Daytona v0 sandbox to the new sandbox, and reports every dropped setting in the import warnings:
 
@@ -170,12 +153,38 @@ The import carries the following settings from the Daytona v0 sandbox to the new
 | **Name**                                            | Kept when it is a valid sandbox name; otherwise the sandbox gets a generated name.                                                                                 |
 | **Environment variables**                           | Kept, except reserved or invalid names, values over 64 KiB, and values that contain a NUL byte. Variables backed by a Daytona v0 sandbox secret are not carried. |
 | **Labels**                                          | Kept, except labels Daytona v2 refuses and labels beyond the per-sandbox label limit. The `daytona.io/migrated-to` label is not copied.                          |
-| **CPU, memory, and disk**                           | Kept, rounded up to whole units. Values above the per-sandbox limit are lowered to it.                                                                             |
+| **CPU, memory, and disk**                           | Kept, rounded up to whole units. CPU above the default CPU limit, and memory and disk above the per-sandbox limit, are lowered to that limit.                     |
 | **OS user**                                         | Kept when it is a valid user name; otherwise the sandbox runs as the image's default user.                                                                         |
-| **Auto-stop interval**                              | Becomes an [idle timeout](../python-sdk/linux-sandboxes.md#timeouts) that stops the sandbox. An auto-stop interval of `0` disables the idle timeout.                                                            |
-| **Network restrictions**                            | Become a [network policy](../python-sdk/network-limits.md) that blocks all egress except the allowed CIDRs and domains. Refused entries and entries over the limit are dropped. |
+| **Auto-stop interval**                              | Becomes an [idle timeout](../python-sdk/lifecycle.md#timeouts) that stops the sandbox. An auto-stop interval of `0` disables the idle timeout.                                                            |
+| **Network restrictions**                            | Become a [network policy](../python-sdk/network-limits.md) that blocks all egress except the allowed CIDRs and domains. A CIDR with host bits set becomes its network address. Refused entries and entries over the limit are dropped. |
 | **Auto-archive and auto-delete intervals**          | Not carried. Daytona v2 has no archive state and no delete-after-stop timer.                                                                                       |
+| **Outbound proxy**                                  | Not carried. Set an outbound proxy on the imported sandbox's network policy.                                                                                        |
 | **Volumes, sandbox ID, preview URLs, memory state** | Not carried.                                                                                                                                                        |
+
+## Upgrade code to SDK 2.x
+
+Upgrade code to SDK 2.x to move a project from the Daytona v0 SDK to the current one. A code migration tool rewrites the imports, calls, and dependencies of a project, instead of a person editing each file.
+
+The migration tool reads the manifests and sources of a project to find its language, and runs the matching tool for TypeScript and JavaScript or for Python. It refuses a Git tree with uncommitted changes unless it is forced, and a dry run shows the diff without writing anything.
+
+Commit the project, review the diff of a dry run, and then let the tool write the changes. The report of the tool lists the items it could not migrate, for you to change by hand.
+
+**CLI:**
+
+```bash
+# Show the diff without writing anything
+daytona upgrade ./my-project --dry
+
+# Rewrite the project
+daytona upgrade ./my-project
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--dry` | Shows the diff and writes nothing, without the Git check. |
+| `--force` | Runs on a Git tree with uncommitted changes. |
+| `--strict` | Exits with 1 when items remain that must be changed by hand. |
+| `--suggest-v2` | Writes suggestion comments instead of changing code or dependencies. |
 
 ## Permissions
 

@@ -6,7 +6,7 @@ A playground is a browser-based editor for code that creates and controls sandbo
 
 Daytona provides a playground in the dashboard that runs TypeScript programs in your browser. Programs in it create and change real sandboxes with an API key that the playground provides, so there is nothing to install or configure on your computer.
 
-Use the playground to try the SDK and check a sequence of sandbox operations before it goes into an application. The playground comes with the [TypeScript SDK](../typescript-sdk/README.md), a code editor, a console, and examples that run as they are or serve as a starting point for your own code.
+Use the playground to try sandbox code and check a sequence of sandbox operations before it goes into an application. It comes with the [TypeScript library](../typescript-sdk/README.md), a code editor, a console, and examples that run as they are or serve as a starting point for your own code.
 
 ## Contents
 
@@ -48,7 +48,7 @@ Write a program to define the sandbox operations that the playground runs. A pro
 
 A program in the playground runs with the API key and endpoints that the playground provides, so the client in the program needs no configuration of its own.
 
-Write the program as plain TypeScript that imports the Daytona SDK. Top-level await is supported, and the editor checks types and completes names from the SDK's type definitions.
+Write the program as plain TypeScript that imports the [TypeScript library](../typescript-sdk/README.md), as an application would. Top-level await works, and the editor checks types and completes names from the library's type definitions.
 
 1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
 2. Enter the program in the editor
@@ -80,7 +80,7 @@ Run a program to execute the code in the editor and read its output. A run compi
 
 A program in the playground executes in a web worker inside your browser, and the sandboxes it creates exist outside the browser as real sandboxes.
 
-Run the program to check a sequence of sandbox operations before it goes into an application. Its SDK calls go to the Daytona API, and its output appears in the console. Stopping a run does not clean up the resources it already created. A sandbox created mid-run can still exist after the stop, so delete each sandbox of the stopped run that you no longer need.
+Run the program to check a sequence of sandbox operations before it goes into an application. Its calls act on real sandboxes, and its output appears in the console. Stopping a run does not clean up the resources it already created, so delete each sandbox of the stopped run that you no longer need.
 
 1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
 2. Click **Run**
@@ -92,7 +92,7 @@ Examples are complete programs that show one task from start to end. They let a 
 
 An example in the playground is a TypeScript program that opens in the editor and acts on real sandboxes when it runs, like a program you write yourself.
 
-Start from the example that matches your task, and run it as is or with your changes. For the operations in the examples, see [sandboxes](../python-sdk/sandboxes.md), [process execution](../python-sdk/process-execution.md), [file system operations](../python-sdk/file-system-operations.md), [images](../python-sdk/images.md), and [snapshots](../python-sdk/snapshots.md).
+Start from the example that matches your task, and run it as is or with your changes. For the operations in the examples, see [sandboxes](./sandboxes.md), [process execution](../python-sdk/process-execution.md), [file system operations](../python-sdk/file-system-operations.md), [images](../python-sdk/images.md), and [snapshots](../python-sdk/snapshots.md).
 
 | **Example**                 | **Description**                                                                          |
 | --------------------------- | ---------------------------------------------------------------------------------------- |

@@ -9,9 +9,12 @@
 - [SandboxWaitState](#sandboxwaitstate)
 - [SandboxClass](#sandboxclass)
 - [SandboxLifecycle](#sandboxlifecycle)
+- [SandboxLifecycleJSON](#sandboxlifecyclejson)
 - [SandboxHandleJSON](#sandboxhandlejson)
 - [WaitOptions](#waitoptions)
 - [SandboxSearchFilters](#sandboxsearchfilters)
+- [SandboxSecretAttachment](#sandboxsecretattachment)
+- [SandboxSecretBinding](#sandboxsecretbinding)
 - [SandboxSecretsInfo](#sandboxsecretsinfo)
 - [PreviewEndpoint](#previewendpoint)
 - [PreviewLink](#previewlink)
@@ -184,6 +187,20 @@ silent narrowing.
 
 - `Promise<SandboxAccessToken>`
 
+#### createdAt
+
+```ts
+get createdAt(): string | undefined;
+```
+
+When the sandbox was created (RFC 3339, the server's string verbatim);
+undefined until a read reports it (a `create*()` or `fork()` handle whose
+wait read nothing).
+
+**Returns**:
+
+- `string | undefined`
+
 #### createSnapshot()
 
 ```ts
@@ -224,8 +241,10 @@ Delete the sandbox and wait until destroyed (or no longer found). An
 `error` state throws `SandboxTerminalStateError`; one the events hub
 reports is confirmed with one read first, while the wait has budget left
 and unless it already came from a full read.
-Returning, a `destroyed` state, or a subsequent 404 does not guarantee that
-the image can already be deleted. Image deletion may still return 409.
+Deleting the sandbox's image or snapshot right afterwards may still be
+refused with 409 for a while: `images.delete()` and `snapshots.delete()`
+retry it when the API answers `SANDBOX_TRANSITION_IN_PROGRESS`, and throw a
+plain `CONFLICT` at once.
 
 **Parameters**:
 
@@ -375,6 +394,12 @@ and a value above about 24.8 days waits without a deadline. A running
 source's fork waits for `started`, past a macOS fork's temporary `stopped`
 state while the source releases its disk. A paused or stopped macOS
 source's fork waits for `stopped`; Linux uses the resting states above.
+A fork that waits reads its source just before the request; a source read
+while it moves (`queued`, `creating` or `starting` toward `started`,
+`pausing` toward `paused`, `stopping` toward `stopped`) counts as the
+state it moves to, since the API forks it from there, and a source read as
+`unknown`, `error`, `destroying` or `destroyed` waits for the first of
+`started`, `paused` and `stopped`.
 Like `create()`, the wait returns the handle when its budget expires or
 the fork fails: even the default 60 seconds may return a not-yet-started
 handle. Check the returned handle's `state`.
@@ -682,19 +707,20 @@ get region(): string | undefined;
 
 ```ts
 replaceSecrets(
-   secrets: readonly string[],
+   secrets: readonly (string | SandboxSecretAttachment)[],
    options: IfMatchOptions): Promise<SandboxSecretsInfo>;
 ```
 
 Replace the full set of project secrets attached to this sandbox (`PUT /sandboxes/{id}/secrets`).
-`secrets` names project secrets. `ifMatch` is the
+`secrets` accepts project secret names or attachments with environment aliases. An omitted, `null`
+or empty `env` preserves an existing alias. `ifMatch` is the
 `etag` of the last read; a stale one throws `PreconditionFailedError`. The change applies
 asynchronously: poll `getSecrets` until `status` is `applied`. Running processes keep their
 environment; processes started afterwards see the new names.
 
 **Parameters**:
 
-- `secrets` _readonly string\[\]_
+- `secrets` _readonly (string \| SandboxSecretAttachment)\[\]_
 - `options` _IfMatchOptions_
 
 **Returns**:
@@ -815,8 +841,8 @@ A return to stopped means the resume failed; this then throws
 `SandboxTerminalStateError`. A macOS sandbox is read once more after the
 events stream reports `started`, while budget remains, for its boot mode
 and reservation; a failed read keeps the observed success. Other fields,
-`spotEvictedAt` and the lifecycle-policy deadlines included, are as of
-the last read.
+`startedAt`, `spotEvictedAt` and the lifecycle-policy deadlines included,
+are as of the last read.
 
 Whether the sandbox can resume is the API's decision; a refusal surfaces
 as its typed error. A sandbox that is not paused, or whose saved state is
@@ -939,6 +965,40 @@ get spotEvictedAt(): string | undefined;
 
 - `string | undefined`
 
+#### sshGatewayHost
+
+```ts
+get sshGatewayHost(): string | undefined;
+```
+
+The host of the SSH gateway for the sandbox's region, as of the handle's
+last read; undefined until a read reports it. The detail read
+(`refreshData()`, `get()`) reports it; list and search items may omit it,
+and a `create*()` or `fork()` handle whose wait read nothing carries none:
+call `refreshData()`. Not part of `toJSON()`.
+
+Connect as the user `<sandbox id>#<token>`, with a token from
+`createAccessToken({ operations: ['ssh'] })`:
+`ssh -p <sshGatewayPort> '<sandbox id>#<token>@<sshGatewayHost>'`.
+
+**Returns**:
+
+- `string | undefined`
+
+#### sshGatewayPort
+
+```ts
+get sshGatewayPort(): number | undefined;
+```
+
+The port of the SSH gateway for the sandbox's region, as of the handle's
+last read; undefined until a read reports it (see `sshGatewayHost`). A
+reported `0` is no port, undefined.
+
+**Returns**:
+
+- `number | undefined`
+
 #### start()
 
 ```ts
@@ -957,8 +1017,8 @@ A stopped macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
 stream reports `started`, while budget remains, for its boot mode and
 reservation; a failed read keeps the observed success). Other fields,
-`spotEvictedAt` and the lifecycle-policy deadlines included, are as of
-the last read. After a start on a different Mac, iCloud asks the user to sign in again. It throws `ConflictError` with `DISK_NOT_READY` while its
+`startedAt`, `spotEvictedAt` and the lifecycle-policy deadlines included,
+are as of the last read. After a start on a different Mac, iCloud asks the user to sign in again. It throws `ConflictError` with `DISK_NOT_READY` while its
 disk is not ready yet (retry later), `NO_FREE_SLOT` when no Mac of the
 organization has space for its size, `MAC_DISK_FULL` when the Mac with
 space is low on free disk space, and `NO_ACTIVE_RESERVATION` when the
@@ -977,6 +1037,21 @@ organization's Mac reservation limit, `AUTO_RESERVE_LIMIT_REACHED`,
 **Returns**:
 
 - `Promise<void>`
+
+#### startedAt
+
+```ts
+get startedAt(): string | undefined;
+```
+
+When the sandbox most recently started, as of the handle's last read. A
+lifecycle wait decided by a sandbox-state event updates only the state and
+the error, so after `start()` this can still be the value read before it:
+call `refreshData()` for the new one.
+
+**Returns**:
+
+- `string | undefined`
 
 #### state
 
@@ -1010,6 +1085,19 @@ stop/start; memory and running processes do not. The API decides support.
 
 - `Promise<void>`
 
+#### stoppedAt
+
+```ts
+get stoppedAt(): string | undefined;
+```
+
+When the sandbox most recently stopped, as of the handle's last read (like
+`startedAt`, not refreshed by a wait an event decided).
+
+**Returns**:
+
+- `string | undefined`
+
 #### toJSON()
 
 ```ts
@@ -1024,6 +1112,33 @@ caller option, never from stored data.
 **Returns**:
 
 - `SandboxHandleJSON`
+
+#### toString()
+
+```ts
+toString(): string;
+```
+
+The handle's identity, `Sandbox(id='…', state='…')` with the last
+observed state; `util.inspect()` and `console.log` show the same. It
+never includes a credential.
+
+**Returns**:
+
+- `string`
+
+#### updatedAt
+
+```ts
+get updatedAt(): string | undefined;
+```
+
+When the sandbox was last updated, as of the handle's last read
+(`refreshData()`, `get()`, a list or search page).
+
+**Returns**:
+
+- `string | undefined`
 
 #### updateEnv()
 
@@ -1077,6 +1192,12 @@ updateNetworkPolicy(
    options: IfMatchOptions): Promise<NetworkPolicyInfo>;
 ```
 
+Replace the sandbox's whole network policy. Fields left out are not kept
+from the current policy: an update with only `outboundProxy` drops
+`blockAll` and the allow lists (open egress through the proxy), and one
+without `outboundProxy` removes the proxy. `ifMatch` is the `etag` of the
+last read or update.
+
 **Parameters**:
 
 - `networkPolicy` _NetworkPolicyInput_
@@ -1123,7 +1244,7 @@ the wait throws, except after a `destroyed` report, once the budget is spent, or
 when that state already came from a full read; when that read is skipped or fails,
 the handle carries the reported state and the wait throws it. The handle takes an
 event's state and error message (an event without one clears the handle's), and keeps
-its other fields, `spotEvictedAt`, the
+its other fields, `startedAt`, `stoppedAt`, `updatedAt`, `spotEvictedAt`, the
 lifecycle-policy deadlines and the activity clock included, as of the last read
 (`refreshData()` reloads them). Only `start()` and `resume()` of a macOS sandbox read
 once more after the target event, while budget remains and never after `destroyed`,
@@ -1161,17 +1282,22 @@ events socket that long after its last waiter leaves; unset, the socket
 stays open. In Node an idle socket does not keep the process alive, so a
 script that never calls `daytona.close()` still exits; a runtime where the
 socket cannot be released that way (no `ws` package) closes it after
-10 seconds instead. `0` keeps the socket open until `close()`.
+10 seconds instead. `0` keeps the socket open until `close()`. Many
+processes that share one credential can set `idleCloseSeconds` to stay under
+the server's per-credential socket limit.
 
 **Properties**:
 
-- `enabled?` _boolean_ - Enable WebSocket-based waiting; default `true`.
-- `reconcileIntervalSeconds?` _number_ - Reconcile timer interval in seconds; default 60; `0` disables. A negative
-  or non-finite value is a `BadRequestError`; values above about 24 days
-  clamp to that maximum.
-- `idleCloseSeconds?` _number_ - Close an idle events socket after this many seconds. Default: never,
+- `enabled?` _boolean \| null_ - Enable WebSocket-based waiting; default `true`. `null` keeps the default
+  (`true`), unlike Python's `enabled=None`, which turns events off.
+- `reconcileIntervalSeconds?` _number \| null_ - Reconcile timer interval in seconds; default 60; `0` disables. `null`
+  disables the timer too, as Python's `reconcile_interval=None` does (it is
+  not the default). A negative or non-finite value is a `BadRequestError`;
+  values above about 24 days clamp to that maximum.
+- `idleCloseSeconds?` _number \| null_ - Close an idle events socket after this many seconds. Default: never,
   except 10 seconds where an idle socket would keep the process alive.
-  `0` = never. A negative or non-finite value is a `BadRequestError`;
+  `0` = never. `null` keeps the default, as Python's `idle_close=None`
+  does. A negative or non-finite value is a `BadRequestError`;
   values above about 24 days clamp to that maximum.
 
 ***
@@ -1218,12 +1344,13 @@ Lifecycle policy as the API reports it.
 
 `timeoutSeconds` is the re-arm budget in seconds; `timeoutAt` is the
 current absolute deadline it derives.
-`timeoutAt`, `idleTimeoutAt`, `lastActivityAt` and `lastActivitySource` are
-server-derived and read-only. An action the SDK does not know yet (a newer
-server) is passed through as its wire string.
+`timeoutAt`, `idleTimeoutAt`, `lastActivityAt` and `lastActivitySource`
+are server-derived and read-only. An action the SDK does
+not know yet (a newer server) is passed through as its wire string.
 
 **Properties**:
 
+- `wakeOnRequest` _boolean_ - Whether incoming authenticated toolbox, SSH and private-preview requests start or resume the sandbox. Set it with `lifecyclePolicy.wakeOnRequest` or `updateLifecyclePolicy()`.
 - `timeoutSeconds?` _number_
 - `onTimeout?` _string_
 - `timeoutAt?` _string_ - The current absolute timeout deadline. On a handle `create*()` returned,
@@ -1243,6 +1370,16 @@ server) is passed through as its wire string.
   `sandbox.resetIdleTimer()` — advances `lastActivityAt` and pushes it.
 - `lastActivityAt?` _string_
 - `lastActivitySource?` _string_
+
+***
+
+## SandboxLifecycleJSON
+
+```ts
+type SandboxLifecycleJSON = SandboxLifecycle
+```
+
+Credential-free lifecycle snapshot carried by SandboxHandleJSON.
 
 ***
 
@@ -1271,10 +1408,14 @@ server) is passed through as its wire string.
 - `persistent?` _boolean_
 - `spot?` _boolean_
 - `spotEvictedAt?` _string_
-- `lifecyclePolicy?` _SandboxLifecycle_
+- `lifecyclePolicy?` _SandboxLifecycleJSON_
 - `forkedFrom?` _string_
 - `reservationId?` _string_
 - `user?` _string_
+- `createdAt?` _string_ - RFC 3339 timestamps, the server's strings verbatim, as of the handle's last read.
+- `updatedAt?` _string_
+- `startedAt?` _string_
+- `stoppedAt?` _string_
 
 ***
 
@@ -1298,7 +1439,11 @@ timestamp ends are exclusive.
 
 **Properties**:
 
-- `q?` _string_ - Free text over name and image; also an exact match when it is a sandbox id.
+- `q?` _string_ - Free text, matched word by word: a sandbox matches when any word of `q` is
+  a word of its name or image reference (whole words, no prefix matching:
+  use `namePrefix` / `imageRefPrefix`). A `q` shaped like a sandbox id also
+  matches that sandbox. Results follow `sort` / `order` (newest first by
+  default), not relevance.
 - `states?` _Exclude\<SandboxState, 'unknown'\> \| readonly Exclude\<SandboxState, 'unknown'\>\[\]_ - SDK lifecycle states; `creating` and `error` each match multiple server states.
 - `sandboxClass?` _SandboxClass \| readonly SandboxClass\[\]_ - A single value or a list (any-of).
 - `region?` _string \| readonly string\[\]_ - A single value or a list (any-of) over region IDs. A region that contains
@@ -1327,6 +1472,31 @@ timestamp ends are exclusive.
 
 ***
 
+## SandboxSecretAttachment
+
+A project secret to attach, optionally under an environment variable alias.
+An alias other than `name` needs server support for aliases.
+
+**Properties**:
+
+- `name` _string_
+- `env?` _string \| null_ - The environment variable to expose the secret as. Omitted, `null` or `''`
+  sends no alias: create uses `name`, and replacement keeps an already
+  attached secret's current alias.
+
+***
+
+## SandboxSecretBinding
+
+An attached secret and the environment variable it is injected under.
+
+**Properties**:
+
+- `name` _string_
+- `env` _string_
+
+***
+
 ## SandboxSecretsInfo
 
 **Properties**:
@@ -1339,6 +1509,8 @@ timestamp ends are exclusive.
 - `error?` _string_
 - `captureStatus?` _string_
 - `captureUnresolvedCount?` _number_
+- `bindings` _readonly SandboxSecretBinding\[\]_ - Each attached secret and the variable it is injected under, in the order
+  of `secrets`; empty when the response carries none.
 
 ***
 

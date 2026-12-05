@@ -6,7 +6,7 @@ VPN connections are encrypted links that join a sandbox to a private network ove
 
 Daytona connects sandboxes to private networks through a VPN client that runs inside the sandbox. Once connected, the sandbox reaches private network services, and other devices on the network reach it. The sandbox keeps its VPN connection for as long as the client runs.
 
-Use VPN connections to test applications against services within a private network, access shared development resources, and connect to existing corporate VPNs or resources behind firewalls. Sandboxes connect to Tailscale, OpenVPN, and Netbird networks. To connect, you need a [sandbox](./sandboxes.md) and the credentials of your VPN network provider.
+Use VPN connections to test applications against services within a private network, access shared development resources, and connect to existing corporate VPNs or resources behind firewalls. Sandboxes connect to Tailscale, OpenVPN, and Netbird networks. To connect, you need a [sandbox](../platform/sandboxes.md) and the credentials of your VPN network provider.
 
 ## Contents
 
@@ -149,13 +149,8 @@ setupTailscaleVpnInteractive().catch(console.error)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
 
 ### Tailscale auth key
 
@@ -237,13 +232,8 @@ setupTailscaleVpn(TAILSCALE_AUTH_KEY).catch(console.error)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
 
 ### Tailscale web terminal
 
@@ -251,7 +241,7 @@ A Tailscale web terminal setup is a manual installation of Tailscale from a shel
 
 A manual setup in a sandbox runs the Tailscale daemon in a detached tmux session, because the sandbox joins the Tailscale network only while the daemon runs in the background.
 
-Set up Tailscale through the [web terminal](./web-terminal.md) or [SSH](./ssh-access.md) when you work directly in the terminal or want more control over the connection. The installation script installs Tailscale and initializes its CLI, a tmux session or a similar tool keeps the daemon running, and the interactive login flow authenticates the sandbox. Once connected, the sandbox appears in your [Tailscale dashboard](https://login.tailscale.com/admin/machines).
+Set up Tailscale through the [web terminal](./web-terminal.md) or [SSH](./ssh-access.md) when you work directly in the terminal or want more control over the connection. The installation script installs Tailscale and its command-line tool, a tmux session or a similar tool keeps the daemon running, and the interactive login flow authenticates the sandbox. Once connected, the sandbox appears in your [Tailscale dashboard](https://login.tailscale.com/admin/machines).
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -278,11 +268,6 @@ sudo tailscale up
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session.<br />**Example:** `tailscale` |
-
-> **Notes:**
->
-> - **Order:** `sudo tailscale up` prints an authentication URL of the form `https://login.tailscale.com/a/<id>`; open it in a browser and follow its instructions.
-> - **Results:** The terminal then prints `Your device <id> is logged in to the <address> tailnet.`
 
 ## OpenVPN
 
@@ -445,13 +430,8 @@ setupOpenvpn(OPENVPN_CONFIG).catch(console.error);
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
 
 ### OpenVPN web terminal
 
@@ -486,10 +466,6 @@ curl ifconfig.me
 | --- | --- |
 | `-d` | Starts the tmux session detached from the terminal. |
 | `-s` | Sets the name of the tmux session.<br />**Example:** `openvpn` |
-
-> **Notes:**
->
-> - **Order:** Write the [client configuration file](#openvpn-client-configuration-file) in nano, save with `Ctrl+O` and `Enter`, and exit with `Ctrl+X`.
 
 ## Netbird
 
@@ -574,13 +550,8 @@ setupNetbird().catch(console.error);
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.
 
 ### Netbird browser login
 
@@ -702,10 +673,5 @@ setupNetbirdVpnInteractive().catch(console.error);
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `'ubuntu-24.04'` |
 | `timeoutSeconds` | Sets how many seconds run() waits for the command, without stopping the command.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `300` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` permission.
-> - **Clients:** run() returns when the shell exits, so a command that ends with & and redirects its output leaves its daemon running in the background after run() returns.

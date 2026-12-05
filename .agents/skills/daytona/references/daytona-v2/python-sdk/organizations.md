@@ -6,7 +6,7 @@ Organizations are accounts that group the people who work together and the sandb
 
 Daytona places every project, with the sandboxes and API keys in it, in exactly one organization. Every organization has a default project that cannot be renamed or deleted. In a collaborative organization, the roles of each member decide what that member can do.
 
-Use organizations to share sandboxes, API keys, billing, and limits with a team. Manage them from the dashboard, with the CLI, or through the [API](../api/README.md#daytona-api).
+Use organizations to share sandboxes, API keys, billing, and limits with a team. Manage them from the dashboard or programmatically, and bring people in by inviting their email addresses.
 
 ## Contents
 
@@ -46,7 +46,7 @@ Create an organization to set up an account that a team shares. An organization 
 
 A new organization is collaborative, so other users can join it by invitation, and the user who creates it becomes its first member, with the admin role.
 
-Create an organization when more than one person needs access to the same sandboxes and API keys. Create it from the dashboard, with the CLI, or through the [API](../api/README.md#daytona-api).
+Create an organization when more than one person needs access to the same sandboxes and API keys. Create it from the dashboard or programmatically, then invite the other members.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
 2. Open the organization switcher in the header
@@ -64,10 +64,6 @@ daytona org create 'My Organization'
 | --- | --- |
 | `<name>` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `'My Organization'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 **API:**
 
 ```bash
@@ -83,11 +79,6 @@ curl 'https://api.daytona.com/orgs' \
 | **Field** | **Description** |
 | --- | --- |
 | `name` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `"My Organization"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Effects:** Daytona trims leading and trailing whitespace from the name. You become the admin of the new organization.
 
 ## Operations
 
@@ -114,10 +105,6 @@ List organizations to find the ID of an organization before you select, rename, 
 daytona org list
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 **API:**
 
 ```bash
@@ -130,17 +117,13 @@ curl 'https://api.daytona.com/orgs' \
 | `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 ### Select organization
 
 Select an organization to make it the default target of the requests that follow. A selection is a stored default that saves naming the target in every request.
 
 A selection of an organization is stored in the active profile on the local computer and changes nothing in the organization. Selecting an organization also restores the project last used in it, or the default project of the organization when there is none.
 
-Select an organization before you run CLI commands against it. Pass an ID or an unambiguous name, or no argument to choose from a picker at a terminal. To keep the organization selected and change only the project, [select a project](./projects.md#select-project) instead.
+Select an organization before you run terminal commands against it. Pass an ID or an unambiguous name, or no argument to choose from a picker at a terminal. To keep the organization selected and change only the project, [select a project](./projects.md#select-project) instead.
 
 **CLI:**
 
@@ -158,17 +141,13 @@ Get an organization by ID to read its name, kind, and settings. An ID is a uniqu
 
 A get of an organization returns its stored record, which also shows whether the creation of new resources in it is suspended. The record has the fields of an organization in the list, without the roles of the caller and the default project of the organization.
 
-Get an organization to check its settings, such as the timeout cap and the preview warning, before you change them. The CLI also accepts an organization name, and when it is given no argument, it gets the organization that is selected.
+Get an organization to check its settings, such as the timeout cap and the preview warning, before you change them. To find the ID of an organization, [list the organizations](#list-organizations) that you belong to first.
 
 **CLI:**
 
 ```bash
 daytona org get ORGANIZATION_ID
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 **API:**
 
@@ -177,17 +156,13 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 ### Current user
 
 The current user is the account that a request is authenticated as, identified by the credential the request carries. A client reads it to confirm which account its next requests act for.
 
 The current user is a user account and not a membership, so the same account answers the request whatever organization the caller has selected.
 
-Get the current user to confirm which account a session runs as, or to find your user ID before you [leave an organization](#leave-organization). The CLI command also shows which credential is in use, and which organization and project are selected for the following commands.
+Get the current user to confirm which account a session runs as, or to find your user ID before you [leave an organization](#leave-organization). A program that authenticates with an API key reads [the current API key](./api-keys.md#get-current-api-key) instead.
 
 **CLI:**
 
@@ -196,10 +171,6 @@ Get the current user to confirm which account a session runs as, or to find your
 daytona whoami
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 **API:**
 
 ```bash
@@ -207,10 +178,6 @@ daytona whoami
 curl 'https://api.daytona.com/me' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ### Current organization API key
 
@@ -243,10 +210,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/api-keys/current' \
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires an organization API key.
-
 ### Rename organization
 
 Rename an organization to change the name that its members see. A rename changes the display name of a resource and keeps its ID, so references by ID keep working.
@@ -267,11 +230,8 @@ daytona org update ORGANIZATION_ID --name 'New Organization Name'
 
 | **Flag** | **Description** |
 | --- | --- |
+| `<id\|name>` | Sets the organization to rename.<br />**Required**<br />**Format:** an organization ID or name |
 | `--name` | Sets the new organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `'New Organization Name'` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 **API:**
 
@@ -287,11 +247,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the new organization name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `"New Organization Name"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
+| `name` | Sets the new organization name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Rules:** at least one of name or max_sandbox_timeout_seconds<br />**Example:** `"New Organization Name"` |
 
 ### Leave organization
 
@@ -313,12 +269,6 @@ Leave an organization when you no longer need access to it. If you are its only 
 daytona org leave ORGANIZATION_ID
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must keep at least one admin after you leave.
-> - **Effects:** Leaving revokes the API keys that you created in the organization.
-> - **Confirmation:** The command asks for confirmation at a terminal and requires --yes otherwise.
-
 **API:**
 
 ```bash
@@ -327,11 +277,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must keep at least one admin after you leave.
-> - **Effects:** Leaving revokes the API keys that you created in the organization.
 
 ### Delete organization
 
@@ -354,11 +299,6 @@ Delete an organization when its team no longer needs it, after you delete the sa
 daytona org delete ORGANIZATION_ID
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must not be a personal organization. The organization must have no sandboxes, volumes, images, snapshots, or functions left in it, and it must not hold a Mac reservation that is still live. The organization must not own a dedicated region.
-> - **Confirmation:** The command asks for confirmation at a terminal and requires --yes otherwise.
-
 **API:**
 
 ```bash
@@ -367,17 +307,13 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must not be a personal organization. The organization must have no sandboxes, volumes, images, snapshots, or functions left in it, and it must not hold a Mac reservation that is still live. The organization must not own a dedicated region.
-
 ## Roles
 
 Roles are named sets of permissions that are granted to users as a unit. A user who holds several roles has the union of the permissions of all of them.
 
 The roles of an organization member are one or more of the built-in roles below and the custom roles of the organization. The admin role is protected: the organization must always keep at least one admin, and only an admin can grant or remove it.
 
-Assign roles to give each member only the access their work needs. An organization on the Enterprise plan can also define [custom roles](#create-custom-role) from its own choice of permissions. When an invitation names no roles, the invited member receives the developer role.
+Assign roles to give each member only the access their work needs. An organization on the Team or Enterprise plan can also define [custom roles](#create-custom-role) from its own choice of permissions. When an invitation names no roles, the invited member receives the developer role.
 
 | **Role**                       | **Description**                                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -405,7 +341,7 @@ List roles to see which roles can be granted and what each one allows. A role li
 
 A list of roles of an organization holds the built-in roles in catalog order, then the custom roles of the organization by name. The built-in roles are the same in every organization.
 
-List roles before you invite a member or change the access of one, to pick roles that grant what the work needs. The CLI and the request without an organization return only the built-in roles.
+List roles before you invite a member or change the access of one, to pick roles that grant what the work needs. A list without an organization returns only the built-in roles.
 
 **CLI:**
 
@@ -426,10 +362,6 @@ curl 'https://api.daytona.com/roles' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The list of organization roles requires a signed-in user token, not an API key. The list of built-in roles requires only a valid credential.
-
 ### Get role
 
 Get a role to read the permissions that it grants. A permission is the right to perform one action on one kind of resource, such as reading sandboxes.
@@ -441,6 +373,17 @@ Get a role to check what it grants before you assign it to a member or change it
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Click the permission count of the role
 
+**CLI:**
+
+```bash
+daytona role get developer --org ORGANIZATION_ID
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `<role>` | Sets the role to show.<br />**Required**<br />**Format:** a built-in role ID, or a custom role UUID or name<br />**Example:** `developer` |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
+
 **API:**
 
 ```bash
@@ -448,11 +391,6 @@ Get a role to check what it grants before you assign it to a member or change it
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Results:** The response has the fields of a role in [list roles](#list-roles).
 
 ### Create custom role
 
@@ -468,6 +406,24 @@ Create a custom role when the built-in roles grant too much or too little for a 
 4. Optionally, enter the description
 5. Select the permissions
 6. Click **Create**
+
+**CLI:**
+
+```bash
+daytona role create --org ORGANIZATION_ID \
+  --name 'Sandbox operator' \
+  --description 'Runs and manages sandboxes' \
+  --project-permission read:sandboxes,write:sandboxes \
+  --org-permission read:organization,read:projects,write:project_api_keys
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `'Sandbox operator'` |
+| `--description` | Sets the purpose of the role.<br />**Maximum:** 256 characters<br />**Example:** `'Runs and manages sandboxes'` |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
+| `--org-permission` | Sets the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --org-permission or --project-permission<br />**Example:** `read:organization,read:projects,write:project_api_keys` |
+| `--project-permission` | Sets the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --org-permission or --project-permission<br />**Example:** `read:sandboxes,write:sandboxes` |
 
 **API:**
 
@@ -486,18 +442,10 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Rules:** unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `"Sandbox operator"` |
+| `name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `"Sandbox operator"` |
 | `project_permissions` | Sets the project permissions that the role grants.<br />**Required**<br />**Example:** `["read:sandboxes", "write:sandboxes"]` |
 | `organization_permissions` | Sets the organization permissions that the role grants.<br />**Required**<br />**Example:** `["read:organization", "read:projects", "write:project_api_keys"]` |
 | `description` | Sets the purpose of the role.<br />**Maximum:** 256 characters<br />**Example:** `"Runs and manages sandboxes"` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token, not an API key. The role can grant only permissions that you hold.
-> - **Compatibility:** The organization permissions must include `read:organization`, and also `read:projects` and `write:project_api_keys` when the role grants any project permission.
-> - **Limits:** The organization can define at most the max_custom_roles that [list roles](#list-roles) returns.
-> - **Order:** Assign the role by its ID in the roles of an invitation, a member, or a service account.
-> - **Effects:** Daytona trims the name and collapses each run of whitespace inside it to one space.
 
 ### Update custom role
 
@@ -512,6 +460,28 @@ Update a custom role when a job needs more or fewer permissions than it grants. 
 3. Click **Edit**
 4. Select the permissions
 5. Click **Save**
+
+**CLI:**
+
+```bash
+# Report what the update would change, without applying it
+daytona role update ROLE_ID --org ORGANIZATION_ID --project-permission read:sandboxes --dry-run
+
+# Apply the update
+daytona role update ROLE_ID --org ORGANIZATION_ID --project-permission read:sandboxes
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `<role>` | Sets the custom role to change.<br />**Required**<br />**Format:** a custom role UUID or name |
+| `--clear-org-permissions` | Removes every organization permission from the role.<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --org-permission |
+| `--clear-project-permissions` | Removes every project permission from the role.<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --project-permission |
+| `--description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission<br />**Example:** `'Reads sandboxes'` |
+| `--dry-run` | Shows the number of members, service accounts, pending invitations, and API keys that the update affects, without applying the update. |
+| `--name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `'Sandbox reader'` |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
+| `--org-permission` | Replaces the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --clear-org-permissions<br />**Example:** `read:organization,read:projects,write:project_api_keys` |
+| `--project-permission` | Replaces the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --clear-project-permissions<br />**Example:** `read:sandboxes` |
 
 **API:**
 
@@ -537,14 +507,10 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters<br />**Example:** `"Reads sandboxes"` |
-| `name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Example:** `"Sandbox reader"` |
-| `organization_permissions` | Replaces the organization permissions that the role grants.<br />**Example:** `["read:organization", "read:projects", "write:project_api_keys"]` |
-| `project_permissions` | Replaces the project permissions that the role grants.<br />**Example:** `["read:sandboxes"]` |
-
-> **Notes:**
->
-> - **Prerequisites:** The requests need the Enterprise [plan](../platform/billing.md#get-the-plan), unless an update or preview only removes permissions. The request requires a signed-in user token, not an API key. You must be able to assign roles to every member and service account that holds the role. The current and new permissions of the role must be within the permissions you hold.
+| `description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `"Reads sandboxes"` |
+| `name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions, unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `"Sandbox reader"` |
+| `organization_permissions` | Replaces the organization permissions that the role grants.<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `["read:organization", "read:projects", "write:project_api_keys"]` |
+| `project_permissions` | Replaces the project permissions that the role grants.<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `["read:sandboxes"]` |
 
 ### Delete custom role
 
@@ -552,11 +518,22 @@ Delete a custom role to remove a role that no one needs anymore. Deleting a role
 
 A deletion of a custom role succeeds only while nothing holds it, so it never takes access away from a member, a service account, or a pending invitation.
 
-Delete a custom role when no member needs it, after you remove it from every member, service account, and pending invitation that holds it. Built-in roles cannot be deleted, and the deletion of a custom role does not require the Enterprise plan.
+Delete a custom role when no member needs it, after you remove it from every member, service account, and pending invitation that holds it. Built-in roles cannot be deleted, and the deletion of a custom role does not require the Team or Enterprise plan.
 
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Open the actions of the role
 3. Click **Delete**
+
+**CLI:**
+
+```bash
+daytona role delete ROLE_ID --org ORGANIZATION_ID
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `<role>` | Sets the custom role to delete.<br />**Required**<br />**Format:** a custom role UUID or name |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -565,10 +542,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. No member, service account, or pending invitation may hold the role.
 
 ### List permissions
 
@@ -612,9 +585,9 @@ List members to check who has access before you change roles or remove someone. 
 daytona member list --org ORGANIZATION_ID
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
+| **Flag** | **Description** |
+| --- | --- |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -627,10 +600,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members' \
 | --- | --- |
 | `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ### Invite members
 
@@ -655,13 +624,8 @@ daytona invite create mail@example.com --org ORGANIZATION_ID --role developer
 | **Flag** | **Description** |
 | --- | --- |
 | `<email>` | Sets the email address to invite.<br />**Required**<br />**Example:** `mail@example.com` |
-| `--role` | Sets the roles that the invitee receives.<br />**Default:** `developer`<br />**Format:** a comma-separated list of role IDs, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs or custom role UUIDs<br />**Example:** `developer,billing` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must not be a personal organization. You must hold every permission that the roles grant, and only an admin can grant the `admin` role.
-> - **Limits:** A pending invitation counts against the member limit.
-> - **Results:** If the deployment sends no email, the command prints the invitation link to share with the invitee.
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
+| `--role` | Sets the roles that the invitee receives.<br />**Default:** `developer`<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names<br />**Example:** `developer,billing` |
 
 **API:**
 
@@ -681,13 +645,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations' \
 | --- | --- |
 | `email` | Sets the email address to invite.<br />**Required**<br />**Example:** `"mail@example.com"` |
 | `roles` | Sets the roles that the invitee receives.<br />**Default:** `["developer"]`<br />**Minimum:** 1 role<br />**Maximum:** every built-in and custom role of the organization |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must not be a personal organization. You must hold every permission that the roles grant, and only an admin can grant the `admin` role.
-> - **Limits:** A pending invitation counts against the member limit.
-> - **Effects:** Inviting an address again re-issues its invitation.
-> - **Results:** If the deployment sends no email, give the invitee the link in the accept_url field of the response.
 
 ### Remove members
 
@@ -713,12 +670,9 @@ daytona member remove USER_ID --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--dry-run` | Shows the API key and preview grant counts that the removal revokes, without removing the member. |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must keep at least one admin.
-> - **Confirmation:** The command asks for confirmation at a terminal and requires --yes otherwise.
+| `<user>` | Sets the member to remove.<br />**Required**<br />**Format:** a user ID, email address, or name<br />**Value:** `me` for the signed-in user |
+| `--dry-run` | Shows the number of API keys that the removal revokes, without removing the member. |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -731,10 +685,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The organization must keep at least one admin.
 
 ### Update access
 
@@ -762,13 +712,10 @@ daytona member update USER_ID --org ORGANIZATION_ID --role read-only --dry-run
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--role` | Replaces the roles of the member.<br />**Required**<br />**Format:** a comma-separated list of role IDs, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs or custom role UUIDs<br />**Example:** `maintainer,billing` |
-| `--dry-run` | Shows the revocation counts without applying the change. |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. You can change only a member whose current and requested permissions you hold. Only an admin can grant or remove the `admin` role.
-> - **Compatibility:** You cannot change your own roles.
+| `<user>` | Sets the member whose roles to replace.<br />**Required**<br />**Format:** a user ID, email address, or name |
+| `--role` | Replaces the roles of the member.<br />**Required**<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names<br />**Example:** `maintainer,billing` |
+| `--dry-run` | Shows the number of API keys that the change revokes, without applying the change. |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -796,11 +743,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID/update-previe
 | --- | --- |
 | `roles` | Replaces the roles of the member.<br />**Required**<br />**Minimum:** 1 role<br />**Maximum:** every built-in and custom role of the organization<br />**Example:** `["maintainer", "billing"]` |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. You can change only a member whose current and requested permissions you hold. Only an admin can grant or remove the `admin` role.
-> - **Compatibility:** You cannot change your own roles.
-
 ## Invitations
 
 Invitations are offers of membership that wait for an answer from the person invited. An invitation token is a long random string that identifies one invitation and is hard to guess.
@@ -820,10 +762,6 @@ daytona invite get INVITATION_TOKEN
 | --- | --- |
 | `<token\|link>` | Sets the invitation to show.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_, or the invitation link |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 **API:**
 
 ```bash
@@ -838,10 +776,6 @@ curl 'https://api.daytona.com/invitations/lookup' \
 | **Field** | **Description** |
 | --- | --- |
 | `token` | Sets the invitation to show.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_ |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key. The invitation must be pending.
 
 ### Accept invitation
 
@@ -864,12 +798,6 @@ daytona invite accept INVITATION_TOKEN
 | --- | --- |
 | `<token\|link>` | Sets the invitation to accept.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_, or the invitation link |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Effects:** An existing member keeps their current roles.
-> - **Lifetime:** The token is single-use.
-
 **API:**
 
 ```bash
@@ -883,12 +811,6 @@ curl 'https://api.daytona.com/invitations/accept' \
 | **Field** | **Description** |
 | --- | --- |
 | `token` | Sets the invitation to accept.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_ |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Effects:** An existing member keeps their current roles.
-> - **Lifetime:** The token is single-use.
 ### Decline invitation
 
 Decline a pending invitation to refuse membership in the organization that sent it. Declining an invitation refuses the offer of membership, so the invited user does not join.
@@ -910,10 +832,6 @@ daytona invite decline INVITATION_TOKEN
 | --- | --- |
 | `<token\|link>` | Sets the invitation to decline.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_, or the invitation link |
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 **API:**
 
 ```bash
@@ -927,10 +845,6 @@ curl 'https://api.daytona.com/invitations/decline' \
 | **Field** | **Description** |
 | --- | --- |
 | `token` | Sets the invitation to decline.<br />**Required**<br />**Format:** the invitation token, which starts with dtni_ |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ### List pending
 
@@ -946,9 +860,9 @@ List invitations to follow up with people who have not answered, or to find the 
 daytona invite list --org ORGANIZATION_ID
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
+| **Flag** | **Description** |
+| --- | --- |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -961,11 +875,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations' \
 | --- | --- |
 | `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Results:** The list also contains declined and expired invitations.
 
 ### Cancel invitation
 
@@ -986,10 +895,10 @@ Cancel an invitation sent to the wrong address or to someone who no longer needs
 daytona invite revoke INVITATION_ID --org ORGANIZATION_ID
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-> - **Confirmation:** The command asks for confirmation at a terminal and requires --yes otherwise.
+| **Flag** | **Description** |
+| --- | --- |
+| `<id>` | Sets the invitation to revoke.<br />**Required**<br />**Format:** an invitation ID |
+| `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
 
@@ -998,10 +907,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations/INVITATION_ID' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ## Limits
 
@@ -1023,12 +928,7 @@ print(f"Concurrent sandboxes: {concurrent.usage} of {concurrent.limit}")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `organization_id` | Sets the organization whose limits to get.<br />**Default:** the organization of the API key |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token or a project API key.
-> - **Clients:** With jwt_token authentication, pass organization_id.
+| `organization_id` | Sets the organization whose limits to get.<br />**Default:** the organization of the API key<br />**Rules:** required with JWT token authentication |
 
 ### Set the timeout cap
 
@@ -1036,7 +936,7 @@ Set the timeout cap to bound how long the timeouts of sandboxes in an organizati
 
 The timeout cap of an organization applies to every sandbox timeout in all its projects. A plan with a lower maximum lowers the cap in effect without changing the stored value, and moving back to a plan with a higher maximum restores it.
 
-Set a cap to keep every sandbox [timeout](./linux-sandboxes.md#timeouts) in the organization at or below a length you choose. The cap can be any value up to the plan maximum, or the platform maximum when the plan sets none, and clearing it restores that maximum. The [limits](#limits) report the cap in effect.
+Set a cap to keep every sandbox [timeout](./lifecycle.md#timeouts) in the organization at or below a length you choose. The cap can be any value up to the plan maximum, or the platform maximum when the plan sets none, and clearing it restores that maximum. The [limits](#limits) report the cap in effect.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Click **Edit** in **Sandbox Timeouts**
@@ -1063,11 +963,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `max_sandbox_timeout_seconds` | Sets the longest timeout that a sandbox in the organization can have, in seconds.<br />**Minimum:** `1`<br />**Maximum:** the plan maximum, or the platform maximum of `86400` by default when the plan sets none<br />**Value:** `null` for the plan or platform maximum<br />**Example:** `3600` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token.
+| `max_sandbox_timeout_seconds` | Sets the longest timeout that a sandbox in the organization can have, in seconds.<br />**Minimum:** `1`<br />**Maximum:** the plan maximum, or the platform maximum of `86400` by default when the plan sets none<br />**Rules:** at least one of name or max_sandbox_timeout_seconds<br />**Value:** `null` for the plan or platform maximum<br />**Example:** `3600` |
 
 ## Entitlements and feature flags
 
@@ -1102,10 +998,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/entitlements' \
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 ### Feature flags
 
 Feature flags are switches that turn a feature on or off for some accounts without a new release. They let a platform roll a feature out in stages or limit it to chosen accounts.
@@ -1120,10 +1012,6 @@ Get the feature flags to check whether a feature is turned on for the organizati
 curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/feature-flags' \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ## Preview warning
 
@@ -1149,10 +1037,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/preview-warning' \
 | **Field** | **Description** |
 | --- | --- |
 | `disabled` | Sets whether sandbox previews skip the warning page.<br />**Required** |
-
-> **Notes:**
->
-> - **Prerequisites:** Turning the preview warning off requires the Team or Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token, not an API key. Turning the preview warning on is available on every plan.
 
 ## OpenTelemetry configuration
 

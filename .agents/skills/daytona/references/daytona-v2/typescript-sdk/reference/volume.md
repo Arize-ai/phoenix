@@ -11,6 +11,7 @@
 - [Volume](#volume)
 - [GetVolumeOptions](#getvolumeoptions)
 - [CreateVolumeOptions](#createvolumeoptions)
+- [BucketOptions](#bucketoptions)
 - [DeleteVolumeOptions](#deletevolumeoptions)
 - [VolumeMount](#volumemount)
 - [VolumeState](#volumestate)
@@ -285,7 +286,31 @@ A volume that preserves files between sandboxes.
 
 - `name` _string_
 - `sizeGib?` _number_ - Disk volumes only; omitted uses the server default.
-- `type?` _Exclude\<VolumeType, 'unknown'\>_ - Omitted lets the server choose the volume's type.
+- `type?` _Exclude\<VolumeType, 'unknown'\>_ - Omitted lets the server choose the volume's type (`bucket` when `bucket` is given).
+- `bucket?` _BucketOptions_ - An existing S3-compatible bucket of yours to mount as a bucket volume;
+  without it, a bucket volume uses a platform-managed bucket.
+
+***
+
+## BucketOptions
+
+An existing S3-compatible bucket for `volumes.create({ bucket })`.
+
+The platform reaches the bucket either with two project secret names,
+`accessKeySecret` and `secretKeySecret` (the secrets holding the access key
+and the secret key), or, for an AWS bucket, with `roleArn` alone: an IAM
+role the platform assumes with your organization ID as its external ID.
+
+**Properties**:
+
+- `name` _string_
+- `endpoint?` _string_ - A non-AWS S3 endpoint (`http(s)://…`); omitted means AWS.
+- `region?` _string_ - The bucket's S3 region (not a Daytona region); omitted uses the default bucket region.
+- `prefix?` _string_ - The key prefix the volume is scoped to.
+- `pathStyle?` _boolean_ - Path-style bucket addressing; `false` when omitted.
+- `accessKeySecret?` _string_
+- `secretKeySecret?` _string_
+- `roleArn?` _string_
 
 ***
 

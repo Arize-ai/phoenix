@@ -8,13 +8,6 @@ Every sandbox reports its own telemetry without setup: traces of toolbox request
 
 SDK tracing is off by default. When it is on, each SDK request runs in a client span in your application's trace and carries W3C trace context headers. The SDKs do not install an OpenTelemetry tracer provider or exporter; your application configures both.
 
-| **Concept**                | **Description**                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox telemetry**      | Logs, traces, and metrics produced in a sandbox, by the sandbox itself and by programs configured to send them.         |
-| **Telemetry endpoint**     | The OTLP/HTTP endpoint inside each sandbox, at the address in the DAYTONA_OTEL_ENDPOINT environment variable.           |
-| **Telemetry forwarding**   | The organization setting that forwards sandbox telemetry to your OpenTelemetry collector.                               |
-| **SDK tracing**            | Client spans that the Python and TypeScript SDKs emit for each request to Daytona.                                      |
-
 ## Contents
 
 - [Send telemetry from a program](#send-telemetry-from-a-program)
@@ -38,12 +31,6 @@ const response = await sandbox.process.run(
     'node app.js',
 )
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The program must use an OpenTelemetry SDK or another OTLP exporter. Set OTEL_EXPORTER_OTLP_ENDPOINT to `$DAYTONA_OTEL_ENDPOINT` and OTEL_EXPORTER_OTLP_PROTOCOL to `http/protobuf` in the program's start command.
-> - **Compatibility:** The endpoint accepts only uncompressed OTLP/HTTP with protobuf bodies.
-> - **Behaviour:** A sandbox started before Daytona stopped setting the standard exporter variables passes them to new processes until you [unset them](./process-execution.md#update-the-environment) or stop and start the sandbox.
 
 ## Forward sandbox telemetry
 
@@ -74,14 +61,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 }
 ```
 
-| **Field** | **Description** |
-| --- | --- |
-| `org_id` | Sets the organization to read.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
-
 ### Set the configuration
 
 Set telemetry forwarding. Each write replaces the whole configuration, including headers.
@@ -109,14 +88,8 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `endpoint` | Sets the OTLP/HTTP endpoint that sandbox telemetry is forwarded to.<br />**Required**<br />**Maximum:** 2048 bytes<br />**Format:** an https URL without user info, query, or fragment that resolves only to public IP addresses<br />**Example:** `"https://otel.example.com"` |
-| `headers` | Sets the request headers sent to the endpoint.<br />**Default:** no headers<br />**Maximum:** 16 headers and 16 KiB of names and values<br />**Format:** a map of header names of 1 to 128 bytes, other than transport headers, User-Agent, and names that start with Proxy-, to values of 1 to 4096 bytes of visible ASCII, space, or tab<br />**Value:** `"********"` for the stored value of the header<br />**Example:** `{"Authorization": "Bearer YOUR_COLLECTOR_TOKEN"}` |
-| `org_id` | Sets the organization to configure.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires the Enterprise [plan](../platform/billing.md#get-the-plan). The request requires a signed-in user token, not an API key.
-> - **Behaviour:** Daytona appends /v1/logs, /v1/traces, or /v1/metrics to the endpoint for each signal.
+| `endpoint` | Sets the OTLP/HTTP endpoint that sandbox telemetry is forwarded to.<br />**Required**<br />**Maximum:** 2048 bytes<br />**Format:** an https URL without user info, query, or fragment, whose host is a public IP address or a name with at least one dot, other than localhost or a local name, that resolves only to public IP addresses<br />**Example:** `"https://otel.example.com"` |
+| `headers` | Sets the request headers sent to the endpoint.<br />**Default:** no headers<br />**Maximum:** 16 headers and 16 KiB of names and values<br />**Format:** a map of HTTP token header names of 1 to 128 bytes, other than transport headers, User-Agent, and names that start with Proxy-, to values of 1 to 4096 bytes of visible ASCII, space, or tab<br />**Rules:** header names unique regardless of case<br />**Value:** `"********"` for the stored value of the header<br />**Example:** `{"Authorization": "Bearer YOUR_COLLECTOR_TOKEN"}` |
 
 ### Delete the configuration
 
@@ -132,14 +105,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
   --request DELETE \
   --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
 ```
-
-| **Field** | **Description** |
-| --- | --- |
-| `org_id` | Sets the organization to stop forwarding for.<br />**Format:** an organization ID |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a signed-in user token, not an API key.
 
 ## Trace SDK requests
 
@@ -166,13 +131,8 @@ await otel.shutdown()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `otelApi` | Passes the @opentelemetry/api module of the application.<br />**Default:** the @opentelemetry/api module that the SDK loads in Node.js<br />**Example:** `api` |
+| `otelApi` | Passes the @opentelemetry/api module of the application.<br />**Default:** the @opentelemetry/api module that the SDK loads in Node.js<br />**Rules:** required with otelEnabled in a browser<br />**Example:** `api` |
 | `otelEnabled` | Emits a client span for each SDK request.<br />**Default:** `false`, or `true` when DAYTONA_OTEL_ENABLED is `1` or `true` |
-
-> **Notes:**
->
-> - **Prerequisites:** The application must install @opentelemetry/api.
-> - **Clients:** In a bundled browser app, pass `import * as api from '@opentelemetry/api'` as otelApi.
 
 Each span has the following attributes:
 

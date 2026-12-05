@@ -8,13 +8,6 @@ Daytona sends webhooks per organization, and every endpoint receives them signed
 
 Use webhooks to start work when a sandbox is ready, or to react before the wallet runs out. Turn them on and manage the endpoints in the dashboard. A delivery is retried until the endpoint acknowledges it, so a receiver can get the same event more than once.
 
-| **Concept**        | **Description**                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| **Webhook**        | An HTTP request that a platform sends to a registered address when an event occurs.   |
-| **Endpoint**       | A URL that receives webhook deliveries.                                               |
-| **Event type**     | The name of a kind of change, which an endpoint subscribes to.                        |
-| **Signing secret** | A secret shared by the sender and an endpoint that proves a delivery came from the sender. |
-
 ## Contents
 
 - [Use cases](#use-cases)
@@ -41,12 +34,61 @@ Webhooks are used when a program must act on a change in the organization as soo
 
 Enable webhooks to start sending the events of an organization to its endpoints. Enabling sets up the sending side once, so later changes add or remove endpoints without enabling again.
 
-A webhook setup of an organization covers every project in it and happens once per organization. No event is sent until the organization has at least one endpoint that subscribes to its type.
+A webhook setup of an organization covers every project in it, and a repeated setup changes nothing. No event is sent until the organization has at least one endpoint that subscribes to its type.
 
 Enable webhooks once per organization, before you add the first endpoint. Use the dashboard, where the Webhooks page opens the endpoint manager once the setup completes. Events that occurred before an endpoint existed are not sent to it.
 
 1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
 2. Click **Enable webhooks**
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/initialize' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "organization_id": "ORGANIZATION_ID",
+  "initialized": true,
+  "svix_application_id": "SVIX_APPLICATION_ID",
+  "has_endpoints": false,
+  "last_error": null,
+  "created_at": "2026-09-10T12:00:00Z",
+  "updated_at": "2026-09-10T12:00:00Z"
+}
+```
+
+### Get the webhook status
+
+Get the webhook status to see whether webhooks are on for the organization and whether it has an endpoint. An organization that already had webhooks in Daytona v1 shows as enabled.
+
+1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks' \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "organization_id": "ORGANIZATION_ID",
+  "initialized": true,
+  "svix_application_id": "SVIX_APPLICATION_ID",
+  "has_endpoints": true,
+  "last_error": null,
+  "created_at": "2026-09-10T12:00:00Z",
+  "updated_at": "2026-09-10T12:05:00Z"
+}
+```
 
 ## Endpoints
 
@@ -61,6 +103,35 @@ Add an endpoint for each service that reacts to events, and subscribe it only to
 3. Enter the **Endpoint URL**
 4. Select the event types under **Subscribe to events**
 5. Click **Create**
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/portal-access' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "token": "PORTAL_TOKEN",
+  "url": "PORTAL_URL"
+}
+```
+
+### Check for new endpoints
+
+Check for new endpoints to send events to an endpoint as soon as it is added. Daytona checks whether an organization has an endpoint at most once a minute, so a first endpoint can miss the events of that minute. The dashboard checks after each endpoint change it makes.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/refresh-endpoints' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
 
 ## Events
 
@@ -180,7 +251,7 @@ Webhooks are scoped to the organization and governed by two organization permiss
 
 The [audit logs](../python-sdk/audit-logs.md) record enabling webhooks and opening the endpoint manager.
 
-| **Permission**           | **Grants**                                                     |
-| ------------------------ | -------------------------------------------------------------- |
-| **`read:organization`**  | See whether webhooks are on for the organization               |
-| **`write:organization`** | Enable webhooks, and add, change, and remove endpoints         |
+| **Permission**           | **Grants**                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| **`read:organization`**  | Get the webhook status of the organization                                                                    |
+| **`write:organization`** | Enable webhooks, open the endpoint manager to add, change, and remove endpoints, and check for new endpoints |

@@ -29,7 +29,7 @@ Preview URLs make a service in a sandbox reachable over HTTP from outside the sa
 
 - **API and webhook tests.** An HTTP API in the sandbox receives requests from external clients and services. A public port accepts requests from services that cannot send a credential. Clients that control their HTTP headers use the standard preview URL and send the token in a header.
 
-- **Real-time applications.** WebSocket connections and streaming responses pass through preview URLs. Authenticated streams count as activity and reset the idle timeout. A browser WebSocket client cannot set headers, so it passes an API key as the daytona_token query parameter.
+- **Real-time applications.** WebSocket connections and streaming responses pass through preview URLs. Authenticated streams count as activity and reset the idle timeout. A browser WebSocket client cannot set headers, so it passes a sandbox access token as the daytona_token query parameter.
 
 - **Custom domains.** A proxy you run in front of preview URLs serves them on your own domain, with your own authentication and error pages. The proxy forwards each request to the standard preview URL with a credential, even for public ports, so the traffic counts as activity. Daytona strips the credential headers before the request reaches the sandbox.
 
@@ -73,7 +73,7 @@ Create standard preview URLs to reach a service in a sandbox from code that cont
 
 A standard preview URL of a sandbox holds the bare UUID of the sandbox and the port, under the preview domain of its region. Its sandbox token is bound to the sandbox and grants access to every private endpoint on it. It does not expire and stays the same across restarts.
 
-Use standard preview URLs for programmatic access and API integrations where you control the HTTP headers. The UUID in the URL is not the sandbox ID that the API returns, which is tagged with its [region](./regions.md). The API returns the sandbox token, while the SDKs called with an API key return an access token scoped to the port. The returned token is an empty string for a public endpoint, because that endpoint needs no credential at all.
+Use standard preview URLs for programmatic access and integrations where you control the HTTP headers. The UUID in the URL is not the sandbox ID, which is tagged with its [region](./regions.md). Depending on how it is requested, the returned token is the sandbox token or a short-lived token scoped to the port, and it is empty for a public endpoint.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -104,17 +104,13 @@ response = requests.get(
 | --- | --- |
 | `port` | Sets the sandbox port to preview.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
 
-> **Notes:**
->
-> - **Lifetime:** The port-scoped access token expires after 1 hour by default, so call preview_link() again for a new one.
-
 ### Authenticate requests
 
 Authenticate requests to reach a private preview endpoint. An authenticated request carries a credential that the server checks before it forwards the request to the service.
 
-A private endpoint of a sandbox accepts a preview token or an API key with the sandbox write permission. Every credential is stripped before the request reaches the application.
+A private endpoint of a sandbox accepts a preview token or a [sandbox access token](./operations.md#create-an-access-token) that grants its port. Every credential is stripped before the request reaches the application.
 
-Send the standard preview token in a header, or an API key as a bearer token. From clients that cannot set headers, such as browser WebSockets, send the API key in the query string instead. Requests without a valid credential are refused, and browsers are redirected to the sign-in page instead.
+Send the standard preview token in a header, or a sandbox access token as a bearer token. From clients that cannot set headers, such as browser WebSockets, send the sandbox access token in the query string instead. Requests without a valid credential are refused, and browsers are redirected to the sign-in page instead.
 
 **CLI:**
 
@@ -123,13 +119,13 @@ Send the standard preview token in a header, or an API key as a bearer token. Fr
 curl -H "x-daytona-preview-token: 2fa41c900320a20409fd42dbc5629d38" \
   'https://3000-{sandboxUuid}.{previewDomain}'
 
-# Pass the API key in the query string from a client that cannot set headers
-curl 'https://3000-{sandboxUuid}.{previewDomain}/?daytona_token=<API_KEY>'
+# Pass a sandbox access token in the query string from a client that cannot set headers
+curl 'https://3000-{sandboxUuid}.{previewDomain}/?daytona_token=<SANDBOX_ACCESS_TOKEN>'
 ```
 
 | **Flag** | **Description** |
 | --- | --- |
-| `daytona_token` | Sets an API key from a client that cannot set headers.<br />**Rules:** a query parameter |
+| `daytona_token` | Sets a sandbox access token from a client that cannot set headers.<br />**Rules:** a query parameter |
 | `-H` | Sets a request header. |
 | `x-daytona-preview-token` | Sets the standard preview token.<br />**Rules:** a header, not a query parameter |
 
@@ -185,11 +181,7 @@ sandbox.ports.expire_signed_preview_links()
 | **Parameter** | **Description** |
 | --- | --- |
 | `port` | Sets the sandbox port the signed URL opens.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
-| `expires_in_seconds` | Sets the lifetime of the signed URL in seconds.<br />**Default:** `60`<br />**Minimum:** `1`<br />**Maximum:** `604800` |
-
-> **Notes:**
->
-> - **Effects:** Revoking signed preview URLs revokes every signed preview URL of the sandbox, on every port.
+| `expires_in_seconds` | Sets the lifetime of the signed URL in seconds.<br />**Default:** `60`<br />**Minimum:** `1`<br />**Maximum:** the deployment cap, `604800` by default |
 
 ### Token validation
 
@@ -204,12 +196,6 @@ Open a signed preview URL directly, because the URL holds the token and a reques
 ```bash
 curl 'https://3000-{token}.{previewDomain}'
 ```
-
-> **Notes:**
->
-> - **Compatibility:** The token is bound to its port, so a request with another port in the hostname fails.
-> - **Lifetime:** The port must remain exposed, so after you [unexpose the port](#unexpose-ports), its signed links fail until the port is exposed again. A signed link that has not expired by the time its port is exposed again works again.
-> - **Behaviour:** A signed link never creates a browser session and never redirects to sign in, so an invalid, expired, or revoked token fails for browsers and SDKs alike. Revocation reaches every proxy within about one second, and within 30 seconds if a proxy misses the invalidation event.
 
 ## Port operations
 
@@ -322,7 +308,7 @@ Sandbox activity is the traffic that marks a sandbox as in use and resets its id
 
 The activity of a sandbox includes only **authenticated** preview requests. Anonymous requests to public preview endpoints never reset its idle timer.
 
-Authenticate preview requests and streams, including WebSockets, to reset the [idle timeout](./linux-sandboxes.md#timeouts) of their sandbox. A request is authenticated when it carries a credential that [authenticate requests](#authenticate-requests) accepts or a browser sign-in session, or uses a signed preview URL. An authenticated request to a sandbox that is not running wakes it when it can be woken. The request fails while the sandbox starts or when it cannot be woken.
+Authenticate preview requests and streams, including WebSockets, to reset the [idle timeout](./lifecycle.md#timeouts) of their sandbox. A request is authenticated when it carries a credential that [authenticate requests](#authenticate-requests) accepts or a browser sign-in session, or uses a signed preview URL. An authenticated request to a sandbox that is not running wakes it when it can be woken. The request fails while the sandbox starts or when it cannot be woken.
 
 ## Use your own proxy
 
@@ -335,7 +321,7 @@ Place your own proxy in front of preview URLs to serve previews on a custom doma
 | **Header**                                | **Description**                         |
 | ----------------------------------------- | --------------------------------------- |
 | `X-Daytona-Preview-Token: {sandboxToken}` | Sends the preview token of the sandbox. |
-| `Authorization: Bearer {apiKey}`          | Sends a Daytona API key.                |
+| `Authorization: Bearer {accessToken}`     | Sends a sandbox access token.           |
 
 ## Permissions
 

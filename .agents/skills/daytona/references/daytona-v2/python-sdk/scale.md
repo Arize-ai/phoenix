@@ -2,7 +2,7 @@
 
 Sandbox scalability and concurrency.
 
-Scale is the amount of work that sandboxes can take on: how many sandboxes run at the same time, and how many resources each sandbox can use. A sandbox scales up when it gets more resources, and a fleet scales out when more sandboxes run in parallel.
+Scale is the amount of work that sandboxes can take on: how many sandboxes run at the same time, and how much each one can use. A sandbox scales up when it gets more resources, and a fleet scales out when more sandboxes run in parallel.
 
 Sandboxes are designed to be created and operated at high volume. Scale is measured in sandboxes: how many run at the same time, and how much compute each one can use.
 
@@ -10,7 +10,7 @@ Scale a single sandbox up by bursting beyond its guaranteed resources. Scale a f
 
 | **Dimension**          | **What scales**                              | **Methods**                                                                                                                                                                                           |
 | ---------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox** <br /> (vertical)     | vCPU, RAM, and disk of a single sandbox      | [**Custom resources**](./linux-sandboxes.md#resources) <br /> [**Resource limits**](./limits.md#sandbox-limits)                                                                          |
+| **Sandbox** <br /> (vertical)     | Cores, RAM, and disk of a single sandbox     | [**Custom resources**](./linux-sandboxes.md#resources) <br /> [**Resource limits**](./limits.md#sandbox-limits)                                                                          |
 | **Fleet** <br /> (horizontal)     | Number of sandboxes running simultaneously | [**Snapshot fan-out**](./snapshots.md)                                                                                                             |
 | **Workload** <br /> (concurrency) | Concurrent processes in a sandbox | [**Sessions**](./process-execution.md#session-operations) <br /> [**Background commands**](./process-execution.md#start-a-background-process) <br /> [**PTY sessions**](./pty.md) |
 
@@ -27,13 +27,13 @@ Sandbox scaling, or vertical scaling, is the sizing of a single sandbox: how muc
 
 The resources of a sandbox are fixed when the sandbox is created, and no operation resizes them. The requested resources are a guaranteed floor that is reserved when the sandbox is placed. Beyond that floor, the sandbox uses idle host capacity up to its resource limits.
 
-Size the guarantee for the average use of the sandbox, and let bursting absorb the peaks. For a fixed shape with no bursting, make every limit equal to its guarantee. The resources of a sandbox are **vCPU**, **memory**, and **disk**. Without set [limits](./limits.md#sandbox-limits), its CPU, memory, and disk burst up to the [sandbox limits](./limits.md#sandbox-limits) of your plan.
+Size the guarantee for the average use of the sandbox, and let bursting absorb the peaks. For a fixed shape, make every limit equal to its guarantee. Without set limits, a sandbox bursts up to 16 cores, or to its CPU guarantee when that is higher, and to the [sandbox limits](./limits.md#sandbox-limits) of memory and disk.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
-3. Enter the **Cores**
-4. Enter the **Memory**
-5. Enter the **Disk**
+3. Open the **Resources** section
+4. Enter the **CPU request**
+5. Enter the **Memory request**
 6. Click **Create Sandbox**
 
 **Custom resources:**
@@ -56,18 +56,12 @@ sandbox = daytona.v2.create(
 | --- | --- |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `Resources(cpu=2, memory=4, disk=16)` |
 | `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
-| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Results:** The returned sandbox has no resources until it is read again.
-> - **Behaviour:** A guarantee below its minimum is raised to the minimum when any guarantee is set. The CPU guarantee is raised to at least one core per 8 GiB of guaranteed memory.
+| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit<br />**Format:** a whole number of MiB |
+| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit<br />**Format:** a whole number of MiB |
 
 **Burst ceilings:**
 
-A sandbox bursts beyond its guarantee up to the [sandbox limits](./limits.md#sandbox-limits) of your plan; a value above them is rejected. The per-sandbox core and memory limits lower those ceilings and cannot raise them. CPU guarantees can be fractional, as small as 0.125 cores. Usage above the guarantee is billed as measured; see [billing](../platform/billing.md).
+A sandbox bursts beyond its guarantee up to its own CPU and memory limits, which stay within the [sandbox limits](./limits.md#sandbox-limits) of your plan; a limit above them is rejected. CPU guarantees can be fractional, as small as 0.125 cores. Usage above the guarantee is billed as measured; see [billing](../platform/billing.md).
 
 ```python
 from daytona import Daytona
@@ -84,23 +78,17 @@ sandbox = daytona.v2.create(
 | **Parameter** | **Description** |
 | --- | --- |
 | `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
-| `cpu_max` | Sets the CPU limit in cores.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
-| `memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
-
-> **Notes:**
->
-> - **Permissions:** The request requires the `write:sandboxes` permission.
-> - **Results:** The returned sandbox has no resources until it is read again.
-> - **Behaviour:** The sandbox boots with its CPU limit, so the CPU count inside the sandbox is the limit in vCPUs, 2 per core. A memory limit below the default memory guarantee lowers the guarantee when memory is not set.
+| `cpu_max` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit<br />**Format:** a whole number of MiB |
+| `memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a whole number of MiB |
 
 ## Fleet scaling
 
-Fleet scaling, or horizontal scaling, raises how many sandboxes run at once. Instead of packing unrelated work into one sandbox, each user, task, or agent gets its own.
+Fleet scaling, or horizontal scaling, raises how many sandboxes run at once. Instead of packing unrelated work into one sandbox, each user, task, or agent gets its own, and the fleet grows and shrinks with the work.
 
 The unit of fleet scaling is the sandbox. Each sandbox is a hardware-isolated virtual machine with its own guaranteed resources, so a failure inside one sandbox does not affect the others.
 
-Create one sandbox per user, task, or agent when work arrives, and delete it when the work is done. Creation is fast and asynchronous, so a fleet scales on demand. [Snapshot fan-out](./snapshots.md) starts each unit of work from the memory and disk of one prepared snapshot, so any number of identical sandboxes run from the same state. It works with Linux sandboxes, while macOS sandboxes start from a disk image instead, as [macOS snapshots](./macos-sandboxes.md#filesystem-snapshot) describes.
+Create one sandbox per user, task, or agent when work arrives, and delete it when the work is done. Start identical sandboxes from one prepared snapshot with [snapshot fan-out](./snapshots.md). Fan-out works with Linux sandboxes, while macOS sandboxes start from a [disk image](./images.md#capture-a-macos-sandbox) instead.
 
 **Python:**
 
@@ -129,11 +117,6 @@ print(results)
 | **Parameter** | **Description** |
 | --- | --- |
 | `snapshot` | Sets the snapshot that create_from_snapshot() restores from.<br />**Required**<br />**Format:** a snapshot name or ID<br />**Example:** `"my-snapshot"` |
-
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` and `delete:sandboxes` permissions.
-> - **Prerequisites:** The examples restore a snapshot named my-snapshot, so [create it](./snapshots.md#create-snapshots) first from a sandbox that holds the run.py script that each task runs. The snapshot must be ready.
 
 **Python (async):**
 
@@ -164,18 +147,13 @@ asyncio.run(main())
 | --- | --- |
 | `snapshot` | Sets the snapshot that create_from_snapshot() restores from.<br />**Required**<br />**Format:** a snapshot name or ID<br />**Example:** `"my-snapshot"` |
 
-> **Notes:**
->
-> - **Permissions:** The requests require the `write:sandboxes` and `delete:sandboxes` permissions.
-> - **Prerequisites:** The examples restore a snapshot named my-snapshot, so [create it](./snapshots.md#create-snapshots) first from a sandbox that holds the run.py script that each task runs. The snapshot must be ready.
-
 ## Workload concurrency
 
 Workload concurrency is the running of several processes at the same time in one sandbox. The operating system shares the CPU cores between the processes, so their work overlaps in time even when there are more processes than cores.
 
 The processes in a sandbox share the filesystem and network of the sandbox. Every command in a sandbox runs as a process, which either runs to completion before the caller continues or keeps running in the background while the caller moves on.
 
-Run an API server, a database, and background workers side by side in one sandbox, and reach their exposed ports through [previews](./preview.md). Run starts a process and waits for it, while start returns a handle immediately and the process continues in the background. [Sessions](./process-execution.md#session-operations) are shared shells: commands in a session run sequentially and share state, so parallelism comes from separate sessions or background processes. [Pseudo terminal (PTY) sessions](./pty.md) add interactive terminals.
+Run a web server, a database, and background workers side by side in one sandbox, and reach their exposed ports through [previews](./preview.md). Commands in one [session](./process-execution.md#session-operations) run in order and share state, so run parallel work in separate sessions or background processes. For interactive terminals, use [pseudo terminal (PTY) sessions](./pty.md).
 
 **Concurrent processes:**
 
@@ -198,7 +176,7 @@ print(response.stdout)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `argv` | Sets the argument vector that run() executes without a shell.<br />**Example:** `["python3", "-c", "print(1)"]` |
+| `argv` | Sets the argument vector that run() executes without a shell.<br />**Format:** a non-empty list of strings<br />**Example:** `["python3", "-c", "print(1)"]` |
 
 **Background commands:**
 
@@ -226,7 +204,7 @@ Plan a fleet within the [resources](./linux-sandboxes.md#resources) of each sand
 
 | **Control**                                   | **What it limits**                                                            | **Scope**    |
 | --------------------------------------------- | ----------------------------------------------------------------------------- | ------------ |
-| [**Resources**](./linux-sandboxes.md#resources) | Maximum vCPU, memory, and disk of a single sandbox                            | Sandbox      |
+| [**Resources**](./linux-sandboxes.md#resources) | Maximum cores, memory, and disk of a single sandbox                           | Sandbox      |
 | [**Concurrent sandboxes**](./limits.md#organization-limits) | Sandboxes that hold or are about to hold compute: `100` on Starter, `5000` on Team | Organization |
 | [**Credits**](../platform/billing.md)               | Spending across sandboxes; creates are rejected when the balance is exhausted | Organization |
 
@@ -234,13 +212,14 @@ Plan a fleet within the [resources](./linux-sandboxes.md#resources) of each sand
 
 Reclaim capacity to make compute and storage available to new work. A sandbox that has finished its work but still holds its resources keeps them from every other sandbox.
 
-A sandbox holds its compute and storage until it is deleted. The platform reclaims a spot sandbox automatically whenever it needs the capacity.
+A sandbox holds its compute and storage until it is deleted. The platform reclaims a spot sandbox automatically whenever it needs the capacity, and it never reclaims an on-demand sandbox.
 
-Delete sandboxes when their work is done to release compute and storage. See [preemption](./preemption.md) for how and when the platform reclaims [spot sandboxes](./preemption.md#spot-sandboxes).
+Delete sandboxes when their work is done to release compute and storage. See [preemption](./preemption.md) for how and when the platform reclaims [spot sandboxes](./preemption.md#spot-sandboxes). Deleting a sandbox discards its state, so read its results first.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
 3. Click **Delete**
+4. Click **Delete** in the dialog
 
 ### Operate at scale
 
@@ -248,7 +227,7 @@ Operate at scale to keep an application efficient at high creation rates. At tho
 
 A create retried with the same idempotency key returns the same sandbox instead of a new one. A wait on a sandbox holds one connection open until the sandbox reaches its target state.
 
-Make creates safe to retry with an [idempotency key](./linux-sandboxes.md#idempotency), and wait with long-polls, not tight polling. The SDKs wait on create until the sandbox runs, for up to 60 seconds by default. On the API, `wait` long-polls one sandbox, and the batch wait endpoint waits on many sandboxes over one connection. It returns once one of them reaches the target state or a terminal state, so repeat it with the IDs that are still starting until none remain.
+Make creates safe to retry with an [idempotency key](./linux-sandboxes.md#idempotency), and wait with long-polls, not tight polling. A batch wait covers many sandboxes over one connection and returns once one of them reaches the target state or a terminal state.
 
 **API:**
 
@@ -277,5 +256,5 @@ done
 | **Field** | **Description** |
 | --- | --- |
 | `ids` | Sets the sandboxes that the batch wait waits on. The response lists each of them that belongs to the project with its current status, and leaves out other IDs.<br />**Required**<br />**Format:** a comma-separated list of up to 200 sandbox IDs |
-| `timeout_ms` | Sets the time in milliseconds that one batch wait request blocks.<br />**Example:** `60000` |
+| `timeout_ms` | Sets the time in milliseconds that one batch wait request blocks.<br />**Default:** `30000`<br />**Minimum:** `0`<br />**Maximum:** `60000` |
 | `wait` | Sets the state to wait for.<br />**Example:** `running` |

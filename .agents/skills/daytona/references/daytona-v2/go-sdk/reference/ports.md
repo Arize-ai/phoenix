@@ -117,8 +117,9 @@ func (p *Ports) PreviewLink(ctx context.Context, port int) (*PreviewLink, error)
 
 PreviewLink returns a preview URL and token, privately exposing port first
 if needed. Public endpoints return an empty token. Private endpoints prefer
-a newly minted token scoped to this port alone; caller-supplied sandbox
-credentials and mint failures retain a usable preview route's token.
+a newly minted token scoped to this port alone, minted in place of the
+preview route's token (the route is then not called); caller-supplied
+sandbox credentials and mint failures use the preview route's token.
 A mint failure is returned when the route has no URL or private token.
 Invalid or reserved preview ports return ErrBadRequest locally.
 Deleted or deleting sandboxes return ErrConflict.

@@ -22,6 +22,8 @@
 - [ManifestImageSource](#manifestimagesource)
 - [ListSandboxesOptions](#listsandboxesoptions)
 - [MacosResources](#macosresources)
+- [OutboundProxyInput](#outboundproxyinput)
+- [OutboundProxy](#outboundproxy)
 - [OrganizationLimits](#organizationlimits)
 - [ProjectApiKey](#projectapikey)
 - [UsageLimit](#usagelimit)
@@ -34,6 +36,7 @@
 - [SnapshotKind](#snapshotkind)
 - [LifecycleAction](#lifecycleaction)
 - [DISABLED: `int`](#disabled-int)
+- [RegistryKind](#registrykind)
 
 ## DaytonaConfig
 
@@ -122,7 +125,7 @@ stays cached and its calls fail).
 
 ```python
 @property
-def v0() -> _DaytonaV0
+def v0() -> DaytonaV0Client
 ```
 
 The v0 client (the bundled 0.x `Daytona`), built on first access.
@@ -178,7 +181,7 @@ stays cached and its calls fail).
 
 ```python
 @property
-def v0() -> _AsyncDaytonaV0
+def v0() -> AsyncDaytonaV0Client
 ```
 
 The v0 client (the bundled 0.x `AsyncDaytona`), built on first access.
@@ -233,6 +236,13 @@ def volumes() -> VolumesService
 def secrets() -> SecretsService
 ```
 
+#### DaytonaV2Client.registries
+
+```python
+@property
+def registries() -> RegistriesService
+```
+
 #### DaytonaV2Client.reservations
 
 ```python
@@ -267,7 +277,7 @@ def create(image: Optional[str] = None,
            resources: Optional[Resources] = None,
            ports: Optional[Sequence[PortMapping]] = None,
            volumes: Optional[Sequence[VolumeMount]] = None,
-           secrets: Optional[Sequence[str]] = None,
+           secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
            spot: Optional[bool] = None,
            persistent: Optional[bool] = None,
            user: Optional[str] = None,
@@ -364,7 +374,12 @@ for `create_from_snapshot`, `create_from_build` and
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
-`Sandbox.update_network_policy`.
+`Sandbox.update_network_policy`. Its `outbound_proxy`
+(`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
+forward proxy; macOS sandboxes refuse it.
+
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects with `name` and an optional `env` alias.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
@@ -383,7 +398,7 @@ def create_from_build(builder: ImageBuilder,
                       resources: Optional[Resources] = None,
                       ports: Optional[Sequence[PortMapping]] = None,
                       volumes: Optional[Sequence[VolumeMount]] = None,
-                      secrets: Optional[Sequence[str]] = None,
+                      secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                       spot: Optional[bool] = None,
                       persistent: Optional[bool] = None,
                       user: Optional[str] = None,
@@ -415,7 +430,10 @@ build (image status `failed` or `error`) raises
 `build_timeout` raises `ImageBuildTimeoutError` (a
 `RequestTimeoutError`); both carry the image's `image_id`, and
 in both cases no sandbox exists (the timed-out build keeps running).
-Then the sandbox is created exactly as by `create` with the same
+A suspended organization (`OrgSuspendedError`) or a project at
+its monthly budget (`ProjectBudgetExceededError`) refuses a new
+Dockerfile build; a bare registry builder is an import, not refused
+there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
 keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
 
@@ -472,7 +490,7 @@ def create_macos(image: str,
                  name: Optional[str] = None,
                  env: Optional[Mapping[str, str]] = None,
                  labels: Optional[Mapping[str, str]] = None,
-                 secrets: Optional[Sequence[str]] = None,
+                 secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                  ports: Optional[Sequence[PortMapping]] = None,
                  persistent: Optional[bool] = None,
                  lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
@@ -521,7 +539,7 @@ Creating macOS sandboxes requires macOS access enabled for the organization;
 otherwise the API answers `403`
 `FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
 
-`secrets` attaches project secrets by name, as on `create`.
+`secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
 
@@ -573,7 +591,8 @@ derives the same key as the first one, a lost race between two such
 callers still yields one sandbox. A new sandbox becomes searchable
 shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
-`SearchNotConfiguredError` (501).
+`SearchNotConfiguredError` (501). Each page read is retried
+after a transient failure as `iter` retries it.
 
 `region` selects a region the way it selects one for a create: a
 named region returns only sandboxes in that region (sent as the
@@ -635,8 +654,9 @@ Return the monthly spend budget of the API key's project.
 An unset budget is returned with nullable limit and period fields. The key needs the
 `read:spending` permission. Spend is calculated at list price, before
 credits, and lags usage by several minutes. While the project is over
-its budget, creating or starting a sandbox in it raises
-`ProjectBudgetExceededError`.
+its budget, creating, starting, resuming, restarting or forking a
+sandbox in it, reserving or renewing a Mac, or starting a Dockerfile
+image build raises `ProjectBudgetExceededError`.
 
 #### DaytonaV2Client.iter
 
@@ -740,8 +760,15 @@ def search(*,
 
 Search sandboxes across every region (`GET /sandboxes/search`), one page.
 
-Every parameter is optional and they combine as AND. `q` is free text
-over name and image (or an exact id); `name_prefix`/`id_prefix` match
+Every parameter is optional and they combine as AND; `None` omits a
+filter, while an empty `states` / `sandbox_class` / `region` list
+or empty `labels` is refused (`BadRequestError`) rather than
+read as "no filter". `q` is free text
+matched word by word: a sandbox matches when any word of `q` is a
+word of its name or image reference (whole words, no prefix matching),
+and a `q` shaped like a sandbox id also matches that sandbox. Results
+follow `sort` / `order` only, never relevance.
+`name_prefix`/`id_prefix` match
 the start of the name or id; `states`, `sandbox_class` and
 `region` accept a single value or a list (any-of). A `region` that
 contains other regions (a geo group, or `earth`) matches every
@@ -784,6 +811,51 @@ disabled; 503 (`SearchUnavailableError` with
 callers may fall back to `list`, which reads the plain list
 route on a deployment without search.
 
+#### DaytonaV2Client.search\_iter
+
+```python
+def search_iter(*,
+                q: Optional[str] = None,
+                name_prefix: Optional[str] = None,
+                id_prefix: Optional[str] = None,
+                states: Optional[Union[SearchSandboxState, Sequence[SearchSandboxState]]] = None,
+                sandbox_class: Optional[Union[SandboxClass, Sequence[SandboxClass]]] = None,
+                region: Optional[Union[str, Sequence[str]]] = None,
+                image_ref: Optional[str] = None,
+                image_ref_prefix: Optional[str] = None,
+                labels: Optional[Mapping[str, str]] = None,
+                persistent: Optional[bool] = None,
+                spot: Optional[bool] = None,
+                forked_from: Optional[str] = None,
+                min_cores: Optional[float] = None,
+                max_cores: Optional[float] = None,
+                min_memory_mib: Optional[int] = None,
+                max_memory_mib: Optional[int] = None,
+                min_disk_mib: Optional[int] = None,
+                max_disk_mib: Optional[int] = None,
+                created_start_at: Optional[SearchTimestamp] = None,
+                created_end_at: Optional[SearchTimestamp] = None,
+                updated_start_at: Optional[SearchTimestamp] = None,
+                updated_end_at: Optional[SearchTimestamp] = None,
+                last_activity_start_at: Optional[SearchTimestamp] = None,
+                last_activity_end_at: Optional[SearchTimestamp] = None,
+                sort: Optional[SearchSort] = None,
+                order: Optional[SearchOrder] = None,
+                limit: Optional[int] = None,
+                cursor: Optional[str] = None) -> Iterator[Sandbox]
+```
+
+Every sandbox `search` matches, walking its pages one by one.
+
+Takes `search`'s filters, sort and order (`limit` is the page
+size; `cursor` starts the walk at that page) and reads one page per
+step, only as far as the caller iterates. Pages are retried and
+resumed as `iter`'s are: a transient failure is read again, up
+to three reads, and the error that ends the walk carries
+`page_cursor`; `search_iter(..., cursor=error.page_cursor)` with
+the same filters resumes with that page. A next cursor already seen
+ends the walk. Search is eventually consistent (see `search`).
+
 #### DaytonaV2Client.start
 
 ```python
@@ -820,7 +892,7 @@ async def create(image: Optional[str] = None,
                  resources: Optional[Resources] = None,
                  ports: Optional[Sequence[PortMapping]] = None,
                  volumes: Optional[Sequence[VolumeMount]] = None,
-                 secrets: Optional[Sequence[str]] = None,
+                 secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                  spot: Optional[bool] = None,
                  persistent: Optional[bool] = None,
                  user: Optional[str] = None,
@@ -917,7 +989,12 @@ for `create_from_snapshot`, `create_from_build` and
 
 `network_policy` sets the sandbox's egress policy from its first boot
 (`None` sends an explicit "no policy"); change it later with
-`AsyncSandbox.update_network_policy`.
+`AsyncSandbox.update_network_policy`. Its `outbound_proxy`
+(`OutboundProxyInput`) sends web egress through an HTTP or HTTPS
+forward proxy; macOS sandboxes refuse it.
+
+`secrets` accepts project secret names or `SandboxSecretAttachment`
+objects with `name` and an optional `env` alias.
 
 Creating Linux sandboxes requires Linux access enabled for the organization.
 Otherwise a caller holding `write:sandboxes` gets
@@ -963,7 +1040,7 @@ async def create_macos(image: str,
                        name: Optional[str] = None,
                        env: Optional[Mapping[str, str]] = None,
                        labels: Optional[Mapping[str, str]] = None,
-                       secrets: Optional[Sequence[str]] = None,
+                       secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                        ports: Optional[Sequence[PortMapping]] = None,
                        persistent: Optional[bool] = None,
                        lifecycle_policy: Optional[LifecyclePolicyOptions] = None,
@@ -1012,7 +1089,7 @@ Creating macOS sandboxes requires macOS access enabled for the organization;
 otherwise the API answers `403`
 `FEATURE_NOT_ENABLED` (raised as `FeatureNotEnabledError`).
 
-`secrets` attaches project secrets by name, as on `create`.
+`secrets` attaches project secrets by name or alias, as on `create`.
 Their values are available to HTTPS requests to the secret's allowed
 domains without entering the sandbox. Attaching needs `read:secrets`.
 
@@ -1039,7 +1116,7 @@ async def create_from_build(builder: ImageBuilder,
                             resources: Optional[Resources] = None,
                             ports: Optional[Sequence[PortMapping]] = None,
                             volumes: Optional[Sequence[VolumeMount]] = None,
-                            secrets: Optional[Sequence[str]] = None,
+                            secrets: Optional[Sequence[Union[str, SandboxSecretAttachment]]] = None,
                             spot: Optional[bool] = None,
                             persistent: Optional[bool] = None,
                             user: Optional[str] = None,
@@ -1071,7 +1148,10 @@ build (image status `failed` or `error`) raises
 `build_timeout` raises `ImageBuildTimeoutError` (a
 `RequestTimeoutError`); both carry the image's `image_id`, and
 in both cases no sandbox exists (the timed-out build keeps running).
-Then the sandbox is created exactly as by `create` with the same
+A suspended organization (`OrgSuspendedError`) or a project at
+its monthly budget (`ProjectBudgetExceededError`) refuses a new
+Dockerfile build; a bare registry builder is an import, not refused
+there, and only the sandbox create can refuse it. Then the sandbox is created exactly as by `create` with the same
 keywords — `wait_seconds` is the create's
 own wait, and the create never raises because of how that wait ended.
 
@@ -1136,7 +1216,8 @@ derives the same key as the first one, a lost race between two such
 callers still yields one sandbox. A new sandbox becomes searchable
 shortly after its create. Sandboxes that are `destroyed` or
 `destroying` are left out. A deployment without search raises
-`SearchNotConfiguredError` (501).
+`SearchNotConfiguredError` (501). Each page read is retried
+after a transient failure as `iter` retries it.
 
 `region` selects a region the way it selects one for a create: a
 named region returns only sandboxes in that region (sent as the
@@ -1176,8 +1257,9 @@ Return the monthly spend budget of the API key's project.
 An unset budget is returned with nullable limit and period fields. The key needs the
 `read:spending` permission. Spend is calculated at list price, before
 credits, and lags usage by several minutes. While the project is over
-its budget, creating or starting a sandbox in it raises
-`ProjectBudgetExceededError`.
+its budget, creating, starting, resuming, restarting or forking a
+sandbox in it, reserving or renewing a Mac, or starting a Dockerfile
+image build raises `ProjectBudgetExceededError`.
 
 #### AsyncDaytonaV2Client.get\_limits
 
@@ -1246,8 +1328,15 @@ async def search(*,
 
 Search sandboxes across every region (`GET /sandboxes/search`), one page.
 
-Every parameter is optional and they combine as AND. `q` is free text
-over name and image (or an exact id); `name_prefix`/`id_prefix` match
+Every parameter is optional and they combine as AND; `None` omits a
+filter, while an empty `states` / `sandbox_class` / `region` list
+or empty `labels` is refused (`BadRequestError`) rather than
+read as "no filter". `q` is free text
+matched word by word: a sandbox matches when any word of `q` is a
+word of its name or image reference (whole words, no prefix matching),
+and a `q` shaped like a sandbox id also matches that sandbox. Results
+follow `sort` / `order` only, never relevance.
+`name_prefix`/`id_prefix` match
 the start of the name or id; `states`, `sandbox_class` and
 `region` accept a single value or a list (any-of). A `region` that
 contains other regions (a geo group, or `earth`) matches every
@@ -1307,6 +1396,51 @@ without a retry. The error the walk itself raises carries
 `page_cursor`, the cursor of the page that failed:
 `iter(cursor=error.page_cursor)` resumes with that page, after the
 items already yielded (`None`: the walk's first page).
+
+#### AsyncDaytonaV2Client.search\_iter
+
+```python
+async def search_iter(*,
+                      q: Optional[str] = None,
+                      name_prefix: Optional[str] = None,
+                      id_prefix: Optional[str] = None,
+                      states: Optional[Union[SearchSandboxState, Sequence[SearchSandboxState]]] = None,
+                      sandbox_class: Optional[Union[SandboxClass, Sequence[SandboxClass]]] = None,
+                      region: Optional[Union[str, Sequence[str]]] = None,
+                      image_ref: Optional[str] = None,
+                      image_ref_prefix: Optional[str] = None,
+                      labels: Optional[Mapping[str, str]] = None,
+                      persistent: Optional[bool] = None,
+                      spot: Optional[bool] = None,
+                      forked_from: Optional[str] = None,
+                      min_cores: Optional[float] = None,
+                      max_cores: Optional[float] = None,
+                      min_memory_mib: Optional[int] = None,
+                      max_memory_mib: Optional[int] = None,
+                      min_disk_mib: Optional[int] = None,
+                      max_disk_mib: Optional[int] = None,
+                      created_start_at: Optional[SearchTimestamp] = None,
+                      created_end_at: Optional[SearchTimestamp] = None,
+                      updated_start_at: Optional[SearchTimestamp] = None,
+                      updated_end_at: Optional[SearchTimestamp] = None,
+                      last_activity_start_at: Optional[SearchTimestamp] = None,
+                      last_activity_end_at: Optional[SearchTimestamp] = None,
+                      sort: Optional[SearchSort] = None,
+                      order: Optional[SearchOrder] = None,
+                      limit: Optional[int] = None,
+                      cursor: Optional[str] = None) -> AsyncIterator[AsyncSandbox]
+```
+
+Every sandbox `search` matches, walking its pages one by one.
+
+Takes `search`'s filters, sort and order (`limit` is the page
+size; `cursor` starts the walk at that page) and reads one page per
+step, only as far as the caller iterates. Pages are retried and
+resumed as `iter`'s are: a transient failure is read again, up
+to three reads, and the error that ends the walk carries
+`page_cursor`; `search_iter(..., cursor=error.page_cursor)` with
+the same filters resumes with that page. A next cursor already seen
+ends the walk. Search is eventually consistent (see `search`).
 
 #### AsyncDaytonaV2Client.start
 
@@ -1399,6 +1533,8 @@ Settings unavailable for the sandbox's class and persistence are rejected before
 sending the request. `delete` is available everywhere; `stop` requires
 persistence and is unavailable on GPU sandboxes. `pause` requires a
 persistent Linux sandbox. Pause macOS explicitly with `daytona.v2.Sandbox.pause`.
+`wake_on_request=True` requires persistent Linux; incoming authenticated toolbox, SSH and private-preview
+requests start a stopped or resume a paused sandbox. `False` disables it.
 
 A deadline is the earliest time its action runs, not an exact time: the
 platform acts on it shortly after it passes, so a sandbox can still be
@@ -1410,6 +1546,7 @@ running for some seconds after `timeout_at` / `idle_timeout_at`.
 - `on_timeout` _LifecycleAction_
 - `idle_expiry_seconds` _int_
 - `on_idle_timeout` _LifecycleAction_
+- `wake_on_request` _bool_
 
 ## ListResult
 
@@ -1474,6 +1611,7 @@ class NetworkPolicyInput(TypedDict, total=False)
 - `block_all` _bool \| None_
 - `allow_cidrs` _Sequence\[str\]_
 - `allow_domains` _Optional\[Sequence\[str\]\]_
+- `outbound_proxy` _Optional\[OutboundProxyInput\]_
 
 ## NetworkPolicy
 
@@ -1488,6 +1626,7 @@ class NetworkPolicy()
 - `block_all` _bool = False_
 - `allow_cidrs` _tuple\[str, ...\] = ()_
 - `allow_domains` _Optional\[tuple\[str, ...\]\] = None_
+- `outbound_proxy` _Optional\[OutboundProxy\] = None_
 
 ## NetworkPolicyInfo
 
@@ -1647,6 +1786,44 @@ at creation.
 - `memory` _Optional\[float\] = None_
 - `disk` _Optional\[float\] = None_
 
+## OutboundProxyInput
+
+```python
+class OutboundProxyInput(TypedDict)
+```
+
+The HTTP or HTTPS forward proxy a network policy sends web egress through.
+
+`url` is `http://` or `https://`, a host and an optional port.
+`credentials_secret` names a project secret whose value is
+`username:password`, sent to the proxy as basic proxy authorization; it
+needs an `https` URL, and the secret's `allowed_domains` must include
+the proxy host (`["*"]` for an IP address host). Omitting it, or passing
+`None` or `""`, uses the proxy without credentials. macOS sandboxes
+refuse an outbound proxy.
+
+**Attributes**:
+
+- `url` _str_
+- `credentials_secret` _NotRequired\[Optional\[str\]\]_
+
+## OutboundProxy
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class OutboundProxy()
+```
+
+The forward proxy a policy sends egress through, as the API reports it.
+
+`url` is normalized (`<scheme>://<host>:<port>`); `credentials_secret`
+is `None` when the proxy is used without credentials.
+
+**Attributes**:
+
+- `url` _str_
+- `credentials_secret` _Optional\[str\] = None_
+
 ## OrganizationLimits
 
 ```python
@@ -1784,3 +1961,12 @@ read back raised; `0` and anything below -1 are rejected.
 
 `timeout_seconds` does NOT accept it: the timeout cannot be disabled, so
 `timeout_seconds` must be `>= 1` (`-1` and `0` are rejected).
+
+## RegistryKind
+
+```python
+RegistryKind = Literal['basic', 'ghcr', 'gcr', 'ecr', 'ecr_role', 'unknown']
+```
+
+How a registry credential authenticates; `unknown` for a kind this
+release does not know (the wire string is on `raw_kind`).

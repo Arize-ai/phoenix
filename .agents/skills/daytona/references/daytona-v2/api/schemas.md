@@ -62,6 +62,7 @@
 - [ForkSandboxRequest](#forksandboxrequest)
 - [Health](#health)
 - [Image](#image)
+- [ImageBuildPage](#imagebuildpage)
 - [ImageConversion](#imageconversion)
 - [ImageOrigin](#imageorigin)
 - [ImagePage](#imagepage)
@@ -164,7 +165,6 @@
 - [SandboxSecrets](#sandboxsecrets)
 - [SandboxStatus](#sandboxstatus)
 - [SandboxUsage](#sandboxusage)
-- [SandboxUsageHistory](#sandboxusagehistory)
 - [Secret](#secret)
 - [SecretPage](#secretpage)
 - [SecretSearchPage](#secretsearchpage)
@@ -204,6 +204,7 @@
 - [UpdateOrganizationRegionRequest](#updateorganizationregionrequest)
 - [UpdateOrganizationRequest](#updateorganizationrequest)
 - [UpdateOrganizationRoleRequest](#updateorganizationrolerequest)
+- [UpdatePersistentLifecycleDefaults](#updatepersistentlifecycledefaults)
 - [UpdatePreviewWarningRequest](#updatepreviewwarningrequest)
 - [UpdateProjectApiKeyRequest](#updateprojectapikeyrequest)
 - [UpdateProjectLifecyclePolicyRequest](#updateprojectlifecyclepolicyrequest)
@@ -214,7 +215,6 @@
 - [UpdateSecretRequest](#updatesecretrequest)
 - [UpdateServiceAccountRequest](#updateserviceaccountrequest)
 - [UsagePeriodPage](#usageperiodpage)
-- [UsageReport](#usagereport)
 - [User](#user)
 - [V0MigrationSummary](#v0migrationsummary)
 - [V0SandboxImport](#v0sandboximport)
@@ -252,6 +252,7 @@
 - [DesktopEnvironment](#desktopenvironment)
 - [DesktopResolution](#desktopresolution)
 - [ApiErrorCode](#apierrorcode)
+- [ImageBuild](#imagebuild)
 - [ImageRetention](#imageretention)
 - [ImageSourceValue](#imagesourcevalue)
 - [ImportedFrom](#importedfrom)
@@ -307,15 +308,12 @@
 - [SandboxSecretAttachmentBinding](#sandboxsecretattachmentbinding)
 - [SandboxSecretBinding](#sandboxsecretbinding)
 - [SandboxUsageSample](#sandboxusagesample)
-- [UsageHistoryResolution](#usagehistoryresolution)
-- [UsagePeriod](#usageperiod)
 - [SecretSearchListItem](#secretsearchlistitem)
+- [OutboundProxySettings](#outboundproxysettings)
 - [SnapshotClass](#snapshotclass)
 - [SnapshotListItem](#snapshotlistitem)
 - [SsoConnection](#ssoconnection)
 - [BillingUsagePeriod](#billingusageperiod)
-- [UsageReportEntry](#usagereportentry)
-- [UsageReportResolution](#usagereportresolution)
 - [V0Sandbox](#v0sandbox)
 - [VolumeStatus](#volumestatus)
 - [VolumeSearchListItem](#volumesearchlistitem)
@@ -326,6 +324,9 @@
 - [ChargeStatus](#chargestatus)
 - [OidcProvider](#oidcprovider)
 - [CpuArchitecture](#cpuarchitecture)
+- [ImageBuildCause](#imagebuildcause)
+- [ImageBuildChargeStatus](#imagebuildchargestatus)
+- [ImageBuildStatus](#imagebuildstatus)
 - [InvitationStatus](#invitationstatus)
 - [InvoicePaymentStatus](#invoicepaymentstatus)
 - [InvoiceStatus](#invoicestatus)
@@ -334,15 +335,16 @@
 - [MsaCommitType](#msacommittype)
 - [MsaStatus](#msastatus)
 - [MsaDiscountType](#msadiscounttype)
+- [OutboundProxy](#outboundproxy)
 - [PaymentMethodBrand](#paymentmethodbrand)
 - [UncoveredResourceKind](#uncoveredresourcekind)
 - [EffectiveLinuxLifecyclePolicies](#effectivelinuxlifecyclepolicies)
 - [EffectiveMacosLifecyclePolicies](#effectivemacoslifecyclepolicies)
 - [EphemeralLifecycleDefaults](#ephemerallifecycledefaults)
+- [PersistentLifecycleDefaults](#persistentlifecycledefaults)
 - [PortProtocol](#portprotocol)
 - [UsageCharge](#usagecharge)
 - [UsagePeriodStatus](#usageperiodstatus)
-- [UsageResources](#usageresources)
 - [MacPrice](#macprice)
 - [EffectiveLifecyclePolicy](#effectivelifecyclepolicy)
 - [TimeoutSource](#timeoutsource)
@@ -644,7 +646,7 @@ Settings for creating a macOS sandbox.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
-| `name` | string | Yes | The key's display name. |
+| `name` | string | Yes | The key's display name: at most 128 characters after trimming, with no control characters. |
 | `org_permissions` | array of string | Yes | The organization permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. A project permission is not a valid value here. |
 
 ## CreateOrganizationRegionRequest
@@ -678,7 +680,7 @@ The body of an organization-region create.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `expires_at` | string (date-time) \| null | No | Optional expiry; must be in the future. Absent means it never expires. |
-| `name` | string \| null | No | The key's display name. |
+| `name` | string \| null | No | The key's display name: at most 128 characters after trimming, with no control characters. Absent or blank names the key `default`. |
 | `project_permissions` | array of string | Yes | The project permissions the key holds. Required, with at least one entry: a key never gets a default or implied permission set. |
 | `service_account_id` | string (uuid) \| null | No | The service account that owns this key, or `null` for the current user. |
 | `sync_to_v0` | boolean \| null | No | Whether the v0 ↔ v2 key sync may copy this key to Daytona v0. Absent = `true`. Only a key a person mints in the organization's `default` project is ever copied; elsewhere the field is ignored and the response says `false`. A Daytona v0 copy can read every sandbox, snapshot and registry of the organization on Daytona v0, which has no read permissions; `false` keeps the key on this platform only. Change it later by updating the API key. |
@@ -760,20 +762,20 @@ Settings for creating a Linux sandbox from an image.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `cores_max` | number (double) \| null | No | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at. A positive multiple of 0.5; the system or plan cap when omitted. |
+| `cores_max` | number (double) \| null | No | Maximum CPU, in cores (1 core = 2 vCPUs): the size the sandbox boots at. A positive multiple of 0.5, up to 64 cores and your organization's plan limit. Defaults to 16 cores, or to `cpu` rounded up to a multiple of 0.5 when that is larger, within the same limits. |
 | `cpu` | number (double) \| null | No | Reserved CPU, in cores (1 core = 2 vCPUs). |
 | `cpu_arch` | string \| null | No | The CPU architecture the sandbox requires. Omit it to use the region default — unless the image was imported from Daytona v0 and `cpu_type` is omitted too, in which case the architecture that image was imported for is used. |
 | `cpu_type` | string \| null | No | Preferred CPU type. |
 | `create_timeout_seconds` | integer (int64) \| null | No | Seconds allowed for the sandbox to reach `running`. Defaults to 3600; `-1` uses the maximum. |
 | `desktop` | [DesktopConfig](#desktopconfig) | No | Provision a Linux desktop. An empty object selects XFCE at 1280×720. Requires desktop creates to be enabled. Boot limits must be at least 1 core and 2048 MiB for XFCE, or 2 cores and 8192 MiB for GNOME. |
-| `disk_max_mib` | integer (int32) \| null | No | Per-sandbox disk limit in MiB. Same semantics as `cores_max`; when restoring a snapshot, it must equal the captured disk size or be absent. |
+| `disk_max_mib` | integer (int32) \| null | No | Per-sandbox disk limit in MiB, up to the most disk a sandbox can have and your organization's plan limit. Defaults to 256 GiB (262144 MiB), or to `disk_mib` when that is larger, within the same limits; when restoring a snapshot, it must equal the captured disk size or be absent. |
 | `disk_mib` | integer (int32) \| null | No | Writable disk size in MiB. |
 | `env` | map of string | No | Sandbox-specific environment variables (real values, verbatim). Names must be POSIX-ish identifiers (`[A-Za-z_][A-Za-z0-9_]*`). Names the platform reserves for its own use, including every `DAYTONA_*` name other than `DAYTONA_API_URL`, `DAYTONA_OTEL_ENDPOINT` and `DAYTONA_DOCKER_START` (so `DAYTONA_SANDBOX_TOKEN` too), fail the create with 400 naming the key. |
 | `idempotency_key` | string \| null | No | Key used to replay the same create operation safely. |
 | `image` | string \| null | No | Image name or `img_…` id. Omit to boot the platform default image. |
 | `labels` | map of string | No | User-defined labels. |
 | `lifecycle_policy` | null \| [UpdateSandboxLifecyclePolicyRequest](#updatesandboxlifecyclepolicyrequest) | No | Automatic timeout and idle-expiry behavior. |
-| `memory_max_mib` | integer (int32) \| null | No | Per-sandbox memory limit in MiB; same semantics as `cores_max`. |
+| `memory_max_mib` | integer (int32) \| null | No | Per-sandbox memory limit in MiB. Defaults to the most memory a sandbox can have. |
 | `memory_mib` | integer (int32) \| null | No | Reserved memory in MiB. |
 | `name` | string \| null | No | Sandbox name. A name is generated when omitted. |
 | `network_policy` | null \| [SetSandboxNetworkPolicyRequest](#setsandboxnetworkpolicyrequest) | No | Outbound network rules applied to the sandbox. |
@@ -892,10 +894,10 @@ A token exchange request accepted as JSON or form data.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped token. Any other value is refused; the parameter may not be repeated. |
+| `audience` | string \| null | No | Target audience. Omit it, or send `daytona:api`, for a project-scoped token; send `daytona:analytics` for an organization-scoped analytics token, or `daytona:analytics:project` for a project-scoped analytics token. Any other value is refused; the parameter may not be repeated. |
 | `grant_type` | string | Yes | Must be `urn:ietf:params:oauth:grant-type:token-exchange`. |
 | `org_id` | string (uuid) \| null | No | The organization for the analytics token. Required when `audience` is `daytona:analytics`; omitted (or `null`) otherwise. |
-| `project_id` | string (uuid) \| null | No | The project for the API token. Required when `audience` is absent or `daytona:api`; omitted (or `null`) when `audience` is `daytona:analytics`. |
+| `project_id` | string (uuid) \| null | No | The project for the token. Required when `audience` is absent, `daytona:api`, or `daytona:analytics:project`; omitted (or `null`) when `audience` is `daytona:analytics`. |
 | `resource` | string \| null | No | RFC 8693 target resource. Explicit down-scoping is not supported; omit this parameter. |
 | `scope` | string \| null | No | RFC 8693 scope request. Explicit down-scoping is not supported; omit this parameter. |
 | `subject_token` | string | Yes | The sign-in token. It must match the bearer token on the request. |
@@ -903,21 +905,21 @@ A token exchange request accepted as JSON or form data.
 
 ## ForkSandboxOperation
 
-The result of forking a sandbox.
+The result of forking a sandbox. A Windows child counts toward the organization's Windows sandbox limit.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `forked_from` | string | Yes | The ID of the source sandbox. |
 | `id` | string | Yes | The ID of the new fork. |
-| `status` | string | Yes | The fork's status at acceptance, always `pending`. A memory fork then lands `paused` and a disk-only fork lands `stopped`; a fork of a `running` source is brought up automatically. |
+| `status` | string | Yes | Always `pending` at acceptance. A successful Windows fork goes directly to `running` with its own identity; a Windows child left `stopped` does not start automatically. On Linux and macOS, a child of a running source starts or resumes automatically; a child of a paused or stopped source stays `paused` if memory was copied, otherwise `stopped`. |
 | `toolbox_proxy_url` | string | Yes | The fork’s toolbox base URL in its source region, also returned by `GET /sandboxes/{id}`. |
 
 ## ForkSandboxRequest
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `memory` | boolean \| null | No | Whether to include memory (default `true`), allowing the fork to continue running processes. `false` copies only the disk and starts fresh, without pausing the source. A stopped source is always copied disk-only. macOS supports disk-only forks: omitted selects disk-only, and `true` returns `409 NOT_SUPPORTED_FOR_CLASS`. |
-| `name` | string \| null | No | Optional name for the fork (defaults to "<source>-fork"). |
+| `memory` | boolean \| null | No | Whether to copy memory so the child can continue the source's running processes. On Linux, the default is `true`; `false` copies only the disk, and a stopped source is always copied disk-only. On Windows, omit this field or pass `true` for a live memory fork; `false` is unsupported. On macOS, omit this field or pass `false` for a disk-only fork; `true` is unsupported. |
+| `name` | string \| null | No | Name for the new sandbox. Defaults to `<source>-fork` if that is a valid name, otherwise a generated name. |
 
 ## Health
 
@@ -947,6 +949,7 @@ API health and build identity.
 | `format_version` | integer (int32) | Yes | Image format version: `1` for images imported from Daytona v0, `2` for the current format. See `status` for image readiness. |
 | `id` | string | Yes | The image ID. |
 | `imported_from` | [ImportedFrom](#importedfrom) | No | The source platform and resource ID when this image was imported. |
+| `last_build` | null \| [ImageBuild](#imagebuild) | No | The image's newest build, or null for an image that was not built from a Dockerfile, including every platform image. In `GET /images/search` results it is read from the search index, so it can briefly lag a build that just started or ended. |
 | `layer_count` | integer (int32) \| null | No | The number of filesystem layers, or null until the build completes. |
 | `name` | string \| null | No | The image name, or null for an anonymous image. |
 | `origin` | string | Yes | How the image was created. |
@@ -957,6 +960,15 @@ API health and build identity.
 | `source` | null \| [ImageSourceValue](#imagesourcevalue) | No | The image source. |
 | `status` | string | Yes | The build status. |
 | `updated_at` | string (date-time) | Yes | When the image was last updated. |
+
+## ImageBuildPage
+
+Page of image builds (`GET /images/{id}/builds`).
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `image_builds` | array of [ImageBuild](#imagebuild) | Yes | The image builds in this page, newest first. |
+| `next_cursor` | string \| null | No | Opaque keyset token for the next page; null on the last page. |
 
 ## ImageConversion
 
@@ -1581,8 +1593,8 @@ A project's data policy.
 |-------|------|----------|-------------|
 | `data_policy` | [DataPolicy](#datapolicy) | Yes | The project's own data policy. |
 | `effective_data_policy` | [DataPolicy](#datapolicy) | Yes | The policy new sandboxes in the project are created under: `zdr` when the project or its organization is `zdr`. |
-| `not_covered` | array of [UncoveredResource](#uncoveredresource) | Yes | Existing resources of the project the effective policy does not cover, at most 1000: a policy applies only to sandboxes created after it is set. These are the live sandboxes created under the standard policy, and every image, snapshot and volume of the project. The list holds the resources the organization's home region knows of. |
-| `not_covered_count` | integer (int64) | Yes | How many existing resources the effective policy does not cover; more than the length of `not_covered` when the list is cut at 1000. |
+| `not_covered` | array of [UncoveredResource](#uncoveredresource) | Yes | Existing resources of the project the effective policy does not cover, at most 1000: a policy applies only to sandboxes created after it is set. These are the live sandboxes created under the standard policy, and every image, snapshot and volume of the project, in every region. A sandbox, image or snapshot created in the last few seconds may not be listed yet. Only the kinds of resource the caller may read are listed. |
+| `not_covered_count` | integer (int64) | Yes | How many existing resources the effective policy does not cover, of the kinds the caller may read; more than the length of `not_covered` when the list is cut at 1000. |
 | `notice` | string \| null | Yes | What the effective policy means for sandbox creation, or null under the standard policy. |
 | `project_id` | string (uuid) | Yes | The project ID. |
 | `status` | [DataPolicyStatus](#datapolicystatus) | Yes | Whether every region applies the project's current data policy. |
@@ -1966,17 +1978,6 @@ Current resource use for a sandbox.
 | `sandbox_id` | string | Yes | The sandbox ID. |
 | `usage` | array of [SandboxUsageSample](#sandboxusagesample) | Yes | Latest resource measurements for the sandbox. |
 
-## SandboxUsageHistory
-
-Historical resource usage for a sandbox.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `available` | boolean | Yes | Whether usage history is available. When `false`, `periods` is empty and `resolution` is absent. |
-| `periods` | array of [UsagePeriod](#usageperiod) | Yes | Usage buckets in chronological order. |
-| `resolution` | null \| [UsageHistoryResolution](#usagehistoryresolution) | No | Effective bucket size. Omitted when usage history is unavailable. |
-| `sandbox_id` | string | Yes | The sandbox ID. |
-
 ## Secret
 
 Secret metadata. The value is write-only.
@@ -2090,6 +2091,7 @@ Request body for `PUT /sandboxes/{id}/labels`: the full replacement label set.
 | `allow_cidrs` | array of string | No | IPv4 addresses and network-aligned CIDR ranges allowed by the policy. Host bits in a CIDR are rejected; bare IPv4 addresses are accepted. Duplicates are removed in input order. Defaults to an empty list. A non-empty list requires `block_all: true` or non-null `allow_domains`; otherwise it has no effect and is rejected with `400 BAD_REQUEST`. |
 | `allow_domains` | array of string \| null | No | ASCII hostnames (at least two LDH labels) or leading `*.` wildcards, lowercased, with one trailing dot removed and duplicates removed in input order. Null means domain filtering is not configured; a non-null list implies `block_all: true` when that field is omitted or null. |
 | `block_all` | boolean \| null | No | Default-deny toggle. With a non-null `allow_domains`, omitted or null normalizes to `true`, and an explicit `false` is rejected with `400 NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`. With `allow_domains` null, omitted or null normalizes to `false`. |
+| `outbound_proxy` | null \| [OutboundProxySettings](#outboundproxysettings) | No | Sends the sandbox's web egress through this HTTP or HTTPS forward proxy. Omitted or null means egress is not proxied. Combines with every other rule in the policy; destinations inside `allow_cidrs` are still reached directly. |
 
 ## SetSandboxPortRequest
 
@@ -2295,13 +2297,23 @@ value; `null` clears `toolbox_proxy_url` or `preview_domain`.
 | `organization_permissions` | array of string | No | The complete new set of organization permissions. |
 | `project_permissions` | array of string | No | The complete new set of project permissions. |
 
+## UpdatePersistentLifecycleDefaults
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `idle_timeout_seconds` | integer (int64) \| null | No | Idle time before cleanup in seconds, or null to disable it. |
+| `on_idle_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | The action taken when the idle timeout is reached. |
+| `on_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | The action taken when the maximum lifetime is reached. |
+| `timeout_seconds` | integer (int64) \| null | No | Maximum sandbox lifetime in seconds, or null to inherit it. |
+| `wake_on_request` | boolean \| null | No | Whether an incoming request may wake a stopped sandbox. |
+
 ## UpdatePreviewWarningRequest
 
 Turns the preview warning page off or on. Unknown fields are rejected.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `disabled` | boolean | Yes | `true` turns the preview warning page off for every sandbox preview of the organization (needs the `preview_warning_opt_out` entitlement where enforcement is on); `false` turns it back on. |
+| `disabled` | boolean | Yes | `true` turns the preview warning page off for every sandbox preview of the organization (needs the `preview_warning_opt_out` entitlement); `false` turns it back on. |
 
 ## UpdateProjectApiKeyRequest
 
@@ -2319,6 +2331,7 @@ its own.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `ephemeral` | null \| [UpdateEphemeralLifecycleDefaults](#updateephemerallifecycledefaults) | No | Replacement defaults for ephemeral sandboxes; null clears the block. |
+| `persistent` | null \| [UpdatePersistentLifecycleDefaults](#updatepersistentlifecycledefaults) | No | Replacement defaults for persistent sandboxes; null clears the block. |
 
 ## UpdateProjectLimitsRequest
 
@@ -2358,6 +2371,7 @@ Unknown fields return 400 instead of being ignored.
 | `on_idle_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | Action to run when the idle expiry elapses. |
 | `on_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | Action to run when the timeout expires. |
 | `timeout_seconds` | integer (int64) \| null | No | Seconds before the timeout action runs. Supplying a value restarts the countdown. |
+| `wake_on_request` | boolean \| null | No | Whether incoming traffic resumes a stopped persistent Linux sandbox. |
 
 ## UpdateSecretRequest
 
@@ -2385,18 +2399,6 @@ can only remove hosts from the stored scope.
 |-------|------|----------|-------------|
 | `next_cursor` | string \| null | No | The next page cursor, or `null` at the end. |
 | `usage_periods` | array of [BillingUsagePeriod](#billingusageperiod) | Yes | The usage periods in this page, newest first. |
-
-## UsageReport
-
-Project usage over a time range.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `available` | boolean | Yes | Whether usage reporting is available. |
-| `end_at` | string (date-time) \| null | No | End of the reported time range, exclusive. |
-| `items` | array of [UsageReportEntry](#usagereportentry) | Yes | Usage grouped by sandbox and interval. |
-| `resolution` | null \| [UsageReportResolution](#usagereportresolution) | No | Effective bucket size. Omitted when usage reporting is unavailable. |
-| `start_at` | string (date-time) \| null | No | Start of the reported time range, inclusive. |
 
 ## User
 
@@ -2620,6 +2622,7 @@ An organization audit log entry.
 | `max_mac_reservations` | integer (int64) | No | The most Mac reservations the organization can hold at once. |
 | `max_members` | integer (int64) \| null | No | The member limit, or `null` when unlimited. |
 | `max_sandbox_cores` | number (double) \| null | No | The CPU limit of one Linux sandbox in cores (1 core = 2 vCPUs), or `null` when only the platform maximum applies. |
+| `max_sandbox_disk_mib` | integer (int64) \| null | No | The disk limit of one Linux sandbox in MiB, or `null` when only the platform maximum applies. |
 | `max_sandbox_memory_mib` | integer (int64) \| null | No | The memory limit of one Linux sandbox in MiB, or `null` when only the platform maximum applies. |
 | `max_sandbox_timeout_seconds` | integer (int64) \| null | No | The longest timeout a sandbox may have on this plan, in seconds, or `null` when the plan sets no maximum. |
 
@@ -2777,6 +2780,28 @@ when `source` is `DAYTONA_API`.
 
 Type: string: `ORG_SUSPENDED`, `SANDBOX_ABUSE_HOLD`, `PROJECT_BUDGET_EXCEEDED`, `FEATURE_NOT_ENABLED`, `ENTITLEMENT_REQUIRED`, `EMAIL_ACCESS_DENIED`, `GPU_ACCESS_UNDER_REVIEW`, `SIGNUP_NOT_INVITED`, `USER_SUSPENDED`, `OVERLOADED`, `DELETE_LOCK_TIMEOUT`, `RATE_LIMITED`, `LIMIT_EXCEEDED`, `IMAGE_TOO_LARGE`, `SNAPSHOT_TOO_LARGE`, `IF_MATCH_REQUIRED`, `STALE_SECRETS_REVISION`, `SECRETS_TRANSITION_IN_PROGRESS`, `STALE_NETWORK_POLICY_REVISION`, `SECRET_ALREADY_EXISTS`, `NETWORK_POLICY_DOMAINS_REQUIRE_BLOCK_ALL`, `NETWORK_POLICY_TRANSITION_IN_PROGRESS`, `SANDBOX_TRANSITION_IN_PROGRESS`, `BILLING_DISABLED`, `BILLING_UNREACHABLE`, `BILLING_UNAVAILABLE`, `BILLING_NOT_PROVISIONED`, `CHARGE_NOT_FOUND`, `INVOICE_NOT_FOUND`, `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_LIMIT_REACHED`, `COUPON_ALREADY_REDEEMED`, `INVOICE_NOT_FINALIZED`, `INVOICE_NOT_PAYABLE`, `CHARGE_NOT_SUCCEEDED`, `PLAN_UNCHANGED`, `PLAN_CHANGE_PENDING`, `PLAN_MANAGED_BY_OPERATOR`, `PAYMENT_METHOD_REQUIRED`, `BILLING_ACCOUNT_CONFLICT`, `UNKNOWN_PLAN`, `PLAN_REQUIRES_SALES`, `AUTOMATIC_TOP_UP_NOT_AVAILABLE`, `SEARCH_NOT_CONFIGURED`, `SEARCH_UNAVAILABLE`, `WEBHOOKS_NOT_CONFIGURED`, `WEBHOOKS_NOT_INITIALIZED`, `WEBHOOKS_PROVIDER_UNAVAILABLE`, `UNSUPPORTED_VOLUME_TYPE`, `BUCKET_CREATE_FAILED`, `BUCKET_DELETE_FAILED`, `BUCKET_NOT_EMPTY`, `ORIGIN_IMPORT_ONLY`, `READ_ONLY_UNSUPPORTED`, `VOLUME_NOT_FOUND`, `WORKLOAD_PLANE_ELSEWHERE`, `MANAGEMENT_PLANE_ELSEWHERE`, `NOT_SUPPORTED_FOR_CLASS`, `INVALID_FOR_SOURCE`, `ROLE_IN_USE`, `MEMBERSHIP_EDITS_FROZEN`, `USAGE_UNAVAILABLE`, `BAD_RANGE`, `BAD_RESOLUTION`, `BILLING_FORBIDDEN`, `BILLING_ERROR`, `PLACEMENT_UNAVAILABLE`, `REGION_UNAVAILABLE`, `SOURCE_AMBIGUOUS`, `CREATE_BODY_TOO_LARGE`, `NO_ACTIVE_RESERVATION`, `NO_FREE_SLOT`, `RESERVATION_NOT_FOUND`, `NO_MAC_AVAILABLE`, `MAC_DISK_FULL`, `DISK_NOT_READY`, `AUTO_RESERVE_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REUSED`, `INSUFFICIENT_BALANCE`, `CHARGE_FAILED`, `ECR_CREDENTIALS_INVALID`, `ECR_ACCOUNT_MISMATCH`, `ECR_OWNERSHIP_UNVERIFIABLE`, `BUCKET_ROLE_INVALID`, `BUCKET_ROLE_UNVERIFIABLE`, `IMAGE_NOT_FOUND`, `IMAGE_NOT_READY`, `IMAGE_BUILD_FAILED`, `DEFAULT_IMAGE_NOT_CONFIGURED`, `IMAGE_FORMAT_OUTDATED`, `IMAGE_CLASS_MISMATCH`, `IMAGE_NAME_TAKEN`, `IMAGE_NAME_RESERVED`, `IDLE_OUT_OF_RANGE`, `CREATE_TTL_OUT_OF_RANGE`, `SNAPSHOT_NOT_FOUND`, `SNAPSHOT_NOT_READY`, `SNAPSHOT_CLASS_MISMATCH`, `SNAPSHOT_IN_PROGRESS`, `IMPORTED_KEY_ALWAYS_SYNCED`, `KEY_SYNC_NOT_APPLICABLE`, `V0_BRIDGE_UNAVAILABLE`, `V0_SANDBOX_NOT_FOUND`, `V0_SANDBOX_NOT_IMPORTABLE`, `V0_BACKUP_REGISTRY_UNCONFIGURED`, `V0_MIGRATION_DEFAULT_PROJECT_ONLY`, `INVALID_PARENT_REGION`, `INVALID_SANDBOX_CIDR`, `INVALID_PREVIEW_DOMAIN`, `INVALID_TOOLBOX_PROXY_URL`, `REGION_NOT_FOUND`, `REGION_LIMIT_REACHED`, `REGION_NOT_EMPTY`, `REGION_SUBNETS_EXHAUSTED`, `RUNNER_HAS_SANDBOXES`, `NOT_FOUND`, `UNAUTHORIZED`, `FORBIDDEN`, `BAD_REQUEST`, `PAYMENT_REQUIRED`, `METHOD_NOT_ALLOWED`, `REQUEST_TIMEOUT`, `CONFLICT`, `GONE`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, `UNPROCESSABLE_ENTITY`, `TOO_MANY_REQUESTS`, `SERVICE_UNAVAILABLE`, `NOT_IMPLEMENTED`, `BAD_GATEWAY`, `GATEWAY_TIMEOUT`, `INTERNAL_SERVER_ERROR`
 
+## ImageBuild
+
+One build of an image: one run of its Dockerfile on a dedicated builder.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `billable` | boolean \| null | No | Whether the build is charged; null while the build is running. A build that failed because of the platform is not charged. |
+| `cause` | null \| [ImageBuildCause](#imagebuildcause) | No | Who caused the failure; null unless `status` is `failed`. `build_command`, `build_deadline` and `image_too_large` are caused by the image's Dockerfile or size; `platform` is a failure of the platform. |
+| `charge_status` | [ImageBuildChargeStatus](#imagebuildchargestatus) | Yes | Where the build's charge stands. |
+| `cpu` | number (double) | Yes | The builder's reserved CPU, in cores. |
+| `created_at` | string (date-time) | Yes | When the build was recorded. |
+| `duration_seconds` | integer (int64) | Yes | How long the build ran, in seconds; while the build is running, the time elapsed so far. |
+| `ended_at` | string (date-time) \| null | No | When the build's outcome was decided; null while the build is running. |
+| `error` | string \| null | No | Why the build failed; null unless `status` is `failed`. |
+| `id` | string (uuid) | Yes | The build ID. |
+| `image_id` | string | Yes | The ID of the image the build belongs to. |
+| `memory_mib` | integer (int32) | Yes | The builder's reserved memory in MiB. |
+| `region_id` | string | Yes | The region the build ran in. |
+| `started_at` | string (date-time) | Yes | When the builder started. |
+| `status` | [ImageBuildStatus](#imagebuildstatus) | Yes | The build status. |
+| `updated_at` | string (date-time) | Yes | When the build was last updated. |
+
 ## ImageRetention
 
 Type: string: `permanent`, `idle`
@@ -2814,6 +2839,7 @@ An image with its pagination cursor.
 | `format_version` | integer (int32) | Yes | Image format version: `1` for images imported from Daytona v0, `2` for the current format. See `status` for image readiness. |
 | `id` | string | Yes | The image ID. |
 | `imported_from` | [ImportedFrom](#importedfrom) | No | The source platform and resource ID when this image was imported. |
+| `last_build` | null \| [ImageBuild](#imagebuild) | No | The image's newest build, or null for an image that was not built from a Dockerfile, including every platform image. In `GET /images/search` results it is read from the search index, so it can briefly lag a build that just started or ended. |
 | `layer_count` | integer (int32) \| null | No | The number of filesystem layers, or null until the build completes. |
 | `name` | string \| null | No | The image name, or null for an anonymous image. |
 | `origin` | string | Yes | How the image was created. |
@@ -2952,7 +2978,8 @@ A Mac core is one CPU of the Mac (Apple Silicon has no SMT).
 | `allow_cidrs` | array of string | Yes | IPv4 addresses and CIDR ranges allowed by the policy. |
 | `allow_domains` | array of string \| null | No | Domain names allowed by the policy, or null when domain filtering is not configured. |
 | `block_all` | boolean | Yes | Whether traffic is denied unless an allow rule matches. |
-| `version` | integer (int32) | Yes | Policy format version. |
+| `outbound_proxy` | [OutboundProxy](#outboundproxy) | No | The forward proxy the sandbox's egress is sent through, or omitted when egress is not proxied. |
+| `version` | integer (int32) | Yes | Policy format version: `3` when `outbound_proxy` is set, else `2`. |
 
 ## ImageBuildLimits
 
@@ -2979,6 +3006,7 @@ organization's plan cap, bounded by the platform maximum.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `max_cores` | number (double) | Yes | The maximum `cores_max` of one sandbox, in cores (1 core = 2 vCPUs). |
+| `max_disk_mib` | integer (int64) | No | The maximum `disk_max_mib` of one sandbox, in MiB. |
 | `max_memory_mib` | integer (int64) | Yes | The maximum `memory_max_mib` of one sandbox, in MiB. |
 
 ## SandboxTimeoutLimits
@@ -3102,6 +3130,7 @@ A resource of the project that the data policy does not cover.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `ephemeral` | [EphemeralLifecycleDefaults](#ephemerallifecycledefaults) | Yes | Defaults for ephemeral sandboxes. |
+| `persistent` | [PersistentLifecycleDefaults](#persistentlifecycledefaults) | Yes | Defaults for persistent sandboxes. |
 
 ## ProjectImageBuildLimits
 
@@ -3239,6 +3268,7 @@ the deadlines derived from them, and the activity clock.
 | `on_timeout` | null \| [LifecycleAction](#lifecycleaction) | No | The action run when the timeout expires, or null when no timeout is armed. |
 | `timeout_at` | string (date-time) \| null | No | Absolute timeout deadline, or null when no timeout is armed. |
 | `timeout_seconds` | integer (int32) \| null | No | Configured timeout in seconds. |
+| `wake_on_request` | boolean | Yes | Whether incoming traffic resumes the sandbox. |
 
 ## PortAssignment
 
@@ -3303,30 +3333,18 @@ One attached secret as a sandbox reports it.
 | `network_sent_bytes_per_second` | number (double) | Yes | Network bytes sent per second over the latest sampling interval. |
 | `sampled_at` | string (date-time) | Yes | Time the measurement was taken. |
 
-## UsageHistoryResolution
-
-Type: string: `minute`, `hour`
-
-## UsagePeriod
-
-Resource usage during one time bucket.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `cpu_core_seconds` | number (double) | Yes | CPU time consumed in the bucket, in core-seconds (1 core = 2 vCPUs; a macOS core is one Mac CPU). |
-| `disk_read_bytes` | integer (int64) | Yes | Bytes read from disk during the bucket. |
-| `disk_used_bytes` | integer (int64) | Yes | Disk space used, in bytes: the last sample in the bucket at `minute` resolution, and the highest sample in the bucket at `hour` resolution. |
-| `disk_written_bytes` | integer (int64) | Yes | Bytes written to disk during the bucket. |
-| `duration_ms` | integer (int64) | Yes | Wall-clock span the bucket actually covered, ms. |
-| `memory_byte_seconds` | number (double) | Yes | Memory integral over the bucket, byte-seconds. |
-| `memory_peak_bytes` | integer (int64) | Yes | Peak physical memory use during the bucket, in bytes. |
-| `network_received_bytes` | integer (int64) | Yes | Bytes received over the network during the bucket. |
-| `network_sent_bytes` | integer (int64) | Yes | Bytes sent over the network during the bucket. |
-| `start_at` | string (date-time) | Yes | Start of the bucket. |
-
 ## SecretSearchListItem
 
 Type: [Secret](#secret) & object
+
+## OutboundProxySettings
+
+The forward proxy a network policy sends egress through, as requested.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `credentials_secret` | string \| null | No | Name of a project secret whose value is `username:password`, sent to the proxy as HTTP basic proxy authorization. The value never enters the sandbox. The secret's `allowed_domains` must include the proxy host; an IP address host requires `["*"]`. Naming a secret requires permission to read the project's secrets, except when a policy update keeps the secret and `url` the current policy already has. Omitted or null means the proxy is used without credentials. |
+| `url` | string | Yes | The proxy URL: `http://` or `https://`, a host, and an optional port (default 80 for `http`, 443 for `https`). It must not contain credentials, a path other than `/`, a query, or a fragment. A host that is an IP address in a private or reserved range is rejected. `https` is required when `credentials_secret` is set. |
 
 ## SnapshotClass
 
@@ -3365,20 +3383,6 @@ One single sign-on connection configured for an organization.
 | `status` | [UsagePeriodStatus](#usageperiodstatus) | Yes | The usage period status. |
 | `taxes_amount_cents` | integer (int64) | Yes | The tax amount in cents. |
 | `total_amount_cents` | integer (int64) | Yes | The usage amount including taxes, in cents. |
-
-## UsageReportEntry
-
-Usage for one sandbox and interval.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `interval_start_at` | string (date-time) | Yes | Start of the aggregation interval. |
-| `resources` | [UsageResources](#usageresources) | Yes | Resource consumption during the interval. |
-| `sandbox_id` | string | Yes | The sandbox ID. |
-
-## UsageReportResolution
-
-Type: string: `hour`, `day`
 
 ## V0Sandbox
 
@@ -3440,6 +3444,25 @@ Type: string: `oidc`, `workos`
 
 Type: string: `amd64`, `arm64`
 
+## ImageBuildCause
+
+Who caused a failed image build: the Dockerfile's build command, the
+build's time limit, the image size limit, or the platform.
+
+Type: string: `build_command`, `build_deadline`, `image_too_large`, `platform`
+
+## ImageBuildChargeStatus
+
+Where an image build's charge stands.
+
+Type: string: `pending`, `sent`, `dry_run`, `off`, `not_billable`, `failed`, `reversed`
+
+## ImageBuildStatus
+
+The status of an image build.
+
+Type: string: `running`, `succeeded`, `failed`
+
 ## InvitationStatus
 
 Type: string: `pending`, `declined`, `expired`
@@ -3478,6 +3501,15 @@ Type: string: `upcoming`, `active`, `expired`
 
 Type: string: `multiplier`, `overwrite`, `tiered`
 
+## OutboundProxy
+
+The forward proxy a network policy sends egress through.
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `credentials_secret` | string | No | Name of the project secret that holds the proxy credentials, or omitted when the proxy is used without credentials. |
+| `url` | string | Yes | The proxy URL in normalized form: `<scheme>://<host>:<port>`, with the host lowercased, an IPv6 address in brackets, and the scheme's default port filled in. |
+
 ## PaymentMethodBrand
 
 Type: string: `amex`, `cartes_bancaires`, `diners`, `discover`, `eftpos_au`, `interac`, `jcb`, `link`, `mastercard`, `unionpay`, `visa`, `other`
@@ -3493,13 +3525,14 @@ Type: string: `sandbox`, `image`, `snapshot`, `volume`
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `ephemeral` | [EffectiveLifecyclePolicy](#effectivelifecyclepolicy) | Yes | The effective ephemeral policy. |
+| `persistent` | [EffectiveLifecyclePolicy](#effectivelifecyclepolicy) | Yes | The effective persistent policy. |
 
 ## EffectiveMacosLifecyclePolicies
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `ephemeral` | [EffectiveLifecyclePolicy](#effectivelifecyclepolicy) | Yes | The effective ephemeral policy. |
-| `persistent` | [EffectiveLifecyclePolicy](#effectivelifecyclepolicy) | Yes |  |
+| `persistent` | [EffectiveLifecyclePolicy](#effectivelifecyclepolicy) | Yes | The effective persistent policy. |
 
 ## EphemeralLifecycleDefaults
 
@@ -3507,6 +3540,16 @@ Type: string: `sandbox`, `image`, `snapshot`, `volume`
 |-------|------|----------|-------------|
 | `idle_timeout_seconds` | integer (int64) \| null | Yes | Idle time before cleanup in seconds, or null to disable it. |
 | `timeout_seconds` | integer (int64) \| null | Yes | Maximum sandbox lifetime in seconds, or null to inherit it. |
+
+## PersistentLifecycleDefaults
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `idle_timeout_seconds` | integer (int64) \| null | Yes | Idle time before cleanup in seconds, or null to disable it. |
+| `on_idle_timeout` | null \| [LifecycleAction](#lifecycleaction) | Yes | The action taken when the idle timeout is reached. |
+| `on_timeout` | null \| [LifecycleAction](#lifecycleaction) | Yes | The action taken when the maximum lifetime is reached. |
+| `timeout_seconds` | integer (int64) \| null | Yes | Maximum sandbox lifetime in seconds, or null to inherit it. |
+| `wake_on_request` | boolean | Yes | Whether an incoming request may wake a stopped sandbox. |
 
 ## PortProtocol
 
@@ -3526,21 +3569,6 @@ Type: string: `tcp`, `udp`
 ## UsagePeriodStatus
 
 Type: string: `open`, `closed`
-
-## UsageResources
-
-Resource consumption within one interval.
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `cpu_core_seconds` | number (double) | Yes | CPU time used during the interval, in core-seconds (1 core = 2 vCPUs; a macOS core is one Mac CPU). |
-| `disk_read_bytes` | integer (int64) | Yes | Bytes read from disk during the interval. |
-| `disk_used_bytes` | integer (int64) | Yes | Highest disk space used during the interval, in bytes. |
-| `disk_written_bytes` | integer (int64) | Yes | Bytes written to disk during the interval. |
-| `memory_byte_seconds` | number (double) | Yes | Memory use integrated over the interval, in byte-seconds. |
-| `memory_peak_bytes` | integer (int64) | Yes | Peak physical memory use during the interval, in bytes. |
-| `network_received_bytes` | integer (int64) | Yes | Bytes received over the network during the interval. |
-| `network_sent_bytes` | integer (int64) | Yes | Bytes sent over the network during the interval. |
 
 ## MacPrice
 
@@ -3563,6 +3591,7 @@ One reservation's price.
 | `timeout_capped` | boolean | Yes | Whether a higher requested timeout was capped. |
 | `timeout_seconds` | integer (int64) \| null | Yes | The effective maximum lifetime in seconds. |
 | `timeout_source` | [TimeoutSource](#timeoutsource) | Yes | Where the effective maximum lifetime came from. |
+| `wake_on_request` | boolean | Yes | Whether an incoming request may wake a stopped sandbox. |
 
 ## TimeoutSource
 

@@ -61,14 +61,8 @@ console.log(response.logs.stdout)
 | `env` | Sets environment variables of the shared kernel when this run starts it.<br />**Format:** variable names mapped to string values<br />**Rules:** not with context<br />**Example:** `{ STAGE: 'dev' }` |
 | `isolated` | Runs the code in a [temporary kernel](#run-code-in-an-isolated-kernel).<br />**Default:** `false`<br />**Rules:** not with context |
 | `language` | Sets the language of the code.<br />**Default:** `'python'`, or the language of context<br />**Rules:** required when context is a context ID, the language of context when context is set<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'typescript'` |
+| `signal` | Cancels the call when the signal is aborted, which stops the code only when it has not started yet or the run is isolated.<br />**Format:** an AbortSignal<br />**Example:** `controller.signal` |
 | `timeoutSeconds` | Sets how many seconds the call waits for the run, including the time queued behind other runs in the same kernel.<br />**Default:** no limit<br />**Value:** `0` for no limit<br />**Example:** `30` |
-
-> **Notes:**
->
-> - **Prerequisites:** The sandbox must reach PyPI for the first Python run, which installs the kernel from it.
-> - **Results:** The response holds the standard output and standard error, the rich outputs, the exception that the code raised, and the exit code of the process, so read the exception to see why a run failed.
-> - **Timeouts:** The first run in a language installs and starts the kernel, so its timeout must also cover that start. When timeoutSeconds passes, the SDK interrupts the kernel.
-> - **Behaviour:** A later run on the shared kernel keeps the working directory of the run that started the kernel, and cannot set different environment variables.
 
 ### Artifacts
 
@@ -106,11 +100,6 @@ for (const result of response.results) {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The packages that the code imports must be installed in the sandbox.
-> - **Results:** Each result marks the value of the last expression with isMainResult, so read it to tell that value apart from displayed outputs.
-
 ## Run code in an isolated kernel
 
 Run code in an isolated kernel to execute it with no state from earlier runs. An isolated kernel is a temporary interpreter that starts with no state and ends with its run.
@@ -138,18 +127,13 @@ console.log(response.error?.name) // NameError
 | `env` | Sets environment variables of the temporary kernel.<br />**Format:** variable names mapped to string values<br />**Example:** `{ STAGE: 'dev' }` |
 | `isolated` | Runs the code in a temporary kernel.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Compatibility:** An isolated run does not take a context.
-> - **Timeouts:** Each isolated run starts a new kernel, so its timeout must also cover the kernel start.
-
 ## Interpreter contexts
 
 An interpreter context is an interpreter with its own state, separate from other interpreters in the same sandbox. Code in one context sees only what earlier runs in that context defined, as in a separate notebook.
 
 An interpreter context in a sandbox is a session with its own language kernel, working directory, and environment. Its state persists across runs and is not shared with the shared kernel or with other contexts. A context lives until it is deleted, so its kernel uses memory even while idle.
 
-Create a context for each user or conversation that needs its own interpreter state, and [delete the context](#delete-a-context) when it is no longer needed. In the Toolbox API, a context is a [session](../api/toolbox-sessions.md) that runs a language kernel; for shell sessions, see [session operations](./process-execution.md#session-operations).
+Create a context for each user or conversation that needs its own interpreter state, and [delete the context](#delete-a-context) when it is no longer needed. For shared shell sessions instead of language interpreters, see [session operations](./process-execution.md#session-operations).
 
 ### Create a context
 
@@ -182,11 +166,6 @@ try {
 | `cwd` | Sets the working directory of the kernel.<br />**Default:** the default working directory of the sandbox<br />**Example:** `'/tmp'` |
 | `env` | Sets environment variables of the kernel.<br />**Format:** variable names mapped to string values<br />**Example:** `{ STAGE: 'dev' }` |
 
-> **Notes:**
->
-> - **Lifetime:** The kernel of a context keeps running until the context is deleted.
-> - **Clients:** In the SDK, ctx.run() runs code in the context and takes cwd and timeoutSeconds, as runCode() does.
-
 ### List contexts
 
 List contexts to see which interpreter states a sandbox holds. Each entry of a listing names one interpreter, with the ID and the language that identify it.
@@ -207,10 +186,6 @@ for (const ctx of await sandbox.interpreter.listContexts()) {
   console.log(`Context: ${ctx.contextId}, Language: ${ctx.language}`)
 }
 ```
-
-> **Notes:**
->
-> - **Results:** The shared kernels have the ID `code-python`, `code-typescript`, or `code-javascript`, so skip these IDs when you delete the contexts of a user.
 
 ### Reconnect to a context
 
@@ -245,10 +220,6 @@ const restored = sandbox.interpreter.connectContext(saved)
 | `context` | Selects the context to reconnect to.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Rules:** a context of the same sandbox<br />**Example:** `'my-context'` |
 | `language` | Sets the language of the context.<br />**Rules:** required when context is a context ID, the language of context otherwise<br />**Value:** `python`, `typescript`, or `javascript`<br />**Example:** `'python'` |
 
-> **Notes:**
->
-> - **Clients:** connectContext() sends no request, so it does not check that the context exists.
-
 ### Delete a context
 
 Delete a context to end its interpreter state and stop its kernel. A delete frees the memory that the kernel held, and the variables and imports that the context defined are lost.
@@ -275,15 +246,11 @@ try {
 | --- | --- |
 | `context` | Selects the context to delete.<br />**Required**<br />**Format:** a context handle, a saved toJSON() object, or a context ID<br />**Rules:** a context of the same sandbox<br />**Example:** `ctx` |
 
-> **Notes:**
->
-> - **Clients:** In the SDK, ctx.close() also deletes the context.
-
 ## Permissions
 
 Code execution runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox:exec operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                               |
 | --------------------- | ---------------------------------------- |

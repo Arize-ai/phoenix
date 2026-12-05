@@ -9,7 +9,6 @@ Limits come in three kinds. [Sandbox limits](#sandbox-limits) cap the size of a 
 - [Sandbox limits](#sandbox-limits)
 - [Organization limits](#organization-limits)
 - [Rate limits](#rate-limits)
-- [Best practices](#best-practices)
 - [Permissions](#permissions)
 
 ## Sandbox limits
@@ -18,9 +17,10 @@ Sandbox limits cap the size of a single sandbox and how long it can run. They de
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
-| **Cores** | 64 | 64 | Custom |
+| **CPU cores** | 64 | 64 | Custom |
 | **Memory** | 128 GiB | 128 GiB | Custom |
 | **Ephemeral disk** | 512 GiB | 1 TiB | 3 TiB |
+| **Persistent disk** | 512 GiB | 1 TiB | 3 TiB |
 | **GPU cards** | 1 | 8 | 8 |
 | **Session length** | 24 hours | 48 hours | Custom |
 
@@ -80,10 +80,6 @@ func main() {
 | --- | --- |
 | `OrganizationID` | Sets the organization to read.<br />**Default:** the organization of the API key, or none with JWT authentication<br />**Format:** an organization ID |
 
-> **Notes:**
->
-> - **Results:** A request with an API key reads the organization of the key and leaves out the member counts.
-
 ## Rate limits
 
 Rate limits control how many API requests you can make within a fixed 60 second window. Requests authenticated with an [API key](./api-keys.md) are counted per project: every API key in a project draws on the same budget, so adding keys does not raise the limit.
@@ -140,7 +136,7 @@ The error response is a JSON object with the following properties:
 }
 ```
 
-The [Python](../python-sdk/README.md) and [TypeScript](../typescript-sdk/README.md) SDKs raise or throw a rate limit error for every 429 response, including the overloaded condition, and the [Go](./README.md) SDK returns an error that matches ErrRateLimit. A response for an exceeded limit raises a subclass of the rate limit error, or in Go an error that also matches ErrLimitExceeded, which also exposes the limit, and the current usage and the maximum when the response carries them. All SDK errors expose the HTTP status code, the error code, and the message:
+Handle rate limits in code through the rate limit error, which every 429 response produces, including the overloaded condition. An exceeded limit produces a more specific limit error that also exposes the limit, and the current usage and maximum when the response carries them. Every error exposes the HTTP status code, the error code, and the message:
 
 **main.go:**
 
@@ -177,26 +173,6 @@ func main() {
 	}
 }
 ```
-
-> **Notes:**
->
-> - **Recovery:** The SDK does not retry a rate limited request. Wait for the duration in RetryAfter before retrying a rate limited or overloaded request.
-
-## Best practices
-
-Best practices keep a client within its limits and help it recover when a request is refused.
-
-- **Wait before retrying a 429 response.** Wait for the number of seconds in the `Retry-After` header, or in the `retry_after_seconds` field of the body, before retrying. If a retry is rejected again, back off exponentially (1s, 2s, 4s, 8s, and so on) instead of retrying at a fixed interval.
-
-- **Monitor rate limit headers.** The [rate limit headers](#rate-limit-headers) `X-RateLimit-Remaining-authenticated` and `X-RateLimit-Reset-authenticated` track the budget left in the window. Throttle the client before it reaches the limit, and do not treat a response without these headers as an error.
-
-- **Distinguish `RATE_LIMITED` from `OVERLOADED`.** A `RATE_LIMITED` response means the project, organization, user, or sandbox sent too many requests; slow down the caller. An `OVERLOADED` response means the sandbox creation queue or the organization's admission queue is full; retry after the delay without reducing your request rate elsewhere.
-
-- **Do not retry `LIMIT_EXCEEDED` on a timer.** The request succeeds only after the count for the named `limit` drops below `max`. A response without `current` and `max` names a limit that Daytona does not return: free capacity under it, or contact support to raise it. Stopping or deleting sandboxes frees concurrent slots once the sandbox leaves the stopping or deleting state; only deleting sandboxes frees `max_total_vms` slots. Build slots free when image builds finish, and deleting a volume, an image, or a snapshot frees the slot that each one holds.
-
-- **Cache API responses.** Cache responses that change infrequently, such as [sandbox lists](./sandboxes.md#list-sandboxes), [available regions](./regions.md), and [snapshot information](./snapshots.md), to avoid unnecessary requests.
-
-- **Avoid tight polling loops.** Poll for state changes at an interval within the remaining budget, and monitor your logs for `429` errors to catch rate limiting before it affects users.
 
 ## Permissions
 
