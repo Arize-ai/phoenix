@@ -627,7 +627,7 @@ input BuiltInDecisionConnectionInput {
   providerKey: GenerativeProviderKey!
 
   """
-  Send the request to this endpoint instead of the provider default. For Azure OpenAI, this is the resource endpoint (https://<resource>.openai.azure.com). Requires an API key in `credentials` or a stored secret; the server-configured key is never sent to a custom URL.
+  Send the request to this endpoint instead of the provider default. For Azure OpenAI, this is the resource endpoint (https://<resource>.openai.azure.com). Stored secrets and server environment variables are sent only to the provider's own or the server-configured endpoint; for any other endpoint, provide the API key in `credentials`.
   """
   baseUrl: String = null
 
@@ -6305,7 +6305,7 @@ input RunDecisionVersionInput {
   credentials: [GenerativeCredentialInput!] = null
 
   """
-  Send the request to this endpoint instead of the built-in provider's default, such as a local Ollama. Requires an API key in `credentials` or a stored secret where the provider needs one; the server-configured key is never sent to a custom URL. A custom provider brings its own endpoint.
+  Send the request to this endpoint instead of the built-in provider's default, such as a local Ollama. Stored secrets and server environment variables are sent only to the provider's own or the server-configured endpoint; for any other endpoint, provide the API key in `credentials` where the provider needs one. A custom provider brings its own endpoint.
   """
   baseUrl: String = null
 }

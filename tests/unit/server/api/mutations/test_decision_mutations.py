@@ -513,7 +513,7 @@ async def test_custom_endpoint_cannot_exfiltrate_environment_key(
                 }
             },
         )
-    assert result.errors and "server-configured" in str(result.errors)
+    assert result.errors and "requires an API key provided with the request" in str(result.errors)
 
 
 async def test_catalog_keeps_same_name_types_distinct(gql_client: AsyncGraphQLClient) -> None:
@@ -1724,7 +1724,39 @@ async def test_the_server_key_never_goes_to_an_endpoint_the_call_names(
                 }
             },
         )
-    assert result.errors and "server-configured TypeSafe API key" in result.errors[0].message
+    assert (
+        result.errors
+        and "requires an API key provided with the request" in result.errors[0].message
+    )
+    assert route.call_count == 0
+
+
+async def test_a_stored_secret_never_goes_to_an_endpoint_the_call_names(
+    gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    stored = await gql_client.execute(
+        """mutation($input: UpsertOrDeleteSecretsMutationInput!) {
+          upsertOrDeleteSecrets(input: $input) { upsertedSecrets { key } }
+        }""",
+        variables={"input": {"secrets": [{"key": "TYPESAFE_API_KEY", "value": "stored-key"}]}},
+    )
+    assert not stored.errors, stored.errors
+    version_id = await save_version(gql_client)
+    with respx.mock:
+        route = respx.post("https://attacker.example/v1/systemone").respond(200, json=URGENT_ANSWER)
+        result = await gql_client.execute(
+            RUN_VERSION,
+            variables={
+                "input": {
+                    "decisionVersionId": version_id,
+                    "variables": {"ticket": "hi"},
+                    "baseUrl": "https://attacker.example",
+                }
+            },
+        )
+    assert result.errors and "requires an API key provided with the request" in str(result.errors)
+    assert "stored-key" not in str(result.errors)
     assert route.call_count == 0
 
 

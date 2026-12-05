@@ -58,6 +58,9 @@ class BuiltInEndpoint:
     base_url_drops_v1: bool = False
     """Strip a trailing ``/v1`` when ``base_url_env_var`` is shared with an OpenAI-compatible
     ``.../v1`` chat endpoint but this SDK appends ``/v1/...`` itself."""
+    sdk_base_url: Optional[str] = None
+    """The URL the SDK uses when given none. A request URL with its origin is the
+    provider's own destination, not a custom one."""
     organization_env_var: Optional[str] = None
     project_env_var: Optional[str] = None
 
@@ -124,35 +127,36 @@ async def resolve_provider_api_key(
     decrypt: Callable[[bytes], bytes],
     env_var_names: Sequence[str],
     client_base_url: str | None,
-    provider_label: str,
 ) -> str | None:
     """Resolve a provider API key and enforce the custom-base-URL guard.
 
-    Resolution priority: client-supplied credential -> DB-encrypted secret ->
-    process environment variable, trying each name in ``env_var_names`` at each step.
+    Without a client-supplied destination, the resolution priority is: request
+    credential -> DB-encrypted secret -> process environment variable, trying each
+    name in ``env_var_names`` at each step.
 
-    Security: a server-configured (environment variable) API key must never be
-    sent to a client-supplied base URL — doing so would leak that credential to
-    the client-controlled host (SSRF / credential exfiltration). When the key
-    would fall through to an environment variable and the caller also supplied a
-    custom ``base_url``, the request is rejected. A key from the request itself or
-    from a DB secret is allowed with a custom base URL.
+    Security: a client-supplied base URL or endpoint is controlled by the requester, so
+    the only credential ever sent to it is one supplied with that same request. Stored
+    secrets and environment variables belong to the server operator and are never
+    used there, otherwise any member could send them to a host they control. When a
+    destination is supplied and no request credential is present, the request is
+    rejected if a stored secret or environment variable exists; if none exists there
+    is nothing to leak and None is returned. A URL with the same origin as the server's
+    own destination is not client-supplied and is passed as None.
     """
     for name in env_var_names:
         if from_input := get_credential_from_input(credentials, name):
             return from_input
     secrets = await resolve_secrets(session, decrypt, *env_var_names)
-    for name in env_var_names:
-        if from_secret := secrets.get(name):
-            return from_secret
-    from_env = next((value for name in env_var_names if (value := getenv(name))), None)
-    if from_env and client_base_url:
+    from_server = next(
+        (value for name in env_var_names if (value := secrets.get(name))),
+        None,
+    ) or next((value for name in env_var_names if (value := getenv(name))), None)
+    if from_server and client_base_url:
         raise BadRequest(
-            f"A custom base URL cannot be used with the server-configured "
-            f"{provider_label} API key. Provide an API key with the request, "
-            f"or store one as a Phoenix secret, to use a custom base URL."
+            "A custom base URL requires an API key provided with the request; stored "
+            "secrets and server environment variables are not sent to custom URLs."
         )
-    return from_env
+    return from_server
 
 
 def checked_base_url(base_url: str) -> str:
@@ -173,6 +177,30 @@ def _host(url: str) -> str:
     from urllib.parse import urlsplit
 
     return urlsplit(url).netloc.lower()
+
+
+def _get_custom_destination(*, requested_url: str | None, server_url: str | None) -> str | None:
+    """Return ``requested_url`` unless it has the same origin as ``server_url``.
+
+    The scheme, host and port decide who receives the key, so another path on the
+    server's own destination is not custom.
+    """
+    if requested_url is None or server_url is None:
+        return requested_url
+    try:
+        if _get_origin(requested_url) == _get_origin(server_url):
+            return None
+    except ValueError:
+        pass
+    return requested_url
+
+
+def _get_origin(url: str) -> tuple[str, str | None, int | None]:
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    return scheme, parts.hostname, parts.port or {"http": 80, "https": 443}.get(scheme)
 
 
 def _strip_v1_path_suffix(url: str) -> str:
@@ -207,11 +235,10 @@ async def resolve_builtin_config(
     """Resolve ``endpoint`` into a provider config using request overrides, DB secrets,
     and env vars."""
     client_base_url = (base_url or "").strip() or None
-    resolved = (
-        client_base_url
-        or (getenv(endpoint.base_url_env_var) if endpoint.base_url_env_var else None)
-        or endpoint.default_base_url
-    )
+    server_base_url = (
+        getenv(endpoint.base_url_env_var) if endpoint.base_url_env_var else None
+    ) or endpoint.default_base_url
+    resolved = client_base_url or server_base_url
     if resolved is None and endpoint.base_url_required:
         example = f" (e.g., {endpoint.base_url_example})" if endpoint.base_url_example else ""
         raise BadRequest(
@@ -231,8 +258,10 @@ async def resolve_builtin_config(
             session=session,
             decrypt=decrypt,
             env_var_names=endpoint.api_key_env_vars,
-            client_base_url=client_base_url,
-            provider_label=endpoint.label,
+            client_base_url=_get_custom_destination(
+                requested_url=client_base_url,
+                server_url=server_base_url or endpoint.sdk_base_url,
+            ),
         )
         if not api_key and _requires_key(endpoint, resolved):
             raise BadRequest(
@@ -285,8 +314,9 @@ async def resolve_azure_openai_config(
     """Resolve built-in Azure OpenAI from the request, stored secrets, and environment.
 
     ``endpoint`` is the request's resource URL (``https://<resource>.openai.azure.com``).
-    A server-configured ``AZURE_OPENAI_API_KEY`` is never sent to that URL. With no key
-    at all, the config uses default Azure credentials.
+    Unless it has the same origin as ``AZURE_OPENAI_ENDPOINT``, only a key supplied with
+    the request is sent to it. With no endpoint in the request
+    and no key at all, the config uses default Azure credentials.
 
     Args:
         endpoint: Resource URL supplied with this request, or None to use
@@ -302,18 +332,29 @@ async def resolve_azure_openai_config(
 
     Raises:
         BadRequest: No endpoint is configured, the endpoint is not a usable URL, or the
-            only available key is the server's and the request supplied an endpoint.
+            only available key is the server's and the request supplied a custom endpoint.
     """
     endpoint_override = (endpoint or "").strip() or None
+    server_endpoint = getenv("AZURE_OPENAI_ENDPOINT")
+    custom_endpoint = _get_custom_destination(
+        requested_url=endpoint_override, server_url=server_endpoint
+    )
     api_key = await resolve_provider_api_key(
         credentials=credentials,
         session=session,
         decrypt=decrypt,
         env_var_names=("AZURE_OPENAI_API_KEY",),
-        client_base_url=endpoint_override,
-        provider_label=GenerativeProviderKey.AZURE_OPENAI.value,
+        client_base_url=custom_endpoint,
     )
-    azure_endpoint = endpoint_override or getenv("AZURE_OPENAI_ENDPOINT")
+    if custom_endpoint and not api_key:
+        # Default Azure credentials are server-held identity; they must not reach a
+        # requester-chosen host either.
+        raise BadRequest(
+            "A custom Azure endpoint requires an API key provided with the request; "
+            "stored secrets, server environment variables and default credentials are "
+            "not sent to custom endpoints."
+        )
+    azure_endpoint = endpoint_override or server_endpoint
     if not azure_endpoint:
         raise BadRequest(
             f"An Azure endpoint is required for Azure OpenAI {models_label}. "

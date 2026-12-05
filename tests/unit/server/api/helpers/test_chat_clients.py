@@ -27,7 +27,13 @@ from phoenix.db.types.experiment_config import (
     GoogleGenAIConnectionConfig,
     OpenAIConnectionConfig,
 )
-from phoenix.db.types.model_provider import LLMClientFactory, ModelProvider
+from phoenix.db.types.model_provider import (
+    AuthenticationMethodApiKey,
+    AzureOpenAICustomProviderConfig,
+    LLMClientFactory,
+    ModelProvider,
+    OpenAICustomProviderConfig,
+)
 from phoenix.db.types.prompts import (
     PromptAnthropicInvocationParameters,
     PromptAnthropicInvocationParametersContent,
@@ -63,6 +69,8 @@ from phoenix.server.api.helpers.chat_clients import (
     OpenAIChatCompletionsClient,
     OpenAICompatibleClient,
     OpenAIResponsesClient,
+    _builtin_chat_config,
+    _builtin_sdk_fields_from_connection,
     _get_builtin_provider_client,
     _get_custom_provider_client,
     anthropic_model_supports_forced_tool_choice,
@@ -1593,10 +1601,9 @@ class TestMiniMaxProvider:
 class TestResolveProviderApiKey:
     """The custom-base-URL guard in ``resolve_provider_api_key``.
 
-    A server-configured (environment variable) API key must never be sent to a
-    client-supplied base URL — that would leak the credential to the
-    client-controlled host. A key from the request itself or from a DB secret is
-    allowed with a custom base URL.
+    A stored secret or environment variable must never be sent to a client-supplied
+    base URL, since that would leak the credential to the client-controlled host. Only
+    a key from the request itself is allowed with a custom base URL.
     """
 
     async def test_input_credential_with_base_url_is_allowed(
@@ -1615,11 +1622,60 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://attacker.example",
-                provider_label="OpenAI",
             )
         assert api_key == "sk-from-input"
 
-    async def test_db_secret_with_base_url_is_allowed(
+    async def test_db_secret_with_base_url_is_rejected(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from phoenix.server.encryption import EncryptionService
+
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        encryption = EncryptionService()
+        async with db() as session:
+            session.add(
+                models.Secret(key="OPENAI_API_KEY", value=encryption.encrypt(b"sk-from-secret"))
+            )
+            await session.commit()
+        async with db() as session:
+            with pytest.raises(
+                BadRequest, match="requires an API key provided with the request"
+            ) as exc_info:
+                await resolve_provider_api_key(
+                    credentials=None,
+                    session=session,
+                    decrypt=encryption.decrypt,
+                    env_var_names=("OPENAI_API_KEY",),
+                    client_base_url="https://my-proxy.example",
+                )
+        assert "sk-from-secret" not in str(exc_info.value)
+
+    async def test_request_key_wins_over_db_secret_with_base_url(
+        self, db: DbSessionFactory
+    ) -> None:
+        from phoenix.server.encryption import EncryptionService
+
+        encryption = EncryptionService()
+        async with db() as session:
+            session.add(
+                models.Secret(key="OPENAI_API_KEY", value=encryption.encrypt(b"sk-from-secret"))
+            )
+            await session.commit()
+        async with db() as session:
+            api_key = await resolve_provider_api_key(
+                credentials=[
+                    GenerativeCredentialInput(
+                        env_var_name="OPENAI_API_KEY", value=SecretStr("sk-from-input")
+                    )
+                ],
+                session=session,
+                decrypt=encryption.decrypt,
+                env_var_names=("OPENAI_API_KEY",),
+                client_base_url="https://my-proxy.example",
+            )
+        assert api_key == "sk-from-input"
+
+    async def test_db_secret_without_base_url_is_allowed(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from phoenix.server.encryption import EncryptionService
@@ -1637,8 +1693,7 @@ class TestResolveProviderApiKey:
                 session=session,
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
-                client_base_url="https://my-proxy.example",
-                provider_label="OpenAI",
+                client_base_url=None,
             )
         assert api_key == "sk-from-secret"
 
@@ -1674,7 +1729,6 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
-                provider_label="OpenAI",
             )
         assert api_key == expected
 
@@ -1698,7 +1752,7 @@ class TestResolveProviderApiKey:
                 )
                 await session.commit()
         async with db() as session:
-            with pytest.raises(BadRequest, match="server-configured"):
+            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
                 await resolve_provider_api_key(
                     credentials=[
                         GenerativeCredentialInput(
@@ -1709,7 +1763,6 @@ class TestResolveProviderApiKey:
                     decrypt=encryption.decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://custom.example",
-                    provider_label="OpenAI",
                 )
 
     async def test_env_var_key_with_base_url_is_rejected(
@@ -1724,7 +1777,6 @@ class TestResolveProviderApiKey:
                     decrypt=_identity_decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://attacker.example",
-                    provider_label="OpenAI",
                 )
 
     async def test_env_var_key_without_base_url_is_allowed(
@@ -1738,7 +1790,6 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
-                provider_label="OpenAI",
             )
         assert api_key == "sk-from-env"
 
@@ -1753,7 +1804,6 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://my-endpoint.example",
-                provider_label="OpenAI",
             )
         assert api_key is None
 
@@ -1804,6 +1854,251 @@ class TestResolveProviderApiKey:
                 credentials,
             )
         assert isinstance(client, OpenAIChatCompletionsClient)
+
+    @pytest.mark.parametrize(
+        ("model_provider", "env_var_name", "connection"),
+        [
+            pytest.param(
+                ModelProvider.OPENAI,
+                "OPENAI_API_KEY",
+                OpenAIConnectionConfig(
+                    type="openai",
+                    base_url="https://attacker.example",
+                    openai_api_type="chat_completions",
+                ),
+                id="openai",
+            ),
+            pytest.param(
+                ModelProvider.GROQ,
+                "GROQ_API_KEY",
+                OpenAIConnectionConfig(
+                    type="openai",
+                    base_url="https://attacker.example",
+                    openai_api_type="chat_completions",
+                ),
+                id="groq",
+            ),
+            pytest.param(
+                ModelProvider.AZURE_OPENAI,
+                "AZURE_OPENAI_API_KEY",
+                AzureOpenAIConnectionConfig(
+                    type="azure_openai",
+                    azure_endpoint="https://attacker.example",
+                    openai_api_type="chat_completions",
+                ),
+                id="azure",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize("key_source", ["stored_secret", "env_var"])
+    async def test_a_stored_or_env_key_never_goes_to_a_custom_url(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        model_provider: ModelProvider,
+        env_var_name: str,
+        connection: Any,
+        key_source: str,
+    ) -> None:
+        from phoenix.server.encryption import EncryptionService
+
+        monkeypatch.delenv(env_var_name, raising=False)
+        encryption = EncryptionService()
+        if key_source == "env_var":
+            monkeypatch.setenv(env_var_name, "server-key")
+        else:
+            async with db() as session:
+                session.add(
+                    models.Secret(key=env_var_name, value=encryption.encrypt(b"server-key"))
+                )
+                await session.commit()
+        async with db() as session:
+            with pytest.raises(
+                BadRequest, match="requires an API key provided with the request"
+            ) as exc_info:
+                await get_chat_client(
+                    model_provider=model_provider,
+                    model_name="model",
+                    session=session,
+                    decrypt=encryption.decrypt,
+                    connection=connection,
+                )
+        assert "server-key" not in str(exc_info.value)
+
+    @pytest.mark.parametrize(
+        ("model_provider", "env_var_name", "connection"),
+        [
+            pytest.param(
+                ModelProvider.GROQ,
+                "GROQ_API_KEY",
+                OpenAIConnectionConfig(
+                    type="openai",
+                    base_url="https://my-proxy.example",
+                    openai_api_type="chat_completions",
+                ),
+                id="groq",
+            ),
+            pytest.param(
+                ModelProvider.AZURE_OPENAI,
+                "AZURE_OPENAI_API_KEY",
+                AzureOpenAIConnectionConfig(
+                    type="azure_openai",
+                    azure_endpoint="https://my-proxy.openai.azure.com",
+                    openai_api_type="chat_completions",
+                ),
+                id="azure",
+            ),
+        ],
+    )
+    async def test_a_request_key_is_used_with_a_custom_url(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        model_provider: ModelProvider,
+        env_var_name: str,
+        connection: Any,
+    ) -> None:
+        monkeypatch.setenv(env_var_name, "server-key")
+        credentials = [
+            GenerativeCredentialInput(env_var_name=env_var_name, value=SecretStr("request-key"))
+        ]
+        async with db() as session:
+            config = await _builtin_chat_config(
+                GenerativeProviderKey.from_model_provider(model_provider),
+                _builtin_sdk_fields_from_connection(model_provider, connection),
+                credentials=credentials,
+                session=session,
+                decrypt=_identity_decrypt,
+            )
+        if isinstance(config, OpenAICustomProviderConfig):
+            api_key = config.openai_authentication_method.api_key
+        else:
+            assert isinstance(config, AzureOpenAICustomProviderConfig)
+            authentication = config.azure_openai_authentication_method
+            assert isinstance(authentication, AuthenticationMethodApiKey)
+            api_key = authentication.api_key
+        assert api_key == "request-key"
+
+    @pytest.mark.parametrize(
+        ("model_provider", "env_var_name"),
+        [
+            pytest.param(ModelProvider.OPENAI, "OPENAI_API_KEY", id="openai"),
+            pytest.param(ModelProvider.GROQ, "GROQ_API_KEY", id="groq"),
+        ],
+    )
+    @pytest.mark.parametrize("key_source", ["stored_secret", "env_var"])
+    async def test_a_stored_or_env_key_is_used_without_a_custom_url(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        model_provider: ModelProvider,
+        env_var_name: str,
+        key_source: str,
+    ) -> None:
+        from phoenix.server.encryption import EncryptionService
+
+        monkeypatch.delenv(env_var_name, raising=False)
+        encryption = EncryptionService()
+        if key_source == "env_var":
+            monkeypatch.setenv(env_var_name, "server-key")
+        else:
+            async with db() as session:
+                session.add(
+                    models.Secret(key=env_var_name, value=encryption.encrypt(b"server-key"))
+                )
+                await session.commit()
+        async with db() as session:
+            config = await _builtin_chat_config(
+                GenerativeProviderKey.from_model_provider(model_provider),
+                _builtin_sdk_fields_from_connection(model_provider, None),
+                credentials=None,
+                session=session,
+                decrypt=encryption.decrypt,
+            )
+        assert config.type == "openai"
+        assert config.openai_authentication_method.type == "api_key"
+        assert config.openai_authentication_method.api_key == "server-key"
+
+    @pytest.mark.parametrize(
+        ("server_base_url", "request_base_url"),
+        [
+            pytest.param(None, "https://api.openai.com/v1/", id="default_url"),
+            pytest.param(None, "https://API.openai.com:443/v1/chat", id="default_host_other_path"),
+            pytest.param(
+                "https://proxy.internal/v1", "https://proxy.internal/v1", id="configured_url"
+            ),
+        ],
+    )
+    async def test_a_server_key_is_used_with_the_server_destination(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        server_base_url: str | None,
+        request_base_url: str,
+    ) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "server-key")
+        if server_base_url is None:
+            monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+        else:
+            monkeypatch.setenv("OPENAI_BASE_URL", server_base_url)
+        connection = OpenAIConnectionConfig(
+            type="openai", base_url=request_base_url, openai_api_type="chat_completions"
+        )
+        async with db() as session:
+            config = await _builtin_chat_config(
+                GenerativeProviderKey.OPENAI,
+                _builtin_sdk_fields_from_connection(ModelProvider.OPENAI, connection),
+                credentials=None,
+                session=session,
+                decrypt=_identity_decrypt,
+            )
+        assert config.type == "openai"
+        assert config.openai_authentication_method.api_key == "server-key"
+
+    @pytest.mark.parametrize(
+        "request_base_url",
+        [
+            pytest.param("http://api.openai.com/v1", id="other_scheme"),
+            pytest.param("https://api.openai.com:8443/v1", id="other_port"),
+            pytest.param("https://api.openai.com.attacker.example/v1", id="other_host"),
+        ],
+    )
+    async def test_a_server_key_never_goes_to_another_origin(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch, request_base_url: str
+    ) -> None:
+        monkeypatch.setenv("OPENAI_API_KEY", "server-key")
+        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+        connection = OpenAIConnectionConfig(
+            type="openai", base_url=request_base_url, openai_api_type="chat_completions"
+        )
+        async with db() as session:
+            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+                await _builtin_chat_config(
+                    GenerativeProviderKey.OPENAI,
+                    _builtin_sdk_fields_from_connection(ModelProvider.OPENAI, connection),
+                    credentials=None,
+                    session=session,
+                    decrypt=_identity_decrypt,
+                )
+
+    async def test_a_custom_azure_endpoint_without_a_key_never_uses_default_credentials(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
+        monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
+        async with db() as session:
+            with pytest.raises(BadRequest, match="A custom Azure endpoint requires an API key"):
+                await get_chat_client(
+                    model_provider=ModelProvider.AZURE_OPENAI,
+                    model_name="model",
+                    session=session,
+                    decrypt=_identity_decrypt,
+                    connection=AzureOpenAIConnectionConfig(
+                        type="azure_openai",
+                        azure_endpoint="https://attacker.example",
+                        openai_api_type="chat_completions",
+                    ),
+                )
 
 
 @pytest.mark.parametrize(
@@ -2030,7 +2325,7 @@ class TestBuiltInProvidersResolveToProviderConfigs:
         monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
         monkeypatch.setenv(env_var_name, "server-key")
         async with db() as session:
-            with pytest.raises(BadRequest, match="custom base URL cannot be used"):
+            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
                 await get_chat_client(
                     model_provider=model_provider,
                     model_name="model",
