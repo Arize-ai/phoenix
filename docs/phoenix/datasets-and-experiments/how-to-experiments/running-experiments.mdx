@@ -411,6 +411,17 @@ To set or remove a baseline from the experiments table:
 
 The current baseline is indicated by a **baseline** badge next to the experiment in the table. Setting a new baseline replaces any existing one — a dataset has at most one baseline at a time.
 
+## Compare Experiment Runs
+
+In Phoenix 22.1 or later, open the experiment comparison for a dataset. Select an example row in the grid or list to open the side-by-side panel. The base experiment stays on the left. Choose the comparison experiment on the right.
+
+- In **Details**, compare annotations, outputs, reference outputs, inputs, and metadata. Read annotation deltas relative to the base experiment.
+- In **Traces**, inspect each run’s trace and select spans independently in each lane.
+
+Press `j` or `k` to change the example. Use the left and right arrow keys to step through repetitions in the active lane. Press `Esc` to close the panel.
+
+Copy the page URL to share the selected example, comparison experiment, mode, and repetition in each lane.
+
 ## View Dataset Metrics
 
 The dataset page has a **Metrics** tab that charts how your experiments trend over time, so you can spot regressions without opening each experiment. Open a dataset and select the **Metrics** tab (next to **Experiments** and **Versions**) to see bar charts across the dataset's most recent experiments for:
