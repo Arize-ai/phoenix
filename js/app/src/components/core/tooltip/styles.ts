@@ -88,9 +88,6 @@ export const richTooltipCSS = css`
   /* Wrap long strings including paths and JSON */
   overflow-wrap: break-word;
   word-break: break-word;
-  /* Cap height for very long errors with scrolling */
-  max-height: 400px;
-  overflow-y: auto;
   /* fixes FF gap */
   transform: translate3d(0, 0, 0);
   transition:
@@ -141,4 +138,9 @@ export const richTooltipCSS = css`
     stroke: var(--global-tooltip-border-color);
     stroke-width: 1px;
   }
+`;
+
+export const richTooltipContentCSS = css`
+  max-height: 400px;
+  overflow-y: auto;
 `;
