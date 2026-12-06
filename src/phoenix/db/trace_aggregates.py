@@ -10,6 +10,7 @@ from sqlalchemy.sql.expression import ColumnElement, Select
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from phoenix.db import models
+from phoenix.db.helpers import is_wrapping_llm_span
 
 TRACE_ROWID = "trace_rowid"
 SPAN_ROWID = "span_rowid"
@@ -119,7 +120,11 @@ def token_counts_by_trace() -> TraceAggregate:
 
 
 def cost_summary_by_trace() -> TraceAggregate:
-    """Span-cost totals per trace."""
+    """Span-cost totals per trace.
+
+    A wrapping LLM span repeats its LLM child's cost (#17856), so it is skipped, which makes
+    the totals match the costSummary shown for the trace.
+    """
     return TraceAggregate(
         group_key=models.SpanCost.trace_rowid,
         values=(
@@ -128,6 +133,8 @@ def cost_summary_by_trace() -> TraceAggregate:
             func.coalesce(func.sum(models.SpanCost.total_cost), 0).label("total_cost"),
         ),
         source=models.SpanCost,
+        joins=(models.Span,),
+        where=(~is_wrapping_llm_span(),),
     )
 
 

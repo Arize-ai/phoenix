@@ -42,11 +42,16 @@ export function TopModelsByCost({
       query TopModelsByCostQuery($projectId: ID!, $timeRange: TimeRange!) {
         project: node(id: $projectId) {
           ... on Project {
-            # Tokens recorded in the range whether or not their model is
-            # priced, which tells an empty range apart from an unpriced one
-            costSummary(timeRange: $timeRange) {
-              total {
-                tokens
+            tokenCountTotal(timeRange: $timeRange)
+            # Some usage only has cost rows (such as embeddings or an LLM
+            # wrapper whose child did not report usage). The chart only needs
+            # to know that usage exists, so the raw counts need no deduplication.
+            traceTokenCountTimeSeries(
+              timeRange: $timeRange
+              timeBinConfig: { scale: YEAR }
+            ) {
+              data {
+                totalTokenCount
               }
             }
             topModelsByCost(timeRange: $timeRange) {
@@ -97,9 +102,15 @@ export function TopModelsByCost({
   // A model with no measured usage contributes no series, and a chart with no
   // series has nothing to draw, so it counts as empty however many rows it has.
   const hasData = series.length > 0;
+  const recordedCostTokens = data.project.traceTokenCountTimeSeries?.data.find(
+    ({ totalTokenCount }) => (totalTokenCount ?? 0) > 0
+  )?.totalTokenCount;
   const emptyStateMessage = getCostChartEmptyStateMessage({
     modelCount: models.length,
-    tokenCount: data.project.costSummary?.total?.tokens ?? 0,
+    tokenCount: Math.max(
+      data.project.tokenCountTotal ?? 0,
+      recordedCostTokens ?? 0
+    ),
   });
 
   return (

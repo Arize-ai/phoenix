@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ee75effa1419bb09bb6387f3f488185d>>
+ * @generated SignedSource<<0db9414a544902a160ca053c47a78623>>
  * @lightSyntaxTransform
  */
 
@@ -19,11 +19,7 @@ export type TopModelsByCostQuery$variables = {
 };
 export type TopModelsByCostQuery$data = {
   readonly project: {
-    readonly costSummary?: {
-      readonly total: {
-        readonly tokens: number | null;
-      };
-    };
+    readonly tokenCountTotal?: number;
     readonly topModelsByCost?: ReadonlyArray<{
       readonly costDetailSummaryEntries: ReadonlyArray<{
         readonly isPrompt: boolean;
@@ -46,6 +42,11 @@ export type TopModelsByCostQuery$data = {
       readonly modelType: GenerativeModelType;
       readonly name: string;
     }>;
+    readonly traceTokenCountTimeSeries?: {
+      readonly data: ReadonlyArray<{
+        readonly totalTokenCount: number | null;
+      }>;
+    };
   };
 };
 export type TopModelsByCostQuery = {
@@ -84,24 +85,40 @@ v3 = [
 v4 = {
   "alias": null,
   "args": (v3/*:: as any*/),
-  "concreteType": "SpanCostSummary",
+  "kind": "ScalarField",
+  "name": "tokenCountTotal",
+  "storageKey": null
+},
+v5 = {
+  "alias": null,
+  "args": [
+    {
+      "kind": "Literal",
+      "name": "timeBinConfig",
+      "value": {
+        "scale": "YEAR"
+      }
+    },
+    (v2/*:: as any*/)
+  ],
+  "concreteType": "TraceTokenCountTimeSeries",
   "kind": "LinkedField",
-  "name": "costSummary",
+  "name": "traceTokenCountTimeSeries",
   "plural": false,
   "selections": [
     {
       "alias": null,
       "args": null,
-      "concreteType": "CostBreakdown",
+      "concreteType": "TraceTokenCountTimeSeriesDataPoint",
       "kind": "LinkedField",
-      "name": "total",
-      "plural": false,
+      "name": "data",
+      "plural": true,
       "selections": [
         {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
-          "name": "tokens",
+          "name": "totalTokenCount",
           "storageKey": null
         }
       ],
@@ -110,21 +127,21 @@ v4 = {
   ],
   "storageKey": null
 },
-v5 = {
+v6 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v6 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelType",
   "storageKey": null
 },
-v7 = [
+v8 = [
   {
     "kind": "Variable",
     "name": "projectId",
@@ -132,7 +149,7 @@ v7 = [
   },
   (v2/*:: as any*/)
 ],
-v8 = [
+v9 = [
   {
     "alias": null,
     "args": null,
@@ -141,9 +158,9 @@ v8 = [
     "storageKey": null
   }
 ],
-v9 = {
+v10 = {
   "alias": null,
-  "args": (v7/*:: as any*/),
+  "args": (v8/*:: as any*/),
   "concreteType": "SpanCostSummary",
   "kind": "LinkedField",
   "name": "costSummary",
@@ -156,7 +173,7 @@ v9 = {
       "kind": "LinkedField",
       "name": "prompt",
       "plural": false,
-      "selections": (v8/*:: as any*/),
+      "selections": (v9/*:: as any*/),
       "storageKey": null
     },
     {
@@ -166,7 +183,7 @@ v9 = {
       "kind": "LinkedField",
       "name": "completion",
       "plural": false,
-      "selections": (v8/*:: as any*/),
+      "selections": (v9/*:: as any*/),
       "storageKey": null
     },
     {
@@ -176,15 +193,15 @@ v9 = {
       "kind": "LinkedField",
       "name": "total",
       "plural": false,
-      "selections": (v8/*:: as any*/),
+      "selections": (v9/*:: as any*/),
       "storageKey": null
     }
   ],
   "storageKey": null
 },
-v10 = {
+v11 = {
   "alias": null,
-  "args": (v7/*:: as any*/),
+  "args": (v8/*:: as any*/),
   "concreteType": "SpanCostDetailSummaryEntry",
   "kind": "LinkedField",
   "name": "costDetailSummaryEntries",
@@ -211,13 +228,13 @@ v10 = {
       "kind": "LinkedField",
       "name": "value",
       "plural": false,
-      "selections": (v8/*:: as any*/),
+      "selections": (v9/*:: as any*/),
       "storageKey": null
     }
   ],
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -243,6 +260,7 @@ return {
             "kind": "InlineFragment",
             "selections": [
               (v4/*:: as any*/),
+              (v5/*:: as any*/),
               {
                 "alias": null,
                 "args": (v3/*:: as any*/),
@@ -251,10 +269,10 @@ return {
                 "name": "topModelsByCost",
                 "plural": true,
                 "selections": [
-                  (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v9/*:: as any*/),
-                  (v10/*:: as any*/)
+                  (v7/*:: as any*/),
+                  (v10/*:: as any*/),
+                  (v11/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -294,6 +312,7 @@ return {
             "kind": "InlineFragment",
             "selections": [
               (v4/*:: as any*/),
+              (v5/*:: as any*/),
               {
                 "alias": null,
                 "args": (v3/*:: as any*/),
@@ -302,11 +321,11 @@ return {
                 "name": "topModelsByCost",
                 "plural": true,
                 "selections": [
-                  (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v9/*:: as any*/),
+                  (v7/*:: as any*/),
                   (v10/*:: as any*/),
-                  (v11/*:: as any*/)
+                  (v11/*:: as any*/),
+                  (v12/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -314,23 +333,23 @@ return {
             "type": "Project",
             "abstractKey": null
           },
-          (v11/*:: as any*/)
+          (v12/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "edf30cbe963a9e5930ce097f43fb9fb8",
+    "cacheID": "4ece97bb093f6b7b839ddc84d220263e",
     "id": null,
     "metadata": {},
     "name": "TopModelsByCostQuery",
     "operationKind": "query",
-    "text": "query TopModelsByCostQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      costSummary(timeRange: $timeRange) {\n        total {\n          tokens\n        }\n      }\n      topModelsByCost(timeRange: $timeRange) {\n        name\n        modelType\n        costSummary(projectId: $projectId, timeRange: $timeRange) {\n          prompt {\n            cost\n          }\n          completion {\n            cost\n          }\n          total {\n            cost\n          }\n        }\n        costDetailSummaryEntries(projectId: $projectId, timeRange: $timeRange) {\n          tokenType\n          isPrompt\n          value {\n            cost\n          }\n        }\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query TopModelsByCostQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      tokenCountTotal(timeRange: $timeRange)\n      traceTokenCountTimeSeries(timeRange: $timeRange, timeBinConfig: {scale: YEAR}) {\n        data {\n          totalTokenCount\n        }\n      }\n      topModelsByCost(timeRange: $timeRange) {\n        name\n        modelType\n        costSummary(projectId: $projectId, timeRange: $timeRange) {\n          prompt {\n            cost\n          }\n          completion {\n            cost\n          }\n          total {\n            cost\n          }\n        }\n        costDetailSummaryEntries(projectId: $projectId, timeRange: $timeRange) {\n          tokenType\n          isPrompt\n          value {\n            cost\n          }\n        }\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "cea52b3bc6e019bfa46ce6b771d39cfb";
+(node as any).hash = "75556b90969c20758150fa8fd006b47b";
 
 export default node;

@@ -6,6 +6,7 @@ from typing import Any, Literal, Optional, Sequence, TypeVar, TypeVarTuple, Unio
 
 import sqlalchemy as sa
 from sqlalchemy import (
+    ColumnElement,
     Insert,
     Select,
     SQLColumnExpression,
@@ -1244,6 +1245,26 @@ def token_counts_by_trace(keys: Collection[int]) -> Select[*tuple[Any, ...]]:
         .where(func.upper(models.Span.span_kind) == "LLM")
         .where(models.Span.trace_rowid.in_(keys))
         .group_by(models.Span.trace_rowid)
+    )
+
+
+def is_wrapping_llm_span() -> ColumnElement[bool]:
+    """True for an LLM span that has a direct LLM child.
+
+    Some instrumentations place their own LLM span around the LLM span the model
+    SDK emits, and both carry the same token counts and span cost. Summing every
+    LLM span then counts that call twice, so token and cost aggregates skip the
+    wrapping span and keep the child. The `span_kind` check keeps priced non-LLM
+    spans (e.g. EMBEDDING or DECISION) that happen to wrap an LLM call.
+    """
+    child = aliased(models.Span, name="child_span")
+    # Span IDs are unique across traces, so parent_id alone identifies the parent.
+    return and_(
+        func.upper(models.Span.span_kind) == "LLM",
+        select(1)
+        .where(child.parent_id == models.Span.span_id)
+        .where(func.upper(child.span_kind) == "LLM")
+        .exists(),
     )
 
 
