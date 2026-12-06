@@ -213,6 +213,8 @@ class AsyncExecutor(Executor):
         dynamic_decrease_ratio: float = 0.5,
         dynamic_inactive_check_interval: float = 1.0,
     ):
+        if concurrency < 1:
+            raise ValueError(f"concurrency must be at least 1, got {concurrency}")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.concurrency = concurrency
@@ -507,6 +509,8 @@ class SyncExecutor(Executor):
         fallback_return_value: Union[Unset, Any] = _unset,
         termination_signal: Optional[signal.Signals] = signal.SIGINT,
     ):
+        if concurrency < 1:
+            raise ValueError(f"concurrency must be at least 1, got {concurrency}")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.tqdm_bar_format = tqdm_bar_format
