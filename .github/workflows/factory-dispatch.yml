@@ -8,7 +8,10 @@ name: Factory Dispatch
 # the result is reported on the issue.
 on:
   issues:
-    types: [labeled]
+    # `opened` covers issues created with the `factory` label already attached:
+    # labels set at creation do not produce a separate `labeled` event. The job
+    # gate below restricts the opened action to issues that already carry factory.
+    types: [labeled, opened]
   workflow_dispatch:
     inputs:
       issue:
@@ -28,7 +31,14 @@ jobs:
     # dispatch.py starts a session only for someone with write access, so a label applied
     # by an issue template or a triage-only account is turned away. A run that a workflow
     # dispatched answers to the issue's author instead.
-    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'factory'
+    # The opened branch handles an issue born with the factory label: its labels live on
+    # github.event.issue.labels (an opened payload has no github.event.label), and the
+    # same triage-label admission in dispatch.py still applies.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.label.name == 'factory' ||
+      (github.event.action == 'opened' &&
+      contains(github.event.issue.labels.*.name, 'factory'))
     # The job lasts as long as its session, so a second trigger for the same issue queues
     # behind it and then finds the open PR. This sits on the job, not the workflow, so
     # runs for other labels on the issue never enter the group and cancel a queued one.
