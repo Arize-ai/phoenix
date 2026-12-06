@@ -287,6 +287,54 @@ describe("acceptance criteria", () => {
     );
   });
 
+  it("tolerates floating-point rounding at the threshold (maximize)", () => {
+    // (0.7 + 0.1) / 2 = 0.39999…99 in IEEE 754, not 0.4.
+    const results = [
+      createResult([{ name: "accuracy", score: 0.7 }]),
+      createResult([{ name: "accuracy", score: 0.1 }]),
+    ];
+    const [result] = evaluateAcceptanceCriteria({
+      criteria: [
+        { annotationName: "accuracy", metric: "average", threshold: 0.4 },
+      ],
+      results,
+    });
+    expect(result.passed).toBe(true);
+  });
+
+  it("tolerates floating-point rounding at the threshold (minimize)", () => {
+    const results = [
+      createResult([{ name: "latency", score: 0.7 }]),
+      createResult([{ name: "latency", score: 0.1 }]),
+    ];
+    const [result] = evaluateAcceptanceCriteria({
+      criteria: [
+        {
+          annotationName: "latency",
+          metric: "average",
+          threshold: 0.4,
+          direction: "minimize",
+        },
+      ],
+      results,
+    });
+    expect(result.passed).toBe(true);
+  });
+
+  it("still fails when the mean is genuinely below threshold", () => {
+    const results = [
+      createResult([{ name: "accuracy", score: 0.3 }]),
+      createResult([{ name: "accuracy", score: 0.1 }]),
+    ];
+    const [result] = evaluateAcceptanceCriteria({
+      criteria: [
+        { annotationName: "accuracy", metric: "average", threshold: 0.4 },
+      ],
+      results,
+    });
+    expect(result.passed).toBe(false);
+  });
+
   it("leaves skipped runs out of the eligible run count", () => {
     const [result] = evaluateAcceptanceCriteria({
       criteria: [
