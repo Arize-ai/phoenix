@@ -33,6 +33,14 @@ export const Default = {
   args: {},
 };
 
+export const ReadOnly = {
+  render: Template,
+  args: {
+    isReadOnly: true,
+    defaultValue: parseDate("1990-03-24"),
+  },
+};
+
 export const InternationalizedIndia = () => (
   <I18nProvider locale="hi-IN-u-ca-indian">
     <DateField granularity="hour">

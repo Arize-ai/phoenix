@@ -28,6 +28,15 @@ export const Default = {
   args: {},
 };
 
+export const ReadOnly = {
+  tags: ["!dev"],
+  render: Template,
+  args: {
+    isReadOnly: true,
+    defaultValue: new Time(14, 30),
+  },
+};
+
 /** The Overview card picture. See `stories/_meta/thumbnail.ts`. */
 export const Thumbnail = {
   tags: ["!dev", "!autodocs"],
