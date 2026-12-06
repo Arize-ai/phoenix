@@ -20,6 +20,10 @@ const mock = setupMockPhoenixServer();
 // `/v1/datasets?name=...` name-resolution round-trip.
 const DATASET_ID = "abc123";
 
+// The GlobalID the server actually returns for a dataset: base64("Dataset:1").
+// This is not a hex string, so it exercises the base64 branch of the identifier check.
+const DATASET_GLOBAL_ID = "RGF0YXNldDox";
+
 const DATASET_GOLDEN: Dataset = {
   id: DATASET_ID,
   name: "golden-set",
@@ -256,6 +260,81 @@ describe("dataset get", () => {
     );
 
     expect(resolutionCalls).toBe(0);
+    const output = io.stdout.mock.calls[0]?.[0];
+    const parsed = JSON.parse(String(output));
+    expect(parsed.dataset_id).toBe(DATASET_ID);
+    expect(parsed.examples).toEqual([EXAMPLE_ONE]);
+  });
+
+  it("skips name resolution when the identifier is a base64 GlobalID", async () => {
+    let resolutionCalls = 0;
+    mock.server.use(
+      http.get("/v1/datasets", ({ response }) => {
+        resolutionCalls += 1;
+        return response(200).json({ data: [], next_cursor: null });
+      }),
+      http.get("/v1/datasets/{id}", ({ response }) =>
+        response(200).json({ data: DATASET_GOLDEN })
+      ),
+      http.get("/v1/datasets/{id}/examples", ({ params, response }) =>
+        response(200).json({
+          data: {
+            dataset_id: params.id,
+            version_id: "version-latest",
+            examples: [EXAMPLE_ONE],
+          },
+        })
+      )
+    );
+    const io = captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      ["get", DATASET_GLOBAL_ID, "--format", "raw", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(resolutionCalls).toBe(0);
+    const output = io.stdout.mock.calls[0]?.[0];
+    const parsed = JSON.parse(String(output));
+    expect(parsed.dataset_id).toBe(DATASET_GLOBAL_ID);
+    expect(parsed.examples).toEqual([EXAMPLE_ONE]);
+  });
+
+  it("resolves by name when the identifier is valid base64 but not a GlobalID", async () => {
+    // "datasets" is valid base64, but decodes to bytes that are not shaped like a
+    // GlobalID ("<Type>:<id>"), so it must be resolved as a dataset name, not an ID.
+    const NAME_LOOKS_LIKE_BASE64 = "datasets";
+    let capturedResolutionName: string | undefined;
+    mock.server.use(
+      http.get("/v1/datasets", ({ request, response }) => {
+        capturedResolutionName =
+          new URL(request.url).searchParams.get("name") ?? undefined;
+        return response(200).json({
+          data: [DATASET_GOLDEN],
+          next_cursor: null,
+        });
+      }),
+      http.get("/v1/datasets/{id}", ({ response }) =>
+        response(200).json({ data: DATASET_GOLDEN })
+      ),
+      http.get("/v1/datasets/{id}/examples", ({ params, response }) =>
+        response(200).json({
+          data: {
+            dataset_id: params.id,
+            version_id: "version-latest",
+            examples: [EXAMPLE_ONE],
+          },
+        })
+      )
+    );
+    const io = captureCliOutput();
+
+    await createDatasetCommand().parseAsync(
+      ["get", NAME_LOOKS_LIKE_BASE64, "--format", "raw", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(capturedResolutionName).toBe(NAME_LOOKS_LIKE_BASE64);
     const output = io.stdout.mock.calls[0]?.[0];
     const parsed = JSON.parse(String(output));
     expect(parsed.dataset_id).toBe(DATASET_ID);
