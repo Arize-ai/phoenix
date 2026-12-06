@@ -123,7 +123,7 @@
     "typecheck": "tsc --noEmit && tsc -p examples/tsconfig.examples.json"
   },
   "dependencies": {
-    "@arizeai/openinference-semantic-conventions": "^2.17.0",
+    "@arizeai/openinference-semantic-conventions": "^2.18.1",
     "@arizeai/phoenix-config": "workspace:*",
     "@arizeai/phoenix-otel": "workspace:*",
     "async": "^3.2.6",
@@ -138,16 +138,16 @@
     "@arizeai/phoenix-evals": "workspace:*",
     "@arizeai/phoenix-testing": "workspace:*",
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@opentelemetry/sdk-trace": "^3.1.2",
     "@types/async": "^3.2.26",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "ai": "^7.0.152",
     "dotenv": "^17.4.2",
     "jest": "^30.5.2",
     "openai": "^6.49.0",
     "openapi-typescript": "^7.13.0",
     "tsx": "^4.23.15",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@anthropic-ai/sdk": "^0.35.0",
