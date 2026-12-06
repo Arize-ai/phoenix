@@ -135,12 +135,7 @@ function isBase64GlobalId(value: string): boolean {
   if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
     return false;
   }
-  let decoded: string;
-  try {
-    decoded = Buffer.from(value, "base64").toString("utf8");
-  } catch {
-    return false;
-  }
+  const decoded = Buffer.from(value, "base64").toString("utf8");
   // A decoded GlobalID has the shape "<Type>:<id>", where the type is a GraphQL
   // type name (letters, digits and underscores, not starting with a digit).
   return /^[A-Za-z_][A-Za-z0-9_]*:.+$/.test(decoded);
