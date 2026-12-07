@@ -340,11 +340,13 @@ function LastTestResultValue({
   if (state.kind === "annotated") {
     return (
       <>
-        {state.annotations.map((annotation, index) => (
-          <span key={index} className="record-inspector__last-result-chip">
-            <AnnotationPreviewPopoverButton annotation={annotation} compact />
-          </span>
-        ))}
+        <span className="record-inspector__last-result-chips">
+          {state.annotations.map((annotation, index) => (
+            <span key={index} className="record-inspector__last-result-chip">
+              <AnnotationPreviewPopoverButton annotation={annotation} compact />
+            </span>
+          ))}
+        </span>
         <OutputErrorsNote errors={state.errors} />
       </>
     );
@@ -480,7 +482,10 @@ const inspectorCSS = css`
     flex-direction: column;
     gap: var(--global-dimension-size-300);
   }
-  // A segment of its own, set off from the record's name by a rule.
+  // A segment of its own, set off from the record's name by a rule. Its basis
+  // keeps a wide chip whole beside the link and button until it truncates;
+  // a narrower result, such as an error, is never laid out wider than itself,
+  // so it does not push them onto a line of their own.
   .record-inspector__last-result {
     display: flex;
     flex-direction: row;
@@ -488,12 +493,31 @@ const inspectorCSS = css`
     gap: var(--global-dimension-size-75);
     flex: 1 1 var(--global-dimension-size-2400);
     min-width: 0;
+    max-width: max-content;
     padding-inline-start: var(--global-dimension-size-200);
     border-inline-start: 1px solid var(--global-border-color-default);
     align-self: stretch;
+    // The error, error count, and stale note, each behind its tooltip
+    // trigger, keep their words on one line.
+    > [role="button"] {
+      flex: none;
+      white-space: nowrap;
+    }
     &[data-stale="true"] .record-inspector__last-result-chip {
       opacity: 0.5;
     }
+  }
+  // Several outputs wrap onto lines of their own, as the Result column stacks
+  // them, rather than squeeze each other: a chip truncates its name only when
+  // it is alone on its line, so its value is never cut.
+  .record-inspector__last-result-chips {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--global-dimension-size-75);
   }
   // The previous result keeps its room but not its looks; the skeleton
   // over it is the chip's pill: its width, a pill's height, and centred on
