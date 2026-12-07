@@ -4318,9 +4318,14 @@ type Mutation {
   updateProjectCodeEvaluator(input: UpdateProjectCodeEvaluatorInput!): ProjectEvaluatorMutationPayload!
 
   """
-  Enable or disable a project evaluator, leaving the underlying evaluator untouched. A disabled evaluator's queued evaluations are cleared, not run, when their turn comes; to remove them now, clear them with clearProjectEvaluatorQueuedEvaluations. Enabling drops any still queued, and the evaluator evaluates only what arrives after it is enabled. Works for both LLM and CODE evaluators.
+  Enable or disable a project evaluator, leaving the underlying evaluator untouched. Disabling clears its queued evaluations; evaluations already running are not affected. Enabling clears any still queued, and the evaluator evaluates only what arrives after it is enabled. Works for both LLM and CODE evaluators.
   """
   setProjectEvaluatorEnabled(input: SetProjectEvaluatorEnabledInput!): ProjectEvaluatorMutationPayload!
+
+  """
+  Enable or disable several project evaluators in one call, each as setProjectEvaluatorEnabled would. If any evaluator is not found, none is changed. An evaluator may appear only once.
+  """
+  setProjectEvaluatorsEnabled(input: SetProjectEvaluatorsEnabledInput!): SetProjectEvaluatorsEnabledPayload!
 
   """
   Clear the queued evaluations of one project evaluator, without enabling or disabling it. Evaluations already running are not affected. Cleared evaluations do not count as failed.
@@ -6622,6 +6627,16 @@ type SetExperimentBaselinePayload {
 input SetProjectEvaluatorEnabledInput {
   projectEvaluatorId: ID!
   enabled: Boolean!
+}
+
+input SetProjectEvaluatorsEnabledInput {
+  evaluators: [SetProjectEvaluatorEnabledInput!]!
+}
+
+type SetProjectEvaluatorsEnabledPayload {
+  """The project evaluators, in input order."""
+  evaluators: [ProjectEvaluator!]!
+  query: Query!
 }
 
 input SetPromptLabelsInput {

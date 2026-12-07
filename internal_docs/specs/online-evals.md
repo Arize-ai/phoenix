@@ -200,10 +200,10 @@ succeeded; Starting when work is queued but none has completed; Never ran otherw
 ## Clearing
 
 A user can clear the queued evaluations of one project evaluator, one project, or every project.
-Evaluations already running are not cleared. Turning an evaluator off does not clear its queue, so
-a large clear never fails the toggle: its queued evaluations are cleared, not run, when their turn
-comes, the evaluators page clears them right after turning one off, and turning it on again
-clears any still queued. Cleared evaluations are not failures and do not affect the status.
+Evaluations already running are not cleared. Turning an evaluator off clears its queue once the
+change is saved, and turning it on again clears any still queued. Clears run in batches, so a long
+queue never holds the database for long. Cleared evaluations are not failures and do not affect
+the status.
 
 ## Failures
 
