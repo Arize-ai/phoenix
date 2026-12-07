@@ -1224,7 +1224,7 @@ class DecisionTaskWorkItem(ExampleWorkItem):
         repetition_number: int,
         # Decision config
         decision_task: models.ExperimentDecisionTask,
-        decision_client: DecisionClient,
+        decision_client: DecisionClient[Any],
         # Execution context
         db: DbSessionFactory,
         tracer_factory: Callable[[], Tracer],
@@ -1757,7 +1757,7 @@ class RunningExperiment:
         credentials: Sequence[GenerativeCredentialInput] | None = None,
         evaluator_run_specs: Sequence[EvaluatorRunSpec] = (),
         task_evaluator: BaseEvaluator | None = None,
-        decision_client: DecisionClient | None = None,
+        decision_client: DecisionClient[Any] | None = None,
         max_retries: int = 3,
         base_backoff_seconds: float = 1.0,
     ) -> None:
@@ -3319,7 +3319,7 @@ class ExperimentRunner(DaemonTask):
         LLMClient | None,
         list[EvaluatorRunSpec],
         BaseEvaluator | None,
-        DecisionClient | None,
+        DecisionClient[Any] | None,
     ]:
         """Load execution config, resolve LLM client, and build evaluator specs.
 
@@ -3344,7 +3344,7 @@ class ExperimentRunner(DaemonTask):
 
         llm_client: LLMClient | None = None
         task_evaluator: BaseEvaluator | None = None
-        decision_client: DecisionClient | None = None
+        decision_client: DecisionClient[Any] | None = None
         if isinstance(experiment_job, models.ExperimentDecisionTask):
             if experiment_job.custom_provider_id is None and (
                 experiment_job.config.custom_provider_name is not None
