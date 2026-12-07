@@ -149,13 +149,19 @@ async def test_new_deployment_starts_every_high_volume_sequence_at_int_min(
     await _up(_engine, _alembic_config, _UP, _schema)
 
     def verify(conn: Connection) -> None:
-        assert _sequence_states(conn, (*_HIGH_VOLUME_TABLES, "projects", "datasets")) == {
+        untouched_tables = (
+            "span_annotations",
+            "trace_annotations",
+            "document_annotations",
+            "datasets",
+        )
+        assert _sequence_states(conn, (*_HIGH_VOLUME_TABLES, *untouched_tables, "projects")) == {
             **{
                 table: (_INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, False)
                 for table in _HIGH_VOLUME_TABLES
             },
+            **{table: (1, 1, 1, False) for table in untouched_tables},
             "projects": (1, 1, 1, True),
-            "datasets": (1, 1, 1, False),
         }
 
     await _run_async(_engine, verify)

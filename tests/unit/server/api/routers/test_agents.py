@@ -352,15 +352,14 @@ class TestPersistDbTracesAndEmitEvent:
             trace_id=trace_id,
             start_time=start_time,
             end_time=end_time,
-            project_session=None
-            if session_id is None
-            else models.ProjectSession(
+        )
+        if session_id is not None:
+            trace.project_session = models.ProjectSession(
                 project_id=project_id,
                 session_id=session_id,
                 start_time=start_time,
                 end_time=end_time,
-            ),
-        )
+            )
         trace.spans = [
             models.Span(
                 name="agent",
