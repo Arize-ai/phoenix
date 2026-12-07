@@ -1093,13 +1093,15 @@ async def _span_cost_details_tree(
         session.add(trace)
         await session.flush()
 
-        def _new_span(parent: Optional[models.Span]) -> models.Span:
+        # Each span with a cost has a different kind from its parent: an aggregate skips the
+        # cost of a span that wraps a costed span of its own kind.
+        def _new_span(parent: Optional[models.Span], span_kind: str = "LLM") -> models.Span:
             return models.Span(
                 trace_rowid=trace.id,
                 span_id=token_hex(8),
                 parent_id=None if parent is None else parent.span_id,
                 name=token_hex(8),
-                span_kind="LLM",
+                span_kind=span_kind,
                 start_time=now,
                 end_time=now,
                 attributes={},
@@ -1111,10 +1113,10 @@ async def _span_cost_details_tree(
                 cumulative_llm_token_count_completion=0,
             )
 
-        root = _new_span(None)
+        root = _new_span(None, "AGENT")
         session.add(root)
         await session.flush()
-        child = _new_span(root)
+        child = _new_span(root, "DECISION")
         session.add(child)
         await session.flush()
         grandchild = _new_span(child)
@@ -1343,13 +1345,15 @@ async def test_cumulative_cost_detail_summary_entries_terminates_on_parent_cycle
 
         first_span_id, second_span_id = token_hex(8), token_hex(8)
 
-        def _new_span(span_id: str, parent_id: str) -> models.Span:
+        # The two spans differ in kind: an aggregate skips the cost of a span that wraps a
+        # costed span of its own kind, which in a cycle of one kind is every span.
+        def _new_span(span_id: str, parent_id: str, span_kind: str) -> models.Span:
             return models.Span(
                 trace_rowid=trace.id,
                 span_id=span_id,
                 parent_id=parent_id,
                 name=token_hex(8),
-                span_kind="LLM",
+                span_kind=span_kind,
                 start_time=now,
                 end_time=now,
                 attributes={},
@@ -1361,8 +1365,8 @@ async def test_cumulative_cost_detail_summary_entries_terminates_on_parent_cycle
                 cumulative_llm_token_count_completion=0,
             )
 
-        first = _new_span(first_span_id, parent_id=second_span_id)
-        second = _new_span(second_span_id, parent_id=first_span_id)
+        first = _new_span(first_span_id, parent_id=second_span_id, span_kind="LLM")
+        second = _new_span(second_span_id, parent_id=first_span_id, span_kind="DECISION")
         session.add_all([first, second])
         await session.flush()
 

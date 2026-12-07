@@ -11,6 +11,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.types import (
     CostBreakdown,
     SpanCostDetailSummaryEntry,
@@ -99,6 +100,7 @@ def _build_cost_detail_summary_statement(
             models.SpanCostDetail.span_cost_id == models.SpanCost.id,
         )
         .where(models.SpanCost.model_id.in_(model_ids))
+        .where(~span_cost_has_same_kind_child())
         .group_by(
             models.SpanCost.model_id,
             models.SpanCostDetail.token_type,

@@ -9,6 +9,7 @@ from strawberry.dataloader import AbstractCache, DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.cache import TwoTierCache
 from phoenix.server.api.dataloaders.types import CostBreakdown, SpanCostSummary
 from phoenix.server.api.input_types.TimeRange import TimeRange
@@ -128,6 +129,7 @@ def _get_stmt(
         .select_from(models.Trace)
         .join(models.SpanCost, models.Trace.id == models.SpanCost.trace_rowid)
         .where(models.Trace.project_rowid.in_(project_rowids))
+        .where(~span_cost_has_same_kind_child())
         .group_by(models.Trace.project_rowid)
     )
 

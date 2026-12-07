@@ -9,6 +9,7 @@ from strawberry.types import Info
 from typing_extensions import Self, TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.context import Context
 from phoenix.server.api.types.CostBreakdown import CostBreakdown
 from phoenix.server.api.types.ExperimentRepeatedRunGroupAnnotationSummary import (
@@ -103,6 +104,7 @@ class ExperimentRepeatedRunGroup(Node):
             .join(models.ExperimentRun, models.ExperimentRun.trace_id == models.Trace.trace_id)
             .where(models.ExperimentRun.experiment_id == experiment_id)
             .where(models.ExperimentRun.dataset_example_id == example_id)
+            .where(~span_cost_has_same_kind_child())
             .group_by(models.SpanCostDetail.token_type, models.SpanCostDetail.is_prompt)
         )
 

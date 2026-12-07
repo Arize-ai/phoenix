@@ -28,6 +28,7 @@ from phoenix.db.helpers import (
     exclude_dataset_evaluator_projects,
     exclude_experiment_projects,
     pg_table_sizes_stmt,
+    span_cost_has_same_kind_child,
 )
 from phoenix.db.models import LatencyMs
 from phoenix.db.types.annotation_configs import OptimizationDirection
@@ -789,7 +790,12 @@ class Query:
             )
             .join(
                 models.SpanCost,
-                onclause=models.Trace.id == models.SpanCost.trace_rowid,
+                # The wrapper rule sits in the ON clause so that a run with no counted
+                # `span_costs` rows keeps its row.
+                onclause=and_(
+                    models.Trace.id == models.SpanCost.trace_rowid,
+                    ~span_cost_has_same_kind_child(),
+                ),
                 isouter=True,
             )
             .where(

@@ -26,7 +26,11 @@ from typing_extensions import assert_never
 
 from phoenix.datetime_utils import get_timestamp_range, normalize_datetime, right_open_time_range
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, date_trunc
+from phoenix.db.helpers import (
+    SupportedSQLDialect,
+    date_trunc,
+    span_cost_has_same_kind_child,
+)
 from phoenix.db.session_aggregates import SESSION_ROWID, SPAN_ROWID, earliest_root_span_by_session
 from phoenix.db.trace_aggregates import (
     SPAN_ROWID as TRACE_SPAN_ROWID,
@@ -2231,6 +2235,7 @@ class Project(Node):
                 onclause=models.SpanCost.trace_rowid == models.Trace.id,
             )
             .where(models.Trace.project_rowid == self.id)
+            .where(~span_cost_has_same_kind_child())
             .group_by(bucket)
             .order_by(bucket)
         )
@@ -2256,6 +2261,7 @@ class Project(Node):
                 models.SpanCostDetail.span_cost_id == models.SpanCost.id,
             )
             .where(models.Trace.project_rowid == self.id)
+            .where(~span_cost_has_same_kind_child())
             .group_by(bucket, models.SpanCostDetail.is_prompt, models.SpanCostDetail.token_type)
             .order_by(
                 bucket,
@@ -2374,6 +2380,7 @@ class Project(Node):
                 onclause=models.SpanCost.trace_rowid == models.Trace.id,
             )
             .where(models.Trace.project_rowid == self.id)
+            .where(~span_cost_has_same_kind_child())
             .group_by(bucket)
             .order_by(bucket)
         )
@@ -2700,6 +2707,7 @@ class Project(Node):
                 )
                 .where(models.Trace.project_rowid == self.id)
                 .where(models.SpanCost.model_id.isnot(None))
+                .where(~span_cost_has_same_kind_child())
                 .where(models.SpanCost.span_start_time >= time_range.start)
                 .group_by(models.GenerativeModel.id)
                 .order_by(func.sum(models.SpanCost.total_cost).desc())
@@ -2760,6 +2768,7 @@ class Project(Node):
                 )
                 .where(models.Trace.project_rowid == self.id)
                 .where(models.SpanCost.model_id.isnot(None))
+                .where(~span_cost_has_same_kind_child())
                 .where(models.SpanCost.span_start_time >= time_range.start)
                 .group_by(models.GenerativeModel.id)
                 .order_by(func.sum(models.SpanCost.total_tokens).desc())
