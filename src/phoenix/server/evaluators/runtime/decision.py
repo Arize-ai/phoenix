@@ -197,7 +197,7 @@ class DecisionEvaluator(BaseEvaluator):
     def __init__(
         self,
         definition: InlineDecisionEvaluatorDefinition,
-        client: DecisionClient,
+        client: DecisionClient[Any],
     ):
         self._scoring_config = adapt_scoring_config(definition.questions, definition.scoring_config)
         self._output_configs = tuple(
@@ -233,7 +233,7 @@ class DecisionEvaluator(BaseEvaluator):
 
     @property
     @override
-    def provider_client(self) -> DecisionClient:
+    def provider_client(self) -> DecisionClient[Any]:
         return self.client
 
     @property
