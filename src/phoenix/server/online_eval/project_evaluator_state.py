@@ -21,15 +21,7 @@ _State = models.ProjectEvaluatorState
 
 
 async def current_span_start_rowid(session: AsyncSession) -> int:
-    """The span start for a span evaluator that starts now: the span cursor, or the newest
-    span before the span producer has run."""
-    produced_through_id = await session.scalar(
-        select(models.EvalSpanCursor.produced_through_id).where(
-            models.EvalSpanCursor.id == models.SPAN_CURSOR_ID
-        )
-    )
-    if produced_through_id is not None:
-        return produced_through_id
+    """The span start for a span evaluator that starts now: the newest span."""
     return await session.scalar(select(func.max(models.Span.id))) or 0
 
 
@@ -46,8 +38,8 @@ async def load_states(
     return {state.project_evaluator_id: state for state in states}
 
 
-async def start_at_span_cursor(session: AsyncSession, project_evaluator_id: int) -> None:
-    """Start a span evaluator at the span cursor, so it evaluates only spans that arrive
+async def start_at_newest_span(session: AsyncSession, project_evaluator_id: int) -> None:
+    """Start a span evaluator at the newest span, so it evaluates only spans that arrive
     from now on."""
     span_start_rowid = await current_span_start_rowid(session)
     await session.execute(
