@@ -53,7 +53,7 @@ def result_annotation_names(
     A single output config writes under the evaluator's own name; multiple
     write under "{evaluator_name}.{config_name}". This is the storage contract
     `BaseEvaluator.evaluate` implements, one result per name, errors included; the
-    frontend mirrors it in useProjectEvaluatorResultAnnotations.ts. An evaluator with
+    frontend mirrors it in js/app/src/utils/evaluatorAnnotationNames.ts. An evaluator with
     no output configs still writes under its own name.
     """
     if len(output_configs) > 1:
