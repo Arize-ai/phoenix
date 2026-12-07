@@ -16,9 +16,9 @@ down_revision: Union[str, None] = "438e9efc0025"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# The INT4 tables that grow with span ingestion. The annotation tables move to BIGINT
-# instead, and tables already BIGINT on PostgreSQL need nothing. Dataset and experiment
-# tables grow far slower, and their paging code assumes positive ids.
+# The INT4 tables that grow with span ingestion. A later revision widens the annotation tables
+# to BIGINT, and tables already BIGINT need nothing. Dataset and experiment tables grow far
+# slower, and their paging code assumes positive ids.
 _TABLES = ("traces", "spans", "project_sessions")
 # One above the INT4 minimum, which SPAN_ROWID_FLOOR reserves as a bound below every span id.
 _FIRST_ID = -2147483647
