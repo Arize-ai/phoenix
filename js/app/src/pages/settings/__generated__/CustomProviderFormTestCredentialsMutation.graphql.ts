@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0dd469e9fb32269271f28e6e01186cfc>>
+ * @generated SignedSource<<40c49e88510caad8898cea5fc81c8c5c>>
  * @lightSyntaxTransform
  */
 
@@ -160,6 +160,7 @@ export type ModelsOfTypeInput = {
 export type CustomProviderFormTestCredentialsMutation$variables = {
   input: GenerativeModelCustomerProviderConfigInput;
   models?: ProviderModelsInput | null;
+  providerId?: string | null;
 };
 export type CustomProviderFormTestCredentialsMutation$data = {
   readonly testGenerativeModelCustomProviderCredentials: {
@@ -188,6 +189,11 @@ var v0 = [
     "defaultValue": null,
     "kind": "LocalArgument",
     "name": "models"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "providerId"
   }
 ],
 v1 = {
@@ -213,6 +219,11 @@ v3 = [
         "kind": "Variable",
         "name": "models",
         "variableName": "models"
+      },
+      {
+        "kind": "Variable",
+        "name": "providerId",
+        "variableName": "providerId"
       }
     ],
     "concreteType": "TestGenerativeModelCustomProviderCredentialsResult",
@@ -263,16 +274,16 @@ return {
     "selections": (v3/*:: as any*/)
   },
   "params": {
-    "cacheID": "90629d4ef9b8267a2e06a31c8b465ba2",
+    "cacheID": "67bc08f2c9e9f4afe20de63e4d71905b",
     "id": null,
     "metadata": {},
     "name": "CustomProviderFormTestCredentialsMutation",
     "operationKind": "mutation",
-    "text": "mutation CustomProviderFormTestCredentialsMutation(\n  $input: GenerativeModelCustomerProviderConfigInput!\n  $models: ProviderModelsInput\n) {\n  testGenerativeModelCustomProviderCredentials(input: $input, models: $models) {\n    error\n    chat {\n      error\n    }\n    decision {\n      error\n    }\n  }\n}\n"
+    "text": "mutation CustomProviderFormTestCredentialsMutation(\n  $input: GenerativeModelCustomerProviderConfigInput!\n  $models: ProviderModelsInput\n  $providerId: ID\n) {\n  testGenerativeModelCustomProviderCredentials(input: $input, models: $models, providerId: $providerId) {\n    error\n    chat {\n      error\n    }\n    decision {\n      error\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "20711513d01ef41f5203c341ac9c0608";
+(node as any).hash = "5aa5a8d69fe69b859b2ef399819babf3";
 
 export default node;

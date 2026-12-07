@@ -27,12 +27,12 @@ from phoenix.db.types.model_provider import (
 from phoenix.server.api.helpers.headers import clean_headers
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.redaction import Redacted
-from phoenix.server.api.types.RedactedString import RedactedString
+from phoenix.server.api.types.SealedString import SealedString
 
 
 @strawberry.input
 class OpenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -78,7 +78,7 @@ class OpenAICustomProviderConfigInput:
 class AzureOpenAIADTokenProviderInput:
     azure_tenant_id: str
     azure_client_id: str
-    azure_client_secret: Redacted[RedactedString]
+    azure_client_secret: Redacted[SealedString]
     scope: str | None = UNSET
 
     def to_orm(self) -> AuthenticationMethodAzureADTokenProvider:
@@ -92,7 +92,7 @@ class AzureOpenAIADTokenProviderInput:
 
 @strawberry.input(one_of=True)
 class AzureOpenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString | None] = UNSET
+    api_key: Redacted[SealedString | None] = UNSET
     azure_ad_token_provider: AzureOpenAIADTokenProviderInput | None = UNSET
     default_credentials: bool | None = strawberry.field(
         default=UNSET,
@@ -149,7 +149,7 @@ class AzureOpenAICustomProviderConfigInput:
 
 @strawberry.input
 class AnthropicAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -202,7 +202,7 @@ class GoogleGenAIHttpOptionsInput:
 
 @strawberry.input
 class GoogleGenAIAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
@@ -238,8 +238,8 @@ class AWSBedrockAccessKeysInput:
     """AWS access key credentials."""
 
     aws_access_key_id: str
-    aws_secret_access_key: Redacted[RedactedString]
-    aws_session_token: Redacted[RedactedString | None] = UNSET
+    aws_secret_access_key: Redacted[SealedString]
+    aws_session_token: Redacted[SealedString | None] = UNSET
 
     def to_orm(self) -> AWSBedrockAuthenticationMethodAccessKeys:
         return AWSBedrockAuthenticationMethodAccessKeys(
@@ -300,7 +300,7 @@ class AWSBedrockCustomProviderConfigInput:
 
 @strawberry.input
 class TypeSafeAuthenticationMethodInput:
-    api_key: Redacted[RedactedString]
+    api_key: Redacted[SealedString]
 
     def to_orm(self) -> AuthenticationMethodApiKey:
         return AuthenticationMethodApiKey(api_key=self.api_key)
