@@ -275,6 +275,11 @@ async def test_evaluator_bindings_autoincrement_at_head(
         "decision_versions",
         "decision_version_tags",
         "decision_labels",
+        "span_annotations",
+        "trace_annotations",
+        "document_annotations",
+        "project_session_annotations",
+        "experiment_run_annotations",
     ],
 )
 async def test_tables_declare_autoincrement_at_head(
