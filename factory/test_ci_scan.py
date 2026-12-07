@@ -336,3 +336,36 @@ def test_rerun_failed_jobs_reports_a_refusal(monkeypatch: pytest.MonkeyPatch) ->
     assert github.call_args.args == ("run", "rerun", "7", "--repo", REPO, "--failed")
     github.side_effect = subprocess.CalledProcessError(1, "gh", stderr="run is still in progress")
     assert ci_scan.rerun_failed_jobs(repo=REPO, run_id="7") is False
+
+
+@pytest.fixture
+def rerun(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    rerun = Mock(return_value=True)
+    monkeypatch.setattr(ci_scan, "rerun_failed_jobs", rerun)
+    return rerun
+
+
+def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock) -> None:
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, run_attempt=1), enabled=True)
+    rerun.assert_called_once_with(repo=REPO, run_id="7")
+    assert note.startswith("rerunning the failed jobs once")
+    rerun.return_value = False
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7), enabled=True)
+    assert note.startswith("the rerun could not be started")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "enabled", "note_start"),
+    [
+        ({"run_attempt": 2}, True, "this was attempt 2"),
+        ({"run_attempt": 3}, True, "this was attempt 3"),
+        ({"name": "Python CI", "event": "push"}, True, "Python CI runs are not rerun"),
+        ({}, False, "rerun the failed jobs to clear it"),
+    ],
+)
+def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
+    rerun: Mock, overrides: dict[str, Any], enabled: bool, note_start: str
+) -> None:
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, **overrides), enabled=enabled)
+    rerun.assert_not_called()
+    assert note.startswith(note_start)

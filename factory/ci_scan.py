@@ -17,8 +17,9 @@ issues `factory` as the GitHub App, which starts the bug or ci lane, and posts w
 and which jobs failed on infrastructure, to Slack.
 
 When a job failed on infrastructure, a GitHub outage or a lost runner, say, the fix is to
-run it again, so on a run's first attempt this script reruns the run's failed jobs once. When
-a rerun passes, Factory CI Scan runs this again and it posts that to Slack and stops.
+run it again, so on the first attempt of a nightly run this script reruns the run's failed
+jobs once. When a rerun passes, Factory CI Scan runs this again and it posts that to Slack
+and stops.
 
 The session's token can read Actions and write issues and nothing else, and lives in its own
 vault. The `factory` label is added with a separate token that no session sees.
@@ -460,6 +461,29 @@ def start_triage_session(
     return session.id
 
 
+def rerun_once(*, repo: str, run: dict[str, Any], enabled: bool) -> str:
+    """Rerun the failed jobs of a run that failed on infrastructure, and return what was done.
+
+    At most one rerun per run: a second attempt that fails the same way is not a blip, and
+    each failed attempt starts another triage session. Only the nightly: Python CI cancels
+    the run in progress on its branch, so rerunning an older push's run could cancel the run
+    of a newer merge, or be cancelled by one and never report back.
+    """
+    attempt = run.get("run_attempt", 1)
+    if attempt > 1:
+        return f"this was attempt {attempt}, so the failed jobs were not rerun again"
+    if run["name"] != ALL_PLATFORMS_WORKFLOW:
+        return (
+            f"{run['name']} runs are not rerun automatically, because a rerun can cancel a "
+            "newer merge's run; rerun the failed jobs by hand if this is still the latest commit"
+        )
+    if not enabled:
+        return "rerun the failed jobs to clear it"
+    if rerun_failed_jobs(repo=repo, run_id=str(run["id"])):
+        return "rerunning the failed jobs once; the result will be posted here"
+    return "the rerun could not be started; rerun the failed jobs by hand"
+
+
 def parse_infra_report(*, text: str, job_ids: set[int]) -> dict[int, str]:
     """Return job ID -> cause for the jobs the agent's final message says failed on infrastructure.
 
@@ -711,16 +735,7 @@ def main() -> None:
             f"{escape_slack(cause)}"
         )
     if infra_causes:
-        # One rerun per run: a second attempt that fails the same way is not a blip.
-        attempt = run.get("run_attempt", 1)
-        if attempt > 1:
-            rerun_note = f"this was attempt {attempt}, so the failed jobs were not rerun again"
-        elif args.no_rerun:
-            rerun_note = "rerun the failed jobs to clear it"
-        elif rerun_failed_jobs(repo=args.repo, run_id=args.run_id):
-            rerun_note = "rerunning the failed jobs once; the result will be posted here"
-        else:
-            rerun_note = "the rerun could not be started; rerun the failed jobs by hand"
+        rerun_note = rerun_once(repo=args.repo, run=run, enabled=not args.no_rerun)
         print(rerun_note)
         summary.append(f"\n{rerun_note[0].upper()}{rerun_note[1:]}.\n")
         slack_lines.append(f"• {rerun_note}.")

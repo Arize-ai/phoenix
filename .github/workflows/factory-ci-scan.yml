@@ -34,10 +34,6 @@ on:
         type: boolean
         default: false
 
-concurrency:
-  group: factory-ci-scan
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
@@ -53,6 +49,15 @@ jobs:
          github.event.workflow_run.event == 'schedule') ||
         (github.event.workflow_run.name == 'Python CI' &&
          github.event.workflow_run.event == 'push')))
+    # One triage at a time, so two scans never file the same failure twice. Set on the job, not
+    # the workflow, so the completed runs the `if` skips don't join the group and replace a
+    # scan that is waiting its turn. A passed rerun only posts to Slack, so it gets a group of
+    # its own.
+    concurrency:
+      group: >-
+        factory-ci-scan${{ github.event.workflow_run.conclusion == 'success' &&
+        format('-passed-{0}', github.event.workflow_run.id) || '' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
