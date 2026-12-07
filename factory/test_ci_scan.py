@@ -1,6 +1,7 @@
 """Tests for ci_scan.py's pure functions and its session's credentials."""
 
 import json
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ from ci_scan import (
     FailedJob,
     find_run_problem,
     find_tracking_issue,
+    is_passed_rerun,
     mark_tracked_tests,
     parse_failed_test_ids,
     parse_infra_report,
@@ -310,3 +312,27 @@ def test_parse_infra_report_keeps_only_listed_jobs_and_one_short_line() -> None:
 )
 def test_parse_infra_report_ignores_a_missing_empty_or_malformed_line(text: str) -> None:
     assert parse_infra_report(text=text, job_ids={11}) == {}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"conclusion": "success", "run_attempt": 2}, True),
+        ({"conclusion": "success", "run_attempt": 1}, False),
+        ({"conclusion": "success"}, False),
+        ({"conclusion": "failure", "run_attempt": 2}, False),
+        ({"conclusion": "success", "run_attempt": 2, "event": "pull_request"}, False),
+        ({"conclusion": "success", "run_attempt": 2, "head_branch": "version-17"}, False),
+    ],
+)
+def test_is_passed_rerun(overrides: dict[str, Any], expected: bool) -> None:
+    assert is_passed_rerun(run=make_run(**overrides), repo=REPO) is expected
+
+
+def test_rerun_failed_jobs_reports_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    github = Mock(return_value="")
+    monkeypatch.setattr(ci_scan, "run_gh", github)
+    assert ci_scan.rerun_failed_jobs(repo=REPO, run_id="7") is True
+    assert github.call_args.args == ("run", "rerun", "7", "--repo", REPO, "--failed")
+    github.side_effect = subprocess.CalledProcessError(1, "gh", stderr="run is still in progress")
+    assert ci_scan.rerun_failed_jobs(repo=REPO, run_id="7") is False

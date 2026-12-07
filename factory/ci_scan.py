@@ -16,6 +16,10 @@ label; a job that failed on infrastructure gets none. This script then labels th
 issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed,
 and which jobs failed on infrastructure, to Slack.
 
+When a job failed on infrastructure, a GitHub outage or a lost runner, say, the fix is to
+run it again, so on a run's first attempt this script reruns the run's failed jobs once. When
+a rerun passes, Factory CI Scan runs this again and it posts that to Slack and stops.
+
 The session's token can read Actions and write issues and nothing else, and lives in its own
 vault. The `factory` label is added with a separate token that no session sees.
 """
@@ -24,6 +28,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.request
@@ -136,8 +141,13 @@ class FailedJob:
         return bool(self.test_ids) and not self.untracked_test_ids
 
 
-def find_run_problem(*, run: dict[str, Any], repo: str) -> Optional[str]:
-    """Return why the run is not one the scan triages, or None if it is."""
+def find_run_problem(
+    *, run: dict[str, Any], repo: str, conclusion: str = "failure"
+) -> Optional[str]:
+    """Return why the run is not one the scan handles, or None if it is.
+
+    The scan triages failed runs; pass `conclusion="success"` to ask about a passed one.
+    """
     workflow_name = run.get("name")
     if workflow_name not in SCANNED_EVENTS:
         return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SCANNED_EVENTS))}"
@@ -147,9 +157,27 @@ def find_run_problem(*, run: dict[str, Any], repo: str) -> Optional[str]:
         return f"it was triggered by {run.get('event')}"
     if run.get("head_branch") != SCANNED_BRANCH:
         return f"it ran on {run.get('head_branch')}, not {SCANNED_BRANCH}"
-    if run.get("conclusion") != "failure":
-        return f"its conclusion is {run.get('conclusion') or 'pending'}, not failure"
+    if run.get("conclusion") != conclusion:
+        return f"its conclusion is {run.get('conclusion') or 'pending'}, not {conclusion}"
     return None
+
+
+def is_passed_rerun(*, run: dict[str, Any], repo: str) -> bool:
+    """True when a run the scan handles passed on a second or later attempt."""
+    return (
+        run.get("run_attempt", 1) > 1
+        and find_run_problem(run=run, repo=repo, conclusion="success") is None
+    )
+
+
+def rerun_failed_jobs(*, repo: str, run_id: str) -> bool:
+    """Start a new attempt of the run with only its failed jobs; False if GitHub refused."""
+    try:
+        run_gh("run", "rerun", run_id, "--repo", repo, "--failed")
+    except subprocess.CalledProcessError as error:
+        print(f"::warning::Could not rerun the failed jobs of run {run_id}: {error.stderr}")
+        return False
+    return True
 
 
 def read_matrix_branch(job_name: str) -> Optional[str]:
@@ -505,6 +533,11 @@ def main() -> None:
         help="Don't label the issues the session files `factory`",
     )
     parser.add_argument(
+        "--no-rerun",
+        action="store_true",
+        help="Don't rerun the failed jobs when one failed on infrastructure",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Print the jobs and the kickoff message, and start nothing",
@@ -513,6 +546,18 @@ def main() -> None:
 
     run = read_run(repo=args.repo, run_id=args.run_id)
     summary = [f"## CI triage\n\n[{run.get('name')} run {args.run_id}]({run.get('html_url')})\n\n"]
+    slack_token = os.environ.get("SLACK_BOT_TOKEN")
+    slack_channel = os.environ.get("SLACK_CHANNEL_ID")
+    if is_passed_rerun(run=run, repo=args.repo):
+        passed_line = f"passed on attempt {run['run_attempt']}, after a rerun"
+        print(passed_line)
+        summary.append(f"It {passed_line}.\n")
+        write_step_summary(summary)
+        if not args.dry_run and slack_token and slack_channel:
+            post_to_slack(
+                token=slack_token, channel=slack_channel, run=run, lines=[f"• {passed_line}."]
+            )
+        return
     if run_problem := find_run_problem(run=run, repo=args.repo):
         print(f"skipped: {run_problem}")
         summary.append(f"Skipped: {run_problem}.\n")
@@ -663,11 +708,23 @@ def main() -> None:
         summary.append(f"- infrastructure, no issue: [{failed_job.name}]({job_url}): {cause}\n")
         slack_lines.append(
             f"• infrastructure, no issue: <{job_url}|{escape_slack(failed_job.name)}>: "
-            f"{escape_slack(cause)}. Rerun the failed jobs to clear it."
+            f"{escape_slack(cause)}"
         )
+    if infra_causes:
+        # One rerun per run: a second attempt that fails the same way is not a blip.
+        attempt = run.get("run_attempt", 1)
+        if attempt > 1:
+            rerun_note = f"this was attempt {attempt}, so the failed jobs were not rerun again"
+        elif args.no_rerun:
+            rerun_note = "rerun the failed jobs to clear it"
+        elif rerun_failed_jobs(repo=args.repo, run_id=args.run_id):
+            rerun_note = "rerunning the failed jobs once; the result will be posted here"
+        else:
+            rerun_note = "the rerun could not be started; rerun the failed jobs by hand"
+        print(rerun_note)
+        summary.append(f"\n{rerun_note[0].upper()}{rerun_note[1:]}.\n")
+        slack_lines.append(f"• {rerun_note}.")
     write_step_summary(summary)
-    slack_token = os.environ.get("SLACK_BOT_TOKEN")
-    slack_channel = os.environ.get("SLACK_CHANNEL_ID")
     if slack_lines and slack_token and slack_channel:
         post_to_slack(token=slack_token, channel=slack_channel, run=run, lines=slack_lines)
     if stop_reason != "end_turn":
