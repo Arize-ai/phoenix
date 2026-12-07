@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-03T13:10:01Z",
-  "models_sha256": "2a48c807752148b46b0814cc506481d589816850339f8352a39139eb15317996",
+  "generated_at": "2026-12-07T13:08:43Z",
+  "models_sha256": "a66b381354acafaa01807d0a3f180eceb36633c9cfc415adb61e780f1c5796e6",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -13512,17 +13512,17 @@
       "provider": "groq",
       "token_prices": [
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.7e-7,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3e-7,
+          "base_rate": 3.6e-7,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 3.75e-8,
+          "base_rate": 9e-8,
           "is_prompt": true,
           "token_type": "cache_read"
         }
@@ -13535,17 +13535,17 @@
       "provider": "groq",
       "token_prices": [
         {
-          "base_rate": 7.5e-8,
+          "base_rate": 1.7e-7,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 3e-7,
+          "base_rate": 3.6e-7,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 3.75e-8,
+          "base_rate": 9e-8,
           "is_prompt": true,
           "token_type": "cache_read"
         }
