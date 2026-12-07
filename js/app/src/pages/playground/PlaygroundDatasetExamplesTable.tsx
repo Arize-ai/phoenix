@@ -1149,7 +1149,7 @@ export function PlaygroundDatasetExamplesTable({
             patch: {
               span,
               experimentRunId: event.experimentRunId,
-              ...(isDecision ? { decisionAnswers: event.output } : {}),
+              ...(isDecision ? { decisionAnswers: event.decisionAnswers } : {}),
             },
           });
           handleExperimentRunCost(getExperimentRunCost(instanceId, span));

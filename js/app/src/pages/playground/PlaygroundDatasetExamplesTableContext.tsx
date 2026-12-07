@@ -76,7 +76,7 @@ export type ExampleRunData = {
   span?: Span | null;
   errorMessage?: string | null;
   experimentRunId?: string | null;
-  /** A decision run's answers by question name, as the run's output holds them. */
+  /** A decision run's answers by question name, from the `answers` of its output. */
   decisionAnswers?: unknown;
 };
 
