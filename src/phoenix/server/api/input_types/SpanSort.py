@@ -10,7 +10,7 @@ from strawberry import UNSET
 from typing_extensions import assert_never
 
 from phoenix.db import models
-from phoenix.db.helpers import truncate_name
+from phoenix.db.helpers import span_cost_has_same_kind_child, truncate_name
 from phoenix.server.api.types.pagination import CursorSortColumnDataType
 from phoenix.server.api.types.SortDir import SortDir
 
@@ -42,11 +42,15 @@ class SpanColumn(Enum):
         elif self is SpanColumn.latencyMs:
             expr = models.Span.latency_ms
         elif self is SpanColumn.tokenCountTotal:
-            expr = models.Span.llm_token_count_total
+            # The same value as `Span.tokenCountTotal`: the span's `span_costs` row when it
+            # has one, otherwise the `spans` columns. `join_tables` outer joins the row.
+            expr = func.coalesce(models.SpanCost.total_tokens, models.Span.llm_token_count_total)
         elif self is SpanColumn.tokenCountPrompt:
-            expr = models.Span.llm_token_count_prompt
+            expr = func.coalesce(models.SpanCost.prompt_tokens, models.Span.llm_token_count_prompt)
         elif self is SpanColumn.tokenCountCompletion:
-            expr = models.Span.llm_token_count_completion
+            expr = func.coalesce(
+                models.SpanCost.completion_tokens, models.Span.llm_token_count_completion
+            )
         elif self is SpanColumn.cumulativeTokenCountTotal:
             expr = (
                 models.Span.cumulative_llm_token_count_prompt
@@ -96,6 +100,20 @@ class SpanColumn(Enum):
                 models.SpanCost,
                 onclause=models.SpanCost.span_rowid == models.Span.id,
             ), models.SpanCost
+        if (
+            self is SpanColumn.tokenCountTotal
+            or self is SpanColumn.tokenCountPrompt
+            or self is SpanColumn.tokenCountCompletion
+        ):
+            # An outer join, so that a span with no `span_costs` row is kept and sorts by its
+            # `spans` token columns. This assumes at most one row per span, as the span
+            # filter does when it joins its own alias of the table.
+            return stmt.join_from(
+                models.Span,
+                models.SpanCost,
+                onclause=models.SpanCost.span_rowid == models.Span.id,
+                isouter=True,
+            ), models.SpanCost
         if self is SpanColumn.cumulativeTokenCostTotal:
             trace_costs = (
                 select(
@@ -103,6 +121,8 @@ class SpanColumn(Enum):
                     models.SpanCost.trace_rowid,
                 )
                 .select_from(models.SpanCost)
+                # A sum over rows, so a span that wraps a span of its own kind is skipped.
+                .where(~span_cost_has_same_kind_child())
                 .group_by(models.SpanCost.trace_rowid)
                 .subquery()
             )

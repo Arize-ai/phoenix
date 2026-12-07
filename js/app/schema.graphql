@@ -4422,17 +4422,17 @@ type Span implements Node {
   numDocuments: Int
 
   """
-  Total LLM token count for this span only (prompt plus completion). Typically populated on LLM spans.
+  Total token count for this span only (prompt plus completion). Populated on LLM, DECISION and EMBEDDING spans that report token counts.
   """
   tokenCountTotal: Int
 
   """
-  Prompt token count for this span only. Typically populated on LLM spans.
+  Prompt (input) token count for this span only. Populated on LLM, DECISION and EMBEDDING spans that report token counts.
   """
   tokenCountPrompt: Int
 
   """
-  Completion token count for this span only. Typically populated on LLM spans.
+  Completion (output) token count for this span only. Populated on LLM and DECISION spans that report token counts; null on EMBEDDING spans, which have no completion tokens.
   """
   tokenCountCompletion: Int
 
@@ -4445,17 +4445,17 @@ type Span implements Node {
   events: [SpanEvent!]!
 
   """
-  Cumulative (prompt plus completion) token count from self and all descendant spans (children, grandchildren, etc.)
+  Cumulative (prompt plus completion) token count from self and all descendant spans (children, grandchildren, etc.). Counts LLM spans only, and counts an LLM span that wraps another LLM span twice. Prefer the tokens of `Trace.costSummary` for a whole trace and `Span.cumulativeCostDetailSummaryEntries` for a span's subtree.
   """
   cumulativeTokenCountTotal: Float
 
   """
-  Cumulative prompt token count from self and all descendant spans (children, grandchildren, etc.)
+  Cumulative prompt token count from self and all descendant spans (children, grandchildren, etc.). Counts LLM spans only, and counts an LLM span that wraps another LLM span twice. Prefer the tokens of `Trace.costSummary` for a whole trace and `Span.cumulativeCostDetailSummaryEntries` for a span's subtree.
   """
   cumulativeTokenCountPrompt: Float
 
   """
-  Cumulative completion token count from self and all descendant spans (children, grandchildren, etc.)
+  Cumulative completion token count from self and all descendant spans (children, grandchildren, etc.). Counts LLM spans only, and counts an LLM span that wraps another LLM span twice. Prefer the tokens of `Trace.costSummary` for a whole trace and `Span.cumulativeCostDetailSummaryEntries` for a span's subtree.
   """
   cumulativeTokenCountCompletion: Float
 
