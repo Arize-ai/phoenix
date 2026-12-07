@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence, TypedDict, Union
 
 from pydantic import ValidationError
-from sqlalchemy import exists, select, text, update
+from sqlalchemy import exists, func, select, text, update
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
@@ -890,19 +890,25 @@ async def clear_queued_work(
     disabled one's. The status guard also skips a unit a consumer claims concurrently.
 
     Each chunk of ``CLEAR_CHUNK_ROWS`` is its own transaction, so a long queue never holds the
-    write lock for long. With ``while_disabled``, a chunk clears only evaluators that are
-    disabled when it runs.
+    write lock for long. Only work queued when the clear starts is cleared, so the clear ends
+    even while new work keeps arriving. With ``while_disabled``, a chunk clears only
+    evaluators that are disabled when it runs.
     """
     if project_evaluator_ids is not None and not project_evaluator_ids:
         return 0
     num_cleared = 0
-    for evaluation_target in WORK_TABLES:
+    for evaluation_target, work_table in WORK_TABLES.items():
+        async with db() as session:
+            max_work_unit_id = await session.scalar(select(func.max(work_table.work_unit_model.id)))
+        if max_work_unit_id is None:
+            continue
         while True:
             async with db() as session:
                 num_chunk_cleared = await _clear_queued_work(
                     session,
                     project_evaluator_ids,
                     evaluation_target=evaluation_target,
+                    max_work_unit_id=max_work_unit_id,
                     while_disabled=while_disabled,
                 )
             count_cleared_work({evaluation_target: num_chunk_cleared})
@@ -919,9 +925,11 @@ async def _clear_queued_work(
     project_evaluator_ids: Optional[Sequence[int]],
     *,
     evaluation_target: models.EvaluationTarget,
+    max_work_unit_id: int,
     while_disabled: bool,
 ) -> int:
-    """Clear at most ``CLEAR_CHUNK_ROWS`` units of one target's queued work."""
+    """Clear at most ``CLEAR_CHUNK_ROWS`` units of one target's queued work, none above
+    ``max_work_unit_id``."""
     work_unit_model = WORK_TABLES[evaluation_target].work_unit_model
     project_evaluator = models.ProjectEvaluator
     live_evaluator: list[Any] = [
@@ -936,6 +944,7 @@ async def _clear_queued_work(
         # SQLite reads a partial index only when the query repeats its predicate.
         text(queued_index_predicate()),
         work_unit_model.status.in_(("PENDING", "ERROR")),
+        work_unit_model.id <= max_work_unit_id,
         exists(select(project_evaluator.id).where(*live_evaluator)),
     ]
     if project_evaluator_ids is not None:

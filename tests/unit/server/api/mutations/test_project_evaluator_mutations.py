@@ -1966,6 +1966,53 @@ async def test_clearing_continues_after_a_short_chunk_until_one_clears_nothing(
     assert await _work_statuses(db, project_evaluator_id) == ["DROPPED"] * 5
 
 
+async def test_clearing_leaves_work_queued_after_the_clear_starts(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    project = await _add_project(db)
+    result = await gql_client.execute(
+        _CREATE_LLM, {"input": _llm_input(project, name="queued", text="{{input}}")}
+    )
+    assert result.data and not result.errors
+    project_evaluator_id = result.data["createProjectLlmEvaluator"]["evaluator"]["id"]
+    project_evaluator_rowid = int(GlobalID.from_id(project_evaluator_id).node_id)
+    await _queue_work(db, project_evaluator_id, ["PENDING", "PENDING", "PENDING", "ERROR", "ERROR"])
+    monkeypatch.setattr(project_bindings, "CLEAR_CHUNK_ROWS", 2)
+    clear = project_bindings._clear_queued_work
+    num_chunks_cleared: list[int] = []
+
+    async def queue_work_after_first_chunk(session: AsyncSession, *args: Any, **kwargs: Any) -> int:
+        num_cleared: int = await clear(session, *args, **kwargs)
+        if num_cleared and not num_chunks_cleared:
+            project_session = await _add_project_session(session, project)
+            trace = await _add_trace(session, project, project_session)
+            session.add(
+                models.EvalTraceWorkUnit(
+                    project_evaluator_id=project_evaluator_rowid,
+                    status="PENDING",
+                    trace_rowid=trace.id,
+                    decided_through=datetime.now(timezone.utc),
+                )
+            )
+        if num_cleared:
+            num_chunks_cleared.append(num_cleared)
+        return num_cleared
+
+    monkeypatch.setattr(project_bindings, "_clear_queued_work", queue_work_after_first_chunk)
+
+    result = await gql_client.execute(
+        _CLEAR_PROJECT_EVALUATOR_QUEUED_EVALUATIONS,
+        {"input": {"projectEvaluatorId": project_evaluator_id}},
+    )
+
+    assert result.data and not result.errors
+    assert result.data["clearProjectEvaluatorQueuedEvaluations"]["clearedCount"] == 5
+    assert num_chunks_cleared == [2, 2, 1]
+    assert await _work_statuses(db, project_evaluator_id) == ["DROPPED"] * 5 + ["PENDING"]
+
+
 async def test_set_project_evaluator_enabled_rejects_unknown_evaluator(
     gql_client: AsyncGraphQLClient,
 ) -> None:
