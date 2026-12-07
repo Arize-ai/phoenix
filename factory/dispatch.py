@@ -547,7 +547,7 @@ def _record_completion_artifacts(
 def wait_for_session(
     *,
     client: anthropic.Anthropic,
-    app_token: GitHubAppToken,
+    app_token: Optional[GitHubAppToken],
     session_id: str,
     previous_idle_event_id: Optional[str],
     deadline: float,
@@ -555,11 +555,12 @@ def wait_for_session(
 ) -> tuple[Optional[Any], Optional[Any]]:
     """Wait until the session is idle after `previous_idle_event_id` with its outcome graded.
 
-    Keeps the session's GitHub token current while it works. Returns the session and its
+    Keeps the session's GitHub token current when supplied. Returns the session and its
     latest idle event, or (None, None) at the deadline.
     """
     while time.monotonic() < deadline:
-        app_token.refresh()
+        if app_token is not None:
+            app_token.refresh()
         session = client.beta.sessions.retrieve(session_id)
         if session.metadata.get("sha"):
             raise_on_checkout_error(client=client, session_id=session_id)
