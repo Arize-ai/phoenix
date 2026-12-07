@@ -4,6 +4,7 @@ import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAge
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
 import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
@@ -34,6 +35,11 @@ export const EditLLMEvaluatorDialogContent = ({
   error?: string;
   llmEvaluatorNodeId?: string | null;
   title?: string;
+  /**
+   * Replaces the form's left panel. Without it the form is a dataset
+   * evaluator's: name, description, prompt and annotation, with the mapping
+   * to dataset example fields docked under them.
+   */
   formLeftPanel?: ReactNode;
   /**
    * Pinned to the bottom of the left panel, outside its scroll region.
@@ -110,11 +116,16 @@ export const EditLLMEvaluatorDialogContent = ({
         formLeftPanel ?? (
           <>
             <EvaluatorNameAndDescriptionFields />
-            <LLMEvaluatorForm />
+            <LLMEvaluatorForm showInputMapping={false} />
           </>
         )
       }
-      leftDock={formLeftDock}
+      leftDock={
+        formLeftDock ??
+        (formLeftPanel == null ? (
+          <DatasetEvaluatorInputMappingDock evaluatorKind="prompt" />
+        ) : undefined)
+      }
       right={formRightPanel ?? <EvaluatorDatasetTestPanel />}
     />
   );

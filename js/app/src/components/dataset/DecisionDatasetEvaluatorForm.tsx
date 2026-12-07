@@ -15,6 +15,7 @@ import {
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorSave";
 import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import {
@@ -197,9 +198,11 @@ function DecisionDatasetEvaluatorFormContent({
               isDisabled={isSubmitting}
               scoringDescription="Turn each answer into the score this dataset records, and which answers are good."
               sharedEvaluatorNote={`${otherBindingCount > 0 ? `${otherBindingCount} other dataset evaluators use it. ` : ""}Input mappings apply only to this dataset.`}
+              showInputMapping={false}
             />
           </>
         }
+        leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="decision" />}
         right={
           <EvaluatorDatasetTestPanel
             testSection={
