@@ -201,6 +201,7 @@ def session_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mock:
                         *dispatch.LANE_AGENT_LOCK_KEYS.values(),
                         dispatch.ENVIRONMENT_LOCK_KEY,
                         dispatch.VAULT_LOCK_KEY,
+                        dispatch.CI_VAULT_LOCK_KEY,
                         dispatch.GRAFANA_VAULT_LOCK_KEY,
                     ]
                 }
@@ -363,3 +364,57 @@ def test_the_dispatch_workflow_offers_every_lane() -> None:
     options_line = next(line for line in workflow.splitlines() if "options:" in line)
     options = options_line.split("[", 1)[1].rstrip("]").replace(" ", "").split(",")
     assert set(options) == {"auto", *dispatch.LANE_AGENT_LOCK_KEYS}
+
+
+def start_lane_session(*, client: Mock, lane: str) -> dict[str, Any]:
+    dispatch.start_session(
+        client=client,
+        lane=lane,
+        repo=REPO,
+        issue_number=10,
+        label_names=[],
+        target_branch="main",
+        snapshot={"body": "request"},
+        github_token="test-token",
+        git_author_name="factory",
+        git_author_email="bot@example.com",
+        budget_cents=100,
+    )
+    request: dict[str, Any] = client.beta.sessions.create.call_args.kwargs
+    return request
+
+
+def test_only_the_ci_lane_gets_the_ci_vault(session_client: Mock) -> None:
+    assert start_lane_session(client=session_client, lane="ci")["vault_ids"] == [
+        dispatch.CI_VAULT_LOCK_KEY,
+        dispatch.GRAFANA_VAULT_LOCK_KEY,
+    ]
+    for lane in ("bug", "feature", "docs"):
+        assert start_lane_session(client=session_client, lane=lane)["vault_ids"] == [
+            dispatch.VAULT_LOCK_KEY,
+            dispatch.GRAFANA_VAULT_LOCK_KEY,
+        ]
+
+
+def test_only_the_ci_lane_token_reads_actions(
+    session_client: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FACTORY_APP_CLIENT_ID", "factory")
+    monkeypatch.setenv("FACTORY_APP_PRIVATE_KEY", "placeholder")
+    ci_token = dispatch.create_lane_app_token(client=session_client, repo=REPO, lane="ci")
+    assert ci_token.vault_id == dispatch.CI_VAULT_LOCK_KEY
+    assert ci_token.permissions == {
+        "actions": "read",
+        "contents": "write",
+        "issues": "write",
+        "pull_requests": "write",
+    }
+    assert ci_token.mcp_server_urls == (
+        "https://api.githubcopilot.com/mcp/",
+        "https://api.githubcopilot.com/mcp/x/actions/readonly",
+    )
+    for lane in ("bug", "feature", "docs", None):
+        token = dispatch.create_lane_app_token(client=session_client, repo=REPO, lane=lane)
+        assert token.vault_id == dispatch.VAULT_LOCK_KEY
+        assert "actions" not in token.permissions
+        assert token.mcp_server_urls == ("https://api.githubcopilot.com/mcp/",)

@@ -1,18 +1,14 @@
-# /// script
-# requires-python = ">=3.12"
-# dependencies = [
-#     "anthropic==1.12.1",
-#     "PyJWT[crypto]==2.15.1",
-#     "pytest==9.0.2",
-# ]
-# ///
-"""Tests for ci_scan.py's pure functions. Run with `uv run --script factory/test_ci_scan.py`."""
+"""Tests for ci_scan.py's pure functions and its session's credentials."""
 
-import os
-import sys
-from datetime import datetime, timezone
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
+import ci_scan
+import dispatch
+import github_app
 import pytest
 from ci_scan import (
     FailedJob,
@@ -215,8 +211,72 @@ def test_select_dispatches_takes_new_test_failures_oldest_first_up_to_the_limit(
     assert [issue["number"] for issue in selected] == [2, 3, 5]
 
 
-if __name__ == "__main__":
-    # The repository's pytest settings are for its own suites; run these with none.
-    sys.exit(
-        pytest.main([__file__, "-q", "-c", os.devnull, "--rootdir", os.path.dirname(__file__)])
+def test_the_triage_session_gets_only_its_own_vault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_path = tmp_path / "claude-lock.json"
+    lock_keys = [ci_scan.AGENT_LOCK_KEY, dispatch.ENVIRONMENT_LOCK_KEY, ci_scan.VAULT_LOCK_KEY]
+    lock_path.write_text(json.dumps({"resources": {key: {"id": key} for key in lock_keys}}))
+    monkeypatch.setattr(ci_scan, "LOCK_FILE_PATH", lock_path)
+    client = Mock()
+    client.beta.sessions.create.return_value.id = "session-test"
+
+    session_id = ci_scan.start_triage_session(
+        client=client,
+        repo=REPO,
+        run={"id": 7, "name": "Python All Platforms"},
+        github_token="test-token",
+        kickoff_text="kickoff",
+        budget_cents=100,
     )
+
+    assert session_id == "session-test"
+    request = client.beta.sessions.create.call_args.kwargs
+    assert request["vault_ids"] == [ci_scan.VAULT_LOCK_KEY]
+    assert request["metadata"] == {
+        "repo": REPO,
+        "issues": "[]",
+        "prs": "[]",
+        "lane": "ci-triage",
+        "run": "7",
+    }
+
+
+def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    expires = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    request = Mock(side_effect=[{"id": 42}, {"token": "triage-token", "expires_at": expires}])
+    monkeypatch.setattr(github_app, "request_github", request)
+    monkeypatch.setattr(github_app.jwt, "encode", Mock(return_value="signed-app-jwt"))
+    client = Mock()
+    client.beta.vaults.credentials.list.return_value = []
+    token = github_app.GitHubAppToken(
+        client=client,
+        repo=REPO,
+        vault_id="triage-vault",
+        app_client_id="factory",
+        app_private_key="placeholder",
+        permissions=ci_scan.SESSION_PERMISSIONS,
+        mcp_server_urls=dispatch.CI_MCP_SERVER_URLS,
+    )
+
+    assert token.refresh() == "triage-token"
+
+    assert request.call_args_list[1].kwargs["body"]["permissions"] == {
+        "actions": "read",
+        "contents": "read",
+        "issues": "write",
+        "pull_requests": "read",
+    }
+    created = client.beta.vaults.credentials.create.call_args_list
+    assert [call.args[0] for call in created] == ["triage-vault"] * 3
+    assert [call.kwargs["display_name"] for call in created] == [
+        "GitHub MCP",
+        "GitHub Actions MCP",
+        "gh CLI",
+    ]
+    assert [call.kwargs["auth"].get("mcp_server_url") for call in created[:2]] == [
+        "https://api.githubcopilot.com/mcp/",
+        "https://api.githubcopilot.com/mcp/x/actions/readonly",
+    ]

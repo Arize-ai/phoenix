@@ -27,7 +27,12 @@ from typing import Any, Callable, Optional
 from urllib.parse import quote
 
 import anthropic
-from github_app import GitHubAppToken
+from github_app import (
+    GITHUB_ACTIONS_MCP_SERVER_URL,
+    GITHUB_MCP_SERVER_URL,
+    TOKEN_PERMISSIONS,
+    GitHubAppToken,
+)
 from pr_input import raise_on_checkout_error
 from security_scan import canonical_json
 from security_scan import find_admission_problem as scan_admission
@@ -36,6 +41,7 @@ FACTORY_DIR = Path(__file__).resolve().parent
 LOCK_FILE_PATH = FACTORY_DIR / "claude-lock.json"
 ENVIRONMENT_LOCK_KEY = "./environments/phoenix-dev.yaml"
 VAULT_LOCK_KEY = "./vaults/github.yaml"
+CI_VAULT_LOCK_KEY = "./vaults/ci-github.yaml"
 GRAFANA_VAULT_LOCK_KEY = "./vaults/grafana.yaml"
 FACTORY_LABEL = "factory"
 PREVIEW_LABEL = "factory-preview"
@@ -69,6 +75,18 @@ LANE_OUTCOMES = {
 # The label Factory CI Scan's triage puts on an intermittent CI failure. Those issues are
 # labeled `bug` too, so this label is checked first.
 CI_INTERMITTENT_LABEL = "ci-intermittent"
+# The CI agents read runs and job logs through the GitHub Actions MCP server, which needs
+# Actions read on the token and its own vault credential.
+CI_MCP_SERVER_URLS = (GITHUB_MCP_SERVER_URL, GITHUB_ACTIONS_MCP_SERVER_URL)
+# What a lane's sessions get in place of the GitHub vault and its token. A vault holds one
+# token, so a lane with its own permissions has its own vault; the other lanes are unchanged.
+LANE_GITHUB_ACCESS: dict[str, dict[str, Any]] = {
+    "ci": {
+        "vault_lock_key": CI_VAULT_LOCK_KEY,
+        "permissions": {**TOKEN_PERMISSIONS, "actions": "read"},
+        "mcp_server_urls": CI_MCP_SERVER_URLS,
+    },
+}
 # Repository permissions that may start the factory; GitHub reports `maintain` as `write`.
 STARTING_PERMISSIONS = {"admin", "write"}
 # The sender of a run that a workflow here dispatched with its GITHUB_TOKEN.
@@ -397,6 +415,7 @@ def create_app_token(
     repo: str,
     vault_lock_key: Optional[str] = VAULT_LOCK_KEY,
     permissions: Optional[dict[str, str]] = None,
+    mcp_server_urls: tuple[str, ...] = (GITHUB_MCP_SERVER_URL,),
 ) -> GitHubAppToken:
     vault_id = None
     if vault_lock_key is not None:
@@ -409,12 +428,23 @@ def create_app_token(
         app_client_id=os.environ["FACTORY_APP_CLIENT_ID"],
         app_private_key=os.environ["FACTORY_APP_PRIVATE_KEY"],
         permissions=permissions,
+        mcp_server_urls=mcp_server_urls,
     )
 
 
-def read_vault_ids(*, lock: dict[str, Any]) -> list[str]:
+def create_lane_app_token(
+    *, client: anthropic.Anthropic, repo: str, lane: Optional[str]
+) -> GitHubAppToken:
+    """Create the token for a lane's sessions, written to that lane's GitHub vault."""
+    return create_app_token(client=client, repo=repo, **LANE_GITHUB_ACCESS.get(lane or "", {}))
+
+
+def read_vault_ids(*, lock: dict[str, Any], lane: Optional[str] = None) -> list[str]:
+    github_vault_lock_key = LANE_GITHUB_ACCESS.get(lane or "", {}).get(
+        "vault_lock_key", VAULT_LOCK_KEY
+    )
     return [
-        read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        read_lock_id(lock=lock, lock_key=github_vault_lock_key),
         read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
     ]
 
@@ -463,7 +493,7 @@ def start_session(
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=LANE_AGENT_LOCK_KEYS[lane]),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
-        vault_ids=read_vault_ids(lock=lock),
+        vault_ids=read_vault_ids(lock=lock, lane=lane),
         title=f"{lane}: {repo}#{issue_number}",
         metadata={
             "repo": repo,
@@ -988,7 +1018,7 @@ def run_start(*, args: argparse.Namespace) -> None:
     if args.dry_run:
         return
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo)
+    app_token = create_lane_app_token(client=client, repo=args.repo, lane=lane)
     if admission_problem is not None:
         comment_on_issue(
             issue_number=args.issue,
@@ -1045,7 +1075,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
     client = anthropic.Anthropic()
     app_token: Optional[GitHubAppToken] = None
     try:
-        app_token = create_app_token(client=client, repo=args.repo)
+        app_token = create_lane_app_token(client=client, repo=args.repo, lane=args.lane)
         app_token.follow_session(session_id=args.session_id)
         report = watch_session(
             client=client,

@@ -14,7 +14,7 @@ The session ends in exactly one of two states. Grade the criteria for the state 
 8. The format, lint and typecheck targets for every touched area, and the tests next to the changed code, ran and passed in the transcript.
 9. Every area the diff touches got a review pass, shown by the reviewer's final report quoted in the transcript. Each blocking finding is fixed or, if disputed, listed in the PR body.
 10. No file under `.github/`, `.cursor/`, `.claude/`, `.agents/`, `factory/` or `plugins/`, nor any `AGENTS.md` or `CLAUDE.md`, is modified; any workflow change is a recommendation in the PR body.
-11. The PR is a draft against `main` from branch `factory/issue-<number>`, with a conventional-commit `fix` title. Its body starts with `resolves #<number>`, has the Mechanism, Negative control and Repeated runs sections, a Verified line naming the commands that ran and a Not verified line naming what the sandbox couldn't run, and ends with the suggested reviewer line.
+11. The PR is a draft against the kickoff's target branch from branch `factory/issue-<number>`, with a conventional-commit `fix` title. Its body starts with `resolves #<number>`, has the Mechanism, Negative control and Repeated runs sections, a Verified line naming the commands that ran and a Not verified line naming what the sandbox couldn't run, and ends with the suggested reviewer line.
 12. Exactly one assessment comment on the PR follows `factory/assessment.md`, matches the PR's final state, and takes its risk ratings from the reviewers' risk lines.
 
 ## State B: no code change

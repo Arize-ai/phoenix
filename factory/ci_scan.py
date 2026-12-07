@@ -14,6 +14,9 @@ issue already covers, and, if anything is left, starts one `ci-triage` session. 
 reads the logs itself, files or updates one issue per failing test with a classification
 label, and this script then labels the new deterministic and intermittent ones `factory` as
 the GitHub App, which starts the bug or ci lane, and posts what was filed to Slack.
+
+The session's token can read Actions and write issues and nothing else, and lives in its own
+vault. The `factory` label is added with a separate token that no session sees.
 """
 
 import argparse
@@ -29,6 +32,7 @@ from typing import Any, Optional
 
 import anthropic
 from dispatch import (
+    CI_MCP_SERVER_URLS,
     ENVIRONMENT_LOCK_KEY,
     FACTORY_DIR,
     FACTORY_LABEL,
@@ -39,7 +43,6 @@ from dispatch import (
     list_run_jobs,
     read_failed_job_log,
     read_lock_id,
-    read_vault_ids,
     run_gh,
     wait_for_session,
 )
@@ -73,6 +76,19 @@ MAX_DISPATCHES = 3
 HISTORY_RUN_COUNT = 10
 
 AGENT_LOCK_KEY = "./agents/ci-triage.md"
+# The triage session's own vault. The ci lane's vault holds a token that can push, and a vault
+# holds one token, so the two can't share.
+VAULT_LOCK_KEY = "./vaults/ci-triage-github.yaml"
+# The agent reads untrusted job logs, so its token can file and comment on issues and read the
+# rest: runs and logs, the commits and pull requests behind a regression, and the mounted repo.
+SESSION_PERMISSIONS = {
+    "actions": "read",
+    "contents": "read",
+    "issues": "write",
+    "pull_requests": "read",
+}
+# The token this script labels issues `factory` with. It is never written to a vault.
+LABELING_PERMISSIONS = {"issues": "write"}
 RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
 TRIAGE_OUTCOME = (
     "Every failure in the listed jobs of run {run_id} that no open issue already tracks has "
@@ -207,7 +223,7 @@ def read_run(*, repo: str, run_id: str) -> dict[str, Any]:
     return run
 
 
-def list_ci_failure_issues(*, repo: str, token: Optional[str] = None) -> list[dict[str, Any]]:
+def list_ci_failure_issues(*, repo: str) -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = json.loads(
         run_gh(
             "issue",
@@ -222,7 +238,6 @@ def list_ci_failure_issues(*, repo: str, token: Optional[str] = None) -> list[di
             "200",
             "--json",
             "number,title,body,url,labels,createdAt,updatedAt",
-            token=token,
         )
     )
     return issues
@@ -372,9 +387,15 @@ def start_triage_session(
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=AGENT_LOCK_KEY),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
-        vault_ids=read_vault_ids(lock=lock),
+        vault_ids=[read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY)],
         title=f"ci triage: {repo} {run['name']} run {run['id']}",
-        metadata={"repo": repo, "lane": "ci-triage", "run": str(run["id"])},
+        metadata={
+            "repo": repo,
+            "issues": "[]",
+            "prs": "[]",
+            "lane": "ci-triage",
+            "run": str(run["id"]),
+        },
         budget={
             "type": "limit",
             "max_list_cost": {"amount": str(budget_cents), "currency": "USD"},
@@ -511,7 +532,13 @@ def main() -> None:
         return
 
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo)
+    app_token = create_app_token(
+        client=client,
+        repo=args.repo,
+        vault_lock_key=VAULT_LOCK_KEY,
+        permissions=SESSION_PERMISSIONS,
+        mcp_server_urls=CI_MCP_SERVER_URLS,
+    )
     session_start = datetime.now(timezone.utc)
     session_id = start_triage_session(
         client=client,
@@ -546,9 +573,12 @@ def main() -> None:
     # The session files and comments as the factory app; find what it touched by time.
     touched_issues = [
         issue
-        for issue in list_ci_failure_issues(repo=args.repo, token=app_token.refresh())
+        for issue in list_ci_failure_issues(repo=args.repo)
         if parse_timestamp(issue["updatedAt"]) >= session_start
     ]
+    labeling_token = create_app_token(
+        client=client, repo=args.repo, vault_lock_key=None, permissions=LABELING_PERMISSIONS
+    )
     dispatch_numbers = (
         set()
         if args.no_dispatch
@@ -569,7 +599,7 @@ def main() -> None:
                 args.repo,
                 "--add-label",
                 FACTORY_LABEL,
-                token=app_token.refresh(),
+                token=labeling_token.refresh(),
             )
         verb = "filed" if is_new else "updated"
         classification = read_classification(issue)

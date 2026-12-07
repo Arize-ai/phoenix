@@ -20,19 +20,13 @@ GITHUB_API_URL = "https://api.github.com"
 GITHUB_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/"
 # The default toolset has no Actions tools. The CI agents read run, job and log data through
 # this read-only Actions toolset; the server fetches the logs, which the sandbox's limited
-# network couldn't download from GitHub's log storage.
+# network couldn't download from GitHub's log storage. Only the CI vaults hold a credential
+# for it.
 GITHUB_ACTIONS_MCP_SERVER_URL = "https://api.githubcopilot.com/mcp/x/actions/readonly"
-GITHUB_MCP_SERVER_URLS = (GITHUB_MCP_SERVER_URL, GITHUB_ACTIONS_MCP_SERVER_URL)
 GH_TOKEN_SECRET_NAME = "GH_TOKEN"
-# A session pushes factory/ branches, opens PRs and comments on issues and PRs, and reads CI
-# runs and their logs. Without the Workflows permission, GitHub refuses any push that touches
-# .github/workflows. Every session shares the vault, so every token gets the same permissions.
-TOKEN_PERMISSIONS = {
-    "actions": "read",
-    "contents": "write",
-    "issues": "write",
-    "pull_requests": "write",
-}
+# A session pushes factory/ branches, opens PRs and comments on issues and PRs. Without the
+# Workflows permission, GitHub refuses any push that touches .github/workflows.
+TOKEN_PERMISSIONS = {"contents": "write", "issues": "write", "pull_requests": "write"}
 # Re-mint once a token has less than this left, so no session holds one that expires mid-call.
 REFRESH_MARGIN = timedelta(minutes=20)
 MAX_REQUEST_ATTEMPTS = 3
@@ -76,6 +70,7 @@ class GitHubAppToken:
         app_client_id: str,
         app_private_key: str,
         permissions: Optional[dict[str, str]] = None,
+        mcp_server_urls: tuple[str, ...] = (GITHUB_MCP_SERVER_URL,),
     ) -> None:
         self.client = client
         self.repo = repo
@@ -83,6 +78,8 @@ class GitHubAppToken:
         self.app_client_id = app_client_id
         self.app_private_key = app_private_key
         self.permissions = TOKEN_PERMISSIONS if permissions is None else permissions
+        # The MCP servers the vault gets a credential for.
+        self.mcp_server_urls = mcp_server_urls
         self.token: Optional[str] = None
         self.expires_at = datetime.min.replace(tzinfo=timezone.utc)
         # Session ID to the ID of its github_repository resource.
@@ -142,7 +139,7 @@ class GitHubAppToken:
         """Write the token to the vault's GitHub MCP and GH_TOKEN credentials, or create them."""
         # The vault matches MCP URLs without regard to a trailing slash.
         mcp_credential_ids: dict[str, Optional[str]] = {
-            url.rstrip("/"): None for url in GITHUB_MCP_SERVER_URLS
+            url.rstrip("/"): None for url in self.mcp_server_urls
         }
         gh_token_credential_id = None
         for credential in self.client.beta.vaults.credentials.list(vault_id):
@@ -154,7 +151,7 @@ class GitHubAppToken:
             elif auth.type == "environment_variable" and auth.secret_name == GH_TOKEN_SECRET_NAME:
                 gh_token_credential_id = credential.id
 
-        for mcp_server_url in GITHUB_MCP_SERVER_URLS:
+        for mcp_server_url in self.mcp_server_urls:
             mcp_credential_id = mcp_credential_ids[mcp_server_url.rstrip("/")]
             if mcp_credential_id is None:
                 self.client.beta.vaults.credentials.create(
