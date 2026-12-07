@@ -602,13 +602,12 @@ async def test_a_lower_sampling_rate_queues_a_subset_of_what_a_higher_one_queues
         db, project.id, evaluation_target=evaluation_target, sampling_rate=0.7
     )
     if evaluation_target == "SPAN":
-        span_producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
+        span_producer = SpanEvaluationProducer(db)
         await span_producer._tick()
         async with db() as session:
             trace = await _add_trace(session, project)
             for _ in range(50):
                 await _add_span(session, trace)
-        await span_producer._tick()
         await span_producer._tick()
     else:
         await _add_quiet_targets(db, project.id, evaluation_target, 50, age_seconds=600)

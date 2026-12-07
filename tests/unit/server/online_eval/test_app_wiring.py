@@ -116,11 +116,7 @@ async def test_app_runs_seeded_criteria_end_to_end(
         # Start the cursor below the span so a scan window covers it.
         async with db() as session:
             session.add(models.EvalSpanCursor(id=1, produced_through_id=0))
-        # The app's producer waits out the visibility lag; one without it scans on the tick
-        # after the one that sees the span.
-        span_producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
-        await span_producer._tick()
-        await span_producer._tick()
+        await producer._tick()
         async with db() as session:
             unit = await session.scalar(
                 select(models.EvalWorkUnit).where(models.EvalWorkUnit.span_rowid == span.id)
