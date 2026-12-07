@@ -28,17 +28,17 @@ def issue_run(
         outcome: Outcome = Outcome.REPRODUCED,
         labels: tuple[str, ...] = ("factory-repro", "cannot reproduce"),
         permission: str = "write",
-        previously_reported: bool = False,
+        previous_report_marker: str | None = None,
         admission_problem: str | None = None,
         edited_during_run: bool = False,
     ) -> tuple[Mock, Mock, Mock, Mock]:
         snapshot: ThreadSnapshot = {"number": ISSUE_NUMBER, "title": "Sorting", "comments": []}
-        if previously_reported:
+        if previous_report_marker is not None:
             snapshot["comments"] = [
                 {
                     "id": 4,
                     "user": {"login": repro.WORKFLOW_LOGIN},
-                    "body": repro.REPORT_MARKER + "\nFactory already checked this report.",
+                    "body": f"{previous_report_marker}\nFactory already checked this report.",
                 }
             ]
         edited_snapshot = dict(snapshot, title="Updated issue")
@@ -120,10 +120,12 @@ def test_rejected_report_never_reaches_reproducer(
     assert "needs maintainer review" in publish.call_args.kwargs["body"]
 
 
+@pytest.mark.parametrize("marker", ["<!-- factory-repro -->", f"<!-- factory-repro:{'a' * 64} -->"])
 def test_earlier_repro_comment_stays_out_of_the_snapshot(
     issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+    marker: str,
 ) -> None:
-    _, scan, run_agent, publish = issue_run(previously_reported=True)
+    _, scan, run_agent, publish = issue_run(previous_report_marker=marker)
 
     assert scan.call_args.kwargs["snapshot"]["comments"] == []
     assert run_agent.call_args.kwargs["snapshot"] == scan.call_args.kwargs["snapshot"]

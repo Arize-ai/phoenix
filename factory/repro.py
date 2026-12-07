@@ -55,6 +55,7 @@ including setup, version mismatch, or intermittency. Explain what happened or wh
 Use single-line plain English, at most 1,500 characters, for a public comment.
 Omit raw inputs, logs, credentials, links, and private or identifying data."""
 REPORT_MARKER = "<!-- factory-repro -->"
+LEGACY_REPORT_MARKER_PREFIX = "<!-- factory-repro:"
 REPORT_PREFIX = "FACTORY_REPRO="
 WATCH_SECONDS = 30 * 60
 BUDGET_CENTS = 1000
@@ -102,7 +103,9 @@ def render_report(*, report: ReproReport, sha: str) -> str:
 
 
 def is_repro_comment(*, comment: dict[str, Any]) -> bool:
-    return comment["user"]["login"] == WORKFLOW_LOGIN and comment["body"].startswith(REPORT_MARKER)
+    return comment["user"]["login"] == WORKFLOW_LOGIN and comment["body"].startswith(
+        (REPORT_MARKER, LEGACY_REPORT_MARKER_PREFIX)
+    )
 
 
 def read_repro_input(*, issue_number: int) -> ThreadSnapshot:

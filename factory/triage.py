@@ -120,7 +120,8 @@ Finish with one line in the form {NORMALIZE_PREFIX}<JSON object> with these keys
 - "kind": "bug", "enhancement" or "other".
 - "pieces": an empty array for one piece of work, or {MIN_PIECES} to {MAX_PIECES} objects with
   "kind" ("bug" or "enhancement"), "title" and "body".
-Omit credentials, links, and private or identifying data."""
+Omit credentials, links, and private or identifying data.
+Write GitHub usernames and team names without the `@` prefix, even when quoting issue text."""
 
 REPORT_FORMAT = f"""Finish with one line in the form {REPORT_PREFIX}<JSON object> with these keys:
 - "outcome": {{outcomes}}
@@ -131,7 +132,8 @@ REPORT_FORMAT = f"""Finish with one line in the form {REPORT_PREFIX}<JSON object
 - "question": the one question that audience must answer, or null when the audience is null.
 Write evidence and question as single-line plain English for a public comment, at most
 {MAX_EVIDENCE_LENGTH:,} characters each. Omit raw inputs, logs, credentials, links, and private
-or identifying data."""
+or identifying data. Write GitHub usernames and team names without the `@` prefix, even when
+quoting issue text."""
 
 INVESTIGATION_PROMPTS = {
     Kind.BUG: f"""{SANDBOX_RULES} {REPRODUCTION_GUIDE}
