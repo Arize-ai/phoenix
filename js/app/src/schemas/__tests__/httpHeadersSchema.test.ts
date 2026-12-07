@@ -1,4 +1,7 @@
-import { stringToHttpHeadersSchema } from "../httpHeadersSchema";
+import {
+  httpHeaderRowsSchema,
+  stringToHttpHeadersSchema,
+} from "../httpHeadersSchema";
 
 describe("httpHeadersSchema", () => {
   describe("stringToHttpHeadersSchema", () => {
@@ -127,5 +130,56 @@ describe("httpHeadersSchema", () => {
         "Must be a valid JSON object"
       );
     });
+  });
+});
+
+describe("httpHeaderRowsSchema", () => {
+  const headerToken = "\ue000REDACTED\ue000ab12\ue000payload";
+
+  function listIssues(rows: { name: string; value: string }[]) {
+    const result = httpHeaderRowsSchema.safeParse(rows);
+    return result.success
+      ? []
+      : result.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        }));
+  }
+
+  it("accepts plaintext values and server-issued tokens", () => {
+    expect(
+      listIssues([
+        { name: "X-Team", value: "decisions" },
+        { name: "X-Gateway-Key", value: headerToken },
+      ])
+    ).toEqual([]);
+  });
+
+  it("requires a name and a value", () => {
+    expect(listIssues([{ name: " ", value: "" }])).toEqual([
+      { path: "0.name", message: "Enter a header name" },
+      { path: "0.value", message: "Enter a header value" },
+    ]);
+  });
+
+  it("rejects names and values outside RFC 7230", () => {
+    expect(
+      listIssues([{ name: "X Bad", value: "café" }]).map(({ path }) => path)
+    ).toEqual(["0.name", "0.value"]);
+  });
+
+  it("rejects duplicate names, ignoring case, on the later row", () => {
+    expect(
+      listIssues([
+        { name: "X-Key", value: "first" },
+        { name: "x-key", value: "second" },
+      ])
+    ).toEqual([
+      {
+        path: "1.name",
+        message:
+          "Duplicate header names found (header names are case-insensitive)",
+      },
+    ]);
   });
 });

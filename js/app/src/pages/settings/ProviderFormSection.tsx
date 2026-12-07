@@ -131,7 +131,11 @@ export function OptionalFields({
     name: fields as FieldPath<ProviderFormData>[],
   });
   const [isOpen, setIsOpen] = useState(() =>
-    values.some((value) => typeof value === "string" && value.trim() !== "")
+    values.some((value) =>
+      Array.isArray(value)
+        ? value.length > 0
+        : typeof value === "string" && value.trim() !== ""
+    )
   );
   const hasError = fields.some(
     (field) => (errors as Record<string, unknown>)[field] != null

@@ -1,5 +1,6 @@
+import json
 from secrets import token_hex
-from typing import Any
+from typing import Any, Optional
 
 import pytest
 from cryptography.fernet import InvalidToken
@@ -111,7 +112,10 @@ class TestGenerativeModelCustomProviderMutations:
                   baseUrl
                   organization
                   project
-                  defaultHeaders
+                  defaultHeaders {
+                    name
+                    value
+                  }
                 }
               }
               ... on AzureOpenAICustomProviderConfig {
@@ -127,7 +131,10 @@ class TestGenerativeModelCustomProviderMutations:
                 }
                 azureOpenaiClientKwargs {
                   azureEndpoint
-                  defaultHeaders
+                  defaultHeaders {
+                    name
+                    value
+                  }
                 }
               }
               ... on AnthropicCustomProviderConfig {
@@ -136,7 +143,10 @@ class TestGenerativeModelCustomProviderMutations:
                 }
                 anthropicClientKwargs {
                   baseUrl
-                  defaultHeaders
+                  defaultHeaders {
+                    name
+                    value
+                  }
                 }
               }
               ... on AWSBedrockCustomProviderConfig {
@@ -160,7 +170,10 @@ class TestGenerativeModelCustomProviderMutations:
                 googleGenaiClientKwargs {
                   httpOptions {
                     baseUrl
-                    headers
+                    headers {
+                      name
+                      value
+                    }
                   }
                 }
               }
@@ -454,7 +467,9 @@ class TestGenerativeModelCustomProviderMutations:
                             "googleGenaiClientKwargs": {
                                 "httpOptions": {
                                     "baseUrl": "https://generativelanguage.googleapis.com",
-                                    "headers": {"X-Custom-Header": "value"},
+                                    "headers": [
+                                        {"name": "X-Custom-Header", "value": "header-secret-123"}
+                                    ],
                                 },
                             },
                         }
@@ -485,7 +500,16 @@ class TestGenerativeModelCustomProviderMutations:
         assert "httpOptions" in google_config["googleGenaiClientKwargs"]
         http_options = google_config["googleGenaiClientKwargs"]["httpOptions"]
         assert http_options["baseUrl"] == "https://generativelanguage.googleapis.com"
-        assert http_options["headers"] == {"X-Custom-Header": "value"}
+        [google_header] = http_options["headers"]
+        assert google_header["name"] == "X-Custom-Header"
+        await _assert_bound_token(
+            redactor=redactor,
+            db=db,
+            provider_id=google_id,
+            field_path="google_genai.headers.x-custom-header",
+            value=google_header["value"],
+            plaintext="header-secret-123",
+        )
 
         # Create AWS Bedrock provider
         aws_name = f"test-aws-provider-{token_hex(2)}"
@@ -961,11 +985,18 @@ class TestGenerativeModelCustomProviderMutations:
         )
 
     @staticmethod
-    def _openai_config(*, api_key: str, base_url: str) -> dict[str, Any]:
+    def _openai_config(
+        *, api_key: str, base_url: str, headers: Optional[dict[str, str]] = None
+    ) -> dict[str, Any]:
+        client_kwargs: dict[str, Any] = {"baseUrl": base_url}
+        if headers is not None:
+            client_kwargs["defaultHeaders"] = [
+                {"name": name, "value": value} for name, value in headers.items()
+            ]
         return {
             "openai": {
                 "openaiAuthenticationMethod": {"apiKey": api_key},
-                "openaiClientKwargs": {"baseUrl": base_url},
+                "openaiClientKwargs": client_kwargs,
             }
         }
 
@@ -1188,6 +1219,172 @@ class TestGenerativeModelCustomProviderMutations:
             "secret-key",
             "session",
         )
+
+    async def _create_provider_with_headers(
+        self, gql_client: AsyncGraphQLClient
+    ) -> tuple[str, str, dict[str, str]]:
+        """Create an OpenAI provider with a secret header, and return its id, its API
+        key token and its header tokens by name."""
+        provider_id = await self._create_provider(
+            gql_client,
+            provider="openai",
+            client_config=self._openai_config(
+                api_key="api-secret-123",
+                base_url="https://llm.example.com/v1",
+                headers={"X-Gateway-Key": "header-secret-123", "X-Team": "decisions"},
+            ),
+        )
+        provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
+        assert "header-secret-123" not in json.dumps(provider)
+        assert "decisions" not in json.dumps(provider)
+        config = provider["config"]
+        header_tokens = {
+            header["name"]: header["value"]
+            for header in config["openaiClientKwargs"]["defaultHeaders"]
+        }
+        assert all(token.startswith(_REDACTED_PREFIX) for token in header_tokens.values())
+        return provider_id, config["openaiAuthenticationMethod"]["apiKey"], header_tokens
+
+    async def _stored_headers(self, db: DbSessionFactory, provider_id: str) -> Any:
+        config = await self._stored_config(db, provider_id)
+        assert config.openai_client_kwargs is not None
+        return config.openai_client_kwargs.default_headers
+
+    async def test_header_tokens_round_trip_and_keep_the_stored_headers(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+        redactor: Redactor,
+    ) -> None:
+        provider_id, api_key_token, header_tokens = await self._create_provider_with_headers(
+            gql_client
+        )
+        await _assert_bound_token(
+            redactor=redactor,
+            db=db,
+            provider_id=provider_id,
+            field_path="openai.headers.x-gateway-key",
+            value=header_tokens["X-Gateway-Key"],
+            plaintext="header-secret-123",
+        )
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key=api_key_token,
+                base_url="https://llm.example.com/v1",
+                headers=header_tokens,
+            ),
+        )
+        assert not result.errors
+        assert await self._stored_headers(db, provider_id) == {
+            "X-Gateway-Key": "header-secret-123",
+            "X-Team": "decisions",
+        }
+        assert await self._stored_api_key(db, provider_id) == "api-secret-123"
+
+    @pytest.mark.parametrize(
+        "changed_headers",
+        [
+            pytest.param({"X-Team": "attackers"}, id="changed_value"),
+            pytest.param({"Host": "metadata.internal"}, id="added_host"),
+        ],
+    )
+    async def test_changing_a_header_requires_reentering_the_api_key(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+        changed_headers: dict[str, str],
+    ) -> None:
+        provider_id, api_key_token, header_tokens = await self._create_provider_with_headers(
+            gql_client
+        )
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key=api_key_token,
+                base_url="https://llm.example.com/v1",
+                headers={**header_tokens, **changed_headers},
+            ),
+        )
+        assert result.errors
+        assert result.errors[0].message == REENTER_MESSAGE
+        assert await self._stored_headers(db, provider_id) == {
+            "X-Gateway-Key": "header-secret-123",
+            "X-Team": "decisions",
+        }
+
+    async def test_a_header_value_change_keeps_the_other_header_tokens_valid(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        provider_id, _, header_tokens = await self._create_provider_with_headers(gql_client)
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key="api-secret-456",
+                base_url="https://llm.example.com/v1",
+                headers={**header_tokens, "X-Team": "evals"},
+            ),
+        )
+        assert not result.errors
+        assert await self._stored_headers(db, provider_id) == {
+            "X-Gateway-Key": "header-secret-123",
+            "X-Team": "evals",
+        }
+
+    async def test_header_token_cannot_move_to_another_header_name(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        provider_id, _, header_tokens = await self._create_provider_with_headers(gql_client)
+        result = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key="api-secret-456",
+                base_url="https://llm.example.com/v1",
+                headers={
+                    "X-Echo": header_tokens["X-Gateway-Key"],
+                    "X-Team": header_tokens["X-Team"],
+                },
+            ),
+        )
+        assert result.errors
+        assert result.errors[0].message == REENTER_MESSAGE
+        assert await self._stored_api_key(db, provider_id) == "api-secret-123"
+
+    async def test_duplicate_header_names_are_rejected(
+        self,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        result = await gql_client.execute(
+            query=self.QUERY,
+            variables={
+                "input": {
+                    "name": f"test-duplicate-{token_hex(4)}",
+                    "provider": "openai",
+                    "clientConfig": {
+                        "openai": {
+                            "openaiAuthenticationMethod": {"apiKey": "api-secret-123"},
+                            "openaiClientKwargs": {
+                                "defaultHeaders": [
+                                    {"name": "X-Team", "value": "decisions"},
+                                    {"name": "x-team", "value": "evals"},
+                                ]
+                            },
+                        }
+                    },
+                }
+            },
+            operation_name="CreateGenerativeModelCustomProviderMutation",
+        )
+        assert result.errors
+        assert result.errors[0].message == 'Header "x-team" is set more than once.'
 
     async def test_garbage_redacted_value_is_rejected_with_a_user_facing_error(
         self,

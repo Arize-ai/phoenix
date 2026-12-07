@@ -1165,7 +1165,7 @@ query ($id: ID!) {
       config {
         __typename
         ... on TypeSafeCustomProviderConfig {
-          typesafeClientKwargs { baseUrl defaultHeaders }
+          typesafeClientKwargs { baseUrl defaultHeaders { name } }
         }
       }
     }
@@ -1178,7 +1178,7 @@ TYPESAFE_PROVIDER_CONFIG = {
         "typesafeAuthenticationMethod": {"apiKey": "ts-custom-key"},
         "typesafeClientKwargs": {
             "baseUrl": "https://system-one.example",
-            "defaultHeaders": {"X-Team": "decisions"},
+            "defaultHeaders": [{"name": "X-Team", "value": "team-red"}],
         },
     }
 }
@@ -1232,7 +1232,7 @@ async def test_custom_providers_declare_the_model_types_they_serve(
         "__typename": "TypeSafeCustomProviderConfig",
         "typesafeClientKwargs": {
             "baseUrl": "https://system-one.example",
-            "defaultHeaders": {"X-Team": "decisions"},
+            "defaultHeaders": [{"name": "X-Team"}],
         },
     }
     result = await gql_client.execute(CUSTOM_PROVIDER_MODELS, variables={"id": openai_id})
@@ -1281,7 +1281,7 @@ async def test_typesafe_credentials_are_checked_without_running_a_model(
     assert result.data and not result.errors, result.errors
     assert route.call_count == 1
     sent = route.calls[0].request
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     assert json.loads(sent.content)["model"] == CHECK_MODEL
     error = result.data["testGenerativeModelCustomProviderCredentials"]["error"]
     if accepted:
@@ -1360,7 +1360,7 @@ async def test_typesafe_custom_provider_runs_with_its_own_connection(
     assert result.data["runDecision"]["error"] is None
     sent = route.calls[0].request
     assert sent.headers["authorization"] == "Bearer ts-custom-key"
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     async with db() as session:
         span = await session.scalar(select(models.Span).where(models.Span.span_kind == "DECISION"))
         assert span is not None
@@ -1385,7 +1385,7 @@ async def test_openai_custom_provider_runs_the_decisions_api(
                 "openaiClientKwargs": {
                     "baseUrl": "https://openai-proxy.example/v1",
                     "project": "proj-decisions",
-                    "defaultHeaders": {"X-Team": "decisions"},
+                    "defaultHeaders": [{"name": "X-Team", "value": "team-red"}],
                 },
             }
         },
@@ -1415,7 +1415,7 @@ async def test_openai_custom_provider_runs_the_decisions_api(
     sent = route.calls[0].request
     assert sent.headers["authorization"] == "Bearer sk-custom"
     assert sent.headers["openai-project"] == "proj-decisions"
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     assert "openai-organization" not in sent.headers
 
 

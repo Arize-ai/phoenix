@@ -95,7 +95,7 @@ OPENAI_UNKNOWN_MODEL = {
 def openai_config(*, base_url: str | None = None) -> dict[str, Any]:
     config: dict[str, Any] = {
         "openaiAuthenticationMethod": {"apiKey": API_KEY},
-        "openaiClientKwargs": {"defaultHeaders": {"X-Team": "decisions"}},
+        "openaiClientKwargs": {"defaultHeaders": [{"name": "X-Team", "value": "team-red"}]},
     }
     if base_url:
         config["openaiClientKwargs"]["baseUrl"] = base_url
@@ -108,7 +108,7 @@ def typesafe_config(base_url: str) -> dict[str, Any]:
             "typesafeAuthenticationMethod": {"apiKey": API_KEY},
             "typesafeClientKwargs": {
                 "baseUrl": base_url,
-                "defaultHeaders": {"X-Team": "decisions"},
+                "defaultHeaders": [{"name": "X-Team", "value": "team-red"}],
             },
         }
     }
@@ -404,7 +404,7 @@ async def test_the_endpoint_check_accepts_a_rejection_of_its_model_or_a_decision
     assert route.call_count == 1
     sent = route.calls[0].request
     assert sent.headers["authorization"] == f"Bearer {API_KEY}"
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     assert json.loads(sent.content)["model"] == CHECK_MODEL
     if passes:
         assert payload["error"] is None
@@ -538,7 +538,9 @@ def azure_config(
 ) -> dict[str, Any]:
     client_kwargs: dict[str, Any] = {"azureEndpoint": endpoint}
     if headers is not None:
-        client_kwargs["defaultHeaders"] = headers
+        client_kwargs["defaultHeaders"] = [
+            {"name": name, "value": value} for name, value in headers.items()
+        ]
     return {
         "azureOpenai": {
             "azureOpenaiAuthenticationMethod": {"apiKey": API_KEY},
@@ -563,13 +565,13 @@ async def test_the_azure_check_posts_to_openai_v1_decisions(
 ) -> None:
     with respx.mock:
         route = respx.post(AZURE_DECISIONS_URL).respond(404, json=body)
-        payload = await check(gql_client, azure_config(headers={"X-Team": "decisions"}))
+        payload = await check(gql_client, azure_config(headers={"X-Team": "team-red"}))
     assert route.call_count == 1
     sent = route.calls[0].request
     assert str(sent.url) == AZURE_DECISIONS_URL
     assert json.loads(sent.content)["model"] == CHECK_MODEL
     assert sent.headers["authorization"] == f"Bearer {API_KEY}"
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     if reason is None:
         assert payload["error"] is None
     else:
@@ -623,7 +625,7 @@ async def test_an_azure_provider_runs_decisions_at_its_v1_endpoint(
     provider_id = await create(
         gql_client,
         "Azure decisions",
-        azure_config(headers={"X-Team": "decisions"}),
+        azure_config(headers={"X-Team": "team-red"}),
         LLM_AND_DECISIONS,
     )
     with respx.mock:
@@ -659,7 +661,7 @@ async def test_an_azure_provider_runs_decisions_at_its_v1_endpoint(
     assert str(sent.url) == AZURE_DECISIONS_URL
     assert json.loads(sent.content)["model"] == "luna-deploy"
     assert sent.headers["authorization"] == f"Bearer {API_KEY}"
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     async with db() as session:
         span = await session.scalar(
             sa.select(models.Span).where(models.Span.span_kind == "DECISION")
@@ -1255,7 +1257,10 @@ def google_config(base_url: str = "https://gemini-proxy.example") -> dict[str, A
         "googleGenai": {
             "googleGenaiAuthenticationMethod": {"apiKey": API_KEY},
             "googleGenaiClientKwargs": {
-                "httpOptions": {"baseUrl": base_url, "headers": {"X-Team": "decisions"}}
+                "httpOptions": {
+                    "baseUrl": base_url,
+                    "headers": [{"name": "X-Team", "value": "team-red"}],
+                }
             },
         }
     }
@@ -1323,7 +1328,7 @@ async def test_the_google_check_posts_to_gemini_decisions(
     assert route.call_count == 1
     sent = route.calls[0].request
     assert sent.headers["x-goog-api-key"] == API_KEY
-    assert sent.headers["x-team"] == "decisions"
+    assert sent.headers["x-team"] == "team-red"
     assert json.loads(sent.content)["model"] == CHECK_MODEL
     if reason is None:
         assert payload["error"] is None

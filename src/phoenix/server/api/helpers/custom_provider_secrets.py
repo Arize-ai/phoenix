@@ -1,18 +1,25 @@
 """Binding of custom provider credentials to the provider and destination they belong to.
 
-Credentials are returned to clients as tokens that decrypt only under a context the
-server recomputes on every request: the provider's identity, the credential's field,
-the destination the credential is sent to, the identity it is used as (Azure AD tenant,
-client and scope; AWS access key id), and a fingerprint of the provider's stored config.
-A token therefore cannot be replayed against another provider, another field, a changed
-destination or identity, or a provider whose config has been saved since the token was
-issued.
+Credentials, header values included, are returned to clients as tokens that decrypt
+only under a context the server recomputes on every request: the provider's identity,
+the credential's field, the destination the credential is sent to, the identity it is
+used as (Azure AD tenant, client and scope; AWS access key id), the headers sent with
+it, and a fingerprint of the provider's stored config. A token therefore cannot be
+replayed against another provider, another field, a changed destination, identity or
+header, or a provider whose config has been saved since the token was issued.
+
+Headers can redirect a request (``Host``, gateway routing headers) or carry secrets of
+their own, so every credential binds to the full set of headers. A header's own value
+binds to the header names only, since it cannot bind to itself; renaming or removing a
+header still invalidates it.
 """
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from typing import Optional, TypeVar
 
+from pydantic import BaseModel
 from typing_extensions import assert_never
 
 from phoenix.db.types.model_provider import (
@@ -34,6 +41,11 @@ from phoenix.server.redaction import BoundTokenError, Redactor, has_redaction_pr
 _SecretTransform = Callable[[str, str], str]
 """Maps ``(field_path, secret_value)`` to the replacement value."""
 
+_ModelT = TypeVar("_ModelT", bound=BaseModel)
+
+_HEADERS = "headers"
+"""The second segment of a header value's field path, ``<sdk>.headers.<name>``."""
+
 CREATE_REENTER_MESSAGE = (
     "Enter the credential again. A redacted value cannot be used for a new provider."
 )
@@ -47,8 +59,51 @@ UNBOUND_REENTER_MESSAGE = (
 )
 
 
-def _get_bound_attributes(config: GenerativeModelCustomerProviderConfig) -> dict[str, str | None]:
-    """Return the fields that decide where, and as whom, a request carrying the credential goes."""
+def _is_header_path(field_path: str) -> bool:
+    return field_path.split(".", 2)[1:2] == [_HEADERS]
+
+
+def _get_headers(config: GenerativeModelCustomerProviderConfig) -> Optional[Mapping[str, str]]:
+    root = config.root
+    if isinstance(root, OpenAICustomProviderConfig):
+        return root.openai_client_kwargs.default_headers if root.openai_client_kwargs else None
+    if isinstance(root, AzureOpenAICustomProviderConfig):
+        return root.azure_openai_client_kwargs.default_headers
+    if isinstance(root, AnthropicCustomProviderConfig):
+        kwargs = root.anthropic_client_kwargs
+        return kwargs.default_headers if kwargs else None
+    if isinstance(root, AWSBedrockCustomProviderConfig):
+        return None
+    if isinstance(root, GoogleGenAICustomProviderConfig):
+        kwargs_google = root.google_genai_client_kwargs
+        http_options = kwargs_google.http_options if kwargs_google else None
+        return http_options.headers if http_options else None
+    if isinstance(root, TypeSafeCustomProviderConfig):
+        kwargs_typesafe = root.typesafe_client_kwargs
+        return kwargs_typesafe.default_headers if kwargs_typesafe else None
+    assert_never(root)
+
+
+def _get_bound_attributes(
+    *, config: GenerativeModelCustomerProviderConfig, include_header_values: bool
+) -> dict[str, object]:
+    """Return the fields that decide where, and as whom, a request carrying the credential goes.
+
+    Header names are compared case-insensitively, as HTTP does.
+    """
+    headers = _get_headers(config) or {}
+    return {
+        **_get_destination_and_identity(config),
+        "headers": sorted(
+            [name.lower(), value] if include_header_values else [name.lower()]
+            for name, value in headers.items()
+        ),
+    }
+
+
+def _get_destination_and_identity(
+    config: GenerativeModelCustomerProviderConfig,
+) -> dict[str, str | None]:
     root = config.root
     if isinstance(root, OpenAICustomProviderConfig):
         kwargs = root.openai_client_kwargs
@@ -111,17 +166,40 @@ def build_secret_binding_context(
     differs between providers: tokens issued before a config save stop working, and a
     token never opens for another provider even if a provider id were reused. Field paths
     start with the SDK, so the SDK needs no separate component. Destination values are
-    the ones in ``config``, null included, so no default host is encoded here.
+    the ones in ``config``, null included, so no default host is encoded here. A header
+    value binds to the header names; every other credential binds to the names and
+    values, which must therefore be plaintext in ``config``.
     """
     context = [
         provider_id,
         field_path,
-        _get_bound_attributes(config),
+        _get_bound_attributes(config=config, include_header_values=not _is_header_path(field_path)),
         hashlib.sha256(stored_config).hexdigest(),
     ]
     return hashlib.sha256(
         json.dumps(context, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
+
+
+def _map_headers(
+    *, sdk: str, headers: Optional[Mapping[str, str]], transform: _SecretTransform
+) -> Optional[dict[str, str]]:
+    if headers is None:
+        return None
+    return {
+        name: transform(f"{sdk}.{_HEADERS}.{name.lower()}", value)
+        for name, value in headers.items()
+    }
+
+
+def _map_kwargs_headers(
+    *, sdk: str, kwargs: Optional[_ModelT], field: str, transform: _SecretTransform
+) -> Optional[_ModelT]:
+    if kwargs is None or getattr(kwargs, field) is None:
+        return kwargs
+    return kwargs.model_copy(
+        update={field: _map_headers(sdk=sdk, headers=getattr(kwargs, field), transform=transform)}
+    )
 
 
 def _map_config_secrets(
@@ -132,7 +210,8 @@ def _map_config_secrets(
     """Return a copy of the config with each credential passed through ``transform``.
 
     This is the single definition of which fields hold credentials. Field paths are
-    ``<sdk>.<credential location>`` and are part of what tokens bind to.
+    ``<sdk>.<credential location>``, or ``<sdk>.headers.<lowercase name>`` for a header
+    value, and are part of what tokens bind to.
     """
     root = config.root
     if isinstance(root, OpenAICustomProviderConfig):
@@ -143,40 +222,54 @@ def _map_config_secrets(
                         api_key=transform(
                             "openai.api_key", root.openai_authentication_method.api_key
                         )
-                    )
+                    ),
+                    "openai_client_kwargs": _map_kwargs_headers(
+                        sdk="openai",
+                        kwargs=root.openai_client_kwargs,
+                        field="default_headers",
+                        transform=transform,
+                    ),
                 }
             )
         )
     if isinstance(root, AzureOpenAICustomProviderConfig):
+        kwargs_azure = _map_kwargs_headers(
+            sdk="azure_openai",
+            kwargs=root.azure_openai_client_kwargs,
+            field="default_headers",
+            transform=transform,
+        )
         method_azure = root.azure_openai_authentication_method
+        new_method_azure: (
+            AuthenticationMethodApiKey
+            | AuthenticationMethodAzureADTokenProvider
+            | AuthenticationMethodDefaultCredentials
+        )
         if isinstance(method_azure, AuthenticationMethodApiKey):
-            return GenerativeModelCustomerProviderConfig(
-                root=root.model_copy(
-                    update={
-                        "azure_openai_authentication_method": AuthenticationMethodApiKey(
-                            api_key=transform("azure_openai.api_key", method_azure.api_key)
-                        )
-                    }
-                )
+            new_method_azure = AuthenticationMethodApiKey(
+                api_key=transform("azure_openai.api_key", method_azure.api_key)
             )
-        if isinstance(method_azure, AuthenticationMethodAzureADTokenProvider):
-            return GenerativeModelCustomerProviderConfig(
-                root=root.model_copy(
-                    update={
-                        "azure_openai_authentication_method": method_azure.model_copy(
-                            update={
-                                "azure_client_secret": transform(
-                                    "azure_openai.azure_ad_token_provider.azure_client_secret",
-                                    method_azure.azure_client_secret,
-                                )
-                            }
-                        )
-                    }
-                )
+        elif isinstance(method_azure, AuthenticationMethodAzureADTokenProvider):
+            new_method_azure = method_azure.model_copy(
+                update={
+                    "azure_client_secret": transform(
+                        "azure_openai.azure_ad_token_provider.azure_client_secret",
+                        method_azure.azure_client_secret,
+                    )
+                }
             )
-        if isinstance(method_azure, AuthenticationMethodDefaultCredentials):
-            return config
-        assert_never(method_azure)
+        elif isinstance(method_azure, AuthenticationMethodDefaultCredentials):
+            new_method_azure = method_azure
+        else:
+            assert_never(method_azure)
+        return GenerativeModelCustomerProviderConfig(
+            root=root.model_copy(
+                update={
+                    "azure_openai_authentication_method": new_method_azure,
+                    "azure_openai_client_kwargs": kwargs_azure,
+                }
+            )
+        )
     if isinstance(root, AnthropicCustomProviderConfig):
         return GenerativeModelCustomerProviderConfig(
             root=root.model_copy(
@@ -185,7 +278,13 @@ def _map_config_secrets(
                         api_key=transform(
                             "anthropic.api_key", root.anthropic_authentication_method.api_key
                         )
-                    )
+                    ),
+                    "anthropic_client_kwargs": _map_kwargs_headers(
+                        sdk="anthropic",
+                        kwargs=root.anthropic_client_kwargs,
+                        field="default_headers",
+                        transform=transform,
+                    ),
                 }
             )
         )
@@ -219,6 +318,18 @@ def _map_config_secrets(
             return config
         assert_never(method_aws)
     if isinstance(root, GoogleGenAICustomProviderConfig):
+        kwargs_google = root.google_genai_client_kwargs
+        if kwargs_google is not None:
+            kwargs_google = kwargs_google.model_copy(
+                update={
+                    "http_options": _map_kwargs_headers(
+                        sdk="google_genai",
+                        kwargs=kwargs_google.http_options,
+                        field="headers",
+                        transform=transform,
+                    )
+                }
+            )
         return GenerativeModelCustomerProviderConfig(
             root=root.model_copy(
                 update={
@@ -226,7 +337,8 @@ def _map_config_secrets(
                         api_key=transform(
                             "google_genai.api_key", root.google_genai_authentication_method.api_key
                         )
-                    )
+                    ),
+                    "google_genai_client_kwargs": kwargs_google,
                 }
             )
         )
@@ -238,7 +350,13 @@ def _map_config_secrets(
                         api_key=transform(
                             "typesafe.api_key", root.typesafe_authentication_method.api_key
                         )
-                    )
+                    ),
+                    "typesafe_client_kwargs": _map_kwargs_headers(
+                        sdk="typesafe",
+                        kwargs=root.typesafe_client_kwargs,
+                        field="default_headers",
+                        transform=transform,
+                    ),
                 }
             )
         )
@@ -301,11 +419,14 @@ def unbind_config_secrets(
     """Resolve credential tokens in submitted config against the given provider.
 
     Plaintext credentials pass through. A token opens only under the context computed
-    from this provider, its stored config and the submitted destination and identity;
-    any other token raises ``BadRequest(REENTER_MESSAGE)``.
+    from this provider, its stored config and the submitted destination, identity and
+    headers; any other token raises ``BadRequest(REENTER_MESSAGE)``. Header values open
+    first, because every other credential binds to their plaintext.
     """
 
-    def unbind(field_path: str, value: str) -> str:
+    def open_token(
+        *, field_path: str, value: str, bound_config: GenerativeModelCustomerProviderConfig
+    ) -> str:
         if not has_redaction_prefix(value):
             return value
         try:
@@ -314,11 +435,26 @@ def unbind_config_secrets(
                 context=build_secret_binding_context(
                     provider_id=provider_id,
                     field_path=field_path,
-                    config=config,
+                    config=bound_config,
                     stored_config=stored_config,
                 ),
             )
         except BoundTokenError:
             raise BadRequest(REENTER_MESSAGE) from None
 
-    return _map_config_secrets(config=config, transform=unbind)
+    with_headers = _map_config_secrets(
+        config=config,
+        transform=lambda field_path, value: (
+            open_token(field_path=field_path, value=value, bound_config=config)
+            if _is_header_path(field_path)
+            else value
+        ),
+    )
+    return _map_config_secrets(
+        config=with_headers,
+        transform=lambda field_path, value: (
+            value
+            if _is_header_path(field_path)
+            else open_token(field_path=field_path, value=value, bound_config=with_headers)
+        ),
+    )

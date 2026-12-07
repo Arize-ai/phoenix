@@ -84,6 +84,17 @@ def _config(base_url: str | None) -> mp.GenerativeModelCustomerProviderConfig:
     )
 
 
+def _headers_config(headers: dict[str, str]) -> mp.GenerativeModelCustomerProviderConfig:
+    return mp.GenerativeModelCustomerProviderConfig(
+        root=mp.OpenAICustomProviderConfig(
+            openai_authentication_method=mp.AuthenticationMethodApiKey(api_key="k"),
+            openai_client_kwargs=mp.OpenAIClientKwargs(
+                base_url="https://a.example", default_headers=headers
+            ),
+        )
+    )
+
+
 def _azure_config(endpoint: str) -> mp.GenerativeModelCustomerProviderConfig:
     return mp.GenerativeModelCustomerProviderConfig(
         root=mp.AzureOpenAICustomProviderConfig(
@@ -252,4 +263,63 @@ class TestSecretBindingContext:
                 provider_id=1,
                 config=_anthropic_config(base_url, api_key=token),
                 stored_config=b"stored",
+            )
+
+    @pytest.mark.parametrize(
+        ("changed_headers", "header_context_changes"),
+        [
+            pytest.param({"X-Key": "other"}, False, id="value"),
+            pytest.param({"X-Other": "secret"}, True, id="name"),
+            pytest.param({"X-Key": "secret", "Host": "internal"}, True, id="added"),
+        ],
+    )
+    def test_headers_change_the_credential_context_and_header_names_the_header_context(
+        self, changed_headers: dict[str, str], header_context_changes: bool
+    ) -> None:
+        original = _headers_config({"X-Key": "secret"})
+        changed = _headers_config(changed_headers)
+        assert _context(config=changed) != _context(config=original)
+        header_path = "openai.headers.x-key"
+        assert (
+            _context(field_path=header_path, config=changed)
+            != _context(field_path=header_path, config=original)
+        ) is header_context_changes
+
+    def test_header_names_bind_case_insensitively(self) -> None:
+        assert _context(config=_headers_config({"x-key": "secret"})) == _context(
+            config=_headers_config({"X-Key": "secret"})
+        )
+
+    def test_header_tokens_round_trip_with_the_api_key(self) -> None:
+        redactor = Redactor(token_bytes(32))
+        config = _headers_config({"X-Key": "secret", "X-Team": "evals"})
+        bound = bind_config_secrets(
+            redactor=redactor, provider_id=1, config=config, stored_config=b"stored"
+        )
+        assert isinstance(bound.root, mp.OpenAICustomProviderConfig)
+        assert bound.root.openai_client_kwargs is not None
+        bound_headers = bound.root.openai_client_kwargs.default_headers or {}
+        assert all(has_redaction_prefix(value) for value in bound_headers.values())
+        assert (
+            unbind_config_secrets(
+                redactor=redactor, provider_id=1, config=bound, stored_config=b"stored"
+            )
+            == config
+        )
+
+    def test_header_token_cannot_move_to_another_header_name(self) -> None:
+        redactor = Redactor(token_bytes(32))
+        bound = bind_config_secrets(
+            redactor=redactor,
+            provider_id=1,
+            config=_headers_config({"X-Key": "secret"}),
+            stored_config=b"stored",
+        )
+        assert isinstance(bound.root, mp.OpenAICustomProviderConfig)
+        assert bound.root.openai_client_kwargs is not None
+        token = (bound.root.openai_client_kwargs.default_headers or {})["X-Key"]
+        moved = _headers_config({"X-Echo": token})
+        with pytest.raises(BadRequest, match=REENTER_MESSAGE):
+            unbind_config_secrets(
+                redactor=redactor, provider_id=1, config=moved, stored_config=b"stored"
             )

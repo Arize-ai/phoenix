@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<42553d59229c9b7c4f2b0715053c05d9>>
+ * @generated SignedSource<<6007babbbd498613f3952333b35018ed>>
  * @lightSyntaxTransform
  */
 
@@ -35,7 +35,9 @@ export type CustomProviderDetailsDrawer_provider$data = {
     };
     readonly anthropicClientKwargs: {
       readonly baseUrl: string | null;
-      readonly defaultHeaders: any | null;
+      readonly defaultHeaders: ReadonlyArray<{
+        readonly name: string;
+      }> | null;
     } | null;
   } | {
     readonly __typename: "AzureOpenAICustomProviderConfig";
@@ -51,7 +53,9 @@ export type CustomProviderDetailsDrawer_provider$data = {
     };
     readonly azureOpenaiClientKwargs: {
       readonly azureEndpoint: string;
-      readonly defaultHeaders: any | null;
+      readonly defaultHeaders: ReadonlyArray<{
+        readonly name: string;
+      }> | null;
     };
     readonly openaiApiType: OpenAIApiType;
   } | {
@@ -62,7 +66,9 @@ export type CustomProviderDetailsDrawer_provider$data = {
     readonly googleGenaiClientKwargs: {
       readonly httpOptions: {
         readonly baseUrl: string | null;
-        readonly headers: any | null;
+        readonly headers: ReadonlyArray<{
+          readonly name: string;
+        }> | null;
       } | null;
     } | null;
   } | {
@@ -73,7 +79,9 @@ export type CustomProviderDetailsDrawer_provider$data = {
     };
     readonly openaiClientKwargs: {
       readonly baseUrl: string | null;
-      readonly defaultHeaders: any | null;
+      readonly defaultHeaders: ReadonlyArray<{
+        readonly name: string;
+      }> | null;
       readonly organization: string | null;
       readonly project: string | null;
     } | null;
@@ -84,7 +92,9 @@ export type CustomProviderDetailsDrawer_provider$data = {
     };
     readonly typesafeClientKwargs: {
       readonly baseUrl: string | null;
-      readonly defaultHeaders: any | null;
+      readonly defaultHeaders: ReadonlyArray<{
+        readonly name: string;
+      }> | null;
     } | null;
   } | {
     readonly __typename: "UnparsableConfig";
@@ -122,7 +132,14 @@ export type CustomProviderDetailsDrawer_provider$key = {
 };
 
 const node: ReaderFragment = (function(){
-var v0 = [
+var v0 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "name",
+  "storageKey": null
+},
+v1 = [
   {
     "alias": null,
     "args": null,
@@ -131,47 +148,53 @@ var v0 = [
     "storageKey": null
   }
 ],
-v1 = {
+v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "openaiApiType",
   "storageKey": null
 },
-v2 = {
+v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "apiKey",
   "storageKey": null
 },
-v3 = [
-  (v2/*:: as any*/)
+v4 = [
+  (v3/*:: as any*/)
 ],
-v4 = {
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "baseUrl",
   "storageKey": null
 },
-v5 = {
+v6 = [
+  (v0/*:: as any*/)
+],
+v7 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
+  "concreteType": "ProviderHeader",
+  "kind": "LinkedField",
   "name": "defaultHeaders",
+  "plural": true,
+  "selections": (v6/*:: as any*/),
   "storageKey": null
 },
-v6 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "defaultCredentials",
   "storageKey": null
 },
-v7 = [
-  (v4/*:: as any*/),
-  (v5/*:: as any*/)
+v9 = [
+  (v5/*:: as any*/),
+  (v7/*:: as any*/)
 ];
 return {
   "argumentDefinitions": [],
@@ -186,13 +209,7 @@ return {
       "name": "id",
       "storageKey": null
     },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "name",
-      "storageKey": null
-    },
+    (v0/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -268,7 +285,7 @@ return {
           "kind": "LinkedField",
           "name": "chat",
           "plural": false,
-          "selections": (v0/*:: as any*/),
+          "selections": (v1/*:: as any*/),
           "storageKey": null
         },
         {
@@ -278,7 +295,7 @@ return {
           "kind": "LinkedField",
           "name": "decision",
           "plural": false,
-          "selections": (v0/*:: as any*/),
+          "selections": (v1/*:: as any*/),
           "storageKey": null
         }
       ],
@@ -342,7 +359,7 @@ return {
         {
           "kind": "InlineFragment",
           "selections": [
-            (v1/*:: as any*/),
+            (v2/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -350,7 +367,7 @@ return {
               "kind": "LinkedField",
               "name": "openaiAuthenticationMethod",
               "plural": false,
-              "selections": (v3/*:: as any*/),
+              "selections": (v4/*:: as any*/),
               "storageKey": null
             },
             {
@@ -361,7 +378,7 @@ return {
               "name": "openaiClientKwargs",
               "plural": false,
               "selections": [
-                (v4/*:: as any*/),
+                (v5/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -376,7 +393,7 @@ return {
                   "name": "project",
                   "storageKey": null
                 },
-                (v5/*:: as any*/)
+                (v7/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -387,7 +404,7 @@ return {
         {
           "kind": "InlineFragment",
           "selections": [
-            (v1/*:: as any*/),
+            (v2/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -396,7 +413,7 @@ return {
               "name": "azureOpenaiAuthenticationMethod",
               "plural": false,
               "selections": [
-                (v2/*:: as any*/),
+                (v3/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -436,7 +453,7 @@ return {
                   ],
                   "storageKey": null
                 },
-                (v6/*:: as any*/)
+                (v8/*:: as any*/)
               ],
               "storageKey": null
             },
@@ -455,7 +472,7 @@ return {
                   "name": "azureEndpoint",
                   "storageKey": null
                 },
-                (v5/*:: as any*/)
+                (v7/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -473,7 +490,7 @@ return {
               "kind": "LinkedField",
               "name": "anthropicAuthenticationMethod",
               "plural": false,
-              "selections": (v3/*:: as any*/),
+              "selections": (v4/*:: as any*/),
               "storageKey": null
             },
             {
@@ -483,7 +500,7 @@ return {
               "kind": "LinkedField",
               "name": "anthropicClientKwargs",
               "plural": false,
-              "selections": (v7/*:: as any*/),
+              "selections": (v9/*:: as any*/),
               "storageKey": null
             }
           ],
@@ -533,7 +550,7 @@ return {
                   ],
                   "storageKey": null
                 },
-                (v6/*:: as any*/)
+                (v8/*:: as any*/)
               ],
               "storageKey": null
             },
@@ -576,7 +593,7 @@ return {
               "kind": "LinkedField",
               "name": "googleGenaiAuthenticationMethod",
               "plural": false,
-              "selections": (v3/*:: as any*/),
+              "selections": (v4/*:: as any*/),
               "storageKey": null
             },
             {
@@ -595,12 +612,15 @@ return {
                   "name": "httpOptions",
                   "plural": false,
                   "selections": [
-                    (v4/*:: as any*/),
+                    (v5/*:: as any*/),
                     {
                       "alias": null,
                       "args": null,
-                      "kind": "ScalarField",
+                      "concreteType": "ProviderHeader",
+                      "kind": "LinkedField",
                       "name": "headers",
+                      "plural": true,
+                      "selections": (v6/*:: as any*/),
                       "storageKey": null
                     }
                   ],
@@ -623,7 +643,7 @@ return {
               "kind": "LinkedField",
               "name": "typesafeAuthenticationMethod",
               "plural": false,
-              "selections": (v3/*:: as any*/),
+              "selections": (v4/*:: as any*/),
               "storageKey": null
             },
             {
@@ -633,7 +653,7 @@ return {
               "kind": "LinkedField",
               "name": "typesafeClientKwargs",
               "plural": false,
-              "selections": (v7/*:: as any*/),
+              "selections": (v9/*:: as any*/),
               "storageKey": null
             }
           ],
@@ -649,6 +669,6 @@ return {
 };
 })();
 
-(node as any).hash = "5223240ca47d616e0283c8485f6c1c41";
+(node as any).hash = "8642bce2c01b832bdc3ac2f1b648743d";
 
 export default node;

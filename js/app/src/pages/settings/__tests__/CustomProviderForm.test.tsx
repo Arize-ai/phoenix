@@ -415,4 +415,113 @@ describe("CustomProviderForm decision models", () => {
     await act(() => user.click(option));
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
+
+  describe("headers", () => {
+    const apiKeyToken = "\ue000REDACTED\ue000d6b6\ue000api-key-payload";
+    const headerToken = "\ue000REDACTED\ue000ab12\ue000header-payload";
+    const reentryMessage =
+      "Enter this again. A saved value only works with the connection settings it was saved with.";
+
+    function renderStoredProvider(onSubmit = vi.fn()) {
+      render({
+        initialValues: {
+          ...(createDefaultFormData("OPENAI") as ProviderFormData),
+          name: "gateway",
+          openai_api_key: apiKeyToken,
+          openai_base_url: "https://gateway.example/v1",
+          openai_default_headers: [
+            { name: "X-Gateway-Key", value: headerToken },
+          ],
+        } as ProviderFormData,
+        onSubmit,
+        providerId: "provider-1",
+      });
+    }
+
+    const byLabel = (label: string) => {
+      const element = container.querySelector<HTMLInputElement>(
+        `input[aria-label="${label}"]`
+      );
+      if (!element) throw new Error(`no input labeled ${label}`);
+      return element;
+    };
+    const apiKeyInput = () => {
+      const element = container.querySelector<HTMLInputElement>(
+        'input[name="openai_api_key"]'
+      );
+      if (!element) throw new Error("no API key input");
+      return element;
+    };
+    const queryButtonByLabel = (label: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `button[aria-label="${label}"]`
+      );
+    const countReentryMessages = () =>
+      container.textContent?.split(reentryMessage).length - 1;
+
+    it("masks a stored header value like a credential", () => {
+      renderStoredProvider();
+      expect(byLabel("Header 1 name").value).toBe("X-Gateway-Key");
+      const value = byLabel("Value of X-Gateway-Key");
+      expect(value.type).toBe("password");
+      expect(value.value).toBe("");
+      expect(value.placeholder).toBe("••••ab12");
+      expect(container.innerHTML).not.toContain("header-payload");
+    });
+
+    it("clears a stored value when its header is renamed", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.type(byLabel("Header 1 name"), "-2"));
+      expect(byLabel("Value of X-Gateway-Key-2").placeholder).toBe("value");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(container.textContent).toContain("Enter a header value");
+    });
+
+    it("adds and removes headers", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      await act(() => user.type(byLabel("Value of X-Team"), "decisions"));
+      const removeStored = queryButtonByLabel("Remove X-Gateway-Key");
+      if (!removeStored) throw new Error("no remove button");
+      await act(() => user.click(removeStored));
+      expect(queryButtonByLabel("Remove X-Gateway-Key")).toBeNull();
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit.mock.calls[0][0].openai_default_headers).toEqual([
+        { name: "X-Team", value: "decisions" },
+      ]);
+    });
+
+    it("asks for every stored credential again when the base URL changes", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      expect(countReentryMessages()).toBe(0);
+      await act(() => user.type(input("https://api.openai.com/v1"), "2"));
+      expect(countReentryMessages()).toBe(2);
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("asks for the API key, but not the header value, when a header is added", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "Host"));
+      await act(() => user.type(byLabel("Value of Host"), "internal"));
+      expect(countReentryMessages()).toBe(2);
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      expect(countReentryMessages()).toBe(1);
+      expect(
+        byLabel("Value of X-Gateway-Key").getAttribute("aria-invalid")
+      ).toBe("true");
+    });
+  });
 });

@@ -479,12 +479,12 @@ input AnthropicAuthenticationMethodInput {
 
 type AnthropicClientKwargs {
   baseUrl: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeader!]
 }
 
 input AnthropicClientKwargsInput {
   baseUrl: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeaderInput!]
 }
 
 type AnthropicConnectionConfig {
@@ -579,12 +579,12 @@ input AzureOpenAIAuthenticationMethodInput @oneOf {
 
 type AzureOpenAIClientKwargs {
   azureEndpoint: String!
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeader!]
 }
 
 input AzureOpenAIClientKwargsInput {
   azureEndpoint: String!
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeaderInput!]
 }
 
 type AzureOpenAIConnectionConfig {
@@ -4015,12 +4015,12 @@ input GoogleGenAICustomProviderConfigInput {
 
 type GoogleGenAIHttpOptions {
   baseUrl: String
-  headers: JSON
+  headers: [ProviderHeader!]
 }
 
 input GoogleGenAIHttpOptionsInput {
   baseUrl: String
-  headers: JSON
+  headers: [ProviderHeaderInput!]
 }
 
 enum GoogleThinkingLevel {
@@ -4511,14 +4511,14 @@ type OpenAIClientKwargs {
   baseUrl: String
   organization: String
   project: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeader!]
 }
 
 input OpenAIClientKwargsInput {
   baseUrl: String
   organization: String
   project: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeaderInput!]
 }
 
 type OpenAIConnectionConfig {
@@ -6034,6 +6034,20 @@ type PromptVersionTagMutationPayload {
   query: Query!
 }
 
+"""An HTTP header a custom provider sends with each request."""
+type ProviderHeader {
+  name: String!
+  value: SealedString!
+}
+
+"""An HTTP header a custom provider sends with each request."""
+input ProviderHeaderInput {
+  name: String!
+
+  """The header's value, or the token the server returned for it."""
+  value: SealedString!
+}
+
 """
 A custom provider's models, by type; the endpoint serves a type when it is set.
 """
@@ -7428,12 +7442,12 @@ input TypeSafeAuthenticationMethodInput {
 
 type TypeSafeClientKwargs {
   baseUrl: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeader!]
 }
 
 input TypeSafeClientKwargsInput {
   baseUrl: String
-  defaultHeaders: JSON
+  defaultHeaders: [ProviderHeaderInput!]
 }
 
 """A System One-compatible endpoint; it serves decision models only."""

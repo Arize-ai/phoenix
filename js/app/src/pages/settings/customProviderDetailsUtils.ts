@@ -41,19 +41,14 @@ function secret(value: string | null | undefined): ProviderDetailValue {
  * Header names only: header values often carry credentials, so the details
  * view doesn't show them.
  */
-function listHeaderNames(headers: unknown): string[] {
-  if (
-    headers == null ||
-    typeof headers !== "object" ||
-    Array.isArray(headers)
-  ) {
-    return [];
-  }
-  return Object.keys(headers);
-}
-
-function headerNames(headers: unknown): ProviderDetailValue {
-  return { kind: "tokens", items: listHeaderNames(headers), emptyText: "None" };
+function headerNames(
+  headers: readonly { readonly name: string }[] | null | undefined
+): ProviderDetailValue {
+  return {
+    kind: "tokens",
+    items: headers?.map(({ name }) => name) ?? [],
+    emptyText: "None",
+  };
 }
 
 function apiType(value: string): ProviderDetailValue {

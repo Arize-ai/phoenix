@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<67165920d9b99fe00f2261bdfc50eb39>>
+ * @generated SignedSource<<df2aba8b3b60d41d45cb0cd421d3cc04>>
  * @lightSyntaxTransform
  */
 
@@ -73,9 +73,13 @@ export type OpenAIAuthenticationMethodInput = {
 };
 export type OpenAIClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
   organization?: string | null;
   project?: string | null;
+};
+export type ProviderHeaderInput = {
+  name: string;
+  value: string;
 };
 export type AzureOpenAICustomProviderConfigInput = {
   azureOpenaiAuthenticationMethod: AzureOpenAIAuthenticationMethodInput;
@@ -103,7 +107,7 @@ export type AzureOpenAIADTokenProviderInput = {
 };
 export type AzureOpenAIClientKwargsInput = {
   azureEndpoint: string;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AnthropicCustomProviderConfigInput = {
   anthropicAuthenticationMethod: AnthropicAuthenticationMethodInput;
@@ -114,7 +118,7 @@ export type AnthropicAuthenticationMethodInput = {
 };
 export type AnthropicClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AWSBedrockCustomProviderConfigInput = {
   awsBedrockAuthenticationMethod: AWSBedrockAuthenticationMethodInput;
@@ -148,7 +152,7 @@ export type GoogleGenAIClientKwargsInput = {
 };
 export type GoogleGenAIHttpOptionsInput = {
   baseUrl?: string | null;
-  headers?: any | null;
+  headers?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type TypeSafeCustomProviderConfigInput = {
   typesafeAuthenticationMethod: TypeSafeAuthenticationMethodInput;
@@ -159,7 +163,7 @@ export type TypeSafeAuthenticationMethodInput = {
 };
 export type TypeSafeClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type ProviderModelsInput = {
   chat?: ModelsOfTypeInput | null;
@@ -360,25 +364,31 @@ v20 = {
   "name": "baseUrl",
   "storageKey": null
 },
-v21 = {
+v21 = [
+  (v3/*:: as any*/)
+],
+v22 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
+  "concreteType": "ProviderHeader",
+  "kind": "LinkedField",
   "name": "defaultHeaders",
+  "plural": true,
+  "selections": (v21/*:: as any*/),
   "storageKey": null
 },
-v22 = {
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "defaultCredentials",
   "storageKey": null
 },
-v23 = [
-  (v20/*:: as any*/),
-  (v21/*:: as any*/)
-],
 v24 = [
+  (v20/*:: as any*/),
+  (v22/*:: as any*/)
+],
+v25 = [
   {
     "kind": "Literal",
     "name": "first",
@@ -599,7 +609,7 @@ return {
                             "name": "project",
                             "storageKey": null
                           },
-                          (v21/*:: as any*/)
+                          (v22/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -659,7 +669,7 @@ return {
                             ],
                             "storageKey": null
                           },
-                          (v22/*:: as any*/)
+                          (v23/*:: as any*/)
                         ],
                         "storageKey": null
                       },
@@ -678,7 +688,7 @@ return {
                             "name": "azureEndpoint",
                             "storageKey": null
                           },
-                          (v21/*:: as any*/)
+                          (v22/*:: as any*/)
                         ],
                         "storageKey": null
                       }
@@ -706,7 +716,7 @@ return {
                         "kind": "LinkedField",
                         "name": "anthropicClientKwargs",
                         "plural": false,
-                        "selections": (v23/*:: as any*/),
+                        "selections": (v24/*:: as any*/),
                         "storageKey": null
                       }
                     ],
@@ -756,7 +766,7 @@ return {
                             ],
                             "storageKey": null
                           },
-                          (v22/*:: as any*/)
+                          (v23/*:: as any*/)
                         ],
                         "storageKey": null
                       },
@@ -822,8 +832,11 @@ return {
                               {
                                 "alias": null,
                                 "args": null,
-                                "kind": "ScalarField",
+                                "concreteType": "ProviderHeader",
+                                "kind": "LinkedField",
                                 "name": "headers",
+                                "plural": true,
+                                "selections": (v21/*:: as any*/),
                                 "storageKey": null
                               }
                             ],
@@ -856,7 +869,7 @@ return {
                         "kind": "LinkedField",
                         "name": "typesafeClientKwargs",
                         "plural": false,
-                        "selections": (v23/*:: as any*/),
+                        "selections": (v24/*:: as any*/),
                         "storageKey": null
                       }
                     ],
@@ -880,7 +893,7 @@ return {
             "selections": [
               {
                 "alias": null,
-                "args": (v24/*:: as any*/),
+                "args": (v25/*:: as any*/),
                 "concreteType": "GenerativeModelCustomProviderConnection",
                 "kind": "LinkedField",
                 "name": "generativeModelCustomProviders",
@@ -964,7 +977,7 @@ return {
               },
               {
                 "alias": null,
-                "args": (v24/*:: as any*/),
+                "args": (v25/*:: as any*/),
                 "filters": null,
                 "handle": "connection",
                 "key": "CustomProvidersCard_generativeModelCustomProviders",
@@ -980,12 +993,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "0933463b819c868fd6ddbfa56ebab47e",
+    "cacheID": "8c24459d7f26005cf6bdfda0052ef1d5",
     "id": null,
     "metadata": {},
     "name": "EditCustomProviderButtonPatchMutation",
     "operationKind": "mutation",
-    "text": "mutation EditCustomProviderButtonPatchMutation(\n  $input: PatchGenerativeModelCustomProviderMutationInput!\n) {\n  patchGenerativeModelCustomProvider(input: $input) {\n    provider {\n      id\n      ...CustomProviderDetailsDrawer_provider\n      name\n      description\n      sdk\n      provider\n      modelTypes\n      modelNames\n      decisionModelNames: modelNames(modelType: DECISION)\n      createdAt\n      updatedAt\n      user {\n        id\n        username\n        profilePictureUrl\n      }\n    }\n    query {\n      ...CustomProvidersCard_data\n    }\n  }\n}\n\nfragment CustomProviderDetailsDrawer_provider on GenerativeModelCustomProvider {\n  id\n  name\n  description\n  provider\n  sdk\n  createdAt\n  updatedAt\n  user {\n    username\n    id\n  }\n  modelTypes\n  models {\n    chat {\n      names\n    }\n    decision {\n      names\n    }\n  }\n  chatModelNames: modelNames(modelType: CHAT)\n  decisionModelNames: modelNames(modelType: DECISION)\n  config {\n    __typename\n    ... on UnparsableConfig {\n      parseError\n    }\n    ... on OpenAICustomProviderConfig {\n      openaiApiType\n      openaiAuthenticationMethod {\n        apiKey\n      }\n      openaiClientKwargs {\n        baseUrl\n        organization\n        project\n        defaultHeaders\n      }\n    }\n    ... on AzureOpenAICustomProviderConfig {\n      openaiApiType\n      azureOpenaiAuthenticationMethod {\n        apiKey\n        azureAdTokenProvider {\n          azureTenantId\n          azureClientId\n          azureClientSecret\n          scope\n        }\n        defaultCredentials\n      }\n      azureOpenaiClientKwargs {\n        azureEndpoint\n        defaultHeaders\n      }\n    }\n    ... on AnthropicCustomProviderConfig {\n      anthropicAuthenticationMethod {\n        apiKey\n      }\n      anthropicClientKwargs {\n        baseUrl\n        defaultHeaders\n      }\n    }\n    ... on AWSBedrockCustomProviderConfig {\n      awsBedrockAuthenticationMethod {\n        accessKeys {\n          awsAccessKeyId\n          awsSecretAccessKey\n          awsSessionToken\n        }\n        defaultCredentials\n      }\n      awsBedrockClientKwargs {\n        regionName\n        endpointUrl\n      }\n    }\n    ... on GoogleGenAICustomProviderConfig {\n      googleGenaiAuthenticationMethod {\n        apiKey\n      }\n      googleGenaiClientKwargs {\n        httpOptions {\n          baseUrl\n          headers\n        }\n      }\n    }\n    ... on TypeSafeCustomProviderConfig {\n      typesafeAuthenticationMethod {\n        apiKey\n      }\n      typesafeClientKwargs {\n        baseUrl\n        defaultHeaders\n      }\n    }\n  }\n}\n\nfragment CustomProvidersCard_data on Query {\n  generativeModelCustomProviders(first: 50) {\n    edges {\n      node {\n        id\n        name\n        sdk\n        provider\n        modelTypes\n        config {\n          __typename\n          ... on UnparsableConfig {\n            parseError\n          }\n        }\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "mutation EditCustomProviderButtonPatchMutation(\n  $input: PatchGenerativeModelCustomProviderMutationInput!\n) {\n  patchGenerativeModelCustomProvider(input: $input) {\n    provider {\n      id\n      ...CustomProviderDetailsDrawer_provider\n      name\n      description\n      sdk\n      provider\n      modelTypes\n      modelNames\n      decisionModelNames: modelNames(modelType: DECISION)\n      createdAt\n      updatedAt\n      user {\n        id\n        username\n        profilePictureUrl\n      }\n    }\n    query {\n      ...CustomProvidersCard_data\n    }\n  }\n}\n\nfragment CustomProviderDetailsDrawer_provider on GenerativeModelCustomProvider {\n  id\n  name\n  description\n  provider\n  sdk\n  createdAt\n  updatedAt\n  user {\n    username\n    id\n  }\n  modelTypes\n  models {\n    chat {\n      names\n    }\n    decision {\n      names\n    }\n  }\n  chatModelNames: modelNames(modelType: CHAT)\n  decisionModelNames: modelNames(modelType: DECISION)\n  config {\n    __typename\n    ... on UnparsableConfig {\n      parseError\n    }\n    ... on OpenAICustomProviderConfig {\n      openaiApiType\n      openaiAuthenticationMethod {\n        apiKey\n      }\n      openaiClientKwargs {\n        baseUrl\n        organization\n        project\n        defaultHeaders {\n          name\n        }\n      }\n    }\n    ... on AzureOpenAICustomProviderConfig {\n      openaiApiType\n      azureOpenaiAuthenticationMethod {\n        apiKey\n        azureAdTokenProvider {\n          azureTenantId\n          azureClientId\n          azureClientSecret\n          scope\n        }\n        defaultCredentials\n      }\n      azureOpenaiClientKwargs {\n        azureEndpoint\n        defaultHeaders {\n          name\n        }\n      }\n    }\n    ... on AnthropicCustomProviderConfig {\n      anthropicAuthenticationMethod {\n        apiKey\n      }\n      anthropicClientKwargs {\n        baseUrl\n        defaultHeaders {\n          name\n        }\n      }\n    }\n    ... on AWSBedrockCustomProviderConfig {\n      awsBedrockAuthenticationMethod {\n        accessKeys {\n          awsAccessKeyId\n          awsSecretAccessKey\n          awsSessionToken\n        }\n        defaultCredentials\n      }\n      awsBedrockClientKwargs {\n        regionName\n        endpointUrl\n      }\n    }\n    ... on GoogleGenAICustomProviderConfig {\n      googleGenaiAuthenticationMethod {\n        apiKey\n      }\n      googleGenaiClientKwargs {\n        httpOptions {\n          baseUrl\n          headers {\n            name\n          }\n        }\n      }\n    }\n    ... on TypeSafeCustomProviderConfig {\n      typesafeAuthenticationMethod {\n        apiKey\n      }\n      typesafeClientKwargs {\n        baseUrl\n        defaultHeaders {\n          name\n        }\n      }\n    }\n  }\n}\n\nfragment CustomProvidersCard_data on Query {\n  generativeModelCustomProviders(first: 50) {\n    edges {\n      node {\n        id\n        name\n        sdk\n        provider\n        modelTypes\n        config {\n          __typename\n          ... on UnparsableConfig {\n            parseError\n          }\n        }\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();

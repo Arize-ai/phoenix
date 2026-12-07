@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isObject } from "@phoenix/typeUtils";
+import { isRedacted } from "@phoenix/utils/redactionUtils";
 
 /**
  * Detect duplicate keys in raw JSON string before parsing.
@@ -167,3 +168,46 @@ export const stringToHttpHeadersSchema = z.string().transform((input, ctx) => {
     return z.NEVER;
   }
 });
+
+/**
+ * One HTTP header as edited in a form. `value` is either plaintext or a token
+ * the server issued for the stored value, which is sent back unchanged.
+ */
+export const httpHeaderRowSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter a header name")
+    .pipe(httpHeaderNameSchema),
+  value: z
+    .string()
+    .min(1, "Enter a header value")
+    .refine(
+      (value) => isRedacted(value) || HTTP_HEADER_VALUE_PATTERN.test(value),
+      "Header value must only contain visible ASCII characters"
+    ),
+});
+
+export type HttpHeaderRow = z.infer<typeof httpHeaderRowSchema>;
+
+/**
+ * A list of HTTP headers whose names are unique, ignoring case as HTTP does.
+ * The duplicate is reported on the later row's name.
+ */
+export const httpHeaderRowsSchema = z
+  .array(httpHeaderRowSchema)
+  .superRefine((rows, ctx) => {
+    const seenNames = new Set<string>();
+    rows.forEach((row, index) => {
+      const lowercaseName = row.name.trim().toLowerCase();
+      if (seenNames.has(lowercaseName)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "name"],
+          message:
+            "Duplicate header names found (header names are case-insensitive)",
+        });
+      }
+      seenNames.add(lowercaseName);
+    });
+  });

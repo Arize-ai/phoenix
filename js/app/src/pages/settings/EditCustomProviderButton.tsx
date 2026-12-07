@@ -73,7 +73,10 @@ const ProviderQuery = graphql`
               baseUrl
               organization
               project
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AzureOpenAICustomProviderConfig {
@@ -90,7 +93,10 @@ const ProviderQuery = graphql`
             }
             azureOpenaiClientKwargs {
               azureEndpoint
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AnthropicCustomProviderConfig {
@@ -99,7 +105,10 @@ const ProviderQuery = graphql`
             }
             anthropicClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on TypeSafeCustomProviderConfig {
@@ -108,7 +117,10 @@ const ProviderQuery = graphql`
             }
             typesafeClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AWSBedrockCustomProviderConfig {
@@ -132,7 +144,10 @@ const ProviderQuery = graphql`
             googleGenaiClientKwargs {
               httpOptions {
                 baseUrl
-                headers
+                headers {
+                  name
+                  value
+                }
               }
             }
           }

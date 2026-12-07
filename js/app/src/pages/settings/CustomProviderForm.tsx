@@ -1,6 +1,5 @@
 import { css } from "@emotion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { JSONSchema7 } from "json-schema";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import type { Control, UseFormGetValues, UseFormReset } from "react-hook-form";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -19,7 +18,6 @@ import {
   ListBox,
   Popover,
   ProgressCircle,
-  RedactedCredentialField,
   Select,
   SelectChevronUpDownIcon,
   SelectItem,
@@ -28,8 +26,6 @@ import {
   TextArea,
   TextField,
 } from "@phoenix/components";
-import { CodeEditorFieldWrapper } from "@phoenix/components/code";
-import { JSONEditor } from "@phoenix/components/code/JSONEditor";
 import {
   AWS_AUTH_METHOD_OPTIONS,
   type AWSAuthMethod,
@@ -41,10 +37,16 @@ import {
   SDK_LABELS,
   SDK_OPTIONS,
 } from "@phoenix/constants/generativeConstants";
-import { httpHeadersJSONSchema } from "@phoenix/schemas/httpHeadersSchema";
+import type { HttpHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { CustomProviderFormTestCredentialsMutation } from "./__generated__/CustomProviderFormTestCredentialsMutation.graphql";
+import {
+  CREDENTIAL_REENTRY_MESSAGE,
+  CredentialReentryProvider,
+  listCredentialsNeedingReentry,
+  ProviderCredentialField,
+} from "./credentialReentry";
 import { providerFormSchema } from "./customProviderFormSchema";
 import {
   buildClientConfig,
@@ -55,6 +57,7 @@ import {
 import { DecisionModelsSection } from "./DecisionModelsSection";
 import { sdkCanServeDecisions } from "./decisionSdks";
 import { OptionalFields, ProviderFormSection } from "./ProviderFormSection";
+import { ProviderHeadersField } from "./ProviderHeadersField";
 
 /**
  * Base form data shared across all provider types.
@@ -69,10 +72,10 @@ export interface BaseProviderFormData {
 }
 
 /**
- * JSON string type alias for documentation purposes.
- * Used for fields that store serialized JSON (e.g., HTTP headers).
+ * An HTTP header the provider sends with each request. `value` holds the
+ * server's token for a stored value until the user types a new one.
  */
-type JSONString = string;
+export type ProviderHeaderFormRow = HttpHeaderRow;
 
 /** OpenAI API type: Chat Completions (chat.completions.create) or Responses (responses.create). */
 export type OpenAIApiTypeForm = "CHAT_COMPLETIONS" | "RESPONSES";
@@ -114,7 +117,7 @@ export interface OpenAIFormData
   openai_base_url?: string;
   openai_organization?: string;
   openai_project?: string;
-  openai_default_headers?: JSONString;
+  openai_default_headers?: ProviderHeaderFormRow[];
 }
 
 /**
@@ -134,7 +137,7 @@ export interface AzureOpenAIFormData
   azure_client_id?: string;
   azure_client_secret?: string;
   azure_scope?: string;
-  azure_default_headers?: JSONString;
+  azure_default_headers?: ProviderHeaderFormRow[];
 }
 
 /**
@@ -145,7 +148,7 @@ export interface AnthropicFormData
   sdk: "ANTHROPIC";
   anthropic_api_key: string;
   anthropic_base_url?: string;
-  anthropic_default_headers?: JSONString;
+  anthropic_default_headers?: ProviderHeaderFormRow[];
 }
 
 /**
@@ -172,7 +175,7 @@ export interface GoogleGenAIFormData
   sdk: "GOOGLE_GENAI";
   google_api_key: string;
   google_base_url?: string;
-  google_headers?: JSONString;
+  google_headers?: ProviderHeaderFormRow[];
 }
 
 /**
@@ -183,7 +186,7 @@ export interface TypeSafeFormData
   sdk: "TYPESAFE";
   typesafe_api_key: string;
   typesafe_base_url?: string;
-  typesafe_default_headers?: JSONString;
+  typesafe_default_headers?: ProviderHeaderFormRow[];
 }
 
 /**
@@ -296,7 +299,7 @@ function OpenAIFields({
           field: { name, value, onChange, onBlur },
           fieldState: { error },
         }) => (
-          <RedactedCredentialField
+          <ProviderCredentialField
             label="API Key"
             placeholder="sk-..."
             isRequired
@@ -365,28 +368,10 @@ function OpenAIFields({
             )}
           />
         </Flex>
-        <Controller
-          name="openai_default_headers"
+        <ProviderHeadersField
           control={control}
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <CodeEditorFieldWrapper
-              label="Default Headers (JSON)"
-              errorMessage={error?.message}
-              description={
-                !error?.message
-                  ? "Default HTTP headers sent with each request"
-                  : undefined
-              }
-            >
-              <JSONEditor
-                value={typeof value === "string" ? value : ""}
-                onChange={onChange}
-                jsonSchema={httpHeadersJSONSchema as JSONSchema7}
-                placeholder='{"X-Custom-Header": "value"}'
-                optionalLint
-              />
-            </CodeEditorFieldWrapper>
-          )}
+          name="openai_default_headers"
+          isDisabled={isSubmitting}
         />
       </OptionalFields>
     </>
@@ -502,7 +487,7 @@ function AzureOpenAIFields({
             field: { name, value, onChange, onBlur },
             fieldState: { error },
           }) => (
-            <RedactedCredentialField
+            <ProviderCredentialField
               label="API Key"
               isRequired
               isDisabled={isSubmitting}
@@ -559,7 +544,7 @@ function AzureOpenAIFields({
               field: { name, value, onChange, onBlur },
               fieldState: { error },
             }) => (
-              <RedactedCredentialField
+              <ProviderCredentialField
                 label="Client Secret"
                 isRequired
                 isDisabled={isSubmitting}
@@ -599,28 +584,10 @@ function AzureOpenAIFields({
         control={control}
         fields={["azure_default_headers"]}
       >
-        <Controller
-          name="azure_default_headers"
+        <ProviderHeadersField
           control={control}
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <CodeEditorFieldWrapper
-              label="Default Headers (JSON)"
-              errorMessage={error?.message}
-              description={
-                !error?.message
-                  ? "Default HTTP headers sent with each request"
-                  : undefined
-              }
-            >
-              <JSONEditor
-                value={typeof value === "string" ? value : ""}
-                onChange={onChange}
-                jsonSchema={httpHeadersJSONSchema as JSONSchema7}
-                placeholder='{"X-Custom-Header": "value"}'
-                optionalLint
-              />
-            </CodeEditorFieldWrapper>
-          )}
+          name="azure_default_headers"
+          isDisabled={isSubmitting}
         />
       </OptionalFields>
     </>
@@ -644,7 +611,7 @@ function AnthropicFields({
           field: { name, value, onChange, onBlur },
           fieldState: { error },
         }) => (
-          <RedactedCredentialField
+          <ProviderCredentialField
             label="API Key"
             placeholder="sk-ant-..."
             isRequired
@@ -673,28 +640,10 @@ function AnthropicFields({
         control={control}
         fields={["anthropic_default_headers"]}
       >
-        <Controller
-          name="anthropic_default_headers"
+        <ProviderHeadersField
           control={control}
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <CodeEditorFieldWrapper
-              label="Default Headers (JSON)"
-              errorMessage={error?.message}
-              description={
-                !error?.message
-                  ? "Default HTTP headers sent with each request"
-                  : undefined
-              }
-            >
-              <JSONEditor
-                value={typeof value === "string" ? value : ""}
-                onChange={onChange}
-                jsonSchema={httpHeadersJSONSchema as JSONSchema7}
-                placeholder='{"X-Custom-Header": "value"}'
-                optionalLint
-              />
-            </CodeEditorFieldWrapper>
-          )}
+          name="anthropic_default_headers"
+          isDisabled={isSubmitting}
         />
       </OptionalFields>
     </>
@@ -779,7 +728,7 @@ function AWSFields({
               field: { name, value, onChange, onBlur },
               fieldState: { error },
             }) => (
-              <RedactedCredentialField
+              <ProviderCredentialField
                 label="Access Key ID"
                 isRequired
                 isDisabled={isSubmitting}
@@ -799,7 +748,7 @@ function AWSFields({
               field: { name, value, onChange, onBlur },
               fieldState: { error },
             }) => (
-              <RedactedCredentialField
+              <ProviderCredentialField
                 label="Secret Access Key"
                 isRequired
                 isDisabled={isSubmitting}
@@ -818,7 +767,7 @@ function AWSFields({
               field: { name, value, onChange, onBlur },
               fieldState: { error },
             }) => (
-              <RedactedCredentialField
+              <ProviderCredentialField
                 label="Session Token"
                 isDisabled={isSubmitting}
                 name={name}
@@ -869,7 +818,7 @@ function GoogleFields({
           field: { name, value, onChange, onBlur },
           fieldState: { error },
         }) => (
-          <RedactedCredentialField
+          <ProviderCredentialField
             label="API Key"
             placeholder="AIza..."
             isRequired
@@ -904,28 +853,10 @@ function GoogleFields({
         control={control}
         fields={["google_headers"]}
       >
-        <Controller
-          name="google_headers"
+        <ProviderHeadersField
           control={control}
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <CodeEditorFieldWrapper
-              label="Default Headers (JSON)"
-              errorMessage={error?.message}
-              description={
-                !error?.message
-                  ? "Default HTTP headers sent with each request"
-                  : undefined
-              }
-            >
-              <JSONEditor
-                value={typeof value === "string" ? value : ""}
-                onChange={onChange}
-                jsonSchema={httpHeadersJSONSchema as JSONSchema7}
-                placeholder='{"X-Custom-Header": "value"}'
-                optionalLint
-              />
-            </CodeEditorFieldWrapper>
-          )}
+          name="google_headers"
+          isDisabled={isSubmitting}
         />
       </OptionalFields>
     </>
@@ -949,7 +880,7 @@ function TypeSafeFields({
           field: { name, value, onChange, onBlur },
           fieldState: { error },
         }) => (
-          <RedactedCredentialField
+          <ProviderCredentialField
             label="API Key"
             isRequired
             isDisabled={isSubmitting}
@@ -977,28 +908,10 @@ function TypeSafeFields({
         control={control}
         fields={["typesafe_default_headers"]}
       >
-        <Controller
-          name="typesafe_default_headers"
+        <ProviderHeadersField
           control={control}
-          render={({ field: { value, onChange }, fieldState: { error } }) => (
-            <CodeEditorFieldWrapper
-              label="Default Headers (JSON)"
-              errorMessage={error?.message}
-              description={
-                !error?.message
-                  ? "Default HTTP headers sent with each request"
-                  : undefined
-              }
-            >
-              <JSONEditor
-                value={typeof value === "string" ? value : ""}
-                onChange={onChange}
-                jsonSchema={httpHeadersJSONSchema as JSONSchema7}
-                placeholder='{"X-Custom-Header": "value"}'
-                optionalLint
-              />
-            </CodeEditorFieldWrapper>
-          )}
+          name="typesafe_default_headers"
+          isDisabled={isSubmitting}
         />
       </OptionalFields>
     </>
@@ -1152,6 +1065,30 @@ export const ProviderForm = ({
   onDirtyChange,
 }: ProviderFormProps) => {
   const defaultValues = initialValues ?? createDefaultFormData("OPENAI");
+  const resolver = useMemo(
+    () =>
+      zodResolver(
+        initialValues
+          ? providerFormSchema.superRefine((values, ctx) => {
+              for (const fieldName of listCredentialsNeedingReentry({
+                initialValues,
+                currentValues: values as ProviderFormData,
+              })) {
+                ctx.addIssue({
+                  code: "custom",
+                  path: fieldName
+                    .split(".")
+                    .map((segment) =>
+                      /^\d+$/.test(segment) ? Number(segment) : segment
+                    ),
+                  message: CREDENTIAL_REENTRY_MESSAGE,
+                });
+              }
+            })
+          : providerFormSchema
+      ),
+    [initialValues]
+  );
 
   const {
     control,
@@ -1161,9 +1098,20 @@ export const ProviderForm = ({
     formState: { isDirty },
   } = useForm<ProviderFormData>({
     defaultValues,
-    resolver: zodResolver(providerFormSchema),
+    resolver,
     mode: "onChange",
   });
+
+  const currentValues = useWatch({ control }) as ProviderFormData;
+  const fieldsNeedingReentry = useMemo(
+    () =>
+      new Set(
+        initialValues
+          ? listCredentialsNeedingReentry({ initialValues, currentValues })
+          : []
+      ),
+    [initialValues, currentValues]
+  );
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -1174,120 +1122,126 @@ export const ProviderForm = ({
   invariant(sdk, "SDK field must be defined in form state");
 
   return (
-    <Form
-      onSubmit={handleSubmit(onSubmit)}
-      css={formCSS}
-      // The schema validates. A stored key shows as a masked placeholder over an
-      // empty input, which the browser's own required check would reject, so
-      // edits couldn't be saved without retyping the key.
-      validationBehavior="aria"
-    >
-      <div css={formBodyCSS}>
-        <div css={providerIdentityFieldsCSS}>
-          <Controller
-            name="name"
-            control={control}
-            rules={{ required: "Name is required" }}
-            render={({ field, fieldState: { invalid, error } }) => (
-              <TextField
-                isRequired
-                isInvalid={invalid}
-                {...field}
-                isDisabled={isSubmitting}
-              >
-                <Label>Provider Name</Label>
-                <Input placeholder="My Custom Provider" />
-                {error ? (
-                  <FieldError>{error.message}</FieldError>
-                ) : (
-                  <Text slot="description">
-                    A unique name to identify this provider configuration
-                  </Text>
-                )}
-              </TextField>
-            )}
-          />
-
-          <Controller
-            name="description"
-            control={control}
-            render={({ field }) => (
-              <TextField {...field} isDisabled={isSubmitting}>
-                <Label>Description</Label>
-                <TextArea placeholder="Optional description for this provider" />
-              </TextField>
-            )}
-          />
-
-          <Flex direction="row" gap="size-100" alignItems="start">
-            <SDKSelect
-              control={control}
-              reset={reset}
-              getValues={getValues}
-              isSubmitting={isSubmitting}
-            />
+    <CredentialReentryProvider value={fieldsNeedingReentry}>
+      <Form
+        onSubmit={handleSubmit(onSubmit)}
+        css={formCSS}
+        // The schema validates. A stored key shows as a masked placeholder over an
+        // empty input, which the browser's own required check would reject, so
+        // edits couldn't be saved without retyping the key.
+        validationBehavior="aria"
+      >
+        <div css={formBodyCSS}>
+          <div css={providerIdentityFieldsCSS}>
             <Controller
-              name="provider"
+              name="name"
               control={control}
-              rules={{ required: "Provider is required" }}
+              rules={{ required: "Name is required" }}
               render={({ field, fieldState: { invalid, error } }) => (
                 <TextField
                   isRequired
                   isInvalid={invalid}
                   {...field}
                   isDisabled={isSubmitting}
-                  css={flexFieldCSS}
                 >
-                  <Label>Provider String</Label>
-                  <Input placeholder="e.g., openai, azure, my-custom-provider" />
-                  {error && <FieldError>{error.message}</FieldError>}
+                  <Label>Provider Name</Label>
+                  <Input placeholder="My Custom Provider" />
+                  {error ? (
+                    <FieldError>{error.message}</FieldError>
+                  ) : (
+                    <Text slot="description">
+                      A unique name to identify this provider configuration
+                    </Text>
+                  )}
                 </TextField>
               )}
             />
-          </Flex>
+
+            <Controller
+              name="description"
+              control={control}
+              render={({ field }) => (
+                <TextField {...field} isDisabled={isSubmitting}>
+                  <Label>Description</Label>
+                  <TextArea placeholder="Optional description for this provider" />
+                </TextField>
+              )}
+            />
+
+            <Flex direction="row" gap="size-100" alignItems="start">
+              <SDKSelect
+                control={control}
+                reset={reset}
+                getValues={getValues}
+                isSubmitting={isSubmitting}
+              />
+              <Controller
+                name="provider"
+                control={control}
+                rules={{ required: "Provider is required" }}
+                render={({ field, fieldState: { invalid, error } }) => (
+                  <TextField
+                    isRequired
+                    isInvalid={invalid}
+                    {...field}
+                    isDisabled={isSubmitting}
+                    css={flexFieldCSS}
+                  >
+                    <Label>Provider String</Label>
+                    <Input placeholder="e.g., openai, azure, my-custom-provider" />
+                    {error && <FieldError>{error.message}</FieldError>}
+                  </TextField>
+                )}
+              />
+            </Flex>
+          </div>
+
+          <ConnectionSection
+            // Keys are unique among siblings; a shared one leaves stale sections
+            // behind when the SDK changes.
+            key={`connection-${sdk}`}
+            sdk={sdk}
+            providerId={providerId}
+            control={control}
+            getValues={getValues}
+            isSubmitting={isSubmitting}
+          />
+
+          {sdk !== "TYPESAFE" ? (
+            <ChatModelsSection
+              sdk={sdk}
+              control={control}
+              isSubmitting={isSubmitting}
+            />
+          ) : null}
+
+          {sdkCanServeDecisions(sdk) ? (
+            <DecisionModelsSection
+              key={`decisions-${sdk}`}
+              sdk={sdk}
+              control={control}
+              isSubmitting={isSubmitting}
+            />
+          ) : null}
         </div>
-
-        <ConnectionSection
-          // Keys are unique among siblings; a shared one leaves stale sections
-          // behind when the SDK changes.
-          key={`connection-${sdk}`}
-          sdk={sdk}
-          providerId={providerId}
-          control={control}
-          getValues={getValues}
-          isSubmitting={isSubmitting}
-        />
-
-        {sdk !== "TYPESAFE" ? (
-          <ChatModelsSection
-            sdk={sdk}
-            control={control}
-            isSubmitting={isSubmitting}
-          />
-        ) : null}
-
-        {sdkCanServeDecisions(sdk) ? (
-          <DecisionModelsSection
-            key={`decisions-${sdk}`}
-            sdk={sdk}
-            control={control}
-            isSubmitting={isSubmitting}
-          />
-        ) : null}
-      </div>
-      <DialogFooter>
-        <Button variant="default" onPress={onCancel} isDisabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="primary" isDisabled={isSubmitting}>
-          {isSubmitting
-            ? "Saving..."
-            : initialValues
-              ? "Update Provider"
-              : "Create Provider"}
-        </Button>
-      </DialogFooter>
-    </Form>
+        <DialogFooter>
+          <Button
+            variant="default"
+            onPress={onCancel}
+            isDisabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" isDisabled={isSubmitting}>
+            {isSubmitting
+              ? "Saving..."
+              : initialValues
+                ? "Update Provider"
+                : "Create Provider"}
+          </Button>
+        </DialogFooter>
+      </Form>
+    </CredentialReentryProvider>
   );
 };
 

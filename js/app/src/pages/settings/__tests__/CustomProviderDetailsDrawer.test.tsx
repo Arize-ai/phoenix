@@ -81,7 +81,9 @@ describe("CustomProviderDetailsDrawer", () => {
                 baseUrl: "https://gateway.example.com/v1",
                 organization: null,
                 project: null,
-                defaultHeaders: { Authorization: HEADER_SECRET },
+                defaultHeaders: [
+                  { name: "Authorization", value: HEADER_SECRET },
+                ],
               },
             },
           }),
