@@ -1,4 +1,5 @@
 import type {
+  ColumnPinningState,
   OnChangeFn,
   RowSelectionState,
   SortingState,
@@ -17,17 +18,25 @@ import { ProjectLink } from "@phoenix/components/project/ProjectLink";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import {
   CHECKBOX_COLUMN_ID,
+  ColumnHeaderCell,
+  ColumnOrderingProvider,
+  ColumnSelector,
   createRowSelectionColumn,
+  orderColumns,
+  useColumnOrder,
   useShiftClickRowSelection,
 } from "@phoenix/components/table";
 import { ColumnHeaderWithHelp } from "@phoenix/components/table/ColumnHeaderWithHelp";
-import { tableCSS } from "@phoenix/components/table/styles";
-import { TableColumnHeader } from "@phoenix/components/table/TableColumnHeader";
+import {
+  getCommonPinningStyles,
+  tableCSS,
+} from "@phoenix/components/table/styles";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import type { ProjectEvaluatorsTabTableQuery } from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
+import { useProjectEvaluatorsTabTableContext } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
 import { DeleteProjectEvaluatorDialog } from "@phoenix/pages/project/evaluators/DeleteProjectEvaluatorDialog";
 import { getClearableCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
@@ -47,6 +56,36 @@ type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"];
 
 /** Every project evaluator on the server is loaded; sorting happens here. */
 const PROJECT_EVALUATORS_LIMIT = 1000;
+
+/**
+ * The selectable columns of {@link ProjectEvaluatorsTabTable}, in their
+ * natural order. The selection checkbox and the enabled switch are left out:
+ * they stay put on the table's leading edge.
+ */
+const PROJECT_EVALUATORS_TAB_COLUMNS = [
+  { id: "kind", label: "kind" },
+  { id: "name", label: "name", isVisibilityToggleDisabled: true },
+  { id: "project", label: "project" },
+  { id: "status", label: "status" },
+  { id: "queue", label: "in queue" },
+  { id: "share", label: "share of server queue" },
+  { id: "lag", label: "lag p95" },
+  { id: "load", label: "eval time share" },
+  { id: "failures", label: "failure rate" },
+  { id: "cost", label: "total cost" },
+  { id: "averageCost", label: "avg cost / evaluation" },
+];
+
+const COLUMN_LABELS: Partial<Record<string, string>> = Object.fromEntries(
+  PROJECT_EVALUATORS_TAB_COLUMNS.map(({ id, label }) => [id, label])
+);
+
+// Module-level so the pinning keeps its identity across renders: tanstack's
+// v9 store compares state slices by reference.
+const COLUMN_PINNING = {
+  start: [CHECKBOX_COLUMN_ID, "enabled"],
+  end: [],
+} satisfies ColumnPinningState;
 
 /** An evaluator's part of the server queue, at most all of it. */
 function getEvaluatorShareOfServerQueue({
@@ -92,6 +131,36 @@ function ServerQueueShareCell({
     <Text fontFamily="mono">
       {share < 0.01 ? "<1%" : shareFormatter.format(share)}
     </Text>
+  );
+}
+
+/**
+ * Shows, hides and reorders the columns of {@link ProjectEvaluatorsTabTable}.
+ */
+export function ProjectEvaluatorsTabColumnSelector() {
+  const columnVisibility = useProjectEvaluatorsTabTableContext(
+    (state) => state.columnVisibility
+  );
+  const setColumnVisibility = useProjectEvaluatorsTabTableContext(
+    (state) => state.setColumnVisibility
+  );
+  const columnOrder = useProjectEvaluatorsTabTableContext(
+    (state) => state.columnOrder
+  );
+  const setColumnOrder = useProjectEvaluatorsTabTableContext(
+    (state) => state.setColumnOrder
+  );
+  const orderedColumns = orderColumns({
+    columns: PROJECT_EVALUATORS_TAB_COLUMNS,
+    columnOrder,
+  });
+  return (
+    <ColumnSelector
+      columns={orderedColumns}
+      columnVisibility={columnVisibility}
+      onColumnVisibilityChange={setColumnVisibility}
+      onColumnOrderChange={setColumnOrder}
+    />
   );
 }
 
@@ -422,68 +491,223 @@ export function ProjectEvaluatorsTabTable({
       ),
     },
   ];
+  const columnVisibility = useProjectEvaluatorsTabTableContext(
+    (state) => state.columnVisibility
+  );
+  const setColumnVisibility = useProjectEvaluatorsTabTableContext(
+    (state) => state.setColumnVisibility
+  );
+  const columnSizing = useProjectEvaluatorsTabTableContext(
+    (state) => state.columnSizing
+  );
+  const setColumnSizing = useProjectEvaluatorsTabTableContext(
+    (state) => state.setColumnSizing
+  );
+  const columnOrder = useProjectEvaluatorsTabTableContext(
+    (state) => state.columnOrder
+  );
+  const setColumnOrder = useProjectEvaluatorsTabTableContext(
+    (state) => state.setColumnOrder
+  );
+  const {
+    leafColumnOrder,
+    visibleColumnOrder,
+    onVisibleColumnOrderChange,
+    getColumnOrderIndex,
+  } = useColumnOrder({
+    columns,
+    columnOrder,
+    onColumnOrderChange: setColumnOrder,
+    columnVisibility,
+    // The pinned columns keep their places on the table's leading edge.
+    nonOrderableColumnIds: COLUMN_PINNING.start,
+  });
   const table = useTable({
     features: appTableFeatures,
     data: rows as TableRow[],
     columns,
-    state: { sorting, rowSelection },
+    state: {
+      sorting,
+      rowSelection,
+      columnSizing,
+      columnVisibility,
+      columnOrder: leafColumnOrder,
+      columnPinning: COLUMN_PINNING,
+    },
+    columnResizeMode: "onChange",
     onSortingChange,
+    onColumnSizingChange: setColumnSizing,
+    onColumnVisibilityChange: setColumnVisibility,
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     getRowId: (row) => row.id,
   });
+  const columnSizeVars: Record<string, number> = {};
+  for (const header of table.getFlatHeaders()) {
+    columnSizeVars[`--header-${header.id}-size`] = header.getSize();
+    columnSizeVars[`--col-${header.column.id}-size`] = header.column.getSize();
+  }
   const tableRows = table.getRowModel().rows;
   return (
     <>
-      <table css={tableCSS} aria-label="Project evaluators across all projects">
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableColumnHeader key={header.id} header={header} />
-              ))}
-            </tr>
-          ))}
-        </thead>
-        {tableRows.length === 0 ? (
-          <TableEmptyWrap>
-            {trimmedFilter.length > 0 ? (
-              <CompactEmptyState
-                icon={<Icon svg={<Icons.Scale />} />}
-                description="No project evaluators"
-                isFiltered
-              />
-            ) : (
-              <EvaluatorsEmpty scope="project" />
-            )}
-          </TableEmptyWrap>
-        ) : (
-          <tbody>
-            {tableRows.map((row) => (
-              <tr key={row.id}>
-                {row.getVisibleCells().map((cell) => (
-                  <td
-                    key={cell.id}
-                    style={{
-                      width: cell.column.getSize(),
-                      maxWidth: cell.column.getSize(),
-                      overflow: "hidden",
-                      whiteSpace: "nowrap",
-                      textAlign: cell.column.columnDef.meta?.textAlign,
-                      userSelect:
-                        cell.column.id === CHECKBOX_COLUMN_ID
-                          ? "none"
-                          : undefined,
-                    }}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </td>
-                ))}
+      <ColumnOrderingProvider
+        columnOrder={visibleColumnOrder}
+        onColumnOrderChange={onVisibleColumnOrderChange}
+      >
+        <table
+          css={tableCSS}
+          aria-label="Project evaluators across all projects"
+          style={{
+            ...columnSizeVars,
+            width: table.getTotalSize(),
+            minWidth: "100%",
+          }}
+        >
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortDir = header.column.getIsSorted();
+                  const toggleSorting = header.column.getToggleSortingHandler();
+                  return (
+                    <ColumnHeaderCell
+                      key={header.id}
+                      colSpan={header.colSpan}
+                      columnId={header.column.id}
+                      index={getColumnOrderIndex(header.column.id)}
+                      label={
+                        typeof header.column.columnDef.header === "string"
+                          ? header.column.columnDef.header
+                          : COLUMN_LABELS[header.column.id]
+                      }
+                      // `tableCSS` reads the attribute to align the sort control with it
+                      align={header.column.columnDef.meta?.textAlign}
+                      aria-sort={
+                        sortDir === "asc"
+                          ? "ascending"
+                          : sortDir === "desc"
+                            ? "descending"
+                            : header.column.getCanSort()
+                              ? "none"
+                              : undefined
+                      }
+                      style={{
+                        width: `calc(var(--header-${header.id}-size) * 1px)`,
+                        ...(header.column.getIsPinned()
+                          ? {
+                              ...getCommonPinningStyles(header.column),
+                              zIndex: 3,
+                            }
+                          : {}),
+                      }}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <>
+                          {header.column.getCanSort() ? (
+                            <div
+                              className="sort"
+                              role="button"
+                              tabIndex={0}
+                              onClick={toggleSorting}
+                              onKeyDown={(event) => {
+                                // a div carrying a click handler is not a button; give it
+                                // the keys one would have so the table can be sorted
+                                // without a mouse
+                                if (
+                                  event.key === "Enter" ||
+                                  event.key === " "
+                                ) {
+                                  event.preventDefault();
+                                  toggleSorting?.(event);
+                                }
+                              }}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                              {sortDir ? (
+                                <Icon
+                                  className="sort-icon"
+                                  svg={
+                                    sortDir === "asc" ? (
+                                      <Icons.CaretUpFilled />
+                                    ) : (
+                                      <Icons.CaretDownFilled />
+                                    )
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                          ) : (
+                            flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )
+                          )}
+                          {header.column.getCanResize() ? (
+                            <div
+                              onMouseDown={header.getResizeHandler()}
+                              onTouchStart={header.getResizeHandler()}
+                              className={`resizer ${
+                                header.column.getIsResizing()
+                                  ? "isResizing"
+                                  : ""
+                              }`}
+                            />
+                          ) : null}
+                        </>
+                      )}
+                    </ColumnHeaderCell>
+                  );
+                })}
               </tr>
             ))}
-          </tbody>
-        )}
-      </table>
+          </thead>
+          {tableRows.length === 0 ? (
+            <TableEmptyWrap>
+              {trimmedFilter.length > 0 ? (
+                <CompactEmptyState
+                  icon={<Icon svg={<Icons.Scale />} />}
+                  description="No project evaluators"
+                  isFiltered
+                />
+              ) : (
+                <EvaluatorsEmpty scope="project" />
+              )}
+            </TableEmptyWrap>
+          ) : (
+            <tbody>
+              {tableRows.map((row) => (
+                <tr key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <td
+                      key={cell.id}
+                      style={{
+                        ...getCommonPinningStyles(cell.column),
+                        width: `calc(var(--col-${cell.column.id}-size) * 1px)`,
+                        maxWidth: `calc(var(--col-${cell.column.id}-size) * 1px)`,
+                        overflow: "hidden",
+                        whiteSpace: "nowrap",
+                        textAlign: cell.column.columnDef.meta?.textAlign,
+                        userSelect:
+                          cell.column.id === CHECKBOX_COLUMN_ID
+                            ? "none"
+                            : undefined,
+                      }}
+                    >
+                      {flexRender(
+                        cell.column.columnDef.cell,
+                        cell.getContext()
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </table>
+      </ColumnOrderingProvider>
       {selectedEvaluators.length > 0 ? (
         <>
           <EvaluatorSelectionToolbar
