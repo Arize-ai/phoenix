@@ -1,17 +1,20 @@
 """
 Schema test for the migration that widens span, trace and document annotation ids to BIGINT on
 PostgreSQL: the id column and its sequence both become BIGINT, so new ids continue past the INT4
-maximum, and existing rows keep their ids. SQLite rowids are already 64-bit.
+maximum and the ORM can look them up, and existing rows keep their ids in both directions.
+SQLite rowids are already 64-bit.
 """
 
 from datetime import datetime, timezone
 from secrets import token_hex
-from typing import Literal
+from typing import Callable, Literal, Union
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
+
+from phoenix.db import models
 
 from . import _down, _run_async, _up, _verify_clean_state
 
@@ -20,7 +23,17 @@ _UP = "0ac7174be711"
 
 _INT4_MAX = 2147483647
 
-_ANNOTATION_TABLES = ("span_annotations", "trace_annotations", "document_annotations")
+_ANNOTATION_MODELS: dict[
+    str,
+    Union[
+        type[models.SpanAnnotation], type[models.TraceAnnotation], type[models.DocumentAnnotation]
+    ],
+] = {
+    "span_annotations": models.SpanAnnotation,
+    "trace_annotations": models.TraceAnnotation,
+    "document_annotations": models.DocumentAnnotation,
+}
+_ANNOTATION_TABLES = tuple(_ANNOTATION_MODELS)
 
 
 def _insert_trace_and_span(conn: Connection) -> tuple[int, int]:
@@ -62,8 +75,7 @@ def _insert_trace_and_span(conn: Connection) -> tuple[int, int]:
 
 
 def _insert_annotation(conn: Connection, table: str, trace_rowid: int, span_rowid: int) -> int:
-    """Insert an annotation, letting the database assign its id."""
-    columns, values = {
+    parent_columns, parent_values = {
         "span_annotations": ("span_rowid", ":span_rowid"),
         "trace_annotations": ("trace_rowid", ":trace_rowid"),
         "document_annotations": ("span_rowid, document_position", ":span_rowid, 0"),
@@ -71,8 +83,8 @@ def _insert_annotation(conn: Connection, table: str, trace_rowid: int, span_rowi
     annotation_id = conn.execute(
         text(
             f"""
-            INSERT INTO {table} ({columns}, name, metadata, annotator_kind, identifier, source)
-            VALUES ({values}, :name, '{{}}', 'LLM', '', 'API')
+            INSERT INTO {table} ({parent_columns}, name, metadata, annotator_kind, identifier, source)
+            VALUES ({parent_values}, :name, '{{}}', 'LLM', '', 'API')
             RETURNING id
             """
         ),
@@ -131,38 +143,39 @@ async def test_annotation_ids_continue_past_the_int4_maximum(
 
     trace_rowid, span_rowid, annotation_ids = await _run_async(_engine, seed)
 
+    def verify_types_and_rows(column_and_sequence_type: str) -> Callable[[Connection], None]:
+        def verify(conn: Connection) -> None:
+            assert _id_types(conn) == {
+                table: (column_and_sequence_type, column_and_sequence_type)
+                for table in _ANNOTATION_TABLES
+            }
+            for table, annotation_id in annotation_ids.items():
+                assert conn.execute(
+                    text(f"SELECT EXISTS (SELECT 1 FROM {table} WHERE id = :id)"),
+                    {"id": annotation_id},
+                ).scalar_one()
+
+        return verify
+
+    await _up(_engine, _alembic_config, _UP, _schema)
+    await _run_async(_engine, verify_types_and_rows("bigint"))
+    await _down(_engine, _alembic_config, _DOWN, _schema)
+    await _run_async(_engine, verify_types_and_rows("integer"))
     await _up(_engine, _alembic_config, _UP, _schema)
 
-    def check(conn: Connection) -> None:
-        assert _id_types(conn) == {table: ("bigint", "bigint") for table in _ANNOTATION_TABLES}
-        for table, annotation_id in annotation_ids.items():
-            assert conn.execute(
-                text(f"SELECT EXISTS (SELECT 1 FROM {table} WHERE id = :id)"),
-                {"id": annotation_id},
-            ).scalar_one()
+    def insert_past_the_int4_maximum(conn: Connection) -> None:
+        for table, model in _ANNOTATION_MODELS.items():
             conn.execute(
                 text("SELECT setval(pg_get_serial_sequence(:table, 'id'), :value)"),
                 {"table": table, "value": _INT4_MAX},
             )
-            assert _insert_annotation(conn, table, trace_rowid, span_rowid) == _INT4_MAX + 1
-        conn.rollback()
+            annotation_id = _insert_annotation(conn, table, trace_rowid, span_rowid)
+            assert annotation_id == _INT4_MAX + 1
+            # The ORM binds ids with the mapped type, so an INTEGER mapping fails here.
+            assert (
+                conn.execute(select(model.id).where(model.id == annotation_id)).scalar_one()
+                == annotation_id
+            )
+        conn.commit()
 
-    await _run_async(_engine, check)
-
-
-async def test_downgrade_returns_annotation_ids_to_integer(
-    _engine: AsyncEngine,
-    _alembic_config: Config,
-    _db_backend: Literal["sqlite", "postgresql"],
-    _schema: str,
-) -> None:
-    if _db_backend != "postgresql":
-        pytest.skip("SQLite rowids are already 64-bit")
-    await _verify_clean_state(_engine, _schema)
-    await _up(_engine, _alembic_config, _UP, _schema)
-    await _down(_engine, _alembic_config, _DOWN, _schema)
-
-    def check(conn: Connection) -> None:
-        assert _id_types(conn) == {table: ("integer", "integer") for table in _ANNOTATION_TABLES}
-
-    await _run_async(_engine, check)
+    await _run_async(_engine, insert_past_the_int4_maximum)
