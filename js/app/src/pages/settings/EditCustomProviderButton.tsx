@@ -211,6 +211,7 @@ function EditCustomProviderDialogContent({
       );
       const providerName = formData.name;
 
+      setError(null);
       commit({
         variables: {
           input,
@@ -272,6 +273,7 @@ function EditCustomProviderDialogContent({
         onSubmit={handleSubmit}
         onCancel={handleCancel}
         initialValues={initialValues}
+        providerId={providerData.id}
         isSubmitting={isCommitting}
         onDirtyChange={setShouldShowConfirmation}
       />
