@@ -1,6 +1,6 @@
 ---
 name: phoenix-evals
-description: Write and run evaluators with the Phoenix evals library (arize-phoenix-evals in Python, @arizeai/phoenix-evals in TypeScript), including code checks, LLM-as-a-judge and decision-model classifiers, and pre-built metrics such as faithfulness and retrieval relevance. Use when the user wants to score LLM or agent output, such as traces, spans, sessions, retrieved documents, or a dataframe of records, log the scores to Phoenix as annotations, write or fix a judge prompt, or find out why eval numbers look wrong. Also use for code that calls llm_classify, run_evals, or OpenAIModel.
+description: Write and run evaluators with the Phoenix evals library (arize-phoenix-evals, @arizeai/phoenix-evals), including code checks, LLM-as-a-judge and decision-model classifiers, and pre-built metrics such as faithfulness and retrieval relevance. Use when the user wants to score LLM or agent output (traces, spans, sessions, documents, or dataframe rows), log scores as annotations, write or fix a judge prompt, or find out why eval numbers look wrong. Also for code calling llm_classify, run_evals, or OpenAIModel.
 license: Apache-2.0
 compatibility: Python needs arize-phoenix-evals and the SDK for your model provider. TypeScript needs @arizeai/phoenix-evals, Node.js 22.12 or later, and an AI SDK v7 provider. Reading or annotating data in Phoenix also needs a Phoenix server and arize-phoenix-client or @arizeai/phoenix-client; the current TypeScript client needs Node.js 22.15 or later.
 metadata:
