@@ -8,14 +8,12 @@ import {
   compactLegendProps,
   defaultCartesianGridProps,
   defaultTooltipProps,
+  getCostAxisProps,
   useCategoryChartColors,
   useInteractiveLegend,
   stackedBarSeparatorProps,
 } from "@phoenix/components/chart";
-import {
-  costFormatter,
-  floatShortFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { costFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import {
   ExperimentBaselineValueLine,
@@ -68,6 +66,17 @@ export function ExperimentCostChart({
         (isDataKeyHidden("completion")
           ? 0
           : (baselineExperiment.completionCost ?? 0));
+  const costAxisProps = getCostAxisProps({
+    rows: [
+      ...chartData,
+      {
+        prompt: baselineExperiment?.promptCost,
+        completion: baselineExperiment?.completionCost,
+      },
+    ],
+    dataKeys: ["prompt", "completion"],
+    isDataKeyHidden,
+  });
   return (
     <ChartEmptyStateOverlay
       isEmpty={!hasData}
@@ -89,10 +98,7 @@ export function ExperimentCostChart({
               experiments: chartData,
             })}
           />
-          <YAxis
-            {...experimentMetricsYAxisProps}
-            tickFormatter={(x) => `$${floatShortFormatter(x)}`}
-          />
+          <YAxis {...experimentMetricsYAxisProps} {...costAxisProps} />
           <Tooltip content={TooltipContent} {...defaultTooltipProps} />
           <ExperimentBaselineValueLine value={baselineCost} />
           <Bar

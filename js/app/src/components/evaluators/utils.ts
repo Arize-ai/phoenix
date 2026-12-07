@@ -68,6 +68,15 @@ export function getInputDescriptionsFromSchema(
   );
 }
 
+/**
+ * Whether an evaluator of this kind can be opened in the playground. Built-in
+ * evaluators have no prompt or code to calibrate there.
+ */
+// TODO: support opening a decision evaluator as a playground evaluator task.
+export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
+  return kind !== "BUILTIN" && kind !== "DECISION";
+}
+
 /** Returns whether a mapping value survives persistence. */
 export function hasMappingValue(value: unknown): boolean {
   return value != null && value !== "";

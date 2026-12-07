@@ -4,7 +4,6 @@ import {
   createEvaluatorContext,
   createEvaluatorMappingSource,
   matchesExpectedOutput,
-  getEvaluatorAnnotationName,
   getExpectedOutputIssue,
   getExpectedVerdict,
   toEvaluatorOutput,
@@ -163,22 +162,6 @@ describe("evaluator results", () => {
         output: categorical,
       })
     ).toBeNull();
-  });
-  it("matches server annotation names for single and multiple outputs", () => {
-    expect(
-      getEvaluatorAnnotationName({
-        evaluatorName: "judge",
-        outputName: "quality",
-        outputCount: 1,
-      })
-    ).toBe("judge");
-    expect(
-      getEvaluatorAnnotationName({
-        evaluatorName: "judge",
-        outputName: "quality",
-        outputCount: 2,
-      })
-    ).toBe("judge.quality");
   });
 });
 

@@ -42,6 +42,7 @@ import {
   SDK_OPTIONS,
 } from "@phoenix/constants/generativeConstants";
 import { httpHeadersJSONSchema } from "@phoenix/schemas/httpHeadersSchema";
+import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { CustomProviderFormTestCredentialsMutation } from "./__generated__/CustomProviderFormTestCredentialsMutation.graphql";
 import { providerFormSchema } from "./customProviderFormSchema";
@@ -202,6 +203,11 @@ export interface ProviderFormProps {
   onCancel: () => void;
   /** Initial values for editing an existing provider. If not provided, creates a new provider with OPENAI defaults. */
   initialValues?: ProviderFormData;
+  /**
+   * The provider being edited. Its stored credentials are masked in the form, and the
+   * server accepts a masked credential in a connection test only for this provider.
+   */
+  providerId?: string;
   isSubmitting?: boolean;
   onDirtyChange?: (isDirty: boolean) => void;
 }
@@ -1141,6 +1147,7 @@ export const ProviderForm = ({
   onSubmit,
   onCancel,
   initialValues,
+  providerId,
   isSubmitting = false,
   onDirtyChange,
 }: ProviderFormProps) => {
@@ -1245,6 +1252,7 @@ export const ProviderForm = ({
           // behind when the SDK changes.
           key={`connection-${sdk}`}
           sdk={sdk}
+          providerId={providerId}
           control={control}
           getValues={getValues}
           isSubmitting={isSubmitting}
@@ -1287,10 +1295,12 @@ const testCredentialsMutation = graphql`
   mutation CustomProviderFormTestCredentialsMutation(
     $input: GenerativeModelCustomerProviderConfigInput!
     $models: ProviderModelsInput
+    $providerId: ID
   ) {
     testGenerativeModelCustomProviderCredentials(
       input: $input
       models: $models
+      providerId: $providerId
     ) {
       error
       chat {
@@ -1452,10 +1462,12 @@ function useTestCredentials({
   control,
   getValues,
   sdk,
+  providerId,
 }: {
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
   sdk: GenerativeModelSDK;
+  providerId?: string;
 }) {
   const [commitTestCredentials] =
     useMutation<CustomProviderFormTestCredentialsMutation>(
@@ -1530,6 +1542,7 @@ function useTestCredentials({
           variables: {
             input: buildClientConfig(formValues),
             models: buildProviderModels(formValues),
+            providerId: providerId ?? null,
           },
           onCompleted: (response) => resolve(response),
           onError: (error) => reject(error),
@@ -1586,7 +1599,7 @@ function useTestCredentials({
         type: "set_result",
         payload: {
           status: "error",
-          errorMessage: err instanceof Error ? err.message : "Test failed",
+          errorMessage: getMutationErrorMessage(err),
           checks: [],
           testedValuesSignature,
         },
@@ -1594,7 +1607,7 @@ function useTestCredentials({
     } finally {
       dispatchTestConnectionState({ type: "complete" });
     }
-  }, [canTest, commitTestCredentials, getValues]);
+  }, [canTest, commitTestCredentials, getValues, providerId]);
 
   const hasResult = testStatus !== "idle" && testStatus !== "testing";
   const clear = () => dispatchTestConnectionState({ type: "clear" });
@@ -1628,11 +1641,13 @@ const CONNECTION_SUBTITLES: Readonly<Record<GenerativeModelSDK, string>> = {
 
 function ConnectionSection({
   sdk,
+  providerId,
   control,
   getValues,
   isSubmitting,
 }: {
   sdk: GenerativeModelSDK;
+  providerId?: string;
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
   isSubmitting: boolean;
@@ -1646,7 +1661,7 @@ function ConnectionSection({
     checks,
     handleTest,
     clear,
-  } = useTestCredentials({ control, getValues, sdk });
+  } = useTestCredentials({ control, getValues, sdk, providerId });
 
   return (
     <ProviderFormSection

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9572748bcd67ef4cc242421d49a7acfb>>
+ * @generated SignedSource<<448957e18909960c1d311a4a7fc2cf0c>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,6 @@
 // @ts-nocheck
 
 import { ReaderFragment } from 'relay-runtime';
-export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 import { FragmentRefs } from "relay-runtime";
 export type ExperimentCompareListPage_aggregateData$data = {
@@ -16,9 +15,6 @@ export type ExperimentCompareListPage_aggregateData$data = {
     readonly datasetEvaluators?: {
       readonly edges: ReadonlyArray<{
         readonly node: {
-          readonly evaluator: {
-            readonly kind: EvaluatorKind;
-          };
           readonly name: string;
           readonly outputConfigs: ReadonlyArray<{
             readonly __typename: "CategoricalAnnotationConfig";
@@ -510,24 +506,6 @@ return {
                           "args": null,
                           "concreteType": null,
                           "kind": "LinkedField",
-                          "name": "evaluator",
-                          "plural": false,
-                          "selections": [
-                            {
-                              "alias": null,
-                              "args": null,
-                              "kind": "ScalarField",
-                              "name": "kind",
-                              "storageKey": null
-                            }
-                          ],
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "concreteType": null,
-                          "kind": "LinkedField",
                           "name": "outputConfigs",
                           "plural": true,
                           "selections": [
@@ -614,6 +592,6 @@ return {
 };
 })();
 
-(node as any).hash = "1499ecda1c2e1d24e8183827220bbc6d";
+(node as any).hash = "0fca991ae4527cca1606220fa93806fc";
 
 export default node;

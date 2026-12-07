@@ -1,6 +1,8 @@
 import { css } from "@emotion/react";
 import type {
+  ColumnOrderState,
   ColumnSizingState,
+  ColumnVisibilityState,
   RowSelectionState,
   SortingState,
   Updater,
@@ -16,7 +18,7 @@ import {
 } from "react";
 import { graphql, readInlineData } from "react-relay";
 
-import { Flex, Icon, Icons, Link, LinkButton, Text } from "@phoenix/components";
+import { Flex, Icon, Icons, Link, Text } from "@phoenix/components";
 import {
   CompactEmptyState,
   EmptyState,
@@ -30,12 +32,14 @@ import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKind
 import { EvaluatorSelectionToolbar } from "@phoenix/components/evaluators/EvaluatorSelectionToolbar";
 import { GenerativeProviderIcon } from "@phoenix/components/generative";
 import { SandboxConfigLabel } from "@phoenix/components/sandbox/SandboxConfigLabel";
-import { StopPropagation } from "@phoenix/components/StopPropagation";
 import {
   ACTIONS_COLUMN_ID,
   CHECKBOX_COLUMN_ID,
+  ColumnHeaderCell,
+  ColumnOrderingProvider,
   createRowSelectionColumn,
   TextCell,
+  useColumnOrder,
   useShiftClickRowSelection,
 } from "@phoenix/components/table";
 import {
@@ -52,7 +56,7 @@ import type {
   DatasetEvaluatorFilter,
   DatasetEvaluatorSort,
 } from "@phoenix/pages/dataset/evaluators/__generated__/DatasetEvaluatorsTableEvaluatorsQuery.graphql";
-import { DatasetEvaluatorActionMenu } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorActionMenu";
+import { DatasetEvaluatorRowActions } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorRowActions";
 import { DeleteDatasetEvaluatorDialog } from "@phoenix/pages/dataset/evaluators/DeleteDatasetEvaluatorDialog";
 import type {
   DatasetEvaluatorsTable_row$key,
@@ -62,6 +66,7 @@ import { useDatasetEvaluatorsFilterContext } from "@phoenix/pages/evaluators/Dat
 import { DecisionCell } from "@phoenix/pages/evaluators/DecisionCell";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
 import { PromptCell } from "@phoenix/pages/evaluators/PromptCell";
+import type { TablePreferencesState } from "@phoenix/store/tablePreferencesStore";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 export const convertEvaluatorSortToTanstackSort = (
@@ -287,9 +292,33 @@ const readRow = (row: DatasetEvaluatorsTable_row$key) => {
 
 export type TableRow = ReturnType<typeof readRow>;
 
-// TODO: support opening a decision evaluator as a playground evaluator task.
-const canOpenInPlayground = (kind: EvaluatorKind) =>
-  kind !== "BUILTIN" && kind !== "DECISION";
+/**
+ * The selectable columns of {@link DatasetEvaluatorsTable} across datasets,
+ * in their natural order. The selection checkbox and the actions column are
+ * left out: they stay pinned to the table's edges.
+ */
+export const DATASET_EVALUATORS_COLUMNS = [
+  { id: "kind", label: "kind" },
+  { id: "name", label: "name", isVisibilityToggleDisabled: true },
+  { id: "dataset", label: "dataset" },
+  { id: "description", label: "description" },
+  { id: "language", label: "language" },
+  { id: "sandbox", label: "sandbox" },
+  { id: "prompt", label: "prompt / decision" },
+  { id: "model", label: "model" },
+  { id: "user", label: "last modified by" },
+  { id: "updatedAt", label: "last updated" },
+];
+
+// Module-level so they keep their identity across renders: tanstack's v9
+// store compares state slices by reference.
+const COLUMN_PINNING = {
+  start: [CHECKBOX_COLUMN_ID],
+  end: [ACTIONS_COLUMN_ID],
+};
+const NON_ORDERABLE_COLUMN_IDS = [CHECKBOX_COLUMN_ID, ACTIONS_COLUMN_ID];
+const DEFAULT_COLUMN_VISIBILITY: ColumnVisibilityState = {};
+const DEFAULT_COLUMN_ORDER: ColumnOrderState = [];
 
 const datasetColumn: ColumnDef<TableRow> = {
   id: "dataset",
@@ -331,8 +360,7 @@ type DatasetEvaluatorsTableProps = {
   onRowClick?: (row: TableRow) => void;
   /**
    * The dataset every row belongs to. Without it, rows may come from any
-   * dataset: a dataset column shows each row's dataset and rows have no
-   * edit or delete menu.
+   * dataset and a dataset column shows each row's dataset.
    */
   datasetId?: string;
   /**
@@ -347,6 +375,11 @@ type DatasetEvaluatorsTableProps = {
    * Callback for when a code evaluator is selected from the empty state.
    */
   onSelectCodeEvaluator?: (evaluatorId: string) => void;
+  /**
+   * Persisted column visibility, order and sizes. Without them columns can't
+   * be hidden or reordered, and resizing lasts until the table unmounts.
+   */
+  tablePreferences?: TablePreferencesState;
 };
 
 export const DatasetEvaluatorsTable = ({
@@ -361,6 +394,7 @@ export const DatasetEvaluatorsTable = ({
   updateConnectionIds,
   onSelectLLMEvaluatorTemplate,
   onSelectCodeEvaluator,
+  tablePreferences,
 }: DatasetEvaluatorsTableProps) => {
   const { sort, setSort, filter } = useDatasetEvaluatorsFilterContext();
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -382,7 +416,14 @@ export const DatasetEvaluatorsTable = ({
     },
     [setSort]
   );
-  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
+  const [localColumnSizing, setLocalColumnSizing] = useState<ColumnSizingState>(
+    {}
+  );
+  const columnSizing = tablePreferences?.columnSizing ?? localColumnSizing;
+  const setColumnSizing =
+    tablePreferences?.setColumnSizing ?? setLocalColumnSizing;
+  const columnVisibility =
+    tablePreferences?.columnVisibility ?? DEFAULT_COLUMN_VISIBILITY;
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const tableData = useMemo(() => {
@@ -396,13 +437,8 @@ export const DatasetEvaluatorsTable = ({
   const { selectRow } = useShiftClickRowSelection<TableRow>({
     resetKey: tableData,
   });
-  // Across datasets the column holds only Playground buttons, so it is left
-  // out when no loaded row has one.
-  const hasActionsColumn =
-    datasetId != null ||
-    tableData.some((row) => canOpenInPlayground(row.evaluator.kind));
-  const columns = useMemo(() => {
-    const cols: ColumnDef<TableRow>[] = [
+  const columns = useMemo<ColumnDef<TableRow>[]>(
+    () => [
       createRowSelectionColumn<TableRow>({ selectRow }),
       {
         header: "kind",
@@ -549,47 +585,39 @@ export const DatasetEvaluatorsTable = ({
         size: 160,
         cell: TimestampCell,
       },
-    ];
-    if (!hasActionsColumn) {
-      return cols;
-    }
-    // Pinned to the right edge like the prompts table's actions column.
-    cols.push({
-      header: "",
-      id: ACTIONS_COLUMN_ID,
-      size: datasetId ? 150 : 130,
-      enableSorting: false,
-      cell: ({ row }) => (
-        <Flex direction="row" gap="size-100" justifyContent="end" width="100%">
-          {canOpenInPlayground(row.original.evaluator.kind) ? (
-            <StopPropagation>
-              <LinkButton
-                leadingVisual={<Icon svg={<Icons.PlayCircle />} />}
-                size="S"
-                aria-label="Open in playground"
-                to={`/playground?${new URLSearchParams({
-                  datasetId: row.original.dataset.id,
-                  datasetEvaluator0: row.original.id,
-                })}`}
-              >
-                Playground
-              </LinkButton>
-            </StopPropagation>
-          ) : null}
-          {datasetId ? (
-            <DatasetEvaluatorActionMenu
-              datasetEvaluatorId={row.original.id}
-              datasetId={datasetId}
-              evaluatorKind={row.original.evaluator.kind}
-              evaluatorName={row.original.name}
-              updateConnectionIds={updateConnectionIds}
-            />
-          ) : null}
-        </Flex>
-      ),
-    });
-    return cols;
-  }, [datasetId, hasActionsColumn, selectRow, updateConnectionIds]);
+      // Pinned to the right edge like the prompts table's actions column.
+      {
+        header: "",
+        id: ACTIONS_COLUMN_ID,
+        size: 150,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <DatasetEvaluatorRowActions
+            datasetEvaluatorId={row.original.id}
+            datasetId={row.original.dataset.id}
+            evaluatorKind={row.original.evaluator.kind}
+            evaluatorName={row.original.name}
+            updateConnectionIds={updateConnectionIds}
+          />
+        ),
+      },
+    ],
+    [datasetId, selectRow, updateConnectionIds]
+  );
+
+  const {
+    leafColumnOrder,
+    visibleColumnOrder,
+    onVisibleColumnOrderChange,
+    getColumnOrderIndex,
+  } = useColumnOrder({
+    columns,
+    columnOrder: tablePreferences?.columnOrder ?? DEFAULT_COLUMN_ORDER,
+    onColumnOrderChange: (columnOrder) =>
+      tablePreferences?.setColumnOrder(columnOrder),
+    columnVisibility,
+    nonOrderableColumnIds: NON_ORDERABLE_COLUMN_IDS,
+  });
 
   const table = useTable({
     features: appTableFeatures,
@@ -598,13 +626,16 @@ export const DatasetEvaluatorsTable = ({
     state: {
       sorting,
       columnSizing,
-      columnPinning: { start: [CHECKBOX_COLUMN_ID], end: [ACTIONS_COLUMN_ID] },
+      columnVisibility,
+      columnOrder: leafColumnOrder,
+      columnPinning: COLUMN_PINNING,
       rowSelection,
     },
     columnResizeMode: "onChange",
     enableRowSelection: true,
     onSortingChange: setSorting,
     onColumnSizingChange: setColumnSizing,
+    onColumnVisibilityChange: tablePreferences?.setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     getRowId: (row) => row.id,
   });
@@ -666,114 +697,163 @@ export const DatasetEvaluatorsTable = ({
       onScroll={(e) => fetchMoreOnBottomReached(e.target as HTMLDivElement)}
       ref={tableContainerRef}
     >
-      <table
-        css={selectableTableCSS}
-        style={{
-          ...columnSizeVars,
-          width: table.getTotalSize(),
-          minWidth: "100%",
-        }}
+      <ColumnOrderingProvider
+        columnOrder={visibleColumnOrder}
+        onColumnOrderChange={onVisibleColumnOrderChange}
       >
-        <thead>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <th
-                  colSpan={header.colSpan}
-                  key={header.id}
-                  style={{
-                    ...getCommonPinningStyles(header.column),
-                    width: `calc(var(--header-${header.id}-size) * 1px)`,
-                  }}
-                >
-                  {header.isPlaceholder ? null : (
-                    <>
-                      <div
-                        {...{
-                          className: header.column.getCanSort() ? "sort" : "",
-                          onClick: header.column.getToggleSortingHandler(),
-                          style: {
-                            textAlign: header.column.columnDef.meta?.textAlign,
-                          },
-                        }}
-                      >
-                        {flexRender(
-                          header.column.columnDef.header,
-                          header.getContext()
-                        )}
-                        {header.column.getIsSorted() ? (
-                          <Icon
-                            className="sort-icon"
-                            svg={
-                              header.column.getIsSorted() === "asc" ? (
-                                <Icons.CaretUpFilled />
-                              ) : (
-                                <Icons.CaretDownFilled />
-                              )
-                            }
-                          />
-                        ) : null}
-                      </div>
-                      <div
-                        {...{
-                          onMouseDown: header.getResizeHandler(),
-                          onTouchStart: header.getResizeHandler(),
-                          className: `resizer ${
-                            header.column.getIsResizing() ? "isResizing" : ""
-                          }`,
-                        }}
-                      />
-                    </>
-                  )}
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        {isEmpty ? (
-          <DatasetEvaluatorsEmpty
-            builtInEvaluators={builtInEvaluators}
-            onSelectLLMEvaluatorTemplate={onSelectLLMEvaluatorTemplate}
-            onSelectCodeEvaluator={onSelectCodeEvaluator}
-            hasActiveFilter={!!filter}
-          />
-        ) : (
-          <tbody>
-            {rows.map((row) => {
-              return (
-                <tr
-                  key={row.id}
-                  onClick={() => {
-                    onRowClick?.(row.original);
-                  }}
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const colSizeVar = `--col-${cell.column.id}-size`;
-                    return (
-                      <td
-                        key={cell.id}
-                        style={{
-                          ...getCommonPinningStyles(cell.column),
-                          width: `calc(var(${colSizeVar}) * 1px)`,
-                          maxWidth: `calc(var(${colSizeVar}) * 1px)`,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        )}
-      </table>
+        <table
+          css={selectableTableCSS}
+          style={{
+            ...columnSizeVars,
+            width: table.getTotalSize(),
+            minWidth: "100%",
+          }}
+        >
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortDir = header.column.getIsSorted();
+                  const toggleSorting = header.column.getToggleSortingHandler();
+                  return (
+                    <ColumnHeaderCell
+                      key={header.id}
+                      colSpan={header.colSpan}
+                      columnId={header.column.id}
+                      index={
+                        tablePreferences
+                          ? getColumnOrderIndex(header.column.id)
+                          : -1
+                      }
+                      label={
+                        typeof header.column.columnDef.header === "string"
+                          ? header.column.columnDef.header
+                          : undefined
+                      }
+                      // `tableCSS` reads the attribute to align the sort control with it
+                      align={header.column.columnDef.meta?.textAlign}
+                      aria-sort={
+                        sortDir === "asc"
+                          ? "ascending"
+                          : sortDir === "desc"
+                            ? "descending"
+                            : header.column.getCanSort()
+                              ? "none"
+                              : undefined
+                      }
+                      style={{
+                        width: `calc(var(--header-${header.id}-size) * 1px)`,
+                        ...getCommonPinningStyles(header.column),
+                      }}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <>
+                          {header.column.getCanSort() ? (
+                            <div
+                              className="sort"
+                              role="button"
+                              tabIndex={0}
+                              onClick={toggleSorting}
+                              onKeyDown={(event) => {
+                                // a div carrying a click handler is not a button; give it
+                                // the keys one would have so the table can be sorted
+                                // without a mouse
+                                if (
+                                  event.key === "Enter" ||
+                                  event.key === " "
+                                ) {
+                                  event.preventDefault();
+                                  toggleSorting?.(event);
+                                }
+                              }}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                              {sortDir ? (
+                                <Icon
+                                  className="sort-icon"
+                                  svg={
+                                    sortDir === "asc" ? (
+                                      <Icons.CaretUpFilled />
+                                    ) : (
+                                      <Icons.CaretDownFilled />
+                                    )
+                                  }
+                                />
+                              ) : null}
+                            </div>
+                          ) : (
+                            flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )
+                          )}
+                          {header.column.getCanResize() ? (
+                            <div
+                              onMouseDown={header.getResizeHandler()}
+                              onTouchStart={header.getResizeHandler()}
+                              className={`resizer ${
+                                header.column.getIsResizing()
+                                  ? "isResizing"
+                                  : ""
+                              }`}
+                            />
+                          ) : null}
+                        </>
+                      )}
+                    </ColumnHeaderCell>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          {isEmpty ? (
+            <DatasetEvaluatorsEmpty
+              builtInEvaluators={builtInEvaluators}
+              onSelectLLMEvaluatorTemplate={onSelectLLMEvaluatorTemplate}
+              onSelectCodeEvaluator={onSelectCodeEvaluator}
+              hasActiveFilter={!!filter}
+            />
+          ) : (
+            <tbody>
+              {rows.map((row) => {
+                return (
+                  <tr
+                    key={row.id}
+                    onClick={() => {
+                      onRowClick?.(row.original);
+                    }}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const colSizeVar = `--col-${cell.column.id}-size`;
+                      return (
+                        <td
+                          key={cell.id}
+                          style={{
+                            ...getCommonPinningStyles(cell.column),
+                            width: `calc(var(${colSizeVar}) * 1px)`,
+                            maxWidth: `calc(var(${colSizeVar}) * 1px)`,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          )}
+        </table>
+      </ColumnOrderingProvider>
       {selectedEvaluators.length > 0 ? (
         <>
           <EvaluatorSelectionToolbar

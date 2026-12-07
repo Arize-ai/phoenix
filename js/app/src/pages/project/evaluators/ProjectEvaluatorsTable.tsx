@@ -23,7 +23,6 @@ import {
   Icon,
   Icons,
   Link,
-  LinkButton,
   LoadMoreButton,
   Text,
   View,
@@ -68,7 +67,6 @@ import type { ProjectEvaluatorsTable_lag$key } from "@phoenix/pages/project/eval
 import type { ProjectEvaluatorsTable_project$key } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_project.graphql";
 import type { ProjectEvaluatorsTable_row$key } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { getClearableCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
-import { ProjectEvaluatorActionMenu } from "@phoenix/pages/project/evaluators/ProjectEvaluatorActionMenu";
 import { ProjectEvaluatorCostCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorCost";
 import { ProjectEvaluatorEnabledSwitch } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEnabledSwitch";
 import { ProjectEvaluatorFailuresCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFailuresCell";
@@ -87,6 +85,7 @@ import {
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorMeanScoreCell";
 import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
+import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import {
   getEvaluatorScoreWindow,
@@ -795,43 +794,18 @@ export function ProjectEvaluatorsTable({
       },
       {
         id: ACTIONS_COLUMN_ID,
-        header: "actions",
+        header: "",
         size: 150,
+        enableSorting: false,
         cell: ({ row }) => (
-          <Flex
-            direction="row"
-            gap="size-100"
-            justifyContent="end"
-            width="100%"
-          >
-            {row.original.evaluator.kind !== "BUILTIN" &&
-            row.original.evaluator.kind !== "DECISION" ? (
-              <StopPropagation>
-                <LinkButton
-                  leadingVisual={<Icon svg={<Icons.PlayCircle />} />}
-                  size="S"
-                  aria-label="Open in playground"
-                  // The project evaluator, not its shared evaluator: its own
-                  // input mapping is what runs on spans, so it is what gets
-                  // calibrated. It scores spans, so the playground opens
-                  // without a dataset; pick one there to run the evaluator.
-                  to={`/playground?${new URLSearchParams({
-                    projectEvaluator0: row.original.id,
-                  })}`}
-                >
-                  Playground
-                </LinkButton>
-              </StopPropagation>
-            ) : null}
-            <ProjectEvaluatorActionMenu
-              projectEvaluatorId={row.original.id}
-              projectId={projectId}
-              evaluatorKind={row.original.evaluator.kind}
-              evaluatorName={row.original.name}
-              connectionIds={[connectionId]}
-              onEdit={openEditSlideover}
-            />
-          </Flex>
+          <ProjectEvaluatorRowActions
+            projectEvaluatorId={row.original.id}
+            projectId={projectId}
+            evaluatorKind={row.original.evaluator.kind}
+            evaluatorName={row.original.name}
+            connectionIds={[connectionId]}
+            onEdit={openEditSlideover}
+          />
         ),
       },
     ],

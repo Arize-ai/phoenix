@@ -2,10 +2,45 @@ import { usePaginationFragment } from "react-relay";
 import { useNavigate } from "react-router";
 import { graphql } from "relay-runtime";
 
+import { ColumnSelector, orderColumns } from "@phoenix/components/table";
 import type { DatasetEvaluatorsTabTable_datasetEvaluators$key } from "@phoenix/pages/evaluators/dataset-evaluators/__generated__/DatasetEvaluatorsTabTable_datasetEvaluators.graphql";
-import { DatasetEvaluatorsTable } from "@phoenix/pages/evaluators/DatasetEvaluatorsTable";
+import { useDatasetEvaluatorsTabTableContext } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTableContext";
+import {
+  DATASET_EVALUATORS_COLUMNS,
+  DatasetEvaluatorsTable,
+} from "@phoenix/pages/evaluators/DatasetEvaluatorsTable";
 
 const PAGE_SIZE = 100;
+
+/**
+ * Shows, hides and reorders the columns of {@link DatasetEvaluatorsTabTable}.
+ */
+export function DatasetEvaluatorsTabColumnSelector() {
+  const columnVisibility = useDatasetEvaluatorsTabTableContext(
+    (state) => state.columnVisibility
+  );
+  const setColumnVisibility = useDatasetEvaluatorsTabTableContext(
+    (state) => state.setColumnVisibility
+  );
+  const columnOrder = useDatasetEvaluatorsTabTableContext(
+    (state) => state.columnOrder
+  );
+  const setColumnOrder = useDatasetEvaluatorsTabTableContext(
+    (state) => state.setColumnOrder
+  );
+  const orderedColumns = orderColumns({
+    columns: DATASET_EVALUATORS_COLUMNS,
+    columnOrder,
+  });
+  return (
+    <ColumnSelector
+      columns={orderedColumns}
+      columnVisibility={columnVisibility}
+      onColumnVisibilityChange={setColumnVisibility}
+      onColumnOrderChange={setColumnOrder}
+    />
+  );
+}
 
 /**
  * Every dataset evaluator on the server, across datasets.
@@ -16,6 +51,9 @@ export function DatasetEvaluatorsTabTable({
   query: DatasetEvaluatorsTabTable_datasetEvaluators$key;
 }) {
   const navigate = useNavigate();
+  const tablePreferences = useDatasetEvaluatorsTabTableContext(
+    (state) => state
+  );
   const {
     data,
     hasNext,
@@ -69,6 +107,7 @@ export function DatasetEvaluatorsTabTable({
       loadNext={loadNext}
       refetch={refetch}
       updateConnectionIds={connectionIds}
+      tablePreferences={tablePreferences}
       onRowClick={(row) => {
         navigate(`/datasets/${row.dataset.id}/evaluators/${row.id}`);
       }}
