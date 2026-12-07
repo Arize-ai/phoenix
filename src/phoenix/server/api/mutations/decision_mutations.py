@@ -1,6 +1,6 @@
 """Permission-protected decision playground execution."""
 
-from typing import Optional
+from typing import Any, Optional
 
 import strawberry
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
@@ -181,7 +181,7 @@ class DecisionMutationMixin:
         self, info: Info[Context, None], input: RunDecisionInput
     ) -> RunDecisionPayload:
         request = to_decision_request(input)
-        client: Optional[DecisionClient] = None
+        client: Optional[DecisionClient[Any]] = None
         client_error: Optional[UnreadableCustomProviderError] = None
         async with info.context.db() as session:
             try:
@@ -209,7 +209,7 @@ class DecisionMutationMixin:
         self, info: Info[Context, None], input: RunDecisionVersionInput
     ) -> RunDecisionPayload:
         version_id = from_global_id_with_expected_type(input.decision_version_id, "DecisionVersion")
-        client: Optional[DecisionClient] = None
+        client: Optional[DecisionClient[Any]] = None
         client_error: Optional[UnreadableCustomProviderError] = None
         async with info.context.db() as session:
             version = await session.get(models.DecisionVersion, version_id)
@@ -274,7 +274,7 @@ async def _record_unrunnable(
 async def _run(
     info: Info[Context, None],
     *,
-    client: DecisionClient,
+    client: DecisionClient[Any],
     request: DecisionRequest,
 ) -> RunDecisionPayload:
     """Call the provider and record the call as a span, whether it succeeds or not."""

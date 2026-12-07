@@ -13,7 +13,7 @@ from phoenix.server.types import DbSessionFactory
 
 
 def built_in_factory(
-    client_class: type[DecisionClient], *, api_key: str, base_url: str | None
+    client_class: type[DecisionClient[Any]], *, api_key: str, base_url: str | None
 ) -> mp.ClientFactory[Any]:
     auth = mp.AuthenticationMethodApiKey(api_key=api_key)
     # Azure is a resource URL, not a BuiltInEndpoint, so it never reads that attribute.
@@ -40,7 +40,7 @@ def built_in_factory(
 
 async def resolved_base_url(
     db: DbSessionFactory,
-    client_class: type[DecisionClient],
+    client_class: type[DecisionClient[Any]],
     *,
     base_url: str | None = None,
     api_key: str | None = "test-key",
