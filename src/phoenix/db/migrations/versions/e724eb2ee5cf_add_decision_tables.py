@@ -94,6 +94,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
             onupdate=sa.func.now(),
         ),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "decision_versions",
@@ -137,6 +138,7 @@ def upgrade() -> None:
         ),
         # The target of the tags' composite foreign key.
         sa.UniqueConstraint("decision_id", "id"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "decision_version_tags",
@@ -158,6 +160,7 @@ def upgrade() -> None:
             ["decision_versions.decision_id", "decision_versions.id"],
             ondelete="CASCADE",
         ),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "decision_labels",
@@ -165,6 +168,7 @@ def upgrade() -> None:
         sa.Column("name", sa.String(), nullable=False),
         sa.Column("description", sa.String(), nullable=True),
         sa.Column("color", sa.String(), nullable=True),
+        sqlite_autoincrement=True,
     )
     op.create_index("ix_decision_labels_name", "decision_labels", ["name"], unique=True)
     op.create_table(

@@ -106,6 +106,7 @@ def _create_session_work_units_table() -> None:
             server_default=sa.func.now(),
         ),
         sa.UniqueConstraint("project_session_rowid", "project_evaluator_id"),
+        sqlite_autoincrement=True,
     )
     op.create_index(
         "ix_eval_session_work_units_claimable",
@@ -197,6 +198,7 @@ def _create_trace_work_units_table() -> None:
             server_default=sa.func.now(),
         ),
         sa.UniqueConstraint("trace_rowid", "project_evaluator_id"),
+        sqlite_autoincrement=True,
     )
     op.create_index(
         "ix_eval_trace_work_units_claimable",
@@ -327,6 +329,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.UniqueConstraint("name"),
+        sqlite_autoincrement=True,
     )
     op.create_table(
         "project_evaluators",
@@ -497,6 +500,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
         ),
         sa.UniqueConstraint("span_rowid", "project_evaluator_id"),
+        sqlite_autoincrement=True,
     )
     op.create_index(
         "ix_eval_work_units_claimable",
