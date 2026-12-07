@@ -178,9 +178,9 @@ const MAX_COST_AXIS_TICK_DECIMALS = 4;
  * Creates the tick formatter for a cost axis whose ticks are `step` dollars
  * apart. Every tick gets the decimals the step needs, so neighboring ticks
  * never read the same:
- * - Steps of a cent or more read as `formatCost` under $1,000 and as
- *   `formatIntCompact` from there ("$2.5K"), whose three significant digits
- *   keep ticks such as $1.25K and $12.5K exact.
+ * - Whole-dollar steps read as `formatIntCompact` ("$250", "$1.25K"), whose
+ *   three significant digits keep every round tick exact.
+ * - Steps of a cent up to a dollar read as `formatCost` ("$2.50").
  * - Finer steps get the decimals they need, up to four ("$0.0025").
  * - Finer still, ticks switch to scientific notation ("$2.50e-5").
  * @param step The distance between neighboring ticks, in dollars
@@ -191,9 +191,11 @@ export function createCostAxisTickFormatter({
   step: number;
 }): (cost: number) => string {
   const decimalCount = getDecimalCount(step);
+  if (decimalCount === 0) {
+    return (cost) => `$${formatIntCompact(cost)}`;
+  }
   if (decimalCount <= 2) {
-    return (cost) =>
-      cost >= 1000 ? `$${formatIntCompact(cost)}` : formatCost(cost);
+    return formatCost;
   }
   const tickFormat =
     decimalCount > MAX_COST_AXIS_TICK_DECIMALS

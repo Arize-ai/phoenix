@@ -50,7 +50,7 @@ describe("getCostAxisProps", () => {
     });
     expect(domain).toBeUndefined();
     expect(ticks).toBeUndefined();
-    expect(tickFormatter(0)).toEqual("$0");
+    expect([0, 1, 2].map(tickFormatter)).toEqual(["$0", "$1", "$2"]);
   });
 
   it("fits the axis to the tallest stack of series", () => {

@@ -127,17 +127,25 @@ describe("createCostAxisTickFormatter", () => {
   const formatTicks = ({ step, ticks }: { step: number; ticks: number[] }) =>
     ticks.map(createCostAxisTickFormatter({ step }));
 
-  it("reads like formatCost under a thousand dollars when the step is a cent or more", () => {
+  it("reads like formatCost when the step is a cent up to a dollar", () => {
     expect(formatTicks({ step: 0.25, ticks: [0, 0.25, 1.5] })).toEqual([
       "$0",
       "$0.25",
       "$1.50",
     ]);
-    expect(formatTicks({ step: 250, ticks: [750] })).toEqual(["$750.00"]);
   });
 
-  it("abbreviates from a thousand dollars, keeping a third significant digit", () => {
-    expect(formatTicks({ step: 250, ticks: [1000, 1250] })).toEqual([
+  it("drops the cents from whole-dollar steps", () => {
+    expect(formatTicks({ step: 1, ticks: [0, 1, 2] })).toEqual([
+      "$0",
+      "$1",
+      "$2",
+    ]);
+  });
+
+  it("abbreviates whole-dollar steps from a thousand dollars, keeping a third significant digit", () => {
+    expect(formatTicks({ step: 250, ticks: [750, 1000, 1250] })).toEqual([
+      "$750",
       "$1K",
       "$1.25K",
     ]);
