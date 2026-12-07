@@ -1,5 +1,9 @@
 import type { componentsV1 } from "@arizeai/phoenix-testing";
-import { DEFAULT_MOCK_BASE_URL, HttpResponse } from "@arizeai/phoenix-testing";
+import {
+  DEFAULT_MOCK_BASE_URL,
+  HttpResponse,
+  http as rawHttp,
+} from "@arizeai/phoenix-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTraceCommand } from "../src/commands/trace";
@@ -531,6 +535,45 @@ describe("trace list --error / --no-error", () => {
     // unfiltered traces, so the request must not be sent at all.
     expect(tracesQueries).toHaveLength(0);
   });
+});
+
+describe("trace list --max-concurrent", () => {
+  it.each(["0", "-1", "abc", "2.5", ""])(
+    "rejects --max-concurrent %j as INVALID_ARGUMENT before any request",
+    async (maxConcurrent) => {
+      const requestedUrls: string[] = [];
+      mock.server.use(
+        rawHttp.all("*", ({ request }) => {
+          requestedUrls.push(request.url);
+          return HttpResponse.json({ data: [], next_cursor: null });
+        })
+      );
+      const io = captureCliOutput();
+      const exitSpy = mockProcessExit();
+
+      await expect(
+        createTraceCommand().parseAsync(
+          [
+            "list",
+            "--include-annotations",
+            "--max-concurrent",
+            maxConcurrent,
+            "--format",
+            "raw",
+            ...PROJECT_ARGS,
+            ...BASE_ARGS,
+          ],
+          { from: "user" }
+        )
+      ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+      expect(exitSpy).toHaveBeenCalledWith(ExitCode.INVALID_ARGUMENT);
+      expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+        "--max-concurrent must be a positive integer"
+      );
+      expect(requestedUrls).toEqual([]);
+    }
+  );
 });
 
 describe("trace get", () => {

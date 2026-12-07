@@ -13,6 +13,7 @@ import {
 import { assertDeletesEnabled, confirmOrExit } from "../confirm";
 import { ExitCode, getExitCodeForError } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
+import { parsePositiveIntOption } from "../optionParsers";
 import {
   buildSpanNote,
   buildTrace,
@@ -919,11 +920,17 @@ export function createTraceListCommand(): Command {
   const command = new Command("list");
   command.on("option:error", () => errorFlagsPassed.add("--error"));
   command.on("option:no-error", () => errorFlagsPassed.add("--no-error"));
-  command.hook("preAction", () => {
+  command.hook("preAction", (thisCommand) => {
     if (errorFlagsPassed.size > 1) {
       writeError({
         message: "--error and --no-error are mutually exclusive; pass only one",
       });
+      process.exit(ExitCode.INVALID_ARGUMENT);
+    }
+    // `parsePositiveIntOption` yields NaN for a value the batch loops can't
+    // run on: 0 or a negative value never advances them, and NaN skips them.
+    if (Number.isNaN(thisCommand.opts<TraceListOptions>().maxConcurrent)) {
+      writeError({ message: "--max-concurrent must be a positive integer" });
       process.exit(ExitCode.INVALID_ARGUMENT);
     }
   });
@@ -967,7 +974,7 @@ export function createTraceListCommand(): Command {
     .option(
       "--max-concurrent <number>",
       "Maximum concurrent fetches for bulk operations",
-      (v: string) => parseInt(v, 10),
+      parsePositiveIntOption,
       10
     )
     .option(
