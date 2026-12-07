@@ -8,7 +8,11 @@ import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 import type { datasetEvaluatorsTabLoaderQuery } from "@phoenix/pages/evaluators/dataset-evaluators/__generated__/datasetEvaluatorsTabLoaderQuery.graphql";
 import type { DatasetEvaluatorsTabLoaderType } from "@phoenix/pages/evaluators/dataset-evaluators/datasetEvaluatorsTabLoader";
 import { datasetEvaluatorsTabLoaderGql } from "@phoenix/pages/evaluators/dataset-evaluators/datasetEvaluatorsTabLoader";
-import { DatasetEvaluatorsTabTable } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTable";
+import {
+  DatasetEvaluatorsTabColumnSelector,
+  DatasetEvaluatorsTabTable,
+} from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTable";
+import { DatasetEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/dataset-evaluators/DatasetEvaluatorsTabTableContext";
 import { DatasetEvaluatorsFilterBar } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterBar";
 import { DatasetEvaluatorsFilterProvider } from "@phoenix/pages/evaluators/DatasetEvaluatorsFilterProvider";
 import { SearchBarSkeleton } from "@phoenix/pages/evaluators/SearchBarSkeleton";
@@ -26,27 +30,33 @@ export function DatasetEvaluatorsTab() {
   });
   return (
     <DatasetEvaluatorsFilterProvider>
-      <Flex direction="column" height="100%">
-        <DatasetEvaluatorsFilterBar
-          padding="size-100"
-          placeholder="Search evaluators or datasets"
-        />
-        <Suspense fallback={<TableSkeleton rowCount="fill" />}>
-          <DatasetEvaluatorsTabTable query={query} />
-        </Suspense>
-      </Flex>
+      <DatasetEvaluatorsTabTableProvider>
+        <Flex direction="column" height="100%">
+          <DatasetEvaluatorsFilterBar
+            padding="size-100"
+            placeholder="Search evaluators or datasets"
+            extraActions={<DatasetEvaluatorsTabColumnSelector />}
+          />
+          <Suspense fallback={<TableSkeleton rowCount="fill" />}>
+            <DatasetEvaluatorsTabTable query={query} />
+          </Suspense>
+        </Flex>
+      </DatasetEvaluatorsTabTableProvider>
     </DatasetEvaluatorsFilterProvider>
   );
 }
 
 /**
  * The tab while the page loads, laid out as the loaded tab is: the search
- * bar over the table.
+ * bar with the column picker over the table.
  */
 export function DatasetEvaluatorsTabSkeleton() {
   return (
     <Flex direction="column" height="100%">
-      <SearchBarSkeleton hasDivider />
+      <SearchBarSkeleton
+        hasDivider
+        trailingControlWidths={["calc(14 * var(--global-dimension-size-100))"]}
+      />
       <TableSkeleton rowCount="fill" />
     </Flex>
   );

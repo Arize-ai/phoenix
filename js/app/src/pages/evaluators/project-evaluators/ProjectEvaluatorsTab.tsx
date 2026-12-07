@@ -18,7 +18,11 @@ import { ErrorBoundary } from "@phoenix/components/exception";
 import { TopNavActions } from "@phoenix/components/nav";
 import { TableSkeleton } from "@phoenix/components/table";
 import { usePreferencesContext } from "@phoenix/contexts/PreferencesContext";
-import { ProjectEvaluatorsTabTable } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
+import {
+  ProjectEvaluatorsTabColumnSelector,
+  ProjectEvaluatorsTabTable,
+} from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
+import { ProjectEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
 import {
   ServerEvaluationChartsPanelGroup,
   ServerEvaluationChartsSelector,
@@ -64,7 +68,9 @@ const tableScrollCSS = css`
 export function ProjectEvaluatorsTab() {
   return (
     <TimeRangeProvider>
-      <ProjectEvaluatorsTabContent />
+      <ProjectEvaluatorsTabTableProvider>
+        <ProjectEvaluatorsTabContent />
+      </ProjectEvaluatorsTabTableProvider>
     </TimeRangeProvider>
   );
 }
@@ -110,6 +116,7 @@ function ProjectEvaluatorsTabContent() {
                     onChange={setFilter}
                   />
                   <ServerEvaluationChartsSelector />
+                  <ProjectEvaluatorsTabColumnSelector />
                 </Flex>
               </View>
               <div css={tableScrollCSS}>
@@ -147,7 +154,8 @@ function ProjectEvaluatorsTabContent() {
 
 /**
  * The tab while the page loads, laid out as the loaded tab is: the queue
- * strip, the charts, the search bar with the chart picker, and the table.
+ * strip, the charts, the search bar with the chart and column pickers, and
+ * the table.
  */
 export function ProjectEvaluatorsTabSkeleton() {
   return (
@@ -169,7 +177,12 @@ export function ProjectEvaluatorsTabSkeleton() {
         >
           <ChartPanelStripSkeleton />
         </View>
-        <SearchBarSkeleton trailingControlWidth="calc(11 * var(--global-dimension-size-100))" />
+        <SearchBarSkeleton
+          trailingControlWidths={[
+            "calc(11 * var(--global-dimension-size-100))",
+            "calc(14 * var(--global-dimension-size-100))",
+          ]}
+        />
         <div css={tableScrollCSS}>
           <TableSkeleton rowCount="fill" />
         </div>
