@@ -2,7 +2,7 @@ name: Factory Repro
 
 on:
   issues:
-    types: [opened, labeled]
+    types: [labeled]
 
 permissions:
   contents: read
@@ -10,11 +10,7 @@ permissions:
 
 jobs:
   reproduce:
-    if: >-
-      github.repository == 'Arize-ai/phoenix' &&
-      ((github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'bug')) ||
-       (github.event.action == 'labeled' &&
-        (github.event.label.name == 'bug' || github.event.label.name == 'factory-repro')))
+    if: github.repository == 'Arize-ai/phoenix' && github.event.label.name == 'factory-repro'
     concurrency:
       group: factory-repro-${{ github.event.issue.number }}
       cancel-in-progress: false
@@ -39,5 +35,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          TRIGGER_LABEL: ${{ github.event.label.name }}
         run: uv run --script factory/repro.py

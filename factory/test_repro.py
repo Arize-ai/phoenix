@@ -1,4 +1,3 @@
-import hashlib
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -7,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 import repro
 from repro import Outcome, ReproReport
-from security_scan import ThreadSnapshot, canonical_json
+from security_scan import ThreadSnapshot
 
 ISSUE_NUMBER = 42
 SHA = "a" * 40
@@ -27,21 +26,19 @@ def issue_run(
     def run_issue(
         *,
         outcome: Outcome = Outcome.REPRODUCED,
-        labels: tuple[str, ...] = ("bug", "cannot reproduce"),
-        manual: bool = False,
+        labels: tuple[str, ...] = ("factory-repro", "cannot reproduce"),
         permission: str = "write",
-        previously_reported: bool = False,
+        previous_report_marker: str | None = None,
         admission_problem: str | None = None,
         edited_during_run: bool = False,
     ) -> tuple[Mock, Mock, Mock, Mock]:
         snapshot: ThreadSnapshot = {"number": ISSUE_NUMBER, "title": "Sorting", "comments": []}
-        marker = f"{repro.REPORT_MARKER}{hashlib.sha256(canonical_json(snapshot)).hexdigest()} -->"
-        if previously_reported:
+        if previous_report_marker is not None:
             snapshot["comments"] = [
                 {
                     "id": 4,
                     "user": {"login": repro.WORKFLOW_LOGIN},
-                    "body": marker + "\nFactory already checked this report.",
+                    "body": f"{previous_report_marker}\nFactory already checked this report.",
                 }
             ]
         edited_snapshot = dict(snapshot, title="Updated issue")
@@ -71,7 +68,6 @@ def issue_run(
             repo="Arize-ai/phoenix",
             issue_number=ISSUE_NUMBER,
             sha=SHA,
-            manual=manual,
             sender="maintainer",
         )
         return gh, scan, run_agent, publish
@@ -92,7 +88,7 @@ def test_definitive_outcome_replaces_stale_label(
     wanted: str,
     stale: str,
 ) -> None:
-    gh, _, _, publish = issue_run(outcome=outcome, labels=("bug", stale))
+    gh, _, _, publish = issue_run(outcome=outcome, labels=("factory-repro", stale))
 
     gh.assert_called_with(
         "issue", "edit", str(ISSUE_NUMBER), "--add-label", wanted, "--remove-label", stale
@@ -124,17 +120,13 @@ def test_rejected_report_never_reaches_reproducer(
     assert "needs maintainer review" in publish.call_args.kwargs["body"]
 
 
-def test_automatic_repro_deduplicates_but_manual_label_can_retry(
+@pytest.mark.parametrize("marker", ["<!-- factory-repro -->", f"<!-- factory-repro:{'a' * 64} -->"])
+def test_earlier_repro_comment_stays_out_of_the_snapshot(
     issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
+    marker: str,
 ) -> None:
-    _, scan, run_agent, publish = issue_run(previously_reported=True)
-    scan.assert_not_called()
-    run_agent.assert_not_called()
-    publish.assert_not_called()
+    _, scan, run_agent, publish = issue_run(previous_report_marker=marker)
 
-    _, scan, run_agent, publish = issue_run(
-        manual=True, labels=("factory-repro",), previously_reported=True
-    )
     assert scan.call_args.kwargs["snapshot"]["comments"] == []
     assert run_agent.call_args.kwargs["snapshot"] == scan.call_args.kwargs["snapshot"]
     publish.assert_called_once()
@@ -143,9 +135,7 @@ def test_automatic_repro_deduplicates_but_manual_label_can_retry(
 def test_manual_repro_requires_write_access(
     issue_run: Callable[..., tuple[Mock, Mock, Mock, Mock]],
 ) -> None:
-    _, scan, run_agent, publish = issue_run(
-        manual=True, labels=("factory-repro",), permission="read"
-    )
+    _, scan, run_agent, publish = issue_run(permission="read")
 
     scan.assert_not_called()
     run_agent.assert_not_called()
@@ -188,12 +178,14 @@ def test_session_mounts_only_the_pinned_public_repo(
     client = Mock()
     snapshot: ThreadSnapshot = {"number": ISSUE_NUMBER, "title": "Sorting", "comments": []}
 
-    repro.start_repro_session(
+    repro.start_investigation_session(
         client=client,
         repo="Arize-ai/phoenix",
         issue_number=ISSUE_NUMBER,
         sha=SHA,
         snapshot=snapshot,
+        system=repro.PUBLIC_ISSUE_PROMPT,
+        lane="repro",
     )
 
     request = client.beta.sessions.create.call_args.kwargs
