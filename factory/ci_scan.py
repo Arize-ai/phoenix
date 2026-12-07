@@ -13,8 +13,8 @@ left to their branch's PR), reads their failing test IDs to skip what an open `c
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
 reads the logs itself and files or updates one issue per failing test with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
-issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed
-to Slack.
+issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed,
+and which jobs failed on infrastructure, to Slack.
 
 The session's token can read Actions and write issues and nothing else, and lives in its own
 vault. The `factory` label is added with a separate token that no session sees.
@@ -42,6 +42,7 @@ from dispatch import (
     format_cost,
     format_session_link,
     list_run_jobs,
+    read_completion_text,
     read_failed_job_log,
     read_lock_id,
     run_gh,
@@ -97,6 +98,11 @@ TRIAGE_OUTCOME = (
     "and gives the classification with its evidence. Infrastructure failures have no issue; "
     "the final message names them."
 )
+
+# The line of the agent's final message that lists the jobs that failed on infrastructure,
+# which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
+INFRA_REPORT_PREFIX = "CI_TRIAGE_INFRA="
+MAX_INFRA_CAUSE_LENGTH = 200
 
 # `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
 # its cell, with the branch under test first.
@@ -426,6 +432,35 @@ def start_triage_session(
     return session.id
 
 
+def parse_infra_report(*, text: str, job_ids: set[int]) -> dict[int, str]:
+    """Return job ID -> cause for the jobs the agent's final message says failed on infrastructure.
+
+    The agent wrote the line after reading untrusted logs, so it is checked: only jobs the
+    kickoff listed are kept, and each cause is cut to one short line. Anything malformed
+    yields nothing.
+    """
+    report_lines = [
+        line for line in text.splitlines() if line.strip().startswith(INFRA_REPORT_PREFIX)
+    ]
+    if not report_lines:
+        return {}
+    try:
+        entries = json.loads(report_lines[-1].strip().removeprefix(INFRA_REPORT_PREFIX))
+    except ValueError:
+        return {}
+    if not isinstance(entries, list):
+        return {}
+    causes: dict[int, str] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        job_id, cause = entry.get("job_id"), entry.get("cause")
+        if type(job_id) is not int or job_id not in job_ids or not isinstance(cause, str):
+            continue
+        causes[job_id] = " ".join(cause.split())[:MAX_INFRA_CAUSE_LENGTH]
+    return causes
+
+
 def read_classification(issue: dict[str, Any]) -> str:
     label_names = {label["name"] for label in issue["labels"]}
     for label in CLASSIFICATION_LABELS:
@@ -434,14 +469,10 @@ def read_classification(issue: dict[str, Any]) -> str:
     return "unclassified"
 
 
-def post_to_slack(
-    *, token: str, channel: str, run: dict[str, Any], lines_by_issue: list[str]
-) -> None:
-    noun = "issue" if len(lines_by_issue) == 1 else "issues"
+def post_to_slack(*, token: str, channel: str, run: dict[str, Any], lines: list[str]) -> None:
     lines = [
-        f"*CI triage* filed {len(lines_by_issue)} {noun} for "
-        f"<{run['html_url']}|{escape_slack(run['name'])} run {run['id']}>:",
-        *lines_by_issue,
+        f"*CI triage* of <{run['html_url']}|{escape_slack(run['name'])} run {run['id']}>:",
+        *lines,
     ]
     request = urllib.request.Request(
         "https://slack.com/api/chat.postMessage",
@@ -588,6 +619,14 @@ def main() -> None:
         }
     )
     slack_lines = []
+    infra_causes: dict[int, str] = {}
+    if idle_event is not None and stop_reason == "end_turn":
+        infra_causes = parse_infra_report(
+            text=read_completion_text(
+                client=client, session_id=session_id, completed_at=idle_event.processed_at
+            ),
+            job_ids={failed_job.job_id for failed_job in to_triage},
+        )
     for issue in sorted(touched_issues, key=lambda issue: issue["createdAt"]):
         is_new = parse_timestamp(issue["createdAt"]) >= session_start
         if issue["number"] in dispatch_numbers:
@@ -611,16 +650,26 @@ def main() -> None:
         )
         if is_new:
             slack_lines.append(
-                f"• <{issue['url']}|#{issue['number']}> {escape_slack(issue['title'])} "
+                f"• filed <{issue['url']}|#{issue['number']}> {escape_slack(issue['title'])} "
                 f"({classification}{suffix})"
             )
     if not touched_issues:
         summary.append("No issues filed or updated.\n")
+    for failed_job in to_triage:
+        if (cause := infra_causes.get(failed_job.job_id)) is None:
+            continue
+        job_url = f"{run['html_url']}/job/{failed_job.job_id}"
+        print(f"infrastructure, no issue: {failed_job.name}: {cause}")
+        summary.append(f"- infrastructure, no issue: [{failed_job.name}]({job_url}): {cause}\n")
+        slack_lines.append(
+            f"• infrastructure, no issue: <{job_url}|{escape_slack(failed_job.name)}>: "
+            f"{escape_slack(cause)}. Rerun the failed jobs to clear it."
+        )
     write_step_summary(summary)
     slack_token = os.environ.get("SLACK_BOT_TOKEN")
     slack_channel = os.environ.get("SLACK_CHANNEL_ID")
     if slack_lines and slack_token and slack_channel:
-        post_to_slack(token=slack_token, channel=slack_channel, run=run, lines_by_issue=slack_lines)
+        post_to_slack(token=slack_token, channel=slack_channel, run=run, lines=slack_lines)
     if stop_reason != "end_turn":
         raise SystemExit(f"The session stopped with {stop_reason}; see the Claude Console.")
 

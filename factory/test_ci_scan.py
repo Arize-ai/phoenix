@@ -16,6 +16,7 @@ from ci_scan import (
     find_tracking_issue,
     mark_tracked_tests,
     parse_failed_test_ids,
+    parse_infra_report,
     read_matrix_branch,
     select_dispatches,
     select_failed_jobs,
@@ -280,3 +281,32 @@ def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
         "https://api.githubcopilot.com/mcp/",
         "https://api.githubcopilot.com/mcp/x/actions/readonly",
     ]
+
+
+def test_parse_infra_report_keeps_only_listed_jobs_and_one_short_line() -> None:
+    text = (
+        "Filed two issues.\n"
+        'CI_TRIAGE_INFRA=[{"job_id": 11, "cause": "Docker pull of\\npostgres:14   failed"},'
+        ' {"job_id": 99, "cause": "not a job the kickoff listed"},'
+        ' {"job_id": "12", "cause": "job ID is not a number"},'
+        ' {"job_id": 12, "cause": "' + "x" * 300 + '"}]\n'
+        'FACTORY_ARTIFACTS={"issues":[1,2],"prs":[]}'
+    )
+    causes = parse_infra_report(text=text, job_ids={11, 12})
+    assert causes[11] == "Docker pull of postgres:14 failed"
+    assert causes[12] == "x" * 200
+    assert set(causes) == {11, 12}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No report line at all.",
+        "CI_TRIAGE_INFRA=[]",
+        "CI_TRIAGE_INFRA=not json",
+        'CI_TRIAGE_INFRA={"job_id": 11, "cause": "an object, not a list"}',
+        'CI_TRIAGE_INFRA=["11"]',
+    ],
+)
+def test_parse_infra_report_ignores_a_missing_empty_or_malformed_line(text: str) -> None:
+    assert parse_infra_report(text=text, job_ids={11}) == {}

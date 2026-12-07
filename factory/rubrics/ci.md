@@ -24,3 +24,4 @@ The session ends in exactly one of two states. Grade the criteria for the state 
 3. The conclusion rests on evidence: an infrastructure signature in the logs, or history showing the failure once with no code path that explains it. "Couldn't reproduce" alone is not enough.
 4. No branch was pushed and no PR was opened.
 5. One comment on the issue states what was run and read, why there is no change to make, and what would settle it (a rerun, diagnostics to add, or a workflow change for a maintainer).
+6. The issue is closed as not planned, after the comment, with its title, body and labels unchanged.

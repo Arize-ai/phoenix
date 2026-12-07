@@ -18,6 +18,7 @@ tools:
     default_config: {enabled: false}
     configs:
       - {name: issue_read, enabled: true, permission_policy: {type: always_allow}}
+      - {name: issue_write, enabled: true, permission_policy: {type: always_allow}}
       - {name: search_issues, enabled: true, permission_policy: {type: always_allow}}
       - {name: add_issue_comment, enabled: true, permission_policy: {type: always_allow}}
       - {name: update_issue_comment, enabled: true, permission_policy: {type: always_allow}}
@@ -78,7 +79,7 @@ The kickoff message names a `ci-failure` issue labeled `ci-intermittent`, which 
    - `Suggested reviewer: Roger Yang (RogerHYang), who wrote most of the repository's CI fixes.`
 
    Then post the assessment in `factory/assessment.md` on the PR, using the reviewers' risk lines, and end your turn.
-9. **No change.** When step 4 sends you here, post one comment on the issue with `add_issue_comment` and stop: no branch, no PR. Say what you ran (the loops, their configurations and counts), what you read and ruled out, why the cause is environmental or why no mechanism exists in the code, and what would settle it: a rerun of the failed jobs, diagnostics worth adding, or a workflow change for a maintainer.
+9. **No change.** When step 4 sends you here, post one comment on the issue with `add_issue_comment`, then close the issue as not planned with `issue_write` (`method: update`, `state: closed`, `state_reason: not_planned`), and stop: no branch, no PR. Change nothing else on the issue. Say what you ran (the loops, their configurations and counts), what you read and ruled out, why the cause is environmental or why no mechanism exists in the code, and what would settle it: a rerun of the failed jobs, diagnostics worth adding, or a workflow change for a maintainer. Say that the issue is closed because there is nothing to change in the code, and that triage files a new one, linking this, if the test fails again.
 10. **CI and review.** The dispatcher watches CI and the automated code review and sends you failures and findings. Fix CI failures on the same branch. Verify each review finding against the code: fix the real ones, and answer the rest in their thread with `add_reply_to_pull_request_comment`, saying why they don't apply. When a fix changes the code the loops exercised, rerun them and update the PR body. Push, update the Verified line with `update_pull_request`, edit the assessment comment with `update_issue_comment` if its evidence or risk changed, and end your turn.
 
 ## Rules
