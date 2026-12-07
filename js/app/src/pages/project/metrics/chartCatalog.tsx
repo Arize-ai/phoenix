@@ -217,9 +217,9 @@ const CHART_DEFINITIONS: Record<
   },
   evaluator_share: {
     name: "Evaluator share",
-    description: "Each evaluator's part of cost, time, or evaluations",
+    description: "Cost, time, or evaluations, with each one's share",
     chartType: "barHorizontal",
-    help: "Each evaluator's part of this project's evaluation cost, evaluation time, or evaluations over the time range. Evaluators with tracing off add no cost or time.",
+    help: "Totals over the time range, and each evaluator's share. Evaluators with tracing off add no cost or time.",
     Panel: EvaluatorSharePanel,
   },
   evaluations_by_evaluator: {

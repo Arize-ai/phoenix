@@ -43,10 +43,9 @@ export const SERVER_EVALUATION_CHARTS: readonly ServerEvaluationChart[] = [
   {
     key: "resourceShare",
     name: "Resource share",
-    description:
-      "Each project's or evaluator's part of cost, time, or evaluations",
+    description: "Cost, time, or evaluations, with each one's share",
     chartType: "barHorizontal",
-    help: "Each project's or evaluator's part of the evaluation cost, evaluation time, or evaluations over the time range. All projects share the same evaluation capacity. Evaluators with tracing off add no cost or time.",
+    help: "Totals over the time range, and each one's share of all projects.",
   },
 ];
 

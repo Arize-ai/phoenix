@@ -33,6 +33,29 @@ export function isResourceShareGrouping(
   return value === "project" || value === "evaluator";
 }
 
+/**
+ * A share chart's title, naming what the bars measure and what each bar is,
+ * since the chart has no axis titles.
+ */
+export function getResourceShareTitle({
+  metric,
+  grouping,
+}: {
+  metric: ResourceShareMetric;
+  grouping: ResourceShareGrouping;
+}): string {
+  switch (metric) {
+    case "cost":
+      return `Cost by ${grouping}`;
+    case "time":
+      return `Evaluation time by ${grouping}`;
+    case "evaluations":
+      return `Evaluation count by ${grouping}`;
+    default:
+      return assertUnreachable(metric);
+  }
+}
+
 export type ResourceShareGroup = {
   readonly evaluatedCount: number;
   readonly failedCount: number;

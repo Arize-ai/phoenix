@@ -87,8 +87,8 @@ import {
 import type { ResourceShareMetric } from "./resourceShare";
 import {
   getResourceShareRows,
+  getResourceShareTitle,
   isTracedResourceShareMetric,
-  RESOURCE_SHARE_METRICS,
 } from "./resourceShare";
 import { ResourceShareChart, ResourceShareMenu } from "./ResourceShareChart";
 
@@ -524,7 +524,6 @@ export function CostOverTimeByEvaluatorTimeSeries(
 
 /** Each evaluator's part of the project's cost, time, or evaluations. */
 export function EvaluatorSharePanel({
-  title,
   subtitle,
   help,
   fillHeight,
@@ -532,12 +531,9 @@ export function EvaluatorSharePanel({
   timeRange,
 }: ProjectMetricChartPanelProps) {
   const [metric, setMetric] = useState<ResourceShareMetric>("cost");
-  const metricLabel = RESOURCE_SHARE_METRICS.find(
-    ({ id }) => id === metric
-  )?.label;
   return (
     <ChartPanel
-      title={`${title} · ${metricLabel}`}
+      title={getResourceShareTitle({ metric, grouping: "evaluator" })}
       subtitle={subtitle}
       help={help}
       fillHeight={fillHeight}

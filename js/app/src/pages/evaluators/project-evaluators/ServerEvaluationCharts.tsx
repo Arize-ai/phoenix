@@ -97,8 +97,8 @@ import type {
 } from "@phoenix/pages/project/metrics/resourceShare";
 import {
   getResourceShareRows,
+  getResourceShareTitle,
   isTracedResourceShareMetric,
-  RESOURCE_SHARE_METRICS,
 } from "@phoenix/pages/project/metrics/resourceShare";
 import {
   ResourceShareChart,
@@ -631,14 +631,11 @@ function ServerResourceSharePanel({
 }) {
   const [metric, setMetric] = useState<ResourceShareMetric>("cost");
   const [grouping, setGrouping] = useState<ResourceShareGrouping>("project");
-  const metricLabel = RESOURCE_SHARE_METRICS.find(
-    ({ id }) => id === metric
-  )?.label;
   const { data, projectSeries, timeRange, fetchKey } = context;
   const activity = data.evaluationActivity;
   return (
     <ChartPanel
-      title={`${chart.name} · ${metricLabel}`}
+      title={getResourceShareTitle({ metric, grouping })}
       subtitle={
         activity.excludesUntracedEvaluators &&
         isTracedResourceShareMetric(metric)

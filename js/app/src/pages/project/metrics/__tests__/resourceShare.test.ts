@@ -4,6 +4,7 @@ import type { ResourceShareGroup } from "../resourceShare";
 import {
   getEvaluationTimeShares,
   getResourceShareRows,
+  getResourceShareTitle,
 } from "../resourceShare";
 
 type Group = ResourceShareGroup & { id: string };
@@ -99,5 +100,19 @@ describe("getEvaluationTimeShares", () => {
       a: { seconds: 30, share: 0.15 },
       b: { seconds: 90, share: 0.45 },
     });
+  });
+});
+
+describe("getResourceShareTitle", () => {
+  it("names the metric the bars measure and what each bar is", () => {
+    expect(getResourceShareTitle({ metric: "cost", grouping: "project" })).toBe(
+      "Cost by project"
+    );
+    expect(
+      getResourceShareTitle({ metric: "time", grouping: "evaluator" })
+    ).toBe("Evaluation time by evaluator");
+    expect(
+      getResourceShareTitle({ metric: "evaluations", grouping: "project" })
+    ).toBe("Evaluation count by project");
   });
 });

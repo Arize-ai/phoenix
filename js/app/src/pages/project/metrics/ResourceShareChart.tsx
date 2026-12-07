@@ -93,7 +93,7 @@ function ResourceShareTooltipContent({
         value={formatResourceShareValue({ value: row.value, metric })}
       />
       <Text size="S" color="text-700">
-        {`${formatShare(row.share)} of the total`}
+        {`${formatShare(row.share)} of total`}
       </Text>
     </ChartTooltip>
   );
@@ -216,7 +216,7 @@ export function ResourceShareMenu({
       <Popover placement="bottom end">
         <View padding="size-100">
           <div css={menuFieldCSS}>
-            <Label id={metricLabelId}>Show</Label>
+            <Label id={metricLabelId}>X axis</Label>
             <SegmentedControl
               aria-labelledby={metricLabelId}
               size="S"
@@ -237,7 +237,7 @@ export function ResourceShareMenu({
           {grouping != null && onGroupingChange != null ? (
             <View paddingTop="size-100">
               <div css={menuFieldCSS}>
-                <Label id={groupingLabelId}>Group by</Label>
+                <Label id={groupingLabelId}>Y axis</Label>
                 <SegmentedControl
                   aria-labelledby={groupingLabelId}
                   size="S"
