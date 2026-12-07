@@ -79,6 +79,42 @@ class ReferenceSpanCost:
             return None
         return (self.prompt_cost or 0.0) + (self.completion_cost or 0.0)
 
+    # The `span_costs` token columns, as `SpanCost.append_detail` leaves them at ingestion: each
+    # side is the sum of its details' tokens, and stays null when no detail on that side carries
+    # any (a detail with null or zero tokens adds nothing). The seeder writes these values.
+    @property
+    def prompt_tokens(self) -> Optional[float]:
+        return self._side_tokens(is_prompt=True)
+
+    @property
+    def completion_tokens(self) -> Optional[float]:
+        return self._side_tokens(is_prompt=False)
+
+    @property
+    def total_tokens(self) -> Optional[float]:
+        if self.prompt_tokens is None and self.completion_tokens is None:
+            return None
+        return (self.prompt_tokens or 0.0) + (self.completion_tokens or 0.0)
+
+    def _side_tokens(self, is_prompt: bool) -> Optional[float]:
+        tokens = [
+            detail.tokens
+            for detail in self.details
+            if detail.is_prompt is is_prompt and detail.tokens
+        ]
+        return sum(tokens) if tokens else None
+
+
+def token_cost(prompt: Optional[int] = None, completion: Optional[int] = None) -> ReferenceSpanCost:
+    """The unpriced `span_costs` row ingestion writes for a span with token counts: the tokens,
+    and no cost."""
+    details = []
+    if prompt is not None:
+        details.append(ReferenceCostDetail("input", True, tokens=float(prompt)))
+    if completion is not None:
+        details.append(ReferenceCostDetail("output", False, tokens=float(completion)))
+    return ReferenceSpanCost(details=tuple(details))
+
 
 @dataclass(frozen=True)
 class ReferenceSpan:
@@ -86,12 +122,15 @@ class ReferenceSpan:
     span_kind: str = "LLM"
     status_code: str = "OK"
     latency_ms: float = 100.0
+    # The `spans` token columns. Only the per-span element fields read them; the session's token
+    # aggregates read the span's cost.
     llm_token_count_prompt: Optional[int] = None
     llm_token_count_completion: Optional[int] = None
     annotations: tuple[ReferenceAnnotation, ...] = ()
     cost: Optional[ReferenceSpanCost] = None
     attributes: Optional[Mapping[str, Any]] = None
     # The root-span names read parentless spans only, so a child span's IO is not the session's.
+    # A span that is not a root is a child of its turn's first span.
     is_root: bool = True
 
     @property
@@ -109,6 +148,27 @@ class ReferenceTurn:
     @property
     def end_time(self) -> datetime:
         return self.start_time + timedelta(milliseconds=self.latency_ms)
+
+    def children(self, span: ReferenceSpan) -> tuple[ReferenceSpan, ...]:
+        """The turn is one level deep: its first span parents every span that is not a root."""
+        if not self.spans or span is not self.spans[0]:
+            return ()
+        return tuple(child for child in self.spans[1:] if not child.is_root)
+
+    @property
+    def counted_span_costs(self) -> tuple[ReferenceSpanCost, ...]:
+        """The costs the session aggregates sum: every span's cost, whatever the span's kind,
+        except a wrapper's — a span with a direct child of exactly its kind that has a cost of
+        its own. A child with no cost, or of another kind, doesn't make a wrapper."""
+        return tuple(
+            span.cost
+            for span in self.spans
+            if span.cost is not None
+            and not any(
+                child.cost is not None and child.span_kind == span.span_kind
+                for child in self.children(span)
+            )
+        )
 
 
 @dataclass(frozen=True)
@@ -157,7 +217,13 @@ class ReferenceSession:
 
     @property
     def span_costs(self) -> tuple[ReferenceSpanCost, ...]:
+        """Every span's cost — what the detail iterable reads."""
         return tuple(span.cost for span in self.spans if span.cost is not None)
+
+    @property
+    def counted_span_costs(self) -> tuple[ReferenceSpanCost, ...]:
+        """The costs the token and cost aggregates sum, which leave out wrappers."""
+        return tuple(cost for turn in self.turns for cost in turn.counted_span_costs)
 
     @property
     def duration_ms(self) -> float:
@@ -173,29 +239,31 @@ class ReferenceSession:
             1 for turn in self.turns if any(span.status_code == "ERROR" for span in turn.spans)
         )
 
+    # The token and cost aggregates sum the session's counted span costs. The `spans` token
+    # columns play no part: a span with token columns and no cost adds nothing.
     @property
     def token_count_prompt(self) -> int:
-        return sum(span.llm_token_count_prompt or 0 for span in self._llm_spans)
+        return int(sum(cost.prompt_tokens or 0.0 for cost in self.counted_span_costs))
 
     @property
     def token_count_completion(self) -> int:
-        return sum(span.llm_token_count_completion or 0 for span in self._llm_spans)
+        return int(sum(cost.completion_tokens or 0.0 for cost in self.counted_span_costs))
 
     @property
     def token_count_total(self) -> int:
-        return sum(span.llm_token_count_total for span in self._llm_spans)
+        return int(sum(cost.total_tokens or 0.0 for cost in self.counted_span_costs))
 
     @property
     def prompt_cost(self) -> float:
-        return sum(cost.prompt_cost or 0.0 for cost in self.span_costs)
+        return sum(cost.prompt_cost or 0.0 for cost in self.counted_span_costs)
 
     @property
     def completion_cost(self) -> float:
-        return sum(cost.completion_cost or 0.0 for cost in self.span_costs)
+        return sum(cost.completion_cost or 0.0 for cost in self.counted_span_costs)
 
     @property
     def total_cost(self) -> float:
-        return sum(cost.total_cost or 0.0 for cost in self.span_costs)
+        return sum(cost.total_cost or 0.0 for cost in self.counted_span_costs)
 
     @property
     def tool_span_count(self) -> int:
@@ -204,10 +272,6 @@ class ReferenceSession:
     @property
     def llm_span_count(self) -> int:
         return self._span_kind_count("LLM")
-
-    @property
-    def _llm_spans(self) -> tuple[ReferenceSpan, ...]:
-        return tuple(span for span in self.spans if span.span_kind == "LLM")
 
     def _span_kind_count(self, span_kind: str) -> int:
         return sum(1 for span in self.spans if span.span_kind == span_kind.upper())
@@ -699,8 +763,11 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=100.0,
                         llm_token_count_prompt=10,
                         llm_token_count_completion=5,
+                        cost=token_cost(10, 5),
                         attributes={"input": {"value": "hello there"}},
                     ),
+                    # Token columns (20 + 5) that disagree with the cost's tokens (50): the
+                    # session's token aggregates follow the cost.
                     ReferenceSpan(
                         name="chat",
                         latency_ms=200.0,
@@ -738,6 +805,7 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=100.0,
                         llm_token_count_prompt=1,
                         llm_token_count_completion=1,
+                        cost=token_cost(1, 1),
                         attributes={"input": {"value": "please refund my order"}},
                     ),
                     # A child span: its input is not the session's, so `any_input` must not see it.
@@ -760,6 +828,7 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=1500.0,
                         llm_token_count_prompt=2,
                         llm_token_count_completion=2,
+                        cost=token_cost(2, 2),
                         attributes={"output": {"value": "sorry about that"}},
                     ),
                 ),
@@ -782,7 +851,12 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                 latency_ms=500.0,
                 spans=(
                     ReferenceSpan(name="chat", latency_ms=100.0),
-                    ReferenceSpan(name="chat", latency_ms=300.0, llm_token_count_prompt=50),
+                    ReferenceSpan(
+                        name="chat",
+                        latency_ms=300.0,
+                        llm_token_count_prompt=50,
+                        cost=token_cost(50),
+                    ),
                 ),
             ),
         ),
@@ -818,6 +892,7 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=5900.0,
                         llm_token_count_prompt=100,
                         llm_token_count_completion=100,
+                        cost=token_cost(100, 100),
                         attributes={"input": {"value": "Hello Slow"}},
                     ),
                 ),
@@ -831,6 +906,7 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=6800.0,
                         llm_token_count_prompt=100,
                         llm_token_count_completion=100,
+                        cost=token_cost(100, 100),
                         attributes={"output": {"value": "done"}},
                     ),
                 ),
@@ -851,6 +927,7 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
                         latency_ms=100.0,
                         llm_token_count_prompt=5,
                         llm_token_count_completion=5,
+                        cost=token_cost(5, 5),
                         annotations=(
                             ReferenceAnnotation(name="Hallucination", label="correct", score=0.8),
                         ),
@@ -1004,6 +1081,210 @@ FIXTURE_SESSIONS: tuple[ReferenceSession, ...] = (
             ),
         ),
     ),
+    # The sessions below pin which `span_costs` rows the token and cost aggregates sum. Their
+    # costs are binary fractions, so the sums are exact on both sides.
+    #
+    # An LLM span with token columns and no cost: the aggregates read 0.
+    ReferenceSession(
+        session_id="tokens-no-cost",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=1),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(
+                        name="chat", llm_token_count_prompt=40, llm_token_count_completion=2
+                    ),
+                ),
+            ),
+        ),
+    ),
+    # An LLM span wrapping an LLM span, each with a cost: the wrapper's is skipped, in tokens
+    # and in cost. The detail iterable still reads both.
+    ReferenceSession(
+        session_id="llm-wrapper",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=1),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(
+                        name="wrapper",
+                        llm_token_count_prompt=20,
+                        llm_token_count_completion=10,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.25,
+                            completion_cost=0.125,
+                            details=(
+                                ReferenceCostDetail("input", True, 0.25, 20.0, 0.0125),
+                                ReferenceCostDetail("output", False, 0.125, 10.0, 0.0125),
+                            ),
+                        ),
+                    ),
+                    ReferenceSpan(
+                        name="call",
+                        is_root=False,
+                        llm_token_count_prompt=20,
+                        llm_token_count_completion=10,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.25,
+                            completion_cost=0.125,
+                            details=(
+                                ReferenceCostDetail("input", True, 0.25, 20.0, 0.0125),
+                                ReferenceCostDetail("output", False, 0.125, 10.0, 0.0125),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    ),
+    # DECISION and EMBEDDING spans with costs count, under a root with neither tokens nor cost.
+    # The embedding has prompt tokens only, so its completion side is null.
+    ReferenceSession(
+        session_id="priced-kinds",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=1),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(name="pipeline", span_kind="CHAIN"),
+                    ReferenceSpan(
+                        name="route",
+                        span_kind="DECISION",
+                        is_root=False,
+                        llm_token_count_prompt=30,
+                        llm_token_count_completion=4,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.5,
+                            completion_cost=0.0625,
+                            details=(
+                                ReferenceCostDetail("input", True, 0.5, 30.0),
+                                ReferenceCostDetail("output", False, 0.0625, 4.0),
+                            ),
+                        ),
+                    ),
+                    ReferenceSpan(
+                        name="embed",
+                        span_kind="EMBEDDING",
+                        is_root=False,
+                        llm_token_count_prompt=60,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.03125,
+                            details=(ReferenceCostDetail("input", True, 0.03125, 60.0),),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    ),
+    # An LLM span over a DECISION span, each with a cost: the kinds differ, so both count.
+    ReferenceSession(
+        session_id="llm-over-decision",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=1),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(
+                        name="chat",
+                        llm_token_count_prompt=11,
+                        llm_token_count_completion=1,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.125,
+                            details=(
+                                ReferenceCostDetail("input", True, 0.125, 11.0),
+                                ReferenceCostDetail("output", False, None, 1.0),
+                            ),
+                        ),
+                    ),
+                    ReferenceSpan(
+                        name="route",
+                        span_kind="DECISION",
+                        is_root=False,
+                        llm_token_count_prompt=5,
+                        llm_token_count_completion=2,
+                        cost=ReferenceSpanCost(
+                            completion_cost=0.5,
+                            details=(
+                                ReferenceCostDetail("input", True, None, 5.0),
+                                ReferenceCostDetail("output", False, 0.5, 2.0),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    ),
+    # An LLM span with a cost over an LLM span without one: the parent is no wrapper, and counts.
+    ReferenceSession(
+        session_id="llm-over-uncosted-llm",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=1),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(
+                        name="chat",
+                        llm_token_count_prompt=13,
+                        llm_token_count_completion=3,
+                        cost=ReferenceSpanCost(
+                            prompt_cost=0.0625,
+                            details=(
+                                ReferenceCostDetail("input", True, 0.0625, 13.0),
+                                ReferenceCostDetail("output", False, None, 3.0),
+                            ),
+                        ),
+                    ),
+                    ReferenceSpan(
+                        name="inner",
+                        is_root=False,
+                        llm_token_count_prompt=13,
+                        llm_token_count_completion=3,
+                    ),
+                ),
+            ),
+        ),
+    ),
+    # The rule is applied span by span and summed over the session's traces. The first turn's
+    # wrapper is skipped for its LLM child, though a DECISION child sits beside it; the second
+    # turn's root is a sibling root's peer, not its parent, so both of its LLM spans count.
+    ReferenceSession(
+        session_id="wrapper-turns",
+        start_time=_BASE_TIME,
+        end_time=_BASE_TIME + timedelta(seconds=20),
+        turns=(
+            ReferenceTurn(
+                start_time=_BASE_TIME,
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(name="wrapper", cost=token_cost(400, 40)),
+                    ReferenceSpan(
+                        name="route", span_kind="DECISION", is_root=False, cost=token_cost(64, 1)
+                    ),
+                    ReferenceSpan(name="call", is_root=False, cost=token_cost(32, 2)),
+                ),
+            ),
+            ReferenceTurn(
+                start_time=_BASE_TIME + timedelta(seconds=10),
+                latency_ms=100.0,
+                spans=(
+                    ReferenceSpan(name="chat", cost=token_cost(16, 4)),
+                    ReferenceSpan(name="chat", cost=token_cost(8)),
+                ),
+            ),
+        ),
+    ),
 )
 
 DIFFERENTIAL_CONDITIONS: tuple[str, ...] = (
@@ -1119,6 +1400,42 @@ DIFFERENTIAL_CONDITIONS: tuple[str, ...] = (
     'any(a.name == "Quality" and a.identifier == "third" for a in session_annotations)',
     'any(a.identifier == "" for a in session_annotations)',
     'any(a.identifier == "second" for a in span_annotations)',
+    # The token aggregates sum `span_costs`, not the `spans` token columns: a cost whose tokens
+    # differ from the columns wins, and token columns with no cost count for nothing.
+    "token_count_total == 300",
+    "token_count_prompt == 100 and token_count_completion == 200",
+    "token_count_total == 65",
+    "token_count_total == 0",
+    "token_count_total == 0 and any(s.llm_token_count_total > 0 for s in spans)",
+    "token_count_total > 0",
+    "token_count_prompt > 20",
+    "token_count_completion >= 5",
+    "token_count_completion == 0 and token_count_prompt > 0",
+    "token_count_prompt + token_count_completion == token_count_total",
+    'sum(s.llm_token_count_prompt for s in spans if s.span_kind == "LLM") > token_count_prompt',
+    'sum(s.llm_token_count_prompt for s in spans if s.span_kind == "LLM") < token_count_prompt',
+    # Every span with a cost counts, whatever its kind.
+    "token_count_total > 0 and llm_span_count == 0",
+    "token_count_total == 94",
+    'token_count_total == 19 and any(s.span_kind == "DECISION" for s in spans)',
+    "token_count_total == 16",
+    # A span wrapping a same-kind span with a cost is skipped, in tokens and in cost; the
+    # detail iterable still reads its details.
+    "token_count_total == 30",
+    "token_count_total == 127",
+    "total_cost == 0.375",
+    "total_cost == 0.75",
+    "prompt_cost == 0.25 and completion_cost == 0.125",
+    "prompt_cost == 0.53125",
+    "total_cost == 0.625",
+    "completion_cost > 0.4",
+    "completion_cost == 0 and prompt_cost > 0",
+    "total_cost == 0",
+    "prompt_cost + completion_cost == total_cost",
+    "sum(d.tokens for d in span_cost_details) > token_count_total",
+    "sum(d.tokens for d in span_cost_details) == token_count_total",
+    "sum(d.cost for d in span_cost_details) > total_cost",
+    "sum(d.cost for d in span_cost_details) == total_cost",
 )
 
 # Point access and equivalent quantification over `session_annotations` are two grammars over one

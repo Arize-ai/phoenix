@@ -21,9 +21,9 @@ from strawberry.relay import GlobalID
 
 from phoenix.datetime_utils import normalize_datetime
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, token_counts_by_trace
+from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.insertion.helpers import as_kv, insert_on_conflict
-from phoenix.db.trace_aggregates import error_count_by_trace
+from phoenix.db.trace_aggregates import TRACE_ROWID, error_count_by_trace, token_counts_by_trace
 from phoenix.server.api.helpers.annotations import get_note_identifier
 from phoenix.server.api.routers.v1.annotations import TraceAnnotationData
 from phoenix.server.api.routers.v1.models import IsoDatetime
@@ -330,10 +330,12 @@ async def list_project_traces(
         traces = [trace for trace, _ in rows]
         trace_rowids = [t.id for t in traces]
 
-        # Batch-fetch leaf-LLM token counts (one query per page, not per row)
+        # Batch-fetch token counts (one query per page, not per row). A trace with no
+        # `span_costs` rows has no row here and defaults to zero.
         tokens_by_trace: dict[int, tuple[int, int]] = {}
-        for row in (await session.execute(token_counts_by_trace(trace_rowids))).all():
-            tokens_by_trace[row.id_] = (row.prompt, row.completion)
+        token_counts_stmt = token_counts_by_trace().as_grouped_subquery(keys=trace_rowids)
+        for row in (await session.execute(token_counts_stmt)).all():
+            tokens_by_trace[row._mapping[TRACE_ROWID]] = (row.prompt, row.completion)
 
         # Optionally batch-fetch full span details (column projection to avoid
         # loading heavy attributes/events JSON blobs that aren't in the response)

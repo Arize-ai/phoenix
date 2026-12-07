@@ -12,7 +12,14 @@ from phoenix.server.api.types.Trace import Trace
 from phoenix.server.types import DbSessionFactory
 from tests.unit.graphql import AsyncGraphQLClient
 
-from ...._helpers import _add_project, _add_project_session, _add_span, _add_trace, _node
+from ...._helpers import (
+    _add_project,
+    _add_project_session,
+    _add_span,
+    _add_span_costs_for_token_columns,
+    _add_trace,
+    _node,
+)
 
 _LONG_FIRST_INPUT = "i" * 110
 _LONG_LAST_OUTPUT = "o" * 110
@@ -104,6 +111,7 @@ class TestProjectSession:
                     llm_token_count_completion=4,
                 )
             )
+            await _add_span_costs_for_token_columns(session, spans)
 
             # Add session annotations for testing
             session_annotation_1 = models.ProjectSessionAnnotation(

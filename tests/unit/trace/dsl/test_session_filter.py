@@ -825,6 +825,9 @@ async def _seed_reference_session(
                     prompt_cost=cost.prompt_cost,
                     completion_cost=cost.completion_cost,
                     total_cost=cost.total_cost,
+                    prompt_tokens=cost.prompt_tokens,
+                    completion_tokens=cost.completion_tokens,
+                    total_tokens=cost.total_tokens,
                 )
                 session.add(span_cost)
                 await session.flush()

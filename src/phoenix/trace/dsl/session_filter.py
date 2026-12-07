@@ -366,14 +366,16 @@ SESSION_FILTER_DESCRIPTIONS: typing.Mapping[str, str] = MappingProxyType(
             "Number of traces in the session containing an errored span; 0 when absent, never null."
         ),
         "token_count_prompt": (
-            "Total LLM prompt tokens across the session's spans; 0 when absent, never null."
+            "Prompt (input) tokens summed across the session's LLM, DECISION and EMBEDDING spans; "
+            "0 when absent, never null."
         ),
         "token_count_completion": (
-            "Total LLM completion tokens across the session's spans; 0 when absent, never null."
+            "Completion (output) tokens summed across the session's LLM and DECISION spans; "
+            "0 when absent, never null."
         ),
         "token_count_total": (
-            "Total LLM tokens (prompt + completion) across the session's spans; "
-            "0 when absent, never null."
+            "Prompt and completion tokens summed across the session's LLM, DECISION and "
+            "EMBEDDING spans; 0 when absent, never null."
         ),
         "prompt_cost": (
             "Total prompt cost across the session's spans; "

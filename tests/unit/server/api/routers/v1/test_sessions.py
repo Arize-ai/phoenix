@@ -735,23 +735,34 @@ async def _insert_session_with_token_spans(
         )
         session.add(trace)
         await session.flush()
+        span = models.Span(
+            name=token_hex(4),
+            span_id=token_hex(8),
+            parent_id=None,
+            span_kind="LLM",
+            start_time=now,
+            end_time=now,
+            status_code="OK",
+            status_message="",
+            cumulative_error_count=0,
+            cumulative_llm_token_count_prompt=prompt,
+            cumulative_llm_token_count_completion=completion,
+            llm_token_count_prompt=prompt,
+            llm_token_count_completion=completion,
+            attributes={},
+            trace_rowid=trace.id,
+        )
+        session.add(span)
+        await session.flush()
+        # Token counts are read from `span_costs`.
         session.add(
-            models.Span(
-                name=token_hex(4),
-                span_id=token_hex(8),
-                parent_id=None,
-                span_kind="LLM",
-                start_time=now,
-                end_time=now,
-                status_code="OK",
-                status_message="",
-                cumulative_error_count=0,
-                cumulative_llm_token_count_prompt=prompt,
-                cumulative_llm_token_count_completion=completion,
-                llm_token_count_prompt=prompt,
-                llm_token_count_completion=completion,
-                attributes={},
+            models.SpanCost(
+                span_rowid=span.id,
                 trace_rowid=trace.id,
+                span_start_time=now,
+                prompt_tokens=prompt,
+                completion_tokens=completion,
+                total_tokens=prompt + completion,
             )
         )
         await session.flush()

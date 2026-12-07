@@ -4,12 +4,13 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import Integer, cast, func, or_, select
 from sqlalchemy.sql.elements import KeyedColumnElement
 from sqlalchemy.sql.expression import ColumnElement, Select
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 
 TRACE_ROWID = "trace_rowid"
 SPAN_ROWID = "span_rowid"
@@ -104,22 +105,31 @@ def error_count_by_trace() -> TraceAggregate:
     )
 
 
+def _token_sum(column: Any) -> Any:
+    # `span_costs` token columns are floats; token totals are whole numbers everywhere else.
+    return cast(func.coalesce(func.sum(column), 0), Integer)
+
+
 def token_counts_by_trace() -> TraceAggregate:
-    """Leaf LLM token totals per trace, exposed as prompt, completion, and total."""
+    """Token totals per trace, exposed as prompt, completion, and total.
+
+    Sums `span_costs`, the source of token statistics, so LLM, DECISION and EMBEDDING spans all
+    count. A span that wraps a same-kind span is skipped (`span_cost_has_same_kind_child`).
+    """
     return TraceAggregate(
-        group_key=models.Span.trace_rowid,
+        group_key=models.SpanCost.trace_rowid,
         values=(
-            func.sum(func.coalesce(models.Span.llm_token_count_prompt, 0)).label("prompt"),
-            func.sum(func.coalesce(models.Span.llm_token_count_completion, 0)).label("completion"),
-            func.sum(models.Span.llm_token_count_total).label("total"),
+            _token_sum(models.SpanCost.prompt_tokens).label("prompt"),
+            _token_sum(models.SpanCost.completion_tokens).label("completion"),
+            _token_sum(models.SpanCost.total_tokens).label("total"),
         ),
-        source=models.Span,
-        where=(func.upper(models.Span.span_kind) == "LLM",),
+        source=models.SpanCost,
+        where=(~span_cost_has_same_kind_child(),),
     )
 
 
 def cost_summary_by_trace() -> TraceAggregate:
-    """Span-cost totals per trace."""
+    """Span-cost totals per trace. Skips the same wrapper spans as `token_counts_by_trace`."""
     return TraceAggregate(
         group_key=models.SpanCost.trace_rowid,
         values=(
@@ -128,6 +138,7 @@ def cost_summary_by_trace() -> TraceAggregate:
             func.coalesce(func.sum(models.SpanCost.total_cost), 0).label("total_cost"),
         ),
         source=models.SpanCost,
+        where=(~span_cost_has_same_kind_child(),),
     )
 
 

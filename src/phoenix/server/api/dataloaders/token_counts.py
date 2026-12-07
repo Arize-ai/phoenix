@@ -3,13 +3,13 @@ from datetime import datetime
 from typing import Any, Literal, Optional
 
 from cachetools import LFUCache, TTLCache
-from sqlalchemy import ColumnElement, Select, func, select
-from sqlalchemy.orm import aliased
+from sqlalchemy import Integer, Select, cast, func, select
 from sqlalchemy.sql.functions import coalesce
 from strawberry.dataloader import AbstractCache, DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.cache import TwoTierCache
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.types import DbSessionFactory
@@ -95,25 +95,16 @@ class TokenCountDataLoader(DataLoader[Key, Result]):
         return results
 
 
-def _has_llm_child() -> ColumnElement[bool]:
-    child = aliased(models.Span, name="child_span")
-    # Span IDs are unique across traces, so parent_id alone identifies the parent.
-    return (
-        select(1)
-        .where(child.parent_id == models.Span.span_id)
-        .where(func.upper(child.span_kind) == "LLM")
-        .exists()
-    )
-
-
 def _get_stmt(
     segment: Segment,
     *params: Param,
 ) -> Select[*tuple[Any, ...]]:
     (start_time, end_time), filter_condition = segment
-    prompt = coalesce(func.sum(models.Span.llm_token_count_prompt), 0)
-    completion = coalesce(func.sum(models.Span.llm_token_count_completion), 0)
-    total = prompt + completion
+    # `span_costs` is the source of token statistics, so LLM, DECISION and EMBEDDING spans
+    # all count. Its token columns are floats; the totals are whole numbers.
+    prompt = cast(coalesce(func.sum(models.SpanCost.prompt_tokens), 0), Integer)
+    completion = cast(coalesce(func.sum(models.SpanCost.completion_tokens), 0), Integer)
+    total = cast(coalesce(func.sum(models.SpanCost.total_tokens), 0), Integer)
     pid = models.Trace.project_rowid
     stmt: Select[*tuple[Any, ...]] = (
         select(
@@ -122,18 +113,17 @@ def _get_stmt(
             completion.label("completion"),
             total.label("total"),
         )
-        .join_from(models.Trace, models.Span)
+        .join_from(models.Trace, models.SpanCost, models.SpanCost.trace_rowid == models.Trace.id)
         # Wrapping spans can repeat their children's token counts (#12768).
-        .where(func.upper(models.Span.span_kind) == "LLM")
-        .where(~_has_llm_child())
+        .where(~span_cost_has_same_kind_child())
         .group_by(pid)
     )
     if start_time:
-        stmt = stmt.where(start_time <= models.Span.start_time)
+        stmt = stmt.where(start_time <= models.SpanCost.span_start_time)
     if end_time:
-        stmt = stmt.where(models.Span.start_time < end_time)
+        stmt = stmt.where(models.SpanCost.span_start_time < end_time)
     if filter_condition:
         sf = SpanFilter(filter_condition)
-        stmt = sf(stmt)
+        stmt = sf(stmt.join(models.Span, models.Span.id == models.SpanCost.span_rowid))
     stmt = stmt.where(pid.in_([rowid for rowid, _ in params]))
     return stmt
