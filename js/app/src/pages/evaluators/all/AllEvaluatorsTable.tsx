@@ -1,4 +1,5 @@
 import type {
+  ColumnPinningState,
   OnChangeFn,
   RowSelectionState,
   SortingState,
@@ -16,19 +17,25 @@ import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKind
 import { EvaluatorSelectionToolbar } from "@phoenix/components/evaluators/EvaluatorSelectionToolbar";
 import { ProjectLink } from "@phoenix/components/project/ProjectLink";
 import {
+  ACTIONS_COLUMN_ID,
   CHECKBOX_COLUMN_ID,
   createRowSelectionColumn,
   useShiftClickRowSelection,
 } from "@phoenix/components/table";
-import { selectableTableCSS } from "@phoenix/components/table/styles";
+import {
+  getCommonPinningStyles,
+  selectableTableCSS,
+} from "@phoenix/components/table/styles";
 import { TableColumnHeader } from "@phoenix/components/table/TableColumnHeader";
 import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
+import { DatasetEvaluatorRowActions } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorRowActions";
 import type { AllEvaluatorsTableQuery } from "@phoenix/pages/evaluators/all/__generated__/AllEvaluatorsTableQuery.graphql";
 import { DeleteAllEvaluatorsDialog } from "@phoenix/pages/evaluators/all/DeleteAllEvaluatorsDialog";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
+import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 
 type QueryData = AllEvaluatorsTableQuery["response"];
@@ -45,6 +52,13 @@ export const ALL_EVALUATORS_DEFAULT_SORTING: SortingState = [
   { id: "createdAt", desc: true },
 ];
 
+// Module-level so the pinning keeps its identity across renders: tanstack's
+// v9 store compares state slices by reference.
+const COLUMN_PINNING = {
+  start: [CHECKBOX_COLUMN_ID],
+  end: [ACTIONS_COLUMN_ID],
+} satisfies ColumnPinningState;
+
 type TableRow = {
   id: string;
   name: string;
@@ -54,6 +68,7 @@ type TableRow = {
   detailsPath: string;
   attachedTo: {
     type: "project" | "dataset";
+    id: string;
     name: string;
     path: string;
   };
@@ -222,6 +237,7 @@ export function AllEvaluatorsTable({
         detailsPath: `${projectPath}/${encodeURIComponent(node.id)}`,
         attachedTo: {
           type: "project",
+          id: node.project.id,
           name: node.project.name,
           path: projectPath,
         },
@@ -239,6 +255,7 @@ export function AllEvaluatorsTable({
       detailsPath: `/datasets/${node.dataset.id}/evaluators/${node.id}`,
       attachedTo: {
         type: "dataset",
+        id: node.dataset.id,
         name: node.dataset.name,
         path: `/datasets/${node.dataset.id}`,
       },
@@ -263,11 +280,40 @@ export function AllEvaluatorsTable({
   const { selectRow } = useShiftClickRowSelection<TableRow>({
     resetKey: data,
   });
+  // Pinned to the right edge like the prompts table's actions column.
+  const actionsColumn: ColumnDef<TableRow> = {
+    id: ACTIONS_COLUMN_ID,
+    header: "",
+    size: 150,
+    enableSorting: false,
+    cell: ({ row }) =>
+      row.original.attachedTo.type === "project" ? (
+        <ProjectEvaluatorRowActions
+          projectEvaluatorId={row.original.id}
+          evaluatorKind={row.original.kind}
+          evaluatorName={row.original.name}
+          onEdit={() => navigate(`${row.original.detailsPath}/edit`)}
+          onDeleted={refetch}
+        />
+      ) : (
+        <DatasetEvaluatorRowActions
+          datasetEvaluatorId={row.original.id}
+          datasetId={row.original.attachedTo.id}
+          evaluatorKind={row.original.kind}
+          evaluatorName={row.original.name}
+          onDeleted={refetch}
+        />
+      ),
+  };
   const table = useTable({
     features: appTableFeatures,
     data: rows,
-    columns: [createRowSelectionColumn<TableRow>({ selectRow }), ...columns],
-    state: { sorting, rowSelection },
+    columns: [
+      createRowSelectionColumn<TableRow>({ selectRow }),
+      ...columns,
+      actionsColumn,
+    ],
+    state: { sorting, rowSelection, columnPinning: COLUMN_PINNING },
     onSortingChange,
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
@@ -284,7 +330,15 @@ export function AllEvaluatorsTable({
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>
               {headerGroup.headers.map((header) => (
-                <TableColumnHeader key={header.id} header={header} />
+                <TableColumnHeader
+                  key={header.id}
+                  header={header}
+                  style={
+                    header.column.getIsPinned()
+                      ? { ...getCommonPinningStyles(header.column), zIndex: 3 }
+                      : undefined
+                  }
+                />
               ))}
             </tr>
           ))}
@@ -312,7 +366,7 @@ export function AllEvaluatorsTable({
                   <td
                     key={cell.id}
                     style={{
-                      width: cell.column.getSize(),
+                      ...getCommonPinningStyles(cell.column),
                       maxWidth: cell.column.getSize(),
                       overflow: "hidden",
                       whiteSpace: "nowrap",
