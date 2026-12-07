@@ -1,5 +1,6 @@
 import type { AnnotationConfig } from "@phoenix/components/annotation";
 import type { PlaygroundEvaluatorTask } from "@phoenix/store/playground";
+import { getEvaluatorAnnotationName } from "@phoenix/utils/evaluatorAnnotationNames";
 
 import type {
   EvaluatorOutput,
@@ -7,7 +8,6 @@ import type {
   ExpectedOutput,
 } from "../evaluators/evaluatorResults";
 import {
-  getEvaluatorAnnotationName,
   getExpectedVerdict,
   toEvaluatorOutput,
 } from "../evaluators/evaluatorResults";
