@@ -22,11 +22,10 @@ CREATE TABLE annotation_configs (
 -- Table: decision_labels
 -- ----------------------
 CREATE TABLE decision_labels (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name VARCHAR NOT NULL,
     description VARCHAR,
-    color VARCHAR,
-    CONSTRAINT pk_decision_labels PRIMARY KEY (id)
+    color VARCHAR
 );
 
 CREATE UNIQUE INDEX ix_decision_labels_name ON decision_labels (name);
@@ -56,13 +55,12 @@ CREATE TABLE eval_span_cursors (
 -- Table: eval_work_leases
 -- -----------------------
 CREATE TABLE eval_work_leases (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name VARCHAR NOT NULL,
     holder VARCHAR,
     heartbeat_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_eval_work_leases PRIMARY KEY (id),
     CONSTRAINT uq_eval_work_leases_name UNIQUE (name)
 );
 
@@ -717,7 +715,7 @@ CREATE INDEX ix_datasets_dataset_labels_dataset_label_id ON datasets_dataset_lab
 -- Table: decisions
 -- ----------------
 CREATE TABLE decisions (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     source_decision_id INTEGER,
     name VARCHAR NOT NULL,
     description VARCHAR,
@@ -725,7 +723,6 @@ CREATE TABLE decisions (
     user_id INTEGER,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_decisions PRIMARY KEY (id),
     CONSTRAINT fk_decisions_source_decision_id_decisions
         FOREIGN KEY (source_decision_id)
         REFERENCES decisions (id)
@@ -1354,7 +1351,7 @@ CREATE TABLE custom_provider_model_profiles (
 -- Table: decision_versions
 -- ------------------------
 CREATE TABLE decision_versions (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     decision_id INTEGER NOT NULL,
     description VARCHAR,
     user_id INTEGER,
@@ -1368,7 +1365,6 @@ CREATE TABLE decision_versions (
     custom_provider_id INTEGER,
     metadata JSONB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_decision_versions PRIMARY KEY (id),
     CONSTRAINT uq_decision_versions_decision_id_id UNIQUE (decision_id, id),
     CONSTRAINT fk_decision_versions_custom_provider_id_generative_model_custom_providers
         FOREIGN KEY (custom_provider_id)
@@ -1393,13 +1389,12 @@ CREATE INDEX ix_decision_versions_user_id ON decision_versions (user_id);
 -- Table: decision_version_tags
 -- ----------------------------
 CREATE TABLE decision_version_tags (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name VARCHAR NOT NULL,
     description VARCHAR,
     decision_id INTEGER NOT NULL,
     decision_version_id INTEGER NOT NULL,
     user_id INTEGER,
-    CONSTRAINT pk_decision_version_tags PRIMARY KEY (id),
     CONSTRAINT uq_decision_version_tags_name_decision_id UNIQUE (name, decision_id),
     CONSTRAINT fk_decision_version_tags_decision_id_decision_versions
         FOREIGN KEY (decision_id, decision_version_id)
@@ -1625,7 +1620,7 @@ CREATE INDEX ix_project_evaluators_trace_project_id ON project_evaluators
 -- Table: eval_session_work_units
 -- ------------------------------
 CREATE TABLE eval_session_work_units (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     project_session_rowid INTEGER NOT NULL,
     project_evaluator_id INTEGER NOT NULL,
     decided_through TIMESTAMP NOT NULL,
@@ -1650,7 +1645,6 @@ CHECK (status IN (
     cooldown_until TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_eval_session_work_units PRIMARY KEY (id),
     CONSTRAINT uq_eval_session_work_units_project_session_rowid_project_evaluator_id
         UNIQUE (project_session_rowid, project_evaluator_id),
     CONSTRAINT fk_eval_session_work_units_project_evaluator_id_project_evaluators
@@ -1684,7 +1678,7 @@ CREATE INDEX ix_eval_session_work_units_terminal ON eval_session_work_units (upd
 -- Table: eval_trace_work_units
 -- ----------------------------
 CREATE TABLE eval_trace_work_units (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     trace_rowid INTEGER NOT NULL,
     project_evaluator_id INTEGER NOT NULL,
     decided_through TIMESTAMP NOT NULL,
@@ -1709,7 +1703,6 @@ CHECK (status IN (
     cooldown_until TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_eval_trace_work_units PRIMARY KEY (id),
     CONSTRAINT uq_eval_trace_work_units_trace_rowid_project_evaluator_id
         UNIQUE (trace_rowid, project_evaluator_id),
     CONSTRAINT fk_eval_trace_work_units_project_evaluator_id_project_evaluators
@@ -1743,7 +1736,7 @@ CREATE INDEX ix_eval_trace_work_units_terminal ON eval_trace_work_units (updated
 -- Table: eval_work_units
 -- ----------------------
 CREATE TABLE eval_work_units (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     span_rowid INTEGER NOT NULL,
     project_evaluator_id INTEGER NOT NULL,
     status VARCHAR DEFAULT 'PENDING' NOT NULL
@@ -1767,7 +1760,6 @@ CHECK (status IN (
     cooldown_until TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_eval_work_units PRIMARY KEY (id),
     CONSTRAINT uq_eval_work_units_span_rowid_project_evaluator_id
         UNIQUE (span_rowid, project_evaluator_id),
     CONSTRAINT fk_eval_work_units_project_evaluator_id_project_evaluators

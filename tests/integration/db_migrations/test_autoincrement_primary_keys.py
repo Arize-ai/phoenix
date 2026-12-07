@@ -1,8 +1,10 @@
 """Verify ID non-reuse at head and across historical migration boundaries.
 
-Head checks cover the final schema's AUTOINCREMENT behavior. Migration checks
-allocate and delete IDs before upgrading or downgrading: preserving the
-AUTOINCREMENT declaration alone does not preserve SQLite's saved counter.
+Head checks cover the final schema's AUTOINCREMENT behavior; on a freshly migrated
+database the declaration alone guarantees it, so head checks may assert either.
+Migration checks allocate and delete IDs before upgrading or downgrading:
+preserving the AUTOINCREMENT declaration alone does not preserve SQLite's saved
+counter.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -258,6 +260,39 @@ async def test_evaluator_bindings_autoincrement_at_head(
 
         _assert_autoincrement_preserved(connection, table_name, insert)
         connection.commit()
+
+    await _run_async(_engine, verify)
+
+
+@pytest.mark.parametrize(
+    "table_name",
+    [
+        "eval_work_units",
+        "eval_session_work_units",
+        "eval_trace_work_units",
+        "eval_work_leases",
+        "decisions",
+        "decision_versions",
+        "decision_version_tags",
+        "decision_labels",
+    ],
+)
+async def test_tables_declare_autoincrement_at_head(
+    _engine: AsyncEngine,
+    _alembic_config: Config,
+    _schema: str,
+    table_name: str,
+) -> None:
+    if _engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL sequences never reuse ids")
+    await _up(_engine, _alembic_config, "head", _schema)
+
+    def verify(connection: sa.Connection) -> None:
+        table_sql = connection.execute(
+            sa.text("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"),
+            {"name": table_name},
+        ).scalar_one()
+        assert "AUTOINCREMENT" in table_sql
 
     await _run_async(_engine, verify)
 
