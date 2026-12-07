@@ -10,12 +10,13 @@ most ``max_span_ids_per_tick`` ids wide, and queues the window's work per projec
 at once. It keeps the window as an observation: the window's high water, where it ends, its
 gaps (the ids in the window that were not there when it was read), and the database time of
 the read. When more span ids are there to read than the window took, the next tick starts at
-once. Once an observation is older than the visibility lag, a tick settles it: it queues work
-for the gap ids that now exist and moves the span cursor to the window's high water. A gap id
-still absent then is left to the hourly catch-up scan, which re-reads a bounded id window
-behind the span cursor for spans an earlier scan passed over: those read by a tick that loaded
-the evaluators before one was enabled, those of an evaluator whose filter failed when run, and
-spans that committed later than the visibility lag.
+once. Every tick queues work for the gap ids that have appeared since, so a span that commits
+after its window was read waits one tick. Once an observation is older than the visibility
+lag, a tick settles it: it looks at the remaining gaps once more and moves the span cursor to
+the window's high water. A gap id still absent then is left to the hourly catch-up scan, which
+re-reads a bounded id window behind the span cursor for spans an earlier scan passed over:
+those read by a tick that loaded the evaluators before one was enabled, those of an evaluator
+whose filter failed when run, and spans that committed later than the visibility lag.
 
 Observations are kept in memory, so a replica that takes the lease over, or a producer that
 restarts, reads again from the span cursor; spans that already have work are not queued
@@ -36,7 +37,7 @@ import logging
 import time
 from bisect import bisect_right
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from operator import itemgetter
 from secrets import token_hex
@@ -128,6 +129,24 @@ class _Observation:
     observed_at: datetime
 
 
+def _gaps_without(
+    gaps: tuple[tuple[int, int], ...], span_ids: list[int]
+) -> tuple[tuple[int, int], ...]:
+    """The gaps left once ``span_ids``, ascending ids inside them, are no longer absent."""
+    remaining_gaps: list[tuple[int, int]] = []
+    remaining_span_ids = iter(span_ids)
+    span_id = next(remaining_span_ids, None)
+    for first_gap_id, last_gap_id in gaps:
+        while span_id is not None and span_id <= last_gap_id:
+            if span_id > first_gap_id:
+                remaining_gaps.append((first_gap_id, span_id - 1))
+            first_gap_id = span_id + 1
+            span_id = next(remaining_span_ids, None)
+        if first_gap_id <= last_gap_id:
+            remaining_gaps.append((first_gap_id, last_gap_id))
+    return tuple(remaining_gaps)
+
+
 class SpanEvaluationProducer(DaemonTask):
     """Add span evaluations from the span arrival log.
 
@@ -216,6 +235,9 @@ class SpanEvaluationProducer(DaemonTask):
             if not await self._settle_observation(active, observation):
                 return False
             produced_through_id = observation.high_water
+
+        if not await self._scan_gaps(active, produced_through_id):
+            return False
 
         window_was_cut = await self._scan_next_window(active, produced_through_id)
         if window_was_cut is None:
@@ -412,36 +434,72 @@ class SpanEvaluationProducer(DaemonTask):
             self._publish_ingest_rate(high_water, observed_at)
         return window_was_cut
 
+    async def _scan_gaps(
+        self,
+        active: list[_ActiveProjectEvaluator],
+        produced_through_id: int,
+    ) -> bool:
+        """Queue work for the gap ids that now exist in the observations not yet settled, and
+        take those ids out of their gaps. If another producer moved the cursor, nothing is
+        written, the observations are discarded, and False is returned."""
+        if not any(observation.gaps for observation in self._observations):
+            return True
+        queued_count = 0
+        observations: deque[_Observation] = deque()
+        async with self._db() as session:
+            for observation in self._observations:
+                num_queued, gap_span_ids = await self._queue_gap_spans(
+                    session, active, observation.gaps
+                )
+                queued_count += num_queued
+                observations.append(
+                    replace(observation, gaps=_gaps_without(observation.gaps, gap_span_ids))
+                )
+            if queued_count and not await self._cursor_is_at(session, produced_through_id):
+                await session.rollback()
+                self._observations.clear()
+                logger.warning("Online-eval span producer scan rolled back: the cursor moved")
+                return False
+        self._count_queued(queued_count)
+        self._observations = observations
+        return True
+
+    async def _queue_gap_spans(
+        self,
+        session: AsyncSession,
+        active: list[_ActiveProjectEvaluator],
+        gaps: tuple[tuple[int, int], ...],
+    ) -> tuple[int, list[int]]:
+        """Queue work for the ids in ``gaps`` that now exist, returning how many rows were
+        queued and those ids."""
+        if not gaps:
+            return 0, []
+        gap_span_ids: list[int] = []
+        for span_id in await session.scalars(
+            select(models.Span.id)
+            .where(models.Span.id.between(gaps[0][0], gaps[-1][1]))
+            .order_by(models.Span.id)
+        ):
+            _, last_gap_id = gaps[bisect_right(gaps, span_id, key=itemgetter(0)) - 1]
+            if span_id <= last_gap_id:
+                gap_span_ids.append(span_id)
+        if not gap_span_ids:
+            return 0, []
+        queued_count = await self._queue_window(
+            session, active, gap_span_ids[0] - 1, gap_span_ids[-1], span_ids=gap_span_ids
+        )
+        return queued_count, gap_span_ids
+
     async def _settle_observation(
         self,
         active: list[_ActiveProjectEvaluator],
         observation: _Observation,
     ) -> bool:
-        """Queue work for the observation's gap ids that now exist and move the cursor to its
-        high water, returning whether the cursor moved. If another producer moved the cursor,
+        """Queue work for the observation's remaining gap ids that now exist and move the cursor
+        to its high water, returning whether the cursor moved. If another producer moved the cursor,
         nothing is written and the observations are discarded."""
         async with self._db() as session:
-            queued_count = 0
-            if observation.gaps:
-                gap_span_ids: list[int] = []
-                for span_id in await session.scalars(
-                    select(models.Span.id)
-                    .where(models.Span.id.between(observation.gaps[0][0], observation.gaps[-1][1]))
-                    .order_by(models.Span.id)
-                ):
-                    _, last_gap_id = observation.gaps[
-                        bisect_right(observation.gaps, span_id, key=itemgetter(0)) - 1
-                    ]
-                    if span_id <= last_gap_id:
-                        gap_span_ids.append(span_id)
-                if gap_span_ids:
-                    queued_count = await self._queue_window(
-                        session,
-                        active,
-                        gap_span_ids[0] - 1,
-                        gap_span_ids[-1],
-                        span_ids=gap_span_ids,
-                    )
+            queued_count, _ = await self._queue_gap_spans(session, active, observation.gaps)
             advanced = (
                 await session.scalar(
                     update(models.EvalSpanCursor)

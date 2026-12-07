@@ -370,6 +370,72 @@ async def test_spans_that_commit_inside_a_read_window_are_queued_when_the_window
     assert (await _get_cursor(db)).produced_through_id == spans[4].id
 
 
+async def test_span_that_commits_inside_a_read_window_is_queued_by_the_next_tick(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(3)]
+    await _delete_span(db, spans[1].id)
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+    assert sorted(await _work_unit_span_rowids(db)) == [spans[0].id, spans[2].id]
+
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=spans[1].id)
+    scans = _record_scans(producer, monkeypatch)
+    await producer._tick()
+
+    assert scans == [(spans[1].id - 1, spans[1].id, [spans[1].id])]
+    assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
+    assert (await _get_cursor(db)).produced_through_id == spans[0].id - 1
+
+
+async def test_gap_spans_that_commit_on_different_ticks_are_each_scanned_once(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(5)]
+    for span in spans[1:4]:
+        await _delete_span(db, span.id)
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    observed_at = database_now = _now()
+
+    async def database_time(session: AsyncSession, dialect: SupportedSQLDialect) -> datetime:
+        return database_now
+
+    monkeypatch.setattr(span_producer_module, "current_database_time", database_time)
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+    scans = _record_scans(producer, monkeypatch)
+
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=spans[2].id)
+    await producer._tick()
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=spans[3].id)
+    await producer._tick()
+    database_now = observed_at + timedelta(seconds=VISIBILITY_LAG_SECONDS)
+    await producer._tick()
+
+    assert scans == [
+        (spans[2].id - 1, spans[2].id, [spans[2].id]),
+        (spans[3].id - 1, spans[3].id, [spans[3].id]),
+    ]
+    assert sorted(await _work_unit_span_rowids(db)) == [
+        spans[0].id,
+        spans[2].id,
+        spans[3].id,
+        spans[4].id,
+    ]
+    assert (await _get_cursor(db)).produced_through_id == spans[4].id
+
+
 @pytest.mark.postgres_only
 async def test_span_both_scanned_and_a_gap_is_queued_once(
     db: DbSessionFactory,
