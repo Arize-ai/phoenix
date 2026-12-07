@@ -26,9 +26,6 @@ _INT4_MIN_PLUS_ONE = -2147483647
 _HIGH_VOLUME_TABLES = (
     "traces",
     "spans",
-    "span_annotations",
-    "trace_annotations",
-    "document_annotations",
     "project_sessions",
 )
 
