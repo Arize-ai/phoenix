@@ -1,4 +1,4 @@
-"""start span and trace ids at the INT4 minimum
+"""start high-volume table ids at the INT4 minimum
 
 Revision ID: 8bdef5900d66
 Revises: e724eb2ee5cf
@@ -16,7 +16,18 @@ down_revision: Union[str, None] = "e724eb2ee5cf"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-_TABLES = ("traces", "spans")
+_TABLES = (
+    "traces",
+    "spans",
+    "span_annotations",
+    "trace_annotations",
+    "document_annotations",
+    "project_sessions",
+    "dataset_examples",
+    "dataset_example_revisions",
+    "experiment_runs",
+    "experiment_run_annotations",
+)
 _INT4_MIN_PLUS_ONE = -2147483647
 
 

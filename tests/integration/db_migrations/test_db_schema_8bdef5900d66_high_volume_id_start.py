@@ -1,7 +1,7 @@
 """
-Schema test for the migration that starts span and trace ids at the INT4 minimum.
+Schema test for the migration that starts high-volume table ids at the INT4 minimum.
 
-On PostgreSQL, the ``traces`` and ``spans`` id sequences that have not handed out an id start
+On PostgreSQL, the id sequences of high-volume INT4 tables that have not handed out an id start
 at -2147483647, doubling the INT4 headroom. A sequence that has handed out an id keeps going
 from where it was. SQLite rowids are 64-bit and are never touched.
 """
@@ -20,6 +20,19 @@ _DOWN = "e724eb2ee5cf"
 _UP = "8bdef5900d66"
 
 _INT4_MIN_PLUS_ONE = -2147483647
+
+_HIGH_VOLUME_TABLES = (
+    "traces",
+    "spans",
+    "span_annotations",
+    "trace_annotations",
+    "document_annotations",
+    "project_sessions",
+    "dataset_examples",
+    "dataset_example_revisions",
+    "experiment_runs",
+    "experiment_run_annotations",
+)
 
 
 def _insert_project(conn: Connection) -> int:
@@ -101,6 +114,32 @@ async def test_new_deployment_starts_ids_at_int_min_on_postgresql(
         else:
             assert (first_trace, first_span) == (1, 1)
             assert (second_trace, second_span) == (2, 2)
+
+    await _run_async(_engine, verify)
+
+
+async def test_new_deployment_starts_every_high_volume_sequence_at_int_min(
+    _engine: AsyncEngine,
+    _alembic_config: Config,
+    _db_backend: Literal["sqlite", "postgresql"],
+    _schema: str,
+) -> None:
+    if _db_backend != "postgresql":
+        pytest.skip("SQLite rowids have no sequence")
+    await _verify_clean_state(_engine, _schema)
+    await _up(_engine, _alembic_config, _UP, _schema)
+
+    def verify(conn: Connection) -> None:
+        next_ids = {
+            table: conn.execute(
+                text("SELECT nextval(pg_get_serial_sequence(:table, 'id'))"), {"table": table}
+            ).scalar_one()
+            for table in (*_HIGH_VOLUME_TABLES, "projects")
+        }
+        assert next_ids == {
+            **{table: _INT4_MIN_PLUS_ONE for table in _HIGH_VOLUME_TABLES},
+            "projects": 2,
+        }
 
     await _run_async(_engine, verify)
 
