@@ -23,6 +23,7 @@ import re
 import subprocess
 import time
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, NamedTuple, Optional, TypedDict
 
 import anthropic
@@ -52,6 +53,9 @@ REVIEW_VAULT_LOCK_KEY = "./vaults/review-github.yaml"
 REVIEW_PERMISSIONS = {"contents": "read", "issues": "read", "pull_requests": "read"}
 REPORTING_PERMISSIONS = {"pull_requests": "write"}
 REVIEW_REPORT_PREFIX = "FACTORY_REVIEW="
+UI_EVIDENCE_MARKER = "<!-- factory-ui-evidence -->"
+UI_EVIDENCE_FILENAMES = {"review-before.png", "review-after.png", "review-change.mp4"}
+MAX_UI_EVIDENCE_BYTES = 10 * 1024 * 1024
 
 
 class Marker(StrEnum):
@@ -502,6 +506,44 @@ def find_marker_mismatches(*, review_body: str) -> list[str]:
     return mismatches
 
 
+def collect_ui_evidence(
+    *, client: anthropic.Anthropic, session_id: str, artifact_dir: Path
+) -> bool:
+    files_client = client.with_options(max_retries=0, timeout=10)
+    collected = False
+    try:
+        for attempt in range(2):
+            files = files_client.beta.files.list(
+                scope_id=session_id, betas=["managed-agents-2026-04-01"]
+            )
+            for metadata in files.data:
+                filename = metadata.filename
+                if (
+                    filename not in UI_EVIDENCE_FILENAMES
+                    or not metadata.downloadable
+                    or not 0 < metadata.size_bytes <= MAX_UI_EVIDENCE_BYTES
+                    or (artifact_dir / filename).exists()
+                ):
+                    continue
+                content = files_client.files.download(metadata.id).content
+                if not 0 < len(content) <= MAX_UI_EVIDENCE_BYTES:
+                    continue
+                if filename.endswith(".png") and not content.startswith(b"\x89PNG\r\n\x1a\n"):
+                    continue
+                if filename.endswith(".mp4") and content[4:8] != b"ftyp":
+                    continue
+                artifact_dir.mkdir(parents=True, exist_ok=True)
+                (artifact_dir / filename).write_bytes(content)
+                collected = True
+            if collected:
+                break
+            if attempt == 0:
+                time.sleep(3)
+    except (anthropic.APIError, OSError):
+        print("::warning::Failed to collect Factory UI evidence")
+    return collected
+
+
 def watch_session(
     *,
     client: anthropic.Anthropic,
@@ -513,6 +555,7 @@ def watch_session(
     head_sha: str,
     factory_login: str,
     watch_minutes: int,
+    artifact_dir: Optional[Path] = None,
 ) -> tuple[str, Optional[str]]:
     """Return the report to comment on the PR and the review's verdict, if it named one."""
     session, idle_event = wait_for_session(
@@ -552,6 +595,27 @@ def watch_session(
             f"The factory skipped posting the review of `{head_sha[:10]}` because the pull "
             f"request changed or closed (session {session_link})."
         ), None
+    review_body = report.body
+    collected = False
+    if UI_EVIDENCE_MARKER in review_body:
+        run_id = os.environ.get("GITHUB_RUN_ID", "")
+        evidence_text = "The workflow could not collect the UI recording or screenshots."
+        if artifact_dir is not None and run_id.isdecimal():
+            collected = collect_ui_evidence(
+                client=client, session_id=session_id, artifact_dir=artifact_dir
+            )
+            current_pr = read_pr(pr_number=pr_number)
+            if current_pr["state"] != "OPEN" or current_pr["headRefOid"] != head_sha:
+                return (
+                    f"The factory skipped posting the review of `{head_sha[:10]}` because the pull "
+                    f"request changed or closed (session {session_link})."
+                ), None
+            if collected:
+                evidence_text = (
+                    f"[Download UI evidence for `{head_sha[:10]}`]"
+                    f"(https://github.com/{repo}/actions/runs/{run_id}#artifacts)"
+                )
+        review_body = review_body.replace(UI_EVIDENCE_MARKER, evidence_text)
     token = reporting_token.refresh()
     review = json.loads(
         run_gh(
@@ -565,7 +629,7 @@ def watch_session(
                 {
                     "commit_id": head_sha,
                     "event": "COMMENT",
-                    "body": report.body,
+                    "body": review_body,
                     "comments": report.comments,
                 }
             ),
@@ -586,6 +650,8 @@ def watch_session(
         print(f"::warning::gh failed while resolving review threads: {error}: {error.stderr}")
     except (json.JSONDecodeError, KeyError, TypeError) as error:
         print(f"::warning::Unexpected GitHub response while resolving review threads: {error!r}")
+    if collected:
+        write_github_outputs(ui_evidence="true")
     reviewed_sha = head_sha[:10]
     verdict = report.verdict
     for mismatch in find_marker_mismatches(review_body=report.body):
@@ -733,6 +799,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
             head_sha=args.head_sha,
             factory_login=factory_login,
             watch_minutes=args.watch_minutes,
+            artifact_dir=args.artifact_dir,
         )
     finally:
         # The workflow's failure report skips a failed watch step, so when the app's
@@ -782,6 +849,7 @@ def main() -> None:
         "--status-comment-id", type=int, help="The start step's comment, edited into the report"
     )
     watch_parser.add_argument("--watch-minutes", type=int, default=100)
+    watch_parser.add_argument("--artifact-dir", type=Path, help="Directory for UI evidence files")
 
     args = parser.parse_args()
     if args.command == "start":

@@ -221,14 +221,31 @@ def test_review_only_mounts_read_credentials(
     assert github_and_session.write_github_outputs.call_args.kwargs["head_sha"] == HEAD_SHA
 
 
-@pytest.mark.parametrize("outcome", ["post", "stale", "invalid", "untrusted-destination"])
+@pytest.mark.parametrize(
+    "outcome", ["post", "stale", "invalid", "untrusted-destination", "with-video"]
+)
 def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
-    outcome: str, monkeypatch: pytest.MonkeyPatch
+    outcome: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     report = {
         "body": f"## ❌ Factory review of {HEAD_SHA[:10]}: Request changes",
         "comments": [{"path": "factory/review.py", "line": 42, "side": "RIGHT", "body": "Finding"}],
     }
+    client = Mock()
+    files = client.with_options.return_value
+    if outcome == "with-video":
+        report["body"] += "\n\n**UI evidence**\n\n<!-- factory-ui-evidence -->"
+        files.beta.files.list.return_value.data = [
+            SimpleNamespace(
+                filename="review-change.mp4", id="video-file", downloadable=True, size_bytes=12
+            ),
+            SimpleNamespace(
+                filename="../unsafe.mp4", id="unrelated-file", downloadable=True, size_bytes=12
+            ),
+        ]
+        files.files.download.return_value.content = b"\x00\x00\x00\x0cftypmp42"
+        monkeypatch.setenv("GITHUB_RUN_ID", "12345")
+        monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "outputs"))
     if outcome == "untrusted-destination":
         report["event"] = "APPROVE"
         report["pr_number"] = 999
@@ -264,7 +281,7 @@ def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
     write_token.refresh.return_value = "write-token"
 
     _, verdict = review.watch_session(
-        client=Mock(),
+        client=client,
         review_token=read_token,
         reporting_token=write_token,
         repo="Arize-ai/phoenix",
@@ -273,10 +290,11 @@ def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
         head_sha=HEAD_SHA,
         factory_login="factory[bot]",
         watch_minutes=100,
+        artifact_dir=tmp_path / "artifacts",
     )
 
     assert wait.call_args.kwargs["app_token"] is read_token
-    if outcome != "post":
+    if outcome not in ("post", "with-video"):
         assert verdict is None
         github.assert_not_called()
         write_token.refresh.assert_not_called()
@@ -291,6 +309,22 @@ def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
         "-",
     )
     assert github.call_args.kwargs["token"] == "write-token"
+    if outcome == "with-video":
+        files.beta.files.list.assert_called_once_with(
+            scope_id="session", betas=["managed-agents-2026-04-01"]
+        )
+        files.files.download.assert_called_once_with("video-file")
+        assert (
+            tmp_path / "artifacts" / "review-change.mp4"
+        ).read_bytes() == b"\x00\x00\x00\x0cftypmp42"
+        assert (tmp_path / "outputs").read_text() == "ui_evidence=true\n"
+        report["body"] = report["body"].replace(
+            "<!-- factory-ui-evidence -->",
+            "[Download UI evidence for `1111111111`]"
+            "(https://github.com/Arize-ai/phoenix/actions/runs/12345#artifacts)",
+        )
+    else:
+        client.with_options.assert_not_called()
     assert json.loads(github.call_args.kwargs["input_text"]) == {
         "commit_id": HEAD_SHA,
         "event": "COMMENT",

@@ -69,7 +69,7 @@ decision table, sizes, and how to drive the other skills:
 
 | Feature is mostly… | Make |
 |---|---|
-| UI | Real screenshot or short screen capture (`phoenix-pr-screenshot` steps 1–3) |
+| UI | Real screenshot or short screen capture (`phoenix-ui-capture` capture steps) |
 | API, SDK, or CLI | Code card rendered from real code (explainer template, one scene) |
 | A concept or multi-step workflow | Explainer video (`phoenix-explainer-video`) |
 | An integration | Logo lockup card (`phoenix-docs` card renderer) plus a code card or trace screenshot |
