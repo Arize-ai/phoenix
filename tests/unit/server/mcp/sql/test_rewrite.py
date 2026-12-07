@@ -1258,15 +1258,15 @@ def test_graphql_node_id_membership_predicates_reach_the_primary_key() -> None:
 
 
 def test_graphql_node_id_with_a_negative_row_id_reaches_the_primary_key() -> None:
-    negative, positive = (
-        base64.b64encode(f"Span:{row_id}".encode()).decode() for row_id in (-2147483647, 1)
+    node_ids = ", ".join(
+        f"'{base64.b64encode(f'Span:{row_id}'.encode()).decode()}'"
+        for row_id in (-2147483647, 0, 1)
     )
     _, rendered = _rewritten(
-        f"SELECT name FROM spans WHERE graphql_node_id IN ('{negative}', '{positive}')",
-        dialect="postgresql",
+        f"SELECT name FROM spans WHERE graphql_node_id IN ({node_ids})", dialect="postgresql"
     )
     assert "ENCODE" not in rendered.upper(), rendered
-    assert "id IN (-2147483647, 1)" in rendered, rendered
+    assert "id IN (-2147483647, 0, 1)" in rendered, rendered
 
 
 def test_graphql_node_id_with_a_non_canonical_row_id_is_not_decoded() -> None:

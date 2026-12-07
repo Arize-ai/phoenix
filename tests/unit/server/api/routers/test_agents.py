@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 from unittest.mock import MagicMock, patch
 
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, ToolOutputAvailableChunk
@@ -340,7 +341,7 @@ class TestPersistDbTracesAndEmitEvent:
     def _trace(
         *,
         project_id: int,
-        session_id: str,
+        session_id: Optional[str],
         trace_id: str,
         span_id: str,
         start_time: datetime,
@@ -351,7 +352,9 @@ class TestPersistDbTracesAndEmitEvent:
             trace_id=trace_id,
             start_time=start_time,
             end_time=end_time,
-            project_session=models.ProjectSession(
+            project_session=None
+            if session_id is None
+            else models.ProjectSession(
                 project_id=project_id,
                 session_id=session_id,
                 start_time=start_time,
@@ -458,12 +461,11 @@ class TestPersistDbTracesAndEmitEvent:
             )
         db_trace = self._trace(
             project_id=project_id,
-            session_id="session-zero",
+            session_id=None,
             trace_id="trace-zero",
             span_id="span-zero",
             start_time=start_time + timedelta(seconds=1),
         )
-        db_trace.project_session = None  # type: ignore[assignment]
 
         await _persist_db_traces_and_emit_event(
             db=db, event_queue=_EventQueue(), db_traces=[db_trace]
