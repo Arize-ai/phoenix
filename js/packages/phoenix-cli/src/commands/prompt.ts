@@ -21,7 +21,11 @@ import {
   InvalidArgumentError,
 } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
-import { collectString } from "../optionParsers";
+import {
+  assertValidLimitOption,
+  collectString,
+  parsePositiveIntOption,
+} from "../optionParsers";
 import { writeStructuredError } from "../structuredError";
 import { formatPromptOutput, type OutputFormat } from "./formatPrompt";
 import { formatPromptsOutput } from "./formatPrompts";
@@ -268,6 +272,7 @@ async function promptHandler(
  */
 async function promptListHandler(options: PromptListOptions): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const config = resolveConfig({
       cliOptions: {
         endpoint: options.endpoint,
@@ -1379,7 +1384,11 @@ export function createPromptListCommand(): Command {
       "pretty"
     )
     .option("--no-progress", "Disable progress indicators")
-    .option("--limit <number>", "Maximum number of prompts to fetch", parseInt)
+    .option(
+      "--limit <number>",
+      "Maximum number of prompts to fetch",
+      parsePositiveIntOption
+    )
     .action(promptListHandler);
 }
 

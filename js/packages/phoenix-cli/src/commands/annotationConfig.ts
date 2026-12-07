@@ -14,7 +14,12 @@ import {
   InvalidArgumentError,
 } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
-import { collectString, parseNumberOption } from "../optionParsers";
+import {
+  assertValidLimitOption,
+  collectString,
+  parseNumberOption,
+  parsePositiveIntOption,
+} from "../optionParsers";
 import { writeStructuredError } from "../structuredError";
 import {
   hasCategoricalValueInput,
@@ -493,6 +498,7 @@ async function annotationConfigListHandler(
   options: AnnotationConfigListOptions
 ): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const config = resolveConfig({
       cliOptions: {
         endpoint: options.endpoint,
@@ -913,7 +919,7 @@ export function createAnnotationConfigListCommand(): Command {
     .option(
       "--limit <number>",
       "Maximum number of annotation configs to fetch",
-      parseInt
+      parsePositiveIntOption
     )
     .addHelpText(
       "after",

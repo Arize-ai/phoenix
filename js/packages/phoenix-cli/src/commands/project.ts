@@ -10,6 +10,10 @@ import {
 import { assertDeletesEnabled, confirmOrExit } from "../confirm";
 import { ExitCode, getExitCodeForError } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
+import {
+  assertValidLimitOption,
+  parsePositiveIntOption,
+} from "../optionParsers";
 import { writeStructuredError } from "../structuredError";
 import { getResponseErrorMessage } from "./annotationMutations";
 import { formatProjectsOutput, type OutputFormat } from "./formatProjects";
@@ -95,6 +99,7 @@ async function fetchProjects({
  */
 async function projectListHandler(options: ProjectListOptions): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const config = resolveConfig({
       cliOptions: {
         endpoint: options.endpoint,
@@ -144,7 +149,7 @@ export function configureProjectListCommand(command: Command): Command {
     .option(
       "--limit <number>",
       "Maximum number of projects to fetch per page",
-      parseInt
+      parsePositiveIntOption
     )
     .option(
       "--name-contains <filter>",
@@ -271,6 +276,7 @@ async function projectGetHandler(
   options: ProjectGetOptions
 ): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const config = resolveConfig({
       cliOptions: {
         endpoint: options.endpoint,
@@ -338,7 +344,7 @@ export function createProjectGetCommand(): Command {
     .option(
       "--limit <number>",
       "Maximum number of projects to fetch per page during the lookup",
-      parseInt
+      parsePositiveIntOption
     )
     .addHelpText(
       "after",

@@ -21,7 +21,11 @@ import {
   InvalidArgumentError,
 } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
-import { collectString } from "../optionParsers";
+import {
+  assertValidLimitOption,
+  collectString,
+  parsePositiveIntOption,
+} from "../optionParsers";
 import {
   countArrowStreamRows,
   countCsvDataRows,
@@ -609,6 +613,7 @@ async function datasetHandler(
  */
 async function datasetListHandler(options: DatasetListOptions): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const config = resolveConfig({
       cliOptions: {
         endpoint: options.endpoint,
@@ -831,7 +836,11 @@ export function createDatasetListCommand(): Command {
       "pretty"
     )
     .option("--no-progress", "Disable progress indicators")
-    .option("--limit <number>", "Maximum number of datasets to fetch", parseInt)
+    .option(
+      "--limit <number>",
+      "Maximum number of datasets to fetch",
+      parsePositiveIntOption
+    )
     .action(datasetListHandler);
 }
 

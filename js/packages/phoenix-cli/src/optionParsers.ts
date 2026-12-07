@@ -2,6 +2,8 @@
  * Shared Commander option-argument parsers.
  */
 
+import { InvalidArgumentError } from "./exitCodes";
+
 /**
  * Commander collector for repeatable string flags. Appends each occurrence to
  * a fresh array so the option's default array is never mutated.
@@ -36,4 +38,17 @@ export function parseNumberOption(value: string): number {
 export function parsePositiveIntOption(value: string): number {
   const parsed = parseNumberOption(value);
   return Number.isInteger(parsed) && parsed >= 1 ? parsed : NaN;
+}
+
+/**
+ * Reject a `--limit` parsed with {@link parsePositiveIntOption} that was not a
+ * positive integer. List commands treat a missing or falsy limit as "no
+ * limit", so without this check a typo or `0` silently fetches every page.
+ * Throws `InvalidArgumentError`, which the command's error path maps to
+ * `INVALID_ARGUMENT`.
+ */
+export function assertValidLimitOption(limit: number | undefined): void {
+  if (limit !== undefined && Number.isNaN(limit)) {
+    throw new InvalidArgumentError("--limit must be a positive integer");
+  }
 }

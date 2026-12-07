@@ -14,6 +14,10 @@ import { assertDeletesEnabled, confirmOrExit } from "../confirm";
 import { ExitCode, getExitCodeForError } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
 import {
+  assertValidLimitOption,
+  parsePositiveIntOption,
+} from "../optionParsers";
+import {
   formatExperimentJsonOutput,
   type OutputFormat,
 } from "./formatExperiment";
@@ -252,6 +256,7 @@ async function experimentListHandler(
   options: ExperimentListOptions
 ): Promise<void> {
   try {
+    assertValidLimitOption(options.limit);
     const userSpecifiedFormat =
       process.argv.includes("--format") ||
       process.argv.some((arg) => arg.startsWith("--format="));
@@ -383,7 +388,7 @@ export function createExperimentListCommand(): Command {
     .option(
       "--limit <number>",
       "Maximum number of experiments to fetch",
-      parseInt
+      parsePositiveIntOption
     )
     .action(experimentListHandler);
 }
