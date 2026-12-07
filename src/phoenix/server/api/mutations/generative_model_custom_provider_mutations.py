@@ -220,13 +220,18 @@ def _describe_endpoint_rejection(
 ) -> str | None:
     """Return an error message for a decision endpoint check response, or ``None`` if it passes.
 
-    Passing requires a 4xx (other than 401/403/405/408/422/429) whose error payload
+    Passing requires a 4xx (other than 401/402/403/405/408/422/429) whose error payload
     specifically rejects the sentinel model, proving the endpoint authenticated the
     request and resolved the model rather than returning a generic 404/405/422.
     """
     at = _post_to(url)
     if status in (401, 403):
         return f"{at} rejected the API key (HTTP {status})."
+    if status == 402:
+        return (
+            f"{at} declined the request for billing (HTTP 402). "
+            "Check the account's plan or credits."
+        )
     if status == 405:
         return f"{at} does not accept decision requests (HTTP 405). Check the base URL."
     if status in (408, 429) or status >= 500:
