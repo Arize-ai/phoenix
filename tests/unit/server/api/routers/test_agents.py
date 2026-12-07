@@ -427,6 +427,53 @@ class TestPersistDbTracesAndEmitEvent:
             assert project_session.start_time == start_time
             assert project_session.end_time == start_time + timedelta(seconds=3)
 
+    async def test_new_spans_advance_an_existing_trace_session_whose_id_is_zero(
+        self, db: DbSessionFactory
+    ) -> None:
+        """Ids pass through 0 on PostgreSQL deployments that start them negative."""
+        start_time = datetime(2026, 6, 29, 15, 0, tzinfo=timezone.utc)
+        async with db() as session:
+            project = models.Project(name="pxi-session-zero")
+            session.add(project)
+            await session.flush()
+            project_id = project.id
+            session.add(
+                models.ProjectSession(
+                    id=0,
+                    project_id=project_id,
+                    session_id="session-zero",
+                    start_time=start_time,
+                    end_time=start_time,
+                )
+            )
+            await session.flush()
+            session.add(
+                models.Trace(
+                    project_rowid=project_id,
+                    trace_id="trace-zero",
+                    start_time=start_time,
+                    end_time=start_time,
+                    project_session_rowid=0,
+                )
+            )
+        db_trace = self._trace(
+            project_id=project_id,
+            session_id="session-zero",
+            trace_id="trace-zero",
+            span_id="span-zero",
+            start_time=start_time + timedelta(seconds=1),
+        )
+        db_trace.project_session = None  # type: ignore[assignment]
+
+        await _persist_db_traces_and_emit_event(
+            db=db, event_queue=_EventQueue(), db_traces=[db_trace]
+        )
+
+        async with db.read() as session:
+            project_session = await session.get(models.ProjectSession, 0)
+            assert project_session is not None
+            assert project_session.last_span_ingested_at is not None
+
     async def test_trace_does_not_join_a_session_owned_by_a_tombstoned_project(
         self, db: DbSessionFactory
     ) -> None:
