@@ -11,6 +11,10 @@ from phoenix.db import models
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.types import DbSessionFactory
 from tests.unit._helpers import _add_span, _add_trace
+from tests.unit.server.api.mutations.test_project_evaluator_mutations import (
+    _queue_work,
+    _work_statuses,
+)
 
 
 async def _binding_count(db: DbSessionFactory, project_id: int) -> int:
@@ -423,3 +427,31 @@ async def test_patch_reenabling_drops_queued_work_and_skips_earlier_spans(
             )
         }
     assert work == {spans[0].id: "DROPPED"}
+
+
+async def test_patch_disabling_clears_queued_work_and_leaves_running_work(
+    httpx_client: httpx.AsyncClient,
+    db: DbSessionFactory,
+    correctness_llm_evaluator: models.LLMEvaluator,
+) -> None:
+    project = await _project(db)
+    response = await httpx_client.post(
+        f"v1/projects/{GlobalID('Project', str(project.id))}/evaluators",
+        json={
+            "name": "disabled",
+            "evaluator_id": str(GlobalID("LLMEvaluator", str(correctness_llm_evaluator.id))),
+            "evaluation_target": "SPAN",
+            "sampling_rate": 1.0,
+        },
+    )
+    assert response.status_code == 201, response.text
+    project_evaluator_id = response.json()["data"]["id"]
+    await _queue_work(db, project_evaluator_id, ["PENDING", "ERROR", "RUNNING"])
+
+    response = await httpx_client.patch(
+        f"v1/project_evaluators/{project_evaluator_id}", json={"enabled": False}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["enabled"] is False
+    assert await _work_statuses(db, project_evaluator_id) == ["DROPPED", "DROPPED", "RUNNING"]

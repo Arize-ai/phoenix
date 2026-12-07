@@ -393,6 +393,19 @@ class ProjectEvaluatorMutationPayload:
 
 
 @strawberry.input
+class SetProjectEvaluatorsEnabledInput:
+    evaluators: list[SetProjectEvaluatorEnabledInput]
+
+
+@strawberry.type
+class SetProjectEvaluatorsEnabledPayload:
+    evaluators: list[ProjectEvaluator] = strawberry.field(
+        description="The project evaluators, in input order."
+    )
+    query: Query
+
+
+@strawberry.input
 class ClearProjectEvaluatorQueuedEvaluationsInput:
     project_evaluator_id: GlobalID
 
@@ -675,11 +688,9 @@ class EvaluatorMutationMixin:
         permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked],
         description=(
             "Enable or disable a project evaluator, leaving the underlying evaluator "
-            "untouched. A disabled evaluator's queued evaluations are cleared, not run, when "
-            "their turn comes; to remove them now, clear them with "
-            "clearProjectEvaluatorQueuedEvaluations. Enabling drops any still queued, and the "
-            "evaluator evaluates only what arrives after it is enabled. Works for both LLM "
-            "and CODE evaluators."
+            "untouched. Disabling clears its queued evaluations; evaluations already running "
+            "are not affected. Enabling clears any still queued, and the evaluator evaluates "
+            "only what arrives after it is enabled. Works for both LLM and CODE evaluators."
         ),
     )  # type: ignore
     async def set_project_evaluator_enabled(
@@ -690,9 +701,34 @@ class EvaluatorMutationMixin:
             enabled=input.enabled,
         )
         context = _evaluator_service_context(info.context)
-        result = await project_bindings.set_project_evaluator_enabled(context, command)
+        (result,) = await project_bindings.set_project_evaluators_enabled(context, [command])
         return ProjectEvaluatorMutationPayload(
             evaluator=ProjectEvaluator(id=result.id, db_record=result), query=Query()
+        )
+
+    @strawberry.mutation(
+        permission_classes=[IsNotReadOnly, IsNotViewer, IsLocked],
+        description=(
+            "Enable or disable several project evaluators in one call, each as "
+            "setProjectEvaluatorEnabled would. If any evaluator is not found, none is changed. "
+            "An evaluator may appear only once."
+        ),
+    )  # type: ignore
+    async def set_project_evaluators_enabled(
+        self, info: Info[Context, None], input: SetProjectEvaluatorsEnabledInput
+    ) -> SetProjectEvaluatorsEnabledPayload:
+        commands = [
+            project_bindings.SetProjectEvaluatorEnabledInput(
+                project_evaluator_id=entry.project_evaluator_id,
+                enabled=entry.enabled,
+            )
+            for entry in input.evaluators
+        ]
+        context = _evaluator_service_context(info.context)
+        results = await project_bindings.set_project_evaluators_enabled(context, commands)
+        return SetProjectEvaluatorsEnabledPayload(
+            evaluators=[ProjectEvaluator(id=result.id, db_record=result) for result in results],
+            query=Query(),
         )
 
     @strawberry.mutation(
