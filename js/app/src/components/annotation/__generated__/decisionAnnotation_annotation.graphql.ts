@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<07c955d6b326afe7f46b6d3960c6513d>>
+ * @generated SignedSource<<6e77e7f3f894039a6047cb8d4445ea51>>
  * @lightSyntaxTransform
  */
 
@@ -21,13 +21,13 @@ export type decisionAnnotation_annotation$data = {
         readonly probability: number;
         readonly value: string;
       }>;
-      readonly confidence: number;
+      readonly confidence: number | null;
     } | {
       readonly __typename: "PredicateAnswer";
       readonly probability: number;
     } | {
       readonly __typename: "ScaleAnswer";
-      readonly confidence: number;
+      readonly confidence: number | null;
       readonly expectedLevel: number;
       readonly levelProbabilities: ReadonlyArray<{
         readonly level: number;

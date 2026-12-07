@@ -61,18 +61,21 @@ name, in Phoenix's vocabulary:
 
 ```json
 {
-  "urgent": {"type": "predicate", "probability": 0.93},
-  "team": {"type": "choice", "choice": "billing", "confidence": 0.8,
-           "probabilities": {"billing": 0.8, "technical": 0.2}},
-  "severity": {"type": "scale", "expected_level": 1.4, "confidence": 0.7,
-               "probabilities": {"0": 0.1, "1": 0.4, "2": 0.5}}
+  "answers": {
+    "urgent": {"type": "predicate", "probability": 0.93},
+    "team": {"type": "choice", "choice": "billing", "confidence": 0.8,
+             "probabilities": {"billing": 0.8, "technical": 0.2}},
+    "severity": {"type": "scale", "expected_level": 1.4, "confidence": 0.7,
+                 "probabilities": [0.1, 0.4, 0.5]}
+  }
 }
 ```
 
-This is Phoenix's normalized answer map, as used inside an experiment run's
-`output.task_output`. It is not the literal GraphQL response: GraphQL returns
-an ordered answer list with a `name` on each answer, camelCase fields such as
-`expectedLevel`, and probability lists instead of maps. See
+This is Phoenix's normalized run output, stored as an experiment run's
+`output.task_output`, with the answers by question name under `answers`. It is not
+the literal GraphQL response: GraphQL returns an ordered answer list with a `name` on each answer, camelCase fields such as
+`expectedLevel`, and a list of `{value, probability}` pairs for a choice's
+probabilities. See
 [Run Output](#131-run-output) for the experiment envelope and
 [GraphQL](#15-graphql) for the run API.
 
@@ -163,11 +166,13 @@ scales (below).
 |---|---|---|---|
 | Yes / no | `predicate`: `probability` | `noul`: `noul` | `predicate`: `probability` |
 | Choice | `choice`, `confidence`, `probabilities` (map) | Same as Phoenix | `choice`, `confidence`, `probabilities` (list of `{value, probability}`) |
-| Scale | `scale`: `expected_level`, `confidence`, `probabilities` (map) | `score`: `score`, `confidence`, `probabilities` (map), `legend` | `score`: `score`, `confidence`, `probabilities` (list of `{label, value, probability}`) |
+| Scale | `scale`: `expected_level`, `confidence`, `probabilities` (list of numbers in level order) | `score`: `score`, `confidence`, `probabilities` (map), `legend` | `score`: `score`, `confidence`, `probabilities` (list of `{label, value, probability}`) |
 | Refusal | `refusal` | No refusal type | `refusal` |
 
-Phoenix's maps are the run-output form; GraphQL lists the same probabilities in
-the question's order (see "One vocabulary everywhere" below).
+A choice's probabilities are a map keyed by value in run outputs; GraphQL lists
+them in the question's order. A scale's probabilities are a list in level order,
+where position is the level index, in run outputs and in GraphQL (see "One
+vocabulary everywhere" below).
 
 **Tradeoffs.** For a provider's format:
 
@@ -186,8 +191,9 @@ For Phoenix's own (the current default):
   added `legend` and `box`).
 - **One answer vocabulary.** GraphQL and run outputs describe the same answer
   concepts, with different representations: GraphQL uses named answers in a
-  list, camelCase fields, and probability lists; run outputs use a map keyed by
-  question name, snake_case fields, and probability maps inside `task_output`.
+  list, camelCase fields, and lists of probability objects; run outputs use a map
+  keyed by question name, snake_case fields, and, inside `task_output`, a choice
+  probability map and a scale probability list.
   A provider format in run outputs alone would also change the answer vocabulary.
 - **Self-describing.** `predicate` and `probability` say what they are; `noul`
   doesn't.
@@ -373,6 +379,12 @@ Pydantic models in `decision_evaluators.py` that both writers build from:
   `error`. Errors the runner records itself (a timeout, or retries exhausted)
   carry the same metadata.
 - **Not recorded:** usage, which stays on the span.
+
+A field that has no value is omitted, never written as null, as in run outputs;
+readers treat a missing field as unset.
+Any client can write this metadata, so the server parses it leniently: unknown
+fields are ignored, and a payload with an unknown answer or question type is not
+read as a decision.
 
 GraphQL exposes a typed decision result on experiment-run, span, trace, and
 session annotations, parsed with the same models and null when the metadata
@@ -830,8 +842,10 @@ image input:
   `probability`, the chance it's true. A scale answer has `expected_level`,
   the probability-weighted mean of zero-based level indices. With three levels
   it ranges from 0 to 2, including the endpoints, and can fall between levels
-  (1.7, say). It need not identify one discrete level. Scale probability maps
-  use those indices as keys; JSON object keys are strings (`"0"`, `"1"`, `"2"`).
+  (1.7, say). It need not identify one discrete level. A scale's
+  `probabilities` is a list with one entry per level, where position is the level
+  index. It matches `expected_level`'s units and holds exactly one entry per
+  level, which a map keyed by string indices can't guarantee.
 - **Predicate criteria** describe the true and false outcomes separately,
   matching TypeSafe's `NoulCriteria`. OpenAI's predicate has no criteria field,
   so its translation folds them into the instructions.
@@ -898,7 +912,7 @@ and `SystemOneResponse`). These are what the shared translation fixtures in the
 | Keyed by question name | List, each with an optional `name` | Object keyed by name | Nothing |
 | `predicate`: `probability` | `predicate`: `probability` | `noul`: `noul` | Nothing |
 | `choice`: `choice`, `confidence`, `probabilities` (map) | `probabilities: [{value, probability}]`, values strings or booleans | The same as Phoenix | Nothing for string values; a boolean value fails the call, since Phoenix's answers hold strings ([open question](#16-open-questions)) |
-| `scale`: `expected_level`, `confidence`, `probabilities` (map by level) | `score`, `probabilities: [{label, value, probability}]` | `score`, `probabilities`, `legend` (level → criterion) | OpenAI's labels and System One's `legend`; both can be rebuilt from the questions asked (the task's or version's fixed questions), and a judge's annotation stores the asked levels beside the answer |
+| `scale`: `expected_level`, `confidence`, `probabilities` (list in level order) | `score`, `probabilities: [{label, value, probability}]` | `score`, `probabilities`, `legend` (level → criterion) | OpenAI's labels and System One's `legend`; both can be rebuilt from the questions asked (the task's or version's fixed questions), and a judge's annotation stores the asked levels beside the answer |
 | `refusal` | `refusal`, with no reason | None | Nothing |
 | `box` (later): edges as fractions, optional `confidence` | None | The same | — |
 | Usage: input and output tokens | Also cached, cache-write, and reasoning tokens | Input and output tokens | OpenAI's extra token counts, which are kept only on the span |
@@ -1004,7 +1018,7 @@ serve it too (section 10.5).
   labels. The state is sent as `input` text, JSON serialized.
 - **Answers.** `noul` is the predicate probability; a `score` is the
   probability-weighted average of level indices, Phoenix's `expected_level`,
-  and its string level keys become integers. `confidence` passes through.
+  and its level probabilities become a list in level order. `confidence` passes through.
 - **Blocks.** Gemini blocks the whole input, never one question, so a block is
   a `RefusalAnswer` for every question: an HTTP 400 whose `error.code` is
   `safety`, `prohibited_content`, `blocklist`, `image_safety`, or
@@ -1175,11 +1189,19 @@ SDK's own retries off.
 ### 13.1 Run Output
 
 A run's output is the answers by question name, with no decision rule applied,
-stored as `{"task_output": <answers>}` with the answers shown in [A Decision, End
-to End](#2-a-decision-end-to-end).
+stored as `{"task_output": {"answers": {<question name>: <answer>}}}` with the
+answers shown in [A Decision, End to End](#2-a-decision-end-to-end). Run-level
+fields go beside `answers`, where they can't collide with question names, as a
+prompt run's output is an object of named fields.
 
-Keyed by name so evaluators reach values by path (`output.urgent.probability`),
-as a dataset's reference answers are usually keyed. The fields inside each
+An answer field that has no value is omitted, never written as null; readers
+treat a missing field as unset. A choice or scale answer's `confidence` is
+optional, present when the provider reports it. New answer fields are optional
+with a default.
+
+Keyed by name so evaluators reach values by path
+(`output.answers.urgent.probability`), as a dataset's reference answers are
+usually keyed. The fields inside each
 answer are Phoenix's, though, and a dataset's need not match: the typed-decisions
 references carry `label` where a choice answer has `choice` (see
 [Decisions Before Release](#5-decisions-before-release)). The model that answered and
@@ -1187,7 +1209,7 @@ the usage stay on the `DECISION` span, which goes to the experiment's project,
 as a prompt run's output is the response alone.
 
 Evaluators read a decision run as they read a prompt run: `output` is the run's
-answers and `reference` is the example's output, where a dataset keeps its
+output, with the answers under `answers`, and `reference` is the example's output, where a dataset keeps its
 reference answers. Thresholds and other decision rules belong to the evaluator,
 so changing one never needs a new model call.
 

@@ -1041,7 +1041,7 @@ export type DecisionRunResult = NonNullable<
   PlaygroundDecisionOutputMutation$data["runDecision"]["result"]
 >;
 
-/** One typed answer in the provider response shape the display reads. */
+/** One typed answer in Phoenix's run-output vocabulary, as experiment runs store it. */
 function toOutputAnswer(
   answer: DecisionRunResult["answers"][number]
 ): Record<string, unknown> {
@@ -1052,7 +1052,7 @@ function toOutputAnswer(
       return {
         type: "choice",
         choice: answer.choice,
-        confidence: answer.confidence,
+        ...(answer.confidence != null && { confidence: answer.confidence }),
         probabilities: Object.fromEntries(
           (answer.choiceProbabilities ?? []).map(({ value, probability }) => [
             value,
@@ -1064,12 +1064,9 @@ function toOutputAnswer(
       return {
         type: "scale",
         expected_level: answer.expectedLevel,
-        confidence: answer.confidence,
-        probabilities: Object.fromEntries(
-          (answer.levelProbabilities ?? []).map(({ level, probability }) => [
-            level,
-            probability,
-          ])
+        ...(answer.confidence != null && { confidence: answer.confidence }),
+        probabilities: (answer.levelProbabilities ?? []).map(
+          ({ probability }) => probability
         ),
       };
     case "RefusalAnswer":

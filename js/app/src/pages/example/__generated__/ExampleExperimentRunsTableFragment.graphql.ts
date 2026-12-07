@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ac43b25ff9d3e01d0cd9746144bc9cb5>>
+ * @generated SignedSource<<81184e23b82b751cfcea98c1e7b7e711>>
  * @lightSyntaxTransform
  */
 
@@ -29,13 +29,13 @@ export type ExampleExperimentRunsTableFragment$data = {
                     readonly probability: number;
                     readonly value: string;
                   }>;
-                  readonly confidence: number;
+                  readonly confidence: number | null;
                 } | {
                   readonly __typename: "PredicateAnswer";
                   readonly probability: number;
                 } | {
                   readonly __typename: "ScaleAnswer";
-                  readonly confidence: number;
+                  readonly confidence: number | null;
                   readonly expectedLevel: number;
                   readonly levelProbabilities: ReadonlyArray<{
                     readonly level: number;

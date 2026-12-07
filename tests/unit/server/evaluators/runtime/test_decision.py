@@ -26,6 +26,7 @@ from phoenix.server.api.helpers.decision_clients import (
 )
 from phoenix.server.evaluators.runtime.base import EvaluationResult
 from phoenix.server.evaluators.runtime.decision import (
+    AnsweredDecisionAnnotation,
     DecisionEvaluator,
     parse_decision_annotation,
     project_decision_response,
@@ -78,7 +79,7 @@ def response() -> DecisionResponse:
             "quality": ScaleAnswer(
                 expected_level=0.5,
                 confidence=0.5,
-                probabilities={0: 0.5, 1: 0.25, 2: 0.25},
+                probabilities=[0.5, 0.25, 0.25],
             ),
         },
         input_tokens=3,
@@ -138,7 +139,7 @@ def test_scale_label_is_the_most_probable_level_not_the_first(
 ) -> None:
     decision_response = response()
     decision_response.answers["quality"] = ScaleAnswer(
-        expected_level=0.8, confidence=0.7, probabilities={0: 0.1, 1: 0.1, 2: 0.8}
+        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
     )
     quality = project(definition, decision_response)["quality"]
     assert quality["label"] == "high"
@@ -151,9 +152,16 @@ def test_scale_metadata_keeps_the_asked_levels(
     results = project(definition, response())
     [scale] = [question for question in definition.questions if question.type == "scale"]
     assert results["quality"]["metadata"]["decision"]["question"]["levels"] == [
-        {"label": level.label, "description": level.description} for level in scale.levels
+        level.model_dump(mode="json", exclude_none=True) for level in scale.levels
     ]
-    assert results["correct"]["metadata"]["decision"]["question"]["levels"] is None
+    assert results["quality"]["metadata"]["decision"]["answer"]["probabilities"] == [
+        0.5,
+        0.25,
+        0.25,
+    ]
+    correct = results["correct"]["metadata"]["decision"]
+    assert "levels" not in correct["question"]
+    assert "custom_provider_id" not in correct
     route = results["route"]["metadata"]["decision"]["question"]
     assert [choice["value"] for choice in route["choices"]] == ["accept", "review"]
     for result in results.values():
@@ -164,6 +172,37 @@ def test_metadata_that_does_not_match_the_format_is_not_a_decision() -> None:
     assert parse_decision_annotation({}) is None
     assert parse_decision_annotation({"decision": {"status": "answered"}}) is None
     assert parse_decision_annotation({"decision": {"status": "error"}}) is not None
+
+
+def test_parsing_ignores_what_this_server_does_not_know(
+    definition: InlineDecisionEvaluatorDefinition,
+) -> None:
+    metadata = project(definition, response())["correct"]["metadata"]
+    metadata["decision"]["answer"]["reason"] = "SAFETY"
+    metadata["decision"]["question"]["hint"] = "new"
+    metadata["decision"]["added_later"] = True
+    decision = parse_decision_annotation(metadata)
+    assert isinstance(decision, AnsweredDecisionAnnotation)
+    assert decision.answer == PredicateAnswer(probability=0.8)
+
+    metadata["decision"]["answer"] = {"type": "multi_choice", "choices": ["a", "b"]}
+    assert parse_decision_annotation(metadata) is None
+
+
+def test_parsing_ignores_unknown_fields_in_nested_models(
+    definition: InlineDecisionEvaluatorDefinition,
+) -> None:
+    results = project(definition, response())
+    for name, nested in (("route", "choices"), ("quality", "levels")):
+        decision = results[name]["metadata"]["decision"]
+        decision["question"][nested][0]["added_later"] = 1
+        decision["scoring"]["added_later"] = 1
+        decision["source"] = {"evaluator_id": 1, "added_later": 1}
+        parsed = parse_decision_annotation(results[name]["metadata"])
+        assert isinstance(parsed, AnsweredDecisionAnnotation)
+        assert parsed.question.name == name
+    errored = {"decision": {"status": "error", "source": {"added_later": 1}}}
+    assert parse_decision_annotation(errored) is not None
 
 
 def test_scale_label_is_omitted_unless_requested(
@@ -178,7 +217,7 @@ def test_scale_label_is_omitted_unless_requested(
     )
     decision_response = response()
     decision_response.answers["quality"] = ScaleAnswer(
-        expected_level=0.8, confidence=0.7, probabilities={0: 0.1, 1: 0.1, 2: 0.8}
+        expected_level=0.8, confidence=0.7, probabilities=[0.1, 0.1, 0.8]
     )
     quality = project(definition, decision_response)["quality"]
     assert quality["label"] is None

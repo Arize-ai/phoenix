@@ -304,6 +304,82 @@ async def test_decision_execution(
 
 
 @pytest.mark.parametrize(
+    "question,typesafe_answer",
+    [
+        pytest.param(
+            DEPARTMENT,
+            {
+                "type": "choice",
+                "choice": "billing",
+                "confidence": 0.9,
+                "probabilities": {"billing": 0.9, "technical": 0.1},
+            },
+            id="choice",
+        ),
+        pytest.param(
+            SEVERITY,
+            {
+                "type": "score",
+                "score": 0.9,
+                "confidence": 0.9,
+                "legend": {"0": "Low", "1": "High"},
+                "probabilities": {"0": 0.1, "1": 0.9},
+            },
+            id="scale",
+        ),
+    ],
+)
+async def test_an_answer_without_confidence_reads_back_as_null(
+    gql_client: AsyncGraphQLClient,
+    monkeypatch: pytest.MonkeyPatch,
+    question: dict[str, Any],
+    typesafe_answer: dict[str, Any],
+) -> None:
+    """No provider SDK leaves confidence out yet, so the normalized answer drops it."""
+    normalize = TypeSafeDecisionClient._normalize
+
+    def normalize_without_confidence(answer: Any) -> Any:
+        normalized = normalize(answer)
+        return type(normalized).model_validate(normalized.model_dump(exclude={"confidence"}))
+
+    monkeypatch.setattr(
+        TypeSafeDecisionClient, "_normalize", staticmethod(normalize_without_confidence)
+    )
+    ((_, body),) = question.items()
+    name = body["name"]
+    response = {
+        "model": "jev-latest",
+        "answers": {name: typesafe_answer},
+        "usage": {"input_tokens": 20, "output_tokens": 0},
+    }
+    with respx.mock:
+        respx.post("https://api.typesafe.ai/v1/systemone").respond(200, json=response)
+        result = await gql_client.execute(
+            MUTATION,
+            variables={
+                "input": {
+                    "connection": {
+                        "builtIn": {
+                            "providerKey": "TYPESAFE",
+                            "credentials": [
+                                {"envVarName": "TYPESAFE_API_KEY", "value": "test-key"}
+                            ],
+                        }
+                    },
+                    "modelName": "jev-latest",
+                    **text_state("hello"),
+                    "questions": [question],
+                }
+            },
+        )
+    assert result.data and not result.errors
+    payload = result.data["runDecision"]
+    assert payload["error"] is None
+    [expected] = [answer for answer in NORMALIZED_ANSWERS if answer["name"] == name]
+    assert payload["result"]["answers"] == [{**expected, "confidence": None}]
+
+
+@pytest.mark.parametrize(
     "status,hint",
     [
         pytest.param(401, "Check the API key", id="unauthorized"),

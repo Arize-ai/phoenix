@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<04826f96105913891e6d732103920763>>
+ * @generated SignedSource<<224cd7db7af7d08223348e26e5bff055>>
  * @lightSyntaxTransform
  */
 
@@ -98,7 +98,7 @@ export type PlaygroundDecisionOutputMutation$data = {
           readonly probability: number;
           readonly value: string;
         }>;
-        readonly confidence?: number;
+        readonly confidence?: number | null;
         readonly expectedLevel?: number;
         readonly levelProbabilities?: ReadonlyArray<{
           readonly level: number;
