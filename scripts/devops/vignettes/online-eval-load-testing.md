@@ -192,10 +192,10 @@ enable them, and then wait for one complete pipeline cycle:
   sampling, and enable the bindings.
 - **Verify one complete pipeline cycle** at the default datagen rate (without
   raising the rate):
-  - Wait for the fixed `60`s visibility lag (producers read only rows at
-    least this old, so late commits are seen; it is not configurable) plus
-    the `10`s trace/session quiet period (`evaluationDelaySeconds`) after the
-    evaluated project receives traces.
+  - Wait about `10`s for span evaluations (the span producer queues a span
+    on the tick that first reads it) and the `10`s trace/session quiet
+    period (`evaluationDelaySeconds`) plus a `10`s sweep after the evaluated
+    project receives traces.
   - Confirm that requests arrive at the mock LLM server, valid evaluation
     annotations (with `0` errors) are written for `SPAN`, `TRACE`, and
     `SESSION`, and Prometheus/Grafana online evaluation metrics show work
