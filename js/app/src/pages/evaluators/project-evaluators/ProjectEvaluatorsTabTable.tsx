@@ -7,6 +7,7 @@ import type {
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useState } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
+import { useNavigate } from "react-router";
 
 import { Flex, Icon, Icons, Link, Text } from "@phoenix/components";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
@@ -17,6 +18,7 @@ import { EvaluatorSelectionToolbar } from "@phoenix/components/evaluators/Evalua
 import { ProjectLink } from "@phoenix/components/project/ProjectLink";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import {
+  ACTIONS_COLUMN_ID,
   CHECKBOX_COLUMN_ID,
   ColumnHeaderCell,
   ColumnOrderingProvider,
@@ -48,6 +50,7 @@ import { ProjectEvaluatorFailuresCell } from "@phoenix/pages/project/evaluators/
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
 import { ProjectEvaluatorLoadCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
+import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
 
@@ -59,8 +62,8 @@ const PROJECT_EVALUATORS_LIMIT = 1000;
 
 /**
  * The selectable columns of {@link ProjectEvaluatorsTabTable}, in their
- * natural order. The selection checkbox and the enabled switch are left out:
- * they stay put on the table's leading edge.
+ * natural order. The selection checkbox, the enabled switch and the actions
+ * column are left out: they stay pinned to the table's edges.
  */
 const PROJECT_EVALUATORS_TAB_COLUMNS = [
   { id: "kind", label: "kind" },
@@ -84,8 +87,9 @@ const COLUMN_LABELS: Partial<Record<string, string>> = Object.fromEntries(
 // v9 store compares state slices by reference.
 const COLUMN_PINNING = {
   start: [CHECKBOX_COLUMN_ID, "enabled"],
-  end: [],
+  end: [ACTIONS_COLUMN_ID],
 } satisfies ColumnPinningState;
+const NON_ORDERABLE_COLUMN_IDS = [...COLUMN_PINNING.start, ACTIONS_COLUMN_ID];
 
 /** An evaluator's part of the server queue, at most all of it. */
 function getEvaluatorShareOfServerQueue({
@@ -189,6 +193,7 @@ export function ProjectEvaluatorsTabTable({
   onEvaluatorsDeleted: () => void;
 }) {
   const { timeRangeISOStrings } = useTimeRange();
+  const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const data = useLazyLoadQuery<ProjectEvaluatorsTabTableQuery>(
@@ -490,6 +495,24 @@ export function ProjectEvaluatorsTabTable({
         />
       ),
     },
+    // Pinned to the right edge like the prompts table's actions column.
+    {
+      id: ACTIONS_COLUMN_ID,
+      header: "",
+      size: 150,
+      enableSorting: false,
+      cell: ({ row }) => (
+        <ProjectEvaluatorRowActions
+          projectEvaluatorId={row.original.id}
+          evaluatorKind={row.original.evaluator.kind}
+          evaluatorName={row.original.name}
+          onEdit={() =>
+            navigate(`${getProjectEvaluatorDetailsPath(row.original)}/edit`)
+          }
+          onDeleted={onEvaluatorsDeleted}
+        />
+      ),
+    },
   ];
   const columnVisibility = useProjectEvaluatorsTabTableContext(
     (state) => state.columnVisibility
@@ -519,8 +542,8 @@ export function ProjectEvaluatorsTabTable({
     columnOrder,
     onColumnOrderChange: setColumnOrder,
     columnVisibility,
-    // The pinned columns keep their places on the table's leading edge.
-    nonOrderableColumnIds: COLUMN_PINNING.start,
+    // The pinned columns keep their places on the table's edges.
+    nonOrderableColumnIds: NON_ORDERABLE_COLUMN_IDS,
   });
   const table = useTable({
     features: appTableFeatures,

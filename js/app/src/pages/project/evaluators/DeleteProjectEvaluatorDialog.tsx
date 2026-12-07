@@ -1,6 +1,6 @@
 import { useRelayEnvironment } from "react-relay";
 
-import { useTimeRange } from "@phoenix/components/datetime";
+import { useNullableTimeRangeContext } from "@phoenix/components/datetime";
 import { DeleteEvaluatorDialog } from "@phoenix/components/evaluators/DeleteEvaluatorDialog";
 import type { EvaluatorToDelete } from "@phoenix/components/evaluators/deleteEvaluatorsCopy";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
@@ -10,8 +10,9 @@ export type DeleteProjectEvaluatorDialogProps = {
   projectEvaluators: ReadonlyArray<EvaluatorToDelete>;
   /**
    * The project every evaluator belongs to, whose evaluators are refetched
-   * after the delete. Without it the evaluators may belong to any project and
-   * the caller refetches from `onDeleted`.
+   * over the page's time range after the delete, so it needs a time range
+   * provider. Without it the evaluators may belong to any project and the
+   * caller refetches from `onDeleted`.
    */
   projectId?: string;
   isOpen: boolean;
@@ -29,7 +30,13 @@ export function DeleteProjectEvaluatorDialog({
   updateConnectionIds,
 }: DeleteProjectEvaluatorDialogProps) {
   const environment = useRelayEnvironment();
-  const { timeRange } = useTimeRange();
+  // Lists across projects, such as the All evaluators tab, have no time range.
+  const timeRangeContext = useNullableTimeRangeContext();
+  if (projectId != null && timeRangeContext === null) {
+    throw new Error(
+      "DeleteProjectEvaluatorDialog with a projectId must be used within a TimeRangeContextProvider"
+    );
+  }
   const { deleteProjectEvaluators, isDeleting } = useDeleteProjectEvaluators();
   return (
     <DeleteEvaluatorDialog
@@ -44,11 +51,11 @@ export function DeleteProjectEvaluatorDialog({
           deleteAssociatedPromptOrDecision,
           connectionIds: updateConnectionIds,
         });
-        if (projectId) {
+        if (projectId && timeRangeContext) {
           await refetchProjectEvaluators({
             environment,
             projectId,
-            timeRange,
+            timeRange: timeRangeContext.timeRange,
           });
         }
       }}

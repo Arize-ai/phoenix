@@ -31,12 +31,15 @@ export function DatasetEvaluatorActionMenu({
   evaluatorKind,
   evaluatorName,
   updateConnectionIds,
+  onDeleted,
 }: {
   datasetId: string;
   datasetEvaluatorId: string;
   evaluatorKind: EvaluatorKind;
   evaluatorName: string;
   updateConnectionIds?: string[];
+  /** For a list outside the given connections, which must be refetched. */
+  onDeleted?: () => void;
 }) {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -127,6 +130,7 @@ export function DatasetEvaluatorActionMenu({
         datasetId={datasetId}
         isOpen={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
+        onDeleted={onDeleted}
         updateConnectionIds={updateConnectionIds}
       />
     </StopPropagation>
