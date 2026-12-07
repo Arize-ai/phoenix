@@ -4064,7 +4064,6 @@ async def test_get_by_otel_id_finds_rows_whose_id_is_zero(
         await session.flush()
         span = await _add_span(session, trace)
         span.id = 0
-        await session.flush()
         variables = {"spanId": span.span_id, "traceId": trace.trace_id}
 
     response = await gql_client.execute(

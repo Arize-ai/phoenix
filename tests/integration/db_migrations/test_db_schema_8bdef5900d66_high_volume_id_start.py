@@ -84,21 +84,25 @@ def _insert_span(conn: Connection, trace_rowid: int, span_rowid: Optional[int] =
     return inserted_rowid
 
 
-def _sequence_states(conn: Connection, tables: tuple[str, ...]) -> dict[str, tuple[int, int, int]]:
-    """Each table's id sequence as (start value, minimum value, next value handed out)."""
-    states: dict[str, tuple[int, int, int]] = {}
+def _sequence_states(
+    conn: Connection, tables: tuple[str, ...]
+) -> dict[str, tuple[int, int, int, bool]]:
+    """Each table's id sequence as (start value, minimum value, last value, is called)."""
+    states: dict[str, tuple[int, int, int, bool]] = {}
     for table in tables:
+        sequence_name = conn.execute(
+            text("SELECT pg_get_serial_sequence(:table, 'id')"), {"table": table}
+        ).scalar_one()
         start_value, min_value = conn.execute(
             text(
-                "SELECT seqstart, seqmin FROM pg_sequence "
-                "WHERE seqrelid = pg_get_serial_sequence(:table, 'id')::regclass"
+                "SELECT seqstart, seqmin FROM pg_sequence WHERE seqrelid = CAST(:name AS regclass)"
             ),
-            {"table": table},
+            {"name": sequence_name},
         ).one()
-        next_value = conn.execute(
-            text("SELECT nextval(pg_get_serial_sequence(:table, 'id'))"), {"table": table}
-        ).scalar_one()
-        states[table] = (start_value, min_value, next_value)
+        last_value, is_called = conn.execute(
+            text(f"SELECT last_value, is_called FROM {sequence_name}")
+        ).one()
+        states[table] = (start_value, min_value, last_value, is_called)
     return states
 
 
@@ -150,23 +154,25 @@ async def test_new_deployment_starts_every_high_volume_sequence_at_int_min(
     def verify(conn: Connection) -> None:
         assert _sequence_states(conn, (*_HIGH_VOLUME_TABLES, "projects", "datasets")) == {
             **{
-                table: (_INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE)
+                table: (_INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, False)
                 for table in _HIGH_VOLUME_TABLES
             },
-            "projects": (1, 1, 2),
-            "datasets": (1, 1, 1),
+            "projects": (1, 1, 1, True),
+            "datasets": (1, 1, 1, False),
         }
 
     await _run_async(_engine, verify)
 
 
-@pytest.mark.parametrize("used_tables", ["traces_only", "traces_and_explicit_span_id"])
+@pytest.mark.parametrize(
+    "used_tables", ["traces_only", "traces_and_explicit_span_id", "traces_and_deleted_span"]
+)
 async def test_used_sequences_keep_counting_up(
     _engine: AsyncEngine,
     _alembic_config: Config,
     _db_backend: Literal["sqlite", "postgresql"],
     _schema: str,
-    used_tables: Literal["traces_only", "traces_and_explicit_span_id"],
+    used_tables: Literal["traces_only", "traces_and_explicit_span_id", "traces_and_deleted_span"],
 ) -> None:
     await _up(_engine, _alembic_config, _DOWN, _schema)
 
@@ -175,6 +181,10 @@ async def test_used_sequences_keep_counting_up(
         if used_tables == "traces_and_explicit_span_id":
             # An explicit id leaves the sequence uncalled on a table that is not empty.
             _insert_span(conn, trace_rowid, span_rowid=1000)
+        elif used_tables == "traces_and_deleted_span":
+            # An emptied table whose sequence has handed out an id.
+            _insert_span(conn, trace_rowid)
+            conn.execute(text("DELETE FROM spans"))
         conn.commit()
         return trace_rowid
 
@@ -190,6 +200,9 @@ async def test_used_sequences_keep_counting_up(
         assert next_trace == 2
         if used_tables == "traces_and_explicit_span_id":
             assert next_span == (1 if _db_backend == "postgresql" else 1001)
+        elif used_tables == "traces_and_deleted_span":
+            # SQLite reuses the deleted rowid; PostgreSQL's sequence moves on.
+            assert next_span == (2 if _db_backend == "postgresql" else 1)
         elif _db_backend == "postgresql":
             assert next_span == _INT4_MIN_PLUS_ONE
         else:
@@ -210,8 +223,8 @@ async def test_downgrade_restores_unused_sequences(
     if _db_backend == "postgresql":
 
         def verify(conn: Connection) -> None:
-            assert _sequence_states(conn, _HIGH_VOLUME_TABLES[2:]) == {
-                table: (1, 1, 1) for table in _HIGH_VOLUME_TABLES[2:]
+            assert _sequence_states(conn, _HIGH_VOLUME_TABLES) == {
+                table: (1, 1, 1, False) for table in _HIGH_VOLUME_TABLES
             }
 
         await _run_async(_engine, verify)
@@ -231,7 +244,14 @@ async def test_downgrade_leaves_sequences_that_handed_out_negative_ids(
     await _down(_engine, _alembic_config, _DOWN, _schema)
 
     trace_rowid, span_rowid = await _run_async(_engine, _insert_trace_and_span)
+    await _up(_engine, _alembic_config, _UP, _schema)
+    next_trace_rowid, next_span_rowid = await _run_async(_engine, _insert_trace_and_span)
     if _db_backend == "postgresql":
         assert (trace_rowid, span_rowid) == (_INT4_MIN_PLUS_ONE + 1, _INT4_MIN_PLUS_ONE + 1)
+        assert (next_trace_rowid, next_span_rowid) == (
+            _INT4_MIN_PLUS_ONE + 2,
+            _INT4_MIN_PLUS_ONE + 2,
+        )
     else:
         assert (trace_rowid, span_rowid) == (2, 2)
+        assert (next_trace_rowid, next_span_rowid) == (3, 3)

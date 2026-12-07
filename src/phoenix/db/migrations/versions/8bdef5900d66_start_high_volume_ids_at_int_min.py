@@ -16,9 +16,9 @@ down_revision: Union[str, None] = "e724eb2ee5cf"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# The INT4 tables that grow with span ingestion. Tables already BIGINT on PostgreSQL need
-# nothing, and projects keeps its sequence because the init migration seeds the default
-# project, which new projects must stay above.
+# The INT4 tables that grow with span ingestion; tables already BIGINT on PostgreSQL need
+# nothing. Dataset and experiment tables grow far slower, and their paging code assumes
+# positive ids.
 _TABLES = (
     "traces",
     "spans",
@@ -62,6 +62,6 @@ def downgrade() -> None:
     connection = op.get_bind()
     if connection.dialect.name != "postgresql":
         return
-    # A sequence that has handed out ids keeps its range: it may already hold negative ids.
+    # Only untouched empty tables are reset: the others may already hold negative ids.
     for sequence_name in _unused_sequence_names(connection):
         op.execute(f"ALTER SEQUENCE {sequence_name} MINVALUE 1 START WITH 1 RESTART")
