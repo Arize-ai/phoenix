@@ -122,6 +122,7 @@ Each part does one job, so it can be changed and tested on its own:
 | `factory-sync.yml` | Plans resource changes on PRs, applies them on merge, and pushes `claude-lock.json` to the `factory-state` branch, which holds only the lock |
 | `factory-log-scan.yml` | Daily at 5am Eastern, checks Grafana for the last day of server errors and, if there are any, runs the `railway-triage` agent, which follows the `phoenix-railway-triage` skill to file a user-facing `bug` issue per new bug or update the issue that covers it. Can label new issues `factory` to start the bug lane. See [Log scan](#log-scan) |
 | `factory-triage.yml` | Labels each new issue `factory-triage-issue` as the app, then runs `triage.py` on that label: normalizes an external issue, investigates a bug or enhancement in a session without credentials, and posts one comment with a question or the result. See [Triaging an issue](#triaging-an-issue) |
+| `factory-triage-reply.yml` | On a new comment on an open issue labeled `factory-triage-issue`, runs `triage_reply.py`: sends unanswered replies from the reporter or a maintainer to the session that investigated the issue, then updates the labels, the issue body and the thread. See [Replies](#replies) |
 | `factory-cla-check.yml` | Hourly, reads every open, non-draft PR at least an hour old. One whose CLA Assistant comment says the CLA is unsigned gets the `cla-unsigned` label and one reminder, and is closed if still unsigned a day after the reminder; a signed one loses the label. See [CLA check](#cla-check) |
 
 ### Trust boundaries
@@ -192,8 +193,30 @@ the session stays idle. The runner sets these labels and removes the ones that n
 If the issue changes during a run, the runner posts nothing. The normalizer has a spend cap
 of $3 and the investigation a cap of $10, at list price.
 
-The workflow needs the `FACTORY_ANTHROPIC_API_KEY` and `FACTORY_APP_PRIVATE_KEY` secrets and
+The workflows need the `FACTORY_ANTHROPIC_API_KEY` and `FACTORY_APP_PRIVATE_KEY` secrets and
 the `FACTORY_APP_CLIENT_ID` and `FACTORY_GITHUB_LOGIN` variables.
+
+### Replies
+
+A new comment on an open issue labeled `factory-triage-issue` starts `triage_reply.py`, unless
+the issue is labeled `ready for work` or `duplicate`. The runner continues the investigation
+from the thread:
+
+- **Session.** The session ID comes from the marker on the latest comment that the Factory app
+  wrote. A marker in anyone else's comment is ignored, because anyone can write one.
+- **Replies.** A reply counts when the reporter or someone with repository write access wrote
+  it after the investigation's comment. Other comments are ignored. Each Factory comment that
+  answers replies lists their GitHub comment IDs in its marker, and a reply on that list is
+  never sent again. One run sends every reply that is waiting.
+- **Screening.** The admission scanner screens the replies with the issue's title and body. A
+  rejected reply gets one comment that asks `@Arize-ai/phoenix-devs` to review it.
+- **Resume.** The replies go to the same session as untrusted data, and the session reports a
+  new result for the commit it first tested. If that session has ended, a new one starts on
+  the default-branch commit with the whole thread, and later replies go to it.
+- **Result.** The runner sets the labels as above and posts one comment. Facts from the
+  replies that someone needs to do or verify the work are added to the end of the issue body
+  under `Details from follow-up`, each with a link to the reply. The original report stays
+  unchanged above them.
 
 ## Reproducing an issue
 
@@ -408,6 +431,7 @@ dispatch.py      admits an issue, starts its session, and follows it to a review
 github_app.py    mints the GitHub App's installation tokens and keeps sessions and the vault supplied
 preview/         the preview image: plan.py picks its base and extracts the seed, its Dockerfile and bake file, the launcher that seeds it on startup, and deploy.py, which deploys it to Railway
 triage.py        normalizes a new issue, investigates it, and posts one comment that asks a question or records that it is ready for work
+triage_reply.py  sends replies on a triaged issue to the session that investigated it and records what they add
 repro.py         reproduces a bug on request and labels the issue with the result
 review.py        admits a pull request, starts its pr-reviewer session, and reports and labels the review's verdict
 finish.py        admits a pull request, copies it from a fork if needed, starts its pr-finisher session, and follows it to a mergeable PR

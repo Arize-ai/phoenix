@@ -17,6 +17,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Optional
@@ -187,6 +188,7 @@ class TriageReport:
     evidence: str
     audience: Optional[Audience]
     question: Optional[str]
+    details: Optional[str] = None
 
 
 def read_report_fields(*, text: str, prefix: str, keys: set[str]) -> dict[str, Any]:
@@ -233,10 +235,13 @@ def parse_normalization(*, text: str) -> Normalization:
     )
 
 
-def parse_triage_report(*, text: str, kind: Kind) -> TriageReport:
-    fields = read_report_fields(
-        text=text, prefix=REPORT_PREFIX, keys={"outcome", "evidence", "audience", "question"}
-    )
+def parse_triage_report(*, text: str, kind: Kind, has_details: bool = False) -> TriageReport:
+    """Read the investigation's result. A result that answers replies also has `details`."""
+    keys = {"outcome", "evidence", "audience", "question"} | ({"details"} if has_details else set())
+    fields = read_report_fields(text=text, prefix=REPORT_PREFIX, keys=keys)
+    details = fields.get("details")
+    if details is not None and not is_public_text(text=details, max_length=MAX_EVIDENCE_LENGTH):
+        raise ValueError("Invalid details")
     finding = Finding(fields["outcome"])
     if finding not in FINDINGS[kind]:
         raise ValueError(f"{finding} is not an outcome of a {kind} investigation")
@@ -246,7 +251,11 @@ def parse_triage_report(*, text: str, kind: Kind) -> TriageReport:
         if fields["audience"] is not None or fields["question"] is not None:
             raise ValueError("An issue that is ready for work has no question")
         return TriageReport(
-            finding=finding, evidence=fields["evidence"], audience=None, question=None
+            finding=finding,
+            evidence=fields["evidence"],
+            audience=None,
+            question=None,
+            details=details,
         )
     if not is_public_text(text=fields["question"], max_length=MAX_EVIDENCE_LENGTH):
         raise ValueError("Invalid question")
@@ -255,6 +264,7 @@ def parse_triage_report(*, text: str, kind: Kind) -> TriageReport:
         evidence=fields["evidence"],
         audience=Audience(fields["audience"]),
         question=fields["question"],
+        details=details,
     )
 
 
@@ -329,10 +339,32 @@ def read_current_labels(
     return labels
 
 
+def sync_result_labels(*, issue_number: int, report: TriageReport, labels: set[str]) -> None:
+    wanted_labels = select_result_labels(report=report)
+    changes = []
+    if wanted_labels - labels:
+        changes += ["--add-label", ",".join(sorted(wanted_labels - labels))]
+    if (RESULT_LABELS & labels) - wanted_labels:
+        changes += ["--remove-label", ",".join(sorted((RESULT_LABELS & labels) - wanted_labels))]
+    if changes:
+        run_gh("issue", "edit", str(issue_number), *changes)
+
+
 def post_triage_comment(
-    *, repo: str, issue_number: int, body: str, session_id: Optional[str] = None
+    *,
+    repo: str,
+    issue_number: int,
+    body: str,
+    session_id: Optional[str] = None,
+    reply_ids: Sequence[int] = (),
 ) -> None:
-    marker = f"{COMMENT_MARKER}: {session_id} -->" if session_id else f"{COMMENT_MARKER} -->"
+    """Comment with a hidden marker that names the session and the replies it has received."""
+    marker = COMMENT_MARKER
+    if session_id:
+        marker += f": {session_id}"
+    if reply_ids:
+        marker += f" replies: {','.join(map(str, reply_ids))}"
+    marker += " -->"
     run_url = f"{os.environ['GITHUB_SERVER_URL']}/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     comment_on_issue(
         issue_number=issue_number,
@@ -568,17 +600,7 @@ def run_triage(*, repo: str, issue_number: int, sha: str, sender: str, factory_l
         )
         return
 
-    wanted_labels = select_result_labels(report=report)
-    changes = []
-    if wanted_labels - current_labels:
-        changes += ["--add-label", ",".join(sorted(wanted_labels - current_labels))]
-    if (RESULT_LABELS & current_labels) - wanted_labels:
-        changes += [
-            "--remove-label",
-            ",".join(sorted((RESULT_LABELS & current_labels) - wanted_labels)),
-        ]
-    if changes:
-        run_gh("issue", "edit", str(issue_number), *changes)
+    sync_result_labels(issue_number=issue_number, report=report, labels=current_labels)
     post_triage_comment(
         repo=repo,
         issue_number=issue_number,

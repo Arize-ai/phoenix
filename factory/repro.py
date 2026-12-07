@@ -200,16 +200,18 @@ def wait_for_final_message(
     session_id: str,
     app_token: Optional[GitHubAppToken] = None,
     watch_seconds: int = WATCH_SECONDS,
+    previous_idle_event_id: Optional[str] = None,
 ) -> str:
     """Return the message that ended the session's turn, or an empty string without one.
 
-    The session stays idle so a later reply can resume it.
+    The session stays idle so a later reply can resume it. A resumed session passes the idle
+    event it resumed from, so the wait is for the turn that follows.
     """
     session, idle = wait_for_session(
         client=client,
         app_token=app_token,
         session_id=session_id,
-        previous_idle_event_id=None,
+        previous_idle_event_id=previous_idle_event_id,
         deadline=time.monotonic() + watch_seconds,
         record_artifacts=False,
     )
