@@ -18,7 +18,7 @@ import {
 } from "react";
 import { graphql, readInlineData } from "react-relay";
 
-import { Flex, Icon, Icons, Link, LinkButton, Text } from "@phoenix/components";
+import { Flex, Icon, Icons, Link, Text } from "@phoenix/components";
 import {
   CompactEmptyState,
   EmptyState,
@@ -32,7 +32,6 @@ import { EvaluatorKindToken } from "@phoenix/components/evaluators/EvaluatorKind
 import { EvaluatorSelectionToolbar } from "@phoenix/components/evaluators/EvaluatorSelectionToolbar";
 import { GenerativeProviderIcon } from "@phoenix/components/generative";
 import { SandboxConfigLabel } from "@phoenix/components/sandbox/SandboxConfigLabel";
-import { StopPropagation } from "@phoenix/components/StopPropagation";
 import {
   ACTIONS_COLUMN_ID,
   CHECKBOX_COLUMN_ID,
@@ -57,7 +56,7 @@ import type {
   DatasetEvaluatorFilter,
   DatasetEvaluatorSort,
 } from "@phoenix/pages/dataset/evaluators/__generated__/DatasetEvaluatorsTableEvaluatorsQuery.graphql";
-import { DatasetEvaluatorActionMenu } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorActionMenu";
+import { DatasetEvaluatorRowActions } from "@phoenix/pages/dataset/evaluators/DatasetEvaluatorRowActions";
 import { DeleteDatasetEvaluatorDialog } from "@phoenix/pages/dataset/evaluators/DeleteDatasetEvaluatorDialog";
 import type {
   DatasetEvaluatorsTable_row$key,
@@ -321,10 +320,6 @@ const NON_ORDERABLE_COLUMN_IDS = [CHECKBOX_COLUMN_ID, ACTIONS_COLUMN_ID];
 const DEFAULT_COLUMN_VISIBILITY: ColumnVisibilityState = {};
 const DEFAULT_COLUMN_ORDER: ColumnOrderState = [];
 
-// TODO: support opening a decision evaluator as a playground evaluator task.
-const canOpenInPlayground = (kind: EvaluatorKind) =>
-  kind !== "BUILTIN" && kind !== "DECISION";
-
 const datasetColumn: ColumnDef<TableRow> = {
   id: "dataset",
   header: "dataset",
@@ -365,8 +360,7 @@ type DatasetEvaluatorsTableProps = {
   onRowClick?: (row: TableRow) => void;
   /**
    * The dataset every row belongs to. Without it, rows may come from any
-   * dataset: a dataset column shows each row's dataset and rows have no
-   * edit or delete menu.
+   * dataset and a dataset column shows each row's dataset.
    */
   datasetId?: string;
   /**
@@ -443,13 +437,8 @@ export const DatasetEvaluatorsTable = ({
   const { selectRow } = useShiftClickRowSelection<TableRow>({
     resetKey: tableData,
   });
-  // Across datasets the column holds only Playground buttons, so it is left
-  // out when no loaded row has one.
-  const hasActionsColumn =
-    datasetId != null ||
-    tableData.some((row) => canOpenInPlayground(row.evaluator.kind));
-  const columns = useMemo(() => {
-    const cols: ColumnDef<TableRow>[] = [
+  const columns = useMemo<ColumnDef<TableRow>[]>(
+    () => [
       createRowSelectionColumn<TableRow>({ selectRow }),
       {
         header: "kind",
@@ -596,47 +585,25 @@ export const DatasetEvaluatorsTable = ({
         size: 160,
         cell: TimestampCell,
       },
-    ];
-    if (!hasActionsColumn) {
-      return cols;
-    }
-    // Pinned to the right edge like the prompts table's actions column.
-    cols.push({
-      header: "",
-      id: ACTIONS_COLUMN_ID,
-      size: datasetId ? 150 : 130,
-      enableSorting: false,
-      cell: ({ row }) => (
-        <Flex direction="row" gap="size-100" justifyContent="end" width="100%">
-          {canOpenInPlayground(row.original.evaluator.kind) ? (
-            <StopPropagation>
-              <LinkButton
-                leadingVisual={<Icon svg={<Icons.PlayCircle />} />}
-                size="S"
-                aria-label="Open in playground"
-                to={`/playground?${new URLSearchParams({
-                  datasetId: row.original.dataset.id,
-                  datasetEvaluator0: row.original.id,
-                })}`}
-              >
-                Playground
-              </LinkButton>
-            </StopPropagation>
-          ) : null}
-          {datasetId ? (
-            <DatasetEvaluatorActionMenu
-              datasetEvaluatorId={row.original.id}
-              datasetId={datasetId}
-              evaluatorKind={row.original.evaluator.kind}
-              evaluatorName={row.original.name}
-              updateConnectionIds={updateConnectionIds}
-            />
-          ) : null}
-        </Flex>
-      ),
-    });
-    return cols;
-  }, [datasetId, hasActionsColumn, selectRow, updateConnectionIds]);
+      // Pinned to the right edge like the prompts table's actions column.
+      {
+        header: "",
+        id: ACTIONS_COLUMN_ID,
+        size: 150,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <DatasetEvaluatorRowActions
+            datasetEvaluatorId={row.original.id}
+            datasetId={row.original.dataset.id}
+            evaluatorKind={row.original.evaluator.kind}
+            evaluatorName={row.original.name}
+            updateConnectionIds={updateConnectionIds}
+          />
+        ),
+      },
+    ],
+    [datasetId, selectRow, updateConnectionIds]
+  );
 
   const {
     leafColumnOrder,

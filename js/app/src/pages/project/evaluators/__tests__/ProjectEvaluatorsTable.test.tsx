@@ -43,15 +43,22 @@ const PAGE_TIME_RANGE: OpenTimeRangeWithKey = {
   end: new Date("2026-07-08T00:00:00.000Z"),
 };
 
-vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
-  ...(await importOriginal<typeof DateTimeModule>()),
-  useTimeRange: () => ({
+// A hoisted declaration read at call time, since `vi.mock` runs above the
+// constants.
+function getPageTimeRangeContext() {
+  return {
     timeRange: PAGE_TIME_RANGE,
     timeRangeISOStrings: {
       start: PAGE_TIME_RANGE.start?.toISOString(),
       end: PAGE_TIME_RANGE.end?.toISOString(),
     },
-  }),
+  };
+}
+
+vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
+  ...(await importOriginal<typeof DateTimeModule>()),
+  useTimeRange: getPageTimeRangeContext,
+  useNullableTimeRangeContext: getPageTimeRangeContext,
 }));
 
 const streamState = vi.hoisted(() => ({ fetchKey: 0 }));
