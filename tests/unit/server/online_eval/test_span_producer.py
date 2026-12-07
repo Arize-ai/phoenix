@@ -43,6 +43,7 @@ from phoenix.server.online_eval.leases import SCAN_LEASE_TTL_SECONDS
 from phoenix.server.online_eval.project_evaluator_resolution import (
     resolve_project_evaluators_bulk,
 )
+from phoenix.server.online_eval.project_evaluator_state import current_span_start_rowid
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.types import DbSessionFactory
 from phoenix.tracers import Tracer
@@ -162,6 +163,20 @@ async def _get_cursor(db: DbSessionFactory) -> models.EvalSpanCursor:
 async def _work_unit_span_rowids(db: DbSessionFactory) -> list[int]:
     async with db() as session:
         return list(await session.scalars(select(models.EvalWorkUnit.span_rowid)))
+
+
+async def _add_spans_just_above_the_floor(
+    db: DbSessionFactory, trace: models.Trace, *, count: int
+) -> list[int]:
+    """Spans with the lowest ids a PostgreSQL deployment hands out, oldest first."""
+    span_rowids = [models.SPAN_ROWID_FLOOR + offset for offset in range(1, count + 1)]
+    async with db() as session:
+        for span_rowid in span_rowids:
+            span = await _add_span(session, trace)
+            await session.execute(
+                update(models.Span).where(models.Span.id == span.id).values(id=span_rowid)
+            )
+    return span_rowids
 
 
 async def test_cold_start_initializes_cursor_at_current_high_water(
@@ -749,6 +764,53 @@ async def test_catch_up_scan_catches_late_visible_span(db: DbSessionFactory) -> 
     assert len(units) == 2
     assert by_span[late_span.id].status == "PENDING"
     assert by_span[expired_span.id].status == "EXPIRED"
+
+
+async def test_empty_span_table_puts_the_cursor_and_span_starts_at_the_floor(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        assert await current_span_start_rowid(session) == models.SPAN_ROWID_FLOOR
+
+    await _seed_cursor(db, produced_through_id=100)
+    await SpanEvaluationProducer(db)._tick()
+
+    assert (await _get_cursor(db)).produced_through_id == models.SPAN_ROWID_FLOOR
+
+
+async def test_spans_with_ids_just_above_the_floor_are_queued(db: DbSessionFactory) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+    await _seed_criteria(db, project.id)
+    producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
+
+    await producer._tick()
+    assert (await _get_cursor(db)).produced_through_id == models.SPAN_ROWID_FLOOR
+
+    span_rowids = await _add_spans_just_above_the_floor(db, trace, count=3)
+    for _ in range(3):
+        await producer._tick()
+
+    assert sorted(await _work_unit_span_rowids(db)) == span_rowids
+    assert (await _get_cursor(db)).produced_through_id == span_rowids[-1]
+
+
+async def test_catch_up_scan_queues_missed_spans_when_the_cursor_is_negative(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+    await _seed_criteria(db, project.id)
+    span_rowids = await _add_spans_just_above_the_floor(db, trace, count=3)
+    await _seed_cursor(db, produced_through_id=span_rowids[-1])
+    producer = SpanEvaluationProducer(db)
+    active = await producer._load_active_project_evaluators()
+
+    await producer._catch_up_scan(active, span_rowids[-1])
+
+    assert sorted(await _work_unit_span_rowids(db)) == span_rowids
 
 
 async def test_editing_a_span_evaluator_does_not_requeue_evaluated_spans(

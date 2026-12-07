@@ -195,7 +195,9 @@ async def _load_all_declined_ids(
 def _span_evaluator_declined_all(
     row: _ProjectEvaluatorRow, *, produced_through_id: int, retained_since: datetime
 ) -> sa.ColumnElement[bool]:
-    span_start_rowid = row.span_start_rowid or 0
+    span_start_rowid = (
+        row.span_start_rowid if row.span_start_rowid is not None else models.SPAN_ROWID_FLOOR
+    )
     scanned_span_arrived = sa.exists().where(
         models.Trace.project_rowid == row.project_id,
         models.Trace.last_span_ingested_at

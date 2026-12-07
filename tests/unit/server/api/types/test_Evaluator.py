@@ -2544,6 +2544,45 @@ async def test_project_evaluator_run_summary_declined_all_once_scanned_spans_wer
     }
 
 
+async def test_project_evaluator_run_summary_declined_all_for_spans_with_negative_ids(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Span ids start at the floor on a new PostgreSQL deployment, so an evaluator with no span
+    start has scanned every span above the floor, while an explicit start of 0 sits above them."""
+    now = datetime.now(timezone.utc)
+    no_start, (no_start_span,) = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    started_at_zero, (started_at_zero_span,) = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    negative_span_ids = {
+        no_start_span: models.SPAN_ROWID_FLOOR + 1,
+        started_at_zero_span: models.SPAN_ROWID_FLOOR + 2,
+    }
+    async with db() as session:
+        for span_id, negative_span_id in negative_span_ids.items():
+            await session.execute(
+                update(models.Span).where(models.Span.id == span_id).values(id=negative_span_id)
+            )
+        session.add_all(
+            [
+                models.EvalSpanCursor(id=1, produced_through_id=max(negative_span_ids.values())),
+                models.ProjectEvaluatorState(
+                    project_evaluator_id=started_at_zero, span_start_rowid=0
+                ),
+            ]
+        )
+
+    assert await _query_run_statuses(
+        gql_client, {"noStart": no_start, "startedAtZero": started_at_zero}
+    ) == {
+        "noStart": ("NEVER_RUN", True),
+        "startedAtZero": ("NEVER_RUN", False),
+    }
+
+
 async def test_project_evaluator_run_summary_not_declined_for_spans_older_than_work_retention(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
