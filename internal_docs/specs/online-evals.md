@@ -103,8 +103,9 @@ on both.
 The span producer scans the span arrival log. Each tick reads the next scan window (at most
 10,000 span ids wide), applies each span evaluator's filter and sampling, and adds a work unit
 per sampled span. When more span ids are there than one window takes, the next tick starts at
-once. Every tick the producer looks up the gaps of the windows it has read and adds work for the
-gap ids that now exist, so a span that commits after its window was read waits one tick. Once a
+once. Every tick, unless it is still catching up, the producer looks up the gaps of the windows
+it has read and adds work for the gap ids that now exist, so a span that commits after its window
+was read waits one tick. Once a
 window is older than the visibility lag, the producer looks at its remaining gaps once more and
 moves the span cursor to the window's high water. An hourly catch-up scan re-reads the 100,000
 span ids behind the cursor to pick up spans that became visible even later. The scan lease keeps one replica scanning at a time, but no write depends on

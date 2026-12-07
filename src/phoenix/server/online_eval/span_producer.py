@@ -10,13 +10,14 @@ most ``max_span_ids_per_tick`` ids wide, and queues the window's work per projec
 at once. It keeps the window as an observation: the window's high water, where it ends, its
 gaps (the ids in the window that were not there when it was read), and the database time of
 the read. When more span ids are there to read than the window took, the next tick starts at
-once. Every tick queues work for the gap ids that have appeared since, so a span that commits
-after its window was read waits one tick. Once an observation is older than the visibility
-lag, a tick settles it: it looks at the remaining gaps once more and moves the span cursor to
-the window's high water. A gap id still absent then is left to the hourly catch-up scan, which
-re-reads a bounded id window behind the span cursor for spans an earlier scan passed over:
-those read by a tick that loaded the evaluators before one was enabled, those of an evaluator
-whose filter failed when run, and spans that committed later than the visibility lag.
+once. Every tick whose last window was not cut queues work for the gap ids that have appeared
+since, so a span that commits after its window was read waits one tick. Once an observation is
+older than the visibility lag, a tick settles it: it looks at the remaining gaps once more and
+moves the span cursor to the window's high water. A gap id still absent then is left to the
+hourly catch-up scan, which re-reads a bounded id window behind the span cursor for spans an
+earlier scan passed over: those read by a tick that loaded the evaluators before one was
+enabled, those of an evaluator whose filter failed when run, and spans that committed later
+than the visibility lag.
 
 Observations are kept in memory, so a replica that takes the lease over, or a producer that
 restarts, reads again from the span cursor; spans that already have work are not queued
@@ -185,6 +186,7 @@ class SpanEvaluationProducer(DaemonTask):
         ONLINE_EVAL_ADDED_WORK_UNITS.labels(evaluation_target="SPAN")
         self._last_ingest_sample: Optional[tuple[int, datetime]] = None
         self._observations: deque[_Observation] = deque()
+        self._window_was_cut = False
 
     async def _run(self) -> None:
         try:
@@ -236,12 +238,14 @@ class SpanEvaluationProducer(DaemonTask):
                 return False
             produced_through_id = observation.high_water
 
-        if not await self._scan_gaps(active, produced_through_id):
+        # While the producer is behind, the unsettled range is long; its gaps wait for the settle.
+        if not self._window_was_cut and not await self._scan_gaps(active, produced_through_id):
             return False
 
         window_was_cut = await self._scan_next_window(active, produced_through_id)
         if window_was_cut is None:
             return False
+        self._window_was_cut = window_was_cut
 
         if time.monotonic() - self._last_catch_up_scan_at >= self._catch_up_scan_interval_seconds:
             if not await self._lease.renew():

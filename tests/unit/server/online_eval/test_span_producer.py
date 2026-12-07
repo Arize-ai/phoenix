@@ -468,6 +468,27 @@ async def test_gap_spans_of_several_unsettled_windows_are_scanned_together(
     assert (await _get_cursor(db)).produced_through_id == spans[0].id - 1
 
 
+async def test_gap_spans_wait_for_the_producer_to_catch_up(db: DbSessionFactory) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(7)]
+    late_span_id = spans[1].id
+    await _delete_span(db, late_span_id)
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    producer = SpanEvaluationProducer(db, max_span_ids_per_tick=3)
+    assert await producer._tick()
+
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=late_span_id)
+    assert await producer._tick()
+    assert not await producer._tick()
+    assert late_span_id not in await _work_unit_span_rowids(db)
+
+    await producer._tick()
+    assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
+
+
 @pytest.mark.postgres_only
 async def test_span_both_scanned_and_a_gap_is_queued_once(
     db: DbSessionFactory,
