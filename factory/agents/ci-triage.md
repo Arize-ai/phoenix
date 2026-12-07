@@ -1,6 +1,6 @@
 ---
 name: phoenix-ci-triage
-description: Reads the failed jobs of a Python CI run on Phoenix's main branch, classifies each failing test as deterministic, intermittent or infrastructure from its logs and history, and makes sure each has one open ci-failure issue with that evidence.
+description: Reads the failed jobs of a Python CI run on Phoenix's main branch, classifies each failing test as deterministic or intermittent from its logs and history, makes sure each has one open ci-failure issue with that evidence, and reports infrastructure failures without filing them.
 model: {id: claude-opus-5-5, effort: high}
 mcp_servers:
   - {type: url, name: github, url: https://api.githubcopilot.com/mcp/}

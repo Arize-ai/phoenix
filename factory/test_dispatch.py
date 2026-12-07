@@ -337,7 +337,7 @@ def test_watch_does_not_ready_or_merge_pr_with_wrong_base(monkeypatch: pytest.Mo
         # Factory CI Scan's issues: deterministic breaks go to the bug lane.
         (["bug", "ci-failure", "ci-deterministic"], "bug"),
         (["bug", "ci-failure", "ci-intermittent"], "ci"),
-        (["ci-failure", "ci-infra"], None),
+        (["ci-failure"], None),
         (["question"], None),
     ],
 )

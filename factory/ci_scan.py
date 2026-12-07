@@ -11,9 +11,10 @@ Factory CI Scan runs this when the Python All Platforms nightly or a push-to-mai
 run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
 left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
-reads the logs itself, files or updates one issue per failing test with a classification
-label, and this script then labels the new deterministic and intermittent ones `factory` as
-the GitHub App, which starts the bug or ci lane, and posts what was filed to Slack.
+reads the logs itself and files or updates one issue per failing test with a classification
+label; a job that failed on infrastructure gets none. This script then labels the new
+issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed
+to Slack.
 
 The session's token can read Actions and write issues and nothing else, and lives in its own
 vault. The `factory` label is added with a separate token that no session sees.
@@ -64,12 +65,10 @@ FAILED_CONCLUSIONS = {"failure", "timed_out"}
 CI_FAILURE_LABEL = "ci-failure"
 DETERMINISTIC_LABEL = "ci-deterministic"
 INTERMITTENT_LABEL = "ci-intermittent"
-INFRA_LABEL = "ci-infra"
-CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL, INFRA_LABEL)
 # New issues with these labels get the `factory` label. dispatch.py sends a deterministic break
-# to the bug lane, which can reproduce it, and an intermittent one to the ci lane; an
-# infrastructure failure has no code to fix.
-DISPATCH_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
+# to the bug lane, which can reproduce it, and an intermittent one to the ci lane. An
+# infrastructure failure has no code to fix, so the agent files nothing for it.
+CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
 # Earlier runs of the same workflow whose result for each failed job goes in the kickoff.
@@ -91,11 +90,12 @@ SESSION_PERMISSIONS = {
 LABELING_PERMISSIONS = {"issues": "write"}
 RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
 TRIAGE_OUTCOME = (
-    "Every failure in the listed jobs of run {run_id} that no open issue already tracks has "
-    "exactly one open issue in {repo} labeled {ci_failure_label} and one of "
+    "Every test failure in the listed jobs of run {run_id} that no open issue already tracks "
+    "has exactly one open issue in {repo} labeled {ci_failure_label} and one of "
     "{classification_labels}: a comment on the existing issue when one covers its cause, "
-    "otherwise a new issue per failing test (per cause for infrastructure) that names the "
-    "test and the cells it failed in, and gives the classification with its evidence."
+    "otherwise a new issue per failing test that names the test and the cells it failed in, "
+    "and gives the classification with its evidence. Infrastructure failures have no issue; "
+    "the final message names them."
 )
 
 # `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
@@ -205,14 +205,14 @@ def select_dispatches(
     """Pick the issues the session filed that a lane should work on, oldest first, up to limit.
 
     Only new issues: an issue the session commented on was already filed, and was or wasn't
-    dispatched then. Only DISPATCH_LABELS, and never one that already has the factory label.
+    dispatched then. Only classified ones, and never one that already has the factory label.
     """
     dispatchable = []
     for issue in sorted(issues, key=lambda issue: issue["createdAt"]):
         label_names = {label["name"] for label in issue["labels"]}
         if parse_timestamp(issue["createdAt"]) < session_start:
             continue
-        if FACTORY_LABEL in label_names or not label_names & set(DISPATCH_LABELS):
+        if FACTORY_LABEL in label_names or not label_names & set(CLASSIFICATION_LABELS):
             continue
         dispatchable.append(issue)
     return dispatchable[:limit]

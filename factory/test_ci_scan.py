@@ -201,13 +201,13 @@ def test_select_dispatches_takes_new_test_failures_oldest_first_up_to_the_limit(
         make_issue(1, "2026-11-01T00:00:00Z", "ci-deterministic"),  # filed before the session
         make_issue(2, "2026-11-18T20:01:00Z", "ci-deterministic"),
         make_issue(3, "2026-11-18T20:02:00Z", "ci-intermittent"),
-        make_issue(4, "2026-11-18T20:03:00Z", "ci-infra"),
+        make_issue(4, "2026-11-18T20:03:00Z"),
         make_issue(6, "2026-11-18T20:04:00Z", "ci-deterministic", "factory"),
         make_issue(7, "2026-11-18T20:06:00Z", "ci-deterministic"),
         make_issue(8, "2026-11-18T20:07:00Z", "ci-deterministic"),
     ]
     selected = select_dispatches(issues=issues, session_start=SESSION_START, limit=3)
-    # Infrastructure (4) and an issue already labeled factory (6) are never dispatched.
+    # An unclassified issue (4) and one already labeled factory (6) are never dispatched.
     assert [issue["number"] for issue in selected] == [2, 3, 5]
 
 
