@@ -317,6 +317,25 @@ DECISIONS_URL = "https://proxy.example/v1/decisions"
             id="openai-bad-key",
         ),
         pytest.param(
+            "TYPESAFE",
+            SYSTEM_ONE_URL,
+            {"status_code": 402, "json": {"detail": "Insufficient credits"}},
+            False,
+            "declined the request for billing (HTTP 402)",
+            id="system-one-payment-required",
+        ),
+        pytest.param(
+            "OPENAI",
+            DECISIONS_URL,
+            {
+                "status_code": 402,
+                "json": {"error": {"message": "test-credential-check-0badc0de needs a paid plan"}},
+            },
+            False,
+            "declined the request for billing (HTTP 402)",
+            id="openai-payment-required-naming-the-model",
+        ),
+        pytest.param(
             "OPENAI",
             DECISIONS_URL,
             {
