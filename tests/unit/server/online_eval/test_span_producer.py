@@ -796,6 +796,23 @@ async def test_spans_with_ids_just_above_the_floor_are_queued(db: DbSessionFacto
     assert (await _get_cursor(db)).produced_through_id == span_rowids[-1]
 
 
+async def test_cursor_far_below_the_first_span_reaches_it_in_one_tick(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(3)]
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=models.SPAN_ROWID_FLOOR)
+    producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
+
+    await producer._tick()
+    await producer._tick()
+
+    assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
+
+
 async def test_catch_up_scan_queues_missed_spans_when_the_cursor_is_negative(
     db: DbSessionFactory,
 ) -> None:

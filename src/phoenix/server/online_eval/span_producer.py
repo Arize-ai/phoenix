@@ -190,7 +190,8 @@ class SpanEvaluationProducer(DaemonTask):
         if pending is not None:
             high_water, observed_at = pending
             if (now - observed_at).total_seconds() >= self._visibility_lag_seconds:
-                window_end = min(high_water, produced_through_id + self._max_span_ids_per_tick)
+                window_start = await self._load_window_start(produced_through_id)
+                window_end = min(high_water, window_start + self._max_span_ids_per_tick)
 
         active = await self._load_active_project_evaluators()
 
@@ -339,6 +340,16 @@ class SpanEvaluationProducer(DaemonTask):
                     )
                 )
         return active
+
+    async def _load_window_start(self, produced_through_id: int) -> int:
+        """The position just below the oldest span above the cursor, so a window spans ids
+        that exist rather than an empty gap such as the one from the floor to SQLite's
+        first id."""
+        async with self._db() as session:
+            next_span_id = await session.scalar(
+                select(func.min(models.Span.id)).where(models.Span.id > produced_through_id)
+            )
+        return produced_through_id if next_span_id is None else next_span_id - 1
 
     async def _scan_window_and_advance(
         self,
