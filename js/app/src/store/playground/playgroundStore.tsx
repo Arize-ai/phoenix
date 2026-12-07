@@ -645,6 +645,7 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
     allInstanceMessages: instanceMessages,
     externallyUpdatedMessageRevisionById: {},
     externallyUpdatedToolRevisionById: {},
+    externallyUpdatedDecisionPromptRevisionById: {},
     allInstanceDecisionPrompts: instanceDecisionPrompts,
     stateByDatasetId: props.stateByDatasetId
       ? props.stateByDatasetId
@@ -1286,6 +1287,21 @@ export const createPlaygroundStore = (props: InitialPlaygroundState) => {
         },
         false,
         { type: "markToolsExternallyUpdated" }
+      );
+    },
+    markDecisionPromptExternallyUpdated: (decisionPromptId) => {
+      set(
+        (state) => ({
+          externallyUpdatedDecisionPromptRevisionById: {
+            ...state.externallyUpdatedDecisionPromptRevisionById,
+            [decisionPromptId]:
+              (state.externallyUpdatedDecisionPromptRevisionById[
+                decisionPromptId
+              ] ?? 0) + 1,
+          },
+        }),
+        false,
+        { type: "markDecisionPromptExternallyUpdated" }
       );
     },
     runPlaygroundInstances: (instanceIds, options) => {

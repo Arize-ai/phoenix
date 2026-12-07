@@ -225,6 +225,18 @@ export function useProjectDecisionEvaluatorDraftRegistration({
           instanceId: DECISION_EVALUATOR_DRAFT_INSTANCE_ID,
           request: result.prompt,
         });
+        // The editors only read their text on mount, and this write keeps the
+        // prompt's id, so they remount only once told the edit came from here.
+        const decisionPromptId = playgroundStore
+          .getState()
+          .instances.find(
+            ({ id }) => id === DECISION_EVALUATOR_DRAFT_INSTANCE_ID
+          )?.decisionPromptId;
+        if (decisionPromptId != null) {
+          playgroundStore
+            .getState()
+            .markDecisionPromptExternallyUpdated(decisionPromptId);
+        }
       }
       if (
         operations.some(({ type }) => type === "set_scoring_config") &&
