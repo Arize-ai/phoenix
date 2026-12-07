@@ -419,19 +419,15 @@ async def test_seed_custom_providers_creates_each_once_with_blank_url_and_preser
                     config {
                       __typename
                       ... on OpenAICustomProviderConfig {
-                        openaiAuthenticationMethod { apiKey }
                         openaiClientKwargs { baseUrl }
                       }
                       ... on AnthropicCustomProviderConfig {
-                        anthropicAuthenticationMethod { apiKey }
                         anthropicClientKwargs { baseUrl }
                       }
                       ... on GoogleGenAICustomProviderConfig {
-                        googleGenaiAuthenticationMethod { apiKey }
                         googleGenaiClientKwargs { httpOptions { baseUrl } }
                       }
                       ... on TypeSafeCustomProviderConfig {
-                        typesafeAuthenticationMethod { apiKey }
                         typesafeClientKwargs { baseUrl }
                       }
                     }

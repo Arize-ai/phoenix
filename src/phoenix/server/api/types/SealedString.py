@@ -18,10 +18,10 @@ def _serialize(value: object) -> str:
     return value
 
 
-def _parse_value(value: object) -> str:
+def _parse_value(value: object) -> SealedString:
     if not isinstance(value, str):
         raise BadRequest("Sealed values must be strings.")
-    return value
+    return SealedString(value)
 
 
 sealed_string_scalar_definition = strawberry.scalar(

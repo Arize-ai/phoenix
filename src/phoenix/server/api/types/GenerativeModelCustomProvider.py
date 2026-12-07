@@ -438,9 +438,9 @@ CustomProviderConfig = Annotated[
 
 
 def _parse_config(
+    *,
     encrypted_config: bytes,
     decrypt: Callable[[bytes], bytes],
-    *,
     provider_id: int,
 ) -> CustomProviderConfig:
     """Parse the encrypted config.
@@ -560,8 +560,8 @@ class GenerativeModelCustomProvider(Node):
                 )
             )
         return _parse_config(
-            encrypted_config,
-            info.context.decrypt,
+            encrypted_config=encrypted_config,
+            decrypt=info.context.decrypt,
             provider_id=self.id,
         )
 

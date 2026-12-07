@@ -6,9 +6,10 @@ RedactorNotBoundError outside a bound context to prevent plaintext disclosure.
 Redacted values remain valid across replicas and restarts while the deployment
 seed and PHOENIX_SECRET are unchanged.
 
-Two kinds of token share one wire envelope, ``<DELIM>REDACTED<DELIM><preview><DELIM><payload>``.
-Plain tokens carry a Fernet payload. Bound tokens carry base64 of an AES-GCM nonce and
-ciphertext, authenticated against a caller-supplied context so they decrypt only there.
+Two kinds of token share one wire envelope, ``<DELIM>REDACTED<DELIM><preview><DELIM><payload>``,
+for example ``\ue000REDACTED\ue000wxyz\ue000gAAAA...``. Plain tokens (``redact``) carry a
+Fernet payload. Bound tokens (``redact_bound``) carry urlsafe base64 of an AES-GCM nonce
+and ciphertext, authenticated against a caller-supplied context so they decrypt only there.
 
 Plaintexts of at least 32 characters expose a four-character suffix preview.
 Treat previews as partial secret disclosure wherever redacted values are stored.
@@ -25,18 +26,10 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-_FERNET_KEY_LENGTH = 32
+_KEY_LENGTH = 32
 
-# U+E000 (Private Use Area) as a universal delimiter. Unassigned in Unicode
-# and not produced by keyboards/editors, so it can't appear in legitimate
-# user-submitted text. Plain and bound tokens share one envelope: three delimited
-# segments followed by the payload:
-#   <DELIM>REDACTED<DELIM><preview><DELIM><payload>
-# The payload is a Fernet token for plain tokens (``redact``) and urlsafe base64 of
-# nonce + AES-GCM ciphertext for bound tokens (``redact_bound``).
-# Examples:
-#   \ue000REDACTED\ue000\ue000gAAAA...        (preview omitted)
-#   \ue000REDACTED\ue000wxyz\ue000gAAAA...    (preview embedded, last 4 chars)
+# U+E000 (Private Use Area) is unassigned in Unicode and not produced by keyboards or
+# editors, so it can't appear in legitimate user-submitted text.
 _DELIM = "\ue000"
 _MARKER = "REDACTED"
 _PREVIEW_TAIL = 4
@@ -63,13 +56,13 @@ class Redactor:
     """Symmetric redact/unredact with the deployment redaction key."""
 
     def __init__(self, key: bytes) -> None:
-        if len(key) != _FERNET_KEY_LENGTH:
+        if len(key) != _KEY_LENGTH:
             raise ValueError("redaction key must be 32 bytes")
         self._fernet = Fernet(base64.urlsafe_b64encode(key))
         self._bound_cipher = AESGCM(
             HKDF(
                 algorithm=hashes.SHA256(),
-                length=_FERNET_KEY_LENGTH,
+                length=_KEY_LENGTH,
                 salt=None,
                 info=_BOUND_KEY_INFO,
             ).derive(key)
@@ -99,7 +92,7 @@ class Redactor:
         return f"{_WIRE_PREFIX}{preview}{_DELIM}{token}"
 
     def unredact(self, token: str) -> str:
-        if not token.startswith(_WIRE_PREFIX):
+        if not has_redaction_prefix(token):
             return token
         rest = token[len(_WIRE_PREFIX) :]
         _, sep, payload = rest.partition(_DELIM)
@@ -112,7 +105,6 @@ class Redactor:
 
         The context is authenticated but not stored in the token, so a token
         copied into a request whose server-computed context differs is rejected.
-        The wire format matches ``redact`` so clients treat both alike.
         """
         if not plaintext:
             return plaintext

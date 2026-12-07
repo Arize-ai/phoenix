@@ -31,9 +31,8 @@ from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.helpers.builtin_providers import check_provider_base_urls
 from phoenix.server.api.helpers.custom_provider_secrets import (
     CREATE_REENTER_MESSAGE,
-    REENTER_MESSAGE,
     UNBOUND_REENTER_MESSAGE,
-    iter_config_secrets,
+    list_config_secrets,
     reject_redacted_secrets,
     unbind_config_secrets,
 )
@@ -94,7 +93,7 @@ def _redact_provider_error(
     message = str(error)
     # Replace longer secrets first so a short secret that is a substring of a
     # longer one doesn't shadow it.
-    secrets = {value for _, value in iter_config_secrets(config)}
+    secrets = set(list_config_secrets(config))
     for secret in sorted(secrets, key=len, reverse=True):
         if secret.strip():
             message = message.replace(secret, "[REDACTED]")
@@ -699,7 +698,6 @@ class GenerativeModelCustomProviderMutationMixin:
                     provider_id=provider.id,
                     config=new_config,
                     stored_config=provider.config,
-                    message=REENTER_MESSAGE,
                 )
                 check_provider_base_urls(new_config.root)
                 new_sdk = new_config.root.type
@@ -777,8 +775,9 @@ class GenerativeModelCustomProviderMutationMixin:
                 description=(
                     "The existing provider whose redacted credentials the input may carry. "
                     "Redacted credentials are accepted only with this ID, only while the "
-                    "input's destination matches that provider's, and only until the "
-                    "provider is next saved; otherwise enter the credential in plaintext."
+                    "input's destination and identity (Azure AD tenant, client and scope; "
+                    "AWS access key ID) match that provider's, and only until the provider "
+                    "is next saved; otherwise enter the credential in plaintext."
                 ),
             ),
         ] = None,
@@ -802,11 +801,12 @@ class GenerativeModelCustomProviderMutationMixin:
                 )
             except ValueError:
                 raise BadRequest(f'Invalid provider id: "{provider_id}"')
-            stored_config = (
-                await info.context.data_loaders.generative_model_custom_provider_fields.load(
-                    (provider_row_id, models.GenerativeModelCustomProvider.config)
+            async with info.context.db() as session:
+                stored_config: bytes | None = await session.scalar(
+                    sa.select(models.GenerativeModelCustomProvider.config).where(
+                        models.GenerativeModelCustomProvider.id == provider_row_id
+                    )
                 )
-            )
             if stored_config is None:
                 raise NotFound(f"Provider with ID '{provider_id}' not found")
             config = unbind_config_secrets(
@@ -814,7 +814,6 @@ class GenerativeModelCustomProviderMutationMixin:
                 provider_id=provider_row_id,
                 config=config,
                 stored_config=stored_config,
-                message=REENTER_MESSAGE,
             )
         check_provider_base_urls(config.root)
         served = (

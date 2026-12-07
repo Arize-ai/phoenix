@@ -1218,15 +1218,16 @@ CREATE INDEX ix_experiments_dataset_splits_dataset_split_id ON experiments_datas
 -- Table: generative_model_custom_providers
 -- ----------------------------------------
 CREATE TABLE generative_model_custom_providers (
-    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    id INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     description VARCHAR,
     provider VARCHAR NOT NULL,
     sdk VARCHAR NOT NULL,
     config BLOB NOT NULL,
     user_id INTEGER,
-    created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
-    updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT pk_generative_model_custom_providers PRIMARY KEY (id),
     CONSTRAINT uq_generative_model_custom_providers_name UNIQUE (name),
     CONSTRAINT fk_generative_model_custom_providers_user_id_users
         FOREIGN KEY (user_id)

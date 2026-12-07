@@ -919,25 +919,20 @@ class TestGenerativeModelCustomProviderMutations:
         assert nonexistent_delete_result.data is not None
         assert nonexistent_delete_result.data["deleteGenerativeModelCustomProvider"]["id"]
 
-    async def _create_openai_provider(
+    async def _create_provider(
         self,
         gql_client: AsyncGraphQLClient,
         *,
-        api_key: str,
-        base_url: str,
+        provider: str,
+        client_config: dict[str, Any],
     ) -> str:
         result = await gql_client.execute(
             query=self.QUERY,
             variables={
                 "input": {
                     "name": f"test-bound-{token_hex(4)}",
-                    "provider": "openai",
-                    "clientConfig": {
-                        "openai": {
-                            "openaiAuthenticationMethod": {"apiKey": api_key},
-                            "openaiClientKwargs": {"baseUrl": base_url},
-                        }
-                    },
+                    "provider": provider,
+                    "clientConfig": client_config,
                 }
             },
             operation_name="CreateGenerativeModelCustomProviderMutation",
@@ -946,6 +941,19 @@ class TestGenerativeModelCustomProviderMutations:
         assert result.data is not None
         provider_id: str = result.data["createGenerativeModelCustomProvider"]["provider"]["id"]
         return provider_id
+
+    async def _create_openai_provider(
+        self,
+        gql_client: AsyncGraphQLClient,
+        *,
+        api_key: str,
+        base_url: str,
+    ) -> str:
+        return await self._create_provider(
+            gql_client,
+            provider="openai",
+            client_config=self._openai_config(api_key=api_key, base_url=base_url),
+        )
 
     @staticmethod
     def _openai_config(*, api_key: str, base_url: str) -> dict[str, Any]:
@@ -1118,8 +1126,6 @@ class TestGenerativeModelCustomProviderMutations:
         gql_client: AsyncGraphQLClient,
         db: DbSessionFactory,
     ) -> None:
-        """A second provider created with a dummy key and the victim's destination or an
-        attacker destination still cannot adopt the victim's token."""
         victim_secret = token_hex(16)
         victim_id = await self._create_openai_provider(
             gql_client, api_key=victim_secret, base_url="https://llm.example.com/v1"
@@ -1142,28 +1148,18 @@ class TestGenerativeModelCustomProviderMutations:
     async def test_token_cannot_move_between_credential_fields(
         self,
         gql_client: AsyncGraphQLClient,
-        db: DbSessionFactory,
     ) -> None:
         endpoint = "https://res.openai.azure.com"
-        created = await gql_client.execute(
-            query=self.QUERY,
-            variables={
-                "input": {
-                    "name": f"test-swap-{token_hex(4)}",
-                    "provider": "azure",
-                    "clientConfig": {
-                        "azureOpenai": {
-                            "azureOpenaiAuthenticationMethod": {"apiKey": token_hex(16)},
-                            "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
-                        }
-                    },
+        provider_id = await self._create_provider(
+            gql_client,
+            provider="azure",
+            client_config={
+                "azureOpenai": {
+                    "azureOpenaiAuthenticationMethod": {"apiKey": token_hex(16)},
+                    "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
                 }
             },
-            operation_name="CreateGenerativeModelCustomProviderMutation",
         )
-        assert not created.errors
-        assert created.data is not None
-        provider_id = created.data["createGenerativeModelCustomProvider"]["provider"]["id"]
         provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
         token = provider["config"]["azureOpenaiAuthenticationMethod"]["apiKey"]
 
@@ -1293,6 +1289,27 @@ class TestGenerativeModelCustomProviderMutations:
         assert not plaintext.errors
         assert sent == [("typed-key", "https://new.example/v1")]
 
+        sent.clear()
+        wrong_type = await run(
+            base_url="https://llm.example.com/v1",
+            provider_id=str(GlobalID("Project", "1")),
+        )
+        assert wrong_type.errors
+        assert wrong_type.errors[0].message.startswith("Invalid provider id")
+
+        edited = await self._patch_config(
+            gql_client,
+            provider_id=provider_id,
+            client_config=self._openai_config(
+                api_key="new-key", base_url="https://llm.example.com/v1"
+            ),
+        )
+        assert not edited.errors
+        stale = await run(base_url="https://llm.example.com/v1", provider_id=provider_id)
+        assert stale.errors
+        assert stale.errors[0].message == REENTER_MESSAGE
+        assert sent == []
+
     async def test_token_is_invalid_once_the_provider_has_been_saved_again(
         self,
         gql_client: AsyncGraphQLClient,
@@ -1359,22 +1376,13 @@ class TestGenerativeModelCustomProviderMutations:
                 }
             }
 
-        created = await gql_client.execute(
-            query=self.QUERY,
-            variables={
-                "input": {
-                    "name": f"test-ad-{token_hex(4)}",
-                    "provider": "azure",
-                    "clientConfig": azure_ad_config(
-                        secret="ad-secret", tenant="tenant", client="client", scope="scope"
-                    ),
-                }
-            },
-            operation_name="CreateGenerativeModelCustomProviderMutation",
+        provider_id = await self._create_provider(
+            gql_client,
+            provider="azure",
+            client_config=azure_ad_config(
+                secret="ad-secret", tenant="tenant", client="client", scope="scope"
+            ),
         )
-        assert not created.errors
-        assert created.data is not None
-        provider_id = created.data["createGenerativeModelCustomProvider"]["provider"]["id"]
         provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
         token = provider["config"]["azureOpenaiAuthenticationMethod"]["azureAdTokenProvider"][
             "azureClientSecret"
@@ -1398,45 +1406,20 @@ class TestGenerativeModelCustomProviderMutations:
             ),
         )
         assert not result.errors
-
-    async def test_credentials_check_rejects_a_token_issued_before_the_provider_was_saved(
-        self,
-        gql_client: AsyncGraphQLClient,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sent: list[str] = []
-
-        async def record_outbound(config: mp.GenerativeModelCustomerProviderConfig) -> None:
-            sent.append(str(config))
-
-        monkeypatch.setattr(mutation_module, "_test_chat_credentials", record_outbound)
-
-        provider_id = await self._create_openai_provider(
-            gql_client, api_key=token_hex(16), base_url="https://old.example.com/v1"
+        async with db() as session:
+            stored = await session.scalar(
+                select(models.GenerativeModelCustomProvider.config).where(
+                    models.GenerativeModelCustomProvider.id
+                    == int(GlobalID.from_id(provider_id).node_id)
+                )
+            )
+        assert stored is not None
+        config = mp.AzureOpenAICustomProviderConfig.model_validate_json(
+            EncryptionService(secret=SecretStr("")).decrypt(stored)
         )
-        stale_token = await self._read_token(gql_client, provider_id)
-        edited = await self._patch_config(
-            gql_client,
-            provider_id=provider_id,
-            client_config=self._openai_config(
-                api_key="new-key", base_url="https://new.example.com/v1"
-            ),
-        )
-        assert not edited.errors
-
-        result = await gql_client.execute(
-            query=self.TEST_CREDENTIALS,
-            variables={
-                "input": self._openai_config(
-                    api_key=stale_token, base_url="https://old.example.com/v1"
-                ),
-                "providerId": provider_id,
-            },
-            operation_name="TestCredentials",
-        )
-        assert result.errors
-        assert result.errors[0].message == REENTER_MESSAGE
-        assert sent == []
+        method = config.azure_openai_authentication_method
+        assert isinstance(method, mp.AuthenticationMethodAzureADTokenProvider)
+        assert method.azure_client_secret == "ad-secret"
 
 
 class TestRedactProviderError:

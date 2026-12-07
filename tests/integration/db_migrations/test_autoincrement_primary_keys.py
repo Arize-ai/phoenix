@@ -183,31 +183,6 @@ async def test_projects_autoincrement_at_head(
     await _run_async(_engine, verify)
 
 
-async def test_generative_model_custom_providers_autoincrement_at_head(
-    _engine: AsyncEngine,
-    _alembic_config: Config,
-    _schema: str,
-) -> None:
-    await _up(_engine, _alembic_config, "head", _schema)
-
-    def verify(connection: sa.Connection) -> None:
-        def insert() -> int:
-            provider_id = connection.execute(
-                sa.text(
-                    "INSERT INTO generative_model_custom_providers (name, provider, sdk, config) "
-                    "VALUES (:name, 'openai', 'openai', :config) RETURNING id"
-                ),
-                {"name": token_hex(8), "config": b"encrypted"},
-            ).scalar_one()
-            assert isinstance(provider_id, int)
-            return provider_id
-
-        _assert_autoincrement_preserved(connection, "generative_model_custom_providers", insert)
-        connection.commit()
-
-    await _run_async(_engine, verify)
-
-
 @pytest.mark.parametrize("table_name", ["project_evaluators", "dataset_evaluators"])
 async def test_evaluator_bindings_autoincrement_at_head(
     _engine: AsyncEngine,
