@@ -4050,3 +4050,34 @@ class TestSecretNode:
         assert response.data["node"]["__typename"] == "Secret"
         assert response.data["node"]["key"] == "existing-secret"
         assert response.data["node"]["updatedAt"]
+
+
+async def test_get_by_otel_id_finds_rows_whose_id_is_zero(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Ids pass through zero on PostgreSQL deployments that start them negative."""
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        trace.id = 0
+        await session.flush()
+        span = await _add_span(session, trace)
+        span.id = 0
+        await session.flush()
+        variables = {"spanId": span.span_id, "traceId": trace.trace_id}
+
+    response = await gql_client.execute(
+        query="""
+          query ($spanId: String!, $traceId: String!) {
+            getSpanByOtelId(spanId: $spanId) { id }
+            getTraceByOtelId(traceId: $traceId) { id }
+          }
+        """,
+        variables=variables,
+    )
+    assert not response.errors
+    assert response.data == {
+        "getSpanByOtelId": {"id": str(GlobalID("Span", "0"))},
+        "getTraceByOtelId": {"id": str(GlobalID("Trace", "0"))},
+    }
