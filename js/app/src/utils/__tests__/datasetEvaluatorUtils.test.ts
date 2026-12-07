@@ -237,6 +237,32 @@ describe("datasetEvaluatorsToAnnotationConfigs", () => {
     ]);
     expect(configs.map((config) => config.name)).toEqual(["correctness"]);
   });
+
+  it("names a multi-output binding's columns {binding}.{config}", () => {
+    const configs = datasetEvaluatorsToAnnotationConfigs([
+      {
+        kind: "LLM",
+        name: "answer-check",
+        outputConfigs: [
+          {
+            __typename: "CategoricalAnnotationConfig",
+            name: "depth",
+            values: [{ label: "deep", score: 1 }],
+          },
+          {
+            __typename: "ContinuousAnnotationConfig",
+            name: "clarity",
+            lowerBound: 0,
+            upperBound: 1,
+          },
+        ],
+      },
+    ]);
+    expect(configs.map((config) => config.name)).toEqual([
+      "answer-check.depth",
+      "answer-check.clarity",
+    ]);
+  });
 });
 
 describe("getDecisionAnnotationName", () => {
