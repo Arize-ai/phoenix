@@ -15,7 +15,6 @@ from typing_extensions import TypeAlias, assert_never
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, truncate_name
 from phoenix.db.models import Base
-from phoenix.server.cost_tracking.helpers import get_model_name
 from phoenix.trace.attributes import get_attribute_value
 
 
@@ -129,12 +128,10 @@ def should_calculate_span_cost(
     attributes: Optional[Mapping[str, Any]],
 ) -> bool:
     """
-    Whether the span is an LLM, DECISION or EMBEDDING span with a model name to price it by.
-    The name is read by `get_model_name`, as in the cost lookup.
+    Whether the span is an LLM, DECISION or EMBEDDING span. A model name is not required:
+    `span_costs` is the source of token statistics, so a span with token counts and no model
+    name gets a row with its tokens, no model and no cost. A span with no token counts gets
+    no row (see `SpanCostCalculator.calculate_cost`).
     """
     span_kind = get_attribute_value(attributes, SpanAttributes.OPENINFERENCE_SPAN_KIND)
-    return (
-        isinstance(span_kind, str)
-        and span_kind in _COST_SPAN_KINDS
-        and bool(get_model_name(attributes))
-    )
+    return isinstance(span_kind, str) and span_kind in _COST_SPAN_KINDS
