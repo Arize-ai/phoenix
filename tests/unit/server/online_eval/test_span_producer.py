@@ -436,6 +436,38 @@ async def test_gap_spans_that_commit_on_different_ticks_are_each_scanned_once(
     assert (await _get_cursor(db)).produced_through_id == spans[4].id
 
 
+async def test_gap_spans_of_several_unsettled_windows_are_scanned_together(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        spans = [await _add_span(session, trace) for _ in range(9)]
+    late_span_ids = [spans[1].id, spans[4].id, spans[7].id]
+    for span_rowid in late_span_ids:
+        await _delete_span(db, span_rowid)
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=spans[0].id - 1)
+    producer = SpanEvaluationProducer(db, max_span_ids_per_tick=3)
+    for _ in range(3):
+        await producer._tick()
+    scans = _record_scans(producer, monkeypatch)
+
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=late_span_ids[0])
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=late_span_ids[2])
+    await producer._tick()
+    await _add_span_at(db, trace_rowid=trace.id, span_rowid=late_span_ids[1])
+    await producer._tick()
+
+    assert scans == [
+        (late_span_ids[0] - 1, late_span_ids[2], [late_span_ids[0], late_span_ids[2]]),
+        (late_span_ids[1] - 1, late_span_ids[1], [late_span_ids[1]]),
+    ]
+    assert sorted(await _work_unit_span_rowids(db)) == [span.id for span in spans]
+    assert (await _get_cursor(db)).produced_through_id == spans[0].id - 1
+
+
 @pytest.mark.postgres_only
 async def test_span_both_scanned_and_a_gap_is_queued_once(
     db: DbSessionFactory,

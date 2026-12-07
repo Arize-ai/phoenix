@@ -442,26 +442,32 @@ class SpanEvaluationProducer(DaemonTask):
         """Queue work for the gap ids that now exist in the observations not yet settled, and
         take those ids out of their gaps. If another producer moved the cursor, nothing is
         written, the observations are discarded, and False is returned."""
-        if not any(observation.gaps for observation in self._observations):
+        gaps = tuple(gap for observation in self._observations for gap in observation.gaps)
+        if not gaps:
             return True
-        queued_count = 0
-        observations: deque[_Observation] = deque()
         async with self._db() as session:
-            for observation in self._observations:
-                num_queued, gap_span_ids = await self._queue_gap_spans(
-                    session, active, observation.gaps
-                )
-                queued_count += num_queued
-                observations.append(
-                    replace(observation, gaps=_gaps_without(observation.gaps, gap_span_ids))
-                )
+            queued_count, gap_span_ids = await self._queue_gap_spans(session, active, gaps)
             if queued_count and not await self._cursor_is_at(session, produced_through_id):
                 await session.rollback()
                 self._observations.clear()
                 logger.warning("Online-eval span producer scan rolled back: the cursor moved")
                 return False
         self._count_queued(queued_count)
-        self._observations = observations
+        if gap_span_ids:
+            self._observations = deque(
+                replace(
+                    observation,
+                    gaps=_gaps_without(
+                        observation.gaps,
+                        gap_span_ids[
+                            bisect_right(gap_span_ids, observation.low_exclusive) : bisect_right(
+                                gap_span_ids, observation.high_water
+                            )
+                        ],
+                    ),
+                )
+                for observation in self._observations
+            )
         return True
 
     async def _queue_gap_spans(
