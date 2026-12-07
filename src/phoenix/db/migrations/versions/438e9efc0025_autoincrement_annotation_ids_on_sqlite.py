@@ -23,7 +23,6 @@ _TABLES = (
     "trace_annotations",
     "document_annotations",
     "project_session_annotations",
-    "experiment_run_annotations",
 )
 
 

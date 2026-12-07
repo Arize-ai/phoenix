@@ -1085,7 +1085,7 @@ CREATE INDEX ix_experiment_eval_logs_experiment_run_id ON experiment_eval_logs
 -- Table: experiment_run_annotations
 -- ---------------------------------
 CREATE TABLE experiment_run_annotations (
-    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    id INTEGER NOT NULL,
     experiment_run_id INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     annotator_kind VARCHAR NOT NULL,
@@ -1097,6 +1097,7 @@ CREATE TABLE experiment_run_annotations (
     metadata JSONB NOT NULL,
     start_time TIMESTAMP NOT NULL,
     end_time TIMESTAMP NOT NULL,
+    CONSTRAINT pk_experiment_run_annotations PRIMARY KEY (id),
     CONSTRAINT uq_experiment_run_annotations_experiment_run_id_name
         UNIQUE (experiment_run_id, name),
     CONSTRAINT "ck_experiment_run_annotations_`valid_annotator_kind`"

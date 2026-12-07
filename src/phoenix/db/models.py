@@ -2085,7 +2085,6 @@ class ExperimentRunAnnotation(HasId):
             "experiment_run_id",
             "name",
         ),
-        dict(sqlite_autoincrement=True),
     )
 
 
