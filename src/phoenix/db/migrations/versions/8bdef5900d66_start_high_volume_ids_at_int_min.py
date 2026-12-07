@@ -1,7 +1,7 @@
 """start high-volume table ids just above the INT4 minimum
 
 Revision ID: 8bdef5900d66
-Revises: e724eb2ee5cf
+Revises: 438e9efc0025
 Create Date: 2026-12-07 12:00:00.000000
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "8bdef5900d66"
-down_revision: Union[str, None] = "e724eb2ee5cf"
+down_revision: Union[str, None] = "438e9efc0025"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

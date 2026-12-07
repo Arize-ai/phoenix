@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from . import _down, _run_async, _up, _verify_clean_state
 
-_DOWN = "e724eb2ee5cf"
+_DOWN = "438e9efc0025"
 _UP = "8bdef5900d66"
 
 _INT4_MIN_PLUS_ONE = -2147483647
