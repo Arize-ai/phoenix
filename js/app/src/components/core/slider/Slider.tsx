@@ -1,9 +1,10 @@
 import { css } from "@emotion/react";
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import {
   Input,
   Label,
   LabelContext,
+  NumberFieldContext,
   Slider as AriaSlider,
   SliderOutput as AriaSliderOutput,
   type SliderProps as AriaSliderProps,
@@ -96,6 +97,14 @@ const sliderCSS = css`
     }
   }
 
+  &[data-readonly] {
+    --slider-ring-color: transparent;
+
+    .slider__track {
+      opacity: 0.5;
+    }
+  }
+
   &[data-orientation="horizontal"] {
     flex-direction: column;
     width: 100%;
@@ -149,6 +158,11 @@ export type SliderProps<T> = AriaSliderProps<T> &
   React.PropsWithChildren<{
     label?: string;
     thumbLabels?: string[];
+    /**
+     * Whether the value can be focused but not changed. react-aria-components
+     * has no read-only slider, so the value is held instead.
+     */
+    isReadOnly?: boolean;
   }>;
 
 export function Slider<T extends number | number[]>({
@@ -157,13 +171,42 @@ export function Slider<T extends number | number[]>({
   thumbLabels,
   children,
   css: _css,
+  isReadOnly,
+  onChange,
+  onChangeEnd,
   ...props
 }: SliderProps<T> & { ref?: React.Ref<HTMLDivElement> }) {
+  // Holding an uncontrolled value needs the latest one, so changes are
+  // recorded while the slider is editable. Without a defaultValue the slider
+  // has one thumb at minValue, which react-stately defaults to 0.
+  const [uncontrolledValue, setUncontrolledValue] = useState(
+    () => props.defaultValue ?? ((props.minValue ?? 0) as T)
+  );
+  const valueProps: Partial<AriaSliderProps<T>> = isReadOnly
+    ? {
+        onChange: () => {},
+        ...(props.value !== undefined ? {} : { value: uncontrolledValue }),
+      }
+    : {
+        onChange: (value) => {
+          setUncontrolledValue(value);
+          onChange?.(value);
+        },
+        onChangeEnd,
+      };
   return (
-    <AriaSlider css={css(sliderCSS, _css)} {...props} ref={ref}>
+    <AriaSlider
+      css={css(sliderCSS, _css)}
+      {...props}
+      {...valueProps}
+      data-readonly={isReadOnly || undefined}
+      ref={ref}
+    >
       {label && <Label className="slider__label">{label}</Label>}
       <AriaSliderOutput className="slider__output">
-        {typeof children === "undefined" ? <SliderTextField /> : children}
+        <NumberFieldContext.Provider value={{ isReadOnly }}>
+          {typeof children === "undefined" ? <SliderTextField /> : children}
+        </NumberFieldContext.Provider>
       </AriaSliderOutput>
       <AriaSliderTrack
         className="slider__track"

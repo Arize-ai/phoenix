@@ -57,6 +57,7 @@ const STATES: {
   props: Partial<SliderProps<number | number[]>>;
 }[] = [
   { label: "Default", props: {} },
+  { label: "Read only", props: { isReadOnly: true } },
   { label: "Disabled", props: { isDisabled: true } },
 ];
 
