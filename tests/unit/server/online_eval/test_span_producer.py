@@ -771,7 +771,11 @@ async def test_empty_span_table_puts_the_cursor_and_span_starts_at_the_floor(
 ) -> None:
     async with db() as session:
         assert await current_span_start_rowid(session) == models.SPAN_ROWID_FLOOR
+        cursor = await SpanEvaluationProducer(db)._load_cursor(session)
+        assert cursor is not None and cursor.produced_through_id == models.SPAN_ROWID_FLOOR
 
+    async with db() as session:
+        await session.execute(delete(models.EvalSpanCursor))
     await _seed_cursor(db, produced_through_id=100)
     await SpanEvaluationProducer(db)._tick()
 
@@ -789,7 +793,7 @@ async def test_spans_with_ids_just_above_the_floor_are_queued(db: DbSessionFacto
     assert (await _get_cursor(db)).produced_through_id == models.SPAN_ROWID_FLOOR
 
     span_rowids = await _add_spans_just_above_the_floor(db, trace, count=3)
-    for _ in range(3):
+    for _ in range(2):
         await producer._tick()
 
     assert sorted(await _work_unit_span_rowids(db)) == span_rowids

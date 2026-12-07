@@ -2548,8 +2548,9 @@ async def test_project_evaluator_run_summary_declined_all_for_spans_with_negativ
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
 ) -> None:
-    """Span ids start at the floor on a new PostgreSQL deployment, so an evaluator with no span
-    start has scanned every span above the floor, while an explicit start of 0 sits above them."""
+    """Span ids start just above the floor on a new PostgreSQL deployment, so an evaluator with
+    no span start has scanned every span above the floor, while an explicit start of 0 sits above
+    them."""
     now = datetime.now(timezone.utc)
     no_start, (no_start_span,) = await _seed_span_project_evaluator(
         db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
