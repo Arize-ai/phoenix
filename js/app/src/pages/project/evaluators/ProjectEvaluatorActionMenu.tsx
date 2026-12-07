@@ -27,16 +27,22 @@ export function ProjectEvaluatorActionMenu({
   evaluatorName,
   connectionIds,
   onEdit,
+  onDeleted,
 }: {
   projectEvaluatorId: string;
-  projectId: string;
+  /**
+   * The project whose evaluators are refetched after a delete. Without it the
+   * caller refetches from `onDeleted`.
+   */
+  projectId?: string;
   evaluatorKind: EvaluatorKind;
   evaluatorName: string;
   /** The table's connections, which a deleted row is removed from. */
-  connectionIds: ReadonlyArray<string>;
+  connectionIds?: ReadonlyArray<string>;
   /** Passed in by the table, so the edit path is derived once per render and
    * not once per row. */
   onEdit: (projectEvaluatorId: string) => void;
+  onDeleted?: () => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const canEdit =
@@ -99,6 +105,7 @@ export function ProjectEvaluatorActionMenu({
         projectId={projectId}
         isOpen={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
+        onDeleted={onDeleted}
         updateConnectionIds={connectionIds}
       />
     </StopPropagation>
