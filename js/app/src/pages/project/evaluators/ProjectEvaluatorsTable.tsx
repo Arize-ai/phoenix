@@ -46,6 +46,7 @@ import {
   useColumnOrder,
   useShiftClickRowSelection,
 } from "@phoenix/components/table";
+import { ColumnHeaderWithHelp } from "@phoenix/components/table/ColumnHeaderWithHelp";
 import {
   getCommonPinningStyles,
   selectableTableCSS,
@@ -99,8 +100,7 @@ import { ProjectEvaluatorSelectionToolbar } from "@phoenix/pages/project/evaluat
 import { ProjectEvaluatorsEmptyState } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsEmptyState";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
-import { ProjectEvaluatorTimeShareCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShareCell";
-import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
+import { ProjectEvaluatorProjectTimeShare } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 const PAGE_SIZE = 30;
@@ -266,11 +266,7 @@ const readRow = (
   };
 };
 
-type TableRow = ReturnType<typeof readRow> & {
-  timeShare: { seconds: number; share: number } | undefined;
-  /** Whether the project's evaluation time leaves out an untraced evaluator. */
-  timeShareExcludesUntracedEvaluators: boolean;
-};
+type TableRow = ReturnType<typeof readRow>;
 
 export function ProjectEvaluatorsTable({
   project,
@@ -325,15 +321,6 @@ export function ProjectEvaluatorsTable({
         scoreTimeBinConfig: { type: "TimeBinConfig!" }
         includeMeanScore: { type: "Boolean!" }
       ) {
-        evaluationActivity(timeRange: $timeRange) {
-          excludesUntracedEvaluators
-          groups {
-            projectEvaluator {
-              id
-            }
-            evaluationSeconds
-          }
-        }
         evaluators(first: $first, after: $after, filter: $filter)
           @connection(key: "ProjectEvaluatorsTable_evaluators") {
           __id
@@ -486,18 +473,10 @@ export function ProjectEvaluatorsTable({
       },
     });
   }, [_loadNext, trimmedFilter, timeRange, scoreWindow, includeMeanScore]);
-  const tableData = useMemo<TableRow[]>(() => {
-    const timeShares = getEvaluationTimeShares(data.evaluationActivity.groups);
-    return data.evaluators.edges.map(({ node }) => {
-      const row = readRow(node);
-      return {
-        ...row,
-        timeShare: timeShares.get(row.id),
-        timeShareExcludesUntracedEvaluators:
-          data.evaluationActivity.excludesUntracedEvaluators,
-      };
-    });
-  }, [data.evaluators.edges, data.evaluationActivity]);
+  const tableData = useMemo(
+    () => data.evaluators.edges.map(({ node }) => readRow(node)),
+    [data.evaluators.edges]
+  );
   const evaluatorsById = useMemo<ProjectEvaluatorSelection>(
     () =>
       Object.fromEntries(
@@ -587,17 +566,20 @@ export function ProjectEvaluatorsTable({
       {
         id: "load",
         // Kept on one line: the table's layout wraps headers at spaces.
-        header: "eval\u00a0time\u00a0share",
+        header: () => (
+          <ColumnHeaderWithHelp help="Share of this project's evaluation time in the time range.">
+            eval{"\u00a0"}time{"\u00a0"}share
+          </ColumnHeaderWithHelp>
+        ),
         size: 130,
         meta: { textAlign: "right" },
         cell: ({ row }) => (
-          <ProjectEvaluatorTimeShareCell
-            timeShare={row.original.timeShare}
+          <ProjectEvaluatorProjectTimeShare
+            projectEvaluatorId={row.original.id}
+            projectId={projectId}
+            timeRange={timeRange}
+            fetchKey={fetchKey}
             isTracingEnabled={row.original.tracingEnabled}
-            excludesUntracedEvaluators={
-              row.original.timeShareExcludesUntracedEvaluators
-            }
-            scope="project"
           />
         ),
       },
@@ -829,7 +811,15 @@ export function ProjectEvaluatorsTable({
         ),
       },
     ],
-    [projectId, connectionId, openEditSlideover, paths, selectRow]
+    [
+      projectId,
+      connectionId,
+      openEditSlideover,
+      paths,
+      selectRow,
+      timeRange,
+      fetchKey,
+    ]
   );
   const columnVisibility = useProjectEvaluatorsTableContext(
     (state) => state.columnVisibility

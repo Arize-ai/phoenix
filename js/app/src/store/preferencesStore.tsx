@@ -7,6 +7,10 @@ import type { AIQueryModelConfig } from "@phoenix/components/filter/ai/types";
 import { PREFERENCES_STORAGE_KEY } from "@phoenix/constants/storageConstants";
 import type { ServerEvaluationChartKey } from "@phoenix/pages/evaluators/project-evaluators/serverEvaluationChartCatalog";
 import { DEFAULT_SERVER_EVALUATION_CHART_KEYS } from "@phoenix/pages/evaluators/project-evaluators/serverEvaluationChartCatalog";
+import type {
+  ResourceShareGrouping,
+  ResourceShareMetric,
+} from "@phoenix/pages/project/metrics/resourceShare";
 import type { ProjectKind } from "@phoenix/pages/projects/types";
 import type { PackageManager, ProgrammingLanguage } from "@phoenix/types/code";
 import {
@@ -97,6 +101,14 @@ export interface PreferencesProps {
    * The charts shown on the project evaluators page, in display order
    */
   serverEvaluationChartKeys: ServerEvaluationChartKey[];
+  /**
+   * What the resource share chart on the project evaluators page measures,
+   * and whether it has a bar per project or per evaluator
+   */
+  serverResourceShareView: {
+    metric: ResourceShareMetric;
+    grouping: ResourceShareGrouping;
+  };
   /**
    * The last N time range to load data for
    */
@@ -237,6 +249,12 @@ export interface PreferencesState extends PreferencesProps {
    */
   setServerEvaluationChartKeys: (
     serverEvaluationChartKeys: ServerEvaluationChartKey[]
+  ) => void;
+  /**
+   * Setter for the resource share chart's measure and grouping
+   */
+  setServerResourceShareView: (
+    serverResourceShareView: PreferencesState["serverResourceShareView"]
   ) => void;
   /**
    * Setter for the last N time range to load data for
@@ -393,6 +411,12 @@ export const createPreferencesStore = (
     setServerEvaluationChartKeys: (serverEvaluationChartKeys) => {
       set({ serverEvaluationChartKeys }, false, {
         type: "setServerEvaluationChartKeys",
+      });
+    },
+    serverResourceShareView: { metric: "cost", grouping: "project" },
+    setServerResourceShareView: (serverResourceShareView) => {
+      set({ serverResourceShareView }, false, {
+        type: "setServerResourceShareView",
       });
     },
     lastNTimeRangeKey: DEFAULT_LAST_N_TIME_RANGE_KEY,

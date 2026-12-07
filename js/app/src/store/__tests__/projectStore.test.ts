@@ -83,3 +83,31 @@ describe("projectStore metricChartKeys", () => {
     ).toEqual(["spans_annotation:quality"]);
   });
 });
+
+describe("projectStore evaluatorShareMetric", () => {
+  beforeEach(() => {
+    localStorage.removeItem(STORAGE_KEY);
+  });
+
+  it("keeps the evaluator share chart's measure for the next visit", () => {
+    createProjectStore({ projectId: PROJECT_ID })
+      .state.getState()
+      .setEvaluatorShareMetric("time");
+
+    expect(
+      createProjectStore({ projectId: PROJECT_ID }).state.getState()
+        .evaluatorShareMetric
+    ).toBe("time");
+  });
+  it("falls back to cost when the saved measure is unknown", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { evaluatorShareMetric: "tokens" }, version: 0 })
+    );
+
+    expect(
+      createProjectStore({ projectId: PROJECT_ID }).state.getState()
+        .evaluatorShareMetric
+    ).toBe("cost");
+  });
+});

@@ -52,7 +52,7 @@ import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/Pro
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
-import { ProjectEvaluatorTimeShareCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShareCell";
+import { ProjectEvaluatorTimeShareValue } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
 import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
 
 type QueryData = ProjectEvaluatorsTabTableQuery["response"];
@@ -418,8 +418,8 @@ export function ProjectEvaluatorsTabTable({
     {
       id: "load",
       header: () => (
-        <ColumnHeaderWithHelp help="This evaluator's part of the server's evaluation time in the time range.">
-          eval time share
+        <ColumnHeaderWithHelp help="Share of all evaluation time on the server in the time range.">
+          server time share
         </ColumnHeaderWithHelp>
       ),
       size: 150,
@@ -428,7 +428,7 @@ export function ProjectEvaluatorsTabTable({
       sortUndefined: "last",
       accessorFn: (row) => timeShares.get(row.id)?.share,
       cell: ({ row }) => (
-        <ProjectEvaluatorTimeShareCell
+        <ProjectEvaluatorTimeShareValue
           timeShare={timeShares.get(row.original.id)}
           isTracingEnabled={row.original.tracingEnabled}
           excludesUntracedEvaluators={

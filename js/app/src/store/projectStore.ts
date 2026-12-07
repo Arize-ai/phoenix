@@ -13,6 +13,8 @@ import {
   isProjectMetricChartKey,
   METRIC_CHART_TABLE_VIEWS,
 } from "@phoenix/pages/project/constants";
+import type { ResourceShareMetric } from "@phoenix/pages/project/metrics/resourceShare";
+import { isResourceShareMetric } from "@phoenix/pages/project/metrics/resourceShare";
 
 export interface ProjectState {
   projectId: string;
@@ -43,6 +45,11 @@ export interface ProjectState {
     view: MetricChartTableView,
     keys: ProjectMetricChartKey[]
   ) => void;
+  /**
+   * What the evaluator share chart measures.
+   */
+  evaluatorShareMetric: ResourceShareMetric;
+  setEvaluatorShareMetric: (metric: ResourceShareMetric) => void;
 }
 
 export interface ProjectStore {
@@ -94,14 +101,28 @@ export function createProjectStore({
             { type: "setMetricChartKeys" }
           );
         },
+        evaluatorShareMetric: "cost",
+        setEvaluatorShareMetric: (
+          evaluatorShareMetric: ResourceShareMetric
+        ) => {
+          set({ evaluatorShareMetric }, false, {
+            type: "setEvaluatorShareMetric",
+          });
+        },
       })),
       {
         name: `${makeProjectStoreKey(projectId)}${scope ? `-${scope}` : ""}`,
         // The mounting surface owns this layout choice; do not persist it.
-        partialize: ({ defaultTab, showTableAside, metricChartKeys }) => ({
+        partialize: ({
           defaultTab,
           showTableAside,
           metricChartKeys,
+          evaluatorShareMetric,
+        }) => ({
+          defaultTab,
+          showTableAside,
+          metricChartKeys,
+          evaluatorShareMetric,
         }),
         merge: (persistedState, currentState) => {
           const merged = {
@@ -119,6 +140,9 @@ export function createProjectStore({
             }
           }
           merged.metricChartKeys = metricChartKeys;
+          if (!isResourceShareMetric(merged.evaluatorShareMetric)) {
+            merged.evaluatorShareMetric = currentState.evaluatorShareMetric;
+          }
           return merged;
         },
       }

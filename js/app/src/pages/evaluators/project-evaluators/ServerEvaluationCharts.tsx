@@ -91,10 +91,7 @@ import {
   getQueueThroughputRows,
   getTotalNet,
 } from "@phoenix/pages/project/metrics/queueThroughput";
-import type {
-  ResourceShareGrouping,
-  ResourceShareMetric,
-} from "@phoenix/pages/project/metrics/resourceShare";
+import type { ResourceShareMetric } from "@phoenix/pages/project/metrics/resourceShare";
 import {
   getResourceShareRows,
   getResourceShareTitle,
@@ -629,8 +626,12 @@ function ServerResourceSharePanel({
   chart: ServerEvaluationChart;
   context: ChartContext;
 }) {
-  const [metric, setMetric] = useState<ResourceShareMetric>("cost");
-  const [grouping, setGrouping] = useState<ResourceShareGrouping>("project");
+  const { metric, grouping } = usePreferencesContext(
+    (state) => state.serverResourceShareView
+  );
+  const setView = usePreferencesContext(
+    (state) => state.setServerResourceShareView
+  );
   const { data, projectSeries, timeRange, fetchKey } = context;
   const activity = data.evaluationActivity;
   return (
@@ -647,9 +648,13 @@ function ServerResourceSharePanel({
       actions={
         <ResourceShareMenu
           metric={metric}
-          onMetricChange={setMetric}
+          onMetricChange={(nextMetric) =>
+            setView({ metric: nextMetric, grouping })
+          }
           grouping={grouping}
-          onGroupingChange={setGrouping}
+          onGroupingChange={(nextGrouping) =>
+            setView({ metric, grouping: nextGrouping })
+          }
         />
       }
     >

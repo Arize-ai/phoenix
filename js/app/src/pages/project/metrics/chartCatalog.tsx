@@ -216,7 +216,7 @@ const CHART_DEFINITIONS: Record<
     Component: EvaluationQueueSizeTimeSeries,
   },
   evaluator_share: {
-    name: "Evaluator share",
+    name: "Resource share",
     description: "Cost, time, or evaluations, with each one's share",
     chartType: "barHorizontal",
     help: "Totals over the time range, and each evaluator's share. Evaluators with tracing off add no cost or time.",

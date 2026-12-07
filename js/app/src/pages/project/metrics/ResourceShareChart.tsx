@@ -1,5 +1,3 @@
-import { css } from "@emotion/react";
-import { useId } from "react";
 import type { TooltipContentProps } from "recharts";
 import {
   Bar,
@@ -11,12 +9,14 @@ import {
   YAxis,
 } from "recharts";
 
-import { DialogTrigger, Label, Text } from "@phoenix/components";
+import { Text } from "@phoenix/components";
 import {
   ChartEmptyStateOverlay,
   ChartResponsiveContainer,
   ChartTooltip,
   ChartTooltipItem,
+  ChartViewMenu,
+  ChartViewMenuField,
   compactChartMargin,
   defaultTooltipProps,
   defaultYAxisProps,
@@ -24,16 +24,6 @@ import {
   useCategoryChartColors,
   useGrayscaleCategoricalColors,
 } from "@phoenix/components/chart";
-import {
-  Button,
-  Icon,
-  Icons,
-  Popover,
-  SegmentedControl,
-  SegmentedControlItem,
-  View,
-} from "@phoenix/components/core";
-import { fieldBaseCSS } from "@phoenix/components/core/field/styles";
 import { formatPercentShort } from "@phoenix/utils/numberFormatUtils";
 
 import type {
@@ -44,8 +34,6 @@ import type {
 import {
   formatResourceShareValue,
   formatResourceShareValueShort,
-  isResourceShareGrouping,
-  isResourceShareMetric,
   RESOURCE_SHARE_METRICS,
 } from "./resourceShare";
 
@@ -181,17 +169,17 @@ export function ResourceShareChart({
   );
 }
 
-const menuFieldCSS = css(
-  fieldBaseCSS,
-  css`
-    display: flex;
-    flex-direction: column;
-  `
-);
+const RESOURCE_SHARE_GROUPINGS: ReadonlyArray<{
+  id: ResourceShareGrouping;
+  label: string;
+}> = [
+  { id: "project", label: "Project" },
+  { id: "evaluator", label: "Evaluator" },
+];
 
 /**
- * The resource share chart's view menu: which metric it splits, and, across
- * projects, whether it splits it by project or by evaluator.
+ * The resource share chart's view menu: what the bars measure, and, across
+ * projects, whether there is a bar per project or per evaluator.
  */
 export function ResourceShareMenu({
   metric,
@@ -204,62 +192,22 @@ export function ResourceShareMenu({
   grouping?: ResourceShareGrouping;
   onGroupingChange?: (grouping: ResourceShareGrouping) => void;
 }) {
-  const metricLabelId = useId();
-  const groupingLabelId = useId();
   return (
-    <DialogTrigger>
-      <Button
-        size="S"
-        aria-label="Choose resource share view"
-        leadingVisual={<Icon svg={<Icons.MoreHorizontal />} />}
+    <ChartViewMenu aria-label="Choose resource share view">
+      <ChartViewMenuField
+        label="X axis"
+        options={RESOURCE_SHARE_METRICS}
+        selectedKey={metric}
+        onSelectionChange={onMetricChange}
       />
-      <Popover placement="bottom end">
-        <View padding="size-100">
-          <div css={menuFieldCSS}>
-            <Label id={metricLabelId}>X axis</Label>
-            <SegmentedControl
-              aria-labelledby={metricLabelId}
-              size="S"
-              selectedKey={metric}
-              onSelectionChange={(selectedMetric) => {
-                if (isResourceShareMetric(selectedMetric)) {
-                  onMetricChange(selectedMetric);
-                }
-              }}
-            >
-              {RESOURCE_SHARE_METRICS.map(({ id, label }) => (
-                <SegmentedControlItem key={id} id={id}>
-                  {label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          </div>
-          {grouping != null && onGroupingChange != null ? (
-            <View paddingTop="size-100">
-              <div css={menuFieldCSS}>
-                <Label id={groupingLabelId}>Y axis</Label>
-                <SegmentedControl
-                  aria-labelledby={groupingLabelId}
-                  size="S"
-                  selectedKey={grouping}
-                  onSelectionChange={(selectedGrouping) => {
-                    if (isResourceShareGrouping(selectedGrouping)) {
-                      onGroupingChange(selectedGrouping);
-                    }
-                  }}
-                >
-                  <SegmentedControlItem id="project">
-                    Project
-                  </SegmentedControlItem>
-                  <SegmentedControlItem id="evaluator">
-                    Evaluator
-                  </SegmentedControlItem>
-                </SegmentedControl>
-              </div>
-            </View>
-          ) : null}
-        </View>
-      </Popover>
-    </DialogTrigger>
+      {grouping != null && onGroupingChange != null ? (
+        <ChartViewMenuField
+          label="Y axis"
+          options={RESOURCE_SHARE_GROUPINGS}
+          selectedKey={grouping}
+          onSelectionChange={onGroupingChange}
+        />
+      ) : null}
+    </ChartViewMenu>
   );
 }

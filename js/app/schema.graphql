@@ -5099,11 +5099,6 @@ type ProjectEvaluator implements Node {
   runSummary: ProjectEvaluatorRunSummary!
 
   """
-  This evaluator's evaluation rate, mean evaluation time, and share of the server's evaluation time over the last 60 minutes. It is read from evaluator traces, so it counts only evaluations that wrote one: an evaluator with tracing off has no mean or share.
-  """
-  evaluationLoad: ProjectEvaluatorEvaluationLoad!
-
-  """
   Failures and completions within the time range, placed in time by when each evaluation finished or was given up on. Finished span evaluations can be deleted once they are older than the online evaluation retention period, so for span evaluators a longer range may count less than it covers.
   """
   failureSummary(timeRange: TimeRange!): ProjectEvaluatorFailureSummary!
@@ -5178,29 +5173,6 @@ type ProjectEvaluatorEdge {
 
   """The item at the end of the edge"""
   node: ProjectEvaluator!
-}
-
-"""
-How much of the server's evaluation time a project evaluator used over the last 60 minutes.
-"""
-type ProjectEvaluatorEvaluationLoad {
-  """Evaluations started in the last 60 minutes that wrote a trace."""
-  evaluationCount: Int!
-
-  """
-  Mean seconds an evaluation took, over those started in the last 60 minutes, or null if none started or this evaluator's tracing is off.
-  """
-  meanEvaluationSeconds: Float
-
-  """
-  Share, from 0 to 1, of the time every project evaluator on the server spent evaluating over the last 60 minutes. They share one concurrency limit. Null if none evaluated, or if this evaluator's tracing is off: evaluation time is measured from evaluator traces.
-  """
-  shareOfEvaluationTime: Float
-
-  """
-  Whether an enabled project evaluator on the server has tracing off. Its evaluation time is not measured, so every share is then of traced evaluation time only.
-  """
-  excludesUntracedEvaluators: Boolean!
 }
 
 type ProjectEvaluatorFailureSummary {

@@ -27,12 +27,6 @@ export function isResourceShareMetric(
 /** What evaluation activity across projects is split by. */
 export type ResourceShareGrouping = "project" | "evaluator";
 
-export function isResourceShareGrouping(
-  value: unknown
-): value is ResourceShareGrouping {
-  return value === "project" || value === "evaluator";
-}
-
 /**
  * A share chart's title, naming what the bars measure and what each bar is,
  * since the chart has no axis titles.

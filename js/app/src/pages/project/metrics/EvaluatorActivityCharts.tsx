@@ -41,6 +41,7 @@ import {
   getTimeRangeFromLastNTimeRangeKey,
   isLastNTimeRangeKey,
 } from "@phoenix/components/datetime/utils";
+import { useProjectContext } from "@phoenix/contexts/ProjectContext";
 import { useRefreshingLazyLoadQuery } from "@phoenix/hooks/useRefreshingLazyLoadQuery";
 import { useTimeBinScale } from "@phoenix/hooks/useTimeBin";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
@@ -530,7 +531,8 @@ export function EvaluatorSharePanel({
   projectId,
   timeRange,
 }: ProjectMetricChartPanelProps) {
-  const [metric, setMetric] = useState<ResourceShareMetric>("cost");
+  const metric = useProjectContext((state) => state.evaluatorShareMetric);
+  const setMetric = useProjectContext((state) => state.setEvaluatorShareMetric);
   return (
     <ChartPanel
       title={getResourceShareTitle({ metric, grouping: "evaluator" })}

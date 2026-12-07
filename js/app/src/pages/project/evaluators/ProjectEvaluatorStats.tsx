@@ -35,7 +35,6 @@ import {
   formatElapsedShort,
   formatRelativeOrNever,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
-import { ProjectEvaluatorLoad } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import { EvaluatorResultAnnotationMetricPanel } from "@phoenix/pages/project/evaluators/projectEvaluatorMetricPanels";
 import {
   StatField,
@@ -45,6 +44,7 @@ import {
   getProjectEvaluatorStatus,
   isProjectEvaluatorSandboxUnavailable,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
+import { ProjectEvaluatorProjectTimeShare } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
 import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 
 /** Matches the height of the metric chart strips above the tables. */
@@ -100,12 +100,6 @@ export function ProjectEvaluatorStats({
           lastError
         }
         tracingEnabled
-        evaluationLoad {
-          evaluationCount
-          meanEvaluationSeconds
-          shareOfEvaluationTime
-          excludesUntracedEvaluators
-        }
         ...useProjectEvaluatorResultAnnotationsFragment
       }
     `,
@@ -133,6 +127,7 @@ export function ProjectEvaluatorStats({
     <ProjectEvaluatorActivityPanel
       key="activity"
       projectEvaluator={projectEvaluator}
+      timeRange={timeRange}
     />,
   ];
 
@@ -155,8 +150,11 @@ export function ProjectEvaluatorStats({
 /** The evaluator's status, queue, load and daily rates, tiled like the metric panels. */
 function ProjectEvaluatorActivityPanel({
   projectEvaluator,
+  timeRange,
 }: {
   projectEvaluator: ProjectEvaluatorStats_projectEvaluator$data;
+  /** The page's selected time range, which the time share covers. */
+  timeRange: TimeRange;
 }) {
   const { runSummary } = projectEvaluator;
   const status = getProjectEvaluatorStatus({ projectEvaluator });
@@ -222,11 +220,20 @@ function ProjectEvaluatorActivityPanel({
               : ""}
           </Text>
         </StatField>
-        <StatField label="eval time share">
-          <ProjectEvaluatorLoad
-            evaluationLoad={projectEvaluator.evaluationLoad}
+        <StatField
+          label="eval time share"
+          help="Share of this project's evaluation time in the time range."
+        >
+          <ProjectEvaluatorProjectTimeShare
+            projectEvaluatorId={projectEvaluator.id}
+            projectId={projectEvaluator.project.id}
+            timeRange={{
+              start: timeRange.start.toISOString(),
+              end: timeRange.end.toISOString(),
+            }}
             isTracingEnabled={projectEvaluator.tracingEnabled}
             size="S"
+            fontFamily="default"
           />
         </StatField>
         <Suspense
