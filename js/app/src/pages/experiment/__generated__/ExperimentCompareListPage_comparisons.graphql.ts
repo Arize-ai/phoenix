@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<17b36daafcd4d3aaa80349988be837d9>>
+ * @generated SignedSource<<d17bf94283e08fb5026472b760669b3a>>
  * @lightSyntaxTransform
  */
 
@@ -29,13 +29,13 @@ export type ExperimentCompareListPage_comparisons$data = {
                       readonly probability: number;
                       readonly value: string;
                     }>;
-                    readonly confidence: number;
+                    readonly confidence: number | null;
                   } | {
                     readonly __typename: "PredicateAnswer";
                     readonly probability: number;
                   } | {
                     readonly __typename: "ScaleAnswer";
-                    readonly confidence: number;
+                    readonly confidence: number | null;
                     readonly expectedLevel: number;
                     readonly levelProbabilities: ReadonlyArray<{
                       readonly level: number;
@@ -92,13 +92,13 @@ export type ExperimentCompareListPage_comparisons$data = {
                             readonly probability: number;
                             readonly value: string;
                           }>;
-                          readonly confidence: number;
+                          readonly confidence: number | null;
                         } | {
                           readonly __typename: "PredicateAnswer";
                           readonly probability: number;
                         } | {
                           readonly __typename: "ScaleAnswer";
-                          readonly confidence: number;
+                          readonly confidence: number | null;
                           readonly expectedLevel: number;
                           readonly levelProbabilities: ReadonlyArray<{
                             readonly level: number;

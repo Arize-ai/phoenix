@@ -1,3 +1,4 @@
+import { normalizeDecisionAnswers } from "@phoenix/components/decision/decisionAnswers";
 import {
   createExperimentsOverDatasetRouter,
   type ExperimentsOverDatasetPayload,
@@ -91,7 +92,9 @@ describe("createExperimentsOverDatasetRouter", () => {
           span: SPAN,
           experimentRun: {
             id: "run-1",
-            output: { urgent: { type: "predicate", probability: 0.9 } },
+            output: {
+              answers: { urgent: { type: "predicate", probability: 0.9 } },
+            },
           },
         })
       )
@@ -103,7 +106,7 @@ describe("createExperimentsOverDatasetRouter", () => {
       span: SPAN,
       experimentRunId: "run-1",
       // A decision run's answers come with the run, not as chunks.
-      output: { urgent: { type: "predicate", probability: 0.9 } },
+      decisionAnswers: { urgent: { type: "predicate", probability: 0.9 } },
     });
     expect(
       router.route(
@@ -126,6 +129,47 @@ describe("createExperimentsOverDatasetRouter", () => {
       span: null,
       experimentRunId: null,
     });
+  });
+
+  it("reads a decision run's answers from the answers of its output", () => {
+    const router = createExperimentsOverDatasetRouter([1]);
+    router.route(experiment("exp-a"));
+
+    const event = router.route(
+      payload({
+        __typename: "ChatCompletionSubscriptionResult",
+        experimentId: "exp-a",
+        datasetExampleId: "example-1",
+        repetitionNumber: 1,
+        span: SPAN,
+        experimentRun: {
+          id: "run-1",
+          output: {
+            answers: {
+              category: {
+                type: "choice",
+                choice: "groceries",
+                probabilities: { income: 0, groceries: 0.8, shopping: 0.2 },
+              },
+              urgency: {
+                type: "scale",
+                expected_level: 1.8,
+                probabilities: [0.1, 0.0, 0.9],
+              },
+            },
+          },
+        },
+      })
+    );
+
+    expect(event?.type).toBe("runCompleted");
+    const answers = normalizeDecisionAnswers({
+      answers: event?.type === "runCompleted" ? event.decisionAnswers : null,
+    });
+    expect(answers.map(({ name, kind }) => ({ name, kind }))).toEqual([
+      { name: "category", kind: "choice" },
+      { name: "urgency", kind: "scale" },
+    ]);
   });
 
   it("treats an error without an example as a failure of the whole experiment", () => {

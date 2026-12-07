@@ -1,4 +1,4 @@
-import { assertUnreachable } from "@phoenix/typeUtils";
+import { assertUnreachable, isStringKeyedObject } from "@phoenix/typeUtils";
 
 import type { PlaygroundDatasetExamplesTableSubscription$data } from "./__generated__/PlaygroundDatasetExamplesTableSubscription.graphql";
 
@@ -34,8 +34,11 @@ export type ExperimentsOverDatasetEvent =
       type: "runCompleted";
       span: PayloadOf<"ChatCompletionSubscriptionResult">["span"];
       experimentRunId: string | null;
-      /** The run's recorded output; a decision run's answers by name. */
-      output: unknown;
+      /**
+       * A decision run's answers by question name, from the `answers` of its
+       * output; null for other runs.
+       */
+      decisionAnswers: unknown;
     } & ExperimentRunKey)
   | ({
       type: "runFailed";
@@ -124,14 +127,18 @@ function toRunEvent(
   };
 
   switch (payload.__typename) {
-    case "ChatCompletionSubscriptionResult":
+    case "ChatCompletionSubscriptionResult": {
+      const output: unknown = payload.experimentRun?.output;
       return {
         type: "runCompleted",
         ...key,
         span: payload.span,
         experimentRunId: payload.experimentRun?.id ?? null,
-        output: payload.experimentRun?.output ?? null,
+        decisionAnswers: isStringKeyedObject(output)
+          ? (output.answers ?? null)
+          : null,
       };
+    }
     case "ChatCompletionSubscriptionError":
       return {
         type: "runFailed",
