@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from secrets import token_hex
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 from sqlalchemy import delete, select, update
@@ -43,7 +43,10 @@ from phoenix.server.online_eval.leases import SCAN_LEASE_TTL_SECONDS
 from phoenix.server.online_eval.project_evaluator_resolution import (
     resolve_project_evaluators_bulk,
 )
-from phoenix.server.online_eval.project_evaluator_state import current_span_start_rowid
+from phoenix.server.online_eval.project_evaluator_state import (
+    current_span_start_rowid,
+    load_span_high_water,
+)
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.types import DbSessionFactory
 from phoenix.tracers import Tracer
@@ -773,13 +776,21 @@ async def test_empty_span_table_puts_the_cursor_and_span_starts_at_the_floor(
         assert await current_span_start_rowid(session) == models.SPAN_ROWID_FLOOR
         cursor = await SpanEvaluationProducer(db)._load_cursor(session)
         assert cursor is not None and cursor.produced_through_id == models.SPAN_ROWID_FLOOR
-
-    async with db() as session:
-        await session.execute(delete(models.EvalSpanCursor))
-    await _seed_cursor(db, produced_through_id=100)
+        cursor.produced_through_id = 100
     await SpanEvaluationProducer(db)._tick()
 
     assert (await _get_cursor(db)).produced_through_id == models.SPAN_ROWID_FLOOR
+
+
+async def test_span_high_water_is_zero_when_the_newest_span_id_is_zero(
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        span = await _add_span(session, await _add_trace(session, project))
+        span.id = 0
+        await session.flush()
+        assert await load_span_high_water(session) == 0
 
 
 async def test_spans_with_ids_just_above_the_floor_are_queued(db: DbSessionFactory) -> None:
@@ -1237,9 +1248,12 @@ async def test_cursor_lag_counts_from_the_first_span_above_the_floor(
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=3600)
 
     await producer._tick()
-    assert cursor_lag.set.call_args.args[0] == 2
     await producer._tick()
-    assert cursor_lag.set.call_args.args[0] == 2
+    async with db() as session:
+        await session.execute(delete(models.Span))
+    await producer._tick()
+
+    assert cursor_lag.set.call_args_list == [call(2), call(2), call(0)]
 
 
 async def test_cursor_lag_gauges_keep_updating_while_the_observation_ages(
