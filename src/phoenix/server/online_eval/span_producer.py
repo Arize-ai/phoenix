@@ -421,8 +421,6 @@ class SpanEvaluationProducer(DaemonTask):
         span_cursor: int,
     ) -> None:
         """Queue the work the lookback window still needs."""
-        if span_cursor <= models.SPAN_ROWID_FLOOR:
-            return
         # Window is [span_cursor - lookback, span_cursor], matching the retention floor
         # exactly so every retained finished row is inside the scanned range.
         low_exclusive = max(

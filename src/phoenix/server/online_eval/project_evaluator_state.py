@@ -35,8 +35,8 @@ async def current_span_start_rowid(session: AsyncSession) -> int:
 
 async def load_span_high_water(session: AsyncSession) -> int:
     """The newest span id, or ``SPAN_ROWID_FLOOR`` when there are no spans."""
-    high_water = await session.scalar(select(func.max(models.Span.id)))
-    return high_water if high_water is not None else models.SPAN_ROWID_FLOOR
+    stmt = select(func.coalesce(func.max(models.Span.id), models.SPAN_ROWID_FLOOR))
+    return (await session.execute(stmt)).scalar_one()
 
 
 async def load_states(
