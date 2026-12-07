@@ -149,6 +149,24 @@ def test_example_values_keep_their_types_and_fill_question_templates() -> None:
     assert config.questions[0].instructions == "Over {{limit}}?"
 
 
+def test_the_run_output_omits_a_missing_confidence() -> None:
+    output = decision_run_output(
+        DecisionResponse(
+            model="m",
+            answers={"team": ChoiceAnswer(choice="billing", probabilities={"billing": 1.0})},
+            input_tokens=None,
+            output_tokens=None,
+        )
+    )
+    assert output == {
+        "task_output": {
+            "answers": {
+                "team": {"type": "choice", "choice": "billing", "probabilities": {"billing": 1.0}}
+            }
+        }
+    }
+
+
 def test_the_run_output_keeps_full_answers_by_question_name() -> None:
     output = decision_run_output(
         DecisionResponse(
@@ -161,7 +179,7 @@ def test_the_run_output_keeps_full_answers_by_question_name() -> None:
                     probabilities={"billing": 0.8, "technical": 0.2},
                 ),
                 "severity": ScaleAnswer(
-                    expected_level=1.4, confidence=0.7, probabilities={0: 0.1, 1: 0.4, 2: 0.5}
+                    expected_level=1.4, confidence=0.7, probabilities=[0.1, 0.4, 0.5]
                 ),
                 "other": RefusalAnswer(),
             },
@@ -171,19 +189,21 @@ def test_the_run_output_keeps_full_answers_by_question_name() -> None:
     )
     assert output == {
         "task_output": {
-            "urgent": {"type": "predicate", "probability": 0.93},
-            "team": {
-                "type": "choice",
-                "choice": "billing",
-                "confidence": 0.8,
-                "probabilities": {"billing": 0.8, "technical": 0.2},
-            },
-            "severity": {
-                "type": "scale",
-                "expected_level": 1.4,
-                "confidence": 0.7,
-                "probabilities": {"0": 0.1, "1": 0.4, "2": 0.5},
-            },
-            "other": {"type": "refusal"},
+            "answers": {
+                "urgent": {"type": "predicate", "probability": 0.93},
+                "team": {
+                    "type": "choice",
+                    "choice": "billing",
+                    "confidence": 0.8,
+                    "probabilities": {"billing": 0.8, "technical": 0.2},
+                },
+                "severity": {
+                    "type": "scale",
+                    "expected_level": 1.4,
+                    "confidence": 0.7,
+                    "probabilities": [0.1, 0.4, 0.5],
+                },
+                "other": {"type": "refusal"},
+            }
         }
     }

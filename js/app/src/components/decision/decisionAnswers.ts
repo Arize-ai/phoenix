@@ -201,17 +201,23 @@ function normalizeScaleAnswer({
   }> = [];
   if (Array.isArray(answer.probabilities)) {
     answer.probabilities.forEach((entry, position) => {
-      if (!isStringKeyedObject(entry)) return;
-      const index = toFiniteNumber(entry.value) ?? position;
+      let index: number;
+      let reportedLabel: unknown;
+      let probability: number | null;
+      if (typeof entry === "number") {
+        index = position;
+        probability = toFiniteNumber(entry);
+      } else if (isStringKeyedObject(entry)) {
+        index = toFiniteNumber(entry.value) ?? position;
+        reportedLabel = entry.label;
+        probability = toFiniteNumber(entry.probability);
+      } else {
+        return;
+      }
       levels.push({
         index,
-        label: getScaleLevelLabel({
-          index,
-          reportedLabel: entry.label,
-          legend,
-          question,
-        }),
-        probability: toFiniteNumber(entry.probability),
+        label: getScaleLevelLabel({ index, reportedLabel, legend, question }),
+        probability,
       });
     });
   } else if (isStringKeyedObject(answer.probabilities)) {

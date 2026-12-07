@@ -53,14 +53,17 @@ def _reason(error: Exception) -> str:
 
 
 def decision_run_output(response: DecisionResponse) -> models.ExperimentRunOutput:
-    """An experiment run's output: the answers by question name, with no decision rule
-    applied, so evaluators apply their own (a predicate's threshold, say).
+    """An experiment run's output: the answers by question name under ``answers``, with no
+    decision rule applied, so evaluators apply their own (a predicate's threshold, say).
 
-    The model that answered and the usage stay on the DECISION span, so the output has
-    the shape of a dataset's reference answers.
+    Run-level fields go beside ``answers``, where they can't collide with question names.
+    The model that answered and the usage stay on the DECISION span.
     """
     return models.ExperimentRunOutput(
         task_output={
-            name: answer.model_dump(mode="json") for name, answer in response.answers.items()
+            "answers": {
+                name: answer.model_dump(mode="json", exclude_none=True)
+                for name, answer in response.answers.items()
+            }
         }
     )
