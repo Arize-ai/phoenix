@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from secrets import token_hex
 from typing import Optional
 
-from sqlalchemy import ScalarSelect, Select, delete, exists, func, select, text, update
+from sqlalchemy import Select, delete, exists, func, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -537,21 +537,20 @@ async def _load_span_positions(
     session: AsyncSession, produced_through_id: int
 ) -> tuple[Optional[int], int]:
     """The newest span id (None with no spans) and the window start: the position just below
-    the oldest span above the cursor, so windows and lag count ids that exist rather than an
-    empty gap such as the one from the floor to SQLite's first id. One statement, so both read
-    the same spans."""
-    newest_span_id: ScalarSelect[Optional[int]] = select(func.max(models.Span.id)).scalar_subquery()
-    oldest_span_id_above: ScalarSelect[Optional[int]] = (
-        select(func.min(models.Span.id))
-        .where(models.Span.id > produced_through_id)
-        .scalar_subquery()
-    )
-    high_water, oldest_span_id_above_cursor = (
-        await session.execute(select(newest_span_id, oldest_span_id_above))
+    the oldest span above the cursor, or the cursor itself with no span above it, so windows
+    and lag count ids that exist rather than an empty gap such as the one from the floor to
+    SQLite's first id. One statement, so both read the same snapshot."""
+    high_water: Optional[int]
+    oldest_span_id_above: Optional[int]
+    high_water, oldest_span_id_above = (
+        await session.execute(
+            select(
+                select(func.max(models.Span.id)).scalar_subquery(),
+                select(func.min(models.Span.id))
+                .where(models.Span.id > produced_through_id)
+                .scalar_subquery(),
+            )
+        )
     ).one()
-    window_start = (
-        produced_through_id
-        if oldest_span_id_above_cursor is None
-        else oldest_span_id_above_cursor - 1
-    )
+    window_start = produced_through_id if oldest_span_id_above is None else oldest_span_id_above - 1
     return high_water, window_start
