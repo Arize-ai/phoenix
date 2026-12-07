@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import re
 from binascii import Error as BinasciiError
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -1986,6 +1987,10 @@ def _inject_limit(root: exp.Expression, ctx: RewriteContext) -> exp.Expression:
     return root
 
 
+_ROW_ID_PATTERN = re.compile(r"-?[0-9]+")
+"""A row id as Relay global ids encode it; new PostgreSQL deployments hand out negative ids."""
+
+
 def _decode_node_id(value: str, type_name: str) -> Optional[int]:
     """Recover the primary key from a Relay global id, if it names this type."""
     try:
@@ -1993,7 +1998,7 @@ def _decode_node_id(value: str, type_name: str) -> Optional[int]:
     except (BinasciiError, UnicodeDecodeError):
         return None
     prefix, _, payload = decoded.partition(":")
-    if prefix != type_name or not payload.isdigit():
+    if prefix != type_name or not _ROW_ID_PATTERN.fullmatch(payload):
         return None
     try:
         return int(payload)
