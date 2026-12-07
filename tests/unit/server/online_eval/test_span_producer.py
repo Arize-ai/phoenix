@@ -1216,6 +1216,28 @@ async def test_producer_counts_the_work_it_queues(
     added_counter.labels.return_value.inc.assert_called_once_with(2)
 
 
+async def test_cursor_lag_counts_from_the_first_span_above_the_floor(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(span_producer_module, "get_env_enable_prometheus", lambda: True)
+    cursor_lag = Mock()
+    monkeypatch.setattr(span_producer_module, "ONLINE_EVAL_SPAN_CURSOR_LAG_SPAN_IDS", cursor_lag)
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        for _ in range(2):
+            await _add_span(session, trace)
+    await _seed_criteria(db, project.id)
+    await _seed_cursor(db, produced_through_id=models.SPAN_ROWID_FLOOR)
+    producer = SpanEvaluationProducer(db, visibility_lag_seconds=3600)
+
+    await producer._tick()
+    assert cursor_lag.set.call_args.args[0] == 2
+    await producer._tick()
+    assert cursor_lag.set.call_args.args[0] == 2
+
+
 async def test_cursor_lag_gauges_keep_updating_while_the_observation_ages(
     db: DbSessionFactory,
     monkeypatch: pytest.MonkeyPatch,

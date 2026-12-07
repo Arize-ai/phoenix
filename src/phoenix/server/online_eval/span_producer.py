@@ -190,7 +190,8 @@ class SpanEvaluationProducer(DaemonTask):
         if pending is not None:
             high_water, observed_at = pending
             if (now - observed_at).total_seconds() >= self._visibility_lag_seconds:
-                window_start = await self._load_window_start(produced_through_id)
+                async with self._db() as session:
+                    window_start = await _load_window_start(session, produced_through_id)
                 window_end = min(high_water, window_start + self._max_span_ids_per_tick)
 
         active = await self._load_active_project_evaluators()
@@ -341,16 +342,6 @@ class SpanEvaluationProducer(DaemonTask):
                 )
         return active
 
-    async def _load_window_start(self, produced_through_id: int) -> int:
-        """The position just below the oldest span above the cursor, so a window spans ids
-        that exist rather than an empty gap such as the one from the floor to SQLite's
-        first id."""
-        async with self._db() as session:
-            next_span_id = await session.scalar(
-                select(func.min(models.Span.id)).where(models.Span.id > produced_through_id)
-            )
-        return produced_through_id if next_span_id is None else next_span_id - 1
-
     async def _scan_window_and_advance(
         self,
         active: list[_ActiveProjectEvaluator],
@@ -386,13 +377,14 @@ class SpanEvaluationProducer(DaemonTask):
             if high_water is None or high_water <= produced_through_id:
                 self._publish_span_cursor_lag(0)
                 return
+            window_start = await _load_window_start(session, produced_through_id)
             # Stamp the observation with a time taken after the high-water read, never the
             # tick start: the cleanup and scan work before this call can take much of the
             # visibility lag, and a stale stamp ages the observation early, leaving spans
             # that commit late to the slower catch-up scan.
             observed_at = await current_database_time(session, self._db.dialect)
         self._observation = (high_water, observed_at)
-        self._publish_span_cursor_lag(high_water - produced_through_id)
+        self._publish_span_cursor_lag(high_water - window_start)
         self._publish_ingest_rate(high_water, observed_at)
 
     async def _refresh_gauges(self, produced_through_id: int) -> None:
@@ -401,9 +393,13 @@ class SpanEvaluationProducer(DaemonTask):
         if not self._publish_metrics:
             return
         async with self._db() as session:
-            high_water = await load_span_high_water(session)
+            high_water = await session.scalar(select(func.max(models.Span.id)))
+            if high_water is None:
+                self._publish_span_cursor_lag(0)
+                return
+            window_start = await _load_window_start(session, produced_through_id)
             observed_at = await current_database_time(session, self._db.dialect)
-        self._publish_span_cursor_lag(max(high_water - produced_through_id, 0))
+        self._publish_span_cursor_lag(max(high_water - window_start, 0))
         self._publish_ingest_rate(high_water, observed_at)
 
     def _publish_span_cursor_lag(self, lag: int) -> None:
@@ -537,3 +533,12 @@ class SpanEvaluationProducer(DaemonTask):
         """Count work queued by a scan whose transaction has committed."""
         if self._publish_metrics and queued_count:
             ONLINE_EVAL_ADDED_WORK_UNITS.labels(evaluation_target="SPAN").inc(queued_count)
+
+
+async def _load_window_start(session: AsyncSession, produced_through_id: int) -> int:
+    """The position just below the oldest span above the cursor, so windows and lag count ids
+    that exist rather than an empty gap such as the one from the floor to SQLite's first id."""
+    next_span_id = await session.scalar(
+        select(func.min(models.Span.id)).where(models.Span.id > produced_through_id)
+    )
+    return produced_through_id if next_span_id is None else next_span_id - 1
