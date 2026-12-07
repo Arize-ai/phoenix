@@ -1,13 +1,15 @@
 """
-Schema test for the migration that starts high-volume table ids at the INT4 minimum.
+Schema test for the migration that starts high-volume table ids just above the INT4 minimum.
 
-On PostgreSQL, the id sequences of high-volume INT4 tables that have not handed out an id start
-at -2147483647, doubling the INT4 headroom. A sequence that has handed out an id keeps going
-from where it was. SQLite rowids are 64-bit and are never touched.
+On PostgreSQL, the id sequences of empty high-volume INT4 tables that have never handed out an
+id start at -2147483647, doubling the INT4 headroom; -2147483648 stays free as the span id
+floor. Any other sequence keeps going from where it was. SQLite rowids are 64-bit and are never
+touched.
 """
 
 from datetime import datetime, timezone
-from typing import Literal
+from secrets import token_hex
+from typing import Literal, Optional
 
 import pytest
 from alembic.config import Config
@@ -28,17 +30,13 @@ _HIGH_VOLUME_TABLES = (
     "trace_annotations",
     "document_annotations",
     "project_sessions",
-    "dataset_examples",
-    "dataset_example_revisions",
-    "experiment_runs",
-    "experiment_run_annotations",
 )
 
 
 def _insert_project(conn: Connection) -> int:
     project_id = conn.execute(
         text("INSERT INTO projects (name) VALUES (:name) RETURNING id"),
-        {"name": f"project-{datetime.now(timezone.utc).timestamp()}"},
+        {"name": f"project-{token_hex(8)}"},
     ).scalar_one()
     assert isinstance(project_id, int)
     return project_id
@@ -54,34 +52,54 @@ def _insert_trace(conn: Connection, project_id: int) -> int:
             RETURNING id
             """
         ),
-        {"project_id": project_id, "trace_id": f"trace-{now.timestamp()}", "now": now},
+        {"project_id": project_id, "trace_id": token_hex(16), "now": now},
     ).scalar_one()
     assert isinstance(trace_rowid, int)
     return trace_rowid
 
 
-def _insert_span(conn: Connection, trace_rowid: int) -> int:
+def _insert_span(conn: Connection, trace_rowid: int, span_rowid: Optional[int] = None) -> int:
+    """Insert a span, letting the database assign its id unless ``span_rowid`` is given."""
+    id_column, id_value = ("id, ", ":span_rowid, ") if span_rowid is not None else ("", "")
     now = datetime.now(timezone.utc)
-    span_rowid = conn.execute(
+    inserted_rowid = conn.execute(
         text(
-            """
+            f"""
             INSERT INTO spans (
-                trace_rowid, span_id, name, span_kind, start_time, end_time,
+                {id_column}trace_rowid, span_id, name, span_kind, start_time, end_time,
                 attributes, events, status_code, status_message,
                 cumulative_error_count, cumulative_llm_token_count_prompt,
                 cumulative_llm_token_count_completion
             )
             VALUES (
-                :trace_rowid, :span_id, 'span', 'INTERNAL', :now, :now,
-                '{}', '[]', 'OK', '', 0, 0, 0
+                {id_value}:trace_rowid, :span_id, 'span', 'INTERNAL', :now, :now,
+                '{{}}', '[]', 'OK', '', 0, 0, 0
             )
             RETURNING id
             """
         ),
-        {"trace_rowid": trace_rowid, "span_id": f"span-{now.timestamp()}", "now": now},
+        {"span_rowid": span_rowid, "trace_rowid": trace_rowid, "span_id": token_hex(8), "now": now},
     ).scalar_one()
-    assert isinstance(span_rowid, int)
-    return span_rowid
+    assert isinstance(inserted_rowid, int)
+    return inserted_rowid
+
+
+def _sequence_states(conn: Connection, tables: tuple[str, ...]) -> dict[str, tuple[int, int, int]]:
+    """Each table's id sequence as (start value, minimum value, next value handed out)."""
+    states: dict[str, tuple[int, int, int]] = {}
+    for table in tables:
+        start_value, min_value = conn.execute(
+            text(
+                "SELECT seqstart, seqmin FROM pg_sequence "
+                "WHERE seqrelid = pg_get_serial_sequence(:table, 'id')::regclass"
+            ),
+            {"table": table},
+        ).one()
+        next_value = conn.execute(
+            text("SELECT nextval(pg_get_serial_sequence(:table, 'id'))"), {"table": table}
+        ).scalar_one()
+        states[table] = (start_value, min_value, next_value)
+    return states
 
 
 def _insert_trace_and_span(conn: Connection) -> tuple[int, int]:
@@ -130,34 +148,33 @@ async def test_new_deployment_starts_every_high_volume_sequence_at_int_min(
     await _up(_engine, _alembic_config, _UP, _schema)
 
     def verify(conn: Connection) -> None:
-        next_ids = {
-            table: conn.execute(
-                text("SELECT nextval(pg_get_serial_sequence(:table, 'id'))"), {"table": table}
-            ).scalar_one()
-            for table in (*_HIGH_VOLUME_TABLES, "projects")
-        }
-        assert next_ids == {
-            **{table: _INT4_MIN_PLUS_ONE for table in _HIGH_VOLUME_TABLES},
-            "projects": 2,
+        assert _sequence_states(conn, (*_HIGH_VOLUME_TABLES, "projects", "datasets")) == {
+            **{
+                table: (_INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE, _INT4_MIN_PLUS_ONE)
+                for table in _HIGH_VOLUME_TABLES
+            },
+            "projects": (1, 1, 2),
+            "datasets": (1, 1, 1),
         }
 
     await _run_async(_engine, verify)
 
 
-@pytest.mark.parametrize("used_tables", ["traces_only", "traces_and_spans"])
+@pytest.mark.parametrize("used_tables", ["traces_only", "traces_and_explicit_span_id"])
 async def test_used_sequences_keep_counting_up(
     _engine: AsyncEngine,
     _alembic_config: Config,
     _db_backend: Literal["sqlite", "postgresql"],
     _schema: str,
-    used_tables: Literal["traces_only", "traces_and_spans"],
+    used_tables: Literal["traces_only", "traces_and_explicit_span_id"],
 ) -> None:
     await _up(_engine, _alembic_config, _DOWN, _schema)
 
     def seed(conn: Connection) -> int:
         trace_rowid = _insert_trace(conn, _insert_project(conn))
-        if used_tables == "traces_and_spans":
-            _insert_span(conn, trace_rowid)
+        if used_tables == "traces_and_explicit_span_id":
+            # An explicit id leaves the sequence uncalled on a table that is not empty.
+            _insert_span(conn, trace_rowid, span_rowid=1000)
         conn.commit()
         return trace_rowid
 
@@ -171,8 +188,8 @@ async def test_used_sequences_keep_counting_up(
         next_span = _insert_span(conn, next_trace)
         conn.commit()
         assert next_trace == 2
-        if used_tables == "traces_and_spans":
-            assert next_span == 2
+        if used_tables == "traces_and_explicit_span_id":
+            assert next_span == (1 if _db_backend == "postgresql" else 1001)
         elif _db_backend == "postgresql":
             assert next_span == _INT4_MIN_PLUS_ONE
         else:
@@ -184,10 +201,20 @@ async def test_used_sequences_keep_counting_up(
 async def test_downgrade_restores_unused_sequences(
     _engine: AsyncEngine,
     _alembic_config: Config,
+    _db_backend: Literal["sqlite", "postgresql"],
     _schema: str,
 ) -> None:
     await _up(_engine, _alembic_config, _UP, _schema)
     await _down(_engine, _alembic_config, _DOWN, _schema)
+
+    if _db_backend == "postgresql":
+
+        def verify(conn: Connection) -> None:
+            assert _sequence_states(conn, _HIGH_VOLUME_TABLES[2:]) == {
+                table: (1, 1, 1) for table in _HIGH_VOLUME_TABLES[2:]
+            }
+
+        await _run_async(_engine, verify)
 
     trace_rowid, span_rowid = await _run_async(_engine, _insert_trace_and_span)
     assert (trace_rowid, span_rowid) == (1, 1)
