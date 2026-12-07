@@ -3224,6 +3224,7 @@ class DecisionLabel(HasId):
     name: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     description: Mapped[Optional[str]]
     color: Mapped[Optional[str]] = mapped_column(_HexColor, nullable=True)
+    __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
 class DecisionDecisionLabel(Base):
@@ -3271,6 +3272,8 @@ class Decision(HasId):
         overlaps="decision_version_tags",
     )
 
+    __table_args__ = (dict(sqlite_autoincrement=True),)
+
 
 class DecisionVersion(HasId):
     """An immutable version of a decision: its templates, questions, and model."""
@@ -3317,7 +3320,7 @@ class DecisionVersion(HasId):
 
     # The target of the tags' composite foreign key, so a tag can never point at another
     # decision's version.
-    __table_args__ = (UniqueConstraint("decision_id", "id"),)
+    __table_args__ = (UniqueConstraint("decision_id", "id"), dict(sqlite_autoincrement=True))
 
 
 class DecisionVersionTag(HasId):
@@ -3359,6 +3362,7 @@ class DecisionVersionTag(HasId):
             ["decision_versions.decision_id", "decision_versions.id"],
             ondelete="CASCADE",
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -4476,7 +4480,7 @@ class EvalWorkLease(HasId):
         UtcTimeStamp, server_default=func.now(), onupdate=func.now()
     )
 
-    __table_args__ = (UniqueConstraint("name"),)
+    __table_args__ = (UniqueConstraint("name"), dict(sqlite_autoincrement=True))
 
 
 SPAN_CURSOR_ID = 1
@@ -4579,6 +4583,7 @@ class EvalWorkUnit(HasId):
             postgresql_where=text(failed_index_predicate()),
             sqlite_where=text(failed_index_predicate()),
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -4654,6 +4659,7 @@ class EvalSessionWorkUnit(HasId):
             postgresql_where=text(failed_index_predicate()),
             sqlite_where=text(failed_index_predicate()),
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -4731,4 +4737,5 @@ class EvalTraceWorkUnit(HasId):
             postgresql_where=text(failed_index_predicate()),
             sqlite_where=text(failed_index_predicate()),
         ),
+        dict(sqlite_autoincrement=True),
     )
