@@ -1,4 +1,4 @@
-"""Cross-replica redaction for transient payloads.
+r"""Cross-replica redaction for transient payloads.
 
 RedactorMiddleware binds the request redactor. get_redactor() raises
 RedactorNotBoundError outside a bound context to prevent plaintext disclosure.

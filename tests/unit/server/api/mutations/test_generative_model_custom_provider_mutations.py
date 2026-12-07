@@ -24,15 +24,30 @@ from phoenix.server.api.mutations import Mutation
 from phoenix.server.api.mutations import (
     generative_model_custom_provider_mutations as mutation_module,
 )
-from phoenix.server.api.mutations.generative_model_custom_provider_mutations import (
-    _redact_provider_error,
-)
 from phoenix.server.encryption import EncryptionService
 from phoenix.server.redaction import Redactor
 from phoenix.server.types import DbSessionFactory
 from tests.unit.graphql import AsyncGraphQLClient
 
 _REDACTED_PREFIX = "\ue000REDACTED\ue000"
+
+
+async def _load_stored_config(
+    db: DbSessionFactory, provider_id: str
+) -> tuple[bytes, mp.GenerativeModelCustomerProviderConfig]:
+    """Return a provider's encrypted config as stored, and the config it decrypts to."""
+    async with db() as session:
+        stored_config = await session.scalar(
+            select(models.GenerativeModelCustomProvider.config).where(
+                models.GenerativeModelCustomProvider.id
+                == int(GlobalID.from_id(provider_id).node_id)
+            )
+        )
+    assert stored_config is not None
+    config = mp.GenerativeModelCustomerProviderConfig.model_validate_json(
+        EncryptionService(secret=SecretStr("")).decrypt(stored_config)
+    )
+    return stored_config, config
 
 
 async def _assert_bound_token(
@@ -50,17 +65,7 @@ async def _assert_bound_token(
     assert plaintext not in value
     with pytest.raises(InvalidToken):
         redactor.unredact(value)
-    async with db() as session:
-        stored_config = await session.scalar(
-            select(models.GenerativeModelCustomProvider.config).where(
-                models.GenerativeModelCustomProvider.id
-                == int(GlobalID.from_id(provider_id).node_id)
-            )
-        )
-    assert stored_config is not None
-    config = mp.GenerativeModelCustomerProviderConfig.model_validate_json(
-        EncryptionService(secret=SecretStr("")).decrypt(stored_config)
-    )
+    stored_config, config = await _load_stored_config(db, provider_id)
     context = build_secret_binding_context(
         provider_id=int(GlobalID.from_id(provider_id).node_id),
         field_path=field_path,
@@ -987,16 +992,9 @@ class TestGenerativeModelCustomProviderMutations:
     async def _stored_config(
         db: DbSessionFactory, provider_id: str
     ) -> mp.OpenAICustomProviderConfig:
-        encryption = EncryptionService(secret=SecretStr(""))
-        async with db() as session:
-            blob = await session.scalar(
-                select(models.GenerativeModelCustomProvider.config).where(
-                    models.GenerativeModelCustomProvider.id
-                    == int(GlobalID.from_id(provider_id).node_id)
-                )
-            )
-        assert blob is not None
-        return mp.OpenAICustomProviderConfig.model_validate_json(encryption.decrypt(blob))
+        _, config = await _load_stored_config(db, provider_id)
+        assert isinstance(config.root, mp.OpenAICustomProviderConfig)
+        return config.root
 
     async def _stored_api_key(self, db: DbSessionFactory, provider_id: str) -> str:
         config = await self._stored_config(db, provider_id)
@@ -1148,39 +1146,48 @@ class TestGenerativeModelCustomProviderMutations:
     async def test_token_cannot_move_between_credential_fields(
         self,
         gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
     ) -> None:
-        endpoint = "https://res.openai.azure.com"
+        def aws_config(*, secret_access_key: str, session_token: str) -> dict[str, Any]:
+            return {
+                "awsBedrock": {
+                    "awsBedrockAuthenticationMethod": {
+                        "accessKeys": {
+                            "awsAccessKeyId": "AKIAEXAMPLE",
+                            "awsSecretAccessKey": secret_access_key,
+                            "awsSessionToken": session_token,
+                        }
+                    },
+                    "awsBedrockClientKwargs": {"regionName": "us-east-1"},
+                }
+            }
+
         provider_id = await self._create_provider(
             gql_client,
-            provider="azure",
-            client_config={
-                "azureOpenai": {
-                    "azureOpenaiAuthenticationMethod": {"apiKey": token_hex(16)},
-                    "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
-                }
-            },
+            provider="aws",
+            client_config=aws_config(secret_access_key="secret-key", session_token="session"),
         )
         provider = await _fetch_provider_via_node_query(gql_client, provider_id, self.QUERY)
-        token = provider["config"]["azureOpenaiAuthenticationMethod"]["apiKey"]
+        access_keys = provider["config"]["awsBedrockAuthenticationMethod"]["accessKeys"]
 
         result = await self._patch_config(
             gql_client,
             provider_id=provider_id,
-            client_config={
-                "azureOpenai": {
-                    "azureOpenaiAuthenticationMethod": {
-                        "azureAdTokenProvider": {
-                            "azureTenantId": "tenant",
-                            "azureClientId": "client",
-                            "azureClientSecret": token,
-                        }
-                    },
-                    "azureOpenaiClientKwargs": {"azureEndpoint": endpoint},
-                }
-            },
+            client_config=aws_config(
+                secret_access_key=access_keys["awsSessionToken"],
+                session_token=access_keys["awsSecretAccessKey"],
+            ),
         )
         assert result.errors
         assert result.errors[0].message == REENTER_MESSAGE
+        _, config = await _load_stored_config(db, provider_id)
+        assert isinstance(config.root, mp.AWSBedrockCustomProviderConfig)
+        method = config.root.aws_bedrock_authentication_method
+        assert isinstance(method, mp.AWSBedrockAuthenticationMethodAccessKeys)
+        assert (method.aws_secret_access_key, method.aws_session_token) == (
+            "secret-key",
+            "session",
+        )
 
     async def test_garbage_redacted_value_is_rejected_with_a_user_facing_error(
         self,
@@ -1297,6 +1304,13 @@ class TestGenerativeModelCustomProviderMutations:
         assert wrong_type.errors
         assert wrong_type.errors[0].message.startswith("Invalid provider id")
 
+        missing = await run(
+            base_url="https://llm.example.com/v1",
+            provider_id=str(GlobalID("GenerativeModelCustomProvider", "999999")),
+        )
+        assert missing.errors
+        assert "not found" in missing.errors[0].message
+
         edited = await self._patch_config(
             gql_client,
             provider_id=provider_id,
@@ -1406,18 +1420,9 @@ class TestGenerativeModelCustomProviderMutations:
             ),
         )
         assert not result.errors
-        async with db() as session:
-            stored = await session.scalar(
-                select(models.GenerativeModelCustomProvider.config).where(
-                    models.GenerativeModelCustomProvider.id
-                    == int(GlobalID.from_id(provider_id).node_id)
-                )
-            )
-        assert stored is not None
-        config = mp.AzureOpenAICustomProviderConfig.model_validate_json(
-            EncryptionService(secret=SecretStr("")).decrypt(stored)
-        )
-        method = config.azure_openai_authentication_method
+        _, config = await _load_stored_config(db, provider_id)
+        assert isinstance(config.root, mp.AzureOpenAICustomProviderConfig)
+        method = config.root.azure_openai_authentication_method
         assert isinstance(method, mp.AuthenticationMethodAzureADTokenProvider)
         assert method.azure_client_secret == "ad-secret"
 
@@ -1441,7 +1446,7 @@ class TestRedactProviderError:
             f"'Incorrect API key provided: {api_key}.'}}}}"
         )
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert api_key not in result
         assert "[REDACTED]" in result
@@ -1458,7 +1463,7 @@ class TestRedactProviderError:
         )
         error = Exception(f"authentication_error: invalid x-api-key {api_key}")
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert api_key not in result
         assert "[REDACTED]" in result
@@ -1472,7 +1477,7 @@ class TestRedactProviderError:
         )
         error = Exception(f"API key not valid. Please pass a valid API key. key={api_key}")
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert api_key not in result
         assert "[REDACTED]" in result
@@ -1489,7 +1494,7 @@ class TestRedactProviderError:
         )
         error = Exception(f"Access denied due to invalid subscription key {api_key}")
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert api_key not in result
         assert "[REDACTED]" in result
@@ -1510,7 +1515,7 @@ class TestRedactProviderError:
         )
         error = Exception(f"AADSTS7000215: Invalid client secret provided: {client_secret}")
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert client_secret not in result
         assert "[REDACTED]" in result
@@ -1535,7 +1540,7 @@ class TestRedactProviderError:
             f"token={session_token}"
         )
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert secret_access_key not in result
         assert session_token not in result
@@ -1549,7 +1554,7 @@ class TestRedactProviderError:
             )
         )
 
-        result = _redact_provider_error(Exception(f"401 for key {api_key}"), config)
+        result = mutation_module._redact_provider_error(Exception(f"401 for key {api_key}"), config)
 
         assert api_key not in result
         assert "[REDACTED]" in result
@@ -1566,7 +1571,7 @@ class TestRedactProviderError:
         )
         error = Exception("NoCredentialsError: Unable to locate credentials")
 
-        result = _redact_provider_error(error, config)
+        result = mutation_module._redact_provider_error(error, config)
 
         assert result == "NoCredentialsError: Unable to locate credentials"
 

@@ -5,7 +5,13 @@ import pytest
 from cryptography.fernet import InvalidToken
 
 from phoenix.db.types import model_provider as mp
-from phoenix.server.api.helpers.custom_provider_secrets import build_secret_binding_context
+from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers.custom_provider_secrets import (
+    REENTER_MESSAGE,
+    bind_config_secrets,
+    build_secret_binding_context,
+    unbind_config_secrets,
+)
 from phoenix.server.api.types.SealedString import sealed_string_scalar_definition
 from phoenix.server.redaction import BoundTokenError, Redactor, has_redaction_prefix
 
@@ -118,6 +124,26 @@ def _aws_config(
     )
 
 
+def _anthropic_config(
+    base_url: str | None, *, api_key: str = "k"
+) -> mp.GenerativeModelCustomerProviderConfig:
+    return mp.GenerativeModelCustomerProviderConfig(
+        root=mp.AnthropicCustomProviderConfig(
+            anthropic_authentication_method=mp.AuthenticationMethodApiKey(api_key=api_key),
+            anthropic_client_kwargs=mp.AnthropicClientKwargs(base_url=base_url),
+        )
+    )
+
+
+def _typesafe_config(base_url: str | None) -> mp.GenerativeModelCustomerProviderConfig:
+    return mp.GenerativeModelCustomerProviderConfig(
+        root=mp.TypeSafeCustomProviderConfig(
+            typesafe_authentication_method=mp.AuthenticationMethodApiKey(api_key="k"),
+            typesafe_client_kwargs=mp.TypeSafeClientKwargs(base_url=base_url),
+        )
+    )
+
+
 def _google_config(base_url: str | None) -> mp.GenerativeModelCustomerProviderConfig:
     return mp.GenerativeModelCustomerProviderConfig(
         root=mp.GoogleGenAICustomProviderConfig(
@@ -181,6 +207,16 @@ class TestSecretBindingContext:
                 _google_config("https://b.example"),
                 id="google_base_url",
             ),
+            pytest.param(
+                _anthropic_config("https://a.example"),
+                _anthropic_config("https://b.example"),
+                id="anthropic_base_url",
+            ),
+            pytest.param(
+                _typesafe_config("https://a.example"),
+                _typesafe_config("https://b.example"),
+                id="typesafe_base_url",
+            ),
         ],
     )
     def test_each_sdk_destination_and_identity_change_the_context(
@@ -198,3 +234,22 @@ class TestSecretBindingContext:
         assert _context(field_path=field_path, config=_azure_ad_config(**changed)) != _context(
             field_path=field_path, config=_azure_ad_config()
         )
+
+    def test_token_cannot_move_to_another_sdk_with_the_same_base_url(self) -> None:
+        redactor = Redactor(token_bytes(32))
+        base_url = "https://gateway.example/v1"
+        bound = bind_config_secrets(
+            redactor=redactor,
+            provider_id=1,
+            config=_config(base_url),
+            stored_config=b"stored",
+        )
+        assert isinstance(bound.root, mp.OpenAICustomProviderConfig)
+        token = bound.root.openai_authentication_method.api_key
+        with pytest.raises(BadRequest, match=REENTER_MESSAGE):
+            unbind_config_secrets(
+                redactor=redactor,
+                provider_id=1,
+                config=_anthropic_config(base_url, api_key=token),
+                stored_config=b"stored",
+            )

@@ -72,6 +72,7 @@ def _read_provider(app: _AppInfo, provider_id: str, *, secret: str) -> tuple[str
     assert isinstance(token, str)
     assert token.startswith(f"{_REDACTED_PREFIX}{secret[-4:]}\ue000")
     assert secret not in token
+    assert config["openaiClientKwargs"]["baseUrl"] == _BASE_URL
     return token, config["openaiClientKwargs"]["organization"]
 
 

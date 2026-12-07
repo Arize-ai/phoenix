@@ -5,7 +5,8 @@ server recomputes on every request: the provider's identity, the credential's fi
 the destination the credential is sent to, the identity it is used as (Azure AD tenant,
 client and scope; AWS access key id), and a fingerprint of the provider's stored config.
 A token therefore cannot be replayed against another provider, another field, a changed
-destination or identity, or a provider that has been saved since the token was issued.
+destination or identity, or a provider whose config has been saved since the token was
+issued.
 """
 
 import hashlib
@@ -106,9 +107,9 @@ def build_secret_binding_context(
 
     ``stored_config`` is the provider's encrypted config as currently saved, and
     ``config`` is the one whose destination and identity apply. The stored config is
-    encrypted with a fresh IV on every write, so its hash changes on each save and
-    differs between providers: tokens issued before a save stop working, and a token
-    never opens for another provider even if a provider id were reused. Field paths
+    encrypted with a fresh IV on every write, so its hash changes on each config save and
+    differs between providers: tokens issued before a config save stop working, and a
+    token never opens for another provider even if a provider id were reused. Field paths
     start with the SDK, so the SDK needs no separate component. Destination values are
     the ones in ``config``, null included, so no default host is encoded here.
     """
@@ -296,13 +297,12 @@ def unbind_config_secrets(
     provider_id: int,
     config: GenerativeModelCustomerProviderConfig,
     stored_config: bytes,
-    message: str = REENTER_MESSAGE,
 ) -> GenerativeModelCustomerProviderConfig:
     """Resolve credential tokens in submitted config against the given provider.
 
     Plaintext credentials pass through. A token opens only under the context computed
     from this provider, its stored config and the submitted destination and identity;
-    any other token raises ``BadRequest(message)``.
+    any other token raises ``BadRequest(REENTER_MESSAGE)``.
     """
 
     def unbind(field_path: str, value: str) -> str:
@@ -319,6 +319,6 @@ def unbind_config_secrets(
                 ),
             )
         except BoundTokenError:
-            raise BadRequest(message) from None
+            raise BadRequest(REENTER_MESSAGE) from None
 
     return _map_config_secrets(config=config, transform=unbind)

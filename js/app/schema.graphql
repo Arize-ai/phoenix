@@ -4366,7 +4366,7 @@ type Mutation {
     models: ProviderModelsInput = null
 
     """
-    The existing provider whose redacted credentials the input may carry. Redacted credentials are accepted only with this ID, only while the input's destination and identity (Azure AD tenant, client and scope; AWS access key ID) match that provider's, and only until the provider is next saved; otherwise enter the credential in plaintext.
+    The existing provider whose redacted credentials the input may carry. Redacted credentials are accepted only with this ID, only while the input's destination and identity (Azure AD tenant, client and scope; AWS access key ID) match that provider's, and only until the provider's config is next saved; otherwise enter the credential in plaintext.
     """
     providerId: ID = null
   ): TestGenerativeModelCustomProviderCredentialsResult!

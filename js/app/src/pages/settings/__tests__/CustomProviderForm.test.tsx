@@ -65,6 +65,13 @@ describe("CustomProviderForm decision models", () => {
     if (!input) throw new Error("no decision models switch");
     return input;
   };
+  const findButton = (label: string) => {
+    const button = [...container.querySelectorAll("button")].find(
+      (candidate) => candidate.textContent === label
+    );
+    if (!button) throw new Error(`no button labeled ${label}`);
+    return button;
+  };
   const input = (placeholder: string) => {
     const element = container.querySelector<HTMLInputElement>(
       `input[placeholder="${placeholder}"]`
@@ -130,11 +137,7 @@ describe("CustomProviderForm decision models", () => {
         typesafe_base_url: "https://ollama.example",
       } as ProviderFormData,
     });
-    const button = [...container.querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === "Test connection"
-    );
-    if (!button) throw new Error("no test button");
-    await act(() => user.click(button));
+    await act(() => user.click(findButton("Test connection")));
     const operation = environment.mock.getMostRecentOperation();
     expect(operation.request.variables.input).toMatchObject({
       typesafe: {
@@ -171,11 +174,7 @@ describe("CustomProviderForm decision models", () => {
     } as ProviderFormData;
     for (const providerId of [undefined, "provider-id"]) {
       render({ initialValues: values, providerId });
-      const button = [...container.querySelectorAll("button")].find(
-        (candidate) => candidate.textContent === "Test connection"
-      );
-      if (!button) throw new Error("no test button");
-      await act(() => user.click(button));
+      await act(() => user.click(findButton("Test connection")));
       const operation = environment.mock.getMostRecentOperation();
       expect(operation.request.variables.providerId).toBe(providerId ?? null);
       await act(async () =>
@@ -201,11 +200,7 @@ describe("CustomProviderForm decision models", () => {
         openai_api_key: "sk-test",
       } as ProviderFormData,
     });
-    const button = [...container.querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === "Test connection"
-    );
-    if (!button) throw new Error("no test button");
-    await act(() => user.click(button));
+    await act(() => user.click(findButton("Test connection")));
     await act(async () =>
       environment.mock.rejectMostRecentOperation(
         new Error(
@@ -229,11 +224,7 @@ describe("CustomProviderForm decision models", () => {
         decision_enabled: true,
       } as ProviderFormData,
     });
-    const button = [...container.querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === "Test connection"
-    );
-    if (!button) throw new Error("no test button");
-    await act(() => user.click(button));
+    await act(() => user.click(findButton("Test connection")));
     const operation = environment.mock.getMostRecentOperation();
     expect(operation.request.variables.models).toEqual({
       chat: { names: [] },
@@ -384,11 +375,7 @@ describe("CustomProviderForm decision models", () => {
       } as ProviderFormData,
       onSubmit: onSubmit,
     });
-    const submit = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Update Provider"
-    );
-    if (!submit) throw new Error("no submit button");
-    await act(() => user.click(submit));
+    await act(() => user.click(findButton("Update Provider")));
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 

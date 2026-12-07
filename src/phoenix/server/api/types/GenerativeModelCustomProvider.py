@@ -445,8 +445,8 @@ def _parse_config(
 ) -> CustomProviderConfig:
     """Parse the encrypted config.
 
-    Credentials are emitted as tokens bound to this provider, its destination and the
-    stored config they came from.
+    Credentials are emitted as tokens bound to this provider, its destination and
+    identity, and the stored config they came from.
     """
     try:
         data = decrypt(encrypted_config)
