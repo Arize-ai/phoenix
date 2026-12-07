@@ -12,6 +12,7 @@ import {
   Text,
 } from "@phoenix/components";
 
+import { useFieldsNeedingReentry } from "./credentialReentry";
 import type { ProviderFormData } from "./CustomProviderForm";
 
 const providerFormSectionCSS = css`
@@ -137,8 +138,13 @@ export function OptionalFields({
         : typeof value === "string" && value.trim() !== ""
     )
   );
+  const fieldsNeedingReentry = useFieldsNeedingReentry();
   const hasError = fields.some(
-    (field) => (errors as Record<string, unknown>)[field] != null
+    (field) =>
+      (errors as Record<string, unknown>)[field] != null ||
+      [...fieldsNeedingReentry].some(
+        (fieldName) => fieldName === field || fieldName.startsWith(`${field}.`)
+      )
   );
   return (
     <Disclosure

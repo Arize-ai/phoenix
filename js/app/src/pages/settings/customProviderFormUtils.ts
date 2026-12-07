@@ -11,6 +11,7 @@ import {
   SDK_DEFAULT_PROVIDER,
 } from "@phoenix/constants/generativeConstants";
 import type { EditCustomProviderButtonQuery$data } from "@phoenix/pages/settings/__generated__/EditCustomProviderButtonQuery.graphql";
+import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { compressObject } from "@phoenix/utils/objectUtils";
 
@@ -294,8 +295,9 @@ function toHeaderFormRows(
 function toHeaderInputs(
   rows: readonly ProviderHeaderFormRow[] | undefined
 ): ProviderHeaderFormRow[] | undefined {
-  return rows?.length
-    ? rows.map(({ name, value }) => ({ name: name.trim(), value }))
+  const filledRows = rows?.filter((row) => !isBlankHeaderRow(row));
+  return filledRows?.length
+    ? filledRows.map(({ name, value }) => ({ name: name.trim(), value }))
     : undefined;
 }
 

@@ -13,6 +13,10 @@ import type {
   ProviderHeaderFormRow,
 } from "./CustomProviderForm";
 
+/** The scope the server uses for Azure AD when none is entered. */
+export const AZURE_DEFAULT_SCOPE =
+  "https://cognitiveservices.azure.com/.default";
+
 export const CREDENTIAL_REENTRY_MESSAGE =
   "Enter this again. A saved value only works with the connection settings it was saved with.";
 
@@ -85,7 +89,7 @@ function getDestinationAndIdentity(
         ...(values.azure_auth_method === "ad_token_provider" && {
           tenantId: normalize(values.azure_tenant_id),
           clientId: normalize(values.azure_client_id),
-          scope: normalize(values.azure_scope),
+          scope: normalize(values.azure_scope) ?? AZURE_DEFAULT_SCOPE,
         }),
       };
     case "ANTHROPIC":
@@ -107,13 +111,6 @@ function getDestinationAndIdentity(
   }
 }
 
-function listHeaderNames(rows: readonly ProviderHeaderFormRow[]): string[] {
-  return rows
-    .filter((row) => !isBlankHeaderRow(row))
-    .map(({ name }) => name.trim().toLowerCase())
-    .sort();
-}
-
 function listHeaderEntries(
   rows: readonly ProviderHeaderFormRow[]
 ): [string, string][] {
@@ -129,9 +126,10 @@ function listHeaderEntries(
 /**
  * Lists the form fields still holding a saved credential's token that the
  * server will no longer open, because a setting the token is bound to has
- * changed since the form loaded. A header's value is bound to the
- * destination, the identity and the header names; every other credential is
- * also bound to the header values.
+ * changed since the form loaded. Every token is bound to the destination, the
+ * identity and the headers: the server opens no token once any header is
+ * added, removed, renamed or given a value in plaintext, since a changed
+ * routing header could otherwise send the other saved values elsewhere.
  */
 export function listCredentialsNeedingReentry({
   initialValues,
@@ -143,35 +141,28 @@ export function listCredentialsNeedingReentry({
   if (currentValues.sdk !== initialValues.sdk) {
     return [];
   }
-  const hasDestinationOrIdentityChanged = !isEqual(
-    getDestinationAndIdentity(initialValues),
-    getDestinationAndIdentity(currentValues)
-  );
-  const initialHeaders = getHeaderRows(initialValues);
   const currentHeaders = getHeaderRows(currentValues);
-  const haveHeaderNamesChanged = !isEqual(
-    listHeaderNames(initialHeaders),
-    listHeaderNames(currentHeaders)
-  );
-  const haveHeadersChanged = !isEqual(
-    listHeaderEntries(initialHeaders),
-    listHeaderEntries(currentHeaders)
-  );
-  const fieldValues = currentValues as unknown as Record<string, unknown>;
-  const fieldNames: string[] = [];
-  if (hasDestinationOrIdentityChanged || haveHeadersChanged) {
-    for (const fieldName of SECRET_FIELDS_BY_SDK[currentValues.sdk]) {
-      const fieldValue = fieldValues[fieldName];
-      if (typeof fieldValue === "string" && isRedacted(fieldValue)) {
-        fieldNames.push(fieldName);
-      }
-    }
+  const haveSettingsChanged =
+    !isEqual(
+      getDestinationAndIdentity(initialValues),
+      getDestinationAndIdentity(currentValues)
+    ) ||
+    !isEqual(
+      listHeaderEntries(getHeaderRows(initialValues)),
+      listHeaderEntries(currentHeaders)
+    );
+  if (!haveSettingsChanged) {
+    return [];
   }
+  const fieldValues = currentValues as unknown as Record<string, unknown>;
+  const fieldNames = SECRET_FIELDS_BY_SDK[currentValues.sdk].filter(
+    (fieldName) => {
+      const fieldValue = fieldValues[fieldName];
+      return typeof fieldValue === "string" && isRedacted(fieldValue);
+    }
+  );
   const headersFieldName = getHeadersFieldName(currentValues);
-  if (
-    headersFieldName &&
-    (hasDestinationOrIdentityChanged || haveHeaderNamesChanged)
-  ) {
+  if (headersFieldName) {
     currentHeaders.forEach(({ value }, index) => {
       if (isRedacted(value)) {
         fieldNames.push(`${headersFieldName}.${index}.value`);
@@ -185,12 +176,17 @@ const CredentialReentryContext = createContext<ReadonlySet<string>>(new Set());
 
 export const CredentialReentryProvider = CredentialReentryContext.Provider;
 
+/** The form fields whose saved credential must be entered again. */
+export function useFieldsNeedingReentry(): ReadonlySet<string> {
+  return useContext(CredentialReentryContext);
+}
+
 /**
  * A credential field in the provider form. It asks for the value again when
  * its saved token no longer matches the connection settings.
  */
 export function ProviderCredentialField(props: RedactedCredentialFieldProps) {
-  const fieldsNeedingReentry = useContext(CredentialReentryContext);
+  const fieldsNeedingReentry = useFieldsNeedingReentry();
   const needsReentry =
     props.name != null && fieldsNeedingReentry.has(props.name);
   return (

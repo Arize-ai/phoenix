@@ -24,7 +24,7 @@ from phoenix.db.types.model_provider import (
     TypeSafeCustomProviderConfig,
 )
 from phoenix.server.api.exceptions import BadRequest
-from phoenix.server.api.helpers.headers import DuplicateHeaderError, build_headers
+from phoenix.server.api.helpers.headers import InvalidHeaderError, build_headers
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.redaction import Redacted
 from phoenix.server.api.types.SealedString import SealedString
@@ -41,7 +41,7 @@ class ProviderHeaderInput:
 def _to_headers(headers: Optional[list[ProviderHeaderInput]]) -> Optional[dict[str, str]]:
     try:
         return build_headers((header.name, header.value) for header in headers or ())
-    except DuplicateHeaderError as error:
+    except InvalidHeaderError as error:
         raise BadRequest(str(error)) from error
 
 

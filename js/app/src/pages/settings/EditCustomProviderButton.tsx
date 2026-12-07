@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import type { PreloadedQuery } from "react-relay";
 import {
   graphql,
@@ -257,13 +257,17 @@ function EditCustomProviderDialogContent({
     onClose();
   }, [shouldShowConfirmation, onClose]);
 
-  if (!providerData) {
+  const initialValues = useMemo(
+    () => (providerData ? transformConfigToFormValues(providerData) : null),
+    [providerData]
+  );
+
+  if (!providerData || !initialValues) {
     return <Alert variant="danger">Provider not found</Alert>;
   }
 
   // Check if config has a parse error (corrupted/invalid config)
   const hasParseError = Boolean(providerData.config?.parseError);
-  const initialValues = transformConfigToFormValues(providerData);
 
   return (
     <>

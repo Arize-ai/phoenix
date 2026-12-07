@@ -11,7 +11,9 @@ header, or a provider whose config has been saved since the token was issued.
 Headers can redirect a request (``Host``, gateway routing headers) or carry secrets of
 their own, so every credential binds to the full set of headers. A header's own value
 binds to the header names only, since it cannot bind to itself; renaming or removing a
-header still invalidates it.
+header still invalidates it. A submission that sets any header value in plaintext opens
+no tokens at all: otherwise a changed routing header could send the other stored values
+elsewhere, and a guessed header value could be confirmed by whether the rest open.
 """
 
 import hashlib
@@ -50,8 +52,8 @@ CREATE_REENTER_MESSAGE = (
     "Enter the credential again. A redacted value cannot be used for a new provider."
 )
 REENTER_MESSAGE = (
-    "Enter the credential again. The destination changed, or the redacted value "
-    "is not valid for this provider."
+    "Enter the credential again. The destination, identity or headers changed, or the "
+    "redacted value is not valid for this provider."
 )
 UNBOUND_REENTER_MESSAGE = (
     "A redacted credential can only be tested with the provider it belongs to. "
@@ -420,9 +422,22 @@ def unbind_config_secrets(
 
     Plaintext credentials pass through. A token opens only under the context computed
     from this provider, its stored config and the submitted destination, identity and
-    headers; any other token raises ``BadRequest(REENTER_MESSAGE)``. Header values open
-    first, because every other credential binds to their plaintext.
+    headers; any other token raises ``BadRequest(REENTER_MESSAGE)``, as does any token
+    submitted alongside a plaintext header value. Header values open first, because every
+    other credential binds to their plaintext.
     """
+    submitted: list[tuple[str, str]] = []
+
+    def collect(field_path: str, value: str) -> str:
+        submitted.append((field_path, value))
+        return value
+
+    _map_config_secrets(config=config, transform=collect)
+    if any(has_redaction_prefix(value) for _, value in submitted) and any(
+        _is_header_path(field_path) and not has_redaction_prefix(value)
+        for field_path, value in submitted
+    ):
+        raise BadRequest(REENTER_MESSAGE)
 
     def open_token(
         *, field_path: str, value: str, bound_config: GenerativeModelCustomerProviderConfig

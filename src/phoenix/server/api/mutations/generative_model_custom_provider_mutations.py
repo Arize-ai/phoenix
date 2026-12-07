@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from secrets import token_hex
 from typing import Annotated, Any, Literal, Mapping, Sequence
@@ -91,13 +92,20 @@ def _redact_provider_error(
     without leaking the secret to the client.
     """
     message = str(error)
-    # Replace longer secrets first so a short secret that is a substring of a
-    # longer one doesn't shadow it.
-    secrets = set(list_config_secrets(config))
-    for secret in sorted(secrets, key=len, reverse=True):
-        if secret.strip():
-            message = message.replace(secret, "[REDACTED]")
-    return message
+    secrets = sorted(
+        {secret for secret in list_config_secrets(config) if secret.strip()},
+        key=len,
+        reverse=True,
+    )
+    if not secrets:
+        return message
+    # One pass, longest first, so a short secret can't match inside a longer one or
+    # inside an earlier placeholder. A secret only matches where it is not part of a
+    # longer word, so a short header value such as "1" leaves "HTTP 401" intact.
+    pattern = re.compile(
+        r"(?<![\w-])(?:" + "|".join(re.escape(secret) for secret in secrets) + r")(?![\w-])"
+    )
+    return pattern.sub("[REDACTED]", message)
 
 
 # openai and azure_openai use the same underlying SDK, so switching between them is safe.
@@ -780,8 +788,9 @@ class GenerativeModelCustomProviderMutationMixin:
                 description=(
                     "The existing provider whose redacted credentials the input may carry. "
                     "Redacted credentials are accepted only with this ID, only while the "
-                    "input's destination and identity (Azure AD tenant, client and scope; "
-                    "AWS access key ID) match that provider's, and only until the provider's "
+                    "input's destination, identity (Azure AD tenant, client and scope; "
+                    "AWS access key ID) and headers match that provider's, only when no "
+                    "header value is entered in plaintext, and only until the provider's "
                     "config is next saved; otherwise enter the credential in plaintext."
                 ),
             ),

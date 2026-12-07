@@ -10,6 +10,7 @@ from phoenix.server.api.helpers.custom_provider_secrets import (
     REENTER_MESSAGE,
     bind_config_secrets,
     build_secret_binding_context,
+    list_config_secrets,
     unbind_config_secrets,
 )
 from phoenix.server.api.types.SealedString import sealed_string_scalar_definition
@@ -82,6 +83,9 @@ def _config(base_url: str | None) -> mp.GenerativeModelCustomerProviderConfig:
             openai_client_kwargs=mp.OpenAIClientKwargs(base_url=base_url),
         )
     )
+
+
+_HEADERS = {"X-Key": "secret", "X-Team": "evals"}
 
 
 def _headers_config(headers: dict[str, str]) -> mp.GenerativeModelCustomerProviderConfig:
@@ -290,16 +294,65 @@ class TestSecretBindingContext:
             config=_headers_config({"X-Key": "secret"})
         )
 
-    def test_header_tokens_round_trip_with_the_api_key(self) -> None:
+    @pytest.mark.parametrize(
+        "config",
+        [
+            pytest.param(_headers_config(_HEADERS), id="openai"),
+            pytest.param(
+                mp.GenerativeModelCustomerProviderConfig(
+                    root=mp.AzureOpenAICustomProviderConfig(
+                        azure_openai_authentication_method=mp.AuthenticationMethodApiKey(
+                            api_key="k"
+                        ),
+                        azure_openai_client_kwargs=mp.AzureOpenAIClientKwargs(
+                            azure_endpoint="https://a.example", default_headers=_HEADERS
+                        ),
+                    )
+                ),
+                id="azure_openai",
+            ),
+            pytest.param(
+                mp.GenerativeModelCustomerProviderConfig(
+                    root=mp.AnthropicCustomProviderConfig(
+                        anthropic_authentication_method=mp.AuthenticationMethodApiKey(api_key="k"),
+                        anthropic_client_kwargs=mp.AnthropicClientKwargs(default_headers=_HEADERS),
+                    )
+                ),
+                id="anthropic",
+            ),
+            pytest.param(
+                mp.GenerativeModelCustomerProviderConfig(
+                    root=mp.GoogleGenAICustomProviderConfig(
+                        google_genai_authentication_method=mp.AuthenticationMethodApiKey(
+                            api_key="k"
+                        ),
+                        google_genai_client_kwargs=mp.GoogleGenAIClientKwargs(
+                            http_options=mp.GoogleGenAIHttpOptions(headers=_HEADERS)
+                        ),
+                    )
+                ),
+                id="google_genai",
+            ),
+            pytest.param(
+                mp.GenerativeModelCustomerProviderConfig(
+                    root=mp.TypeSafeCustomProviderConfig(
+                        typesafe_authentication_method=mp.AuthenticationMethodApiKey(api_key="k"),
+                        typesafe_client_kwargs=mp.TypeSafeClientKwargs(default_headers=_HEADERS),
+                    )
+                ),
+                id="typesafe",
+            ),
+        ],
+    )
+    def test_header_tokens_round_trip_with_the_api_key(
+        self, config: mp.GenerativeModelCustomerProviderConfig
+    ) -> None:
         redactor = Redactor(token_bytes(32))
-        config = _headers_config({"X-Key": "secret", "X-Team": "evals"})
+        assert set(_HEADERS.values()) <= set(list_config_secrets(config))
         bound = bind_config_secrets(
             redactor=redactor, provider_id=1, config=config, stored_config=b"stored"
         )
-        assert isinstance(bound.root, mp.OpenAICustomProviderConfig)
-        assert bound.root.openai_client_kwargs is not None
-        bound_headers = bound.root.openai_client_kwargs.default_headers or {}
-        assert all(has_redaction_prefix(value) for value in bound_headers.values())
+        assert all(has_redaction_prefix(value) for value in list_config_secrets(bound))
         assert (
             unbind_config_secrets(
                 redactor=redactor, provider_id=1, config=bound, stored_config=b"stored"

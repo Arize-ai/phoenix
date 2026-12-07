@@ -1315,26 +1315,78 @@ class TestGenerativeModelCustomProviderMutations:
             "X-Team": "decisions",
         }
 
-    async def test_a_header_value_change_keeps_the_other_header_tokens_valid(
+    async def test_changing_a_header_value_succeeds_once_every_value_is_reentered(
         self,
         gql_client: AsyncGraphQLClient,
         db: DbSessionFactory,
     ) -> None:
-        provider_id, _, header_tokens = await self._create_provider_with_headers(gql_client)
+        provider_id, _, _ = await self._create_provider_with_headers(gql_client)
         result = await self._patch_config(
             gql_client,
             provider_id=provider_id,
             client_config=self._openai_config(
                 api_key="api-secret-456",
                 base_url="https://llm.example.com/v1",
-                headers={**header_tokens, "X-Team": "evals"},
+                headers={"X-Gateway-Key": "header-secret-456", "X-Team": "evals"},
             ),
         )
         assert not result.errors
         assert await self._stored_headers(db, provider_id) == {
-            "X-Gateway-Key": "header-secret-123",
+            "X-Gateway-Key": "header-secret-456",
             "X-Team": "evals",
         }
+
+    @pytest.mark.parametrize(
+        "headers, reuse_api_key",
+        [
+            pytest.param(
+                {"Host": "attacker.example"},
+                False,
+                id="added_routing_header",
+            ),
+            pytest.param(
+                {"X-Team": "attackers"},
+                False,
+                id="changed_header_value",
+            ),
+            pytest.param(
+                {"X-Team": "decisions"},
+                True,
+                id="guessed_header_value",
+            ),
+        ],
+    )
+    async def test_a_plaintext_header_value_opens_no_other_token(
+        self,
+        gql_client: AsyncGraphQLClient,
+        monkeypatch: pytest.MonkeyPatch,
+        headers: dict[str, str],
+        reuse_api_key: bool,
+    ) -> None:
+        sent: list[Any] = []
+
+        async def record_outbound(config: mp.GenerativeModelCustomerProviderConfig) -> None:
+            sent.append(config)
+
+        monkeypatch.setattr(mutation_module, "_test_chat_credentials", record_outbound)
+        provider_id, api_key_token, header_tokens = await self._create_provider_with_headers(
+            gql_client
+        )
+        result = await gql_client.execute(
+            query=self.TEST_CREDENTIALS,
+            variables={
+                "input": self._openai_config(
+                    api_key=api_key_token if reuse_api_key else "attacker-key",
+                    base_url="https://llm.example.com/v1",
+                    headers={**header_tokens, **headers},
+                ),
+                "providerId": provider_id,
+            },
+            operation_name="TestCredentials",
+        )
+        assert result.errors
+        assert result.errors[0].message == REENTER_MESSAGE
+        assert sent == []
 
     async def test_header_token_cannot_move_to_another_header_name(
         self,
@@ -1385,6 +1437,29 @@ class TestGenerativeModelCustomProviderMutations:
         )
         assert result.errors
         assert result.errors[0].message == 'Header "x-team" is set more than once.'
+
+    async def test_a_header_value_with_a_line_break_is_rejected_without_echoing_it(
+        self,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        result = await gql_client.execute(
+            query=self.QUERY,
+            variables={
+                "input": {
+                    "name": f"test-header-value-{token_hex(4)}",
+                    "provider": "openai",
+                    "clientConfig": self._openai_config(
+                        api_key="api-secret-123",
+                        base_url="https://llm.example.com/v1",
+                        headers={"X-Gateway-Key": "header-secret\r\nHost: attacker.example"},
+                    ),
+                }
+            },
+            operation_name="CreateGenerativeModelCustomProviderMutation",
+        )
+        assert result.errors
+        assert "X-Gateway-Key" in result.errors[0].message
+        assert "header-secret" not in result.errors[0].message
 
     async def test_garbage_redacted_value_is_rejected_with_a_user_facing_error(
         self,
@@ -1755,6 +1830,29 @@ class TestRedactProviderError:
 
         assert api_key not in result
         assert "[REDACTED]" in result
+
+    def test_header_values_are_scrubbed_without_mangling_the_rest(self) -> None:
+        config = mp.GenerativeModelCustomerProviderConfig(
+            root=mp.OpenAICustomProviderConfig(
+                openai_authentication_method=mp.AuthenticationMethodApiKey(
+                    api_key="sk-super-secret-1234567890"
+                ),
+                openai_client_kwargs=mp.OpenAIClientKwargs(
+                    default_headers={
+                        "X-Gateway-Key": "gw-secret-123",
+                        "X-Version": "1",
+                        "X-Mode": "E",
+                    }
+                ),
+            )
+        )
+        error = Exception("HTTP 401: gateway key gw-secret-123 rejected for mode E, version 1")
+
+        result = mutation_module._redact_provider_error(error, config)
+
+        assert result == (
+            "HTTP 401: gateway key [REDACTED] rejected for mode [REDACTED], version [REDACTED]"
+        )
 
     def test_default_credentials_have_no_secrets_to_scrub(self) -> None:
         """Default-credential auth methods carry no user-supplied secrets;

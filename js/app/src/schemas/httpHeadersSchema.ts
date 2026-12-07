@@ -173,7 +173,7 @@ export const stringToHttpHeadersSchema = z.string().transform((input, ctx) => {
  * One HTTP header as edited in a form. `value` is either plaintext or a token
  * the server issued for the stored value, which is sent back unchanged.
  */
-export const httpHeaderRowSchema = z.object({
+const httpHeaderRowSchema = z.object({
   name: z
     .string()
     .trim()
@@ -181,7 +181,7 @@ export const httpHeaderRowSchema = z.object({
     .pipe(httpHeaderNameSchema),
   value: z
     .string()
-    .min(1, "Enter a header value")
+    .refine((value) => value.trim() !== "", "Enter a header value")
     .refine(
       (value) => isRedacted(value) || HTTP_HEADER_VALUE_PATTERN.test(value),
       "Header value must only contain visible ASCII characters"
@@ -192,7 +192,7 @@ export type HttpHeaderRow = z.infer<typeof httpHeaderRowSchema>;
 
 /**
  * Whether a header row is still empty, like one the user added but has not
- * filled in. Empty rows carry no header and are dropped on save.
+ * filled in. An empty row sets no header.
  */
 export function isBlankHeaderRow(row: {
   name: string;
@@ -203,8 +203,8 @@ export function isBlankHeaderRow(row: {
 
 /**
  * A list of HTTP headers whose names are unique, ignoring case as HTTP does.
- * Empty rows are allowed and dropped; a row with only a name or only a value
- * is an error. The duplicate is reported on the later row's name.
+ * Empty rows are allowed; a row with only a name or only a value is an error.
+ * The duplicate is reported on the later row's name.
  */
 export const httpHeaderRowsSchema = z
   .array(z.object({ name: z.string(), value: z.string() }))
@@ -225,6 +225,9 @@ export const httpHeaderRowsSchema = z
         }
       }
       const lowercaseName = row.name.trim().toLowerCase();
+      if (!lowercaseName) {
+        return;
+      }
       if (seenNames.has(lowercaseName)) {
         ctx.addIssue({
           code: "custom",
@@ -235,5 +238,4 @@ export const httpHeaderRowsSchema = z
       }
       seenNames.add(lowercaseName);
     });
-  })
-  .transform((rows) => rows.filter((row) => !isBlankHeaderRow(row)));
+  });

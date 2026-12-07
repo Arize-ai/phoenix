@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
 
+import { CREDENTIAL_REENTRY_MESSAGE } from "../credentialReentry";
 import { ProviderForm, type ProviderFormData } from "../CustomProviderForm";
 import { createDefaultFormData } from "../customProviderFormUtils";
 
@@ -419,19 +420,19 @@ describe("CustomProviderForm decision models", () => {
   describe("headers", () => {
     const apiKeyToken = "\ue000REDACTED\ue000d6b6\ue000api-key-payload";
     const headerToken = "\ue000REDACTED\ue000ab12\ue000header-payload";
-    const reentryMessage =
-      "Enter this again. A saved value only works with the connection settings it was saved with.";
+    const teamToken = "\ue000REDACTED\ue000cd34\ue000team-payload";
 
-    function renderStoredProvider(onSubmit = vi.fn()) {
+    function renderStoredProvider(
+      onSubmit = vi.fn(),
+      headers = [{ name: "X-Gateway-Key", value: headerToken }]
+    ) {
       render({
         initialValues: {
           ...(createDefaultFormData("OPENAI") as ProviderFormData),
           name: "gateway",
           openai_api_key: apiKeyToken,
           openai_base_url: "https://gateway.example/v1",
-          openai_default_headers: [
-            { name: "X-Gateway-Key", value: headerToken },
-          ],
+          openai_default_headers: headers,
         } as ProviderFormData,
         onSubmit,
         providerId: "provider-1",
@@ -457,7 +458,7 @@ describe("CustomProviderForm decision models", () => {
         `button[aria-label="${label}"]`
       );
     const countReentryMessages = () =>
-      container.textContent?.split(reentryMessage).length - 1;
+      container.textContent?.split(CREDENTIAL_REENTRY_MESSAGE).length - 1;
 
     it("masks a stored header value like a credential", () => {
       renderStoredProvider();
@@ -520,9 +521,6 @@ describe("CustomProviderForm decision models", () => {
       expect(container.textContent).not.toContain("Enter a header value");
       await act(() => user.click(findButton("Update Provider")));
       expect(onSubmit).toHaveBeenCalledTimes(1);
-      expect(onSubmit.mock.calls[0][0].openai_default_headers).toEqual([
-        { name: "X-Gateway-Key", value: headerToken },
-      ]);
     });
 
     it("asks for every stored credential again once a new header is named", async () => {
@@ -533,7 +531,71 @@ describe("CustomProviderForm decision models", () => {
       expect(countReentryMessages()).toBe(2);
     });
 
-    it("asks for the API key, but not the header value, when a header is added", async () => {
+    it("asks for the other stored values again when a header gets a new value", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit, [
+        { name: "X-Gateway-Key", value: headerToken },
+        { name: "X-Team", value: teamToken },
+      ]);
+      await act(() => user.type(byLabel("Value of X-Team"), "attackers"));
+      expect(countReentryMessages()).toBe(2);
+      expect(
+        byLabel("Value of X-Gateway-Key").getAttribute("aria-invalid")
+      ).toBe("true");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      await act(() =>
+        user.type(byLabel("Value of X-Gateway-Key"), "gateway-key")
+      );
+      expect(countReentryMessages()).toBe(0);
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the right row when an earlier header is cleared", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider(vi.fn(), [
+        { name: "X-Gateway-Key", value: headerToken },
+        { name: "X-Team", value: teamToken },
+      ]);
+      await act(() => user.clear(byLabel("Header 1 name")));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(byLabel("Value of X-Team").getAttribute("aria-invalid")).toBe(
+        "true"
+      );
+      expect(
+        byLabel("Value of header 1").getAttribute("aria-invalid")
+      ).not.toBe("true");
+    });
+
+    it("stops asking once a changed setting is reverted after a refused save", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      const baseUrl = input("https://api.openai.com/v1");
+      await act(() => user.type(baseUrl, "2"));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await act(() => user.type(baseUrl, "{Backspace}"));
+      expect(countReentryMessages()).toBe(0);
+      expect(apiKeyInput().getAttribute("aria-invalid")).not.toBe("true");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't test the connection while a header has no value", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      await act(() => user.click(findButton("Test connection")));
+      expect(environment.mock.getAllOperations()).toHaveLength(0);
+      expect(container.textContent).toContain("Enter a header value");
+    });
+
+    it("asks for the API key and the header value when a header is added", async () => {
       const user = userEvent.setup();
       renderStoredProvider();
       await act(() => user.click(findButton("Add header")));

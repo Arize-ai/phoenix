@@ -1,7 +1,12 @@
 import { css } from "@emotion/react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import type { Control, UseFormGetValues, UseFormReset } from "react-hook-form";
+import type {
+  Control,
+  UseFormGetValues,
+  UseFormReset,
+  UseFormTrigger,
+} from "react-hook-form";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { graphql, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
@@ -42,7 +47,7 @@ import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { CustomProviderFormTestCredentialsMutation } from "./__generated__/CustomProviderFormTestCredentialsMutation.graphql";
 import {
-  CREDENTIAL_REENTRY_MESSAGE,
+  AZURE_DEFAULT_SCOPE,
   CredentialReentryProvider,
   listCredentialsNeedingReentry,
   ProviderCredentialField,
@@ -57,7 +62,10 @@ import {
 import { DecisionModelsSection } from "./DecisionModelsSection";
 import { sdkCanServeDecisions } from "./decisionSdks";
 import { OptionalFields, ProviderFormSection } from "./ProviderFormSection";
-import { ProviderHeadersField } from "./ProviderHeadersField";
+import {
+  PROVIDER_HEADERS_FIELD_NAMES,
+  ProviderHeadersField,
+} from "./ProviderHeadersField";
 
 /**
  * Base form data shared across all provider types.
@@ -566,7 +574,7 @@ function AzureOpenAIFields({
                 isDisabled={isSubmitting}
               >
                 <Label>Scope</Label>
-                <Input placeholder="https://cognitiveservices.azure.com/.default" />
+                <Input placeholder={AZURE_DEFAULT_SCOPE} />
                 {error ? (
                   <FieldError>{error.message}</FieldError>
                 ) : (
@@ -1056,6 +1064,8 @@ function SDKSelect({
   );
 }
 
+const providerFormResolver = zodResolver(providerFormSchema);
+
 export const ProviderForm = ({
   onSubmit,
   onCancel,
@@ -1065,40 +1075,16 @@ export const ProviderForm = ({
   onDirtyChange,
 }: ProviderFormProps) => {
   const defaultValues = initialValues ?? createDefaultFormData("OPENAI");
-  const resolver = useMemo(
-    () =>
-      zodResolver(
-        initialValues
-          ? providerFormSchema.superRefine((values, ctx) => {
-              for (const fieldName of listCredentialsNeedingReentry({
-                initialValues,
-                currentValues: values as ProviderFormData,
-              })) {
-                ctx.addIssue({
-                  code: "custom",
-                  path: fieldName
-                    .split(".")
-                    .map((segment) =>
-                      /^\d+$/.test(segment) ? Number(segment) : segment
-                    ),
-                  message: CREDENTIAL_REENTRY_MESSAGE,
-                });
-              }
-            })
-          : providerFormSchema
-      ),
-    [initialValues]
-  );
-
   const {
     control,
     handleSubmit,
     reset,
     getValues,
+    trigger,
     formState: { isDirty },
   } = useForm<ProviderFormData>({
     defaultValues,
-    resolver,
+    resolver: providerFormResolver,
     mode: "onChange",
   });
 
@@ -1124,7 +1110,11 @@ export const ProviderForm = ({
   return (
     <CredentialReentryProvider value={fieldsNeedingReentry}>
       <Form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit((data) => {
+          if (fieldsNeedingReentry.size === 0) {
+            onSubmit(data);
+          }
+        })}
         css={formCSS}
         // The schema validates. A stored key shows as a masked placeholder over an
         // empty input, which the browser's own required check would reject, so
@@ -1204,6 +1194,7 @@ export const ProviderForm = ({
             providerId={providerId}
             control={control}
             getValues={getValues}
+            trigger={trigger}
             isSubmitting={isSubmitting}
           />
 
@@ -1415,11 +1406,13 @@ function hasRequiredCredentials(
 function useTestCredentials({
   control,
   getValues,
+  trigger,
   sdk,
   providerId,
 }: {
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
+  trigger: UseFormTrigger<ProviderFormData>;
   sdk: GenerativeModelSDK;
   providerId?: string;
 }) {
@@ -1481,7 +1474,9 @@ function useTestCredentials({
       : (lastTestResult?.errorMessage ?? null);
 
   const handleTest = useCallback(async () => {
-    if (!canTest) return;
+    // A header with a name but no value can't be saved, and the server would
+    // leave it out of the test, so the test would pass on settings that won't save.
+    if (!canTest || !(await trigger([...PROVIDER_HEADERS_FIELD_NAMES]))) return;
 
     shouldIgnoreResultRef.current = false;
     dispatchTestConnectionState({ type: "start" });
@@ -1561,7 +1556,7 @@ function useTestCredentials({
     } finally {
       dispatchTestConnectionState({ type: "complete" });
     }
-  }, [canTest, commitTestCredentials, getValues, providerId]);
+  }, [canTest, commitTestCredentials, getValues, providerId, trigger]);
 
   const hasResult = testStatus !== "idle" && testStatus !== "testing";
   const clear = () => dispatchTestConnectionState({ type: "clear" });
@@ -1598,12 +1593,14 @@ function ConnectionSection({
   providerId,
   control,
   getValues,
+  trigger,
   isSubmitting,
 }: {
   sdk: GenerativeModelSDK;
   providerId?: string;
   control: Control<ProviderFormData>;
   getValues: UseFormGetValues<ProviderFormData>;
+  trigger: UseFormTrigger<ProviderFormData>;
   isSubmitting: boolean;
 }) {
   const {
@@ -1615,7 +1612,13 @@ function ConnectionSection({
     checks,
     handleTest,
     clear,
-  } = useTestCredentials({ control, getValues, sdk, providerId });
+  } = useTestCredentials({
+    control,
+    getValues,
+    trigger,
+    sdk,
+    providerId,
+  });
 
   return (
     <ProviderFormSection

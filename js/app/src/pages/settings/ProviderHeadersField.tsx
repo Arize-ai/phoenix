@@ -17,27 +17,32 @@ import { ProviderCredentialField } from "./credentialReentry";
 import type { ProviderFormData } from "./CustomProviderForm";
 
 /** The form fields that hold a provider's headers. */
-type ProviderHeadersFieldName =
-  | "openai_default_headers"
-  | "azure_default_headers"
-  | "anthropic_default_headers"
-  | "google_headers"
-  | "typesafe_default_headers";
+/** The form fields holding each SDK's headers. */
+export const PROVIDER_HEADERS_FIELD_NAMES = [
+  "openai_default_headers",
+  "azure_default_headers",
+  "anthropic_default_headers",
+  "google_headers",
+  "typesafe_default_headers",
+] as const;
+
+type ProviderHeadersFieldName = (typeof PROVIDER_HEADERS_FIELD_NAMES)[number];
 
 const providerHeadersCSS = css`
   display: flex;
   flex-direction: column;
   gap: var(--global-dimension-size-100);
+  .provider-headers__grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: var(--global-dimension-size-100);
+  }
+  .provider-headers__labels,
   .provider-headers__row {
     display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: var(--global-dimension-size-100);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: start;
-  }
-  .provider-headers__labels {
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: var(--global-dimension-size-100);
   }
   .provider-headers__add {
     width: fit-content;
@@ -67,29 +72,31 @@ export function ProviderHeadersField({
       css={providerHeadersCSS}
     >
       {fields.length > 0 ? (
-        <div className="provider-headers__labels" aria-hidden>
-          <Text size="S" weight="heavy">
-            Header
-          </Text>
-          <Text size="S" weight="heavy">
-            Value
-          </Text>
+        <div className="provider-headers__grid">
+          <div className="provider-headers__labels" aria-hidden>
+            <Text size="S" weight="heavy">
+              Header
+            </Text>
+            <Text size="S" weight="heavy">
+              Value
+            </Text>
+          </div>
+          {fields.map((field, index) => (
+            <ProviderHeaderRow
+              key={field.id}
+              control={control}
+              name={name}
+              index={index}
+              isDisabled={isDisabled}
+              onRemove={() => remove(index)}
+            />
+          ))}
         </div>
       ) : (
         <Text size="XS" color="text-700">
           No headers. Values are masked once saved, like API keys.
         </Text>
       )}
-      {fields.map((field, index) => (
-        <ProviderHeaderRow
-          key={field.id}
-          control={control}
-          name={name}
-          index={index}
-          isDisabled={isDisabled}
-          onRemove={() => remove(index)}
-        />
-      ))}
       <Button
         type="button"
         size="S"

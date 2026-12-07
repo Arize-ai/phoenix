@@ -176,6 +176,24 @@ describe("httpHeaderRowsSchema", () => {
     ]);
   });
 
+  it("rejects a value of only spaces", () => {
+    expect(listIssues([{ name: "X-Team", value: "   " }])).toEqual([
+      { path: "0.value", message: "Enter a header value" },
+    ]);
+  });
+
+  it("reports only the missing name on rows with a value and no name", () => {
+    expect(
+      listIssues([
+        { name: "", value: "a" },
+        { name: "", value: "b" },
+      ])
+    ).toEqual([
+      { path: "0.name", message: "Enter a header name" },
+      { path: "1.name", message: "Enter a header name" },
+    ]);
+  });
+
   it("rejects names and values outside RFC 7230", () => {
     expect(
       listIssues([{ name: "X Bad", value: "café" }]).map(({ path }) => path)
