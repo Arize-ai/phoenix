@@ -62,7 +62,7 @@ Vectors stored as JSON array strings:
 
 ## Cost Tracking
 
-Phoenix prices EMBEDDING spans only against embedding-model prices, never LLM or decision-model prices. Embedding models bill input tokens only, so completion counts and token details are ignored. With no matching embedding-model price, the span keeps its input tokens and gets no cost. Embedding tokens and costs count toward trace, session, experiment, and project cost summaries, but stay out of LLM span token counts.
+Phoenix prices EMBEDDING spans only against embedding-model prices, never LLM or decision-model prices. Embedding models bill input tokens only, so completion counts and token details are ignored. With no matching embedding-model price, the span keeps its input tokens and gets no cost. Embedding tokens and costs count toward trace, session, experiment, and project token counts and cost summaries.
 
 | Attribute | Type | Used for |
 |-----------|------|----------|

@@ -18,6 +18,15 @@ For Phoenix to accurately derive costs for LLM spans, you need to provide token 
 * If you are manually instrumenting your code, you should include the appropriate token count attributes in your spans.
 * If you are using OpenTelemetry directly, ensure that your LLM spans include the OpenInference semantic conventions for token counts.
 
+Phoenix counts tokens from the same records it calculates costs from, so token counts and cost summaries agree:
+
+* LLM, decision, and embedding spans all count toward trace, session, and project token counts.
+* A span that reports token counts but no model name still counts its tokens. It has no cost.
+* When a span wraps a span of the same kind that reports its own token counts, such as an LLM span around another LLM span, Phoenix counts the inner span and skips the wrapper in totals. Some frameworks copy a model call's token counts onto the span that wraps it, and counting both would double the call. Each span still shows its own counts.
+* When `llm.token_count.total` is larger than the prompt and completion counts combined, as with reasoning tokens reported only in the total, the difference counts as completion tokens.
+
+Token counts are recorded when a span is ingested. Decision and embedding spans, and spans with no model name, that were ingested before Phoenix recorded their tokens don't count toward totals.
+
 ### Required span attributes for cost tracking
 
 Phoenix uses the [OpenInference semantic conventions](https://openinf.dev/spec/attributes/semantic-conventions.html) for cost tracking. The following attributes are required:
@@ -71,7 +80,7 @@ If a decision span sets `decision.token_count.input` or `decision.token_count.ou
 
 ### Embedding spans
 
-Phoenix prices [EMBEDDING spans](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds) only against embedding-model prices, never LLM or decision-model prices. Embedding models bill input tokens only, so Phoenix ignores completion counts and token details. When a matching embedding-model price exists, Phoenix calculates the input cost; otherwise, Phoenix records the input tokens with no cost. Embedding input tokens and costs count toward trace, session, experiment, and project cost summaries, while staying out of LLM span token counts. Phoenix reads these attributes from embedding spans:
+Phoenix prices [EMBEDDING spans](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds) only against embedding-model prices, never LLM or decision-model prices. Embedding models bill input tokens only, so Phoenix ignores completion counts and token details. When a matching embedding-model price exists, Phoenix calculates the input cost; otherwise, Phoenix records the input tokens with no cost. Embedding input tokens and costs count toward trace, session, experiment, and project token counts and cost summaries. Phoenix reads these attributes from embedding spans:
 
 | Attribute                | Type    | Description                                                                           |
 | :------------------------ | :------- | :------------------------------------------------------------------------------------- |
