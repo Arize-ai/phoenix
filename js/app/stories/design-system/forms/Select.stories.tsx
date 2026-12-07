@@ -81,6 +81,10 @@ const STATES: {
   { label: "populated", props: { defaultSelectedKey: "MEMBER" } },
   { label: "required", props: { isRequired: true } },
   {
+    label: "read only",
+    props: { isReadOnly: true, defaultSelectedKey: "MEMBER" },
+  },
+  {
     label: "disabled",
     props: { isDisabled: true, defaultSelectedKey: "MEMBER" },
   },

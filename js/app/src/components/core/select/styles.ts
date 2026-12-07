@@ -45,6 +45,32 @@ export const selectCSS = css`
     border-color: var(--global-color-danger);
   }
 
+  // Read-only matches fieldBaseCSS's read-only input: a tinted, borderless
+  // surface that shows a gray border and ring only on keyboard focus.
+  &[data-readonly]:not([data-invalid]) button {
+    --button-border-color: transparent;
+    background-color: var(--field-readonly-background-color);
+    color: var(--field-readonly-text-color);
+    cursor: default;
+
+    &:hover {
+      --button-border-color: transparent;
+      background-color: var(--field-readonly-background-color-hover);
+    }
+  }
+
+  // The press that would have opened the popover leaves the trigger natively
+  // :focus-visible, so the ring follows react-aria's keyboard-only state.
+  &[data-readonly]:not([data-focus-visible]) button {
+    outline: none;
+  }
+
+  &[data-readonly][data-focus-visible]:not([data-invalid]) button {
+    --button-border-color: var(--field-readonly-border-color-focus);
+    background-color: var(--field-readonly-background-color-hover);
+    outline-color: var(--field-readonly-border-color-focus);
+  }
+
   .react-aria-SelectValue {
     &[data-placeholder] {
       font-style: italic;
