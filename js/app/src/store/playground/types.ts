@@ -733,6 +733,13 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
   externallyUpdatedToolRevisionById: Record<number, number>;
 
   /**
+   * Per-decision-prompt revision bumped only by external programmatic edits
+   * (e.g. PXI's evaluators.decision.edit) that need to reset the uncontrolled
+   * state and question editors. Normal typing does not update it.
+   */
+  externallyUpdatedDecisionPromptRevisionById: Record<number, number>;
+
+  /**
    * A map of decision prompt id to decision prompt
    *
    * decision prompt ids must be globally unique across all instances
@@ -854,6 +861,12 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
    * for external edits (e.g. PXI writes), never for local typing.
    */
   markToolsExternallyUpdated: (toolIds: number[]) => void;
+  /**
+   * Bump the external-update revision for a decision prompt so its
+   * uncontrolled editors remount and pick up programmatic changes. Call only
+   * for external edits (e.g. PXI writes), never for local typing.
+   */
+  markDecisionPromptExternallyUpdated: (decisionPromptId: number) => void;
   /**
    * Replace the canonical invocation config for a model wholesale. Used for
    * bulk hydration (saved prompt loads, span replay).

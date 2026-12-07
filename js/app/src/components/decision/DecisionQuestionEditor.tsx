@@ -112,6 +112,11 @@ type Props = {
   onTouch: (fieldId: string) => void;
   onChange: (patch: Partial<DecisionQuestionDraft>) => void;
   onRemove: () => void;
+  /**
+   * Bumped when the question is edited from outside the form (PXI), so the
+   * template inputs, which only read their text on mount, remount.
+   */
+  externalRevision: number;
 };
 
 function isQuestionType(key: unknown): key is DecisionQuestionType {
@@ -134,6 +139,7 @@ export function DecisionQuestionEditor({
   onTouch,
   onChange,
   onRemove,
+  externalRevision,
 }: Props) {
   const label = question.name.trim() || `question ${index + 1}`;
   const typeLabel = DECISION_QUESTION_TYPES.find(
@@ -234,7 +240,7 @@ export function DecisionQuestionEditor({
           <div css={fieldBaseCSS}>
             <Label>Instructions</Label>
             <TemplateInput
-              key={question.id}
+              key={`${question.id}-${externalRevision}`}
               isMultiLine
               aria-label={`Instructions for ${label}`}
               templateFormat={templateFormat}
@@ -255,7 +261,7 @@ export function DecisionQuestionEditor({
         </Flex>
       </View>
       <div css={criteriaCSS}>
-        <View paddingX="size-200" paddingY="size-150">
+        <View key={externalRevision} paddingX="size-200" paddingY="size-150">
           {question.type === "choice" ? (
             <ChoiceCriteriaEditor
               question={question}
