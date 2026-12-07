@@ -1988,8 +1988,8 @@ def _inject_limit(root: exp.Expression, ctx: RewriteContext) -> exp.Expression:
 
 
 _ROW_ID_PATTERN = re.compile(r"0|-?[1-9][0-9]*")
-"""A row id exactly as Relay global ids encode it, negative on new PostgreSQL deployments; no
-sign on zero and no leading zeros, so each id has one spelling."""
+"""A row id exactly as Relay global ids encode it, which can be negative on new PostgreSQL
+deployments; no sign on zero and no leading zeros, so each id has one spelling."""
 
 
 def _decode_node_id(value: str, type_name: str) -> Optional[int]:

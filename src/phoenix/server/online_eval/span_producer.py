@@ -383,7 +383,7 @@ class SpanEvaluationProducer(DaemonTask):
             # that commit late to the slower catch-up scan.
             observed_at = await current_database_time(session, self._db.dialect)
         self._observation = (high_water, observed_at)
-        self._publish_span_cursor_lag(max(high_water - window_start, 0))
+        self._publish_span_cursor_lag(high_water - window_start)
         self._publish_ingest_rate(high_water, observed_at)
 
     async def _refresh_gauges(self, produced_through_id: int) -> None:
@@ -540,13 +540,18 @@ async def _load_span_positions(
     the oldest span above the cursor, so windows and lag count ids that exist rather than an
     empty gap such as the one from the floor to SQLite's first id. One statement, so both read
     the same spans."""
-    high_water: ScalarSelect[Optional[int]] = select(func.max(models.Span.id)).scalar_subquery()
-    next_span_id: ScalarSelect[Optional[int]] = (
+    newest_span_id: ScalarSelect[Optional[int]] = select(func.max(models.Span.id)).scalar_subquery()
+    oldest_span_id_above: ScalarSelect[Optional[int]] = (
         select(func.min(models.Span.id))
         .where(models.Span.id > produced_through_id)
         .scalar_subquery()
     )
-    row = (await session.execute(select(high_water, next_span_id))).one()
-    newest_span_id, oldest_span_id_above = row
-    window_start = produced_through_id if oldest_span_id_above is None else oldest_span_id_above - 1
-    return newest_span_id, window_start
+    high_water, oldest_span_id_above_cursor = (
+        await session.execute(select(newest_span_id, oldest_span_id_above))
+    ).one()
+    window_start = (
+        produced_through_id
+        if oldest_span_id_above_cursor is None
+        else oldest_span_id_above_cursor - 1
+    )
+    return high_water, window_start

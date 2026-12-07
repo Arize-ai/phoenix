@@ -62,6 +62,6 @@ def downgrade() -> None:
     connection = op.get_bind()
     if connection.dialect.name != "postgresql":
         return
-    # Only untouched empty tables are reset: the others may already hold negative ids.
+    # Only untouched empty tables are reset: restarting a used sequence could reissue its ids.
     for sequence_name in _unused_sequence_names(connection):
         op.execute(f"ALTER SEQUENCE {sequence_name} MINVALUE 1 START WITH 1 RESTART")
