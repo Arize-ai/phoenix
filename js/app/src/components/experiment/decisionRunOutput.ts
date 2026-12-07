@@ -93,8 +93,8 @@ function parseOutput(output: unknown): unknown {
 
 /**
  * A decision experiment run's answers in question order, or null when the
- * output is not a map of decision answers, so callers fall back to the raw
- * output.
+ * output has no map of decision answers under `answers`, so callers fall back
+ * to the raw output.
  * @param params.questions - the experiment's questions; null for other tasks
  * @param params.output - the run's output
  */
@@ -107,9 +107,13 @@ export function getDecisionRunAnswers({
 }): NormalizedDecisionAnswer[] | null {
   if (!questions) return null;
   const parsed = parseOutput(output);
-  if (!isStringKeyedObject(parsed) || Object.keys(parsed).length === 0) {
+  if (!isStringKeyedObject(parsed) || !isStringKeyedObject(parsed.answers)) {
     return null;
   }
-  const answers = normalizeDecisionAnswers({ answers: parsed, questions });
+  if (Object.keys(parsed.answers).length === 0) return null;
+  const answers = normalizeDecisionAnswers({
+    answers: parsed.answers,
+    questions,
+  });
   return answers.every((answer) => answer.kind !== "unknown") ? answers : null;
 }
