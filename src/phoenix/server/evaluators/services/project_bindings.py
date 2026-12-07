@@ -60,7 +60,7 @@ from phoenix.server.evaluators.validation import (
 )
 from phoenix.server.online_eval.project_evaluator_state import (
     start_at_database_time,
-    start_at_span_cursor,
+    start_at_newest_span,
 )
 from phoenix.server.online_eval.work_tables import WORK_TABLES, WorkUnitModel
 from phoenix.server.prometheus import ONLINE_EVAL_COMPLETED_WORK_UNITS
@@ -663,11 +663,11 @@ async def update_project_code_evaluator(
 async def _start_new_evaluator(
     session: AsyncSession, project_evaluator: models.ProjectEvaluator
 ) -> None:
-    """Start a new span evaluator at the span cursor, so it evaluates only spans that arrive
+    """Start a new span evaluator at the newest span, so it evaluates only spans that arrive
     after it is created. Trace and session evaluators start at their creation time instead,
     which needs no row."""
     if project_evaluator.evaluation_target == "SPAN":
-        await start_at_span_cursor(session, project_evaluator.id)
+        await start_at_newest_span(session, project_evaluator.id)
 
 
 async def write_project_evaluator(
@@ -720,7 +720,7 @@ async def write_project_evaluator(
         raise NotFound(f"Project evaluator not found: {binding_gid}")
     if evaluation_target == "SPAN":
         if enabling or selection_changed:
-            await start_at_span_cursor(session, project_evaluator_id)
+            await start_at_newest_span(session, project_evaluator_id)
     elif enabling:
         await start_at_database_time(session, project_evaluator_id)
     return row
