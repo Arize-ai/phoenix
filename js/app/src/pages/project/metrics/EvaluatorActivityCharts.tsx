@@ -32,6 +32,7 @@ import {
   defaultXAxisProps,
   defaultYAxisProps,
   getCategoryChartColor,
+  getCostAxisProps,
   InteractiveLegend,
   stackedBarSeparatorProps,
   TimeRangeChartBrush,
@@ -66,7 +67,6 @@ import {
 } from "@phoenix/pages/project/metrics/types";
 import {
   costFormatter,
-  floatShortFormatter,
   formatPercentShort,
   intFormatter,
   intShortFormatter,
@@ -286,7 +286,8 @@ type EvaluatorTimeSeriesChartProps = ProjectMetricViewProps & {
   metric: EvaluatorSeriesMetric;
   mark: "bar" | "line";
   formatValue: (value: number) => string;
-  formatTick: (value: number) => string;
+  /** Labels the y-axis ticks; a cost axis labels its own, by its step. */
+  formatTick?: (value: number) => string;
   emptyMessage: string;
 };
 
@@ -343,6 +344,14 @@ function EvaluatorTimeSeriesChart({
   const getColor = useEvaluatorSeriesColor();
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
     useInteractiveLegend();
+  const costAxisProps =
+    metric === "cost"
+      ? getCostAxisProps({
+          rows: chartData,
+          dataKeys: series.map(({ dataKey }) => dataKey),
+          isDataKeyHidden,
+        })
+      : undefined;
   // Hovering an evaluator in the legend brings its series forward.
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const shape = mark === "bar" ? "circle" : "line";
@@ -379,10 +388,12 @@ function EvaluatorTimeSeriesChart({
               />
               <YAxis
                 {...compactYAxisProps}
-                tickFormatter={formatTick}
-                ticks={lagTicks}
+                tickFormatter={costAxisProps?.tickFormatter ?? formatTick}
+                ticks={lagTicks ?? costAxisProps?.ticks}
                 domain={
-                  lagTicks ? [0, lagTicks[lagTicks.length - 1]] : undefined
+                  lagTicks
+                    ? [0, lagTicks[lagTicks.length - 1]]
+                    : costAxisProps?.domain
                 }
               />
               <Tooltip
@@ -502,7 +513,6 @@ export function CostOverTimeByEvaluatorTimeSeries(
       metric="cost"
       mark="bar"
       formatValue={costFormatter}
-      formatTick={(cost) => `$${floatShortFormatter(cost)}`}
       emptyMessage="No data in this time range"
     />
   );
