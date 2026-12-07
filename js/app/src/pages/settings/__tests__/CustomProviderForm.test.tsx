@@ -510,6 +510,29 @@ describe("CustomProviderForm decision models", () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
+    it("ignores an empty header row", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.click(findButton("Add header")));
+      expect(countReentryMessages()).toBe(0);
+      expect(container.textContent).not.toContain("Enter a header name");
+      expect(container.textContent).not.toContain("Enter a header value");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit.mock.calls[0][0].openai_default_headers).toEqual([
+        { name: "X-Gateway-Key", value: headerToken },
+      ]);
+    });
+
+    it("asks for every stored credential again once a new header is named", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      expect(countReentryMessages()).toBe(2);
+    });
+
     it("asks for the API key, but not the header value, when a header is added", async () => {
       const user = userEvent.setup();
       renderStoredProvider();

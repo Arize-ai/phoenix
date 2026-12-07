@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import type { RedactedCredentialFieldProps } from "@phoenix/components";
 import { RedactedCredentialField } from "@phoenix/components";
 import type { GenerativeModelSDK } from "@phoenix/constants/generativeConstants";
+import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { isRedacted } from "@phoenix/utils/redactionUtils";
 
@@ -107,13 +108,17 @@ function getDestinationAndIdentity(
 }
 
 function listHeaderNames(rows: readonly ProviderHeaderFormRow[]): string[] {
-  return rows.map(({ name }) => name.trim().toLowerCase()).sort();
+  return rows
+    .filter((row) => !isBlankHeaderRow(row))
+    .map(({ name }) => name.trim().toLowerCase())
+    .sort();
 }
 
 function listHeaderEntries(
   rows: readonly ProviderHeaderFormRow[]
 ): [string, string][] {
   return rows
+    .filter((row) => !isBlankHeaderRow(row))
     .map(({ name, value }): [string, string] => [
       name.trim().toLowerCase(),
       value,

@@ -155,10 +155,24 @@ describe("httpHeaderRowsSchema", () => {
     ).toEqual([]);
   });
 
-  it("requires a name and a value", () => {
-    expect(listIssues([{ name: " ", value: "" }])).toEqual([
-      { path: "0.name", message: "Enter a header name" },
+  it("accepts empty rows", () => {
+    expect(
+      listIssues([
+        { name: " ", value: "" },
+        { name: "", value: "" },
+      ])
+    ).toEqual([]);
+  });
+
+  it("requires a name and a value once either is entered", () => {
+    expect(
+      listIssues([
+        { name: "X-Team", value: "" },
+        { name: " ", value: "decisions" },
+      ])
+    ).toEqual([
       { path: "0.value", message: "Enter a header value" },
+      { path: "1.name", message: "Enter a header name" },
     ]);
   });
 

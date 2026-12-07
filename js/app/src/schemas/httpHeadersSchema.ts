@@ -191,14 +191,39 @@ export const httpHeaderRowSchema = z.object({
 export type HttpHeaderRow = z.infer<typeof httpHeaderRowSchema>;
 
 /**
+ * Whether a header row is still empty, like one the user added but has not
+ * filled in. Empty rows carry no header and are dropped on save.
+ */
+export function isBlankHeaderRow(row: {
+  name: string;
+  value: string;
+}): boolean {
+  return row.name.trim() === "" && row.value === "";
+}
+
+/**
  * A list of HTTP headers whose names are unique, ignoring case as HTTP does.
- * The duplicate is reported on the later row's name.
+ * Empty rows are allowed and dropped; a row with only a name or only a value
+ * is an error. The duplicate is reported on the later row's name.
  */
 export const httpHeaderRowsSchema = z
-  .array(httpHeaderRowSchema)
+  .array(z.object({ name: z.string(), value: z.string() }))
   .superRefine((rows, ctx) => {
     const seenNames = new Set<string>();
     rows.forEach((row, index) => {
+      if (isBlankHeaderRow(row)) {
+        return;
+      }
+      const result = httpHeaderRowSchema.safeParse(row);
+      if (!result.success) {
+        for (const issue of result.error.issues) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, ...issue.path],
+            message: issue.message,
+          });
+        }
+      }
       const lowercaseName = row.name.trim().toLowerCase();
       if (seenNames.has(lowercaseName)) {
         ctx.addIssue({
@@ -210,4 +235,5 @@ export const httpHeaderRowsSchema = z
       }
       seenNames.add(lowercaseName);
     });
-  });
+  })
+  .transform((rows) => rows.filter((row) => !isBlankHeaderRow(row)));
