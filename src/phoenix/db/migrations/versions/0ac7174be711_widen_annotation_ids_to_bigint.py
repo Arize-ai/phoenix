@@ -17,9 +17,8 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 # Online evals write a row here for every evaluator run on a span, trace or document, so these
-# can outgrow spans. No column
-# references their ids, so only the primary key and its sequence change. SQLite rowids are
-# already 64-bit.
+# can outgrow spans. No column references their ids, so only the primary key and its sequence
+# change. SQLite rowids are already 64-bit.
 _TABLES = ("span_annotations", "trace_annotations", "document_annotations")
 
 
@@ -38,7 +37,7 @@ def upgrade() -> None:
         return
     for table in _TABLES:
         op.execute(f"ALTER TABLE {table} ALTER COLUMN id TYPE BIGINT")
-        # A serial column's sequence is typed integer and stops at 2^31 - 1 on its own.
+        # A serial column's sequence is typed integer, capping it at 2^31 - 1 whatever the column.
         op.execute(f"ALTER SEQUENCE {_sequence_name(connection, table)} AS BIGINT")
 
 

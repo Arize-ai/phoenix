@@ -1,8 +1,7 @@
 """
-Schema test for the migration that widens span, trace and document annotation ids to BIGINT on
-PostgreSQL: the id column and its sequence both become BIGINT, so new ids continue past the INT4
-maximum and the ORM can look them up, and existing rows keep their ids in both directions.
-SQLite rowids are already 64-bit.
+Schema test for widening span, trace and document annotation ids to BIGINT on PostgreSQL: new
+ids continue past the INT4 maximum and resolve through the ORM, and existing rows survive the
+upgrade and the downgrade.
 """
 
 from datetime import datetime, timezone
