@@ -283,6 +283,27 @@ describe("resumeExperiment", () => {
     ]);
   });
 
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects concurrency %s before fetching the experiment",
+    async (concurrency) => {
+      const taskFn = vi.fn(
+        async (example: Example) => `Hello, ${example.input.name}!`
+      );
+
+      await expect(
+        resumeExperiment({
+          experimentId: "exp-1",
+          task: taskFn,
+          concurrency,
+          client,
+        })
+      ).rejects.toThrow("concurrency must be an integer greater than 0");
+      expect(getExperimentInfoModule.getExperimentInfo).not.toHaveBeenCalled();
+      expect(taskFn).not.toHaveBeenCalled();
+      expect(experimentRunPosts.receivedBodies).toHaveLength(0);
+    }
+  );
+
   it("should handle pagination of incomplete runs", async () => {
     const taskFn = vi.fn(
       async (example: Example) => `Hello, ${example.input.name}!`

@@ -45,6 +45,7 @@ import {
   getDatasetUrl,
   getExperimentUrl,
 } from "../utils/urlUtils";
+import { assertValidConcurrency } from "./assertValidConcurrency";
 import {
   type EvaluationRunner,
   getEvaluationRunners,
@@ -112,7 +113,8 @@ export type RunExperimentParams = ClientFn & {
    */
   record?: boolean;
   /**
-   * The number of dataset examples to run in parallel
+   * The number of dataset examples to run in parallel. Must be a positive integer.
+   * @default 5
    */
   concurrency?: number;
   /**
@@ -391,6 +393,7 @@ export async function runExperiment({
     isValidRepetitionParam(repetitions),
     "repetitions must be an integer greater than 0"
   );
+  assertValidConcurrency(concurrency);
   let taskProvider: NodeTracerProvider | undefined;
   let taskGlobalRegistration: GlobalTracerProviderRegistration | null = null;
   const isDryRun = typeof dryRun === "number" || dryRun === true;
@@ -701,7 +704,7 @@ export async function evaluateExperiment({
   client?: PhoenixClient;
   /** The logger to use */
   logger?: Logger;
-  /** The number of evaluators to run in parallel */
+  /** The number of evaluators to run in parallel. Must be a positive integer. */
   concurrency?: number;
   /**
    * Whether to run the evaluation as a dry run
@@ -730,6 +733,7 @@ export async function evaluateExperiment({
    */
   diagLogLevel?: DiagLogLevel;
 }): Promise<RanExperiment> {
+  assertValidConcurrency(concurrency);
   const isDryRun = typeof dryRun === "number" || dryRun === true;
   const client = _client ?? createClient();
   const baseUrl = client.config.baseUrl;

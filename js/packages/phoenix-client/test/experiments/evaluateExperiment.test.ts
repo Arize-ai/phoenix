@@ -127,6 +127,32 @@ describe("evaluateExperiment (dryRun)", () => {
     expect(evaluatedNames).toEqual(["Alice", "Bob"]);
   });
 
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects concurrency %s before fetching the dataset",
+    async (concurrency) => {
+      const experiment = makeRanExperiment({
+        "run-1": { id: "run-1", datasetExampleId: "RGF0YXNldEV4YW1wbGU6MQ==" },
+      });
+      const evaluateFn = vi.fn(async () => ({ score: 1 }));
+      const evaluator = asExperimentEvaluator({
+        name: "dummy",
+        kind: "CODE",
+        evaluate: evaluateFn,
+      });
+
+      await expect(
+        evaluateExperiment({
+          experiment,
+          evaluators: [evaluator],
+          dryRun: true,
+          concurrency,
+        })
+      ).rejects.toThrow("concurrency must be an integer greater than 0");
+      expect(getDatasetModule.getDataset).not.toHaveBeenCalled();
+      expect(evaluateFn).not.toHaveBeenCalled();
+    }
+  );
+
   it("matches runs against servers that predate node ids", async () => {
     // Older servers omit nodeId from the examples response and deliver the
     // GlobalID in the id field; runs recorded against them carry that value.

@@ -523,6 +523,29 @@ describe("resumeEvaluation", () => {
     ).rejects.toThrow("Must specify at least one evaluator");
   });
 
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects concurrency %s before fetching the experiment",
+    async (concurrency) => {
+      const evaluateFn = vi.fn(async () => ({ score: 1 }));
+      const evaluator = asExperimentEvaluator({
+        name: "correctness",
+        kind: "CODE",
+        evaluate: evaluateFn,
+      });
+
+      await expect(
+        resumeEvaluation({
+          experimentId: "exp-1",
+          evaluators: [evaluator],
+          concurrency,
+          client,
+        })
+      ).rejects.toThrow("concurrency must be an integer greater than 0");
+      expect(getExperimentInfoModule.getExperimentInfo).not.toHaveBeenCalled();
+      expect(evaluateFn).not.toHaveBeenCalled();
+    }
+  );
+
   it("should respect custom concurrency", async () => {
     const evaluator = asExperimentEvaluator({
       name: "correctness",

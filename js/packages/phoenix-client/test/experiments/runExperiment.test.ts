@@ -233,6 +233,22 @@ describe("runExperiment (dryRun)", () => {
       ),
     });
   });
+  it.each([0, -1, 1.5, Number.NaN])(
+    "rejects concurrency %s before fetching the dataset",
+    async (concurrency) => {
+      const task = vi.fn(() => "");
+      await expect(
+        runExperiment({
+          dataset: { datasetId: mockDataset.id },
+          task,
+          dryRun: true,
+          concurrency,
+        })
+      ).rejects.toThrow("concurrency must be an integer greater than 0");
+      expect(getDatasetModule.getDataset).not.toHaveBeenCalled();
+      expect(task).not.toHaveBeenCalled();
+    }
+  );
   it("records runs against the node GlobalID on custom-id datasets", async () => {
     vi.spyOn(getDatasetModule, "getDataset").mockResolvedValue(
       mockCustomIdDataset

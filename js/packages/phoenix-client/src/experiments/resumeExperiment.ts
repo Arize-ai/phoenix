@@ -27,6 +27,7 @@ import { ensureString } from "../utils/ensureString";
 import { isHttpErrorWithStatus } from "../utils/isHttpError";
 import { toObjectHeaders } from "../utils/toObjectHeaders";
 import { getDatasetExperimentsUrl, getExperimentUrl } from "../utils/urlUtils";
+import { assertValidConcurrency } from "./assertValidConcurrency";
 import { getExperimentInfo } from "./getExperimentInfo.js";
 import { getExampleGlobalId } from "./helpers/getExampleGlobalId";
 import {
@@ -87,7 +88,7 @@ export type ResumeExperimentParams = ClientFn & {
    */
   readonly logger?: Logger;
   /**
-   * The number of concurrent task executions
+   * The number of concurrent task executions. Must be a positive integer.
    * @default 5
    */
   readonly concurrency?: number;
@@ -349,6 +350,7 @@ export async function resumeExperiment({
   diagLogLevel,
   stopOnFirstError = false,
 }: ResumeExperimentParams): Promise<void> {
+  assertValidConcurrency(concurrency);
   const client = _client ?? createClient();
   const pageSize = DEFAULT_PAGE_SIZE;
 

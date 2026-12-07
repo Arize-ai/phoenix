@@ -25,6 +25,7 @@ import type {
 import { Channel, ChannelError } from "../utils/channel";
 import { ensureString } from "../utils/ensureString";
 import { toObjectHeaders } from "../utils/toObjectHeaders";
+import { assertValidConcurrency } from "./assertValidConcurrency";
 import {
   type EvaluationRunner,
   getEvaluationRunners,
@@ -83,7 +84,7 @@ export type ResumeEvaluationParams = ClientFn & {
    */
   readonly logger?: Logger;
   /**
-   * The number of concurrent evaluation executions
+   * The number of concurrent evaluation executions. Must be a positive integer.
    * @default 5
    */
   readonly concurrency?: number;
@@ -388,6 +389,7 @@ export async function resumeEvaluation({
   diagLogLevel,
   stopOnFirstError = false,
 }: ResumeEvaluationParams): Promise<void> {
+  assertValidConcurrency(concurrency);
   const client = _client ?? createClient();
   const pageSize = DEFAULT_PAGE_SIZE;
 
