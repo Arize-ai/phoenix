@@ -6,7 +6,7 @@ import { DateInput, DateSegment, Label, TimeField } from "@phoenix/components";
 
 const meta: Meta = {
   title: "Design System/Dates and times/Time Field",
-  tags: ["unused", "legacy", "unreviewed"],
+  tags: ["unused", "updated", "unreviewed", "incomplete"],
   component: TimeField,
   parameters: {
     layout: "centered",

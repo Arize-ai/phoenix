@@ -12,7 +12,7 @@ import {
 
 const meta: Meta = {
   title: "Design System/Dates and times/Date Field",
-  tags: ["legacy", "unreviewed"],
+  tags: ["updated", "unreviewed", "incomplete"],
   component: DateField,
   parameters: {
     layout: "centered",
