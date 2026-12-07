@@ -72,8 +72,10 @@ LANE_OUTCOMES = {
         "giving the evidence."
     ),
 }
-# The label Factory CI Scan's triage puts on an intermittent CI failure. Those issues are
-# labeled `bug` too, so this label is checked first.
+# The labels Factory CI Scan's triage puts on a CI failure, which pick its lane. Those issues
+# carry no `bug` label: Factory Triage investigates every new `bug`, and triage has already
+# read the logs and classified these.
+CI_DETERMINISTIC_LABEL = "ci-deterministic"
 CI_INTERMITTENT_LABEL = "ci-intermittent"
 # The CI agents read runs and job logs through the GitHub Actions MCP server, which needs
 # Actions read on the token and its own vault credential.
@@ -318,7 +320,7 @@ def select_lane(*, label_names: list[str]) -> Optional[str]:
         return "docs"
     if CI_INTERMITTENT_LABEL in label_names:
         return "ci"
-    if "bug" in label_names:
+    if CI_DETERMINISTIC_LABEL in label_names or "bug" in label_names:
         return "bug"
     if "enhancement" in label_names:
         return "feature"

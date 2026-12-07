@@ -194,7 +194,7 @@ def make_issue(number: int, created_at: str, *labels: str) -> dict[str, Any]:
     return {
         "number": number,
         "createdAt": created_at,
-        "labels": [{"name": label} for label in ("bug", "ci-failure", *labels)],
+        "labels": [{"name": label} for label in ("ci-failure", *labels)],
     }
 
 

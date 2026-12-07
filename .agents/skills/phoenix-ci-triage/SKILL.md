@@ -53,7 +53,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
    When the evidence is thin, say which way you lean and why, and what would settle it (for example, "a rerun of the failed jobs would tell a flake from a regression"). Don't rerun anything yourself.
 
 5. **File or update.** One issue per failing test. Tests that fail for one cause in one change (the four `test_vercel_backend.py` tests that all import `termios`) are one issue that lists every test ID. The same test failing in several cells is one issue that lists the cells.
-   - A **deterministic** or **intermittent** test failure: labels `bug`, `ci-failure` and `ci-deterministic` or `ci-intermittent`.
+   - A **deterministic** or **intermittent** test failure: labels `ci-failure` and `ci-deterministic` or `ci-intermittent`. Don't add `bug`: Factory Triage investigates every new `bug` issue, and you have already done that work for this one.
    - An **infrastructure** failure: no issue and no comment. In your final message, name each such job with the log line that shows the cause, say that rerunning the failed jobs is the remedy, and say so if the history shows the same cause in earlier runs.
    - Never add the `factory` label; a workflow decides which issues the factory works on.
    - When you name a culprit commit with a PR, mention its author in the issue (`cc @login`) so they hear about it. Mention nobody otherwise.
