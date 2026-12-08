@@ -288,8 +288,10 @@ function QrSignInRequest() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirmation_code: confirmationCode }),
       });
+      // 409 means the request was already approved, for example from
+      // another tab that shows the same dialog.
       setState(
-        response.ok
+        response.ok || response.status === 409
           ? { status: "approved" }
           : {
               status: "failed",

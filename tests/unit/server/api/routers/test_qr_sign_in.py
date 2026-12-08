@@ -1,5 +1,6 @@
 """A signed-in user signs in another device by showing it a QR code and approving it."""
 
+import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
@@ -8,10 +9,17 @@ from pathlib import Path
 import httpx2
 import pytest
 from sqlalchemy import select, update
+from sqlalchemy.orm import joinedload
 
-from phoenix.auth import PHOENIX_ACCESS_TOKEN_COOKIE_NAME
+from phoenix.auth import (
+    DEFAULT_ADMIN_EMAIL,
+    PHOENIX_ACCESS_TOKEN_COOKIE_NAME,
+    PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME,
+)
 from phoenix.config import ENV_PHOENIX_DISABLE_QR_SIGN_IN
 from phoenix.db import models
+from phoenix.db.facilitator import PHOENIX_CLI_OAUTH2_CLIENT_ID
+from phoenix.server.bearer_auth import create_access_and_refresh_tokens
 from phoenix.server.types import DbSessionFactory
 from tests.unit.server.api.routers.test_oauth2_authorizations_on_log_out import (
     _auth_client,
@@ -202,6 +210,83 @@ async def test_wrong_confirmation_code_cancels_the_request(
         assert not await _is_signed_in(scanning_device)
 
 
+async def test_approved_request_survives_later_approve_calls(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code = await _claim_request(scanning_device, code)
+        approve_path = f"/auth/qr-sign-in/requests/{request_id}/approve"
+        approved = await signed_in_device.post(
+            approve_path, json={"confirmation_code": confirmation_code}
+        )
+        assert approved.status_code == 204
+
+        for later_confirmation_code in (
+            confirmation_code,
+            _other_confirmation_code(confirmation_code),
+        ):
+            repeated = await signed_in_device.post(
+                approve_path, json={"confirmation_code": later_confirmation_code}
+            )
+            assert repeated.status_code == 409
+
+        redeemed = await scanning_device.post("/auth/qr-sign-in/redeem")
+        assert redeemed.status_code == 204
+        assert await _is_signed_in(scanning_device)
+
+
+async def test_approved_request_is_redeemed_once_under_concurrency(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code = await _claim_request(scanning_device, code)
+        approved = await signed_in_device.post(
+            f"/auth/qr-sign-in/requests/{request_id}/approve",
+            json={"confirmation_code": confirmation_code},
+        )
+        assert approved.status_code == 204
+
+        claim_cookies = {
+            PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME: scanning_device.cookies[
+                PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME
+            ]
+        }
+        async with contextlib.AsyncExitStack() as stack:
+            devices_with_the_claim = [
+                await stack.enter_async_context(
+                    httpx2.AsyncClient(
+                        transport=scanning_device._transport,
+                        base_url="http://test",
+                        cookies=claim_cookies,
+                    )
+                )
+                for _ in range(2)
+            ]
+            redemptions = await asyncio.gather(
+                *(device.post("/auth/qr-sign-in/redeem") for device in devices_with_the_claim)
+            )
+        assert sorted(redemption.status_code for redemption in redemptions) == [204, 404]
+
+
+async def test_overlong_inputs_are_rejected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, code = await _create_request(signed_in_device)
+        overlong_claim = await scanning_device.post(
+            "/auth/qr-sign-in/claim", json={"code": code + "x" * 64}
+        )
+        assert overlong_claim.status_code == 422
+        confirmation_code = await _claim_request(scanning_device, code)
+        overlong_approval = await signed_in_device.post(
+            f"/auth/qr-sign-in/requests/{request_id}/approve",
+            json={"confirmation_code": confirmation_code + "0"},
+        )
+        assert overlong_approval.status_code == 422
+
+
 async def test_unclaimed_request_cannot_be_approved(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -252,6 +337,70 @@ async def test_request_endpoints_require_a_browser_session(
         # The request survived the rejected calls.
         status = await signed_in_device.get(request_path)
         assert status.status_code == 200
+
+
+async def _create_api_key(signed_in_device: httpx2.AsyncClient) -> str:
+    created = await signed_in_device.post("/v1/user/api_keys", json={"data": {"name": "key"}})
+    assert created.status_code == 201
+    api_key = created.json()["data"]["key"]
+    assert isinstance(api_key, str)
+    return api_key
+
+
+async def _create_oauth2_client_access_token(
+    signed_in_device: httpx2.AsyncClient, db: DbSessionFactory
+) -> str:
+    """Mints an access token under an OAuth2 grant, as the CLI holds after it signs in."""
+    async with db() as session:
+        user = await session.scalar(
+            select(models.User)
+            .where(models.User.email == DEFAULT_ADMIN_EMAIL)
+            .options(joinedload(models.User.role))
+        )
+        client_id = await session.scalar(
+            select(models.OAuth2Client.id).where(
+                models.OAuth2Client.client_id == PHOENIX_CLI_OAUTH2_CLIENT_ID
+            )
+        )
+        assert user is not None and client_id is not None
+        grant = models.OAuth2Grant(user_id=user.id, oauth2_client_id=client_id)
+        session.add(grant)
+        await session.flush()
+        grant_id = grant.id
+    app = signed_in_device._transport.app  # type: ignore[attr-defined]
+    access_token, _ = await create_access_and_refresh_tokens(
+        token_store=app.state.get_token_store(),
+        user=user,
+        access_token_expiry=timedelta(minutes=5),
+        refresh_token_expiry=timedelta(minutes=5),
+        grant_id=grant_id,
+        scopes=(),
+    )
+    return str(access_token)
+
+
+async def test_non_browser_credential_in_the_session_cookie_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An API key or an OAuth2 client's token must not start a browser session, even when
+    it is presented in the cookie that carries a browser session's access token."""
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, _, db):
+        credentials = {
+            "API key": await _create_api_key(signed_in_device),
+            "OAuth2 client access token": await _create_oauth2_client_access_token(
+                signed_in_device, db
+            ),
+        }
+        for credential_name, credential in credentials.items():
+            async with httpx2.AsyncClient(
+                transport=signed_in_device._transport,
+                base_url="http://test",
+                cookies={PHOENIX_ACCESS_TOKEN_COOKIE_NAME: credential},
+            ) as device:
+                # The credential is valid: it authenticates an ordinary request.
+                assert await _is_signed_in(device), credential_name
+                created = await device.post("/auth/qr-sign-in/requests")
+                assert created.status_code == 401, credential_name
 
 
 async def test_disabled_feature_serves_no_endpoint(

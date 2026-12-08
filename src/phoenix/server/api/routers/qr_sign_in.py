@@ -81,11 +81,11 @@ router = APIRouter(
 
 
 class QrSignInClaim(BaseModel):
-    code: str = Field(min_length=1)
+    code: str = Field(min_length=1, max_length=64)
 
 
 class QrSignInApproval(BaseModel):
-    confirmation_code: str = Field(min_length=1)
+    confirmation_code: str = Field(min_length=1, max_length=2)
 
 
 @router.post("/requests")
@@ -188,6 +188,8 @@ async def approve_qr_sign_in_request(
     """Approve the claiming device if the confirmation code it displays was entered correctly.
 
     A wrong confirmation code cancels the request, so the code cannot be guessed by retrying.
+    A request that is already approved stays approved: a repeated call responds 409 and does
+    not take the sign-in away from the claiming device.
     """
     user_id = _get_browser_session_user_id(request)
     now = datetime.now(timezone.utc)
@@ -209,8 +211,17 @@ async def approve_qr_sign_in_request(
             .returning(models.QrSignInRequest.id)
         )
         if approved_request_id is None:
-            await session.execute(sa.delete(models.QrSignInRequest).where(is_owned_request))
+            cancelled_request_id = await session.scalar(
+                sa.delete(models.QrSignInRequest)
+                .where(is_owned_request, models.QrSignInRequest.approved_at.is_(None))
+                .returning(models.QrSignInRequest.id)
+            )
+            is_already_approved = cancelled_request_id is None and await session.scalar(
+                sa.select(sa.exists().where(is_owned_request))
+            )
     if approved_request_id is None:
+        if is_already_approved:
+            raise HTTPException(status_code=409, detail="The sign-in request is already approved.")
         raise HTTPException(
             status_code=400,
             detail="The sign-in request could not be approved. Create a new QR code to try again.",
