@@ -35,6 +35,7 @@ import {
   AWS_AUTH_METHOD_OPTIONS,
   type AWSAuthMethod,
   AZURE_AUTH_METHOD_OPTIONS,
+  AZURE_DEFAULT_SCOPE,
   type AzureAuthMethod,
   DEFAULT_AWS_AUTH_METHOD,
   DEFAULT_AZURE_AUTH_METHOD,
@@ -47,7 +48,6 @@ import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 import type { CustomProviderFormTestCredentialsMutation } from "./__generated__/CustomProviderFormTestCredentialsMutation.graphql";
 import {
-  AZURE_DEFAULT_SCOPE,
   CredentialReentryProvider,
   listCredentialsNeedingReentry,
   ProviderCredentialField,

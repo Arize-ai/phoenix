@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 
 import type { RedactedCredentialFieldProps } from "@phoenix/components";
 import { RedactedCredentialField } from "@phoenix/components";
+import { AZURE_DEFAULT_SCOPE } from "@phoenix/constants/generativeConstants";
 import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { isRedacted } from "@phoenix/utils/redactionUtils";
@@ -11,10 +12,6 @@ import type {
   ProviderFormData,
   ProviderHeaderFormRow,
 } from "./CustomProviderForm";
-
-/** The scope the server uses for Azure AD when none is entered. */
-export const AZURE_DEFAULT_SCOPE =
-  "https://cognitiveservices.azure.com/.default";
 
 export const CREDENTIAL_REENTRY_MESSAGE =
   "Enter this again. A saved value only works with the connection settings it was saved with.";
