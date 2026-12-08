@@ -54,7 +54,7 @@ const result = await correctness.evaluate({
 
 How it differs from a language model:
 
-- **No explanation.** Decision models don't generate text, so `explanation` is always undefined.
+- **No explanation.** Decision models don't generate text, so successful results omit `explanation`. A failed criterion can carry a failure reason.
 - **Probabilities in metadata.** `metadata.probabilities` maps each label to its probability. `metadata.confidence` is included when the provider reports one (OpenAI, Google, and TypeSafe do).
 - **Prompt shape.** The template is rendered the same way as for a language model, then sent as one plain-text state. Message roles are dropped and only text content is sent.
 - **Choices.** Each provider sets its own limits on how many choices a question can have. A classification outside them fails with the provider's error.
@@ -64,6 +64,8 @@ How it differs from a language model:
 <Warning>
 Decision models can't work through a problem step by step. They do well on judgments you can read off the text, such as relevance, faithfulness, tool selection, and toxicity. They're unreliable for checking answers that need a calculation, such as unit conversions or arithmetic, and their probabilities can be confidently wrong on those. Use a language model for those evaluations.
 </Warning>
+
+See [Configure a decision model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#typescript-configuration) for provider setup and tracing.
 
 ## Classify Multiple Criteria
 

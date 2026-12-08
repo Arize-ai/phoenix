@@ -13,6 +13,13 @@ LLM
    :show-inheritance:
 
 
+DecisionModel
+~~~~~~~~~~~~~
+.. autoclass:: phoenix.evals.DecisionModel
+   :members:
+
+.. autofunction:: phoenix.evals.decision.show_decision_provider_availability
+
 Prompt Template
 ~~~~~~~~~~~~~~~
 .. autoclass:: phoenix.evals.llm.PromptTemplate
