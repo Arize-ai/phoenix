@@ -1062,6 +1062,68 @@ function readCostCells() {
   );
 }
 
+describe("ProjectEvaluatorsTable column order", () => {
+  const SHOWN_COLUMN_IDS = ["status", "queue", "kind", "updatedAt"];
+
+  function storeTablePreferences({ columnOrder }: { columnOrder?: string[] }) {
+    localStorage.setItem(
+      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnVisibility: Object.fromEntries(
+            HIDDEN_COLUMN_IDS.filter(
+              (columnId) => !SHOWN_COLUMN_IDS.includes(columnId)
+            ).map((columnId) => [columnId, false])
+          ),
+          ...(columnOrder ? { columnOrder } : {}),
+        },
+        version: 1,
+      })
+    );
+  }
+
+  async function readHeaderLabels() {
+    const stream = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(stream.response);
+    await renderTable();
+    stream.sendPart(makeInitialPart({ root: "project", indexes: [1] }));
+    stream.sendPart(makeScoresPart({ indexes: [1], meanScore: 0.75 }));
+    stream.end();
+    await settle();
+    return [...container.querySelectorAll("thead th")].map((header) =>
+      (header.textContent ?? "").startsWith("results")
+        ? "results"
+        : header.textContent
+    );
+  }
+
+  it("leads with the name, status and results by default", async () => {
+    storeTablePreferences({});
+    expect(await readHeaderLabels()).toEqual([
+      "name",
+      "status",
+      "results",
+      "in queue",
+      "kind",
+      "last updated",
+    ]);
+  });
+
+  it("keeps an order the user saved before the default changed", async () => {
+    storeTablePreferences({
+      columnOrder: ["name", "status", "queue", "kind", "results", "updatedAt"],
+    });
+    expect(await readHeaderLabels()).toEqual([
+      "name",
+      "status",
+      "in queue",
+      "kind",
+      "results",
+      "last updated",
+    ]);
+  });
+});
+
 describe("ProjectEvaluatorsTable cost columns", () => {
   /** Rows of each kind; only the traced LLM and decision evaluators' costs are measured. */
   const COST_ROWS = {
