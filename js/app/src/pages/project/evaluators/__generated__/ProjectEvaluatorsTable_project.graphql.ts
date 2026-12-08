@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<08513b89389277c217a111cab6b8ca6e>>
+ * @generated SignedSource<<33f7c02e221722f1c8d2ee3bf7d2aab3>>
  * @lightSyntaxTransform
  */
 
@@ -329,45 +329,6 @@ return {
                       "args": null,
                       "kind": "ScalarField",
                       "name": "tracingEnabled",
-                      "storageKey": null
-                    },
-                    {
-                      "alias": null,
-                      "args": null,
-                      "concreteType": "ProjectEvaluatorEvaluationLoad",
-                      "kind": "LinkedField",
-                      "name": "evaluationLoad",
-                      "plural": false,
-                      "selections": [
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "evaluationCount",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "meanEvaluationSeconds",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "shareOfEvaluationTime",
-                          "storageKey": null
-                        },
-                        {
-                          "alias": null,
-                          "args": null,
-                          "kind": "ScalarField",
-                          "name": "excludesUntracedEvaluators",
-                          "storageKey": null
-                        }
-                      ],
                       "storageKey": null
                     },
                     {

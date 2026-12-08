@@ -76,7 +76,6 @@ from .num_spans_per_trace import NumSpansPerTraceDataLoader
 from .project_by_name import ProjectByNameDataLoader
 from .project_evaluation_queues import ProjectEvaluationQueueDataLoader
 from .project_evaluator_by_id import ProjectEvaluatorByIdDataLoader
-from .project_evaluator_evaluation_loads import ProjectEvaluatorEvaluationLoadsDataLoader
 from .project_evaluator_lags import ProjectEvaluatorLagsDataLoader
 from .project_evaluator_latest_outcomes import ProjectEvaluatorLatestOutcomesDataLoader
 from .project_evaluator_queues import ProjectEvaluatorQueuesDataLoader
@@ -265,7 +264,6 @@ class DataLoaders:
     project_evaluator_all_arrivals_declined: ProjectEvaluatorAllArrivalsDeclinedDataLoader
     project_evaluator_blocked: ProjectEvaluatorBlockedDataLoader
     project_evaluator_by_id: ProjectEvaluatorByIdDataLoader
-    project_evaluator_evaluation_loads: ProjectEvaluatorEvaluationLoadsDataLoader
     project_evaluator_latest_outcomes: ProjectEvaluatorLatestOutcomesDataLoader
     project_evaluator_queues: ProjectEvaluatorQueuesDataLoader
     project_evaluator_lags: ProjectEvaluatorLagsDataLoader
@@ -477,7 +475,6 @@ def build_data_loaders(
         project_evaluator_all_arrivals_declined=ProjectEvaluatorAllArrivalsDeclinedDataLoader(db),
         project_evaluator_blocked=ProjectEvaluatorBlockedDataLoader(db),
         project_evaluator_by_id=ProjectEvaluatorByIdDataLoader(db),
-        project_evaluator_evaluation_loads=ProjectEvaluatorEvaluationLoadsDataLoader(db),
         project_evaluator_latest_outcomes=ProjectEvaluatorLatestOutcomesDataLoader(db),
         project_evaluator_queues=project_evaluator_queues,
         project_evaluator_lags=ProjectEvaluatorLagsDataLoader(db),

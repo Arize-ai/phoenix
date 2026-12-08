@@ -123,14 +123,17 @@ async def load_evaluation_activity(
     start: datetime,
     end: datetime,
     time_bins: TimeBucketSpec,
+    by_evaluator: bool = False,
     read_counts: bool = True,
     read_added: bool = True,
     read_cost: bool = True,
     read_evaluation_seconds: bool = True,
     read_queue_size: bool = False,
+    read_series: bool = True,
 ) -> EvaluationActivity:
     """Activity of one project's evaluators, grouped by project evaluator, or, with no
-    ``project_id``, of every project evaluator on the server, grouped by project.
+    ``project_id``, of every project evaluator on the server, grouped by project, or by
+    project evaluator with ``by_evaluator``.
 
     Each part of the activity is a read of its own, made only when asked for, and otherwise
     left at its zero or None:
@@ -142,13 +145,15 @@ async def load_evaluation_activity(
     - ``read_evaluation_seconds``: how long those traces took, summed per group.
     - ``read_queue_size``: the queue's size at each bin's end. It reads every evaluation in
       queue in the scope, so it costs as much as the queue is long.
+    - ``read_series``: the bins. Without them the activity has no series, so a read of
+      totals alone does no work per bin and group.
 
     A bin lists the groups with counts, additions, or cost in it, so a caller reading a bin's
     groups reads all three, or the bins would list fewer groups.
     """
     reader = _ActivityReader(
         dialect=db.dialect,
-        by_project=project_id is None,
+        by_project=project_id is None and not by_evaluator,
         scope=_scope(project_id),
         start=start,
         end=end,
@@ -158,6 +163,7 @@ async def load_evaluation_activity(
         read_cost=read_cost,
         read_evaluation_seconds=read_evaluation_seconds,
         read_queue_size=read_queue_size,
+        read_series=read_series,
     )
     async with db.read() as session:
         return await reader.read(session)
@@ -226,6 +232,7 @@ class _ActivityReader:
     read_cost: bool
     read_evaluation_seconds: bool
     read_queue_size: bool
+    read_series: bool
 
     async def read(self, session: AsyncSession) -> EvaluationActivity:
         bins = list(self.time_bins.timestamps(self.start, self.end))
@@ -251,7 +258,8 @@ class _ActivityReader:
             group_keys_by_evaluator[project_evaluator_id] = key
             if enabled and not tracing_enabled:
                 excludes_untraced_evaluators = True
-        groups = {key: _GroupTotals(queue_sizes=[0] * len(bins)) for key in project_ids}
+        queue_bin_count = len(bins) if self.read_queue_size else 0
+        groups = {key: _GroupTotals(queue_sizes=[0] * queue_bin_count) for key in project_ids}
 
         if self.read_counts:
             await self._read_counts(session, groups, bin_index)
@@ -300,10 +308,14 @@ class _ActivityReader:
                         if i in groups[key].bins
                         for bin_activity in [groups[key].bins[i]]
                     ),
-                    queue_size=sum(totals.queue_sizes[i] for totals in groups.values()),
+                    queue_size=sum(totals.queue_sizes[i] for totals in groups.values())
+                    if self.read_queue_size
+                    else 0,
                 )
                 for i, timestamp in enumerate(bins)
-            ),
+            )
+            if self.read_series
+            else (),
         )
 
     async def _read_counts(

@@ -250,12 +250,6 @@ function makeEvaluatorNode({
       oldestWaitingOrRetryingAt: null,
     },
     tracingEnabled,
-    evaluationLoad: {
-      evaluationCount: 0,
-      meanEvaluationSeconds: null,
-      shareOfEvaluationTime: null,
-      excludesUntracedEvaluators: false,
-    },
     evaluator: makeEvaluator({ index, kind }),
     failureSummary: {
       failedCount: 0,
@@ -294,6 +288,7 @@ function makeInitialPart({
       [root]: {
         __typename: "Project",
         ...(root === "project" ? { evaluatorCount: indexes.length } : {}),
+        evaluationActivity: { excludesUntracedEvaluators: false, groups: [] },
         evaluators: {
           edges: indexes.map((index) => ({
             node: makeEvaluatorNode({ index, ...nodes[index] }),

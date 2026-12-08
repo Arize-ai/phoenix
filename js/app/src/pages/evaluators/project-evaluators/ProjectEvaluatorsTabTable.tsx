@@ -6,7 +6,7 @@ import type {
 } from "@tanstack/react-table";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useState } from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql, readInlineData, useLazyLoadQuery } from "react-relay";
 import { useNavigate } from "react-router";
 
 import { Flex, Icon, Icons, Link, Text } from "@phoenix/components";
@@ -37,6 +37,10 @@ import { TableEmptyWrap } from "@phoenix/components/table/TableEmptyWrap";
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { EvaluatorsEmpty } from "@phoenix/pages/evaluators/EvaluatorsEmpty";
+import type {
+  ProjectEvaluatorsTabTable_timeShares$data,
+  ProjectEvaluatorsTabTable_timeShares$key,
+} from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTable_timeShares.graphql";
 import type { ProjectEvaluatorsTabTableQuery } from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
 import { useProjectEvaluatorsTabTableContext } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
 import { DeleteProjectEvaluatorDialog } from "@phoenix/pages/project/evaluators/DeleteProjectEvaluatorDialog";
@@ -48,14 +52,49 @@ import {
 import { ProjectEvaluatorEnabledSwitch } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEnabledSwitch";
 import { ProjectEvaluatorFailuresCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFailuresCell";
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
-import { ProjectEvaluatorLoadCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import { ProjectEvaluatorQueueCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueCell";
 import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRowActions";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
+import {
+  ProjectEvaluatorTimeShareSkeleton,
+  ProjectEvaluatorTimeShareValue,
+} from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
+import type { EvaluationTimeShare } from "@phoenix/pages/project/metrics/resourceShare";
+import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
+import { useClosedTimeRange } from "@phoenix/pages/project/metrics/useClosedTimeRange";
 
 type QueryData = ProjectEvaluatorsTabTableQuery["response"];
-type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"];
+
+/**
+ * The time shares as the table reads them. Relay types the activity as
+ * present, but a deferred inline fragment reads as undefined until its
+ * payload arrives. Read through this object type, rather than annotated in a
+ * destructuring, the field keeps `undefined`: TypeScript would narrow the
+ * binding to the generated type.
+ */
+type DeferredTimeShares = {
+  evaluationActivity:
+    | ProjectEvaluatorsTabTable_timeShares$data["evaluationActivity"]
+    | undefined;
+};
+
+/** A row's server time share, loading until the deferred activity arrives. */
+type RowTimeShare =
+  | { status: "loading" }
+  | {
+      status: "loaded";
+      timeShare: EvaluationTimeShare | undefined;
+      excludesUntracedEvaluators: boolean;
+    };
+
+type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"] & {
+  /**
+   * Carried on the row, not read by the columns, so a refetch does not rebuild
+   * the columns and remount every cell.
+   */
+  timeShare: RowTimeShare;
+};
 
 /** Every project evaluator on the server is loaded; sorting happens here. */
 const PROJECT_EVALUATORS_LIMIT = 1000;
@@ -193,6 +232,7 @@ export function ProjectEvaluatorsTabTable({
   onEvaluatorsDeleted: () => void;
 }) {
   const { timeRangeISOStrings } = useTimeRange();
+  const shareTimeRange = useClosedTimeRange();
   const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -201,10 +241,16 @@ export function ProjectEvaluatorsTabTable({
       query ProjectEvaluatorsTabTableQuery(
         $first: Int!
         $timeRange: TimeRange!
+        $shareTimeRange: TimeRange!
       ) {
         evaluationQueue {
           queuedCount
         }
+        # Reading every evaluator's traces takes longer than the rows, which
+        # show first.
+        ...ProjectEvaluatorsTabTable_timeShares
+          @defer
+          @arguments(shareTimeRange: $shareTimeRange)
         projectEvaluators(first: $first) {
           edges {
             node {
@@ -242,12 +288,6 @@ export function ProjectEvaluatorsTabTable({
                 oldestWaitingOrRetryingAt
               }
               tracingEnabled
-              evaluationLoad {
-                evaluationCount
-                meanEvaluationSeconds
-                shareOfEvaluationTime
-                excludesUntracedEvaluators
-              }
               failureSummary(timeRange: $timeRange) {
                 failedCount
                 evaluatedCount
@@ -277,17 +317,65 @@ export function ProjectEvaluatorsTabTable({
         }
       }
     `,
-    { first: PROJECT_EVALUATORS_LIMIT, timeRange: timeRangeISOStrings },
+    {
+      first: PROJECT_EVALUATORS_LIMIT,
+      timeRange: timeRangeISOStrings,
+      // Activity needs a start, so an open range is closed as the charts do.
+      shareTimeRange: {
+        start: shareTimeRange.start.toISOString(),
+        end: shareTimeRange.end.toISOString(),
+      },
+    },
     { fetchKey, fetchPolicy: "store-and-network" }
   );
   const trimmedFilter = filter.trim().toLowerCase();
   const nodes = data.projectEvaluators.edges.map((edge) => edge.node);
-  const rows = nodes.filter(
-    (node) =>
-      trimmedFilter.length === 0 ||
-      node.name.toLowerCase().includes(trimmedFilter) ||
-      node.project.name.toLowerCase().includes(trimmedFilter)
-  );
+  const deferredTimeShares: DeferredTimeShares =
+    readInlineData<ProjectEvaluatorsTabTable_timeShares$key>(
+      graphql`
+        fragment ProjectEvaluatorsTabTable_timeShares on Query
+        @inline
+        @argumentDefinitions(shareTimeRange: { type: "TimeRange!" }) {
+          evaluationActivity(
+            timeRange: $shareTimeRange
+            groupBy: PROJECT_EVALUATOR
+          ) {
+            excludesUntracedEvaluators
+            groups {
+              projectEvaluator {
+                id
+              }
+              evaluationSeconds
+            }
+          }
+        }
+      `,
+      data
+    );
+  const { evaluationActivity } = deferredTimeShares;
+  const timeShares =
+    evaluationActivity === undefined
+      ? null
+      : getEvaluationTimeShares(evaluationActivity.groups);
+  const rows: TableRow[] = nodes
+    .filter(
+      (node) =>
+        trimmedFilter.length === 0 ||
+        node.name.toLowerCase().includes(trimmedFilter) ||
+        node.project.name.toLowerCase().includes(trimmedFilter)
+    )
+    .map((node) => ({
+      ...node,
+      timeShare:
+        evaluationActivity === undefined || timeShares === null
+          ? { status: "loading" }
+          : {
+              status: "loaded",
+              timeShare: timeShares.get(node.id),
+              excludesUntracedEvaluators:
+                evaluationActivity.excludesUntracedEvaluators,
+            },
+    }));
   const serverQueuedCount = data.evaluationQueue.queuedCount;
   // Only shown rows count, so a filter that hides a selected row also keeps
   // it out of a delete.
@@ -413,22 +501,39 @@ export function ProjectEvaluatorsTabTable({
     {
       id: "load",
       header: () => (
-        <ColumnHeaderWithHelp help="This evaluator's part of the server's evaluation time over the last hour, whatever the time range.">
-          eval time share
+        <ColumnHeaderWithHelp help="Share of all evaluation time on the server in the time range.">
+          server time share
         </ColumnHeaderWithHelp>
       ),
       size: 150,
       meta: { textAlign: "right" },
       sortDescFirst: true,
       sortUndefined: "last",
+      // Tracing off shows no share, so it sorts with the rows that have none,
+      // as do all rows while the shares load.
       accessorFn: (row) =>
-        row.evaluationLoad.shareOfEvaluationTime ?? undefined,
-      cell: ({ row }) => (
-        <ProjectEvaluatorLoadCell
-          evaluationLoad={row.original.evaluationLoad}
-          isTracingEnabled={row.original.tracingEnabled}
-        />
-      ),
+        row.tracingEnabled && row.timeShare.status === "loaded"
+          ? row.timeShare.timeShare?.share
+          : undefined,
+      cell: ({ row }) => {
+        const { timeShare, tracingEnabled } = row.original;
+        if (tracingEnabled && timeShare.status === "loading") {
+          return <ProjectEvaluatorTimeShareSkeleton />;
+        }
+        return (
+          <ProjectEvaluatorTimeShareValue
+            timeShare={
+              timeShare.status === "loaded" ? timeShare.timeShare : undefined
+            }
+            isTracingEnabled={tracingEnabled}
+            excludesUntracedEvaluators={
+              timeShare.status === "loaded" &&
+              timeShare.excludesUntracedEvaluators
+            }
+            scope="server"
+          />
+        );
+      },
     },
     {
       id: "failures",
@@ -547,7 +652,7 @@ export function ProjectEvaluatorsTabTable({
   });
   const table = useTable({
     features: appTableFeatures,
-    data: rows as TableRow[],
+    data: rows,
     columns,
     state: {
       sorting,

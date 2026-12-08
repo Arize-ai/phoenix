@@ -20,12 +20,12 @@ import {
 } from "@phoenix/pages/project/constants";
 
 import {
-  CostByEvaluator,
   CostOverTimeByEvaluatorTimeSeries,
   EvaluationLagByEvaluatorTimeSeries,
   EvaluationQueueSizeTimeSeries,
   EvaluationQueueThroughputTimeSeries,
   EvaluationsByEvaluatorTimeSeries,
+  EvaluatorSharePanel,
   FailuresByEvaluatorTimeSeries,
 } from "./EvaluatorActivityCharts";
 import { LLMSpanCountTimeSeries } from "./LLMSpanCountTimeSeries";
@@ -47,7 +47,10 @@ import {
   TracePromptTokenDetailsTimeSeries,
   TraceTokenCountTimeSeries,
 } from "./TraceTokenCountTimeSeries";
-import type { ProjectMetricViewProps } from "./types";
+import type {
+  ProjectMetricChartPanelProps,
+  ProjectMetricViewProps,
+} from "./types";
 
 export type ProjectMetricChart = {
   key: ProjectMetricChartKey;
@@ -84,10 +87,13 @@ type ProjectMetricChartDefinition = Omit<
   ProjectMetricChart,
   "key" | "Panel"
 > & {
-  Component: ComponentType<ProjectMetricViewProps>;
   /** What the chart shows, behind an info icon beside its title. */
   help?: string;
-};
+} & (
+    | { Component: ComponentType<ProjectMetricViewProps> }
+    /** A chart that renders its own panel, for controls in the panel header. */
+    | { Panel: ComponentType<ProjectMetricChartPanelProps> }
+  );
 
 /**
  * The catalog of all project metric charts, keyed by chart key. The project
@@ -209,6 +215,13 @@ const CHART_DEFINITIONS: Record<
     help: "This project's evaluations in the queue over time.",
     Component: EvaluationQueueSizeTimeSeries,
   },
+  evaluator_share: {
+    name: "Resource share",
+    description: "Cost, time, or evaluations, with each one's share",
+    chartType: "barHorizontal",
+    help: "Totals over the time range, and each evaluator's share. Evaluators with tracing off add no cost or time.",
+    Panel: EvaluatorSharePanel,
+  },
   evaluations_by_evaluator: {
     name: "Evaluations by evaluator",
     description: "Completed evaluations",
@@ -222,14 +235,6 @@ const CHART_DEFINITIONS: Record<
     chartType: "line",
     help: "How long evaluations took from queued to finished, for 95% of each evaluator's evaluations.",
     Component: EvaluationLagByEvaluatorTimeSeries,
-  },
-  cost_by_evaluator: {
-    name: "Cost by evaluator",
-    description:
-      "Estimated cost and share of total; evaluators with tracing off add none",
-    chartType: "barHorizontal",
-    help: "Evaluation cost per evaluator. Evaluators with tracing off add no cost.",
-    Component: CostByEvaluator,
   },
   failures_by_evaluator: {
     name: "Failures by evaluator",
@@ -248,18 +253,28 @@ const CHART_DEFINITIONS: Record<
   },
 };
 
-function createProjectMetricPanel({
-  name,
-  description,
-  help,
-  Component,
-}: ProjectMetricChartDefinition): ComponentType<ProjectMetricPanelProps> {
+function createProjectMetricPanel(
+  definition: ProjectMetricChartDefinition
+): ComponentType<ProjectMetricPanelProps> {
+  const { name, description, help } = definition;
   return function ProjectMetricPanel({
     fillHeight = false,
     title,
     subtitle,
     ...props
   }) {
+    if ("Panel" in definition) {
+      return (
+        <definition.Panel
+          {...props}
+          title={title ?? name}
+          subtitle={subtitle ?? description}
+          help={help}
+          fillHeight={fillHeight}
+        />
+      );
+    }
+    const { Component } = definition;
     return (
       <ChartPanel
         title={title ?? name}
