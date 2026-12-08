@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0ce18156fca8f41930bf7e841f759059>>
+ * @generated SignedSource<<61441f9d0f49b8fe7448e22942c326d1>>
  * @lightSyntaxTransform
  */
 
@@ -136,38 +136,62 @@ v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "id",
+  "name": "excludesUntracedEvaluators",
   "storageKey": null
 },
 v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "timestamp",
+  "name": "id",
   "storageKey": null
 },
 v12 = {
   "alias": null,
-  "args": (v6/*:: as any*/),
-  "concreteType": "EvaluationActivity",
+  "args": null,
+  "concreteType": "Project",
   "kind": "LinkedField",
-  "name": "evaluationActivity",
+  "name": "project",
   "plural": false,
   "selections": [
-    (v7/*:: as any*/),
-    (v8/*:: as any*/),
-    (v9/*:: as any*/),
+    (v11/*:: as any*/),
     {
       "alias": null,
       "args": null,
       "kind": "ScalarField",
-      "name": "excludesUntracedEvaluators",
+      "name": "name",
       "storageKey": null
-    },
+    }
+  ],
+  "storageKey": null
+},
+v13 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "evaluationSeconds",
+  "storageKey": null
+},
+v14 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "timestamp",
+  "storageKey": null
+},
+v15 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "EvaluationActivityBin",
+  "kind": "LinkedField",
+  "name": "series",
+  "plural": true,
+  "selections": [
+    (v14/*:: as any*/),
     {
       "alias": null,
       "args": null,
-      "concreteType": "EvaluationActivityGroup",
+      "concreteType": "EvaluationActivityBinGroup",
       "kind": "LinkedField",
       "name": "groups",
       "plural": true,
@@ -180,76 +204,24 @@ v12 = {
           "name": "project",
           "plural": false,
           "selections": [
-            (v10/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "name",
-              "storageKey": null
-            }
+            (v11/*:: as any*/)
           ],
           "storageKey": null
         },
         (v7/*:: as any*/),
         (v8/*:: as any*/),
-        (v9/*:: as any*/),
         {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
-          "name": "evaluationSeconds",
+          "name": "addedCount",
           "storageKey": null
-        }
-      ],
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "concreteType": "EvaluationActivityBin",
-      "kind": "LinkedField",
-      "name": "series",
-      "plural": true,
-      "selections": [
-        (v11/*:: as any*/),
+        },
         {
           "alias": null,
           "args": null,
-          "concreteType": "EvaluationActivityBinGroup",
-          "kind": "LinkedField",
-          "name": "groups",
-          "plural": true,
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "Project",
-              "kind": "LinkedField",
-              "name": "project",
-              "plural": false,
-              "selections": [
-                (v10/*:: as any*/)
-              ],
-              "storageKey": null
-            },
-            (v7/*:: as any*/),
-            (v8/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "addedCount",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "lagP95Seconds",
-              "storageKey": null
-            }
-          ],
+          "kind": "ScalarField",
+          "name": "lagP95Seconds",
           "storageKey": null
         }
       ],
@@ -270,7 +242,38 @@ return {
     "name": "ServerEvaluationChartsQuery",
     "selections": [
       (v3/*:: as any*/),
-      (v12/*:: as any*/),
+      {
+        "alias": null,
+        "args": (v6/*:: as any*/),
+        "concreteType": "EvaluationActivity",
+        "kind": "LinkedField",
+        "name": "evaluationActivity",
+        "plural": false,
+        "selections": [
+          (v7/*:: as any*/),
+          (v8/*:: as any*/),
+          (v9/*:: as any*/),
+          (v10/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "EvaluationActivityGroup",
+            "kind": "LinkedField",
+            "name": "groups",
+            "plural": true,
+            "selections": [
+              (v12/*:: as any*/),
+              (v7/*:: as any*/),
+              (v8/*:: as any*/),
+              (v9/*:: as any*/),
+              (v13/*:: as any*/)
+            ],
+            "storageKey": null
+          },
+          (v15/*:: as any*/)
+        ],
+        "storageKey": null
+      },
       {
         "kind": "Defer",
         "selections": [
@@ -304,7 +307,39 @@ return {
     "name": "ServerEvaluationChartsQuery",
     "selections": [
       (v3/*:: as any*/),
-      (v12/*:: as any*/),
+      {
+        "alias": null,
+        "args": (v6/*:: as any*/),
+        "concreteType": "EvaluationActivity",
+        "kind": "LinkedField",
+        "name": "evaluationActivity",
+        "plural": false,
+        "selections": [
+          (v7/*:: as any*/),
+          (v8/*:: as any*/),
+          (v9/*:: as any*/),
+          (v10/*:: as any*/),
+          {
+            "alias": null,
+            "args": null,
+            "concreteType": "EvaluationActivityGroup",
+            "kind": "LinkedField",
+            "name": "groups",
+            "plural": true,
+            "selections": [
+              (v12/*:: as any*/),
+              (v7/*:: as any*/),
+              (v8/*:: as any*/),
+              (v9/*:: as any*/),
+              (v13/*:: as any*/),
+              (v11/*:: as any*/)
+            ],
+            "storageKey": null
+          },
+          (v15/*:: as any*/)
+        ],
+        "storageKey": null
+      },
       {
         "if": null,
         "kind": "Defer",
@@ -331,7 +366,7 @@ return {
                     "name": "series",
                     "plural": true,
                     "selections": [
-                      (v11/*:: as any*/),
+                      (v14/*:: as any*/),
                       {
                         "alias": null,
                         "args": null,
@@ -352,12 +387,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "5468abdd5ae4b8fc1ca7fb05b870fbb9",
+    "cacheID": "f286cbc87ecb681d18312819df099e81",
     "id": null,
     "metadata": {},
     "name": "ServerEvaluationChartsQuery",
     "operationKind": "query",
-    "text": "query ServerEvaluationChartsQuery(\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $includeQueueSize: Boolean!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n    evaluatedCount\n    failedCount\n    cost\n    excludesUntracedEvaluators\n    groups {\n      project {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n    }\n    series {\n      timestamp\n      groups {\n        project {\n          id\n        }\n        evaluatedCount\n        failedCount\n        addedCount\n        lagP95Seconds\n      }\n    }\n  }\n  ...ServerEvaluationCharts_queueSize_1DeIt4 @defer(label: \"ServerEvaluationChartsQuery$defer$ServerEvaluationCharts_queueSize_1DeIt4\")\n}\n\nfragment ServerEvaluationCharts_queueSize_1DeIt4 on Query {\n  queueSizeActivity: evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $includeQueueSize) {\n    series {\n      timestamp\n      queueSize\n    }\n  }\n}\n"
+    "text": "query ServerEvaluationChartsQuery(\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $includeQueueSize: Boolean!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n    evaluatedCount\n    failedCount\n    cost\n    excludesUntracedEvaluators\n    groups {\n      project {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n      id\n    }\n    series {\n      timestamp\n      groups {\n        project {\n          id\n        }\n        evaluatedCount\n        failedCount\n        addedCount\n        lagP95Seconds\n      }\n    }\n  }\n  ...ServerEvaluationCharts_queueSize_1DeIt4 @defer(label: \"ServerEvaluationChartsQuery$defer$ServerEvaluationCharts_queueSize_1DeIt4\")\n}\n\nfragment ServerEvaluationCharts_queueSize_1DeIt4 on Query {\n  queueSizeActivity: evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $includeQueueSize) {\n    series {\n      timestamp\n      queueSize\n    }\n  }\n}\n"
   }
 };
 })();

@@ -12,6 +12,7 @@ export function ProjectEvaluatorSelectionToolbar({
   evaluatorsById,
   connectionIds,
   onClearSelection,
+  onDeleted,
 }: {
   projectId: string;
   /** Every selected evaluator, including rows a search hides, for Compare. */
@@ -21,6 +22,8 @@ export function ProjectEvaluatorSelectionToolbar({
   /** The table's connections, which deleted rows are removed from. */
   connectionIds: ReadonlyArray<string>;
   onClearSelection: () => void;
+  /** Called once the selected evaluators are deleted. */
+  onDeleted: () => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const selectedEvaluators = getSelectedProjectEvaluators({
@@ -41,7 +44,10 @@ export function ProjectEvaluatorSelectionToolbar({
         projectId={projectId}
         isOpen={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
-        onDeleted={onClearSelection}
+        onDeleted={() => {
+          onClearSelection();
+          onDeleted();
+        }}
         updateConnectionIds={connectionIds}
       />
     </>

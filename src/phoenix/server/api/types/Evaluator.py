@@ -78,7 +78,6 @@ from phoenix.server.online_eval.current_queue import (
     MAX_QUEUE_COUNT,
     ProjectEvaluatorQueue,
 )
-from phoenix.server.online_eval.evaluator_load import EVALUATION_LOAD_WINDOW
 from phoenix.server.online_eval.evaluator_status import project_evaluator_run_status
 
 if TYPE_CHECKING:
@@ -126,7 +125,6 @@ class EvaluationTarget(Enum):
 
 
 _DEGRADED_QUEUE_WAIT_MINUTES = int(DEGRADED_QUEUE_WAIT.total_seconds() // 60)
-_EVALUATION_LOAD_WINDOW_MINUTES = int(EVALUATION_LOAD_WINDOW.total_seconds() // 60)
 
 
 @strawberry.enum(
@@ -286,43 +284,6 @@ def _project_evaluator_run_summary(
         running_count=queued.running_count,
         oldest_waiting_or_retrying_at=queued.oldest_waiting_or_retrying_at,
         project_evaluator_id=project_evaluator_id,
-    )
-
-
-@strawberry.type(
-    description=(
-        "How much of the server's evaluation time a project evaluator used over the last "
-        f"{_EVALUATION_LOAD_WINDOW_MINUTES} minutes."
-    )
-)
-class ProjectEvaluatorEvaluationLoad:
-    evaluation_count: int = strawberry.field(
-        description=(
-            f"Evaluations started in the last {_EVALUATION_LOAD_WINDOW_MINUTES} minutes that "
-            "wrote a trace."
-        )
-    )
-    mean_evaluation_seconds: Optional[float] = strawberry.field(
-        description=(
-            "Mean seconds an evaluation took, over those started in the last "
-            f"{_EVALUATION_LOAD_WINDOW_MINUTES} minutes, or null if none started or this "
-            "evaluator's tracing is off."
-        )
-    )
-    share_of_evaluation_time: Optional[float] = strawberry.field(
-        description=(
-            "Share, from 0 to 1, of the time every project evaluator on the server spent "
-            f"evaluating over the last {_EVALUATION_LOAD_WINDOW_MINUTES} minutes. They share "
-            "one concurrency limit. Null if none evaluated, or if this evaluator's tracing is "
-            "off: evaluation time is measured from evaluator traces."
-        )
-    )
-    excludes_untraced_evaluators: bool = strawberry.field(
-        description=(
-            "Whether an enabled project evaluator on the server has tracing off. Its "
-            "evaluation time is not measured, so every share is then of traced evaluation "
-            "time only."
-        )
     )
 
 
@@ -1681,23 +1642,6 @@ class ProjectEvaluator(Node):
             outcomes=outcomes,
             queued=queued,
             blocked=blocked,
-        )
-
-    @strawberry.field(  # type: ignore[untyped-decorator]
-        description=(
-            "This evaluator's evaluation rate, mean evaluation time, and share of the server's "
-            f"evaluation time over the last {_EVALUATION_LOAD_WINDOW_MINUTES} minutes. It is "
-            "read from evaluator traces, so it counts only evaluations that wrote one: an "
-            "evaluator with tracing off has no mean or share."
-        )
-    )
-    async def evaluation_load(self, info: Info[Context, None]) -> ProjectEvaluatorEvaluationLoad:
-        load = await info.context.data_loaders.project_evaluator_evaluation_loads.load(self.id)
-        return ProjectEvaluatorEvaluationLoad(
-            evaluation_count=load.evaluation_count,
-            mean_evaluation_seconds=load.mean_evaluation_seconds,
-            share_of_evaluation_time=load.share_of_evaluation_time,
-            excludes_untraced_evaluators=load.excludes_untraced_evaluators,
         )
 
     @strawberry.field(  # type: ignore[untyped-decorator]

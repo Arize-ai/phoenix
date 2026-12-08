@@ -6,6 +6,7 @@ export * from "./DeferredChartPanel";
 export * from "./ChartTypeIcon";
 export * from "./AnnotationMetricsChart";
 export * from "./AnnotationMetricsViewMenu";
+export * from "./ChartViewMenu";
 export * from "./annotationMetricsUtils";
 export * from "./MetricsChartSelector";
 export * from "./ChartTooltip";

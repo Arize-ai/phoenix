@@ -3,11 +3,7 @@ import { graphql, useFragment, useLazyLoadQuery } from "react-relay";
 import { Group, Panel } from "react-resizable-panels";
 import type { LegendPayload, TooltipContentProps } from "recharts";
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
-  LabelList,
   Line,
   LineChart,
   Tooltip,
@@ -24,7 +20,6 @@ import {
   Icons,
   MenuContainer,
   MenuTrigger,
-  Text,
   View,
 } from "@phoenix/components";
 import {
@@ -33,15 +28,12 @@ import {
   ChartPanelStrip,
   ChartSkeleton,
   ChartResponsiveContainer,
-  ChartTooltip,
-  ChartTooltipItem,
   compactChartMargin,
   compactLegendProps,
   compactTimeXAxisProps,
   compactYAxisProps,
   defaultCartesianGridProps,
   defaultTooltipProps,
-  defaultYAxisProps,
   getCategoryChartColor,
   InteractiveLegend,
   METRIC_CHARTS_CONTENT_PANEL_ID,
@@ -62,6 +54,7 @@ import { usePreferencesContext } from "@phoenix/contexts/PreferencesContext";
 import { useTimeBinScale } from "@phoenix/hooks/useTimeBin";
 import { useUTCOffsetMinutes } from "@phoenix/hooks/useUTCOffsetMinutes";
 import type { ServerEvaluationCharts_queueSize$key } from "@phoenix/pages/evaluators/project-evaluators/__generated__/ServerEvaluationCharts_queueSize.graphql";
+import type { ServerEvaluationChartsEvaluatorShareQuery } from "@phoenix/pages/evaluators/project-evaluators/__generated__/ServerEvaluationChartsEvaluatorShareQuery.graphql";
 import type {
   ServerEvaluationChartsQuery,
   ServerEvaluationChartsQuery$data,
@@ -80,7 +73,7 @@ import type {
 } from "@phoenix/pages/evaluators/project-evaluators/serverProjectSeries";
 import {
   getServerProjectSeries,
-  OTHER_PROJECTS_KEY,
+  SHOWN_PROJECT_COUNT,
 } from "@phoenix/pages/evaluators/project-evaluators/serverProjectSeries";
 import { formatLag } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import {
@@ -95,13 +88,19 @@ import {
   getQueueThroughputRows,
   getTotalNet,
 } from "@phoenix/pages/project/metrics/queueThroughput";
+import type { ResourceShareMetric } from "@phoenix/pages/project/metrics/resourceShare";
+import {
+  getResourceShareRows,
+  getResourceShareTitle,
+  isTracedResourceShareMetric,
+} from "@phoenix/pages/project/metrics/resourceShare";
+import {
+  ResourceShareChart,
+  ResourceShareMenu,
+} from "@phoenix/pages/project/metrics/ResourceShareChart";
 import { useClosedTimeRange } from "@phoenix/pages/project/metrics/useClosedTimeRange";
 import { assertUnreachable } from "@phoenix/typeUtils";
-import {
-  costFormatter,
-  intFormatter,
-  intShortFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { intShortFormatter } from "@phoenix/utils/numberFormatUtils";
 
 type ActivityData = ServerEvaluationChartsQuery$data;
 type Activity = ActivityData["evaluationActivity"];
@@ -356,6 +355,8 @@ function ServerEvaluationCharts({
     projectSeries,
     xAxisProps,
     queueSizeRef: data,
+    timeRange,
+    fetchKey,
   };
   return (
     <ChartPanelStrip chartCount={charts.length}>
@@ -402,6 +403,8 @@ type ChartContext = {
   projectSeries: ServerProjectSeries;
   xAxisProps: XAxisOverrides;
   queueSizeRef: ServerEvaluationCharts_queueSize$key;
+  timeRange: TimeRange;
+  fetchKey: string;
 };
 
 function ServerEvaluationChartPanel({
@@ -423,9 +426,6 @@ function ServerEvaluationChartPanel({
       {content}
     </ChartPanel>
   );
-  const untracedSubtitle = activity.excludesUntracedEvaluators
-    ? "Excludes evaluators with tracing off"
-    : undefined;
   const key: ServerEvaluationChartKey = chart.key;
   switch (key) {
     case "queueThroughput":
@@ -455,42 +455,8 @@ function ServerEvaluationChartPanel({
           xAxisProps={xAxisProps}
         />
       );
-    case "evaluationsByProject":
-      return panel(
-        undefined,
-        <ProjectTotalsChart
-          activity={activity}
-          projectSeries={projectSeries}
-          getValue={(group) => group.evaluatedCount + group.failedCount || null}
-          format={intFormatter}
-          formatShort={intShortFormatter}
-          valueName="Evaluations"
-        />
-      );
-    case "costByProject":
-      return panel(
-        untracedSubtitle,
-        <ProjectTotalsChart
-          activity={activity}
-          projectSeries={projectSeries}
-          getValue={(group) => group.cost}
-          format={costFormatter}
-          formatShort={costFormatter}
-          valueName="Cost"
-        />
-      );
-    case "evaluationTimeByProject":
-      return panel(
-        untracedSubtitle,
-        <ProjectTotalsChart
-          activity={activity}
-          projectSeries={projectSeries}
-          getValue={(group) => group.evaluationSeconds}
-          format={formatLag}
-          formatShort={formatLag}
-          valueName="Evaluation time"
-        />
-      );
+    case "resourceShare":
+      return <ServerResourceSharePanel chart={chart} context={context} />;
     default:
       return assertUnreachable(key);
   }
@@ -646,185 +612,148 @@ function LagByProjectChart({
   );
 }
 
-type ProjectTotalRow = {
-  key: string;
-  name: string;
-  color: string;
-  value: number;
-  /** The row's part of the total, from 0 to 1. */
-  share: number;
-};
-
 /**
- * Each project series' total, largest first, then the other projects. A
- * series with no value recorded, such as no cost, has no row; one that
- * recorded 0 does.
+ * Each project's or evaluator's part of the server's cost, time, or
+ * evaluations, with the metric and grouping picked from the panel's menu.
  */
-function getProjectTotalRows({
-  activity,
-  projectSeries,
-  getValue,
-  getColor,
+function ServerResourceSharePanel({
+  chart,
+  context,
 }: {
-  activity: Activity;
-  projectSeries: ServerProjectSeries;
-  getValue: (group: Activity["groups"][number]) => number | null;
-  getColor: (series: ProjectSeries) => string;
-}): ProjectTotalRow[] {
-  const { series, getKey } = projectSeries;
-  const totals = new Map<string, number>();
-  for (const group of activity.groups) {
-    const value = getValue(group);
-    if (value == null) {
-      continue;
-    }
-    const key = getKey(group.project.id);
-    totals.set(key, (totals.get(key) ?? 0) + value);
-  }
-  const rows = series
-    .flatMap((entry) => {
-      const value = totals.get(entry.key);
-      return value == null
-        ? []
-        : [
-            {
-              key: entry.key,
-              name: entry.name,
-              color: getColor(entry),
-              value,
-            },
-          ];
-    })
-    .sort(
-      (a, b) =>
-        Number(a.key === OTHER_PROJECTS_KEY) -
-          Number(b.key === OTHER_PROJECTS_KEY) || b.value - a.value
-    );
-  const total = rows.reduce((sum, row) => sum + row.value, 0);
-  return rows.map((row) => ({
-    ...row,
-    share: total > 0 ? row.value / total : 0,
-  }));
-}
-
-const shareFormatter = new Intl.NumberFormat(undefined, {
-  style: "percent",
-  maximumFractionDigits: 0,
-});
-
-/** Room for the longest project names the axis shows before truncating. */
-const PROJECT_AXIS_WIDTH = 112;
-const PROJECT_AXIS_MAX_CHARS = 16;
-
-function truncateProjectName(name: string): string {
-  return name.length > PROJECT_AXIS_MAX_CHARS
-    ? `${name.slice(0, PROJECT_AXIS_MAX_CHARS - 1)}…`
-    : name;
-}
-
-function ProjectTotalTooltipContent({
-  active,
-  payload,
-  formatValue,
-}: TooltipContentProps & { formatValue: (value: number) => string }) {
-  const row = payload?.[0]?.payload as ProjectTotalRow | undefined;
-  if (!active || row == null) {
-    return null;
-  }
+  chart: ServerEvaluationChart;
+  context: ChartContext;
+}) {
+  const { metric, grouping } = usePreferencesContext(
+    (state) => state.serverResourceShareView
+  );
+  const setView = usePreferencesContext(
+    (state) => state.setServerResourceShareView
+  );
+  const { data, projectSeries, timeRange, fetchKey } = context;
+  const activity = data.evaluationActivity;
   return (
-    <ChartTooltip>
-      <ChartTooltipItem
-        color={row.color}
-        shape="circle"
-        name={row.name}
-        value={formatValue(row.value)}
-      />
-      <Text size="S" color="text-700">
-        {`${shareFormatter.format(row.share)} of the total`}
-      </Text>
-    </ChartTooltip>
+    <ChartPanel
+      title={getResourceShareTitle({ metric, grouping })}
+      subtitle={
+        activity.excludesUntracedEvaluators &&
+        isTracedResourceShareMetric(metric)
+          ? "Excludes evaluators with tracing off"
+          : undefined
+      }
+      help={chart.help}
+      fillHeight
+      actions={
+        <ResourceShareMenu
+          metric={metric}
+          onMetricChange={(nextMetric) =>
+            setView({ metric: nextMetric, grouping })
+          }
+          grouping={grouping}
+          onGroupingChange={(nextGrouping) =>
+            setView({ metric, grouping: nextGrouping })
+          }
+        />
+      }
+    >
+      {grouping === "project" ? (
+        <ResourceShareChart
+          rows={getResourceShareRows({
+            groups: activity.groups,
+            metric,
+            namedRowCount: SHOWN_PROJECT_COUNT,
+            getEntity: ({ project }) => ({
+              key: project.id,
+              name: project.name,
+            }),
+            getColorIndex: (projectId) =>
+              projectSeries.series.find(({ key }) => key === projectId)
+                ?.colorIndex ?? null,
+            getOtherName: (foldedCount) =>
+              foldedCount === 1
+                ? "1 other project"
+                : `${foldedCount} other projects`,
+          })}
+          metric={metric}
+          emptyMessage={getResourceShareEmptyMessage(metric)}
+        />
+      ) : (
+        // Its own request can fail alone. Kept apart from the panel's boundary,
+        // the chart recovers on Project, on a refetch, or on a new range.
+        <ErrorBoundary
+          resetKey={`${fetchKey} ${timeRange.start.toISOString()} ${timeRange.end.toISOString()}`}
+        >
+          <EvaluatorResourceShareChart
+            timeRange={timeRange}
+            fetchKey={fetchKey}
+            metric={metric}
+          />
+        </ErrorBoundary>
+      )}
+    </ChartPanel>
   );
 }
 
-/** A horizontal bar per project series with its total over the range. */
-function ProjectTotalsChart({
-  activity,
-  projectSeries,
-  getValue,
-  format,
-  formatShort,
-  valueName,
+function getResourceShareEmptyMessage(metric: ResourceShareMetric): string {
+  return isTracedResourceShareMetric(metric)
+    ? "Nothing traced by evaluators in this time range"
+    : "No evaluations in this time range";
+}
+
+/** The server's activity grouped by evaluator, read only while shown. */
+function EvaluatorResourceShareChart({
+  timeRange,
+  fetchKey,
+  metric,
 }: {
-  activity: Activity;
-  projectSeries: ServerProjectSeries;
-  /** A group's value, or null where it recorded none. */
-  getValue: (group: Activity["groups"][number]) => number | null;
-  format: (value: number) => string;
-  formatShort: (value: number) => string;
-  valueName: string;
+  timeRange: TimeRange;
+  fetchKey: string;
+  metric: ResourceShareMetric;
 }) {
-  const getColor = useProjectSeriesColor();
-  const rows = getProjectTotalRows({
-    activity,
-    projectSeries,
-    getValue,
-    getColor,
-  });
+  const data = useLazyLoadQuery<ServerEvaluationChartsEvaluatorShareQuery>(
+    graphql`
+      query ServerEvaluationChartsEvaluatorShareQuery($timeRange: TimeRange!) {
+        evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {
+          groups {
+            project {
+              name
+            }
+            projectEvaluator {
+              id
+              name
+            }
+            evaluatedCount
+            failedCount
+            cost
+            evaluationSeconds
+          }
+        }
+      }
+    `,
+    {
+      timeRange: {
+        start: timeRange.start.toISOString(),
+        end: timeRange.end.toISOString(),
+      },
+    },
+    { fetchKey, fetchPolicy: "store-and-network" }
+  );
   return (
-    <ChartEmptyStateOverlay
-      isEmpty={rows.length === 0}
-      message="Nothing to show in this time range"
-      chartType="barHorizontal"
-    >
-      <ChartResponsiveContainer>
-        <BarChart
-          data={rows}
-          layout="vertical"
-          margin={{ ...compactChartMargin, right: 56 }}
-          barSize={10}
-        >
-          <XAxis
-            type="number"
-            hide
-            domain={[0, (dataMax: number) => (dataMax > 0 ? dataMax : 1)]}
-          />
-          <YAxis
-            {...defaultYAxisProps}
-            type="category"
-            dataKey="name"
-            width={PROJECT_AXIS_WIDTH}
-            axisLine={false}
-            tickLine={false}
-            tickMargin={4}
-            interval={0}
-            tickFormatter={truncateProjectName}
-          />
-          <Tooltip
-            content={(props: TooltipContentProps) => (
-              <ProjectTotalTooltipContent {...props} formatValue={format} />
-            )}
-            {...defaultTooltipProps}
-          />
-          <Bar
-            dataKey="value"
-            name={valueName}
-            radius={2}
-            minPointSize={2}
-            isAnimationActive={false}
-          >
-            {rows.map((row) => (
-              <Cell key={row.key} fill={row.color} />
-            ))}
-            <LabelList
-              dataKey="value"
-              position="right"
-              formatter={(value) => formatShort(Number(value))}
-              fill="var(--chart-axis-text-color)"
-              fontSize={12}
-            />
-          </Bar>
-        </BarChart>
-      </ChartResponsiveContainer>
-    </ChartEmptyStateOverlay>
+    <ResourceShareChart
+      rows={getResourceShareRows({
+        groups: data.evaluationActivity.groups,
+        metric,
+        namedRowCount: SHOWN_PROJECT_COUNT,
+        getEntity: ({ projectEvaluator, project }) =>
+          projectEvaluator == null
+            ? null
+            : {
+                key: projectEvaluator.id,
+                name: `${projectEvaluator.name} · ${project.name}`,
+              },
+        getOtherName: () => "Other evaluators",
+      })}
+      metric={metric}
+      emptyMessage={getResourceShareEmptyMessage(metric)}
+    />
   );
 }

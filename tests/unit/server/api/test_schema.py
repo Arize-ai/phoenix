@@ -65,7 +65,6 @@ def test_the_evaluation_reporting_types_use_the_words_users_see() -> None:
         "EvaluationActivity",
         "ProjectEvaluatorRunSummary",
         "ProjectEvaluatorRunStatus",
-        "ProjectEvaluatorEvaluationLoad",
     )
     type_map = build_graphql_schema()._schema.type_map
     reporting_types = [

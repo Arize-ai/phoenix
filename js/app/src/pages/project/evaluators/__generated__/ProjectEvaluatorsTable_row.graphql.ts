@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<acb4a56d34fa70d71eed52a5791bc36c>>
+ * @generated SignedSource<<e6d002599eb419ee5f6b21a9b2523726>>
  * @lightSyntaxTransform
  */
 
@@ -21,12 +21,6 @@ import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorsTable_row$data = {
   readonly enabled: boolean;
   readonly evaluationDelaySeconds: number;
-  readonly evaluationLoad: {
-    readonly evaluationCount: number;
-    readonly excludesUntracedEvaluators: boolean;
-    readonly meanEvaluationSeconds: number | null;
-    readonly shareOfEvaluationTime: number | null;
-  };
   readonly evaluationTarget: EvaluationTarget;
   readonly evaluator: {
     readonly decisionVersion?: {
@@ -106,6 +100,6 @@ const node: ReaderInlineDataFragment = {
   "name": "ProjectEvaluatorsTable_row"
 };
 
-(node as any).hash = "49cc32510dd0c75f81eade7ad29ecdad";
+(node as any).hash = "cebad7d6e55315591d22074f35dc31ba";
 
 export default node;

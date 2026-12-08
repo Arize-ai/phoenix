@@ -50,9 +50,9 @@ export const PROJECT_METRIC_CHART_KEYS = [
 export const EVALUATOR_METRIC_CHART_KEYS = [
   "evaluation_queue_throughput",
   "evaluation_queue_size",
+  "evaluator_share",
   "evaluations_by_evaluator",
   "evaluation_lag_by_evaluator",
-  "cost_by_evaluator",
   "failures_by_evaluator",
   "cost_over_time_by_evaluator",
 ] as const;
