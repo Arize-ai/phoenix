@@ -157,6 +157,9 @@ const GroupTemplate: StoryFn<TokenProps> = (args) => (
         <Token {...args} color="var(--global-color-danger)">
           Danger
         </Token>
+        <Token {...args} isQuiet>
+          Quiet
+        </Token>
       </Flex>
     </View>
   </Card>

@@ -23,6 +23,7 @@ import {
   ChartPanelStrip,
 } from "@phoenix/components/chart";
 import { Badge } from "@phoenix/components/core/badge";
+import { Token } from "@phoenix/components/core/token";
 import { useProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import type {
@@ -174,7 +175,9 @@ function ProjectEvaluatorActivityPanel({
       <StatFieldList>
         <StatField label="status">
           <Flex direction="row" gap="size-100" alignItems="center">
-            {status.explanation ? (
+            {status.isQuiet ? (
+              <Token isQuiet>{status.label}</Token>
+            ) : status.explanation ? (
               <TooltipTrigger delay={0}>
                 <Focusable>
                   <Badge variant={status.variant}>{status.label}</Badge>

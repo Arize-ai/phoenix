@@ -57,6 +57,11 @@ export type ProjectEvaluatorStatus = {
   variant: BadgeVariant;
   /** Why the evaluator is in this state, for states whose label doesn't say. */
   explanation: string | null;
+  /**
+   * Drawn with no fill or color, so the states that ask something of the
+   * reader stand out, as the trace tree marks only errors.
+   */
+  isQuiet: boolean;
 };
 
 /** `Badge` takes the variant; `Token` takes the color. One choice, two spellings. */
@@ -95,7 +100,11 @@ export function getProjectEvaluatorStatus({
   now?: number;
 }): ProjectEvaluatorStatus {
   const status = describeProjectEvaluatorStatus({ projectEvaluator, now });
-  return { ...status, color: STATUS_COLOR_BY_VARIANT[status.variant] };
+  return {
+    ...status,
+    color: STATUS_COLOR_BY_VARIANT[status.variant],
+    isQuiet: projectEvaluator.runSummary.status === "HEALTHY",
+  };
 }
 
 function describeProjectEvaluatorStatus({
@@ -104,7 +113,7 @@ function describeProjectEvaluatorStatus({
 }: {
   projectEvaluator: ProjectEvaluatorStatusSource;
   now: number;
-}): Omit<ProjectEvaluatorStatus, "color"> {
+}): Omit<ProjectEvaluatorStatus, "color" | "isQuiet"> {
   const { evaluationTarget, runSummary } = projectEvaluator;
   const targets = formatEvaluationTargetPlural(evaluationTarget);
   switch (runSummary.status) {

@@ -42,6 +42,22 @@ describe("getProjectEvaluatorStatus", () => {
   });
 
   it.each([
+    ["HEALTHY", true],
+    ["DISABLED", false],
+    ["DEGRADED", false],
+    ["ERROR", false],
+    ["STARTING", false],
+    ["NEVER_RUN", false],
+  ] as const)("draws %s quietly: %s", (status, isQuiet) => {
+    expect(
+      getProjectEvaluatorStatus({
+        projectEvaluator: buildProjectEvaluator({ runSummary: { status } }),
+        now: NOW,
+      }).isQuiet
+    ).toBe(isQuiet);
+  });
+
+  it.each([
     ["was removed", null],
     ["is turned off", { enabled: false, provider: { enabled: true } }],
     ["provider is turned off", { enabled: true, provider: { enabled: false } }],
