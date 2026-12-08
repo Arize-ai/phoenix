@@ -5,6 +5,33 @@ import RelayEnvironment from "@phoenix/RelayEnvironment";
 
 import type { DatasetWriteApplyResult } from "./types";
 
+function formatRelayMutationError(error: Error): string {
+  const bracketIndex = error.message.indexOf("[");
+  if (bracketIndex !== -1) {
+    try {
+      const parsed: unknown = JSON.parse(error.message.slice(bracketIndex));
+      if (Array.isArray(parsed)) {
+        const messages = parsed
+          .map((item) =>
+            typeof item === "object" &&
+            item !== null &&
+            "message" in item &&
+            typeof (item as { message: unknown }).message === "string"
+              ? (item as { message: string }).message
+              : null
+          )
+          .filter((msg): msg is string => msg !== null && msg.length > 0);
+        if (messages.length > 0) {
+          return messages.join("; ");
+        }
+      }
+    } catch {
+      // Fall back to raw error message when the suffix is not valid JSON.
+    }
+  }
+  return error.message;
+}
+
 /**
  * Run a Relay mutation and resolve to a {@link DatasetWriteApplyResult}: the
  * shared error-extraction + ok/error wrapping that every dataset-write commit
@@ -41,7 +68,11 @@ export function runDatasetMutation<T extends MutationParameters>({
             })
         );
       },
-      onError: (error) => resolve({ ok: false, error: error.message }),
+      onError: (error) =>
+        resolve({
+          ok: false,
+          error: formatRelayMutationError(error),
+        }),
     });
   });
 }
