@@ -2580,12 +2580,14 @@ class OAuth2AuthorizationCode(HasId):
 class QrSignInRequest(HasId):
     """A signed-in user's request to sign in another device by scanning a QR code.
 
-    The QR code carries a single-use code. The scanning device claims the request with that
-    code and receives a claim token and a confirmation code to display. The user who created
-    the request approves it by entering the confirmation code, after which the claiming device
+    The QR code carries a single-use code, which is replaced at short intervals while the QR
+    code is on display. The scanning device claims the request with the current code, or with
+    the one before it so that a scan made just before a replacement still works. The device
+    receives a claim token and a confirmation code to display. The user who created the
+    request approves it by entering the confirmation code, after which the claiming device
     redeems its claim token for a browser session and the row is deleted.
 
-    Neither the code nor the claim token is stored — only their SHA-256 hashes.
+    Neither the codes nor the claim token are stored — only their SHA-256 hashes.
     """
 
     __tablename__ = "qr_sign_in_requests"
@@ -2596,6 +2598,7 @@ class QrSignInRequest(HasId):
         nullable=False,
     )
     user: Mapped["User"] = relationship("User")
+    previous_code_hash: Mapped[Optional[str]] = mapped_column(String, index=True, nullable=True)
     # Set when a device claims the request. A claimed request cannot be claimed again.
     claim_token_hash: Mapped[Optional[str]] = mapped_column(
         String, unique=True, index=True, nullable=True

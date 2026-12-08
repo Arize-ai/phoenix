@@ -119,6 +119,50 @@ async def test_new_request_invalidates_the_previous_code(
         assert stale_claim.status_code == 404
 
 
+async def _replace_code(signed_in_device: httpx2.AsyncClient, request_id: int) -> str:
+    replaced = await signed_in_device.post(f"/auth/qr-sign-in/requests/{request_id}/code")
+    assert replaced.status_code == 200
+    code = replaced.json()["code"]
+    assert isinstance(code, str)
+    return code
+
+
+async def test_replaced_code_can_be_claimed_until_the_next_replacement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, first_code = await _create_request(signed_in_device)
+        second_code = await _replace_code(signed_in_device, request_id)
+        third_code = await _replace_code(signed_in_device, request_id)
+        assert len({first_code, second_code, third_code}) == 3
+
+        stale_claim = await scanning_device.post(
+            "/auth/qr-sign-in/claim", json={"code": first_code}
+        )
+        assert stale_claim.status_code == 404
+        # A device that scanned just before the QR code changed can still claim the request.
+        await _claim_request(scanning_device, second_code)
+        status = await signed_in_device.get(f"/auth/qr-sign-in/requests/{request_id}")
+        assert status.json()["status"] == "claimed"
+
+
+async def test_claimed_request_keeps_its_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code = await _claim_request(scanning_device, code)
+
+        replaced = await signed_in_device.post(f"/auth/qr-sign-in/requests/{request_id}/code")
+        assert replaced.status_code == 409
+
+        approved = await signed_in_device.post(
+            f"/auth/qr-sign-in/requests/{request_id}/approve",
+            json={"confirmation_code": confirmation_code},
+        )
+        assert approved.status_code == 204
+
+
 async def test_expired_code_cannot_be_claimed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -195,6 +239,7 @@ async def test_request_endpoints_require_a_browser_session(
             responses = [
                 await scanning_device.post("/auth/qr-sign-in/requests", headers=headers),
                 await scanning_device.get(request_path, headers=headers),
+                await scanning_device.post(f"{request_path}/code", headers=headers),
                 await scanning_device.post(
                     f"{request_path}/approve",
                     json={"confirmation_code": "00"},
@@ -202,8 +247,8 @@ async def test_request_endpoints_require_a_browser_session(
                 ),
                 await scanning_device.delete(request_path, headers=headers),
             ]
-            assert [response.status_code for response in responses] == [401] * 4
-        # The request survived the rejected approve and delete calls.
+            assert [response.status_code for response in responses] == [401] * 5
+        # The request survived the rejected calls.
         status = await signed_in_device.get(request_path)
         assert status.status_code == 200
 
@@ -227,6 +272,8 @@ async def test_user_cannot_act_on_another_users_request(
 
         status = await signed_in_device.get(request_path)
         assert status.status_code == 404
+        replaced = await signed_in_device.post(f"{request_path}/code")
+        assert replaced.status_code == 409
         approved = await signed_in_device.post(
             f"{request_path}/approve", json={"confirmation_code": "42"}
         )
@@ -235,13 +282,9 @@ async def test_user_cannot_act_on_another_users_request(
         assert deleted.status_code == 204
 
         async with db() as session:
-            approved_at = await session.scalar(
-                select(models.QrSignInRequest.approved_at).where(
-                    models.QrSignInRequest.user_id == member_id
-                )
+            surviving_request = await session.scalar(
+                select(models.QrSignInRequest).where(models.QrSignInRequest.user_id == member_id)
             )
-            num_member_requests = len(
-                (await session.scalars(select(models.QrSignInRequest.id))).all()
-            )
-        assert approved_at is None
-        assert num_member_requests == 1
+        assert surviving_request is not None
+        assert surviving_request.approved_at is None
+        assert surviving_request.code_hash == "code-hash"

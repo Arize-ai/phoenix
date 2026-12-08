@@ -248,7 +248,7 @@ A signed-in user can sign in a second device, such as a phone or tablet, without
 2. Scan the code with the camera of the other device. The device opens Phoenix in its browser and shows a two-digit number.
 3. Enter that number on the signed-in device and select **Approve sign-in**. The other device is then signed in to the same account.
 
-Each code works one time and expires after 2 minutes. A code is cancelled when its dialog is closed, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code; an API key or an OAuth2 client cannot.
+Each code works one time. While the dialog is open, Phoenix replaces the code with a new one every 20 seconds; a ring next to the code shows the time that remains. A sign-in request is cancelled when the dialog is closed, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code; an API key or an OAuth2 client cannot.
 
 <Note>
 The other device must be able to reach Phoenix at the address shown in the browser of the signed-in device. An address such as `localhost` works on the same computer only.

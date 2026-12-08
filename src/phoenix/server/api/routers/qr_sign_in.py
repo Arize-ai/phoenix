@@ -1,6 +1,7 @@
 """QR code sign-in: a signed-in user signs in another device by showing it a QR code.
 
-1. The signed-in device creates a request and shows its single-use code as a QR code.
+1. The signed-in device creates a request and shows its single-use code as a QR code. While
+   the QR code is on display, the device replaces the code at short intervals.
 2. The other device scans the code and claims the request. It receives a claim token in a
    cookie and a confirmation code to display.
 3. The user approves the request on the signed-in device by entering the confirmation code.
@@ -32,8 +33,11 @@ from phoenix.server.oauth2_authorization_server import hash_authorization_code
 from phoenix.server.rate_limiters import ServerRateLimiter, fastapi_ip_rate_limiter
 from phoenix.server.types import AccessTokenClaims
 
-_SCAN_TTL = timedelta(minutes=2)
-"""How long a new request waits for a device to scan its code."""
+_CODE_DISPLAY_SECONDS = 20
+"""How long the signed-in device shows a code before it asks for a new one."""
+_SCAN_TTL = timedelta(seconds=_CODE_DISPLAY_SECONDS + 10)
+"""How long a request waits for a scan after its newest code is issued. The margin over the
+display time lets a late request for a new code still find the request."""
 _APPROVAL_TTL = timedelta(minutes=2)
 """How long a claimed request waits for the user to approve it."""
 _REDEMPTION_TTL = timedelta(minutes=1)
@@ -85,8 +89,45 @@ async def create_qr_sign_in_request(request: Request) -> JSONResponse:
         await session.flush()
         request_id = qr_sign_in_request.id
     return JSONResponse(
-        {"id": request_id, "code": code, "expires_at": expires_at.isoformat()},
+        {"id": request_id, "code": code, "display_seconds": _CODE_DISPLAY_SECONDS},
         status_code=201,
+        headers=_NO_STORE_HEADERS,
+    )
+
+
+@router.post("/requests/{request_id}/code")
+async def replace_qr_sign_in_code(request: Request, request_id: int) -> JSONResponse:
+    """Give the signed-in user's unclaimed request a new code.
+
+    The replaced code stays valid until the next replacement, so a device that scanned it
+    just before the QR code changed can still claim the request.
+    """
+    user_id = _get_browser_session_user_id(request)
+    code = token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    async with request.app.state.db() as session:
+        replaced_request_id = await session.scalar(
+            sa.update(models.QrSignInRequest)
+            .where(
+                models.QrSignInRequest.id == request_id,
+                models.QrSignInRequest.user_id == user_id,
+                models.QrSignInRequest.claim_token_hash.is_(None),
+                models.QrSignInRequest.expires_at > now,
+            )
+            .values(
+                previous_code_hash=models.QrSignInRequest.code_hash,
+                code_hash=hash_authorization_code(code),
+                expires_at=now + _SCAN_TTL,
+            )
+            .returning(models.QrSignInRequest.id)
+        )
+    if replaced_request_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="The sign-in request was claimed or has expired, so it cannot show a new code.",
+        )
+    return JSONResponse(
+        {"code": code, "display_seconds": _CODE_DISPLAY_SECONDS},
         headers=_NO_STORE_HEADERS,
     )
 
@@ -115,7 +156,6 @@ async def get_qr_sign_in_request(request: Request, request_id: int) -> JSONRespo
     return JSONResponse(
         {
             "status": status,
-            "expires_at": qr_sign_in_request.expires_at.isoformat(),
             "claimant_user_agent": qr_sign_in_request.claimant_user_agent,
             "claimant_ip_address": qr_sign_in_request.claimant_ip_address,
         },
@@ -177,6 +217,7 @@ async def delete_qr_sign_in_request(request: Request, request_id: int) -> Respon
 @router.post("/claim")
 async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JSONResponse:
     """Claim a request for the scanning device. A request can be claimed once."""
+    code_hash = hash_authorization_code(claim.code)
     claim_token = token_urlsafe(32)
     confirmation_code = f"{randbelow(100):02d}"
     now = datetime.now(timezone.utc)
@@ -186,7 +227,10 @@ async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JS
         claimed_request_id = await session.scalar(
             sa.update(models.QrSignInRequest)
             .where(
-                models.QrSignInRequest.code_hash == hash_authorization_code(claim.code),
+                sa.or_(
+                    models.QrSignInRequest.code_hash == code_hash,
+                    models.QrSignInRequest.previous_code_hash == code_hash,
+                ),
                 models.QrSignInRequest.claim_token_hash.is_(None),
                 models.QrSignInRequest.expires_at > now,
             )

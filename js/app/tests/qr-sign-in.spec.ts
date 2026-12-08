@@ -84,6 +84,27 @@ test.describe("QR code sign-in", () => {
     );
   });
 
+  test("replaces the code with a new one when its display time ends", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await showQrCode(page);
+    const qrCode = page.getByRole("img", {
+      name: "QR code to sign in on another device",
+    });
+    const firstQrCodeMarkup = await qrCode.innerHTML();
+
+    const replacedCode = page.waitForResponse(
+      (response) =>
+        /\/auth\/qr-sign-in\/requests\/\d+\/code$/.test(response.url()) &&
+        response.ok()
+    );
+    await page.clock.fastForward("00:20");
+    await replacedCode;
+
+    await expect.poll(() => qrCode.innerHTML()).not.toEqual(firstQrCodeMarkup);
+  });
+
   test("shows the number when the first claim request is lost", async ({
     page,
     browser,

@@ -18,6 +18,7 @@ import {
   Loading,
   Modal,
   ModalOverlay,
+  ProgressCircle,
   Text,
   TextField,
   View,
@@ -39,7 +40,13 @@ const LOOPBACK_HOSTNAMES = ["localhost", "127.0.0.1", "[::1]"];
 
 type QrSignInRequestState =
   | { status: "creating" }
-  | { status: "pending"; requestId: number; signInUrl: string }
+  | {
+      status: "pending";
+      requestId: number;
+      signInUrl: string;
+      /** How long to show this code before replacing it with a new one */
+      displaySeconds: number;
+    }
   | {
       status: "claimed";
       requestId: number;
@@ -50,7 +57,9 @@ type QrSignInRequestState =
   | { status: "expired" }
   | { status: "failed"; message: string };
 
-type CreatedRequest = { id: number; code: string };
+type CreatedRequest = { id: number; code: string; display_seconds: number };
+
+type ReplacedCode = { code: string; display_seconds: number };
 
 type RequestStatus = {
   status: "pending" | "claimed" | "approved";
@@ -135,7 +144,8 @@ function QrSignInRequest() {
         if (!response.ok) {
           throw new Error("Failed to create the sign-in request");
         }
-        const { id, code } = (await response.json()) as CreatedRequest;
+        const { id, code, display_seconds } =
+          (await response.json()) as CreatedRequest;
         if (isCancelled) {
           void authFetch(requestPath(id), { method: "DELETE" });
           return;
@@ -145,6 +155,7 @@ function QrSignInRequest() {
           status: "pending",
           requestId: id,
           signInUrl: createSignInUrl(code),
+          displaySeconds: display_seconds,
         });
       } catch {
         if (!isCancelled) {
@@ -212,6 +223,50 @@ function QrSignInRequest() {
     };
   }, [activeRequestId]);
 
+  const pendingState = state.status === "pending" ? state : null;
+  const displayedRequestId = pendingState?.requestId;
+  const displayedSignInUrl = pendingState?.signInUrl;
+  const displaySeconds = pendingState?.displaySeconds;
+  useEffect(() => {
+    if (
+      displayedRequestId == null ||
+      displayedSignInUrl == null ||
+      displaySeconds == null
+    ) {
+      return undefined;
+    }
+    let isCancelled = false;
+    const replaceCode = async () => {
+      const response = await authFetch(
+        `${requestPath(displayedRequestId)}/code`,
+        { method: "POST" }
+      );
+      if (isCancelled || !response.ok) {
+        return;
+      }
+      const { code, display_seconds } = (await response.json()) as ReplacedCode;
+      setState((currentState) =>
+        currentState.status === "pending" &&
+        currentState.requestId === displayedRequestId
+          ? {
+              ...currentState,
+              signInUrl: createSignInUrl(code),
+              displaySeconds: display_seconds,
+            }
+          : currentState
+      );
+    };
+    const timeoutId = window.setTimeout(() => {
+      // When the code cannot be replaced, the request was claimed or it
+      // expires soon. The poll reports both.
+      replaceCode().catch(() => {});
+    }, displaySeconds * 1000);
+    return () => {
+      isCancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [displayedRequestId, displayedSignInUrl, displaySeconds]);
+
   const startNewRequest = () => {
     setState({ status: "creating" });
     setNumRequestsStarted((numRequests) => numRequests + 1);
@@ -267,7 +322,13 @@ function QrSignInRequest() {
         </View>
       );
     case "pending":
-      return <QrCode signInUrl={state.signInUrl} />;
+      return (
+        <QrCode
+          key={state.signInUrl}
+          signInUrl={state.signInUrl}
+          displaySeconds={state.displaySeconds}
+        />
+      );
     case "claimed":
       return (
         <ApprovalForm
@@ -300,8 +361,9 @@ function QrSignInRequest() {
         <>
           <View padding="size-200">
             {state.status === "expired" ? (
-              <Alert variant="warning" title="QR code expired">
-                The code was not approved in time. Show a new code to try again.
+              <Alert variant="warning" title="Sign-in request expired">
+                The request was not completed in time. Show a new code to try
+                again.
               </Alert>
             ) : (
               <Alert variant="danger" title="Sign-in not completed">
@@ -332,7 +394,27 @@ const qrCodeCSS = css`
   line-height: 0;
 `;
 
-function QrCode({ signInUrl }: { signInUrl: string }) {
+/**
+ * Shows one code with a ring that empties over the time the code is on
+ * display. Mount it with the code as its key so the ring restarts with each
+ * new code.
+ */
+function QrCode({
+  signInUrl,
+  displaySeconds,
+}: {
+  signInUrl: string;
+  displaySeconds: number;
+}) {
+  const [secondsRemaining, setSecondsRemaining] = useState(displaySeconds);
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setSecondsRemaining((seconds) => Math.max(seconds - 1, 0));
+    }, 1000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
   const isLoopbackAddress = LOOPBACK_HOSTNAMES.includes(
     window.location.hostname
   );
@@ -357,10 +439,17 @@ function QrCode({ signInUrl }: { signInUrl: string }) {
             title="QR code to sign in on another device"
           />
         </div>
-        <Text color="text-700" size="S">
-          Scan this code with the camera of your other device. The code works
-          one time and expires after 2 minutes.
-        </Text>
+        <Flex direction="row" gap="size-150" alignItems="center">
+          <ProgressCircle
+            size="S"
+            aria-label="Time until the code changes"
+            value={(secondsRemaining / displaySeconds) * 100}
+          />
+          <Text color="text-700" size="S">
+            Scan this code with the camera of your other device. The code works
+            one time and changes every {displaySeconds} seconds.
+          </Text>
+        </Flex>
       </Flex>
     </View>
   );

@@ -34,6 +34,7 @@ def upgrade() -> None:
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
         ),
+        sa.Column("previous_code_hash", sa.String(), nullable=True),
         sa.Column("claim_token_hash", sa.String(), nullable=True),
         sa.Column("confirmation_code", sa.String(), nullable=True),
         sa.Column("claimant_user_agent", sa.String(), nullable=True),
@@ -55,6 +56,11 @@ def upgrade() -> None:
         unique=True,
     )
     op.create_index(
+        "ix_qr_sign_in_requests_previous_code_hash",
+        "qr_sign_in_requests",
+        ["previous_code_hash"],
+    )
+    op.create_index(
         "ix_qr_sign_in_requests_claim_token_hash",
         "qr_sign_in_requests",
         ["claim_token_hash"],
@@ -68,5 +74,6 @@ def downgrade() -> None:
     op.drop_index("ix_qr_sign_in_requests_expires_at", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_user_id", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_claim_token_hash", table_name="qr_sign_in_requests")
+    op.drop_index("ix_qr_sign_in_requests_previous_code_hash", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_code_hash", table_name="qr_sign_in_requests")
     op.drop_table("qr_sign_in_requests")
