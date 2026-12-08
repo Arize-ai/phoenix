@@ -1257,6 +1257,24 @@ def test_graphql_node_id_membership_predicates_reach_the_primary_key() -> None:
         assert expected in rendered, rendered
 
 
+def test_graphql_node_id_with_a_negative_row_id_reaches_the_primary_key() -> None:
+    node_ids = ", ".join(
+        f"'{base64.b64encode(f'Span:{row_id}'.encode()).decode()}'"
+        for row_id in (-2147483647, 0, 1)
+    )
+    _, rendered = _rewritten(
+        f"SELECT name FROM spans WHERE graphql_node_id IN ({node_ids})", dialect="postgresql"
+    )
+    assert "ENCODE" not in rendered.upper(), rendered
+    assert "id IN (-2147483647, 0, 1)" in rendered, rendered
+
+
+def test_graphql_node_id_with_a_non_canonical_row_id_is_not_decoded() -> None:
+    for payload in ("-0", "01", "-01", "+1", ""):
+        value = base64.b64encode(f"Span:{payload}".encode()).decode()
+        assert _decode_node_id(value, "Span") is None, payload
+
+
 def test_graphql_node_id_in_drops_members_that_are_not_this_type() -> None:
     """A Dataset id never equals a project row, so it is not a member of the list."""
     project = _project_node_id(1)

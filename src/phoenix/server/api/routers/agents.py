@@ -1425,9 +1425,9 @@ async def _persist_db_traces(
             existing_trace.project_session = persistent_project_session
         if db_trace.spans:
             trace_rowids_with_new_spans.add(existing_trace.id)
-            project_session_rowid = existing_trace.project_session_rowid or (
-                persistent_project_session.id if persistent_project_session is not None else None
-            )
+            project_session_rowid = existing_trace.project_session_rowid
+            if project_session_rowid is None and persistent_project_session is not None:
+                project_session_rowid = persistent_project_session.id
             if project_session_rowid is not None:
                 project_session_rowids_with_new_spans.add(project_session_rowid)
         if existing_trace.project_session is not None:

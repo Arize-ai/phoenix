@@ -2101,7 +2101,7 @@ class Query:
         )
         async with info.context.db.read() as session:
             span_rowid = await session.scalar(stmt)
-        if span_rowid:
+        if span_rowid is not None:
             return Span(id=span_rowid)
         return None
 
@@ -2121,7 +2121,7 @@ class Query:
         )
         async with info.context.db.read() as session:
             trace_rowid = await session.scalar(stmt)
-        if trace_rowid:
+        if trace_rowid is not None:
             return Trace(id=trace_rowid)
         return None
 

@@ -42,8 +42,9 @@ In the code, schema, and metrics:
   (`eval_span_cursors.produced_through_id`): every span at or below it has had the full
   visibility lag.
 - **Scan window** — the span ids one tick reads, above the last window it read and at most
-  10,000 ids wide. Its **high water** is where it ends, and its **gaps** are the ids in it that
-  were not there when it was read.
+  10,000 ids wide; a window that starts below every span id counts its width from the first id
+  it reads. Its **high water** is where it ends, and its **gaps** are the ids in it that were not
+  there when it was read.
 - **Catch-up scan** — the span producer's hourly re-read behind the span cursor.
 - **Visibility lag** — how long producers wait before relying on new rows, so rows from
   transactions that commit late are seen (`VISIBILITY_LAG_SECONDS`, 60 s). The span producer
