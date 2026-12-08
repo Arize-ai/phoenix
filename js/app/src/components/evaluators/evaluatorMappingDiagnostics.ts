@@ -12,9 +12,8 @@ export type EvaluatorMappingDiagnostic = {
     | "invalid"
     | "unverified";
   /**
-   * Where the value comes from: a path the author wrote, text saved on the
-   * evaluator, or a field of the same name at the top of the evaluation
-   * context. Only `path` carries a path worth showing.
+   * Where the value comes from: a mapped path, a literal value, or a
+   * same-named top-level field of the context. Only `path` has a path to show.
    */
   source: "path" | "literal" | "context";
 };
@@ -39,8 +38,7 @@ export function getEvaluatorMappingDiagnostics({
   return variables.map((variable): EvaluatorMappingDiagnostic => {
     const mappedPath = pathMapping[variable];
     if (mappedPath != null) {
-      // One resolver reads every path this feature writes; a context with
-      // nothing in it yet leaves a valid path unverified rather than wrong.
+      // An empty context can't verify a path, so it is "unverified", not missing.
       const resolution = resolveEvaluatorPath({ source, path: mappedPath });
       const status =
         resolution.status === "unverifiable"
@@ -48,8 +46,8 @@ export function getEvaluatorMappingDiagnostics({
           : resolution.status === "unresolved"
             ? missingStatus(variable)
             : resolution.status;
-      // The server still resolves the path, and fails on one that matches
-      // nothing, but then applies the literal over what it found.
+      // The server still resolves the path (and fails if it matches nothing),
+      // then overrides the value with the literal.
       if (status === "resolved" && Object.hasOwn(literalMapping, variable)) {
         return { variable, path: variable, status, source: "literal" };
       }
@@ -63,9 +61,8 @@ export function getEvaluatorMappingDiagnostics({
         source: "literal",
       };
     }
-    // An unmapped variable binds only from a field of the same name at the top
-    // of the context — never by walking into it — so a dotted variable name
-    // resolves here exactly as little as it does at evaluation time.
+    // Matches the server: an unmapped variable only binds to a top-level field
+    // of the same name. A dotted name is not treated as a path.
     if (isStringKeyedObject(context) && variable in context) {
       return {
         variable,
@@ -84,14 +81,11 @@ export function getEvaluatorMappingDiagnostics({
 }
 
 /**
- * What each declared variable resolves to on one record. An evaluator that
- * declares no variables has nothing to check: it is not handed the record's
- * fields on their behalf, so none are listed for it.
+ * Resolves each declared variable against one record's context. Returns an
+ * empty list when the evaluator declares no variables.
  *
- * The one place this is derived per record: the row's missing count and the
- * inspector's list both read it. (The dock's counter asks a different
- * question, which variables have nothing to read on any record, and is
- * `useUnboundRequiredVariables`.)
+ * Used for both the row's missing count and the inspector's variable list.
+ * For variables unbound across all records, see `useUnboundRequiredVariables`.
  */
 export function getRecordMappingDiagnostics({
   context,

@@ -8,18 +8,16 @@ import type {
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
 /**
- * Binds the mapping source to the open row's context, so the input mapping is
- * authored and diagnosed against the value a Run would actually send.
+ * Sets the store's mapping source to the focused row's context, so the input
+ * mapping is suggested and checked against the data a test would send.
  *
- * The row object is rebuilt every render, and a session keeps its key while its
- * context changes under it — a refresh, a preview-window change, or a load-more
- * can all return a new transcript for the same row. Keying on what the context
- * says rather than on the row's identity follows the value, not the row.
+ * Syncs on the serialized context rather than the row object: the row is
+ * rebuilt every render, and a session can keep its key while its context
+ * changes (after a refresh, preview-window change, or load-more).
  *
- * The record kind comes from the list the row renders in and is bound with the
- * context, so a target switch that remounts a cached list binds a record the
- * store reads as what it is, whichever of this and the target's record kind
- * effect runs first.
+ * The record kind is set together with the context, so the store never pairs a
+ * context with the wrong kind when switching targets, whichever effect runs
+ * first.
  */
 export function useEvaluatorMappingSourceBoundToRow<
   TRecordKind extends EvaluatorRecordKind,
@@ -52,9 +50,8 @@ export function useEvaluatorMappingSourceBoundToRow<
 }
 
 /**
- * Whether a record's context has the shape every mapping source shares. The
- * record kind is the caller's to declare: span and session sources are
- * structurally identical.
+ * Whether a value has the shape shared by all mapping sources. The caller
+ * supplies the record kind, since span and session sources look the same.
  */
 export function hasEvaluatorMappingSourceShape<
   TRecordKind extends EvaluatorRecordKind,

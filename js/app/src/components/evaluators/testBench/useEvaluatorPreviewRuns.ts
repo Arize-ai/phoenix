@@ -48,10 +48,7 @@ export type EvaluatorPreviewDecision =
   | { definition: Omit<InlineDecisionEvaluatorInput, "name"> }
   | { blocker: string };
 
-/**
- * A decision draft as a bench previews it: its definition, or why it cannot
- * be tested yet.
- */
+/** Returns a decision draft's test definition, or why it can't be tested yet. */
 export function toDecisionPreview(
   draft: DecisionEvaluatorDraft
 ): EvaluatorPreviewDecision {
@@ -63,9 +60,8 @@ export function toDecisionPreview(
 }
 
 /**
- * The evaluator a bench previews, one of: a saved code evaluator, a built-in
- * evaluator, a code draft, a decision draft, or (with none of those) the LLM
- * draft in the playground store.
+ * The evaluator to preview: a saved code evaluator, a built-in evaluator, a
+ * code draft, a decision draft, or, if none is set, the playground's LLM draft.
  */
 export type EvaluatorPreviewDefinition = {
   codeEvaluatorId?: string;
@@ -83,21 +79,19 @@ export type PreviewEvaluatorInput =
   | { inlineDecisionEvaluator: InlineDecisionEvaluatorInput };
 
 /**
- * Stands in for the evaluator's name until the author types one. The name
- * doubles as the annotation's, so a test needs some name, but an unnamed
- * draft is not a reason to keep the author from seeing what it returns:
- * the name is only checked when the evaluator is saved.
+ * The preview name for an evaluator with no name yet. Previews need a name
+ * because it is also the annotation name; a blank name only blocks saving.
  */
 export const UNTITLED_EVALUATOR_NAME = "untitled-evaluator";
 
-/** The name the bench runs a draft's previews, and names their results, under. */
+/** The evaluator name used for previews and their results. */
 export function selectPreviewEvaluatorName(
   state: Pick<EvaluatorStore, "evaluator">
 ): string {
   return state.evaluator.globalName.trim() || UNTITLED_EVALUATOR_NAME;
 }
 
-/** The definition with the stand-in name filled in wherever a name is blank. */
+/** Fills in the preview name for the evaluator and any unnamed output configs. */
 function withPreviewName(
   state: Pick<EvaluatorStore, "evaluator" | "outputConfigs">
 ): { name: string; outputConfigs: EvaluatorStore["outputConfigs"] } {
@@ -111,10 +105,9 @@ function withPreviewName(
 }
 
 /**
- * The evaluator the preview runs, built the same way at render time
- * for the fingerprint and at click time for the request, so a run's
- * fingerprint and the bench's current one can only differ when the
- * definition did.
+ * Builds the preview's evaluator input. Used for both the render-time
+ * fingerprint and the request, so the two differ only when the definition
+ * changed.
  */
 function buildPreviewEvaluator({
   codeEvaluatorId,
@@ -175,16 +168,13 @@ function buildPreviewEvaluator({
   };
 }
 
-/**
- * What a preview result was run against; a result goes stale when the
- * bench's current fingerprint no longer matches its run's.
- */
+/** Fingerprints the evaluator definition and input mapping. */
 export function fingerprintDefinition(
   evaluator: PreviewEvaluatorInput | null,
   inputMapping: EvaluatorInputMapping
 ): string {
-  // A decision's optimization direction only says which answer is good, so
-  // a result stays current across a direction edit; the bench recolours it.
+  // Optimization direction only changes how a result is colored, so editing it
+  // should not make results stale.
   const decision =
     evaluator != null && "inlineDecisionEvaluator" in evaluator
       ? evaluator.inlineDecisionEvaluator
@@ -200,10 +190,7 @@ export function fingerprintDefinition(
   return JSON.stringify({ evaluator: fingerprinted, inputMapping });
 }
 
-/**
- * What a row's result was run against: the definition and the data sent for
- * the row. Editing either leaves the row's result stale.
- */
+/** Fingerprints a row's run: the definition plus the row's context. */
 export function fingerprintRowRun({
   definitionFingerprint,
   context,
@@ -215,10 +202,9 @@ export function fingerprintRowRun({
 }
 
 /**
- * The rows to send, one request's worth per batch. A record can be listed
- * twice under one key (an in-progress trace with two root spans) and the
- * server rejects a repeated key, so each key is sent once; and the server
- * takes at most EVALUATOR_PREVIEW_MAX_SUBJECTS subjects per request.
+ * Splits rows into request batches of at most EVALUATOR_PREVIEW_MAX_SUBJECTS.
+ * Rows are deduplicated by key: a record can be listed twice (an in-progress
+ * trace with two root spans), and the server rejects duplicate keys.
  */
 export function previewSubjectBatches<Row extends { key: string }>(
   rows: readonly Row[]
@@ -237,7 +223,7 @@ export function previewSubjectBatches<Row extends { key: string }>(
 
 const subscribeToNothing = () => () => {};
 
-/** The preview runs, keyed by row; results survive a load-more. */
+/** Runs evaluator previews on rows and keeps each row's latest run by key. */
 export function useEvaluatorPreviewRuns({
   codeEvaluatorId,
   builtInEvaluatorId,
@@ -245,23 +231,20 @@ export function useEvaluatorPreviewRuns({
   decision,
   playgroundStore,
 }: EvaluatorPreviewDefinition) {
-  // The fingerprint reads the playground store at render, which the compiler
-  // cannot see through; left unmemoized, every render recomputes it from
-  // whatever the stores hold now.
+  // The fingerprint reads the playground store during render, which the
+  // compiler can't track, so it must be recomputed on every render.
   "use no memo";
   const evaluatorStore = useEvaluatorStoreInstance();
   const credentials = useCredentialsContext((state) => state);
   const [runs, setRuns] = useState<Record<string, RecordedRun>>({});
   const [runError, setRunError] = useState<string | null>(null);
   const startPreview = useEvaluatorPreviewStream();
-  // Closing the bench closes its streams, and the server stops their work.
-  // Each stream's cancel also settles its batch, since a disposed stream
-  // reports nothing more and a caller (PXI) would otherwise wait forever.
+  // Open streams are disposed on unmount. Each cancel callback also resolves
+  // its batch, since a disposed stream emits nothing and an awaiting caller
+  // (PXI) would hang.
   const activePreviewsRef = useRef(new Map<Disposable, () => void>());
-  // The run that owns each row: the latest one started on it. A row tested
-  // again (or caught by a second Test all) while a stream is still running
-  // belongs to the newer run, and the older stream's results and errors for
-  // it are ignored.
+  // The latest run id per row. When a row is re-tested before an older stream
+  // finishes, the older stream's results for that row are ignored.
   const rowRunIdsRef = useRef(new Map<string, number>());
   const nextRunIdRef = useRef(0);
   useEffect(() => {
@@ -274,8 +257,7 @@ export function useEvaluatorPreviewRuns({
       activePreviews.clear();
     };
   }, []);
-  // Subscribed so an edit to the prompt, model, mapping, or annotation config
-  // re-renders the bench and the fingerprint below moves with it.
+  // Subscribed so definition edits re-render and update the fingerprint.
   const definitionState = useEvaluatorStore(
     useShallow((state) => ({
       evaluator: state.evaluator,
@@ -297,8 +279,8 @@ export function useEvaluatorPreviewRuns({
     }),
     definitionState.evaluator.inputMapping
   );
-  // Checked with the stand-in name in place: a blank name is not what stops
-  // a test, only a configuration that would fail on the server.
+  // Validated with the preview name filled in, so a blank name doesn't block
+  // testing.
   const outputConfigErrors =
     codeEvaluatorId != null ||
     builtInEvaluatorId != null ||
@@ -317,8 +299,8 @@ export function useEvaluatorPreviewRuns({
       "Fix the evaluator's annotation configuration to test");
 
   /**
-   * Tests one request's worth of rows, each key once, in one stream; resolves
-   * with each row's finished run once the stream has settled them all.
+   * Tests one batch of rows in a single stream. Resolves with each row's
+   * finished run once all have settled.
    */
   const runOnBatch = (
     rows: readonly RecordedRunRow[]
@@ -366,8 +348,8 @@ export function useEvaluatorPreviewRuns({
       }
       return next;
     });
-    // What each row's run came to, for a caller (PXI) awaiting the batch;
-    // a row a newer run has taken over still reports this run's result.
+    // Returned to an awaiting caller (PXI). Includes rows a newer run has
+    // taken over.
     const finishedRuns = new Map<string, FinishedRecordedRun>();
     let resolveBatch: (
       runs: Map<string, FinishedRecordedRun>
@@ -428,7 +410,7 @@ export function useEvaluatorPreviewRuns({
           });
         }
         resolveBatch(finishedRuns);
-        // Rows a newer run has taken over are that run's to report on.
+        // Rows taken over by a newer run are left to that run.
         const ownedKeys = [...pendingKeys].filter(ownsRow);
         if (ownedKeys.length === 0) {
           return;
@@ -436,8 +418,8 @@ export function useEvaluatorPreviewRuns({
         for (const rowKey of ownedKeys) {
           rowRunIdsRef.current.delete(rowKey);
         }
-        // The definition could not run at all, so no row has a verdict
-        // from it: the error shows once, and the rows keep what they had.
+        // The evaluator could not run at all, so show one error and restore
+        // each row's previous result.
         setRunError(message);
         setRuns((current) => {
           const next = { ...current };
@@ -483,8 +465,8 @@ export function useEvaluatorPreviewRuns({
   };
 
   /**
-   * Tests the rows in as few streams as the server's subject cap allows;
-   * each row fills in as its result arrives.
+   * Tests rows in as few streams as the server's subject limit allows. Each
+   * row updates as its result arrives.
    */
   const runOnRows = async (
     rows: readonly RecordedRunRow[]

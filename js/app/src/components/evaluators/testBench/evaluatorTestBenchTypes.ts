@@ -3,7 +3,7 @@ import { isStringKeyedObject } from "@phoenix/typeUtils";
 import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 import { safelyParseJSON } from "@phoenix/utils/jsonUtils";
 
-/** One evaluator's verdict on one record, as the preview returns it. */
+/** One evaluator's result on one record, as returned by the preview. */
 export type RecordedRunResult = {
   readonly evaluatorName: string;
   readonly annotation: {
@@ -17,15 +17,14 @@ export type RecordedRunResult = {
 };
 
 /**
- * A run remembers the evaluator definition and the record data it was produced
- * by, so a later edit to the prompt, model, mapping, annotation config, or the
- * record's data can mark it stale instead of letting it sit beside inputs it
- * did not come from.
+ * A test run on one record. `fingerprint` captures the evaluator definition and
+ * record data it ran with, so the result can be marked stale after either
+ * changes.
  */
 export type RecordedRun = { fingerprint: string } & (
   | {
       status: "running";
-      /** The run this one replaces, if the record had been tested before. */
+      /** The record's previous finished run, if any. */
       previous?: FinishedRecordedRun;
     }
   | { status: "done"; results: RecordedRunResult[] }
@@ -34,15 +33,15 @@ export type RecordedRun = { fingerprint: string } & (
 
 export type FinishedRecordedRun = Exclude<RecordedRun, { status: "running" }>;
 
-/** A recent record the evaluator can be tested against. */
+/** A record the evaluator can be tested against. */
 export type RecordedRunRow = {
-  /** Stable identity: the record's node id, or {@link SAMPLE_ROW_KEY}. */
+  /** The record's node id, or {@link SAMPLE_ROW_KEY}. */
   key: string;
   /** The span's name, the trace's root span name, or the session's id. */
   name: string;
   /** The record's own identifier: span id, trace id, or session id. */
   recordId: string;
-  /** The row's one-line excerpt: the latest input, falling back to output. */
+  /** A one-line preview of the record's input, or its output. */
   snippet?: string;
   spanKind?: string;
   startTime?: string;
@@ -51,51 +50,37 @@ export type RecordedRunRow = {
   metric?: string;
   context: unknown;
   isSample: boolean;
-  /**
-   * Why this record has no context to bind against. Set only when the server
-   * cannot produce one, in which case a live evaluation would fail the same way.
-   */
+  /** Set when the server can't build a context for this record. */
   unavailableReason?: string;
-  /** An in-app path that opens the record in its own viewer. */
+  /** An in-app path to the record's page. */
   href?: string;
 };
 
 export const SAMPLE_ROW_KEY = "__sample__";
 
-/** The first page fits the record table without scrolling. */
-export const NUM_RECORDS_PER_PAGE = 10;
+/** Small enough that the first page fits the table without scrolling. */
+export const DEFAULT_NUM_RECORDS_PER_PAGE = 10;
 
-/**
- * What the Result column and the inspector say about one row, checked in the
- * order a test would fail: a record nothing can run on, a run in flight, a
- * mapping that binds nothing right now, then whatever the last run returned.
- *
- * A current missing input outranks an earlier verdict: the verdict came from
- * a definition that did not have the variable, and a test now would fail.
- */
 export type RecordedRunAnnotation = NonNullable<
   RecordedRunResult["annotation"]
 >;
 
+/** What a row shows as its result. See {@link getRecordedRunResultState}. */
 export type RecordedRunResultState =
   | { kind: "unavailable" }
   | { kind: "running" }
   | { kind: "missing"; count: number }
   | {
       kind: "annotated";
-      /** Every annotation the run produced, one per output, in order. */
+      /** The run's annotations, in output order. */
       annotations: RecordedRunAnnotation[];
-      /**
-       * What the outputs that produced no annotation said instead. An
-       * evaluator with several outputs can annotate with one and fail with
-       * another; the failure is kept so it is shown beside the verdict.
-       */
+      /** Errors from outputs that produced no annotation. */
       errors: string[];
       isStale: boolean;
     }
   | {
       kind: "failed";
-      /** What went wrong, as the server or the evaluator said it. */
+      /** The error message from the server or evaluator. */
       message: string;
       isStale: boolean;
     }
@@ -108,6 +93,11 @@ export function isRecordedRunStale(
   return run != null && run.fingerprint !== currentFingerprint;
 }
 
+/**
+ * Derives a row's result state, checking in order: unavailable, running,
+ * missing inputs, then the last run's result. Missing inputs win over an
+ * earlier result because a test run now would fail.
+ */
 export function getRecordedRunResultState({
   run,
   missingCount,
@@ -117,7 +107,7 @@ export function getRecordedRunResultState({
   run: RecordedRun | undefined;
   missingCount: number;
   isUnavailable: boolean;
-  /** The definition and record data the bench is showing now; see {@link RecordedRun}. */
+  /** The fingerprint of the current definition and record data. */
   currentFingerprint: string;
 }): RecordedRunResultState {
   if (isUnavailable) {
@@ -155,7 +145,7 @@ export function getRecordedRunResultState({
   return { kind: "idle" };
 }
 
-/** A row with its mapping checked against it and its run attached. */
+/** A row with its missing-input count, latest run and result state. */
 export type RecordedRunEntry = {
   row: RecordedRunRow;
   missingCount: number;
@@ -177,7 +167,7 @@ export type RecordedRunSummary = {
   notTested: number;
 };
 
-/** Adds up the rows' outcomes for the status line. */
+/** Counts the rows in each result state, for the header summary. */
 export function summarizeRecordedRuns(
   entries: readonly RecordedRunEntry[]
 ): RecordedRunSummary {
@@ -197,7 +187,7 @@ export function summarizeRecordedRuns(
         if (resultState.isStale) {
           summary.stale += 1;
         } else if (resultState.errors.length > 0) {
-          // An output that failed fails the record, whatever the others said.
+          // Any failed output counts the record as failed.
           summary.failed += 1;
         } else {
           summary.tested += 1;
@@ -217,7 +207,7 @@ export function summarizeRecordedRuns(
   return summary;
 }
 
-/** "3 tested · 1 stale · 2 not tested", dropping the parts that are zero. */
+/** Formats a summary like "3 tested · 1 stale · 2 not tested", omitting zeros. */
 export function formatRecordedRunSummary(summary: RecordedRunSummary): string {
   const parts: string[] = [];
   if (summary.tested > 0) {
@@ -239,21 +229,19 @@ export function formatRecordedRunSummary(summary: RecordedRunSummary): string {
 }
 
 /**
- * What the header's bulk button says. "All" is only claimed when every row
- * can run; otherwise the label counts what will run against what is listed,
- * so "Test 7 of 10" never reads as a bug. "Re-test" is the verb once every
- * row about to run already has a result.
+ * The bulk test button's label: "Test all N" when every row can run, otherwise
+ * "Test N of M". Uses "Re-test" when every runnable row already has a result.
  */
 export function formatBulkTestLabel({
   runnableCount,
   totalCount,
   isRetest,
 }: {
-  /** Listed rows that can run right now. */
+  /** Rows that can run now. */
   runnableCount: number;
-  /** Every listed row. */
+  /** All listed rows. */
   totalCount: number;
-  /** Whether every row about to run already has a result. */
+  /** Whether every runnable row already has a result. */
   isRetest: boolean;
 }): string {
   const verb = isRetest ? "Re-test" : "Test";
@@ -265,13 +253,13 @@ export function formatBulkTestLabel({
     : `${verb} ${runnableCount} of ${totalCount}`;
 }
 
-/** The leading characters a hex id is recognised by in a dense row. */
+/** How many leading characters of a hex id to show. */
 export const SHORT_ID_LENGTH = 8;
 
 /**
- * Span and trace ids are long hex strings a reader recognises by their head;
- * those are cut to {@link SHORT_ID_LENGTH}. A session id is whatever the
- * application chose, often a readable name, so it is shown whole.
+ * Shortens long hex ids (span and trace ids) to {@link SHORT_ID_LENGTH}
+ * characters. Other ids, such as session ids, are often readable names and
+ * are returned whole.
  */
 export function shortenRecordId(recordId: string): string {
   return /^[0-9a-f]{16,}$/i.test(recordId)
@@ -280,11 +268,9 @@ export function shortenRecordId(recordId: string): string {
 }
 
 /**
- * The server builds a span's context through the dataset-example conversion,
- * which wraps a plain-string `input.value` as `{ "input": "…" }` and a
- * plain-string output as `{ "output": "…" }`. A reader wants the text, not
- * the envelope, so a single-key object holding one string reads as that
- * string. Anything with more structure is left alone.
+ * Unwraps a single-key object holding a string to that string; returns other
+ * values unchanged. The server wraps a span's plain-string input and output as
+ * `{ "input": "…" }` and `{ "output": "…" }` when building its context.
  */
 export function unwrapSingleStringValue(value: unknown): unknown {
   if (!isStringKeyedObject(value)) {
@@ -299,10 +285,8 @@ export function unwrapSingleStringValue(value: unknown): unknown {
 }
 
 /**
- * The row excerpt for a record: its input, falling back to its output. An LLM
- * span's input often arrives as a serialized chat payload, so surface the
- * latest message's text rather than the raw JSON envelope; a plain string
- * arrives wrapped in a one-key object and is unwrapped the same way.
+ * A one-line preview of a record's input, or its output when there is no
+ * input. Chat payloads are reduced to the latest message's text.
  */
 export function getContextSnippet(context: unknown): string {
   if (!isStringKeyedObject(context)) {
@@ -315,13 +299,13 @@ export function getContextSnippet(context: unknown): string {
   );
 }
 
-/** The text a reader means when they point at a context value. */
+/** Unwraps a context value and extracts the latest message from a chat payload. */
 export function toReadableValue(value: unknown): unknown {
   const unwrapped = unwrapSingleStringValue(value);
   return getLatestMessageText(unwrapped) ?? unwrapped;
 }
 
-/** The text of the last non-empty message in a chat payload, if it is one. */
+/** The last non-empty message text in a chat payload, or null if it is not one. */
 function getLatestMessageText(value: unknown): string | null {
   const payload =
     typeof value === "string" && value.trimStart().startsWith("{")

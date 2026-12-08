@@ -24,14 +24,14 @@ import {
 } from "@phoenix/components/evaluators/testBench/EvaluatorRecordTable";
 import {
   EvaluatorTestBench,
-  EvaluatorTestBenchBulkTestButton,
-  EvaluatorTestBenchFallback,
+  EvaluatorBulkTestButton,
+  EvaluatorTestBenchSkeleton,
   EvaluatorTestBenchHeader,
   useEvaluatorTestBench,
 } from "@phoenix/components/evaluators/testBench/EvaluatorTestBench";
 import {
   formatRecordedRunSummary,
-  NUM_RECORDS_PER_PAGE,
+  DEFAULT_NUM_RECORDS_PER_PAGE,
   type RecordedRunEntry,
   type RecordedRunRow,
   SAMPLE_ROW_KEY,
@@ -53,7 +53,7 @@ import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 
 type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
 
-/** Which PXI test tool the bench answers, for an evaluator kind that has one. */
+/** The PXI test tool to register, for evaluator kinds that have one. */
 export type DatasetEvaluatorAgentTest =
   | { kind: "llm" }
   | { kind: "code"; isDraftMounted: () => boolean };
@@ -63,15 +63,15 @@ type DatasetEvaluatorTestBenchProps = Omit<
   "codeEvaluatorId"
 > & {
   agentTest?: DatasetEvaluatorAgentTest;
-  /** The variables an example must bind to run; every declared one when unset. */
+  /** The variables an example must map to run; defaults to all declared variables. */
   requiredVariables?: string[];
+  /** How many examples to load initially and on each "Load more". */
+  numRecordsPerPage?: number;
 };
 
 /**
- * The right pane of a dataset evaluator form: the dataset's examples, one per
- * row, with a docked inspector for the focused one. Each example is tested as
- * an experiment would run it, against a sample task output the author can
- * edit, so the evaluator can be checked before it is saved.
+ * Tests an unsaved dataset evaluator against the dataset's examples, as an
+ * experiment would run it, using an editable sample task output.
  *
  * Requires `dataset` to be set in the evaluator store.
  */
@@ -81,7 +81,7 @@ export function DatasetEvaluatorTestBench(
   return (
     <Suspense
       fallback={
-        <EvaluatorTestBenchFallback
+        <EvaluatorTestBenchSkeleton
           loadingLabel="Loading examples"
           header={
             <EvaluatorTestBenchHeader
@@ -100,9 +100,10 @@ export function DatasetEvaluatorTestBench(
   );
 }
 
-function DatasetEvaluatorTestBenchContent(
-  props: DatasetEvaluatorTestBenchProps
-) {
+function DatasetEvaluatorTestBenchContent({
+  numRecordsPerPage = DEFAULT_NUM_RECORDS_PER_PAGE,
+  ...props
+}: DatasetEvaluatorTestBenchProps) {
   const { datasetId, splitIds } = useEvaluatorStore(
     useShallow((state) => {
       invariant(state.dataset, "a dataset is required to test the evaluator");
@@ -129,7 +130,7 @@ function DatasetEvaluatorTestBenchContent(
         }
       }
     `,
-    { datasetId, splitIds, first: NUM_RECORDS_PER_PAGE }
+    { datasetId, splitIds, first: numRecordsPerPage }
   );
   invariant(data.dataset.name != null, "the evaluator's dataset was not found");
   return (
@@ -139,6 +140,7 @@ function DatasetEvaluatorTestBenchContent(
       datasetName={data.dataset.name}
       exampleCount={data.dataset.exampleCount ?? 0}
       examplesRef={data.dataset}
+      numRecordsPerPage={numRecordsPerPage}
     />
   );
 }
@@ -149,12 +151,14 @@ function DatasetExamplesBench({
   exampleCount,
   examplesRef,
   agentTest,
+  numRecordsPerPage,
   ...definition
 }: DatasetEvaluatorTestBenchProps & {
   datasetId: string;
   datasetName: string;
   exampleCount: number;
   examplesRef: DatasetEvaluatorTestBench_examples$key;
+  numRecordsPerPage: number;
 }) {
   const { data, hasNext, isLoadingNext, loadNext } = usePaginationFragment<
     DatasetEvaluatorTestBenchExamplesQuery,
@@ -297,7 +301,7 @@ function DatasetExamplesBench({
           blocker={runBlocker}
           runError={runError}
           action={
-            <EvaluatorTestBenchBulkTestButton
+            <EvaluatorBulkTestButton
               entries={entries}
               runnableEntries={runnableEntries}
               isDisabled={!isRunnable}
@@ -321,7 +325,7 @@ function DatasetExamplesBench({
           onRunRow={(row) => void runOnRows([row])}
           hasMore={hasNext}
           isLoadingMore={isLoadingNext}
-          onLoadMore={() => loadNext(NUM_RECORDS_PER_PAGE)}
+          onLoadMore={() => loadNext(numRecordsPerPage)}
         />
       }
       inspector={
@@ -356,9 +360,8 @@ function DatasetExamplesBench({
 type ExampleRow = RecordedRunRow & { context: DatasetEvaluatorMappingSource };
 
 /**
- * An example as the bench lists it: what an experiment would hand the
- * evaluator, with the author's edits applied. It is named by its input and
- * excerpted by its reference output.
+ * Builds a row from an example with the user's edits applied. The row is named
+ * by the example's input, and its snippet is the reference output.
  */
 function toExampleRow({
   key,
@@ -421,9 +424,8 @@ function ExampleSourceEditor({
 }
 
 /**
- * Answers the PXI tool that tests the evaluator draft, on the focused
- * example, so a test PXI starts shows on the bench like one the author
- * started.
+ * Registers the PXI tool that tests the evaluator draft on the focused
+ * example, so its result shows in the table like a manual test.
  */
 function useRegisterAgentTest({
   agentTest,

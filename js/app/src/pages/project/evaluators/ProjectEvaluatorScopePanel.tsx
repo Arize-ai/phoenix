@@ -21,7 +21,7 @@ import type { ProjectEvaluatorScopePanelTraceCountQuery } from "@phoenix/pages/p
 import type { ProjectEvaluatorScopePanelTracesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorScopePanelTracesQuery.graphql";
 import {
   ProjectEvaluatorTestBench,
-  ProjectEvaluatorTestBenchFallback,
+  ProjectEvaluatorTestBenchSkeleton,
   type TestBenchHeaderProps,
   type TimeWindow,
   useProjectEvaluatorPreview,
@@ -128,7 +128,7 @@ export const ProjectEvaluatorScopePanel = ({
     <ProjectEvaluatorBenchRegistryContext.Provider value={benchRegistry}>
       <div css={panelCSS}>
         <Suspense
-          fallback={<ProjectEvaluatorTestBenchFallback {...headerProps} />}
+          fallback={<ProjectEvaluatorTestBenchSkeleton {...headerProps} />}
         >
           {codeEvaluatorId || inlineCode || decision ? (
             <RecordSource {...sourceProps} />

@@ -1,7 +1,7 @@
 import { useState, useTransition } from "react";
 
 import {
-  NUM_RECORDS_PER_PAGE,
+  DEFAULT_NUM_RECORDS_PER_PAGE,
   type RecordedRunRow,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 
@@ -25,13 +25,16 @@ type LoadMoreState = {
  * @param params - what the record query reads under
  * @param params.filterCondition - the scope's filter condition, as the form holds it
  * @param params.timeWindowStartISOTimestamp - the ISO 8601 timestamp the time window starts at
+ * @param params.numRecordsPerPage - how many records the first page and each "Load more" add
  */
 export function useLoadMoreRecords({
   filterCondition,
   timeWindowStartISOTimestamp,
+  numRecordsPerPage = DEFAULT_NUM_RECORDS_PER_PAGE,
 }: {
   filterCondition: string;
   timeWindowStartISOTimestamp: string;
+  numRecordsPerPage?: number;
 }) {
   // The record query trims the filter, so whitespace typed around it reads
   // the same records and must not start again at the first page.
@@ -39,7 +42,7 @@ export function useLoadMoreRecords({
   const firstPageState: LoadMoreState = {
     filterCondition: trimmedFilterCondition,
     timeWindowStartISOTimestamp,
-    numRecordsToLoad: NUM_RECORDS_PER_PAGE,
+    numRecordsToLoad: numRecordsPerPage,
     listedRows: [],
   };
   const [storedState, setStoredState] = useState(firstPageState);
@@ -102,7 +105,7 @@ export function useLoadMoreRecords({
       startLoadMoreTransition(() =>
         setStoredState({
           ...firstPageState,
-          numRecordsToLoad: numRecordsToLoad + NUM_RECORDS_PER_PAGE,
+          numRecordsToLoad: numRecordsToLoad + numRecordsPerPage,
           listedRows,
         })
       ),

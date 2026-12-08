@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import {
-  NUM_RECORDS_PER_PAGE,
+  DEFAULT_NUM_RECORDS_PER_PAGE,
   type RecordedRunRow,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { useLoadMoreRecords } from "@phoenix/pages/project/evaluators/useLoadMoreRecords";
@@ -99,7 +99,9 @@ describe("useLoadMoreRecords", () => {
       hasNextPage: true,
     });
 
-    expect(loadMoreRecords.numRecordsToLoad).toBe(2 * NUM_RECORDS_PER_PAGE);
+    expect(loadMoreRecords.numRecordsToLoad).toBe(
+      2 * DEFAULT_NUM_RECORDS_PER_PAGE
+    );
     expect(rows.map(({ name }) => name)).toEqual([
       ...FIRST_PAGE_NAMES,
       ...arrivedNames,
@@ -188,7 +190,7 @@ describe("useLoadMoreRecords", () => {
     renderLoadMoreRecords(next);
     const loadedRows = makeRows(makeNames({ prefix: "other", count: 10 }));
 
-    expect(loadMoreRecords.numRecordsToLoad).toBe(NUM_RECORDS_PER_PAGE);
+    expect(loadMoreRecords.numRecordsToLoad).toBe(DEFAULT_NUM_RECORDS_PER_PAGE);
     expect(
       loadMoreRecords.keepListedRowsFirst({ loadedRows, hasNextPage: true })
     ).toEqual(loadedRows);
@@ -200,7 +202,9 @@ describe("useLoadMoreRecords", () => {
 
     renderLoadMoreRecords({ filterCondition: "span_kind == 'LLM' " });
 
-    expect(loadMoreRecords.numRecordsToLoad).toBe(2 * NUM_RECORDS_PER_PAGE);
+    expect(loadMoreRecords.numRecordsToLoad).toBe(
+      2 * DEFAULT_NUM_RECORDS_PER_PAGE
+    );
   });
 
   it("starts at the first page on going back to an earlier filter", () => {
@@ -210,6 +214,6 @@ describe("useLoadMoreRecords", () => {
     renderLoadMoreRecords({ filterCondition: "span_kind == 'TOOL'" });
     renderLoadMoreRecords();
 
-    expect(loadMoreRecords.numRecordsToLoad).toBe(NUM_RECORDS_PER_PAGE);
+    expect(loadMoreRecords.numRecordsToLoad).toBe(DEFAULT_NUM_RECORDS_PER_PAGE);
   });
 });

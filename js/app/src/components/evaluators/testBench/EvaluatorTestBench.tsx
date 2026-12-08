@@ -43,17 +43,15 @@ import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
- * The records a test bench lists, each with its mapping checked against it
- * and its preview run attached, and the runs that test them.
+ * Pairs each record with its missing-input count, its latest test run and its
+ * result state, and runs tests against them. The focused record also feeds the
+ * input mapping editor, so paths are suggested and checked against its data.
  *
- * The focused row is also the mapping source, so the input mapping beside the
- * bench is authored and diagnosed against a real context.
- *
- * @param params - the bench's rows and the evaluator they are tested with
- * @param params.rows - the records listed, in order
- * @param params.recordKind - the kind of record the rows are, bound with the focused row's context
- * @param params.focusedKey - the focused row's key; the first row when it is not listed
- * @param params.requiredVariables - the variables a row must bind before it can run
+ * @param params - the records and the evaluator to test them with
+ * @param params.rows - the records to list, in order
+ * @param params.recordKind - the kind of record the rows are
+ * @param params.focusedKey - the focused row's key; defaults to the first row
+ * @param params.requiredVariables - the variables a row must map before it can run
  */
 export function useEvaluatorTestBench({
   rows,
@@ -103,25 +101,20 @@ export function useEvaluatorTestBench({
       }),
     };
   });
-  // The bulk test runs what a row's own button could: a record the server
-  // built no context for, or whose mapping binds nothing, is left out. One
-  // row at a time is a click on that row's own button.
   const runnableEntries = entries.filter(isRecordedRunEntryRunnable);
+  const focusedEntry =
+    entries.find(({ row }) => row.key === focusedRow?.key) ?? null;
   return {
     ...previewRuns,
     entries,
     runnableEntries,
-    focusedEntry:
-      entries.find(({ row }) => row.key === focusedRow?.key) ?? null,
+    focusedEntry,
     inputMapping,
   };
 }
 
-/**
- * The bench's one action: test every row that can run, or re-test them once
- * each has a result.
- */
-export function EvaluatorTestBenchBulkTestButton({
+/** Tests every runnable row, or re-tests them once they all have a result. */
+export function EvaluatorBulkTestButton({
   entries,
   runnableEntries,
   isDisabled,
@@ -155,10 +148,8 @@ export function EvaluatorTestBenchBulkTestButton({
 }
 
 /**
- * The title row, then one line that says everything about the list: what it
- * holds, how many are listed, how the tests stand, and that nothing here is
- * saved. Anything that stops a test from starting sits on its own line, in
- * the warning colour, because it is the one sentence the author has to act on.
+ * The title and bulk test button, a summary of the records and their results,
+ * and a warning when something prevents tests from running.
  */
 export function EvaluatorTestBenchHeader({
   title,
@@ -169,14 +160,14 @@ export function EvaluatorTestBenchHeader({
   action,
 }: {
   title: string;
-  /** The start of the summary line, which says what the bench lists. */
+  /** The start of the summary line, describing the records listed. */
   summaryLead: ReactNode;
   /** The rest of the summary line; null parts are left out. */
   summaryParts: readonly (string | null)[];
   blocker: string | null;
   /** Why the last test could not run at all; the same for every row. */
   runError?: string | null;
-  /** The bench's test button, beside the title. */
+  /** The bulk test button. */
   action: ReactNode;
 }) {
   return (
@@ -217,13 +208,9 @@ export function EvaluatorTestBenchHeader({
 }
 
 /**
- * The right pane of an evaluator form: the records the evaluator can be
- * tested on, one per row, with a docked inspector for the focused one. It
- * answers, before the evaluator is saved, what the evaluator receives from
- * each record and what it returns.
- *
- * Results are named the way the bench names its preview runs, whatever kind
- * of evaluator ran them; a form's provided output configs still apply.
+ * Tests an unsaved evaluator against real records: lists the records with
+ * their results, and shows the inputs the evaluator receives from the focused
+ * record and what it returned.
  */
 export function EvaluatorTestBench({
   header,
@@ -239,10 +226,7 @@ export function EvaluatorTestBench({
   records: ReactNode;
   /** The focused record's inspector. */
   inspector: ReactNode;
-  /**
-   * True while a change to what the bench lists is loading: the header stays
-   * and the records and inspector give way to their loading state.
-   */
+  /** Shows the loading state under the header while new records load. */
   isPending?: boolean;
   /** Names what is loading, for assistive technology. */
   loadingLabel: string;
@@ -290,8 +274,8 @@ export function EvaluatorTestBench({
   );
 }
 
-/** A bench whose records have not loaded yet: its header over the loading state. */
-export function EvaluatorTestBenchFallback({
+/** The header over a loading state, shown until the records load. */
+export function EvaluatorTestBenchSkeleton({
   header,
   loadingLabel,
 }: {
@@ -306,7 +290,6 @@ export function EvaluatorTestBenchFallback({
   );
 }
 
-/** Stands in for the records and the inspector while they load. */
 function EvaluatorTestBenchLoadingBody({
   "aria-label": ariaLabel,
 }: {
@@ -324,11 +307,7 @@ function EvaluatorTestBenchLoadingBody({
   );
 }
 
-/**
- * Floors in pixels for the split under the bench header: the table keeps its
- * header and two rows, the inspector its header and the first input, however
- * short the screen.
- */
+/** Keeps the table's header and two rows, and the inspector's first input, visible. */
 const RECORDS_PANEL_MIN_SIZE = "160px";
 const INSPECTOR_PANEL_MIN_SIZE = "200px";
 
@@ -363,8 +342,6 @@ const evaluatorTestBenchCSS = css`
     display: flex;
     flex-direction: column;
     min-height: 0;
-    // The resizable panel scrolls if its content outgrows it; like the
-    // regions inside it, it neither bounces nor chains out to the dialog.
     overscroll-behavior: none;
   }
   .test-bench__loading {

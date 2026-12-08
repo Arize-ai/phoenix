@@ -38,12 +38,8 @@ import { prependBasename } from "@phoenix/utils/routingUtils";
 import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /**
- * The docked detail of the focused record: what each variable resolved to,
- * and the record's data to map from. It sits in a fixed region so arrowing
- * through records reads each in the same place. The verdict is not repeated
- * here: the record's row above already carries it with its explanation, the
- * way a span carries its name and excerpt. The header keeps the record's own
- * Test button, so the record being read can be run without finding its row.
+ * Shows the focused record: its name, last test result and a Test button,
+ * then the caller's details, such as resolved variables and the record's data.
  */
 export function EvaluatorRecordInspector({
   entry,
@@ -55,20 +51,19 @@ export function EvaluatorRecordInspector({
   onRun,
 }: {
   entry: RecordedRunEntry;
-  /** What the record is, in prose: "span", "example". */
+  /** The record's noun for UI text, e.g. "span" or "example". */
   recordNoun: string;
-  /** The token before the record's name that says what kind of record it is. */
+  /** A token showing the record's kind, before its name. */
   recordToken: ReactNode;
-  /** What the evaluator reads from the record, under the header. */
+  /** The record's details, shown below the header. */
   details: ReactNode;
   isRunnable: boolean;
-  /** Why nothing can run right now, shown on the disabled Test button. */
+  /** Why no test can run; shown on the disabled Test button. */
   runBlocker: string | null;
   onRun: () => void;
 }) {
   const { row, run, resultState } = entry;
-  // A re-test in flight still counts: the button keeps its label, so it does
-  // not change width under the pointer while the test runs.
+  // Includes a re-test in progress, so the label doesn't change mid-run.
   const hasResult =
     run != null && (run.status !== "running" || run.previous != null);
   const testBlocker = getRowTestBlocker({
@@ -91,7 +86,7 @@ export function EvaluatorRecordInspector({
               {row.name}
             </span>
             {row.isSample ? <Token size="S">Sample</Token> : null}
-            {/* A session is named by its id; repeating it says nothing. */}
+            {/* Sessions are named by their id; don't show it twice. */}
             {!row.isSample && row.recordId !== row.name ? (
               <span className="record-inspector__id">
                 <IDBadge
@@ -116,9 +111,8 @@ export function EvaluatorRecordInspector({
         </div>
         <div className="record-inspector__actions">
           <LastTestResult entry={entry} />
-          {/* The record's href is an app path; opened in a new tab it leaves
-              the router, so the root path the app is served under is added
-              here. */}
+          {/* A new tab bypasses the router, so the app path needs the
+              basename. */}
           {row.href ? (
             <ExternalLink href={prependBasename(row.href)}>
               Open {recordNoun}
@@ -146,10 +140,7 @@ export function EvaluatorRecordInspector({
   );
 }
 
-/**
- * The inspector's Test button, in its header beside the record it runs: the
- * one obvious way to run the record being read.
- */
+/** Tests the focused record. */
 function TestButton({
   recordNoun,
   isRunning,
@@ -168,8 +159,7 @@ function TestButton({
       size="S"
       variant="primary"
       leadingVisual={
-        // A spinner in the icon's place rather than a "Testing…" label, so
-        // the button keeps its width while it runs.
+        // A spinner rather than a "Testing…" label keeps the button's width.
         isRunning ? (
           <ProgressCircle isIndeterminate size="S" aria-label="Testing" />
         ) : (
@@ -180,9 +170,8 @@ function TestButton({
       onPress={onRun}
       aria-label={isRetest ? "Re-test" : "Test"}
     >
-      {/* Both labels take the same cell and only one shows, so the button is
-          as wide as "Re-test" from the start and does not grow when the
-          first result turns it into one. */}
+      {/* Both labels share a grid cell with one hidden, so the button is
+          always as wide as "Re-test". */}
       <span className="record-inspector__test-label" aria-hidden>
         <span data-active={!isRetest}>Test</span>
         <span data-active={isRetest}>Re-test</span>
@@ -204,13 +193,10 @@ function TestButton({
 }
 
 /**
- * What the last test of this record said, beside the button that runs it,
- * so a test started from here shows its outcome here too. It mirrors the
- * row's Result cell: the verdict chip, or an error with its message on
- * hover. While a test runs the segment holds its place under a skeleton:
- * a re-test keeps the previous result laid out, hidden, so the skeleton is
- * exactly its size; a first test reserves a chip's worth of room. Before the
- * first test there is no segment.
+ * The record's last test result: annotation chips, or "Error" with the message
+ * on hover. While a test runs, a skeleton keeps the space: sized to the hidden
+ * previous result on a re-test, or to a typical chip on a first test. Renders
+ * nothing before the first test.
  */
 function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
   const { resultState: state, run } = entry;
@@ -266,12 +252,11 @@ function LastTestResult({ entry }: { entry: RecordedRunEntry }) {
   );
 }
 
-/** A compact chip's height: its pill, without the button's padding. */
+/** A compact chip's pill height, excluding the button's padding. */
 const CHIP_HEIGHT = 24;
 /**
- * Room for a first verdict before its size is known: the chip a new
- * evaluator's stand-in name and a label and score take, so the common case
- * lands without moving the header.
+ * Skeleton width before a first result: about a chip with the placeholder
+ * evaluator name, a label and a score, so the header usually doesn't shift.
  */
 const FIRST_RESULT_SKELETON_WIDTH = 232;
 
@@ -309,7 +294,7 @@ function LastTestResultValue({
   );
 }
 
-/** A section of the inspector's details: its title, and what it holds. */
+/** A section title in the inspector's details, with an optional description. */
 export function EvaluatorRecordInspectorSectionTitle({
   title,
   description,
@@ -343,8 +328,8 @@ const inspectorCSS = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
-    // The same height as the table header above it so the two bands line up,
-    // but a plain band: painted like a table header it reads as a second grid.
+    // Matches the table header's height so they line up, but not its styling,
+    // which would read as a second table.
     box-sizing: border-box;
     min-height: var(--global-table-header-height);
     padding: var(--global-dimension-size-50) var(--global-dimension-size-200);
@@ -355,11 +340,10 @@ const inspectorCSS = css`
       white-space: nowrap;
     }
   }
-  // The record keeps at least its basis beside the actions; with less room
-  // than that, the actions drop onto a line of their own. Within it, the age
-  // and latency show only where they fit whole: the row wraps them onto lines
-  // its one-line height clips. They are plain text, so nothing focusable is
-  // ever clipped, and clip rather than hidden leaves nothing to scroll.
+  // When the record can't keep its basis width, the actions wrap to their own
+  // line. Age and latency wrap onto lines the fixed height clips, so they show
+  // only when they fit. They aren't focusable, so clipping hides nothing
+  // interactive; "clip" rather than "hidden" avoids a scroll container.
   .record-inspector__record {
     flex: 1 1 var(--global-dimension-size-1600);
     min-width: 0;
@@ -371,12 +355,10 @@ const inspectorCSS = css`
     column-gap: var(--global-dimension-size-100);
     height: var(--global-button-height-s);
     overflow: clip;
-    // Room for the id's focus ring where the id ends the line: the quiet
-    // badge already reaches past its own box by its hover padding.
+    // Room for the id badge's focus ring, which extends past its box.
     padding-inline-end: var(--global-dimension-size-100);
   }
-  // Always first on the record's line, so it shrinks to fit rather than wrap:
-  // the name truncates and the id stays.
+  // Shrinks rather than wraps, so the name truncates and the id stays.
   .record-inspector__title {
     flex: 0 1 auto;
     min-width: 0;
@@ -396,8 +378,8 @@ const inspectorCSS = css`
     font-weight: 600;
     color: var(--global-text-color-900);
   }
-  // Where the id would leave the name under 64px beside the widest kind
-  // token, the id goes too.
+  // Hide the id where it would leave the name under 64px beside the widest
+  // kind token.
   @container (width < 240px) {
     .record-inspector__id {
       display: none;
@@ -416,7 +398,7 @@ const inspectorCSS = css`
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    // No bounce at the ends, and no scroll chaining out to the dialog.
+    // No overscroll bounce or scroll chaining to the dialog.
     overscroll-behavior: none;
     padding: var(--global-dimension-size-150) var(--global-dimension-size-200)
       var(--global-dimension-size-200);
@@ -426,10 +408,9 @@ const inspectorCSS = css`
     flex-direction: column;
     gap: var(--global-dimension-size-300);
   }
-  // A segment of its own, set off from the record's name by a rule. Its basis
-  // keeps a wide chip whole beside the link and button until it truncates;
-  // a narrower result, such as an error, is never laid out wider than itself,
-  // so it does not push them onto a line of their own.
+  // The basis keeps a wide chip whole until it has to truncate; max-content
+  // stops a narrow result, like an error, from growing and wrapping the
+  // actions.
   .record-inspector__last-result {
     display: flex;
     flex-direction: row;
@@ -441,8 +422,7 @@ const inspectorCSS = css`
     padding-inline-start: var(--global-dimension-size-200);
     border-inline-start: 1px solid var(--global-border-color-default);
     align-self: stretch;
-    // The error, error count, and stale note, each behind its tooltip
-    // trigger, keep their words on one line.
+    // Keeps the error, error count and stale note triggers on one line.
     > [role="button"] {
       flex: none;
       white-space: nowrap;
@@ -451,9 +431,8 @@ const inspectorCSS = css`
       opacity: 0.5;
     }
   }
-  // Several outputs wrap onto lines of their own, as the Result column stacks
-  // them, rather than squeeze each other: a chip truncates its name only when
-  // it is alone on its line, so its value is never cut.
+  // Chips wrap rather than squeeze each other, so a chip only truncates when
+  // it is alone on its line, and its value is never cut.
   .record-inspector__last-result-chips {
     flex: 0 1 auto;
     min-width: 0;
@@ -463,9 +442,8 @@ const inspectorCSS = css`
     align-items: center;
     gap: var(--global-dimension-size-75);
   }
-  // The previous result keeps its room but not its looks; the skeleton
-  // over it is the chip's pill: its width, a pill's height, and centred on
-  // the header's middle line like everything else in it.
+  // The hidden previous result holds the space; the skeleton overlays it at a
+  // pill's height, vertically centered.
   .record-inspector__last-result-placeholder {
     position: relative;
     display: flex;
@@ -500,9 +478,8 @@ const inspectorCSS = css`
       visibility: hidden;
     }
   }
-  // On a line of their own the actions stay at the end. Where even that line
-  // is short, the result chip truncates its evaluator's name, and below its
-  // basis the link and Test button wrap under it rather than clip its value.
+  // Right-aligned when wrapped. On a narrow line the result chip truncates
+  // first, then the link and Test button wrap below it.
   .record-inspector__actions {
     flex: 0 1 auto;
     min-width: 0;
@@ -514,8 +491,7 @@ const inspectorCSS = css`
     align-items: center;
     gap: var(--global-dimension-size-50) var(--global-dimension-size-200);
   }
-  // The same register as the table header above: one heading style for the
-  // dense half of the dialog rather than a third one.
+  // Matches the table header's text style.
   .record-inspector__section-title {
     margin: 0;
     font-size: var(--global-font-size-s);

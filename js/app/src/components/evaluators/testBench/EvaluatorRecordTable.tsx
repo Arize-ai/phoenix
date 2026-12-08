@@ -32,30 +32,24 @@ import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
-/** The columns that split whatever width the fixed-size columns leave. */
+/** Columns that share the width left by the fixed-size columns. */
 const FLEXIBLE_COLUMN_IDS: ReadonlySet<string> = new Set(["name", "result"]);
 
-/**
- * The least a flexible column shrinks to: room for its header and the start
- * of its value. Below it, the table scrolls sideways instead.
- */
+/** A flexible column's minimum width; below it the table scrolls sideways. */
 const FLEXIBLE_COLUMN_MIN_WIDTH = 128;
 
-/** Whether the key chord that tests the focused row was pressed. */
+/** Whether the event is ⌘/Ctrl+Enter, which tests the focused row. */
 export function isRunRowKeyChord(event: KeyboardEvent): boolean {
   return event.key === "Enter" && (event.metaKey || event.ctrlKey);
 }
 
 /**
- * The records the evaluator would run on, one per row, dense enough to scan.
- * Clicking a row focuses it in the inspector below. The test control sits at
- * the end of the row with the result it produces, so the two read as one
- * thing; the header's button tests every row that can run. Arrow keys move
- * the focused row and ⌘/Ctrl+Enter tests it. Plain Enter does nothing: it
- * conventionally selects, and the row is already selected.
+ * Lists records with their test results. Clicking a row focuses it; arrow keys
+ * move the focus and ⌘/Ctrl+Enter tests the focused row. Plain Enter does
+ * nothing, since the row is already selected.
  *
- * The record's own columns come from the caller; the Result column, with
- * each row's test control, always comes last.
+ * The caller supplies the record columns; the Result column, with each row's
+ * test button, is always last.
  */
 export function EvaluatorRecordTable({
   entries,
@@ -71,28 +65,28 @@ export function EvaluatorRecordTable({
   isLoadingMore,
   onLoadMore,
 }: {
-  /** The rows with their mapping and run state already derived. */
+  /** The rows, with missing-input counts and runs already derived. */
   entries: readonly RecordedRunEntry[];
   /**
-   * The columns that describe the record. A column with the id `name` shares
-   * the width left over with the Result column; the others take their size.
+   * Columns describing the record. A column with id `name` shares the
+   * remaining width with the Result column; others use their set size.
    */
   recordColumns: ColumnDef<RecordedRunEntry>[];
-  /** What one row is, in prose: "span", "example". */
+  /** The record's noun for UI text, e.g. "span" or "example". */
   recordNoun: string;
   "aria-label": string;
   focusedRowKey: string | null;
   onFocusRow: (rowKey: string) => void;
   isRunnable: boolean;
-  /** Why no row can run right now, shown on each disabled test button. */
+  /** Why no row can run; shown on each disabled test button. */
   runBlocker: string | null;
   onRunRow: (row: RecordedRunRow) => void;
   hasMore: boolean;
   isLoadingMore: boolean;
   onLoadMore: () => void;
 }) {
-  // TanStack's table instance hands back functions the compiler cannot
-  // memoize without leaving stale rows; the table is cheap to re-derive.
+  // Not memoized: the compiler can't memoize TanStack's table functions
+  // without leaving stale rows, and the table is cheap to rebuild.
   const tableData = entries as RecordedRunEntry[];
   const columns: ColumnDef<RecordedRunEntry>[] = [
     ...recordColumns,
@@ -150,9 +144,8 @@ export function EvaluatorRecordTable({
         aria-label={ariaLabel}
         data-testid="evaluator-record-table"
       >
-        {/* Fixed layout reads the column widths from here: every column but
-            the name and result takes its size, and those two split what is
-            left. */}
+        {/* Fixed table layout reads column widths from here: name and result
+            split the width the sized columns leave. */}
         <colgroup>
           {leafColumns.map((column) => (
             <col
@@ -195,7 +188,7 @@ export function EvaluatorRecordTable({
                 onClick={() => onFocusRow(row.key)}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) {
-                    // A control inside the row owns its own keys.
+                    // Controls inside the row handle their own keys.
                     return;
                   }
                   if (event.key === "ArrowDown") {
@@ -217,8 +210,8 @@ export function EvaluatorRecordTable({
             );
           })}
           {hasMore ? (
-            // Spans exactly the table's columns: a larger span would add
-            // phantom columns that the fixed layout hands width to.
+            // colSpan must equal the column count: a larger span adds phantom
+            // columns that the fixed layout gives width to.
             <tr>
               <td colSpan={columns.length} className="record-table__load-more">
                 <LoadMoreButton
@@ -234,10 +227,7 @@ export function EvaluatorRecordTable({
   );
 }
 
-/**
- * The record's name column: its name on the first line, marked when it is a
- * stand-in sample, over a one-line excerpt of what it holds.
- */
+/** The name column: the record's name, a Sample token if needed, and its snippet. */
 export function getRecordNameColumn({
   header,
 }: {
@@ -265,9 +255,8 @@ export function getRecordNameColumn({
 }
 
 /**
- * Why this row cannot be tested right now, or null when it can. The record's
- * own reasons come first: a context the server could not build, then a
- * mapping with nothing to read, then whatever stops every row.
+ * Why the row can't be tested, or null if it can. Checks, in order: no
+ * context, missing inputs, then whatever blocks every row.
  */
 export function getRowTestBlocker({
   entry,
@@ -293,10 +282,7 @@ export function getRowTestBlocker({
   return null;
 }
 
-/**
- * The row's test control: a play icon before the first run, a refresh icon
- * once a result exists, and a spinner while a test is in flight.
- */
+/** The row's test button: play, refresh once tested, or a spinner while running. */
 function TestRowButton({
   entry,
   recordNoun,
@@ -312,7 +298,7 @@ function TestRowButton({
 }) {
   const { row, run, resultState } = entry;
   if (resultState.kind === "running") {
-    // In a box the button's size, so the cell's value keeps its width.
+    // Same size as the button, so the result keeps its width.
     return (
       <span className="result-cell__running">
         <ProgressCircle isIndeterminate size="S" aria-label="Testing" />
@@ -330,8 +316,7 @@ function TestRowButton({
     <IconButton
       size="S"
       aria-label={
-        // Recent records commonly share a name; suffix the record id so
-        // each row's button has a distinct accessible name.
+        // Records often share a name, so add the id for a unique accessible name.
         row.isSample
           ? `Test evaluator on ${row.name}`
           : `Test evaluator on ${row.name}, ${recordNoun} ${shortenRecordId(
@@ -346,8 +331,8 @@ function TestRowButton({
   );
   return (
     <TooltipTrigger delay={500}>
-      {/* A disabled button takes no pointer events, so the reason it is
-          disabled hangs off a wrapper that does. */}
+      {/* A disabled button gets no pointer events, so the tooltip needs a
+          wrapper. */}
       {blocker != null ? <TriggerWrap>{button}</TriggerWrap> : button}
       <Tooltip placement="start">
         <TooltipArrow />
@@ -360,13 +345,9 @@ function TestRowButton({
 }
 
 /**
- * The Result column: what the last test said, in plain words, with the
- * control that produces it at the end of the row. A verdict reads like the
- * name column beside it: the chip on the first line and the explanation
- * under it, cut to one line with the whole of it on hover; an error puts its
- * message in the same place. The annotation chip is the only coloured thing
- * here; the states around it are text, so a row that cannot run yet does not
- * shout over one that failed.
+ * The Result cell: the last test's result and the row's test button. A result
+ * shows its annotation chips over a one-line explanation or error message.
+ * Other states are plain text, so only the annotation chips are colored.
  */
 function RecordedRunResultCell({
   entry,
@@ -401,11 +382,10 @@ function RecordedRunResultValue({ entry }: { entry: RecordedRunEntry }) {
   const { resultState: state } = entry;
   switch (state.kind) {
     case "annotated": {
-      // A failed output says more than a passing one's explanation, so its
-      // message takes the line under the chips when there is one.
+      // An output error takes priority over the explanation line.
       const firstError = state.errors[0];
-      // Several outputs stack one per line, which takes the explanation's
-      // line; the explanation is still in each chip's popover.
+      // Stacked chips use the explanation's line; each chip's popover still
+      // has its explanation.
       const isStacked = state.annotations.length > 1;
       const explanation = isStacked
         ? undefined
@@ -476,12 +456,11 @@ function RecordedRunResultValue({ entry }: { entry: RecordedRunEntry }) {
         </Text>
       );
     case "running":
-      // The two lines a verdict will take, so the row's content holds still
-      // when the result lands.
+      // Placeholders for a result's two lines, so the row doesn't shift.
       return (
         <div className="result-cell__lines" aria-label="Testing" aria-busy>
           <Skeleton width="55%" height={24} borderRadius="small" />
-          {/* The explanation's 14px line, with its text's height filled. */}
+          {/* Fills the explanation's 14px line height. */}
           <Skeleton
             width="85%"
             height={10}
@@ -502,9 +481,8 @@ function RecordedRunResultValue({ entry }: { entry: RecordedRunEntry }) {
 }
 
 /**
- * The outputs of a run that produced no annotation, beside the chips of the
- * ones that did: their count, with each one's message on hover. Nothing when
- * every output annotated.
+ * The number of outputs that produced no annotation, with their errors on
+ * hover. Renders nothing when there are none.
  */
 export function OutputErrorsNote({ errors }: { errors: readonly string[] }) {
   if (errors.length === 0) {
@@ -543,9 +521,9 @@ export function StaleNote() {
 }
 
 /**
- * The value takes what the button leaves. The compact chip hugs its content
- * up to its container's width, so it sits in a wrapper that shrinks and clips
- * while the stale note and the button never give way.
+ * The value takes the space the button leaves. The compact chip grows to its
+ * container's width, so it sits in a wrapper that shrinks and clips, while the
+ * stale note and button keep their size.
  */
 const resultCellCSS = css`
   display: flex;
@@ -576,8 +554,8 @@ const resultCellCSS = css`
     gap: 2px;
     min-width: 0;
     max-width: 100%;
-    // The full width of the cell's value, so the running state's skeletons
-    // have a width to take their percentages of.
+    // Fills the value's width so the running skeletons' percentage widths
+    // resolve.
     flex: 1 1 auto;
     &[data-stale="true"] .result-cell__chip,
     &[data-stale="true"] .result-cell__detail {
@@ -606,15 +584,14 @@ const resultCellCSS = css`
       flex-direction: column;
       align-items: flex-start;
       gap: 0;
-      // Every line starts on the left edge, and two lines fit in the height
-      // of a verdict over its explanation.
+      // Aligns lines to the left edge and fits two lines in a row's height.
       > .result-cell__chip {
         margin-block: -5px;
         margin-inline-start: -8px;
       }
     }
   }
-  // Set like the excerpt under a record's name in the column beside it.
+  // Styled like the snippet in the name column.
   .result-cell__detail {
     font-size: var(--global-font-size-xs);
     line-height: 14px;
@@ -632,24 +609,24 @@ const resultCellCSS = css`
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
-    // The chip's button pads its pill by 4px of nothing; giving 3px of that
-    // back keeps the verdict and its explanation within a row's height.
+    // The chip's button adds 4px of vertical padding; removing 3px keeps the
+    // chip and explanation within the row height.
     margin: -3px 0;
-    // And by 8px either side: the first chip gives its leading 8px back, so
-    // its text starts on the explanation's left edge under it.
+    // Removes the first chip's 8px leading padding so its text lines up with
+    // the explanation.
     &:first-of-type {
       margin-inline-start: -8px;
     }
   }
 `;
 
-/** A record's row: a verdict line and an explanation line, padding and rule. */
+/** Fits a result line, an explanation line, padding and the border. */
 const ROW_HEIGHT = 57;
 
 const tableScrollCSS = css`
   height: 100%;
   overflow: auto;
-  // No bounce at the ends, and no scroll chaining out to the dialog.
+  // No overscroll bounce or scroll chaining to the dialog.
   overscroll-behavior: none;
 `;
 
@@ -662,9 +639,8 @@ const recordTableCSS = css(
         outline: 2px solid var(--global-color-info);
         outline-offset: -2px;
       }
-      // Rows stay one even height so the list scans as a grid, tall enough
-      // from the start for a verdict over its explanation, so a result
-      // arriving does not move the rows under the pointer.
+      // A fixed height that already fits a result and its explanation, so
+      // rows don't move when a result arrives.
       height: ${ROW_HEIGHT}px;
       td.${TABLE_DATA_CELL_CLASS} {
         vertical-align: middle;
@@ -697,7 +673,6 @@ const recordTableCSS = css(
         display: inline-flex;
       }
     }
-    // Cells hold to one line each; what does not fit is cut, not wrapped.
     td.${TABLE_DATA_CELL_CLASS} {
       white-space: nowrap;
     }

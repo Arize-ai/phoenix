@@ -25,8 +25,8 @@ import {
 import { SelectChevronUpDownIcon } from "@phoenix/components/core/icon";
 import {
   EvaluatorTestBench,
-  EvaluatorTestBenchBulkTestButton,
-  EvaluatorTestBenchFallback,
+  EvaluatorBulkTestButton,
+  EvaluatorTestBenchSkeleton,
   EvaluatorTestBenchHeader,
   useEvaluatorTestBench,
 } from "@phoenix/components/evaluators/testBench/EvaluatorTestBench";
@@ -243,7 +243,7 @@ export function ProjectEvaluatorTestBench({
           blocker={runBlocker}
           runError={runError}
           action={
-            <EvaluatorTestBenchBulkTestButton
+            <EvaluatorBulkTestButton
               entries={entries}
               runnableEntries={runnableEntries}
               isDisabled={isPending || !isRunnable}
@@ -285,13 +285,13 @@ export function ProjectEvaluatorTestBench({
   );
 }
 
-/** The bench while its records load: the same header, and a disabled test button. */
-export function ProjectEvaluatorTestBenchFallback({
+/** The header, with a disabled test button, over a loading state. */
+export function ProjectEvaluatorTestBenchSkeleton({
   targetType,
   countLine,
 }: TestBenchHeaderProps) {
   return (
-    <EvaluatorTestBenchFallback
+    <EvaluatorTestBenchSkeleton
       loadingLabel={`Loading ${formatEvaluationTargetPlural(targetType)}`}
       header={
         <ProjectTestBenchHeader
