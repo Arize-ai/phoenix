@@ -16,7 +16,6 @@ import { isRedacted } from "@phoenix/utils/redactionUtils";
 import { ProviderCredentialField } from "./credentialReentry";
 import type { ProviderFormData } from "./CustomProviderForm";
 
-/** The form fields that hold a provider's headers. */
 /** The form fields holding each SDK's headers. */
 export const PROVIDER_HEADERS_FIELD_NAMES = [
   "openai_default_headers",
