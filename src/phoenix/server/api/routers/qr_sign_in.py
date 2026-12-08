@@ -25,7 +25,7 @@ from phoenix.auth import (
     delete_qr_sign_in_claim_cookie,
     set_qr_sign_in_claim_cookie,
 )
-from phoenix.config import get_env_disable_rate_limit
+from phoenix.config import get_env_disable_qr_sign_in, get_env_disable_rate_limit
 from phoenix.db import models
 from phoenix.server.api.routers.auth import create_auth_response
 from phoenix.server.bearer_auth import PhoenixUser
@@ -55,10 +55,28 @@ _claim_rate_limiter = fastapi_ip_rate_limiter(
     paths=["/auth/qr-sign-in/claim"],
 )
 
+
+async def qr_sign_in_enabled() -> None:
+    """Router-level guard behind PHOENIX_DISABLE_QR_SIGN_IN.
+
+    Responds 404 rather than skipping router registration: an unregistered path would fall
+    through to the SPA catch-all, so a disabled deployment would still look like it serves
+    these endpoints.
+    """
+    if get_env_disable_qr_sign_in():
+        raise HTTPException(
+            status_code=404,
+            detail="QR code sign-in is disabled on this deployment.",
+        )
+
+
 router = APIRouter(
     prefix="/auth/qr-sign-in",
     include_in_schema=False,
-    dependencies=[] if get_env_disable_rate_limit() else [Depends(_claim_rate_limiter)],
+    dependencies=[
+        Depends(qr_sign_in_enabled),
+        *([] if get_env_disable_rate_limit() else [Depends(_claim_rate_limiter)]),
+    ],
 )
 
 

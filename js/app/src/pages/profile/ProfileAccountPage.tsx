@@ -10,7 +10,7 @@ export function ProfileAccountPage() {
   return viewer ? (
     <Flex direction="column" gap="size-200">
       <ViewerProfileCard />
-      <QrSignInCard />
+      {!window.Config.qrSignInDisabled && <QrSignInCard />}
     </Flex>
   ) : null;
 }

@@ -250,6 +250,8 @@ A signed-in user can sign in a second device, such as a phone or tablet, without
 
 Each code works one time. While the dialog is open, Phoenix replaces the code with a new one every 20 seconds; a ring next to the code shows the time that remains. A sign-in request is cancelled when the dialog is closed, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code; an API key or an OAuth2 client cannot.
 
+To turn this feature off for all users, set `PHOENIX_DISABLE_QR_SIGN_IN=true`. This can be helpful when every sign-in must go through your identity provider.
+
 <Note>
 The other device must be able to reach Phoenix at the address shown in the browser of the signed-in device. An address such as `localhost` works on the same computer only.
 </Note>
@@ -990,6 +992,10 @@ The following optional environment variables provide additional control over aut
       <tr>
          <td><strong>PHOENIX_ADMIN_SECRET</strong></td>
          <td>A secret key that can be used as a bearer token instead of an API key. It authenticates as the first system user (admin). This key must be at least 32 characters long, include at least one digit and one lowercase letter, and must be different from <code>PHOENIX_SECRET</code>. Additionally, it must not be set if <code>PHOENIX_SECRET</code> is not configured.<br /><br />Usage: <code>Authorization: Bearer \<PHOENIX_ADMIN_SECRET\></code></td>
+      </tr>
+      <tr>
+         <td><strong>PHOENIX_DISABLE_QR_SIGN_IN</strong></td>
+         <td>Forbid signed-in users from signing in another device by showing it a QR code. This can be helpful when every sign-in must go through the identity provider. Defaults to <code>False</code>.</td>
       </tr>
       <tr>
          <td><strong>PHOENIX_DISABLE_BASIC_AUTH</strong></td>

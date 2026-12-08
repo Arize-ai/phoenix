@@ -17,6 +17,8 @@ type QrSignInState =
 
 type ClaimResponse = { confirmation_code: string };
 
+const DISABLED_MESSAGE =
+  "Sign-in with a QR code is turned off on this Phoenix server.";
 const INVALID_CODE_MESSAGE =
   "This QR code is no longer valid. Show a new code on your other device and scan it again.";
 
@@ -30,11 +32,14 @@ export function QrSignInPage() {
   // The code arrives in the URL fragment. It is read once and then removed
   // from the address bar so it does not stay in the browser history.
   const [code] = useState(() => window.location.hash.slice(1));
-  const [state, setState] = useState<QrSignInState>(
-    code && authenticationEnabled
+  const [state, setState] = useState<QrSignInState>(() => {
+    if (window.Config.qrSignInDisabled) {
+      return { status: "failed", message: DISABLED_MESSAGE };
+    }
+    return code && authenticationEnabled
       ? { status: "ready" }
-      : { status: "failed", message: INVALID_CODE_MESSAGE }
-  );
+      : { status: "failed", message: INVALID_CODE_MESSAGE };
+  });
 
   useEffect(() => {
     if (window.location.hash) {

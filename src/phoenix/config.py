@@ -422,6 +422,11 @@ ENV_PHOENIX_DISABLE_BASIC_AUTH = "PHOENIX_DISABLE_BASIC_AUTH"
 Forbid login via password and disable the creation of local users, which log in via passwords.
 This can be helpful in setups where authentication is handled entirely through OAUTH2.
 """
+ENV_PHOENIX_DISABLE_QR_SIGN_IN = "PHOENIX_DISABLE_QR_SIGN_IN"
+"""
+Forbid signed-in users from signing in another device by showing it a QR code. This can be
+helpful when every sign-in must go through the identity provider.
+"""
 ENV_PHOENIX_ALLOWED_PROVIDERS = "PHOENIX_ALLOWED_PROVIDERS"
 """
 Comma-separated list of provider names to show in the UI.
@@ -1315,6 +1320,13 @@ def get_env_disable_basic_auth() -> bool:
     Gets the value of the ENV_PHOENIX_DISABLE_BASIC_AUTH environment variable.
     """
     return _bool_val(ENV_PHOENIX_DISABLE_BASIC_AUTH, False)
+
+
+def get_env_disable_qr_sign_in() -> bool:
+    """
+    Gets the value of the PHOENIX_DISABLE_QR_SIGN_IN environment variable.
+    """
+    return _bool_val(ENV_PHOENIX_DISABLE_QR_SIGN_IN, False)
 
 
 def get_env_enable_strong_password_policy() -> bool:

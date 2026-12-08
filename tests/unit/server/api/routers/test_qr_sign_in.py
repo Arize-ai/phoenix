@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import select, update
 
 from phoenix.auth import PHOENIX_ACCESS_TOKEN_COOKIE_NAME
+from phoenix.config import ENV_PHOENIX_DISABLE_QR_SIGN_IN
 from phoenix.db import models
 from phoenix.server.types import DbSessionFactory
 from tests.unit.server.api.routers.test_oauth2_authorizations_on_log_out import (
@@ -251,6 +252,27 @@ async def test_request_endpoints_require_a_browser_session(
         # The request survived the rejected calls.
         status = await signed_in_device.get(request_path)
         assert status.status_code == 200
+
+
+async def test_disabled_feature_serves_no_endpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, _):
+        request_id, code = await _create_request(signed_in_device)
+        request_path = f"/auth/qr-sign-in/requests/{request_id}"
+        monkeypatch.setenv(ENV_PHOENIX_DISABLE_QR_SIGN_IN, "true")
+        responses = [
+            await signed_in_device.post("/auth/qr-sign-in/requests"),
+            await signed_in_device.get(request_path),
+            await signed_in_device.post(f"{request_path}/code"),
+            await signed_in_device.post(
+                f"{request_path}/approve", json={"confirmation_code": "00"}
+            ),
+            await signed_in_device.delete(request_path),
+            await scanning_device.post("/auth/qr-sign-in/claim", json={"code": code}),
+            await scanning_device.post("/auth/qr-sign-in/redeem"),
+        ]
+        assert [response.status_code for response in responses] == [404] * 7
 
 
 async def test_user_cannot_act_on_another_users_request(
