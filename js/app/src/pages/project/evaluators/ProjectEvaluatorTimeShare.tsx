@@ -95,6 +95,15 @@ const skeletonCSS = css`
   vertical-align: middle;
 `;
 
+/** A time share that is still loading. */
+export function ProjectEvaluatorTimeShareSkeleton() {
+  return (
+    <span css={skeletonCSS} aria-busy="true" aria-label="Loading time share">
+      <Skeleton width={40} height={16} />
+    </span>
+  );
+}
+
 /**
  * An evaluator's share of its project's evaluation time over the time range.
  * The project's total loads on its own, so the rows and stats around it show
@@ -149,17 +158,7 @@ export function ProjectEvaluatorProjectTimeShare({
         />
       )}
     >
-      <Suspense
-        fallback={
-          <span
-            css={skeletonCSS}
-            aria-busy="true"
-            aria-label="Loading time share"
-          >
-            <Skeleton width={40} height={16} />
-          </span>
-        }
-      >
+      <Suspense fallback={<ProjectEvaluatorTimeShareSkeleton />}>
         <ProjectTimeShare
           projectEvaluatorId={projectEvaluatorId}
           projectId={projectId}

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2ec132e191a5b1cdb9e4cd8ba6be3935>>
+ * @generated SignedSource<<ed78fc475004a6a48890c61b5a858706>>
  * @lightSyntaxTransform
  */
 
@@ -8,6 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
+import { FragmentRefs } from "relay-runtime";
 export type EvaluationTarget = "SESSION" | "SPAN" | "TRACE";
 export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type ProjectEvaluatorRunStatus = "DEGRADED" | "DISABLED" | "ERROR" | "HEALTHY" | "NEVER_RUN" | "STARTING";
@@ -21,15 +22,6 @@ export type ProjectEvaluatorsTabTableQuery$variables = {
   timeRange: TimeRange;
 };
 export type ProjectEvaluatorsTabTableQuery$data = {
-  readonly evaluationActivity: {
-    readonly excludesUntracedEvaluators: boolean;
-    readonly groups: ReadonlyArray<{
-      readonly evaluationSeconds: number | null;
-      readonly projectEvaluator: {
-        readonly id: string;
-      } | null;
-    }>;
-  };
   readonly evaluationQueue: {
     readonly queuedCount: number;
   };
@@ -95,6 +87,7 @@ export type ProjectEvaluatorsTabTableQuery$data = {
       };
     }>;
   };
+  readonly " $fragmentSpreads": FragmentRefs<"ProjectEvaluatorsTabTable_timeShares">;
 };
 export type ProjectEvaluatorsTabTableQuery = {
   response: ProjectEvaluatorsTabTableQuery$data;
@@ -470,29 +463,50 @@ return {
     "selections": [
       (v4/*:: as any*/),
       {
-        "alias": null,
-        "args": (v5/*:: as any*/),
-        "concreteType": "EvaluationActivity",
-        "kind": "LinkedField",
-        "name": "evaluationActivity",
-        "plural": false,
+        "kind": "Defer",
         "selections": [
-          (v6/*:: as any*/),
           {
-            "alias": null,
-            "args": null,
-            "concreteType": "EvaluationActivityGroup",
-            "kind": "LinkedField",
-            "name": "groups",
-            "plural": true,
+            "kind": "InlineDataFragmentSpread",
+            "name": "ProjectEvaluatorsTabTable_timeShares",
             "selections": [
-              (v8/*:: as any*/),
-              (v9/*:: as any*/)
+              {
+                "alias": null,
+                "args": (v5/*:: as any*/),
+                "concreteType": "EvaluationActivity",
+                "kind": "LinkedField",
+                "name": "evaluationActivity",
+                "plural": false,
+                "selections": [
+                  (v6/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "EvaluationActivityGroup",
+                    "kind": "LinkedField",
+                    "name": "groups",
+                    "plural": true,
+                    "selections": [
+                      (v8/*:: as any*/),
+                      (v9/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
             ],
-            "storageKey": null
+            "args": [
+              {
+                "kind": "Variable",
+                "name": "shareTimeRange",
+                "variableName": "shareTimeRange"
+              }
+            ],
+            "argumentDefinitions": [
+              (v1/*:: as any*/)
+            ]
           }
-        ],
-        "storageKey": null
+        ]
       },
       {
         "alias": null,
@@ -600,30 +614,37 @@ return {
     "selections": [
       (v4/*:: as any*/),
       {
-        "alias": null,
-        "args": (v5/*:: as any*/),
-        "concreteType": "EvaluationActivity",
-        "kind": "LinkedField",
-        "name": "evaluationActivity",
-        "plural": false,
+        "if": null,
+        "kind": "Defer",
+        "label": "ProjectEvaluatorsTabTableQuery$defer$ProjectEvaluatorsTabTable_timeShares_3QejMJ",
         "selections": [
-          (v6/*:: as any*/),
           {
             "alias": null,
-            "args": null,
-            "concreteType": "EvaluationActivityGroup",
+            "args": (v5/*:: as any*/),
+            "concreteType": "EvaluationActivity",
             "kind": "LinkedField",
-            "name": "groups",
-            "plural": true,
+            "name": "evaluationActivity",
+            "plural": false,
             "selections": [
-              (v8/*:: as any*/),
-              (v9/*:: as any*/),
-              (v7/*:: as any*/)
+              (v6/*:: as any*/),
+              {
+                "alias": null,
+                "args": null,
+                "concreteType": "EvaluationActivityGroup",
+                "kind": "LinkedField",
+                "name": "groups",
+                "plural": true,
+                "selections": [
+                  (v8/*:: as any*/),
+                  (v9/*:: as any*/),
+                  (v7/*:: as any*/)
+                ],
+                "storageKey": null
+              }
             ],
             "storageKey": null
           }
-        ],
-        "storageKey": null
+        ]
       },
       {
         "alias": null,
@@ -728,16 +749,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "940779b20cab021f9311b4cb0a0e182b",
+    "cacheID": "3fe592d82ab7c743ada7f4084b650342",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorsTabTableQuery",
     "operationKind": "query",
-    "text": "query ProjectEvaluatorsTabTableQuery(\n  $first: Int!\n  $timeRange: TimeRange!\n  $shareTimeRange: TimeRange!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  evaluationActivity(timeRange: $shareTimeRange, groupBy: PROJECT_EVALUATOR) {\n    excludesUntracedEvaluators\n    groups {\n      projectEvaluator {\n        id\n      }\n      evaluationSeconds\n      id\n    }\n  }\n  projectEvaluators(first: $first) {\n    edges {\n      node {\n        id\n        name\n        enabled\n        evaluationTarget\n        filterCondition\n        samplingRate\n        evaluationDelaySeconds\n        project {\n          id\n          name\n        }\n        evaluator {\n          __typename\n          kind\n          ... on CodeEvaluator {\n            sandboxConfig {\n              enabled\n              provider {\n                enabled\n                id\n              }\n              id\n            }\n          }\n          id\n        }\n        runSummary {\n          status\n          allArrivalsDeclined\n          lastRunAt\n          queuedCount\n          runningCount\n          evaluatedCount\n          failedCount\n          clearedCount\n          oldestWaitingOrRetryingAt\n        }\n        tracingEnabled\n        failureSummary(timeRange: $timeRange) {\n          failedCount\n          evaluatedCount\n          failureRate\n          lastFailedAt\n          lastError\n        }\n        lag(timeRange: $timeRange) {\n          p50Seconds\n          p95Seconds\n          p99Seconds\n        }\n        tracedEvaluationCount(timeRange: $timeRange)\n        costSummary(timeRange: $timeRange) {\n          total {\n            cost\n          }\n          prompt {\n            cost\n          }\n          completion {\n            cost\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query ProjectEvaluatorsTabTableQuery(\n  $first: Int!\n  $timeRange: TimeRange!\n  $shareTimeRange: TimeRange!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  ...ProjectEvaluatorsTabTable_timeShares_3QejMJ @defer(label: \"ProjectEvaluatorsTabTableQuery$defer$ProjectEvaluatorsTabTable_timeShares_3QejMJ\")\n  projectEvaluators(first: $first) {\n    edges {\n      node {\n        id\n        name\n        enabled\n        evaluationTarget\n        filterCondition\n        samplingRate\n        evaluationDelaySeconds\n        project {\n          id\n          name\n        }\n        evaluator {\n          __typename\n          kind\n          ... on CodeEvaluator {\n            sandboxConfig {\n              enabled\n              provider {\n                enabled\n                id\n              }\n              id\n            }\n          }\n          id\n        }\n        runSummary {\n          status\n          allArrivalsDeclined\n          lastRunAt\n          queuedCount\n          runningCount\n          evaluatedCount\n          failedCount\n          clearedCount\n          oldestWaitingOrRetryingAt\n        }\n        tracingEnabled\n        failureSummary(timeRange: $timeRange) {\n          failedCount\n          evaluatedCount\n          failureRate\n          lastFailedAt\n          lastError\n        }\n        lag(timeRange: $timeRange) {\n          p50Seconds\n          p95Seconds\n          p99Seconds\n        }\n        tracedEvaluationCount(timeRange: $timeRange)\n        costSummary(timeRange: $timeRange) {\n          total {\n            cost\n          }\n          prompt {\n            cost\n          }\n          completion {\n            cost\n          }\n        }\n      }\n    }\n  }\n}\n\nfragment ProjectEvaluatorsTabTable_timeShares_3QejMJ on Query {\n  evaluationActivity(timeRange: $shareTimeRange, groupBy: PROJECT_EVALUATOR) {\n    excludesUntracedEvaluators\n    groups {\n      projectEvaluator {\n        id\n      }\n      evaluationSeconds\n      id\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "74d0fd2ac0c9de88e48d612263564a2a";
+(node as any).hash = "a170266f24f71bc30f11c389eb91d6c8";
 
 export default node;

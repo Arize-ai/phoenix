@@ -2767,7 +2767,9 @@ type EvaluationActivity {
   """
   excludesUntracedEvaluators: Boolean!
 
-  """Activity per group, most evaluations first."""
+  """
+  Activity per group: most evaluations first when a count is selected, and otherwise in a fixed order.
+  """
   groups: [EvaluationActivityGroup!]!
 
   """Activity per time bin, oldest first, with every bin in the range."""

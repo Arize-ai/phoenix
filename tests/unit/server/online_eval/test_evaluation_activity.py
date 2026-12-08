@@ -549,9 +549,12 @@ async def test_evaluation_activity_graphql_reads_only_what_is_selected(
             evaluationActivity(timeRange: $timeRange) { series { timestamp ...Bin } }
         }
         fragment Bin on EvaluationActivityBin { queueSize }""",
-        # Groups are ordered by their counts.
+        # Groups are ordered by their counts only when a count is selected.
         """query ($timeRange: TimeRange!) {
             evaluationActivity(timeRange: $timeRange) { groups { evaluationSeconds } }
+        }""",
+        """query ($timeRange: TimeRange!) {
+            evaluationActivity(timeRange: $timeRange) { groups { failedCount } }
         }""",
         """query ($timeRange: TimeRange!) {
             evaluationActivity(timeRange: $timeRange) { cost excludesUntracedEvaluators }
@@ -562,7 +565,8 @@ async def test_evaluation_activity_graphql_reads_only_what_is_selected(
     assert reads == [
         {"read_counts", "read_added", "read_cost", "read_series"},
         {"read_queue_size", "read_series"},
-        {"read_counts", "read_evaluation_seconds"},
+        {"read_evaluation_seconds"},
+        {"read_counts"},
         {"read_cost"},
     ]
 

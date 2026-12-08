@@ -231,7 +231,10 @@ class EvaluationActivity:
         return self.activity.excludes_untraced_evaluators
 
     @strawberry.field(  # type: ignore[untyped-decorator]
-        description="Activity per group, most evaluations first."
+        description=(
+            "Activity per group: most evaluations first when a count is selected, and "
+            "otherwise in a fixed order."
+        )
     )
     def groups(self) -> list[EvaluationActivityGroup]:
         return [
@@ -282,7 +285,8 @@ def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:
     A bin's groups are the groups with counts, additions, or cost in the bin, so selecting
     them reads all three: reading fewer would list fewer groups, and two requests that
     select different fields would disagree on the list. The top-level groups are ordered
-    by their counts.
+    by their counts when a count is selected, and otherwise keep a fixed order, so a request
+    for their time or cost alone does not pay for the counts.
     """
 
     def selects(*path: str) -> bool:
@@ -291,9 +295,10 @@ def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:
     reads_bin_groups = selects("series", "groups")
     return {
         "read_counts": reads_bin_groups
-        or selects("groups")
         or selects("evaluatedCount")
-        or selects("failedCount"),
+        or selects("failedCount")
+        or selects("groups", "evaluatedCount")
+        or selects("groups", "failedCount"),
         "read_added": reads_bin_groups,
         "read_cost": reads_bin_groups or selects("cost") or selects("groups", "cost"),
         "read_evaluation_seconds": selects("groups", "evaluationSeconds"),
