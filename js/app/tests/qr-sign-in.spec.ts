@@ -76,7 +76,8 @@ async function signInAsNewUser({
  * carries, which a scanning device would read from the QR code.
  */
 async function showQrCode(page: Page): Promise<string> {
-  await page.goto("/profile/account");
+  await page.goto("/profile/api-keys");
+  await page.getByRole("tab", { name: "Account" }).click();
   const createdRequest = page.waitForResponse(
     (response) =>
       response.url().endsWith("/auth/qr-sign-in/requests") &&
@@ -183,6 +184,93 @@ test.describe("QR code sign-in", () => {
     await page.getByRole("button", { name: "Approve sign-in" }).click();
 
     await scanningPage.waitForURL(/\/projects(\?|$)/);
+  });
+
+  test("stops asking the server after the device is signed in", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+    const { scanningPage, confirmationCode } = await scanQrCode({
+      browser,
+      baseURL,
+      code,
+    });
+    const redeemStatuses: number[] = [];
+    scanningPage.on("response", (response) => {
+      if (response.url().endsWith("/auth/qr-sign-in/redeem")) {
+        redeemStatuses.push(response.status());
+      }
+    });
+    // A slow load of the app keeps the sign-in page on screen for longer
+    // than the poll interval.
+    await scanningPage.route("**/*", async (route) => {
+      if (route.request().resourceType() === "document") {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+      }
+      await route.continue();
+    });
+
+    await page
+      .getByLabel("Number shown on the other device")
+      .fill(confirmationCode);
+    await page.getByRole("button", { name: "Approve sign-in" }).click();
+
+    await scanningPage.waitForURL(/\/projects(\?|$)/);
+    expect(redeemStatuses.at(-1)).toBe(204);
+  });
+
+  test("cancels the request when the dialog is closed", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+    const { scanningPage } = await scanQrCode({ browser, baseURL, code });
+    await expect(page.getByText("A device scanned the code")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(scanningPage.getByText("Sign-in not completed")).toBeVisible();
+  });
+
+  test("cancels the request when the user denies it", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+    const { scanningPage } = await scanQrCode({ browser, baseURL, code });
+
+    await page.getByRole("button", { name: "Deny" }).click();
+
+    await expect(page.getByText("You denied the request")).toBeVisible();
+    await expect(scanningPage.getByText("Sign-in not completed")).toBeVisible();
+  });
+
+  test("cancels the request when the user leaves the page", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+    const { scanningPage } = await scanQrCode({ browser, baseURL, code });
+    await expect(page.getByText("A device scanned the code")).toBeVisible();
+
+    // The Back button returns to the tab that showQrCode opened first, which
+    // removes the dialog without a call to its close handler.
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "API Keys" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+
+    await expect(scanningPage.getByText("Sign-in not completed")).toBeVisible();
   });
 
   test("replaces the code with a new one when its display time ends", async ({

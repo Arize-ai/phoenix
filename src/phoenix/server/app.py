@@ -106,11 +106,11 @@ from phoenix.server.api.routers import (
     create_auth_router,
     create_client_errors_router,
     create_legacy_agents_router,
+    create_qr_sign_in_router,
     create_v1_router,
     oauth2_as_router,
     oauth2_as_well_known_router,
     oauth2_router,
-    qr_sign_in_router,
 )
 from phoenix.server.api.routers.auth_md import (
     mcp_protected_resource_metadata,
@@ -1319,7 +1319,7 @@ def create_app(
         app.include_router(oauth2_as_well_known_router)
         # Only register LDAP endpoint if LDAP is configured
         app.include_router(create_auth_router(ldap_enabled=ldap_config is not None))
-        app.include_router(qr_sign_in_router)
+        app.include_router(create_qr_sign_in_router())
         app.include_router(oauth2_as_router)
         app.include_router(oauth2_router)
     # RFC 8414 §3 / RFC 9728 §3.1 path-inserted well-known aliases. Under a root

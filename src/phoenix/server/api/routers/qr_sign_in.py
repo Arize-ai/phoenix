@@ -45,16 +45,6 @@ _REDEMPTION_TTL = timedelta(minutes=1)
 _USER_AGENT_MAX_LENGTH = 256
 _NO_STORE_HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
-_claim_rate_limiter = fastapi_ip_rate_limiter(
-    ServerRateLimiter(
-        per_second_rate_limit=0.2,
-        enforcement_window_seconds=60,
-        partition_seconds=60,
-        active_partitions=2,
-    ),
-    paths=["/auth/qr-sign-in/claim"],
-)
-
 
 async def qr_sign_in_enabled() -> None:
     """Router-level guard behind PHOENIX_DISABLE_QR_SIGN_IN.
@@ -70,14 +60,35 @@ async def qr_sign_in_enabled() -> None:
         )
 
 
-router = APIRouter(
-    prefix="/auth/qr-sign-in",
-    include_in_schema=False,
-    dependencies=[
-        Depends(qr_sign_in_enabled),
-        *([] if get_env_disable_rate_limit() else [Depends(_claim_rate_limiter)]),
-    ],
-)
+def create_qr_sign_in_router() -> APIRouter:
+    """Create the router for the QR code sign-in endpoints.
+
+    Each call makes a new rate limiter for the claim endpoint and reads
+    PHOENIX_DISABLE_RATE_LIMIT, so that each app has its own limiter state.
+    """
+    dependencies = [Depends(qr_sign_in_enabled)]
+    if not get_env_disable_rate_limit():
+        claim_rate_limiter = fastapi_ip_rate_limiter(
+            ServerRateLimiter(
+                per_second_rate_limit=0.2,
+                enforcement_window_seconds=60,
+                partition_seconds=60,
+                active_partitions=2,
+            ),
+            paths=["/auth/qr-sign-in/claim"],
+        )
+        dependencies.append(Depends(claim_rate_limiter))
+    qr_sign_in_router = APIRouter(
+        prefix="/auth/qr-sign-in",
+        include_in_schema=False,
+        dependencies=dependencies,
+    )
+    qr_sign_in_router.include_router(router)
+    return qr_sign_in_router
+
+
+router = APIRouter()
+"""The endpoints, without the prefix and dependencies that `create_qr_sign_in_router` adds."""
 
 
 class QrSignInClaim(BaseModel):

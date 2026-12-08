@@ -14,6 +14,7 @@ type QrSignInState =
   | { status: "ready" }
   | { status: "claiming" }
   | { status: "awaitingApproval"; confirmationCode: string }
+  | { status: "signedIn" }
   | { status: "failed"; message: string };
 
 type ClaimResponse = { confirmation_code: string };
@@ -60,6 +61,9 @@ export function QrSignInPage() {
       method: "POST",
     });
     if (response.status === 204) {
+      // The page stays on screen until the browser has loaded the app. This
+      // state stops the poll, which the server would now answer with 404.
+      setState({ status: "signedIn" });
       window.location.assign(prependBasename("/"));
     } else if (response.status === 404) {
       setState({
@@ -149,6 +153,8 @@ export function QrSignInPage() {
               the QR code.
             </Text>
           </>
+        ) : state.status === "signedIn" ? (
+          <Heading level={1}>This device is signed in</Heading>
         ) : (
           <>
             <Heading level={1}>Sign in to Phoenix on this device</Heading>

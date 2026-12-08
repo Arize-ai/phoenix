@@ -459,3 +459,19 @@ async def test_user_cannot_act_on_another_users_request(
         assert surviving_request is not None
         assert surviving_request.approved_at is None
         assert surviving_request.code_hash == "code-hash"
+
+
+async def test_claim_attempts_from_one_address_are_rate_limited(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        "phoenix.server.api.routers.qr_sign_in.get_env_disable_rate_limit", lambda: False
+    )
+    async with _devices(monkeypatch, tmp_path) as (_, scanning_device, _db):
+        status_codes = [
+            (
+                await scanning_device.post("/auth/qr-sign-in/claim", json={"code": "wrong"})
+            ).status_code
+            for _ in range(13)
+        ]
+    assert status_codes == [404] * 12 + [429]
