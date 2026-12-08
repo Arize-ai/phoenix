@@ -1,15 +1,24 @@
-import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
-import type { EvaluatorSlotName } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
-import { EVALUATOR_SLOT_NAMES } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import {
   getEvaluatorBoundVariables,
   getEvaluatorMetadataEntries,
   type EvaluatorBoundVariable,
-} from "@phoenix/pages/project/evaluators/evaluatorBoundVariables";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+} from "@phoenix/components/evaluators/evaluatorBoundVariables";
+import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
+import type { EvaluatorSlotName } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
+import { getEvaluatorSlotNames } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
+
+/** What the prose of an authoring surface calls one record of this kind. */
+export function getEvaluatorRecordNoun(
+  recordKind: EvaluatorRecordKind
+): string {
+  return recordKind === "dataset" ? "example" : recordKind;
+}
 
 /** The context key everything but the evaluator's input and output sits under. */
 export const EVALUATOR_METADATA_SLOT = "metadata";
@@ -36,7 +45,7 @@ export type MaterializedEvaluatorContextEntry = {
 };
 
 export type MaterializedEvaluatorContext = {
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   /** False while the store holds only the record kind's default source. */
   hasSampledRecord: boolean;
   /**
@@ -64,7 +73,7 @@ export function materializeEvaluatorContext({
   evaluatorMappingSource,
   inputMapping,
 }: {
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   evaluatorMappingSource: EvaluatorMappingSourceState;
   inputMapping: EvaluatorInputMapping;
 }): MaterializedEvaluatorContext | null {
@@ -78,11 +87,12 @@ export function materializeEvaluatorContext({
     ? source[EVALUATOR_METADATA_SLOT]
     : {};
   // A sampled record is one whose vocabulary carries values; the store's
-  // default source holds none.
-  const hasSampledRecord = boundVariables.some(
-    ({ name }) => recordMetadata[name] != null
-  );
-  const evaluatorInputs = EVALUATOR_SLOT_NAMES.map((slotName) =>
+  // default source holds none. A dataset example has no vocabulary, and the
+  // example data the bench edits is always the one the test runs on.
+  const hasSampledRecord =
+    recordKind === "dataset" ||
+    boundVariables.some(({ name }) => recordMetadata[name] != null);
+  const evaluatorInputs = getEvaluatorSlotNames(recordKind).map((slotName) =>
     materializeEvaluatorInput({
       slotName,
       source,

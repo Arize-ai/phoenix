@@ -1,5 +1,6 @@
+import { getUnboundRequiredVariables } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import { getUnboundRequiredVariables } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * The declared variables that still need a path before the evaluator can be
@@ -8,9 +9,11 @@ import { getUnboundRequiredVariables } from "@phoenix/pages/project/evaluators/p
 export const useUnboundRequiredVariables = ({
   variables,
   requiredVariables,
+  recordKind,
 }: {
   variables: readonly string[];
   requiredVariables?: readonly string[];
+  recordKind: EvaluatorRecordKind;
 }): string[] => {
   const inputMapping = useEvaluatorStore(
     (state) => state.evaluator.inputMapping
@@ -19,5 +22,6 @@ export const useUnboundRequiredVariables = ({
     variables,
     requiredVariables,
     inputMapping,
+    recordKind,
   });
 };

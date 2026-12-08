@@ -1,5 +1,10 @@
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
 import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import { isEvaluatorSlotName } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
 export type EvaluatorMappingDiagnostic = {
@@ -105,4 +110,47 @@ export function getRecordMappingDiagnostics({
     variables: [...declaredVariables],
     requiredVariables: requiredVariables && [...requiredVariables],
   });
+}
+
+/**
+ * The required variables a mapping leaves with nothing to read on any record:
+ * no path or text of their own, and no field of the same name to fall back to.
+ * An evaluator saved like this fails every time it runs.
+ */
+export function getUnboundRequiredVariables({
+  variables,
+  requiredVariables = variables,
+  inputMapping,
+  recordKind,
+}: {
+  variables: readonly string[];
+  requiredVariables?: readonly string[];
+  inputMapping: EvaluatorInputMapping;
+  recordKind: EvaluatorRecordKind;
+}): string[] {
+  const required = new Set(requiredVariables);
+  return variables.filter(
+    (variable) =>
+      required.has(variable) &&
+      !isEvaluatorSlotName({ name: variable, recordKind }) &&
+      !inputMapping.pathMapping[variable] &&
+      !Object.hasOwn(inputMapping.literalMapping, variable)
+  );
+}
+
+/**
+ * One line naming what fails to bind and what that costs: an unresolved
+ * required variable errors the evaluation of that record, so no annotation is
+ * written. Shared by the collapsed-row error count and the inline preview rows.
+ */
+export function formatMissingBindingMessage({
+  diagnostic,
+  recordKind,
+}: {
+  diagnostic: EvaluatorMappingDiagnostic;
+  recordKind: EvaluatorRecordKind;
+}): string {
+  const subject =
+    diagnostic.source === "path" ? diagnostic.path : diagnostic.variable;
+  return `${subject} does not exist on this ${getEvaluatorRecordNoun(recordKind)}, so evaluation fails`;
 }

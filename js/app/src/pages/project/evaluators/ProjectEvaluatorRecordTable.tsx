@@ -11,7 +11,7 @@ import {
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { SpanKindToken } from "@phoenix/components/trace/SpanKindToken";
 import { formatEvaluationRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /** What the per-kind size column adds up, in its header. */

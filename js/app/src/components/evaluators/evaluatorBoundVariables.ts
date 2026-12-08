@@ -1,8 +1,12 @@
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type {
+  EvaluatorRecordKind,
+  ProjectEvaluatorRecordKind,
+} from "@phoenix/types";
 
 /**
  * The values a span, trace, or session carries under `metadata`, each read by a
- * mapping entry whose path is `metadata.<name>`. Mirrors the server's
+ * mapping entry whose path is `metadata.<name>`. A dataset example's metadata
+ * is whatever its author wrote, so it has none of these. Mirrors the server's
  * `phoenix.server.online_eval.bound_variables`, held in sync by
  * `tests/unit/server/online_eval/test_bound_variables.py`.
  */
@@ -142,20 +146,24 @@ export const EVALUATOR_RECORD_KINDS = Object.keys(
  * unordered, so the order is this list's to decide.
  */
 export function getEvaluatorBoundVariables(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
-  return BOUND_VARIABLES_BY_RECORD_KIND[recordKind];
+  return recordKind === "dataset"
+    ? []
+    : BOUND_VARIABLES_BY_RECORD_KIND[recordKind];
 }
 
 /** The record fields beside the vocabulary, after it in reading order. */
 export function getEvaluatorMetadataFields(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
-  return METADATA_FIELDS_BY_RECORD_KIND[recordKind];
+  return recordKind === "dataset"
+    ? []
+    : METADATA_FIELDS_BY_RECORD_KIND[recordKind];
 }
 
 export function getEvaluatorMetadataEntries(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
   const fields = getEvaluatorMetadataFields(recordKind);
   const isContainer = ({ type }: EvaluatorBoundVariable) =>
@@ -168,7 +176,7 @@ export function getEvaluatorMetadataEntries(
 }
 
 export function getEvaluatorMetadataEntryNames(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): Set<string> {
   return new Set(
     getEvaluatorMetadataEntries(recordKind).map(({ name }) => name)

@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import { getUnboundRequiredVariables } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import {
-  getUnboundRequiredVariables,
   type ProjectEvaluatorTarget,
   toEvaluatorRecordKind,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
@@ -139,6 +139,7 @@ export function getProjectEvaluatorSubmitGate({
     variables,
     requiredVariables,
     inputMapping,
+    recordKind,
   });
   if (unbound.length > 0) {
     const names = unbound.join(", ");

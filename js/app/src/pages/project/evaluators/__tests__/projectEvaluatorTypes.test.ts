@@ -2,10 +2,7 @@ import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilter
 
 import {
   dropOtherRecordKindPathMappings,
-  dropPathsShadowedByLiterals,
-  formatMissingBindingMessage,
   getDefaultProjectEvaluatorFilterCondition,
-  getUnboundRequiredVariables,
   isSameInputMapping,
   PROJECT_EVALUATOR_TARGETS,
   toProjectEvaluatorSamplingFraction,
@@ -137,88 +134,5 @@ describe("isSameInputMapping", () => {
         loaded
       )
     ).toBe(false);
-  });
-});
-
-describe("getUnboundRequiredVariables", () => {
-  const unmapped = { pathMapping: {}, literalMapping: {} };
-
-  it("names a required variable with no path and no field of its name", () => {
-    // A gallery template's `{{context}}` reads nothing until it is mapped;
-    // `input` and `output` read the fields of the same name.
-    expect(
-      getUnboundRequiredVariables({
-        variables: ["input", "context", "output"],
-        inputMapping: unmapped,
-      })
-    ).toEqual(["context"]);
-  });
-
-  it("clears a variable once it has a path or text", () => {
-    expect(
-      getUnboundRequiredVariables({
-        variables: ["context", "tool_call"],
-        inputMapping: {
-          pathMapping: { context: "metadata.attributes.retrieval" },
-          literalMapping: { tool_call: "" },
-        },
-      })
-    ).toEqual([]);
-  });
-
-  it("leaves out a parameter the evaluator can run without", () => {
-    expect(
-      getUnboundRequiredVariables({
-        variables: ["output", "threshold"],
-        requiredVariables: ["output"],
-        inputMapping: unmapped,
-      })
-    ).toEqual([]);
-  });
-});
-
-describe("formatMissingBindingMessage", () => {
-  it("names the path an authored mapping reads", () => {
-    expect(
-      formatMissingBindingMessage(
-        {
-          variable: "tool_call",
-          path: "attributes.llm.tool_calls",
-          status: "missing",
-          source: "path",
-        },
-        "trace"
-      )
-    ).toBe(
-      "attributes.llm.tool_calls does not exist on this trace, so evaluation fails"
-    );
-  });
-
-  it("names the variable when it binds from the top of the context", () => {
-    expect(
-      formatMissingBindingMessage(
-        {
-          variable: "tool_call",
-          path: "tool_call",
-          status: "missing",
-          source: "context",
-        },
-        "span"
-      )
-    ).toBe("tool_call does not exist on this span, so evaluation fails");
-  });
-});
-
-describe("dropPathsShadowedByLiterals", () => {
-  it("drops only the paths a literal overrides", () => {
-    expect(
-      dropPathsShadowedByLiterals({
-        pathMapping: { context: "metadata.name", input: "metadata.attributes" },
-        literalMapping: { context: "pinned" },
-      })
-    ).toEqual({
-      pathMapping: { input: "metadata.attributes" },
-      literalMapping: { context: "pinned" },
-    });
   });
 });

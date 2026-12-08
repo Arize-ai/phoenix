@@ -1,9 +1,11 @@
 import { css } from "@emotion/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import {
   Counter,
+  Icon,
+  Icons,
   Disclosure,
   DisclosureGroup,
   DisclosurePanel,
@@ -11,7 +13,14 @@ import {
   Flex,
   Text,
 } from "@phoenix/components";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
+import { CompactEmptyState } from "@phoenix/components/core/empty";
+import { getEvaluatorRecordNoun } from "@phoenix/components/evaluators/evaluatorContext";
+import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
+import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
+import { getEvaluatorSlotNames } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
+import { useUnboundRequiredVariables } from "@phoenix/components/evaluators/useUnboundRequiredVariables";
+import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * The input mapping of an evaluator form, docked to the bottom of the form's
@@ -101,38 +110,84 @@ const mappingDockCSS = css`
   }
 `;
 
-type DatasetEvaluatorKind = "prompt" | "code" | "decision";
-
-/** How each kind of evaluator reads the example when a variable is unmapped. */
-const DATASET_MAPPING_DESCRIPTIONS: Record<DatasetEvaluatorKind, string> = {
-  prompt:
-    "Map prompt variables to fields on the example. Variables left blank are matched to fields of the same name.",
-  code: "Map evaluator arguments to fields on the example. Arguments are auto-detected from your code.",
-  decision:
-    "Map inputs to fields on the example. Inputs named input, output, reference, or metadata fill from the example when left blank.",
-};
+type EvaluatorFormKind = "prompt" | "code" | "decision";
 
 /**
- * The {@link EvaluatorInputMappingDock} of a dataset evaluator form: where
- * each of the evaluator's variables is read from on a dataset example.
- * Mapping is optional here, so the dock never counts unbound variables.
+ * Where each declared variable is read from on the record, in the form's
+ * {@link EvaluatorInputMappingDock}. Review found the section hard to
+ * discover at the end of the scroll, and the mapping is what most often
+ * blocks a run, so the dock counts the variables that have nothing to read
+ * and reopens when one appears. With no variables declared it says what the
+ * section is for instead.
  */
-export const DatasetEvaluatorInputMappingDock = ({
+export const EvaluatorRecordInputMappingDock = ({
+  recordKind,
+  requiredVariables,
   evaluatorKind,
+  canDescribeInputs,
+  filterInitialMapping,
 }: {
-  evaluatorKind: DatasetEvaluatorKind;
+  recordKind: EvaluatorRecordKind;
+  requiredVariables?: readonly string[];
+  evaluatorKind: EvaluatorFormKind;
+  /** See {@link EvaluatorRecordInputMapping}; defaults to true. */
+  canDescribeInputs?: boolean;
+  /** See {@link EvaluatorRecordInputMapping}. */
+  filterInitialMapping?: ComponentProps<
+    typeof EvaluatorRecordInputMapping
+  >["filterInitialMapping"];
 }) => {
+  const variables = useEvaluatorInputVariables();
+  const unboundVariables = useUnboundRequiredVariables({
+    variables,
+    requiredVariables,
+    recordKind,
+  });
+  const inputMappingRevision = useEvaluatorStore(
+    (state) => state.inputMappingRevision ?? 0
+  );
+  const recordNoun = getEvaluatorRecordNoun(recordKind);
   return (
     <EvaluatorInputMappingDock
       title={
         evaluatorKind === "prompt" ? "Map Prompt Variables" : "Input Mapping"
       }
-      testId="dataset-evaluator-mapping-dock"
+      unboundCount={unboundVariables.length}
+      testId="evaluator-mapping-dock"
     >
-      <Text size="S" color="text-500">
-        {DATASET_MAPPING_DESCRIPTIONS[evaluatorKind]}
-      </Text>
-      <EvaluatorInputMapping />
+      {/* With nothing to map, the empty state says what the section is for
+          instead. */}
+      {variables.length > 0 ? (
+        <Text size="S" color="text-500">
+          {`Map evaluator variables to paths on the ${recordNoun}. Unmapped ${formatSlotNameList(getEvaluatorSlotNames(recordKind))} read the ${recordNoun} fields of the same name.`}
+        </Text>
+      ) : null}
+      {/* Keyed so the rows rebuild against the new record kind rather than
+          carrying the previous one's paths forward, and against a
+          mapping PXI replaced rather than writing the old one back. */}
+      <EvaluatorRecordInputMapping
+        key={`${recordKind}:${inputMappingRevision}`}
+        recordKind={recordKind}
+        filterInitialMapping={filterInitialMapping}
+        requiredVariables={requiredVariables}
+        canDescribeInputs={canDescribeInputs}
+        emptyState={
+          <CompactEmptyState
+            icon={<Icon svg={<Icons.Plus />} />}
+            description={
+              evaluatorKind === "prompt"
+                ? `Variables in the prompt appear here, each mapped to the ${recordNoun} data it reads.`
+                : evaluatorKind === "decision"
+                  ? `Variables in the decision's state appear here, each mapped to the ${recordNoun} data it reads.`
+                  : `Parameters of the evaluator's function appear here, each mapped to the ${recordNoun} data it reads.`
+            }
+          />
+        }
+      />
     </EvaluatorInputMappingDock>
   );
 };
+
+function formatSlotNameList(slotNames: readonly string[]): string {
+  return `${slotNames.slice(0, -1).join(", ")}, and ${slotNames[slotNames.length - 1]}`;
+}

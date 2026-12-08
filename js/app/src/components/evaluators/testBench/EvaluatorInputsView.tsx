@@ -9,29 +9,31 @@ import {
   JSONViewToolbar,
 } from "@phoenix/components/code";
 import { EmptyState, EmptyStateGraphic } from "@phoenix/components/core/empty";
+import { getEvaluatorMetadataEntries } from "@phoenix/components/evaluators/evaluatorBoundVariables";
 import {
   EVALUATOR_METADATA_SLOT,
+  getEvaluatorRecordNoun,
   materializeEvaluatorContext,
 } from "@phoenix/components/evaluators/evaluatorContext";
 import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
 import {
   type EvaluatorMappingDiagnostic,
+  formatMissingBindingMessage,
   getRecordMappingDiagnostics,
 } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
 import {
-  EVALUATOR_SLOT_NAMES,
   type EvaluatorSlotName,
+  isEvaluatorSlotName,
 } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import { unwrapSingleStringValue } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { hasEvaluatorMappingSourceShape } from "@phoenix/components/evaluators/testBench/useEvaluatorMappingSourceBoundToRow";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import { getEvaluatorMetadataEntries } from "@phoenix/pages/project/evaluators/evaluatorBoundVariables";
-import {
-  formatMissingBindingMessage,
-  type ProjectEvaluatorRecordKind,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
 /** What one record hands the evaluator, and what in the mapping could not bind. */
@@ -60,7 +62,7 @@ export function getEvaluatorRecordInputs({
   requiredVariables,
 }: {
   context: unknown;
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   inputMapping: EvaluatorInputMapping;
   declaredVariables: readonly string[];
   requiredVariables?: readonly string[];
@@ -71,14 +73,20 @@ export function getEvaluatorRecordInputs({
     declaredVariables,
     requiredVariables,
   });
-  const evaluationContext =
-    hasEvaluatorMappingSourceShape<ProjectEvaluatorRecordKind>(context)
-      ? materializeEvaluatorContext({
+  const evaluationContext = hasEvaluatorMappingSourceShape<EvaluatorRecordKind>(
+    context
+  )
+    ? materializeEvaluatorContext({
+        recordKind,
+        // The shape guard cannot tie `source` to `recordKind`; the row's
+        // context is built for the row's own record kind.
+        evaluatorMappingSource: {
           recordKind,
-          evaluatorMappingSource: { recordKind, source: context },
-          inputMapping,
-        })
-      : null;
+          source: context,
+        } as EvaluatorMappingSourceState,
+        inputMapping,
+      })
+    : null;
   const slotValues = evaluationContext?.values ?? {};
   const source = isStringKeyedObject(context) ? context : {};
   const values: Record<string, unknown> = {};
@@ -92,7 +100,7 @@ export function getEvaluatorRecordInputs({
   }
   for (const diagnostic of diagnostics) {
     if (
-      EVALUATOR_SLOT_NAMES.includes(diagnostic.variable as EvaluatorSlotName) ||
+      isEvaluatorSlotName({ name: diagnostic.variable, recordKind }) ||
       diagnostic.status !== "resolved"
     ) {
       continue;
@@ -153,9 +161,13 @@ export type EvaluatorVariableBinding = {
  * Each declared variable against one record, in declaration order: the
  * diagnostics say whether it binds, the record inputs say to what.
  */
-export function getEvaluatorVariableBindings(
-  inputs: EvaluatorRecordInputs
-): EvaluatorVariableBinding[] {
+export function getEvaluatorVariableBindings({
+  inputs,
+  recordKind,
+}: {
+  inputs: EvaluatorRecordInputs;
+  recordKind: EvaluatorRecordKind;
+}): EvaluatorVariableBinding[] {
   const { values, diagnostics } = inputs;
   return diagnostics.map((diagnostic): EvaluatorVariableBinding => {
     const { variable, status, source } = diagnostic;
@@ -171,7 +183,7 @@ export function getEvaluatorVariableBindings(
     const isUnmapped = status === "missing" || status === "optional-missing";
     return {
       ...shared,
-      sourceKind: EVALUATOR_SLOT_NAMES.includes(variable as EvaluatorSlotName)
+      sourceKind: isEvaluatorSlotName({ name: variable, recordKind })
         ? "default"
         : isUnmapped
           ? "unmapped"
@@ -189,7 +201,7 @@ type BindingStatus = {
 
 function getBindingStatus(
   binding: EvaluatorVariableBinding,
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): BindingStatus | null {
   if (binding.isBeingTyped) {
     return null;
@@ -205,7 +217,7 @@ function getBindingStatus(
     return {
       label:
         binding.sourceKind === "mapped"
-          ? `Not on this ${recordKind}`
+          ? `Not on this ${getEvaluatorRecordNoun(recordKind)}`
           : "Not mapped",
       icon: <Icons.CloseCircle />,
       color: "danger",
@@ -247,8 +259,6 @@ const SOURCE_TOKEN: Partial<
  * first so the mapping's to-do is read before what already works. The
  * record's whole context follows, always open, as the span page's attributes
  * table: its keys are the paths a variable can be mapped to.
- *
- * @internal Exported for testing
  */
 export function EvaluatorInputsView({
   context,
@@ -258,10 +268,11 @@ export function EvaluatorInputsView({
   isSampleContext,
   heading,
   contextHeading,
+  recordDataView,
 }: {
   context: unknown;
   /** The kind of record the row holds; the same word its prose uses. */
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   inputMapping: EvaluatorInputMapping;
   requiredVariables?: string[];
   isSampleContext: boolean;
@@ -269,6 +280,11 @@ export function EvaluatorInputsView({
   heading?: ReactNode;
   /** The record data section's title, rendered on its toolbar's row. */
   contextHeading?: ReactNode;
+  /**
+   * Shown in place of the read-only view of the record's data, for a record
+   * the author edits rather than browses.
+   */
+  recordDataView?: ReactNode;
 }) {
   const declaredVariables = useEvaluatorInputVariables();
   const inputs = getEvaluatorRecordInputs({
@@ -282,7 +298,7 @@ export function EvaluatorInputsView({
     (state) => state.focusedMappingVariable ?? null
   );
   const bindings = sortFailingFirst(
-    getEvaluatorVariableBindings(inputs).map((binding) => ({
+    getEvaluatorVariableBindings({ inputs, recordKind }).map((binding) => ({
       ...binding,
       isBeingTyped:
         binding.status === "invalid" &&
@@ -301,8 +317,12 @@ export function EvaluatorInputsView({
       <section className="inputs-view__section" aria-label="Variables">
         {heading}
         {isSampleContext ? (
-          <Alert variant="info" title={`Standard ${recordKind} fields`}>
-            No matching {recordKind} yet; values are empty.
+          <Alert
+            variant="info"
+            title={`Standard ${getEvaluatorRecordNoun(recordKind)} fields`}
+          >
+            No matching {getEvaluatorRecordNoun(recordKind)} yet; values are
+            empty.
           </Alert>
         ) : null}
         {bindings.length > 0 ? (
@@ -322,34 +342,38 @@ export function EvaluatorInputsView({
               title="No variables"
               description={
                 isPromptEvaluator
-                  ? `Use a variable in the prompt to pass the evaluator data from this ${recordKind}.`
-                  : `Add a parameter to the evaluator's function to pass it data from this ${recordKind}.`
+                  ? `Use a variable in the prompt to pass the evaluator data from this ${getEvaluatorRecordNoun(recordKind)}.`
+                  : `Add a parameter to the evaluator's function to pass it data from this ${getEvaluatorRecordNoun(recordKind)}.`
               }
             />
           </div>
         )}
       </section>
-      <JSONViewProvider
-        value={readableContext}
-        defaultMode="table"
-        indexNotation="dot"
-      >
-        <section
-          className="inputs-view__section"
-          aria-label={`${recordKind} data`}
+      {recordDataView ?? (
+        <JSONViewProvider
+          value={readableContext}
+          defaultMode="table"
+          indexNotation="dot"
         >
-          <div className="inputs-view__context-header">
-            {contextHeading}
-            <JSONViewToolbar searchPlaceholder={`Search ${recordKind} data`} />
-          </div>
-          <div className="inputs-view__table">
-            <JSONViewBody
-              emptyMessage={`Nothing recorded on this ${recordKind}`}
-              noResultsMessage="No matching keys"
-            />
-          </div>
-        </section>
-      </JSONViewProvider>
+          <section
+            className="inputs-view__section"
+            aria-label={`${getEvaluatorRecordNoun(recordKind)} data`}
+          >
+            <div className="inputs-view__context-header">
+              {contextHeading}
+              <JSONViewToolbar
+                searchPlaceholder={`Search ${getEvaluatorRecordNoun(recordKind)} data`}
+              />
+            </div>
+            <div className="inputs-view__table">
+              <JSONViewBody
+                emptyMessage={`Nothing recorded on this ${getEvaluatorRecordNoun(recordKind)}`}
+                noResultsMessage="No matching keys"
+              />
+            </div>
+          </section>
+        </JSONViewProvider>
+      )}
     </div>
   );
 }
@@ -379,7 +403,7 @@ function EvaluatorVariableBindingItem({
   recordKind,
 }: {
   binding: EvaluatorVariableBinding;
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
 }) {
   const status = getBindingStatus(binding, recordKind);
   const isMissing = binding.status === "missing";
@@ -402,7 +426,7 @@ function EvaluatorVariableBindingItem({
       <div className="inputs-view__detail">
         {binding.sourceKind === "unmapped" ? (
           <Text size="XS" color="text-500">
-            {`Nothing on the ${recordKind} is named ${binding.variable}`}
+            {`Nothing on the ${getEvaluatorRecordNoun(recordKind)} is named ${binding.variable}`}
           </Text>
         ) : (
           <span className="inputs-view__source">
@@ -419,7 +443,10 @@ function EvaluatorVariableBindingItem({
         )}
         {isMissing && binding.sourceKind === "mapped" ? (
           <Text size="XS" color="danger">
-            {formatMissingBindingMessage(binding.diagnostic, recordKind)}
+            {formatMissingBindingMessage({
+              diagnostic: binding.diagnostic,
+              recordKind,
+            })}
           </Text>
         ) : null}
         {binding.status === "invalid" && !binding.isBeingTyped ? (
@@ -485,7 +512,7 @@ function BindingValue({ value }: { value: unknown }) {
  */
 function toReadableContext(
   context: unknown,
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): unknown {
   if (!isStringKeyedObject(context)) {
     return context;
@@ -633,7 +660,7 @@ const inputsViewCSS = css`
  */
 function orderMetadataForReading(
   value: unknown,
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): unknown {
   if (!isStringKeyedObject(value)) {
     return value;

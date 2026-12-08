@@ -45,7 +45,7 @@ import {
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
@@ -528,7 +528,14 @@ export const EditCodeEvaluatorDialogContent = ({
           <SandboxConfigSection selectedSandboxConfig={selectedSandboxConfig} />
         </>
       }
-      leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="code" />}
+      leftDock={
+        <EvaluatorRecordInputMappingDock
+          recordKind="dataset"
+          requiredVariables={requiredVariables}
+          evaluatorKind="code"
+          canDescribeInputs={false}
+        />
+      }
       right={
         <DatasetEvaluatorTestBench
           requiredVariables={requiredVariables}

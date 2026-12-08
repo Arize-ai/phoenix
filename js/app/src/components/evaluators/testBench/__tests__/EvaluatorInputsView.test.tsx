@@ -11,6 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
 import {
+  EvaluatorInputsView,
+  getEvaluatorRecordInputs,
+} from "@phoenix/components/evaluators/testBench/EvaluatorInputsView";
+import {
   type RecordedRunEntry,
   formatBulkTestLabel,
   formatRecordedRunSummary,
@@ -21,10 +25,6 @@ import {
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
-import {
-  EvaluatorInputsView,
-  getEvaluatorRecordInputs,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
 import { ProjectEvaluatorRecordInspector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordInspector";
 import { ProjectEvaluatorRecordTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";

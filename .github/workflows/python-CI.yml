@@ -148,7 +148,7 @@ jobs:
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
             evaluator_bound_variables:
-              - "js/app/src/pages/project/evaluators/evaluatorBoundVariables.ts"
+              - "js/app/src/components/evaluators/evaluatorBoundVariables.ts"
               - "src/phoenix/server/online_eval/bound_variables.py"
               - "scripts/ci/check_evaluator_bound_variables.py"
             evaluator_path_parity:

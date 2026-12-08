@@ -15,7 +15,7 @@ import {
   useDecisionEvaluatorSave,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorSave";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
@@ -184,7 +184,13 @@ function DecisionDatasetEvaluatorFormContent({
             />
           </>
         }
-        leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="decision" />}
+        leftDock={
+          <EvaluatorRecordInputMappingDock
+            recordKind="dataset"
+            evaluatorKind="decision"
+            canDescribeInputs={false}
+          />
+        }
         right={
           <DatasetEvaluatorTestBench decision={toDecisionPreview(draft)} />
         }

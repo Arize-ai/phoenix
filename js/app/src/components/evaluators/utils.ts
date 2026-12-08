@@ -77,6 +77,22 @@ export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
   return kind !== "BUILTIN" && kind !== "DECISION";
 }
 
+/**
+ * Drops each path whose variable also has a literal. The server applies the
+ * literal over the path, so the literal is what the variable reads; a form
+ * that shows the path would show a binding that never takes effect.
+ */
+export function dropPathsShadowedByLiterals(
+  inputMapping: EvaluatorInputMapping
+): EvaluatorInputMapping {
+  const pathMapping = Object.fromEntries(
+    Object.entries(inputMapping.pathMapping).filter(
+      ([variable]) => !Object.hasOwn(inputMapping.literalMapping, variable)
+    )
+  );
+  return { ...inputMapping, pathMapping };
+}
+
 /** Returns whether a mapping value survives persistence. */
 export function hasMappingValue(value: unknown): boolean {
   return value != null && value !== "";

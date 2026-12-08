@@ -8,12 +8,12 @@ import { EvaluatorPathField } from "@phoenix/components/evaluators/EvaluatorPath
 import { getEvaluatorInputPlaceholder } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import { escapeFieldNameForReactHookForm } from "@phoenix/components/evaluators/fieldNameUtils";
 import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/SwitchableEvaluatorInput";
+import { dropPathsShadowedByLiterals } from "@phoenix/components/evaluators/utils";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import {
-  dropOtherRecordKindPathMappings,
-  dropPathsShadowedByLiterals,
-  type ProjectEvaluatorRecordKind,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type {
+  EvaluatorInputMapping as EvaluatorInputMappingValue,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 
 /**
  * Where the evaluator's declared variables are read from on the record it
@@ -22,17 +22,19 @@ import {
  * described it, with an "edit description" link at the end of that line that
  * edits the text in a popover, so the rows stay as tall as their fields.
  *
- * `input`, `output`, and `metadata` read their matching context fields when
- * left blank. Other variables need a path unless they are optional code
+ * `input`, `output`, `metadata`, and a dataset example's `reference` read
+ * their matching context fields when left blank. A dataset evaluator's rows
+ * also offer fixed text, the same for every example. Other variables need a path unless they are optional code
  * parameters or already have a saved text binding.
  */
-export const ProjectEvaluatorInputMapping = ({
+export const EvaluatorRecordInputMapping = ({
   recordKind,
   requiredVariables,
   emptyState,
   canDescribeInputs = true,
+  filterInitialMapping = keepInputMapping,
 }: {
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   /**
    * Shown in place of the rows when the evaluator declares no variables.
    * The controls form hook above the early return still runs then, and it
@@ -48,8 +50,16 @@ export const ProjectEvaluatorInputMapping = ({
    * shows its descriptions without the link to edit them.
    */
   canDescribeInputs?: boolean;
+  /**
+   * Drops paths the saved mapping holds that cannot apply to this record
+   * kind, before the rows are built from it.
+   */
+  filterInitialMapping?: (
+    inputMapping: EvaluatorInputMappingValue
+  ) => EvaluatorInputMappingValue;
 }) => {
   const variables = useEvaluatorInputVariables();
+  const allowsLiteral = recordKind === "dataset";
   const { control, getValues, setValue } = useEvaluatorInputMappingControlsForm(
     {
       pruneEmptyEntries: true,
@@ -57,18 +67,19 @@ export const ProjectEvaluatorInputMapping = ({
       // runs on rebuilds these rows without the previous record kind's paths in
       // them.
       filterInitialMapping: (inputMapping) =>
-        dropPathsShadowedByLiterals(
-          dropOtherRecordKindPathMappings(inputMapping, recordKind)
-        ),
+        allowsLiteral
+          ? filterInitialMapping(inputMapping)
+          : dropPathsShadowedByLiterals(filterInitialMapping(inputMapping)),
       declaredVariables: variables,
-      pathsReplaceLiterals: true,
+      pathsReplaceLiterals: !allowsLiteral,
     }
   );
   const evaluatorMappingSource = useEvaluatorStore(
     (state) => state.evaluatorMappingSource
   );
-  // The form drops a variable's literal once it has a path, and hides a path
-  // a literal overrides, so a literal here is what the variable reads.
+  // Without a Text mode the form drops a variable's literal once it has a
+  // path, and hides a path a literal overrides, so a literal here is what the
+  // variable reads; the path field shows it as its placeholder.
   const literalMapping = useEvaluatorStore(
     (state) => state.evaluator.inputMapping.literalMapping
   );
@@ -108,7 +119,8 @@ export const ProjectEvaluatorInputMapping = ({
             getValues={getValues}
             setValue={setValue}
             pathOptions={[]}
-            allowsLiteral={false}
+            allowsLiteral={allowsLiteral}
+            literalPlaceholder="Enter a value"
             renderPathInput={({
               value,
               onChange,
@@ -129,10 +141,12 @@ export const ProjectEvaluatorInputMapping = ({
                 }
                 placeholder={getEvaluatorInputPlaceholder({
                   variableName: variable,
+                  recordKind,
                   isRequired: requiredVariables?.includes(variable) ?? true,
-                  literal: Object.hasOwn(literalMapping, variable)
-                    ? literalMapping[variable]
-                    : undefined,
+                  literal:
+                    !allowsLiteral && Object.hasOwn(literalMapping, variable)
+                      ? literalMapping[variable]
+                      : undefined,
                 })}
               />
             )}
@@ -142,6 +156,12 @@ export const ProjectEvaluatorInputMapping = ({
     </div>
   );
 };
+
+function keepInputMapping(
+  inputMapping: EvaluatorInputMappingValue
+): EvaluatorInputMappingValue {
+  return inputMapping;
+}
 
 const mappingRowsCSS = css`
   display: flex;

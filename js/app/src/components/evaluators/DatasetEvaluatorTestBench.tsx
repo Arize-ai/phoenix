@@ -13,6 +13,7 @@ import type { DatasetEvaluatorTestBench_examples$key } from "@phoenix/components
 import type { DatasetEvaluatorTestBenchExamplesQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchExamplesQuery.graphql";
 import type { DatasetEvaluatorTestBenchQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchQuery.graphql";
 import { EvaluatorMappingSourceEditor } from "@phoenix/components/evaluators/EvaluatorMappingSourceEditor";
+import { EvaluatorInputsView } from "@phoenix/components/evaluators/testBench/EvaluatorInputsView";
 import {
   EvaluatorRecordInspector,
   EvaluatorRecordInspectorSectionTitle,
@@ -235,6 +236,7 @@ function DatasetExamplesBench({
     runError,
     isRunnable,
     runBlocker,
+    inputMapping,
   } = useEvaluatorTestBench({
     ...definition,
     rows,
@@ -335,15 +337,30 @@ function DatasetExamplesBench({
             recordNoun="example"
             recordToken={<Token size="S">example</Token>}
             details={
-              <ExampleSourceEditor
-                exampleKey={focusedEntry.row.key}
-                source={getExampleSource(focusedEntry.row.key)}
-                onFieldChange={({ field, value }) =>
-                  setDatasetExampleField({
-                    exampleKey: focusedEntry.row.key,
-                    field,
-                    value,
-                  })
+              <EvaluatorInputsView
+                heading={
+                  <EvaluatorRecordInspectorSectionTitle
+                    title="Evaluator inputs"
+                    description="What the evaluator receives from this example."
+                  />
+                }
+                context={focusedEntry.row.context}
+                recordKind="dataset"
+                inputMapping={inputMapping}
+                requiredVariables={definition.requiredVariables}
+                isSampleContext={focusedEntry.row.isSample}
+                recordDataView={
+                  <ExampleSourceEditor
+                    exampleKey={focusedEntry.row.key}
+                    source={getExampleSource(focusedEntry.row.key)}
+                    onFieldChange={({ field, value }) =>
+                      setDatasetExampleField({
+                        exampleKey: focusedEntry.row.key,
+                        field,
+                        value,
+                      })
+                    }
+                  />
                 }
               />
             }

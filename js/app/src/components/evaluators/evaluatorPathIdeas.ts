@@ -1,4 +1,4 @@
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 import { assertUnreachable, isStringKeyedObject } from "@phoenix/typeUtils";
 import { toBracketSegment } from "@phoenix/utils/jsonUtils";
 
@@ -37,7 +37,7 @@ export const F_STRING_PATH_SYNTAX: ReadonlySet<EvaluatorPathSyntax> = new Set([
 type CuratedEvaluatorPathIdea = {
   path: string;
   description: string;
-  recordKinds: readonly ProjectEvaluatorRecordKind[];
+  recordKinds: readonly EvaluatorRecordKind[];
   /** Offered in the empty field too, not only once its path is drilled into. */
   atRoot: boolean;
 };
@@ -185,7 +185,7 @@ export function getEvaluatorPathIdeas({
   containerPath,
   syntax,
 }: {
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   source: Record<string, unknown>;
   containerPath: string;
   /** The subscript syntax the surface can write. */
@@ -254,7 +254,7 @@ function getCuratedIdeas({
   recordKind,
   containerPath,
 }: {
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   containerPath: string;
 }): IdeaCandidate[] {
   return CURATED_EVALUATOR_PATH_IDEAS.flatMap(

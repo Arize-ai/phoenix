@@ -1,13 +1,45 @@
-export const EVALUATOR_SLOT_NAMES = ["input", "output", "metadata"] as const;
+import type { EvaluatorRecordKind } from "@phoenix/types";
 
-export type EvaluatorSlotName = (typeof EVALUATOR_SLOT_NAMES)[number];
+const RECORD_SLOT_NAMES = ["input", "output", "metadata"] as const;
+
+const DATASET_EXAMPLE_SLOT_NAMES = [
+  "input",
+  "output",
+  "reference",
+  "metadata",
+] as const;
+
+export type EvaluatorSlotName = (typeof DATASET_EXAMPLE_SLOT_NAMES)[number];
 
 /**
- * Whether a variable binds without a mapping. Left unmapped, a variable reads
- * the context field of the same name, and the context has only these three.
+ * The context fields of a record kind. Left unmapped, a variable reads the
+ * context field of the same name, so these are the variables that bind
+ * without a mapping. A dataset example also carries its expected output as
+ * `reference`.
  */
-export function isEvaluatorSlotName(name: string): name is EvaluatorSlotName {
-  return (EVALUATOR_SLOT_NAMES as readonly string[]).includes(name);
+export function getEvaluatorSlotNames(
+  recordKind: EvaluatorRecordKind
+): readonly EvaluatorSlotName[] {
+  return recordKind === "dataset"
+    ? DATASET_EXAMPLE_SLOT_NAMES
+    : RECORD_SLOT_NAMES;
+}
+
+/**
+ * Whether a variable binds without a mapping on this record kind.
+ * @param params.name - the variable's name
+ * @param params.recordKind - the kind of record the evaluator reads
+ */
+export function isEvaluatorSlotName({
+  name,
+  recordKind,
+}: {
+  name: string;
+  recordKind: EvaluatorRecordKind;
+}): boolean {
+  return (getEvaluatorSlotNames(recordKind) as readonly string[]).includes(
+    name
+  );
 }
 
 const PLACEHOLDER_TEXT_LENGTH = 60;
@@ -20,10 +52,12 @@ const PLACEHOLDER_TEXT_LENGTH = 60;
  */
 export function getEvaluatorInputPlaceholder({
   variableName,
+  recordKind,
   isRequired,
   literal,
 }: {
   variableName: string;
+  recordKind: EvaluatorRecordKind;
   isRequired: boolean;
   /** Text saved for the input, if any. */
   literal?: string | number | boolean;
@@ -34,7 +68,7 @@ export function getEvaluatorInputPlaceholder({
       ? `${text.slice(0, PLACEHOLDER_TEXT_LENGTH - 1)}…`
       : text;
   }
-  if (isEvaluatorSlotName(variableName)) {
+  if (isEvaluatorSlotName({ name: variableName, recordKind })) {
     return variableName;
   }
   return isRequired ? "Required" : "Optional";

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatMissingBindingMessage,
   getEvaluatorMappingDiagnostics,
   getRecordMappingDiagnostics,
+  getUnboundRequiredVariables,
 } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 
 describe("getEvaluatorMappingDiagnostics", () => {
@@ -195,5 +197,108 @@ describe("getRecordMappingDiagnostics", () => {
         declaredVariables: [],
       })
     ).toEqual([]);
+  });
+});
+
+describe("getUnboundRequiredVariables", () => {
+  const unmapped = { pathMapping: {}, literalMapping: {} };
+
+  it("names a required variable with no path and no field of its name", () => {
+    // A gallery template's `{{context}}` reads nothing until it is mapped;
+    // `input` and `output` read the fields of the same name.
+    expect(
+      getUnboundRequiredVariables({
+        variables: ["input", "context", "output"],
+        inputMapping: unmapped,
+        recordKind: "span",
+      })
+    ).toEqual(["context"]);
+  });
+
+  it("clears a variable once it has a path or text", () => {
+    expect(
+      getUnboundRequiredVariables({
+        variables: ["context", "tool_call"],
+        inputMapping: {
+          pathMapping: { context: "metadata.attributes.retrieval" },
+          literalMapping: { tool_call: "" },
+        },
+        recordKind: "span",
+      })
+    ).toEqual([]);
+  });
+
+  it("leaves out a parameter the evaluator can run without", () => {
+    expect(
+      getUnboundRequiredVariables({
+        variables: ["output", "threshold"],
+        requiredVariables: ["output"],
+        inputMapping: unmapped,
+        recordKind: "span",
+      })
+    ).toEqual([]);
+  });
+
+  it("lets a dataset example's reference fill its variable of the same name", () => {
+    expect(
+      getUnboundRequiredVariables({
+        variables: ["reference", "context"],
+        inputMapping: unmapped,
+        recordKind: "dataset",
+      })
+    ).toEqual(["context"]);
+    expect(
+      getUnboundRequiredVariables({
+        variables: ["reference"],
+        inputMapping: unmapped,
+        recordKind: "span",
+      })
+    ).toEqual(["reference"]);
+  });
+});
+
+describe("formatMissingBindingMessage", () => {
+  it("names the path an authored mapping reads", () => {
+    expect(
+      formatMissingBindingMessage({
+        diagnostic: {
+          variable: "tool_call",
+          path: "attributes.llm.tool_calls",
+          status: "missing",
+          source: "path",
+        },
+        recordKind: "trace",
+      })
+    ).toBe(
+      "attributes.llm.tool_calls does not exist on this trace, so evaluation fails"
+    );
+  });
+
+  it("names the variable when it binds from the top of the context", () => {
+    expect(
+      formatMissingBindingMessage({
+        diagnostic: {
+          variable: "tool_call",
+          path: "tool_call",
+          status: "missing",
+          source: "context",
+        },
+        recordKind: "span",
+      })
+    ).toBe("tool_call does not exist on this span, so evaluation fails");
+  });
+
+  it("calls a dataset record an example", () => {
+    expect(
+      formatMissingBindingMessage({
+        diagnostic: {
+          variable: "rubric",
+          path: "rubric",
+          status: "missing",
+          source: "context",
+        },
+        recordKind: "dataset",
+      })
+    ).toBe("rubric does not exist on this example, so evaluation fails");
   });
 });
