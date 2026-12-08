@@ -59,6 +59,7 @@ def github_and_session(monkeypatch: pytest.MonkeyPatch, ready_pr: dict[str, Any]
         "write_github_outputs",
         "set_verdict_label",
         "comment_on_pr",
+        "read_changed_paths",
     ):
         monkeypatch.setattr(review, name, getattr(calls, name))
     monkeypatch.setattr(review.anthropic, "Anthropic", Mock())
@@ -155,6 +156,206 @@ def test_explicit_review_rescreens_a_pr_with_a_verdict(
     github_and_session.start_session.assert_called_once()
     github_and_session.comment_on_pr.assert_not_called()
     assert github_and_session.write_github_outputs.call_args.kwargs["started"] == "true"
+
+
+FACTORY_LOGIN = "arize-phoenix-factory[bot]"
+# File lists of real release and GitOps PRs.
+CHANGESETS_RELEASE = (  # #18555
+    "changeset-release/main",
+    [
+        "js/.changeset/dataset-get-globalid.md",
+        "js/.changeset/px-experiment-export.md",
+        "js/packages/phoenix-cli/CHANGELOG.md",
+        "js/packages/phoenix-cli/package.json",
+    ],
+)
+PHOENIX_RELEASE = (  # #18556
+    "release-please--branches--main--components--arize-phoenix",
+    [".release-please-manifest.json", "CHANGELOG.md", "src/phoenix/version.py"],
+)
+CLIENT_RELEASE = (  # #18212
+    "release-please--branches--main--components--arize-phoenix-client",
+    [
+        ".release-please-manifest.json",
+        "packages/phoenix-client/CHANGELOG.md",
+        "packages/phoenix-client/pyproject.toml",
+        "uv.lock",
+    ],
+)
+SQLEAN_RELEASE = (  # #17817
+    "release-please--branches--main--components--arize-phoenix-sqlean",
+    [
+        ".release-please-manifest.json",
+        "packages/phoenix-sqlean/CHANGELOG.md",
+        "packages/phoenix-sqlean/setup.py",
+    ],
+)
+GITOPS_BUMP = (  # #18549
+    "update-phoenix-version-22.2.0",
+    ["helm/Chart.yaml", "helm/README.md", "helm/values.yaml", "kustomize/base/phoenix.yaml"],
+)
+
+
+@pytest.fixture
+def factory_chore(
+    github_and_session: Mock, ready_pr: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> Mock:
+    """A same-repo PR the factory app opened; tests set its branch and files."""
+    monkeypatch.setenv("FACTORY_GITHUB_LOGIN", FACTORY_LOGIN)
+    monkeypatch.setenv("PR_AUTHOR", FACTORY_LOGIN)
+    ready_pr["isCrossRepository"] = False
+    return github_and_session
+
+
+def use_chore(calls: Mock, pr: dict[str, Any], chore: tuple[str, list[str]]) -> None:
+    pr["headRefName"], calls.read_changed_paths.return_value = chore[0], list(chore[1])
+
+
+def assert_skipped(calls: Mock) -> None:
+    calls.scan_admission.assert_not_called()
+    calls.run_gh.assert_not_called()
+    calls.start_session.assert_not_called()
+    calls.write_github_outputs.assert_called_once_with(started="false")
+
+
+def assert_reviewed(calls: Mock) -> None:
+    calls.scan_admission.assert_called_once()
+    calls.start_session.assert_called_once()
+    assert calls.write_github_outputs.call_args.kwargs["started"] == "true"
+
+
+@pytest.mark.parametrize(
+    "chore",
+    [CHANGESETS_RELEASE, PHOENIX_RELEASE, CLIENT_RELEASE, SQLEAN_RELEASE, GITOPS_BUMP],
+)
+def test_automatic_review_skips_generated_chores(
+    factory_chore: Mock,
+    ready_pr: dict[str, Any],
+    chore: tuple[str, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    use_chore(factory_chore, ready_pr, chore)
+
+    review.run_start(args=start_args())
+
+    assert_skipped(factory_chore)
+    factory_chore.comment_on_pr.assert_not_called()
+    assert "Skipped the automatic review" in summary.read_text()
+
+
+@pytest.mark.parametrize(
+    "chore",
+    [
+        # One file outside the generator's list.
+        (CHANGESETS_RELEASE[0], [*CHANGESETS_RELEASE[1], "js/packages/phoenix-cli/src/cli.ts"]),
+        (PHOENIX_RELEASE[0], [*PHOENIX_RELEASE[1], "src/phoenix/server/app.py"]),
+        (GITOPS_BUMP[0], [*GITOPS_BUMP[1], "helm/templates/deployment.yaml"]),
+        # Another generator's files.
+        (CHANGESETS_RELEASE[0], GITOPS_BUMP[1]),
+        (GITOPS_BUMP[0], ["uv.lock"]),
+        # A branch no generator uses, and no files at all.
+        ("update-sitemap", ["sitemap.xml"]),
+        (CHANGESETS_RELEASE[0], []),
+    ],
+)
+def test_automatic_review_reviews_chores_with_other_changes(
+    factory_chore: Mock, ready_pr: dict[str, Any], chore: tuple[str, list[str]]
+) -> None:
+    use_chore(factory_chore, ready_pr, chore)
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+@pytest.mark.parametrize(
+    ("env", "pr_change"),
+    [
+        ({"PR_AUTHOR": "mikeldking"}, {}),
+        ({"PR_AUTHOR": ""}, {}),
+        ({"FACTORY_GITHUB_LOGIN": ""}, {}),
+        ({}, {"isCrossRepository": True}),
+    ],
+)
+def test_automatic_review_reviews_release_branches_from_anyone_else(
+    factory_chore: Mock,
+    ready_pr: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    env: dict[str, str],
+    pr_change: dict[str, Any],
+) -> None:
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    use_chore(factory_chore, ready_pr, CHANGESETS_RELEASE)
+    ready_pr.update(pr_change)
+
+    review.run_start(args=start_args())
+
+    factory_chore.read_changed_paths.assert_not_called()
+    assert_reviewed(factory_chore)
+
+
+def test_automatic_review_reviews_a_dependabot_lockfile_bump(
+    factory_chore: Mock, ready_pr: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PR_AUTHOR", "dependabot[bot]")
+    use_chore(factory_chore, ready_pr, ("dependabot/uv/filelock-4.3.0", ["uv.lock"]))  # #18514
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_fails_open_when_listing_fails(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    factory_chore.read_changed_paths.side_effect = CalledProcessError(1, ["gh", "api"])
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_fails_open_on_an_unexpected_pr(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    del ready_pr["headRefName"]
+
+    review.run_start(args=start_args())
+
+    assert_reviewed(factory_chore)
+
+
+def test_generated_chore_check_reviews_a_head_that_moved_while_listing(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, GITOPS_BUMP)
+    moved = {**ready_pr, "headRefOid": "2" * 40}
+    factory_chore.read_pr.side_effect = [ready_pr, moved, moved]
+
+    review.run_start(args=start_args())
+
+    # Not skipped: admission runs, and the existing re-read then drops the moved head.
+    factory_chore.read_changed_paths.assert_called_once()
+    factory_chore.scan_admission.assert_called_once()
+    factory_chore.start_session.assert_not_called()
+
+
+def test_explicit_review_of_a_generated_chore_runs(
+    factory_chore: Mock, ready_pr: dict[str, Any]
+) -> None:
+    use_chore(factory_chore, ready_pr, CHANGESETS_RELEASE)
+
+    review.run_start(args=start_args(automatic=False))
+
+    factory_chore.read_changed_paths.assert_not_called()
+    factory_chore.scan_admission.assert_called_once()
+    factory_chore.start_session.assert_called_once()
 
 
 def test_review_only_mounts_read_credentials(
