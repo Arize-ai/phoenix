@@ -18,6 +18,14 @@ export interface ProjectMetricViewProps {
   onTimeRangeSelected?: (timeRange: TimeRange) => void;
 }
 
+/** What the catalog passes a chart that renders its own panel. */
+export type ProjectMetricChartPanelProps = ProjectMetricViewProps & {
+  title: string;
+  subtitle: string;
+  help?: string;
+  fillHeight: boolean;
+};
+
 /**
  * A Relay fetchKey for the metric chart queries. Containers that want their
  * charts to refetch when new data is streamed in (e.g. the strip of charts

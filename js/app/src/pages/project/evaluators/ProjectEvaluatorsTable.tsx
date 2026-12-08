@@ -6,9 +6,11 @@ import type {
 } from "@tanstack/react-table";
 import { functionalUpdate, flexRender, useTable } from "@tanstack/react-table";
 import {
+  createContext,
   startTransition,
   Suspense,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -46,6 +48,7 @@ import {
   useColumnOrder,
   useShiftClickRowSelection,
 } from "@phoenix/components/table";
+import { ColumnHeaderWithHelp } from "@phoenix/components/table/ColumnHeaderWithHelp";
 import {
   getCommonPinningStyles,
   selectableTableCSS,
@@ -76,7 +79,6 @@ import {
   formatSamplingRate,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { ProjectEvaluatorLagCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLagCell";
-import { ProjectEvaluatorLoadCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorLoadCell";
 import {
   EvaluatorResultsProvider,
   ProjectEvaluatorMeanScoreCellSkeleton,
@@ -100,6 +102,8 @@ import { ProjectEvaluatorSelectionToolbar } from "@phoenix/pages/project/evaluat
 import { ProjectEvaluatorsEmptyState } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsEmptyState";
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
+import { ProjectEvaluatorProjectTimeShare } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
+import { useClosedTimeRange } from "@phoenix/pages/project/metrics/useClosedTimeRange";
 import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 const PAGE_SIZE = 30;
@@ -152,12 +156,6 @@ const readRow = (
           oldestWaitingOrRetryingAt
         }
         tracingEnabled
-        evaluationLoad {
-          evaluationCount
-          meanEvaluationSeconds
-          shareOfEvaluationTime
-          excludesUntracedEvaluators
-        }
         evaluator {
           id
           kind
@@ -272,6 +270,35 @@ const readRow = (
 };
 
 type TableRow = ReturnType<typeof readRow>;
+
+/**
+ * The time share cells' refresh key. Read through context rather than the
+ * column definitions, which would remount every cell, and close any menu or
+ * dialog open in a row, each time the key changes.
+ */
+const TimeShareFetchKeyContext = createContext<string | undefined>(undefined);
+
+function TimeShareCell({
+  projectEvaluatorId,
+  projectId,
+  isTracingEnabled,
+}: {
+  projectEvaluatorId: string;
+  projectId: string;
+  isTracingEnabled: boolean;
+}) {
+  const timeRange = useClosedTimeRange();
+  const fetchKey = useContext(TimeShareFetchKeyContext);
+  return (
+    <ProjectEvaluatorProjectTimeShare
+      projectEvaluatorId={projectEvaluatorId}
+      projectId={projectId}
+      timeRange={timeRange}
+      fetchKey={fetchKey}
+      isTracingEnabled={isTracingEnabled}
+    />
+  );
+}
 
 export function ProjectEvaluatorsTable({
   project,
@@ -482,6 +509,13 @@ export function ProjectEvaluatorsTable({
     () => data.evaluators.edges.map(({ node }) => readRow(node)),
     [data.evaluators.edges]
   );
+  // Every evaluator's share depends on the others, so a delete refreshes the
+  // shares of the rows that stay.
+  const [deletionCount, setDeletionCount] = useState(0);
+  const countDeletion = useCallback(
+    () => setDeletionCount((count) => count + 1),
+    []
+  );
   const evaluatorsById = useMemo<ProjectEvaluatorSelection>(
     () =>
       Object.fromEntries(
@@ -571,12 +605,17 @@ export function ProjectEvaluatorsTable({
       {
         id: "load",
         // Kept on one line: the table's layout wraps headers at spaces.
-        header: "eval\u00a0time\u00a0share",
+        header: () => (
+          <ColumnHeaderWithHelp help="Share of this project's evaluation time in the time range.">
+            eval{"\u00a0"}time{"\u00a0"}share
+          </ColumnHeaderWithHelp>
+        ),
         size: 130,
         meta: { textAlign: "right" },
         cell: ({ row }) => (
-          <ProjectEvaluatorLoadCell
-            evaluationLoad={row.original.evaluationLoad}
+          <TimeShareCell
+            projectEvaluatorId={row.original.id}
+            projectId={projectId}
             isTracingEnabled={row.original.tracingEnabled}
           />
         ),
@@ -805,11 +844,19 @@ export function ProjectEvaluatorsTable({
             evaluatorName={row.original.name}
             connectionIds={[connectionId]}
             onEdit={openEditSlideover}
+            onDeleted={countDeletion}
           />
         ),
       },
     ],
-    [projectId, connectionId, openEditSlideover, paths, selectRow]
+    [
+      projectId,
+      connectionId,
+      openEditSlideover,
+      paths,
+      selectRow,
+      countDeletion,
+    ]
   );
   const columnVisibility = useProjectEvaluatorsTableContext(
     (state) => state.columnVisibility
@@ -893,128 +940,130 @@ export function ProjectEvaluatorsTable({
   }
   return (
     <div css={scrollableAreaCSS}>
-      <EvaluatorResultsProvider
-        scoreWindow={scoreWindow}
-        deferredError={deferredError}
-      >
-        <ColumnOrderingProvider
-          columnOrder={visibleColumnOrder}
-          onColumnOrderChange={onVisibleColumnOrderChange}
+      <TimeShareFetchKeyContext.Provider value={`${fetchKey} ${deletionCount}`}>
+        <EvaluatorResultsProvider
+          scoreWindow={scoreWindow}
+          deferredError={deferredError}
         >
-          <table
-            css={selectableTableCSS}
-            aria-label="Project evaluators"
-            style={{
-              ...columnSizeVars,
-              width: table.getTotalSize(),
-              minWidth: "100%",
-            }}
+          <ColumnOrderingProvider
+            columnOrder={visibleColumnOrder}
+            onColumnOrderChange={onVisibleColumnOrderChange}
           >
-            <thead>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <ColumnHeaderCell
-                      key={header.id}
-                      colSpan={header.colSpan}
-                      columnId={header.column.id}
-                      index={getColumnOrderIndex(header.column.id)}
-                      label={
-                        typeof header.column.columnDef.header === "string"
-                          ? header.column.columnDef.header
-                          : COLUMN_LABELS[header.column.id]
-                      }
-                      style={{
-                        width: `calc(var(--header-${header.id}-size) * 1px)`,
-                        ...(header.column.getIsPinned()
-                          ? {
-                              ...getCommonPinningStyles(header.column),
-                              zIndex: 3,
-                            }
-                          : {}),
-                      }}
+            <table
+              css={selectableTableCSS}
+              aria-label="Project evaluators"
+              style={{
+                ...columnSizeVars,
+                width: table.getTotalSize(),
+                minWidth: "100%",
+              }}
+            >
+              <thead>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id}>
+                    {headerGroup.headers.map((header) => (
+                      <ColumnHeaderCell
+                        key={header.id}
+                        colSpan={header.colSpan}
+                        columnId={header.column.id}
+                        index={getColumnOrderIndex(header.column.id)}
+                        label={
+                          typeof header.column.columnDef.header === "string"
+                            ? header.column.columnDef.header
+                            : COLUMN_LABELS[header.column.id]
+                        }
+                        style={{
+                          width: `calc(var(--header-${header.id}-size) * 1px)`,
+                          ...(header.column.getIsPinned()
+                            ? {
+                                ...getCommonPinningStyles(header.column),
+                                zIndex: 3,
+                              }
+                            : {}),
+                        }}
+                      >
+                        {header.isPlaceholder ? null : (
+                          <>
+                            <div
+                              style={{
+                                textAlign:
+                                  header.column.columnDef.meta?.textAlign,
+                              }}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext()
+                              )}
+                            </div>
+                            <div
+                              {...{
+                                onMouseDown: header.getResizeHandler(),
+                                onTouchStart: header.getResizeHandler(),
+                                className: `resizer ${
+                                  header.column.getIsResizing()
+                                    ? "isResizing"
+                                    : ""
+                                }`,
+                              }}
+                            />
+                          </>
+                        )}
+                      </ColumnHeaderCell>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              {isEmpty ? (
+                <TableEmptyWrap>
+                  <CompactEmptyState
+                    icon={<Icon svg={<Icons.Scale />} />}
+                    description="No evaluators"
+                    isFiltered={isFiltered}
+                  />
+                </TableEmptyWrap>
+              ) : (
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      onClick={() => navigate(paths.details(row.original.id))}
                     >
-                      {header.isPlaceholder ? null : (
-                        <>
-                          <div
+                      {row.getVisibleCells().map((cell) => {
+                        const colSizeVar = `--col-${cell.column.id}-size`;
+                        return (
+                          <td
+                            key={cell.id}
                             style={{
-                              textAlign:
-                                header.column.columnDef.meta?.textAlign,
+                              width: `calc(var(${colSizeVar}) * 1px)`,
+                              maxWidth: `calc(var(${colSizeVar}) * 1px)`,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                              textAlign: cell.column.columnDef.meta?.textAlign,
+                              userSelect:
+                                cell.column.id === CHECKBOX_COLUMN_ID
+                                  ? "none"
+                                  : undefined,
+                              ...(cell.column.getIsPinned()
+                                ? getCommonPinningStyles(cell.column)
+                                : {}),
                             }}
                           >
                             {flexRender(
-                              header.column.columnDef.header,
-                              header.getContext()
+                              cell.column.columnDef.cell,
+                              cell.getContext()
                             )}
-                          </div>
-                          <div
-                            {...{
-                              onMouseDown: header.getResizeHandler(),
-                              onTouchStart: header.getResizeHandler(),
-                              className: `resizer ${
-                                header.column.getIsResizing()
-                                  ? "isResizing"
-                                  : ""
-                              }`,
-                            }}
-                          />
-                        </>
-                      )}
-                    </ColumnHeaderCell>
+                          </td>
+                        );
+                      })}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </thead>
-            {isEmpty ? (
-              <TableEmptyWrap>
-                <CompactEmptyState
-                  icon={<Icon svg={<Icons.Scale />} />}
-                  description="No evaluators"
-                  isFiltered={isFiltered}
-                />
-              </TableEmptyWrap>
-            ) : (
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={() => navigate(paths.details(row.original.id))}
-                  >
-                    {row.getVisibleCells().map((cell) => {
-                      const colSizeVar = `--col-${cell.column.id}-size`;
-                      return (
-                        <td
-                          key={cell.id}
-                          style={{
-                            width: `calc(var(${colSizeVar}) * 1px)`,
-                            maxWidth: `calc(var(${colSizeVar}) * 1px)`,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            textAlign: cell.column.columnDef.meta?.textAlign,
-                            userSelect:
-                              cell.column.id === CHECKBOX_COLUMN_ID
-                                ? "none"
-                                : undefined,
-                            ...(cell.column.getIsPinned()
-                              ? getCommonPinningStyles(cell.column)
-                              : {}),
-                          }}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext()
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            )}
-          </table>
-        </ColumnOrderingProvider>
-      </EvaluatorResultsProvider>
+                </tbody>
+              )}
+            </table>
+          </ColumnOrderingProvider>
+        </EvaluatorResultsProvider>
+      </TimeShareFetchKeyContext.Provider>
       {Object.keys(selection).length > 0 ? (
         <ProjectEvaluatorSelectionToolbar
           projectId={projectId}
@@ -1022,6 +1071,7 @@ export function ProjectEvaluatorsTable({
           evaluatorsById={evaluatorsById}
           connectionIds={[connectionId]}
           onClearSelection={() => onSelectionChange({})}
+          onDeleted={countDeletion}
         />
       ) : null}
       {hasNext ? (

@@ -145,6 +145,7 @@ function makeResponse(operation: OperationDescriptor, isEmpty: boolean) {
         : {
             groups: [
               {
+                id: "activity-group-evaluator-1",
                 projectEvaluator: { id: "evaluator-1", name: "correctness" },
                 evaluatedCount: 3,
                 failedCount: 0,
