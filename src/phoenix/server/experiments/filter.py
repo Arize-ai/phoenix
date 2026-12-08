@@ -23,6 +23,7 @@ _KIND_DESCRIPTIONS = {
     "json": "a metadata value",
     "none": "None",
 }
+_METADATA_CONVERSIONS: dict[_Kind, str] = {"number": "float", "text": "str"}
 _MAX_CONDITION_LENGTH = 4096
 _MAX_EXPRESSION_DEPTH = 64
 _MAX_EXPRESSION_NODES = 1000
@@ -115,11 +116,15 @@ class _Compiler:
         return cast(ColumnElement[bool], value.expression)
 
     def expect(self, value: _Value, kind: _Kind, node: ast.expr) -> None:
-        if value.kind != kind:
-            raise SyntaxError(
-                f"`{ast.unparse(node)}` is {_KIND_DESCRIPTIONS[value.kind]}, "
-                f"expected {_KIND_DESCRIPTIONS[kind]}"
-            )
+        if value.kind == kind:
+            return
+        message = (
+            f"`{ast.unparse(node)}` is {_KIND_DESCRIPTIONS[value.kind]}, "
+            f"expected {_KIND_DESCRIPTIONS[kind]}"
+        )
+        if value.kind == "json" and (conversion := _METADATA_CONVERSIONS.get(kind)):
+            message += f"; convert it with `{conversion}({ast.unparse(node)})`"
+        raise SyntaxError(message)
 
     def value(self, node: ast.expr) -> _Value:
         if isinstance(node, ast.Constant):
@@ -224,21 +229,18 @@ class _Compiler:
         left, right = self.value(node.left), self.value(node.right)
         self.expect(left, "number", node.left)
         self.expect(right, "number", node.right)
-        numerator = left.expression.cast(Numeric)
-        denominator = right.expression.cast(Numeric)
+        left_number = left.expression.cast(Numeric)
+        right_number = right.expression.cast(Numeric)
         if operation := _ARITHMETIC.get(type(node.op)):
-            return _Value("number", operation(numerator, denominator))
+            return _Value("number", operation(left_number, right_number))
         if isinstance(node.op, (ast.Div, ast.Mod)):
-            # A zero denominator must yield NULL on both databases.
-            numeric_denominator = func.nullif(denominator, 0)
+            # A zero divisor must yield NULL on both databases.
+            divisor = func.nullif(right_number, 0)
             if isinstance(node.op, ast.Div):
-                return _Value("number", numerator / numeric_denominator)
+                return _Value("number", left_number / divisor)
             return _Value(
                 "number",
-                func.mod(
-                    func.mod(numerator, numeric_denominator) + numeric_denominator,
-                    numeric_denominator,
-                ),
+                func.mod(func.mod(left_number, divisor) + divisor, divisor),
             )
         raise SyntaxError("arithmetic is limited to + - * / %")
 

@@ -95,8 +95,8 @@ import { usePersistedState } from "@phoenix/hooks";
 import { useInterval } from "@phoenix/hooks/useInterval";
 import { useWordColor } from "@phoenix/hooks/useWordColor";
 import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
-import { withFilterConditionParam } from "@phoenix/pages/project/filterConditionParam";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
+import { withFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
 import {
   floatFormatter,
   formatPercent,

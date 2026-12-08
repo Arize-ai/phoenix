@@ -4,8 +4,8 @@ import { snippetCompletion } from "@codemirror/autocomplete";
 import type { DSLFilterSnippet } from "@phoenix/components/filter";
 
 /**
- * The experiment filter vocabulary, matching the names `ExperimentFilter`
- * binds on the server.
+ * The experiment filter vocabulary, matching the field names the server's
+ * `compile_experiment_filter` accepts.
  */
 export const experimentFilterCompletions: Completion[] = [
   {

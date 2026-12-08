@@ -53,6 +53,7 @@ import { SESSION_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams"
 import { useStreamState } from "@phoenix/contexts/StreamStateContext";
 import { useTracingContext } from "@phoenix/contexts/TracingContext";
 import { useSessionPagination } from "@phoenix/pages/trace/SessionPaginationContext";
+import { withFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
 import { getSessionDetailsPath } from "@phoenix/utils/urlUtils";
 
 import {
@@ -67,7 +68,6 @@ import {
 import type { SessionsTable_sessions$key } from "./__generated__/SessionsTable_sessions.graphql";
 import type { SessionsTableQuery } from "./__generated__/SessionsTableQuery.graphql";
 import { DEFAULT_PAGE_SIZE } from "./constants";
-import { withFilterConditionParam } from "./filterConditionParam";
 import {
   SessionInputValueTooltipCell,
   SessionOutputValueTooltipCell,

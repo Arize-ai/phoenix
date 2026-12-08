@@ -241,3 +241,29 @@ def test_rejects_excessive_sql_expansion() -> None:
         denominator = f"(repetitions % {denominator})"
     with pytest.raises(ExperimentFilterConditionError, match="expands to too much SQL"):
         apply_experiment_filter(condition=f"{denominator} > 1", stmt=select(models.Experiment))
+
+
+@pytest.mark.parametrize(
+    ("condition", "conversion"),
+    [
+        ('metadata["score"] * 2 > 1', "float(metadata['score'])"),
+        ('-metadata["score"] < 0', "float(metadata['score'])"),
+    ],
+)
+def test_suggests_converting_metadata_in_arithmetic(condition: str, conversion: str) -> None:
+    with pytest.raises(ExperimentFilterConditionError) as error:
+        apply_experiment_filter(condition=condition, stmt=select(models.Experiment))
+    assert f"convert it with `{conversion}`" in str(error.value)
+
+
+def test_unexpected_compiler_errors_are_not_reported_as_bad_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_attribute_error(condition: str) -> None:
+        raise AttributeError("internal")
+
+    monkeypatch.setattr(
+        "phoenix.server.experiment_filters.compile_experiment_filter", raise_attribute_error
+    )
+    with pytest.raises(AttributeError):
+        apply_experiment_filter(condition="repetitions > 1", stmt=select(models.Experiment))

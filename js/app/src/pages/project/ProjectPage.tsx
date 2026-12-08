@@ -44,6 +44,10 @@ import {
   useStreamState,
 } from "@phoenix/contexts/StreamStateContext";
 import { useProjectRootPath } from "@phoenix/hooks/useProjectRootPath";
+import {
+  readFilterConditionParam,
+  withFilterConditionParam,
+} from "@phoenix/utils/filterConditionUtils";
 import { clearSelectionScopedParams } from "@phoenix/utils/urlUtils";
 
 import type { ProjectOnboardingOverlay_project$key } from "./__generated__/ProjectOnboardingOverlay_project.graphql";
@@ -52,10 +56,6 @@ import type { ProjectPageQueriesSessionsQuery as ProjectPageSessionsQueryType } 
 import type { ProjectPageQueriesSpansQuery as ProjectPageSpansQueryType } from "./__generated__/ProjectPageQueriesSpansQuery.graphql";
 import type { ProjectPageQueriesTracesQuery as ProjectPageTracesQueryType } from "./__generated__/ProjectPageQueriesTracesQuery.graphql";
 import type { ProjectPageQuery as ProjectPageQueryType } from "./__generated__/ProjectPageQuery.graphql";
-import {
-  readFilterConditionParam,
-  withFilterConditionParam,
-} from "./filterConditionParam";
 import { ProjectOnboardingOverlay } from "./ProjectOnboardingOverlay";
 import {
   ProjectPageQueriesProjectConfigQuery,

@@ -6,8 +6,8 @@ import { fetchQuery } from "relay-runtime";
 import invariant from "tiny-invariant";
 
 import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
-import { readFilterConditionParam } from "@phoenix/pages/project/filterConditionParam";
 import environment from "@phoenix/RelayEnvironment";
+import { readFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
 
 import type { ExperimentsPageQuery } from "./__generated__/ExperimentsPageQuery.graphql";
 import { validateExperimentFilterCondition } from "./experimentFilterValidation";
@@ -41,11 +41,19 @@ export async function experimentsLoader({
     experimentFilterCondition:
       condition && validation?.isValid ? condition : null,
   };
-  await fetchQuery<ExperimentsPageQuery>(
+  const experimentsRequest = fetchQuery<ExperimentsPageQuery>(
     environment,
     ExperimentsPageQueryNode,
     variables
   ).toPromise();
+  // A filter change waits for its rows so the table swaps them in place. Without
+  // a filter, the page renders at once from the store or its skeleton, and its
+  // query joins this in-flight request.
+  if (variables.experimentFilterCondition) {
+    await experimentsRequest;
+  } else {
+    experimentsRequest.catch(() => {});
+  }
 
   const urlFilter: ExperimentUrlFilter = { condition, validation };
   return { variables, urlFilter };
