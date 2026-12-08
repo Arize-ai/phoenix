@@ -3,7 +3,9 @@ title: "Evaluate multiple criteria"
 description: "Use one classification evaluator to score several criteria for the same input in Python or TypeScript."
 ---
 
-Use a classification evaluator with multiple criteria when you want separate judgments about the same input. For example, check whether a support reply addresses the request and whether it includes an actionable next step. Give each criterion its own question and labels so you can inspect the results separately.
+Use a classification evaluator with multiple criteria when you want to check several dimensions of the same input. For example, check whether a support reply is helpful and whether it exposes personal information. Sharing the transcript across those checks can save input tokens, especially when the context is long.
+
+With a language-model judge, combining many criteria in one generation can reduce agreement with human labels compared with evaluating each criterion separately. Compare both setups on the same labeled examples before grouping more criteria. [Study on interference between judge instructions](https://arxiv.org/abs/2605.26046)
 
 This guide uses the Phoenix evals SDK. You can use either a language model or a decision model as the judge.
 
