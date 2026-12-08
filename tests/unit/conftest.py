@@ -752,6 +752,19 @@ def anthropic_api_key(monkeypatch: pytest.MonkeyPatch) -> str:
     return api_key
 
 
+def _start_high_volume_ids_at_int_min(connection: sqlalchemy.Connection) -> None:
+    # PostgreSQL deployments start these ids just above the INT4 minimum (revision
+    # 8bdef5900d66), so tests must not assume the ids are positive.
+    first_id = models.SPAN_ROWID_FLOOR + 1
+    for table_name in ("traces", "spans", "project_sessions"):
+        connection.execute(
+            sqlalchemy.text(
+                f"ALTER SEQUENCE {table_name}_id_seq"
+                f" MINVALUE {first_id} START WITH {first_id} RESTART"
+            )
+        )
+
+
 @pytest.fixture(scope="session")
 def _postgresql_template_db(postgresql_proc: Any) -> Iterator[str]:
     """Create a template database with the full schema once per session.
@@ -781,6 +794,8 @@ def _postgresql_template_db(postgresql_proc: Any) -> Iterator[str]:
     )
     sync_engine = sqlalchemy.create_engine(sync_url)
     models.Base.metadata.create_all(sync_engine)
+    with sync_engine.begin() as connection:
+        _start_high_volume_ids_at_int_min(connection)
     sync_engine.dispose()
     async_url = URL.create(
         "postgresql+asyncpg",
@@ -827,6 +842,7 @@ async def postgresql_engine(
     if pristine:
         async with engine.begin() as conn:
             await conn.run_sync(models.Base.metadata.create_all)
+            await conn.run_sync(_start_high_volume_ids_at_int_min)
     yield engine
     await engine.dispose()
     janitor.drop()

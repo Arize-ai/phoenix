@@ -146,7 +146,7 @@ async def _seed_code_criteria(
         return evaluator.id, project_evaluator.id, sandbox_config.id
 
 
-async def _seed_cursor(db: DbSessionFactory, *, produced_through_id: int = 0) -> None:
+async def _seed_cursor(db: DbSessionFactory, *, produced_through_id: int) -> None:
     async with db() as session:
         session.add(models.EvalSpanCursor(id=1, produced_through_id=produced_through_id))
 
@@ -239,9 +239,10 @@ async def test_storage_pause_skips_scanning_and_cursor_advance(
     async with db() as session:
         project = await _add_project(session)
         trace = await _add_trace(session, project)
-        await _add_span(session, trace)
+        span = await _add_span(session, trace)
     await _seed_criteria(db, project.id)
-    await _seed_cursor(db)
+    low_exclusive = span.id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
     db.should_not_insert_or_update = True
 
@@ -251,7 +252,7 @@ async def test_storage_pause_skips_scanning_and_cursor_advance(
         db.should_not_insert_or_update = False
 
     assert await _work_unit_span_rowids(db) == []
-    assert (await _get_cursor(db)).produced_through_id == 0
+    assert (await _get_cursor(db)).produced_through_id == low_exclusive
 
 
 async def test_tick_queues_matching_spans_and_advances_the_cursor(
@@ -269,7 +270,8 @@ async def test_tick_queues_matching_spans_and_advances_the_cursor(
         db, project.id, filter_condition="span_kind == 'LLM'"
     )
     high_water = other_span.id
-    await _seed_cursor(db)
+    low_exclusive = llm_spans[0].id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
 
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
     await producer._tick()
@@ -291,7 +293,9 @@ async def test_tick_queues_matching_spans_and_advances_the_cursor(
 
     # Re-scanning the same window is idempotent under the work-key unique constraint.
     async with db() as session:
-        await session.execute(update(models.EvalSpanCursor).values(produced_through_id=0))
+        await session.execute(
+            update(models.EvalSpanCursor).values(produced_through_id=low_exclusive)
+        )
     await producer._tick()
     assert len(await _work_unit_span_rowids(db)) == len(llm_spans)
 
@@ -323,12 +327,13 @@ async def test_tick_queues_a_root_span_persisted_by_pxi(
             select(models.Span.id).where(models.Span.parent_id.is_(None))
         )
     assert root_span_rowid is not None
-    await _seed_cursor(db)
+    low_exclusive = root_span_rowid - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
 
     await SpanEvaluationProducer(db)._tick()
 
     assert await _work_unit_span_rowids(db) == [root_span_rowid]
-    assert (await _get_cursor(db)).produced_through_id == 0
+    assert (await _get_cursor(db)).produced_through_id == low_exclusive
 
 
 async def test_span_cursor_advances_once_the_visibility_lag_elapses(
@@ -340,7 +345,8 @@ async def test_span_cursor_advances_once_the_visibility_lag_elapses(
         trace = await _add_trace(session, project)
         span = await _add_span(session, trace)
     await _seed_criteria(db, project.id)
-    await _seed_cursor(db)
+    low_exclusive = span.id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
     observed_at = database_now = _now()
 
     async def database_time(session: AsyncSession, dialect: SupportedSQLDialect) -> datetime:
@@ -353,7 +359,7 @@ async def test_span_cursor_advances_once_the_visibility_lag_elapses(
 
     database_now = observed_at + timedelta(seconds=VISIBILITY_LAG_SECONDS, microseconds=-1)
     await producer._tick()
-    assert (await _get_cursor(db)).produced_through_id == 0
+    assert (await _get_cursor(db)).produced_through_id == low_exclusive
 
     database_now = observed_at + timedelta(seconds=VISIBILITY_LAG_SECONDS)
     await producer._tick()
@@ -1024,12 +1030,13 @@ async def test_settle_reads_at_most_max_span_ids_per_tick_ids(
     async with db() as session:
         project = await _add_project(session)
         trace = await _add_trace(session, project)
+        span_below_the_cursor = await _add_span(session, trace)
         spans = [await _add_span(session, trace) for _ in range(10)]
     held_span_ids = [span.id for span in spans[:9]]
     for span_rowid in held_span_ids:
         await _delete_span(db, span_rowid)
     await _seed_criteria(db, project.id)
-    low_exclusive = spans[0].id - 1
+    low_exclusive = span_below_the_cursor.id
     await _seed_cursor(db, produced_through_id=low_exclusive)
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0, max_span_ids_per_tick=3)
     scans = _record_scans(producer, monkeypatch)
@@ -1491,9 +1498,10 @@ async def test_unexpected_criteria_load_error_fails_closed(
     async with db() as session:
         project = await _add_project(session)
         trace = await _add_trace(session, project)
-        await _add_span(session, trace)
+        span = await _add_span(session, trace)
     await _seed_criteria(db, project.id)
-    await _seed_cursor(db)
+    low_exclusive = span.id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
 
     async def _transient_boom(*args: Any, **kwargs: Any) -> None:
@@ -1506,7 +1514,7 @@ async def test_unexpected_criteria_load_error_fails_closed(
 
     assert await _work_unit_span_rowids(db) == []
     cursor = await _get_cursor(db)
-    assert cursor.produced_through_id == 0
+    assert cursor.produced_through_id == low_exclusive
 
 
 async def test_uncompilable_filter_is_skipped_without_stalling(db: DbSessionFactory) -> None:
@@ -1520,7 +1528,7 @@ async def test_uncompilable_filter_is_skipped_without_stalling(db: DbSessionFact
         span = await _add_span(session, trace)
     _, good_criteria_id = await _seed_criteria(db, project.id)
     await _seed_criteria(db, project.id, filter_condition="span_kind ==")
-    await _seed_cursor(db)
+    await _seed_cursor(db, produced_through_id=span.id - 1)
 
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
     await producer._tick()
@@ -1550,7 +1558,7 @@ async def test_filter_that_fails_when_run_skips_only_its_own_evaluator(
     )
     _, project_evaluator_id = await _seed_criteria(db, project.id)
     _, other_project_evaluator_id = await _seed_criteria(db, other_project.id)
-    await _seed_cursor(db)
+    await _seed_cursor(db, produced_through_id=span.id - 1)
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
 
     with caplog.at_level("WARNING", logger=span_producer_module.__name__):
@@ -1582,7 +1590,8 @@ async def test_lease_stand_down_and_stale_reclaim(db: DbSessionFactory) -> None:
         trace = await _add_trace(session, project)
         span = await _add_span(session, trace)
     await _seed_criteria(db, project.id)
-    await _seed_cursor(db)
+    low_exclusive = span.id - 1
+    await _seed_cursor(db, produced_through_id=low_exclusive)
     producer = SpanEvaluationProducer(db, visibility_lag_seconds=0)
     async with db() as session:
         session.add(
@@ -1594,7 +1603,7 @@ async def test_lease_stand_down_and_stale_reclaim(db: DbSessionFactory) -> None:
     await producer._tick()
 
     assert await _work_unit_span_rowids(db) == []
-    assert (await _get_cursor(db)).produced_through_id == 0
+    assert (await _get_cursor(db)).produced_through_id == low_exclusive
 
     async with db() as session:
         await session.execute(
