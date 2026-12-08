@@ -1,6 +1,76 @@
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
+// Creating a sign-in request cancels the other requests of the same user, so
+// each test signs in as a user of its own and can run in parallel with the
+// others.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const NEW_USER_INITIAL_PASSWORD = "initial-password";
+const NEW_USER_PASSWORD = "qr-sign-in-password";
+
+async function logIn({
+  page,
+  email,
+  password,
+}: {
+  page: Page;
+  email: string;
+  password: string;
+}) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log In", exact: true }).click();
+}
+
+/**
+ * Creates a user, signs the page in as that user, and returns the user's
+ * email address.
+ */
+async function signInAsNewUser({
+  page,
+  browser,
+  baseURL,
+}: {
+  page: Page;
+  browser: Browser;
+  baseURL: string | undefined;
+}): Promise<string> {
+  const username = `qr-${crypto.randomUUID()}`;
+  const email = `${username}@localhost.com`;
+  const adminContext = await browser.newContext({
+    baseURL,
+    storageState: "playwright/.auth/admin.json",
+  });
+  const createdUser = await adminContext.request.post("/v1/users", {
+    data: {
+      user: {
+        email,
+        username,
+        role: "MEMBER",
+        auth_method: "LOCAL",
+        password: NEW_USER_INITIAL_PASSWORD,
+      },
+      send_welcome_email: false,
+    },
+  });
+  expect(createdUser.status()).toBe(201);
+  await adminContext.close();
+
+  // A new user must replace the initial password at the first login.
+  await logIn({ page, email, password: NEW_USER_INITIAL_PASSWORD });
+  await page.waitForURL("**/reset-password");
+  await page.getByLabel("Old Password").fill(NEW_USER_INITIAL_PASSWORD);
+  await page.getByLabel("New Password").fill(NEW_USER_PASSWORD);
+  await page.getByLabel("Confirm Password").fill(NEW_USER_PASSWORD);
+  await page.getByRole("button", { name: "Reset Password" }).click();
+  await page.waitForURL("**/login?message=password_reset");
+  await logIn({ page, email, password: NEW_USER_PASSWORD });
+  await page.waitForURL(/\/projects(\?|$)/);
+  return email;
+}
+
 /**
  * Shows a QR code on the signed-in page and returns the single-use code it
  * carries, which a scanning device would read from the QR code.
@@ -62,6 +132,7 @@ test.describe("QR code sign-in", () => {
     browser,
     baseURL,
   }) => {
+    const email = await signInAsNewUser({ page, browser, baseURL });
     const code = await showQrCode(page);
     const { scanningPage, confirmationCode } = await scanQrCode({
       browser,
@@ -79,14 +150,47 @@ test.describe("QR code sign-in", () => {
 
     await scanningPage.waitForURL(/\/projects(\?|$)/);
     await scanningPage.goto("/profile/account");
-    await expect(scanningPage.getByLabel("Email")).toHaveValue(
-      "admin@localhost"
+    await expect(scanningPage.getByLabel("Email")).toHaveValue(email);
+  });
+
+  test("keeps waiting for approval when the server fails one time", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+    const { scanningPage, confirmationCode } = await scanQrCode({
+      browser,
+      baseURL,
+      code,
+    });
+    const failedRedeem = scanningPage.waitForResponse(
+      (response) =>
+        response.url().endsWith("/auth/qr-sign-in/redeem") &&
+        response.status() === 503
     );
+    await scanningPage.route(
+      "**/auth/qr-sign-in/redeem",
+      (route) => route.fulfill({ status: 503 }),
+      { times: 1 }
+    );
+    await failedRedeem;
+
+    await page
+      .getByLabel("Number shown on the other device")
+      .fill(confirmationCode);
+    await page.getByRole("button", { name: "Approve sign-in" }).click();
+
+    await scanningPage.waitForURL(/\/projects(\?|$)/);
   });
 
   test("replaces the code with a new one when its display time ends", async ({
     page,
+    browser,
+    baseURL,
   }) => {
+    await signInAsNewUser({ page, browser, baseURL });
     await page.clock.install();
     await showQrCode(page);
     const qrCode = page.getByRole("img", {
@@ -110,6 +214,7 @@ test.describe("QR code sign-in", () => {
     browser,
     baseURL,
   }) => {
+    await signInAsNewUser({ page, browser, baseURL });
     const code = await showQrCode(page);
     const { confirmationCode } = await scanQrCode({
       browser,
@@ -125,6 +230,7 @@ test.describe("QR code sign-in", () => {
     browser,
     baseURL,
   }) => {
+    await signInAsNewUser({ page, browser, baseURL });
     const code = await showQrCode(page);
     const { scanningPage, confirmationCode } = await scanQrCode({
       browser,

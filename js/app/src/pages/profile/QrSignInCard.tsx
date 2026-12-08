@@ -127,15 +127,23 @@ export function QrSignInCard() {
     }
   };
 
-  const closeDialog = () => {
+  const cancelRequest = () => {
     latestCreationIdRef.current += 1;
     const requestId = cancellableRequestIdRef.current;
     if (requestId != null) {
       cancellableRequestIdRef.current = null;
       void authFetch(requestPath(requestId), { method: "DELETE" });
     }
+  };
+
+  const closeDialog = () => {
+    cancelRequest();
     setState(null);
   };
+
+  // Leaving the page with the dialog open, for example with the Back button
+  // of the browser, does not call the close handler.
+  useEffect(() => cancelRequest, []);
 
   const activeRequestId =
     state?.status === "pending" || state?.status === "claimed"

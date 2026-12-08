@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Alert, Button, Flex, Heading, Text, View } from "@phoenix/components";
 import { useFunctionality } from "@phoenix/contexts/FunctionalityContext";
@@ -52,27 +52,37 @@ export function QrSignInPage() {
     }
   }, []);
 
+  // Only one redeem request runs at a time. The server signs in the first
+  // one, so a second request in flight would report the request as gone.
+  const isRedeemingRef = useRef(false);
   const redeemRequest = async () => {
     const response = await fetch(prependBasename("/auth/qr-sign-in/redeem"), {
       method: "POST",
     });
-    if (response.status === 202) {
-      return;
-    }
-    if (response.ok) {
+    if (response.status === 204) {
       window.location.assign(prependBasename("/"));
-      return;
+    } else if (response.status === 404) {
+      setState({
+        status: "failed",
+        message:
+          "The sign-in request was denied or has expired. Show a new code on your other device and scan it again.",
+      });
     }
-    setState({
-      status: "failed",
-      message:
-        "The sign-in request was denied or has expired. Show a new code on your other device and scan it again.",
-    });
+    // Any other response is "not approved yet" or a temporary server or
+    // network problem, so the next interval tries again.
   };
   useInterval(
     () => {
-      // A failed poll is retried on the next interval.
-      redeemRequest().catch(() => {});
+      if (isRedeemingRef.current) {
+        return;
+      }
+      isRedeemingRef.current = true;
+      redeemRequest()
+        // A failed poll is retried on the next interval.
+        .catch(() => {})
+        .finally(() => {
+          isRedeemingRef.current = false;
+        });
     },
     state.status === "awaitingApproval" ? POLL_INTERVAL_MS : null
   );
