@@ -46,9 +46,9 @@ export async function experimentsLoader({
     ExperimentsPageQueryNode,
     variables
   ).toPromise();
-  // A filter change waits for its rows so the table swaps them in place. Without
-  // a filter, the page renders at once from the store or its skeleton, and its
-  // query joins this in-flight request.
+  // Wait only on a filter change, so the table swaps rows in place instead of
+  // showing its skeleton. Otherwise the page renders at once, and its own query
+  // reuses this request and reports any error.
   if (variables.experimentFilterCondition) {
     await experimentsRequest;
   } else {

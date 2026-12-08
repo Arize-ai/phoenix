@@ -56,8 +56,8 @@ export function getDslStringLiteral({
 }
 
 /**
- * The condition a filter param carries. Whitespace-only reads as empty,
- * matching how the editor settles it.
+ * Returns the condition in a filter param. A whitespace-only condition reads as
+ * empty, which matches how the editor settles it.
  */
 export function readFilterConditionParam(
   params: URLSearchParams,
@@ -68,8 +68,8 @@ export function readFilterConditionParam(
 }
 
 /**
- * The params with `condition` written to `param`. An empty condition deletes
- * the param, since absent means empty.
+ * Returns a copy of the params with `condition` written to `param`. An empty
+ * condition deletes the param, because an absent param means empty.
  */
 export function withFilterConditionParam(
   params: URLSearchParams,
