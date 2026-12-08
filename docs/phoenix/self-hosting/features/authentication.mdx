@@ -240,6 +240,20 @@ Registration alone grants no authority: an authorization code is delivered only 
 | **PHOENIX\_OAUTH2\_CONSENT\_ORIGIN\_CHECK** | Origin-header enforcement on consent-page decisions, a defense against cross-site consent forgery. One of `strict`, `off`. Defaults to `strict`. Only relax this if a reverse proxy strips the `Origin` header and consent approvals fail. |
 | **PHOENIX\_OAUTH2\_DCR\_RATE\_LIMIT\_PER\_HOUR** | Maximum dynamic client registrations accepted per IP address each hour. Defaults to `10`. |
 
+## Sign In on Another Device with a QR Code
+
+A signed-in user can sign in a second device, such as a phone or tablet, without typing a password on it.
+
+1. On the signed-in device, open **Profile** > **Account** and select **Show QR code**.
+2. Scan the code with the camera of the other device. The device opens Phoenix in its browser and shows a two-digit number.
+3. Enter that number on the signed-in device and select **Approve sign-in**. The other device is then signed in to the same account.
+
+Each code works one time and expires after 2 minutes. A code is cancelled when its dialog is closed, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code; an API key or an OAuth2 client cannot.
+
+<Note>
+The other device must be able to reach Phoenix at the address shown in the browser of the signed-in device. An address such as `localhost` works on the same computer only.
+</Note>
+
 ## Password Recovery
 
 <Info>

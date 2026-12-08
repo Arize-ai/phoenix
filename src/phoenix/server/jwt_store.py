@@ -56,10 +56,10 @@ async def end_sessions(
 
     A session is anything that grants access because the user signed in: access and refresh
     tokens, unredeemed OAuth2 authorization codes and QR code sign-in requests, which could
-    otherwise be exchanged for new tokens, and OAuth2 grants, which are revoked rather than deleted so that the record of
-    authorized clients is kept. API keys and password reset tokens are left in place: an API key
-    is a credential the user manages separately, and a password reset token does not grant
-    access by itself.
+    otherwise be exchanged for new tokens, and OAuth2 grants, which are revoked rather than
+    deleted so that the record of authorized clients is kept. API keys and password reset tokens
+    are left in place: an API key is a credential the user manages separately, and a password
+    reset token does not grant access by itself.
 
     Returns the ids of the deleted access and refresh tokens, for callers that cache them.
     """
