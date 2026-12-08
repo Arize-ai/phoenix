@@ -74,7 +74,7 @@ The `choices` of a `ClassificationEvaluator` can be structured in a couple of wa
 
 The `ClassificationEvaluator` also supports multi-class labels and scores, for example: `choices = {"good": 1.0, "bad": 0.0, "neutral": 0.5}`
 
-There is no limit to the number of label choices you can provide, and you can specify any numeric scores (not limited to values between 0 and 1). For example, you can set `choices = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}` for a numeric rating task.
+The provider can limit the number of label choices. The numeric scores you map to labels can be outside the range of 0 to 1. For example, you can set `choices = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}` for a numeric rating task.
 
 #### Putting it together
 
