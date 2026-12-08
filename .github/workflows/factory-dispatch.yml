@@ -17,7 +17,7 @@ on:
       lane:
         description: Lane to run; auto picks it from the issue's labels
         type: choice
-        options: [auto, bug, feature, docs]
+        options: [auto, bug, feature, docs, ci]
         default: auto
 
 permissions:

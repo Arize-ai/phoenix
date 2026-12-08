@@ -27,7 +27,12 @@ from typing import Any, Callable, Optional
 from urllib.parse import quote
 
 import anthropic
-from github_app import GitHubAppToken
+from github_app import (
+    GITHUB_ACTIONS_MCP_SERVER_URL,
+    GITHUB_MCP_SERVER_URL,
+    TOKEN_PERMISSIONS,
+    GitHubAppToken,
+)
 from pr_input import raise_on_checkout_error
 from security_scan import canonical_json
 from security_scan import find_admission_problem as scan_admission
@@ -36,6 +41,7 @@ FACTORY_DIR = Path(__file__).resolve().parent
 LOCK_FILE_PATH = FACTORY_DIR / "claude-lock.json"
 ENVIRONMENT_LOCK_KEY = "./environments/phoenix-dev.yaml"
 VAULT_LOCK_KEY = "./vaults/github.yaml"
+CI_VAULT_LOCK_KEY = "./vaults/ci-github.yaml"
 GRAFANA_VAULT_LOCK_KEY = "./vaults/grafana.yaml"
 FACTORY_LABEL = "factory"
 PREVIEW_LABEL = "factory-preview"
@@ -47,6 +53,7 @@ LANE_AGENT_LOCK_KEYS = {
     "docs": "./agents/docs-writer.md",
     "bug": "./agents/bug-fixer.md",
     "feature": "./agents/feature-builder.md",
+    "ci": "./agents/ci-fixer.md",
 }
 LANE_OUTCOMES = {
     "docs": "A draft PR that makes the documentation change issue #{issue_number} asks for.",
@@ -58,6 +65,29 @@ LANE_OUTCOMES = {
         "A draft PR that implements issue #{issue_number}, or, if it needs a product "
         "decision first, a comment on the issue listing the open questions."
     ),
+    "ci": (
+        "A draft PR that removes the timing or ordering dependency behind the intermittent CI "
+        "failure in issue #{issue_number}, with a negative control and repeated runs on the "
+        "failing backend, or, if there is no code change to make, a comment on the issue "
+        "giving the evidence."
+    ),
+}
+# The labels Factory CI Scan's triage puts on a CI failure, which pick its lane. Those issues
+# carry no `bug` label: Factory Triage investigates every new `bug`, and triage has already
+# read the logs and classified these.
+CI_DETERMINISTIC_LABEL = "ci-deterministic"
+CI_INTERMITTENT_LABEL = "ci-intermittent"
+# The CI agents read runs and job logs through the GitHub Actions MCP server, which needs
+# Actions read on the token and its own vault credential.
+CI_MCP_SERVER_URLS = (GITHUB_MCP_SERVER_URL, GITHUB_ACTIONS_MCP_SERVER_URL)
+# What a lane's sessions get in place of the GitHub vault and its token. A vault holds one
+# token, so a lane with its own permissions has its own vault; the other lanes are unchanged.
+LANE_GITHUB_ACCESS: dict[str, dict[str, Any]] = {
+    "ci": {
+        "vault_lock_key": CI_VAULT_LOCK_KEY,
+        "permissions": {**TOKEN_PERMISSIONS, "actions": "read"},
+        "mcp_server_urls": CI_MCP_SERVER_URLS,
+    },
 }
 # Repository permissions that may start the factory; GitHub reports `maintain` as `write`.
 STARTING_PERMISSIONS = {"admin", "write"}
@@ -288,7 +318,9 @@ def select_lane(*, label_names: list[str]) -> Optional[str]:
     """Pick the factory lane from the issue's triage labels, or None if it is untyped."""
     if "documentation" in label_names:
         return "docs"
-    if "bug" in label_names:
+    if CI_INTERMITTENT_LABEL in label_names:
+        return "ci"
+    if CI_DETERMINISTIC_LABEL in label_names or "bug" in label_names:
         return "bug"
     if "enhancement" in label_names:
         return "feature"
@@ -385,6 +417,7 @@ def create_app_token(
     repo: str,
     vault_lock_key: Optional[str] = VAULT_LOCK_KEY,
     permissions: Optional[dict[str, str]] = None,
+    mcp_server_urls: tuple[str, ...] = (GITHUB_MCP_SERVER_URL,),
 ) -> GitHubAppToken:
     vault_id = None
     if vault_lock_key is not None:
@@ -397,12 +430,23 @@ def create_app_token(
         app_client_id=os.environ["FACTORY_APP_CLIENT_ID"],
         app_private_key=os.environ["FACTORY_APP_PRIVATE_KEY"],
         permissions=permissions,
+        mcp_server_urls=mcp_server_urls,
     )
 
 
-def read_vault_ids(*, lock: dict[str, Any]) -> list[str]:
+def create_lane_app_token(
+    *, client: anthropic.Anthropic, repo: str, lane: Optional[str]
+) -> GitHubAppToken:
+    """Create the token for a lane's sessions, written to that lane's GitHub vault."""
+    return create_app_token(client=client, repo=repo, **LANE_GITHUB_ACCESS.get(lane or "", {}))
+
+
+def read_vault_ids(*, lock: dict[str, Any], lane: Optional[str] = None) -> list[str]:
+    github_vault_lock_key = LANE_GITHUB_ACCESS.get(lane or "", {}).get(
+        "vault_lock_key", VAULT_LOCK_KEY
+    )
     return [
-        read_lock_id(lock=lock, lock_key=VAULT_LOCK_KEY),
+        read_lock_id(lock=lock, lock_key=github_vault_lock_key),
         read_lock_id(lock=lock, lock_key=GRAFANA_VAULT_LOCK_KEY),
     ]
 
@@ -451,7 +495,7 @@ def start_session(
     session = client.beta.sessions.create(
         agent=read_lock_id(lock=lock, lock_key=LANE_AGENT_LOCK_KEYS[lane]),
         environment_id=read_lock_id(lock=lock, lock_key=ENVIRONMENT_LOCK_KEY),
-        vault_ids=read_vault_ids(lock=lock),
+        vault_ids=read_vault_ids(lock=lock, lane=lane),
         title=f"{lane}: {repo}#{issue_number}",
         metadata={
             "repo": repo,
@@ -614,30 +658,47 @@ def read_failed_job_logs(*, failing_checks: list[dict[str, Any]]) -> str:
     )
     log_sections = []
     for run_id in run_ids:
-        failed_jobs = json.loads(
-            run_gh(
-                "run",
-                "view",
-                run_id,
-                "--json",
-                "jobs",
-                "-q",
-                '[.jobs[] | select(.conclusion == "failure") | {databaseId, name}]',
-            )
-        )
+        failed_jobs = [
+            run_job
+            for run_job in list_run_jobs(run_id=run_id)
+            if run_job["conclusion"] == "failure"
+        ]
         for failed_job in failed_jobs:
             if len(log_sections) == MAX_FAILED_JOB_LOGS:
                 log_sections.append("(logs of further failed jobs omitted)")
                 return "\n\n".join(log_sections)
-            try:
-                job_log = run_gh(
-                    "run", "view", "--job", str(failed_job["databaseId"]), "--log-failed"
-                )
-            except subprocess.CalledProcessError:
-                job_log = "(log unavailable)"
+            job_log = read_failed_job_log(job_id=failed_job["databaseId"]) or "(log unavailable)"
             log_tail = "\n".join(job_log.splitlines()[-MAX_LOG_LINES_PER_JOB:])
             log_sections.append(f"### {failed_job['name']}\n```\n{log_tail}\n```")
     return "\n\n".join(log_sections)
+
+
+def list_run_jobs(*, run_id: str, token: Optional[str] = None) -> list[dict[str, Any]]:
+    """Return every job of a workflow run with its databaseId, name and conclusion."""
+    run_jobs: list[dict[str, Any]] = json.loads(
+        run_gh(
+            "run",
+            "view",
+            run_id,
+            "--json",
+            "jobs",
+            "-q",
+            "[.jobs[] | {databaseId, name, conclusion}]",
+            token=token,
+        )
+    )
+    return run_jobs
+
+
+def read_failed_job_log(*, job_id: int, token: Optional[str] = None) -> Optional[str]:
+    """Return the log of one job's failed steps, or None if GitHub no longer has it.
+
+    The log is untrusted: it holds whatever the job's code and its dependencies printed.
+    """
+    try:
+        return run_gh("run", "view", "--job", str(job_id), "--log-failed", token=token)
+    except subprocess.CalledProcessError:
+        return None
 
 
 def format_cost(*, session: Any) -> str:
@@ -960,7 +1021,7 @@ def run_start(*, args: argparse.Namespace) -> None:
     if args.dry_run:
         return
     client = anthropic.Anthropic()
-    app_token = create_app_token(client=client, repo=args.repo)
+    app_token = create_lane_app_token(client=client, repo=args.repo, lane=lane)
     if admission_problem is not None:
         comment_on_issue(
             issue_number=args.issue,
@@ -1017,7 +1078,7 @@ def run_watch(*, args: argparse.Namespace) -> None:
     client = anthropic.Anthropic()
     app_token: Optional[GitHubAppToken] = None
     try:
-        app_token = create_app_token(client=client, repo=args.repo)
+        app_token = create_lane_app_token(client=client, repo=args.repo, lane=args.lane)
         app_token.follow_session(session_id=args.session_id)
         report = watch_session(
             client=client,
