@@ -32,6 +32,20 @@
       "hash": "1d7b3dc5d0d10a933bc9982326feaf07",
       "remote_hash": "3b4fac3826a9463389a56daed8215c0d"
     },
+    "./agents/ci-fixer.md": {
+      "kind": "agent",
+      "id": "agent_01CNeKoh18uhnGRU6mZkWKHN",
+      "version": "1",
+      "hash": "273e027d8a6982aba2afbaa919c71fca",
+      "remote_hash": "2723d3eb4856c0bba7c486450c4279ca"
+    },
+    "./agents/ci-triage.md": {
+      "kind": "agent",
+      "id": "agent_01RazEnyZKCk3u7np1HkLyod",
+      "version": "1",
+      "hash": "3d1f6bb33bbad813063b0507641a2358",
+      "remote_hash": "5e66c7f73201d9167b5e15971d2e04ea"
+    },
     "./agents/cloud-triage.md": {
       "kind": "agent",
       "id": "agent_01SwmZqQSMvhhK3RtapnJ7Ck",
@@ -121,6 +135,18 @@
       "id": "env_01WFnTMneeFqTKH5fq2PVZXs",
       "hash": "470ebefd50a6818c054f8152fe63bfb6",
       "remote_hash": "d62413671f109723d6f0fdd25d792db5"
+    },
+    "./vaults/ci-github.yaml": {
+      "kind": "vault",
+      "id": "vlt_011ChprUtFRfKnkHFcQCxJxB",
+      "hash": "918454f249bec0fb18c9306188e3633c",
+      "remote_hash": "918454f249bec0fb18c9306188e3633c"
+    },
+    "./vaults/ci-triage-github.yaml": {
+      "kind": "vault",
+      "id": "vlt_011ChprUuDDWNaXQEacCv8V2",
+      "hash": "1da53c52234c33332eacc63e8af3cab8",
+      "remote_hash": "1da53c52234c33332eacc63e8af3cab8"
     },
     "./vaults/datadog.yaml": {
       "kind": "vault",
