@@ -115,7 +115,7 @@ async def test_app_runs_seeded_criteria_end_to_end(
 
         # Start the cursor below the span so a scan window covers it.
         async with db() as session:
-            session.add(models.EvalSpanCursor(id=1, produced_through_id=0))
+            session.add(models.EvalSpanCursor(id=1, produced_through_id=span.id - 1))
         await producer._tick()
         async with db() as session:
             unit = await session.scalar(

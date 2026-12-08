@@ -44,7 +44,7 @@ from operator import itemgetter
 from secrets import token_hex
 from typing import Optional
 
-from sqlalchemy import Select, delete, exists, func, select, text, update
+from sqlalchemy import Select, delete, exists, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -60,6 +60,7 @@ from phoenix.server.online_eval.project_evaluator_resolution import (
     resolve_project_evaluators_bulk,
 )
 from phoenix.server.online_eval.project_evaluator_state import (
+    load_span_high_water,
     load_states,
     lower_span_starts,
 )
@@ -259,7 +260,7 @@ class SpanEvaluationProducer(DaemonTask):
         cursor = await session.get(models.EvalSpanCursor, models.SPAN_CURSOR_ID)
         if cursor is not None or self._db.should_not_insert_or_update:
             return cursor
-        high_water = await session.scalar(select(func.max(models.Span.id))) or 0
+        high_water = await load_span_high_water(session)
         await session.execute(
             insert_on_conflict(
                 {"id": models.SPAN_CURSOR_ID, "produced_through_id": high_water},
@@ -277,7 +278,7 @@ class SpanEvaluationProducer(DaemonTask):
         return None if another producer moved the cursor since it was loaded. SQLite reuses
         the ids of deleted newest spans, so new spans arrive at or below the old positions."""
         async with self._db() as session:
-            max_span_id = await session.scalar(select(func.max(models.Span.id))) or 0
+            max_span_id = await load_span_high_water(session)
             await lower_span_starts(session, max_span_id)
             if self._observations and max_span_id < self._observations[-1].high_water:
                 # The reused ids can fall inside windows already read.
@@ -402,9 +403,15 @@ class SpanEvaluationProducer(DaemonTask):
                 )
             )
             observed_at = await current_database_time(session, self._db.dialect)
+            # Below the first span of a table that was empty there is no run of ids to bound.
+            window_start = (
+                read_span_ids[0] - 1
+                if read_span_ids and low_exclusive == models.SPAN_ROWID_FLOOR
+                else low_exclusive
+            )
             high_water = min(
                 read_span_ids[-1] if read_span_ids else low_exclusive,
-                low_exclusive + self._max_span_ids_per_tick,
+                window_start + self._max_span_ids_per_tick,
             )
             span_ids = read_span_ids[: bisect_right(read_span_ids, high_water)]
             queued_count = 0
@@ -431,10 +438,17 @@ class SpanEvaluationProducer(DaemonTask):
                     observed_at=observed_at,
                 )
             )
-        self._publish_span_cursor_lag(high_water - produced_through_id)
+        oldest_span_position = produced_through_id
+        for first_gap_id, last_gap_id in (
+            gap for observation in self._observations for gap in observation.gaps
+        ):
+            if first_gap_id != oldest_span_position + 1:
+                break
+            oldest_span_position = last_gap_id
+        self._publish_span_cursor_lag(high_water - oldest_span_position)
         read_was_full = len(read_span_ids) == self._max_span_ids_per_tick
         window_was_cut = read_was_full or len(span_ids) < len(read_span_ids)
-        if not window_was_cut:
+        if not window_was_cut and high_water != models.SPAN_ROWID_FLOOR:
             self._publish_ingest_rate(high_water, observed_at)
         return window_was_cut
 
@@ -532,7 +546,8 @@ class SpanEvaluationProducer(DaemonTask):
         return True
 
     def _publish_span_cursor_lag(self, lag: int) -> None:
-        """How far the high water has run ahead of the span cursor."""
+        """How far the high water has run ahead of the span cursor, counted from the oldest span
+        above it."""
         if self._publish_metrics:
             ONLINE_EVAL_SPAN_CURSOR_LAG_SPAN_IDS.set(lag)
 
@@ -558,11 +573,13 @@ class SpanEvaluationProducer(DaemonTask):
         span_cursor: int,
     ) -> None:
         """Queue the work the lookback window still needs."""
-        if span_cursor <= 0:
+        if span_cursor <= models.SPAN_ROWID_FLOOR:
             return
         # Window is [span_cursor - lookback, span_cursor], matching the retention floor
         # exactly so every retained finished row is inside the scanned range.
-        low_exclusive = max(span_cursor - self._catch_up_scan_lookback_span_ids - 1, 0)
+        low_exclusive = max(
+            span_cursor - self._catch_up_scan_lookback_span_ids - 1, models.SPAN_ROWID_FLOOR
+        )
         async with self._db() as session:
             queued_count = await self._queue_window(session, active, low_exclusive, span_cursor)
             if not await self._cursor_is_at(session, span_cursor):

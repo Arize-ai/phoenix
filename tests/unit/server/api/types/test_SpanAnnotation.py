@@ -62,7 +62,10 @@ async def test_annotating_a_span(
     gql_client: AsyncGraphQLClient,
     project_with_a_single_trace_and_span: Any,
 ) -> None:
-    span_gid = GlobalID("Span", "1")
+    async with db() as session:
+        span_rowid = await session.scalar(select(models.Span.id))
+    assert span_rowid is not None
+    span_gid = GlobalID("Span", str(span_rowid))
     response = await gql_client.execute(
         query="""
             mutation AddSpanAnnotation($input: [CreateSpanAnnotationInput!]!) {
