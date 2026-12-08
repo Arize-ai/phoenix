@@ -22,9 +22,9 @@ These test the fake, or Relay and React, rather than Phoenix code:
 
 Cover these with a Playwright test in `js/app/tests/` (see the `phoenix-playwright-tests` skill) against a running server. When no browser is available, list the manual steps under Not verified in the PR body instead of writing a test that fakes one.
 
-Playwright runs the tests of a spec in parallel, in each browser project, against one server. Run a new spec with the default workers before you open the PR; a run with one worker hides tests that depend on each other. A test that changes state that belongs to one user, such as that user's sessions, keys or pending requests, MUST create its own user and sign in as that user.
+Playwright runs the tests of a spec in parallel, in each browser project, against one server. Run a new spec without `--project`, so that all browser projects run, and with the default workers before you open the PR; a run with one worker or one project hides tests that depend on each other. A test that changes state that belongs to one user, such as that user's sessions, keys or pending requests, MUST create its own user and sign in as that user.
 
-Each behavior that the PR body or the docs state needs a test that fails without it. This includes the ways to cancel or undo an action, not only the main flow.
+Each behavior that the PR body or the docs state needs a test that fails without it, or list it under Not verified in the PR body. This includes the ways to cancel or undo an action, not only the main flow.
 
 ## Relay components
 

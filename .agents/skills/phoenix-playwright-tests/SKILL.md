@@ -200,7 +200,11 @@ expect(createdUser.status()).toBe(201);
 
 A new user must replace the initial password at the first login.
 
-Run a new spec with the default workers. A run with `--workers=1` hides this kind of failure.
+Before you open the PR, run a new spec without `--project`, so that all browser projects run at the same time, and with the default workers. A run with `--project=chromium` or `--workers=1` hides this kind of failure.
+
+```bash
+pnpm exec playwright test tests/example.spec.ts --reporter=list
+```
 
 ## Serial Tests (Shared State)
 
