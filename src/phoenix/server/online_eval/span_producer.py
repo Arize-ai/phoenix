@@ -448,7 +448,7 @@ class SpanEvaluationProducer(DaemonTask):
         self._publish_span_cursor_lag(high_water - oldest_span_position)
         read_was_full = len(read_span_ids) == self._max_span_ids_per_tick
         window_was_cut = read_was_full or len(span_ids) < len(read_span_ids)
-        if not window_was_cut:
+        if not window_was_cut and high_water != models.SPAN_ROWID_FLOOR:
             self._publish_ingest_rate(high_water, observed_at)
         return window_was_cut
 

@@ -1832,6 +1832,28 @@ async def test_cursor_lag_counts_from_the_first_span_above_the_floor(
     assert cursor_lag.set.call_args_list == [call(2), call(2), call(0)]
 
 
+async def test_ingest_rate_is_not_sampled_while_there_are_no_spans(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(span_producer_module, "get_env_enable_prometheus", lambda: True)
+    ingest_rate = Mock()
+    monkeypatch.setattr(span_producer_module, "ONLINE_EVAL_INGEST_SPANS_PER_SECOND", ingest_rate)
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+    await _seed_criteria(db, project.id)
+    producer = SpanEvaluationProducer(db)
+    await producer._tick()
+
+    async with db() as session:
+        for _ in range(3):
+            await _add_span(session, await session.get_one(models.Trace, trace.id))
+    await producer._tick()
+
+    ingest_rate.set.assert_not_called()
+
+
 async def test_cursor_lag_gauges_keep_updating_while_the_observation_ages(
     db: DbSessionFactory,
     monkeypatch: pytest.MonkeyPatch,
