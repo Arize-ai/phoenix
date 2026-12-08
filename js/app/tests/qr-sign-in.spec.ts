@@ -28,16 +28,26 @@ async function scanQrCode({
   browser,
   baseURL,
   code,
+  failFirstClaim = false,
 }: {
   browser: Browser;
   baseURL: string | undefined;
   code: string;
+  /** Drops the first claim request, as a stale connection on a phone does. */
+  failFirstClaim?: boolean;
 }): Promise<{ scanningPage: Page; confirmationCode: string }> {
   const scanningDevice = await browser.newContext({
     baseURL,
     storageState: { cookies: [], origins: [] },
   });
   const scanningPage = await scanningDevice.newPage();
+  if (failFirstClaim) {
+    await scanningPage.route(
+      "**/auth/qr-sign-in/claim",
+      (route) => route.abort("connectionreset"),
+      { times: 1 }
+    );
+  }
   await scanningPage.goto(`/qr-sign-in#${code}`);
   await scanningPage.getByRole("button", { name: "Continue" }).click();
   const confirmationCode = await scanningPage
@@ -72,6 +82,21 @@ test.describe("QR code sign-in", () => {
     await expect(scanningPage.getByLabel("Email")).toHaveValue(
       "admin@localhost"
     );
+  });
+
+  test("shows the number when the first claim request is lost", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    const code = await showQrCode(page);
+    const { confirmationCode } = await scanQrCode({
+      browser,
+      baseURL,
+      code,
+      failFirstClaim: true,
+    });
+    expect(confirmationCode).toMatch(/^\d{2}$/);
   });
 
   test("does not sign in the scanning device when the number is wrong", async ({

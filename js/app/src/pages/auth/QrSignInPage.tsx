@@ -81,12 +81,17 @@ export function QrSignInPage() {
 
   const claimRequest = async () => {
     setState({ status: "claiming" });
-    try {
-      const response = await fetch(prependBasename("/auth/qr-sign-in/claim"), {
+    const sendClaim = () =>
+      fetch(prependBasename("/auth/qr-sign-in/claim"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
+    try {
+      // A mobile browser can fail this request without sending it, when the
+      // connection it reuses was closed while the page waited for the tap.
+      // The second attempt opens a new connection.
+      const response = await sendClaim().catch(sendClaim);
       if (!response.ok) {
         setState({
           status: "failed",
