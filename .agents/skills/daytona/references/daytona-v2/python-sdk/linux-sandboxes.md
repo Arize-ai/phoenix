@@ -2,11 +2,11 @@
 
 Linux virtual machine sandboxes, their capabilities, use cases, and architecture.
 
-Linux sandboxes are **Linux virtual machines (VMs)**. Each sandbox is a virtual machine, a microVM, that runs its own Linux kernel on shared physical hardware and has its own operating system, files, network connection, and fixed amount of processor, memory, and disk. The hardware enforces the boundary and isolation between sandboxes.
+Linux sandboxes are **Linux virtual machines (VMs)** that each run their own Linux kernel, with their own files and a fixed share of the hardware of their host. They let an agent or a program run untrusted Linux code isolated from the host and from other sandboxes.
 
-Daytona runs each Linux sandbox as a Firecracker microVM with its own guest kernel, on a host it shares with other sandboxes. Code inside it sees a Linux operating system with a shell, filesystem, and network, and nothing of the host or other sandboxes. Its filesystem and memory live on the host while the sandbox exists. Deleting the sandbox or losing the host discards both.
+Daytona runs each Linux sandbox as a Firecracker microVM on a host that it shares with other sandboxes. Code inside it sees a Linux operating system and nothing of the host or other sandboxes. Its filesystem and memory last until the sandbox is deleted or its host is lost.
 
-Use Linux sandboxes to run code from AI agents, coding agents, reinforcement learning environments, and users in isolation from your infrastructure and from each other.
+Use Linux sandboxes to run code from agents and users in isolation from your infrastructure and from each other, or as development environments. For software that needs macOS or Xcode, use [macOS sandboxes](./macos-sandboxes.md) instead.
 
 | **Component**  | **Description**                                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -48,10 +48,6 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 Create a Linux sandbox to get a microVM: a virtual machine placed on a host that boots a guest kernel with a root filesystem from an image. A microVM provides only the devices a server needs, so many of them fit on one host at the same time.
 
-A Linux sandbox is the default sandbox type: a Firecracker microVM with a fixed amount of processor, memory, and disk reserved for it on its host. It starts from the files and configuration of its [image](./images.md), so every sandbox created from the same image begins in the same state. Packages it installs and files it writes after boot stay in that sandbox only.
-
-Create a Linux sandbox from the dashboard or programmatically. The sections below set its image, CPU, resources, region, timeouts, persistence, and the other options of a create.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
 3. Click **Create Sandbox**
@@ -65,41 +61,41 @@ sandbox = daytona.v2.create()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpu_arch` | Sets the CPU architecture.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64`<br />**Example:** `"arm64"` |
-| `cpu_type` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types)<br />**Example:** `"zen5"` |
-| `create_timeout_seconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum<br />**Example:** `600` |
-| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of 1 to 256 letters, digits, and underscores that do not start with a digit, RLP_, or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START, and values of at most 64 KiB<br />**Example:** `{"LOG_LEVEL": "debug"}` |
-| `idempotency_key` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space<br />**Example:** `"run-42-create"` |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `"daytona-base"` |
-| `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each<br />**Example:** `{"team": "research"}` |
-| `lifecycle_policy` | Sets the timeouts of the sandbox.<br />**Example:** `{"timeout_seconds": 3600, "on_timeout": "delete"}` |
-| `timeout_seconds` | Sets the wall-clock lifetime of the sandbox in seconds.<br />**Default:** the project's lifecycle default, otherwise `300`, lowered to the organization's maximum<br />**Minimum:** `1`<br />**Maximum:** `86400`, unless the organization or its plan sets a different maximum |
-| `on_timeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when timeout_seconds is not set, otherwise `"delete"`, or `"pause"` for a persistent sandbox<br />**Value:** `"delete"`, or `"stop"` and `"pause"` for a persistent sandbox |
-| `idle_expiry_seconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Rules:** only with on_idle_timeout<br />**Value:** `DISABLED` for no idle timeout |
-| `on_idle_timeout` | Sets the action when the idle timeout elapses.<br />**Rules:** only with idle_expiry_seconds<br />**Value:** `"delete"`, or `"stop"` and `"pause"` for a persistent sandbox |
-| `wake_on_request` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Default:** the project's lifecycle default for a persistent sandbox, otherwise `False`<br />**Rules:** `True` only for a persistent sandbox |
-| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-<br />**Example:** `"my-sandbox"` |
-| `network_policy` | Sets the outbound network policy.<br />**Example:** `{"block_all": True, "allow_domains": ["pypi.org"]}` |
-| `block_all` | Denies all egress that is not explicitly allowed.<br />**Default:** `True` when allow_domains is set, otherwise `False` |
-| `allow_domains` | Allows egress to hostnames or wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** hostnames, or wildcard domains, which match their subdomains only<br />**Example:** `["pypi.org", "*.github.com"]` |
-| `allow_cidrs` | Allows egress to IPv4 addresses or CIDR blocks, on any port.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** public IPv4 addresses or CIDR blocks<br />**Example:** `["1.1.1.1/32"]` |
-| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `False`<br />**Rules:** set at creation and cannot change |
-| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp`<br />**Example:** `[PortMapping(port=8080)]` |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization<br />**Example:** `"earth"` |
-| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `Resources(cpu=2, memory=4)` |
-| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
-| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
-| `cpu_max` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
-| `memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
-| `disk_max` | Sets the writable disk limit in GiB.<br />**Default:** `256`, or the disk guarantee when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
-| `secrets` | Attaches project secrets by name.<br />**Example:** `["GITHUB_TOKEN"]` |
+| `cpu_arch` | Sets the CPU architecture.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
+| `cpu_type` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
+| `create_timeout_seconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum |
+| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of 1 to 256 letters, digits, and underscores that do not start with a digit, RLP_, or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START, and values of at most 64 KiB |
+| `idempotency_key` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each |
+| `lifecycle_policy` | Sets the timeouts of the sandbox. |
+| `lifecycle_policy.timeout_seconds` | Sets the wall-clock lifetime of the sandbox in seconds.<br />**Default:** the project's lifecycle default, otherwise `300`, lowered to the organization's maximum<br />**Minimum:** `1`<br />**Maximum:** `86400`, unless the organization or its plan sets a different maximum |
+| `lifecycle_policy.on_timeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when timeout_seconds is not set, otherwise `"delete"`, or `"pause"` for a persistent sandbox<br />**Value:** `"delete"`, or `"stop"` and `"pause"` for a persistent sandbox |
+| `lifecycle_policy.idle_expiry_seconds` | Sets the seconds without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `60`<br />**Maximum:** `2147483647`<br />**Value:** `DISABLED` for no idle timeout |
+| `lifecycle_policy.on_idle_timeout` | Sets the action when the idle timeout elapses.<br />**Value:** `"delete"`, or `"stop"` and `"pause"` for a persistent sandbox |
+| `lifecycle_policy.wake_on_request` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Default:** the project's lifecycle default for a persistent sandbox, otherwise `False` |
+| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
+| `network_policy` | Sets the outbound network policy. |
+| `network_policy.block_all` | Denies all egress that is not explicitly allowed.<br />**Default:** `True` when allow_domains is set, otherwise `False` |
+| `network_policy.allow_domains` | Allows egress to hostnames or wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** hostnames, or wildcard domains, which match their subdomains only |
+| `network_policy.allow_cidrs` | Allows egress to IPv4 addresses or CIDR blocks, on any port.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** public IPv4 addresses or CIDR blocks |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `False` |
+| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `resources.memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
+| `resources.disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
+| `resources.cpu_max` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `resources.memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
+| `resources.disk_max` | Sets the writable disk limit in GiB.<br />**Default:** `256`, or the disk guarantee when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
+| `secrets` | Attaches project secrets by name. |
 | `spot` | Places the sandbox on discounted, reclaimable capacity.<br />**Default:** `False` |
-| `user` | Sets the default OS user inside the sandbox.<br />**Default:** the image's USER, or `root` if the image sets none, sets root, or sets a numeric user ID<br />**Format:** a lowercase letter or underscore, followed by up to 31 lowercase letters, digits, underscores, periods, or hyphens<br />**Example:** `"daytona"` |
-| `volumes` | Attaches volumes to the sandbox.<br />**Maximum:** 8 volumes<br />**Example:** `[VolumeMount(volume_id="my-volume", mount_path="/data")]` |
-| `volume_id` | Sets the volume to attach.<br />**Required**<br />**Format:** a volume name or ID<br />**Rules:** unique in the sandbox<br />**Example:** `"my-volume"` |
-| `mount_path` | Sets the directory where the volume is mounted.<br />**Required**<br />**Format:** an absolute path with no .. component, other than / and not on or beneath /bin, /boot, /dev, /etc, /lib, /lib32, /lib64, /mnt/scratch, /overlay, /proc, /sbin, /sys, or /usr, with no segment over 255 characters<br />**Rules:** unique in the sandbox, not under another mount path<br />**Example:** `"/data"` |
-| `wait_seconds` | Sets how many seconds create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait<br />**Example:** `120` |
+| `user` | Sets the default OS user inside the sandbox.<br />**Default:** the image's USER, or `root` if the image sets none, sets root, or sets a numeric user ID<br />**Format:** a lowercase letter or underscore, followed by up to 31 lowercase letters, digits, underscores, periods, or hyphens |
+| `volumes` | Attaches volumes to the sandbox.<br />**Maximum:** 8 volumes |
+| `volumes[].volume_id` | Sets the volume to attach.<br />**Required**<br />**Format:** a volume name or ID |
+| `volumes[].mount_path` | Sets the directory where the volume is mounted.<br />**Required**<br />**Format:** an absolute path with no .. component, other than / and not on or beneath /bin, /boot, /dev, /etc, /lib, /lib32, /lib64, /mnt/scratch, /overlay, /proc, /sbin, /sys, or /usr, with no segment over 255 characters |
+| `wait_seconds` | Sets how many seconds create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
 
 ## Hardware
 
@@ -108,10 +104,6 @@ Hardware is the physical servers, processors, and accelerators that run sandboxe
 ### CPU architectures
 
 CPU architectures are the instruction sets that processors run, and a program compiled for one architecture does not run natively in a sandbox of another, only through slower emulation. A sandbox has the architecture of the processor of its host.
-
-The CPU architecture of a Linux sandbox decides which compiled programs can run inside it, and a program built for the other architecture does not run. It is set when the sandbox is created, and a sandbox created without one takes the architecture of its region.
-
-Set the CPU architecture to match the programs the sandbox runs. Without one, a sandbox gets its region's default, or amd64 if it sets none.
 
 | **CPU architecture** | **ID**  |
 | -------------------- | ------- |
@@ -127,15 +119,11 @@ sandbox = daytona.v2.create(cpu_arch="arm64")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpu_arch` | Sets the CPU architecture.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64`<br />**Example:** `"arm64"` |
+| `cpu_arch` | Sets the CPU architecture.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
 
 ### CPU types
 
 CPU types are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
-
-A CPU type is a processor model that a Linux sandbox can request when it is created. Each type belongs to one architecture, so requesting a CPU type also sets the sandbox's architecture. The compute price follows the type the create requests, not the type the sandbox runs on, and a sandbox created without one pays the lowest [price tier](../platform/billing.md#sandbox-billing).
-
-Request a CPU type when a workload must run on the same processor model every time, such as a benchmark, and [list the CPU types](#list-cpu-types) of the region to check that the type is exact there. A request can run on a higher-tier type of the same architecture when no host of the requested type takes it, and never on a lower one. A type that no host in the region serves, exactly or as a fallback, is accepted, and the sandbox waits until its create timeout deletes it.
 
 | **CPU type**              | **ID**           | **CPU architecture** |
 | ------------------------- | ---------------- | -------------------- |
@@ -165,15 +153,11 @@ sandbox = daytona.v2.create(cpu_type="zen5")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpu_type` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types)<br />**Example:** `"zen5"` |
+| `cpu_type` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
 
 ##### List CPU types
 
 List CPU types to see which processor models a region can run a sandbox on. A CPU catalog names each processor model with its architecture and the locations whose hosts have it.
-
-The catalog holds every registered CPU type, including types that no host serves yet. Each entry marks whether the type is available, names the regions whose hosts have it as exact, and names the regions where only a higher-tier type of the same architecture serves it as fallback.
-
-List the CPU types of a region before you request one in a create. Filter the list by region, because the full list also holds types that no host in that region serves.
 
 **CLI:**
 
@@ -187,7 +171,7 @@ daytona cpu-type list --region us-east-ash-1
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `us-east-ash-1` |
+| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
 
 **API:**
 
@@ -203,7 +187,7 @@ curl 'https://api.daytona.com/cpu-catalog?region_ids=us-east-ash-1' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `us-east-ash-1` |
+| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
 
 ## Resources
 
@@ -212,10 +196,6 @@ Resources are the processor cores, memory, and disk space that a sandbox reserve
 ### CPU cores
 
 A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
-
-A Linux sandbox reserves its CPU guarantee in cores and can burst up to its CPU limit. Its guest boots with 2 vCPUs for each core of the limit, so the CPU count it reports is the limit, not the guarantee.
-
-Set the guarantee for the average load and the limit for the peaks, from the dashboard or programmatically. Give tools that start one worker for each CPU, such as parallel test runners, an explicit worker count.
 
 | **Linux** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -237,17 +217,13 @@ sandbox = daytona.v2.create(resources=Resources(cpu=2, cpu_max=4))
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `Resources(cpu=2)` |
-| `cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
-| `cpu_max` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
+| `resources.cpu_max` | Sets the CPU limit in cores.<br />**Default:** `16`, or the CPU guarantee rounded up to a multiple of `0.5` when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Format:** a multiple of `0.5` |
 
 ### Memory
 
 Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine gets a share of the memory of its host, which its guest sees as its own physical memory. Cloud platforms size and bill virtual machines in gibibytes of memory.
-
-A Linux sandbox reserves its memory guarantee in GiB and can grow up to its memory limit on demand. Its guest reports the memory present at the moment, about the guarantee plus some headroom at first, not the limit.
-
-Set the guarantee for the memory that programs need at once and the limit for the peaks, from the dashboard or programmatically. Size programs that read total memory at startup, such as a Java virtual machine, explicitly.
 
 | **Linux** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -269,17 +245,13 @@ sandbox = daytona.v2.create(resources=Resources(memory=4, memory_max=8))
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `Resources(memory=4)` |
-| `memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
-| `memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
+| `resources.memory_max` | Sets the memory limit in GiB.<br />**Default:** the [sandbox limit](./limits.md#sandbox-limits)<br />**Minimum:** `0.25`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 
 ### Storage
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. Every sandbox writes to a disk of its own that is discarded when the sandbox is deleted, and persistent sandboxes keep that disk across stop and start. [Volumes](./volumes.md) keep files beyond any one sandbox.
-
-A Linux sandbox reserves its disk guarantee in GiB and can grow up to its disk limit, like its CPU and memory. The disk holds the files the sandbox writes while it runs, on top of the image it boots from.
-
-Set the disk programmatically for the packages, build output, and data that a sandbox writes while it runs, and raise the limit when a job can write more than planned. Keep files that must outlive the sandbox in a [volume](./volumes.md) instead.
+Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
 
 | **Linux** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -296,17 +268,13 @@ sandbox = daytona.v2.create(resources=Resources(disk=20, disk_max=40))
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox.<br />**Example:** `Resources(disk=20)` |
-| `disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
-| `disk_max` | Sets the writable disk limit in GiB.<br />**Default:** `256`, or the disk guarantee when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
+| `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
+| `resources.disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
+| `resources.disk_max` | Sets the writable disk limit in GiB.<br />**Default:** `256`, or the disk guarantee when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
 
 ## Ports
 
 Ports are numbered endpoints on a network address that let a program accept connections, one port per service, such as 22 for SSH or 443 for HTTPS. Each port carries a transport protocol: TCP for ordered streams of data, or UDP for individual messages.
-
-Port forwarding on a Linux sandbox forwards inbound connections to ports inside the sandbox. The ports to forward are set when the sandbox is created, and each forwarded port lets a service in the sandbox accept connections from outside it.
-
-Forward a port for each service in the sandbox that must accept inbound connections. A sandbox forwards up to 32 ports, each a number from 1 to 65535 with the TCP or UDP protocol. A port mapping with no protocol set uses TCP by default.
 
 ```python
 from daytona import Daytona
@@ -320,15 +288,11 @@ sandbox = daytona.v2.create(
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp`<br />**Example:** `[PortMapping(port=8080)]` |
+| `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
 
 ## Names
 
-Names are human-readable identifiers that people and programs use to refer to a resource instead of its generated ID. A name describes what a resource is for, such as the user, task, or run it belongs to, and stays readable in lists, logs, and dashboards.
-
-The name of a Linux sandbox is a display name set when it is created, next to the generated ID of the sandbox. It tells the people who read lists and logs what the sandbox is for, and a sandbox created without a name is given a generated one.
-
-Set a name to find the sandbox by its purpose in lists, logs, and the dashboard. A generated name is sandbox- plus 8 hex digits. A name has 1 to 128 letters, digits, periods, underscores, and hyphens, and does not start with a period or a reserved prefix such as sbx_ or vol_.
+Names are human-readable identifiers that people and programs use to refer to a resource instead of its generated ID. A name describes what a resource is for, such as the user or task it belongs to, and stays readable in lists and logs.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -344,15 +308,11 @@ sandbox = daytona.v2.create(name="my-sandbox")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-<br />**Example:** `"my-sandbox"` |
+| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
 
 ## Labels
 
-Labels are key-value pairs that describe a resource, such as the team, environment, or run it belongs to. Tools filter, group, and search resources by their labels without reading them.
-
-Labels on a Linux sandbox are key-value metadata attached when the sandbox is created, such as the team or run that it belongs to. Tools filter and group sandboxes by them.
-
-Set labels to filter and group the sandboxes of one team, environment, or run. A sandbox holds up to 100 labels, each with a non-empty key and a value of at most 512 bytes.
+Labels are key-value pairs that describe a resource, such as the team or run it belongs to. Tools filter, group, and search resources by their labels without reading them.
 
 ```python
 from daytona import Daytona
@@ -363,15 +323,11 @@ sandbox = daytona.v2.create(labels={"team": "research", "run": "42"})
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each<br />**Example:** `{"team": "research"}` |
+| `labels` | Attaches key-value metadata to the sandbox.<br />**Maximum:** 100 labels<br />**Format:** a non-empty key and a value of at most 512 bytes each |
 
 ## Idempotency
 
-Idempotency keys are unique values that a client sends with a request so that a retry of the request takes effect only once. When a response is lost, the client resends the request with the same key and gets the result of the first attempt instead of a duplicate.
-
-An idempotency key on the create of a Linux sandbox makes a retried create return the same sandbox instead of a second one. The client sends the key with the create, and every retry that carries the same key gets the sandbox of the first attempt.
-
-Set an idempotency key on any create that your code may retry after a lost response. Without a key of your own, a retry can create a second sandbox instead of returning the first.
+Idempotency is the property of a request that takes effect only once, however many times a client sends it. A client marks the request with a unique key, and when a response is lost, a retry with the same key gets the result of the first attempt.
 
 ```python
 from daytona import Daytona
@@ -382,7 +338,7 @@ sandbox = daytona.v2.create(idempotency_key="run-42-create")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `idempotency_key` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space<br />**Example:** `"run-42-create"` |
+| `idempotency_key` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
 
 ## Permissions
 

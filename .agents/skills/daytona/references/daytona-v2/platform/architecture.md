@@ -2,11 +2,11 @@
 
 The planes and components that run Daytona sandboxes and serve their traffic.
 
-Daytona platform is organized into multiple plane components, each serving a specific purpose:
+Architecture is the set of planes and components that run sandboxes and serve their traffic. It lets a developer follow a request from a client to the host that runs a sandbox, and see which part keeps the state of each sandbox.
 
-- [Interface plane](#interface-plane) provides client interfaces for interacting with Daytona
-- [Control plane](#control-plane) accepts requests, stores state, and hands work to runners
-- [Compute plane](#compute-plane) runs sandboxes and serves sandbox traffic
+Daytona gives each region its own control plane, which records what should exist, and its own compute plane, which runs it. The clients that reach a sandbox sit outside every region and hold none of its state.
+
+Use the architecture to choose where a sandbox runs and to know when a change to it takes effect. For how a sandbox moves between its states, see [lifecycle](../python-sdk/lifecycle.md).
 
 ## Contents
 
@@ -18,7 +18,7 @@ Daytona platform is organized into multiple plane components, each serving a spe
 
 The interface plane is the set of clients that people and programs use to reach a platform. Each client turns an action, such as a click or a function call, into a request to the services behind it, so no user talks to those services directly.
 
-The interface plane of a sandbox is every client that reaches it from outside the platform. Lifecycle requests go to the API of the region that owns the sandbox, and calls into a running sandbox go straight to the proxy of that region.
+The interface plane of a sandbox is every client that reaches it from outside the platform, from the dashboard to an SSH session. Its clients hold none of the state of the sandbox, and every change they make is recorded in the region that owns it.
 
 Use an SDK or the CLI from code and agents, and the dashboard to manage resources by hand. For a shell or a port of a sandbox, use [SSH access](../python-sdk/ssh-access.md) or a [preview URL](../python-sdk/preview.md).
 
@@ -54,7 +54,7 @@ Send every lifecycle request to the same endpoint, which routes it to the contro
 
 A database keeps the state of a platform so that it survives restarts, and a job queue holds work until a worker takes it. Between them, a service can record a request and hand its work on without waiting for the worker to finish.
 
-The database and job queue of a region serve that region alone, and its runners pull jobs only from its queue. Runners report progress as events, so no sandbox operation waits on a synchronous call between the API and a runner. Account data is replicated read-only from the home region, so API keys authenticate locally in every region.
+The database of a region is the record of the sandboxes and resources it owns, and its job queue holds the work that its runners still have to carry out. Both serve that region alone, and its database receives a read-only copy of account data from the home region.
 
 Expect a sandbox to reach its new state after a create or delete returns, because a runner applies the job later and reports it as an event. Read [secrets](../python-sdk/secrets.md) for how a secret value reaches a sandbox without entering it.
 
@@ -76,23 +76,23 @@ Size a sandbox for its workload, because its runner gives it its own [resources]
 
 Sandbox runners are the hosts that run sandboxes, each with an agent that takes jobs from a queue and carries them out. Pulling work, rather than accepting calls, lets a runner run behind a firewall and lets new runners join without any change to the service that assigns work.
 
-The runner of a sandbox is the host that runs it as a virtual machine with its own kernel, under a Go agent that carries out its jobs. Runners accept no inbound connections, and they report each change of state as an event and stream usage to [billing](./billing.md).
+The runner of a sandbox is the host that runs it as a virtual machine with its own kernel, under a Go agent that carries out its jobs. The runner measures the usage of each sandbox it hosts, and that usage is what [billing](./billing.md) charges for.
 
-Expect most Linux sandboxes to be created in under a second, because their runner resumes a pre-built memory snapshot of the image instead of a cold boot. Set an [egress policy](../python-sdk/network-limits.md) per sandbox to limit the traffic that its runner lets out. Traffic between sandboxes is blocked on the host.
+Set an [egress policy](../python-sdk/network-limits.md) per sandbox to limit the traffic that its runner lets out, since traffic between sandboxes is already blocked on the host. Expect most Linux sandboxes to be created in under a second, because their runner resumes a pre-built memory snapshot of the image instead of a cold boot.
 
 ### Sandbox daemon
 
 The sandbox daemon is an agent that runs inside each sandbox so that clients can act on it without logging in. It receives requests from outside and carries them out inside the guest, such as running a command or reading a file.
 
-The daemon of a sandbox is a Rust program that runs as its init process, from a read-only layer that the runner adds at boot. An image does not need to include it, and it serves both the Toolbox API and the SSH server that the SSH gateway connects to.
+The daemon of a sandbox is a Rust program that runs as its init process, so every other process in the sandbox starts under it. It lives in a read-only layer added at boot, outside the image, so every sandbox has the same daemon whatever image it starts from.
 
-Call the daemon from code, or directly through its [Toolbox](../api/README.md#toolbox-api) endpoints, to work with the files and processes of a running sandbox. Each Toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). The daemon answers only while the sandbox runs.
+Call the daemon through the [Toolbox](../api/README.md#toolbox-api) to work with the files and processes of a running sandbox. Each Toolbox area has its own page, from [file system operations](../python-sdk/file-system-operations.md) to [computer use](../python-sdk/computer-use.md). The daemon answers only while the sandbox runs.
 
 ### Proxy
 
 The proxy is a reverse proxy: a server that receives client connections and forwards each one to the service that should handle it. It checks every request at one entry point, so the services behind it are never exposed directly.
 
-The proxy of a region is a stateless service that forwards each connection straight to a sandbox, bypassing the API. It resolves the sandbox to its address on the runner overlay network and connects to the daemon or to a port inside the sandbox.
+The proxy of a region is a stateless service and the entry point for all traffic into its running sandboxes. Each connection it accepts ends at the daemon or at a port of one sandbox in that region.
 
 Reach a running sandbox through the proxy endpoint that fits the client and its credential. Expose a port with a [preview URL](../python-sdk/preview.md), or open a shell through the [SSH gateway](../python-sdk/ssh-access.md).
 
@@ -107,7 +107,7 @@ Reach a running sandbox through the proxy endpoint that fits the client and its 
 
 The image store holds the filesystem layers that images are made of, so hosts can start workloads from them without fetching each image again. Storing each layer under the hash of its content means that a layer shared by many images is stored once.
 
-The image store of a region holds each image as read-only, content-addressed layers, with a manifest of the configuration its first process starts with. Sandboxes attach the layers read-only at boot without copying them. No image registry runs inside the platform, and runners reach an external registry only to convert an image.
+The image store of a region holds each image as read-only, content-addressed layers, with a manifest of the configuration its first process starts with. The layers are shared by every sandbox that boots from the image, and no sandbox writes to them.
 
 Pull or build an [image](../python-sdk/images.md) once, and every runner of the region starts sandboxes from its converted layers. Store [registry](../python-sdk/registries.md) credentials first to pull a private image. The first sandbox that uses an image in another region waits while that region fetches it from the global artifact store.
 

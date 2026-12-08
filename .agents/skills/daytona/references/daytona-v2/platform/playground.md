@@ -2,19 +2,11 @@
 
 Write and run TypeScript against the Daytona SDK in your browser.
 
-A playground is a browser-based editor for code that creates and controls sandboxes, with no local setup. Sandbox code is tried in one place before it moves into an application.
+A playground is a browser-based editor for code that creates and controls sandboxes, with no local setup. It lets a person try sandbox code in one place and see what it does before the code moves into an application.
 
-Daytona provides a playground in the dashboard that runs TypeScript programs in your browser. Programs in it create and change real sandboxes with an API key that the playground provides, so there is nothing to install or configure on your computer.
+Daytona runs the playground in the dashboard, as a TypeScript editor whose programs run in the browser and act on real sandboxes. A sandbox that a program creates is like any other sandbox, and it stays after the run ends or stops, until it is deleted.
 
-Use the playground to try sandbox code and check a sequence of sandbox operations before it goes into an application. It comes with the [TypeScript library](../typescript-sdk/README.md), a code editor, a console, and examples that run as they are or serve as a starting point for your own code.
-
-## Contents
-
-- [Use cases](#use-cases)
-- [Open the playground](#open-the-playground)
-- [Write a program](#write-a-program)
-- [Run a program](#run-a-program)
-- [Examples](#examples)
+Use the playground to try sandbox code and check a sequence of sandbox operations before it goes into an application. To run the same code on your own computer, install the [TypeScript SDK](../typescript-sdk/README.md).
 
 ## Use cases
 
@@ -34,10 +26,6 @@ The playground is used to run TypeScript SDK code without a local setup.
 
 Open the playground to write and run TypeScript programs in the browser. A browser-based code environment runs code without a local toolchain, so it is ready as soon as the page loads.
 
-The playground is a page of the dashboard, and needs no setup before the first run.
-
-Open the playground from the profile menu of the dashboard. It opens with the code editor, the examples browser, and the console for program output.
-
 1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
 2. Open the profile menu
 3. Click **Playground**
@@ -45,10 +33,6 @@ Open the playground from the profile menu of the dashboard. It opens with the co
 ## Write a program
 
 Write a program to define the sandbox operations that the playground runs. A program is source code that imports a library and calls it, as it would in an application.
-
-A program in the playground runs with the API key and endpoints that the playground provides, so the client in the program needs no configuration of its own.
-
-Write the program as plain TypeScript that imports the [TypeScript library](../typescript-sdk/README.md), as an application would. Top-level await works, and the editor checks types and completes names from the library's type definitions.
 
 1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
 2. Enter the program in the editor
@@ -78,10 +62,6 @@ await main()
 
 Run a program to execute the code in the editor and read its output. A run compiles the source code and executes it, and a console shows what the program prints.
 
-A program in the playground executes in a web worker inside your browser, and the sandboxes it creates exist outside the browser as real sandboxes.
-
-Run the program to check a sequence of sandbox operations before it goes into an application. Its calls act on real sandboxes, and its output appears in the console. Stopping a run does not clean up the resources it already created, so delete each sandbox of the stopped run that you no longer need.
-
 1. Go to [Daytona Playground ↗](https://app.daytona.com/dashboard/playground)
 2. Click **Run**
 3. Read the output in the console
@@ -89,10 +69,6 @@ Run the program to check a sequence of sandbox operations before it goes into an
 ## Examples
 
 Examples are complete programs that show one task from start to end. They let a reader start from code that runs and change it for their own task, instead of starting from an empty file.
-
-An example in the playground is a TypeScript program that opens in the editor and acts on real sandboxes when it runs, like a program you write yourself.
-
-Start from the example that matches your task, and run it as is or with your changes. For the operations in the examples, see [sandboxes](./sandboxes.md), [process execution](../python-sdk/process-execution.md), [file system operations](../python-sdk/file-system-operations.md), [images](../python-sdk/images.md), and [snapshots](../python-sdk/snapshots.md).
 
 | **Example**                 | **Description**                                                                          |
 | --------------------------- | ---------------------------------------------------------------------------------------- |

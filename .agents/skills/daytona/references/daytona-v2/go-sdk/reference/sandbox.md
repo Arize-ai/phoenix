@@ -597,7 +597,8 @@ a project at its monthly budget ErrProjectBudgetExceeded.
 func (s *Sandbox) Resume(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
-Resume resumes a paused sandbox and waits for started (default 60 seconds).
+Resume resumes a paused sandbox, preserving disk, memory and processes,
+and waits for started (default 60 seconds). Unlike Start, it does not cold-boot.
 Returning to stopped is a *SandboxTerminalStateError. NoWait skips waiting.
 A macOS sandbox is read once more after the events stream reports started,
 while budget remains, for its boot mode and reservation; a failed read keeps
@@ -704,20 +705,24 @@ ErrConflict identifies deleting or deleted sandboxes.
 func (s *Sandbox) Start(ctx context.Context, opts *LifecycleWaitOptions) error
 ```
 
-Start reads the current state, starts a stopped sandbox or resumes a paused
-sandbox, then waits for started. An in-progress stop/pause first settles under
-the same budget (default 60 seconds). Already-started sandboxes need no action.
-A sandbox already starting (a start or resume another caller sent) is joined
-without a request; its return to stopped or paused is a
-*SandboxTerminalStateError once the wait's long-poll reads confirm either
-state (up to one 30-second slice). A macOS sandbox is read once more after
-the events stream reports started, while budget remains, for its boot mode
-and reservation; a failed read keeps the observed success. Other fields,
+Start requests a cold boot from disk, then waits for started (default 60
+seconds, counted from acceptance). Saved memory and processes are discarded;
+use Resume on a paused sandbox to preserve them.
+It always submits start without reading or handling the current state locally.
+The API decides whether it can start; refusals return the API's typed error
+unchanged, including ErrConflict for running or transitioning sandboxes.
+NoWait returns once accepted, without any reads.
+A started state already held by the events stream requires a confirming read;
+a fresh target event completes without one, except on macOS as below.
+A macOS sandbox is read once more after the events stream reports started,
+while budget remains, for its boot mode and reservation; a failed read keeps
+the observed success. Client.Start by ID knows the class only when a read
+during the wait reported it. Other fields,
 StartedAt, SpotEvictedAt and the lifecycle-policy deadlines included, are as
 of the last read.
-NoWait skips settling and completion; for an in-progress stop/pause it sends
-start immediately and lets the API decide whether it can accept the request.
-Timeout returns ErrRequestTimeout; terminal failures return *SandboxTerminalStateError.
+An accepted cold start with a finite wait budget that stays stopped or paused
+runs out that budget, returning ErrRequestTimeout; terminal failures return
+*SandboxTerminalStateError.
 
 #### Sandbox.State
 

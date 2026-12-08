@@ -531,6 +531,8 @@ restart(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<
 resume(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
+Resume a paused sandbox with its saved memory and running processes.
+
 **Parameters**:
 
 - `sandbox` _Sandbox \| string_
@@ -632,6 +634,10 @@ ends the walk. Search is eventually consistent (see `search`).
 ```ts
 start(sandbox: Sandbox | string, options: LifecycleWaitOptions = {}): Promise<void>;
 ```
+
+Submit one cold-start request without a preliminary read, then wait for started.
+Discards paused memory; use `resume()` to preserve it. The API decides
+whether running or transitioning sandboxes can start; typed refusals propagate.
 
 **Parameters**:
 

@@ -2,7 +2,11 @@
 
 Overview of your organization's billing, wallet, and usage details.
 
-Billing covers your [wallet](#wallet) and [spending](#spending). It is pay-as-you-go: you are charged for the resources your sandboxes use, with the guaranteed resources you reserve as a floor. For information on sandbox resource limits and rate limits, see [limits](../python-sdk/limits.md). Billing is scoped to the organization.
+Billing is the charging of an organization for the resources that its sandboxes use. Pay-as-you-go billing charges for measured usage instead of a fixed fee, so cost follows the work that the sandboxes do.
+
+Daytona bills each organization per second of use, with the guaranteed resources it reserves as a floor. Its wallet holds the credits that usage draws on, and billing belongs to the organization as a whole rather than to one of its projects.
+
+Use billing to fund the wallet of an organization and to track what each project spends. For the size and rate limits of sandboxes, see [limits](../python-sdk/limits.md). A pre-paid organization whose balance runs out is suspended until a top-up or a coupon restores it.
 
 ## Contents
 
@@ -15,7 +19,11 @@ Billing covers your [wallet](#wallet) and [spending](#spending). It is pay-as-yo
 
 ## Sandbox billing
 
-Daytona bills the compute, memory, GPUs, and operating system of each running sandbox per second. It bills the persistent disk of a persistent sandbox while it runs and while it is stopped or paused, and storage for the data that volumes, snapshots, and images hold. Each rate is priced per hour, and [pricing](https://www.daytona.com/pricing) lists the prices.
+Sandbox billing is usage-based billing for sandboxes: each resource that a sandbox holds is measured over time and charged at a rate. Compute is charged while a sandbox runs, and storage for as long as its data is kept.
+
+The billing of a sandbox covers the resources it uses and its operating system, charged only while it runs. A persistent disk is billed while its sandbox runs, stops, or pauses. Data kept outside a sandbox, such as volumes and snapshots, is billed as storage.
+
+Stop or delete a sandbox once its work is done, so its compute and memory stop accruing charges. See [pricing](https://www.daytona.com/pricing) for the rate of each resource. Rates are listed per hour, but usage is measured per second, so a short run is billed only for its seconds.
 
 | **Rate** | **Unit** | **Billed for** |
 | --- | --- | --- |
@@ -39,13 +47,15 @@ Daytona bills the compute, memory, GPUs, and operating system of each running sa
 | [**CPU type**](../python-sdk/linux-sandboxes.md#cpu-types) | One of three compute price tiers, set by the CPU type the create requests and not by the host the sandbox runs on: AMD Zen 3, AWS Graviton3, AWS Graviton4, Graviton, Intel Ice Lake, Apple M4, and a Linux sandbox created without a CPU type; AMD Zen 4, Intel Emerald Rapids, Intel Granite Rapids, Intel Sapphire Rapids, and Apple M4 Pro; AMD Zen 5, AMD Zen 5c, and Apple M5 Pro |
 | [**Region**](../python-sdk/regions.md#list-region-price-multipliers) | Set by the price multiplier of the region you request, for every rate except the storage of snapshots and images |
 | [**CPU core**](./sandboxes.md#cpu-cores) | The unit that CPU is sized and billed in |
-| [**Free credits**](#credit-balances) | Used before paid credits for every rate except GPUs, with a one-time grant on Starter and a monthly grant on Team that expires at the end of each billing period |
+| [**Free credits**](#credit-balances) | Used before paid credits for every rate except GPUs, with a one-time grant on Starter and a monthly grant on Team that expires at the end of each billing period, and a one-time grant to a personal organization when its first card is connected and another when its creator verifies their email address |
 
 ## Plan
 
+A plan is the tier of service that an account subscribes to, which sets its limits and the features it can use.
+
 ### Get the plan
 
-Get the plan: the organization's current plan, its limits and entitlements, and any pending change. The plan catalog lists the plans an organization can choose.
+Get the plan to see which plan an organization is on and what it allows. A get reads the current state of a resource and changes nothing on the server.
 
 1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
 2. Click **Change plan**
@@ -72,7 +82,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plans' \
 
 ### Change the plan
 
-Change the plan. Self-serve changes switch between the Starter and Team plans; the Enterprise plan is arranged with sales. The Team plan has a monthly fee, billed in advance, and includes monthly credits that expire at the end of the billing period. See [pricing](https://www.daytona.com/pricing) for the amounts. A change to Team applies immediately; a pre-paid organization needs a payment method on file first. A change to Starter takes effect at the end of the billing period and shows as pending until then.
+Change the plan to move an organization to a plan with other limits and fees. A plan change switches the subscription of an account from one tier of service to another.
 
 1. Go to [Daytona Plan & Limits ↗](https://app.daytona.com/dashboard/limits)
 2. Click **Change plan**
@@ -88,7 +98,7 @@ daytona billing plan set team --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<plan>` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team`<br />**Example:** `team` |
+| `<plan>` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team` |
 
 **API:**
 
@@ -102,15 +112,15 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/plan' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `plan` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team`<br />**Example:** `"team"` |
+| `plan` | Sets the plan.<br />**Required**<br />**Value:** `starter` or `team` |
 
 ## Wallet
 
-[Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet) is the central hub for managing your organization's wallet, including balances, credit consumption, and payment methods. New organizations are provisioned with the billing provider within a few minutes of creation; until then the wallet shows a provisioning notice.
+A wallet is the store of credit that an account draws its usage charges from, together with the payment methods that fund it.
 
 ### Redeem coupon
 
-Redeem a coupon to add free credits to your wallet. Each coupon can be redeemed once per organization. Coupon credits may carry an expiration date, shown in [credit balances](#credit-balances).
+Redeem a coupon to add free credits to the wallet of an organization. A coupon is a code that grants credit once, and the credit it grants can expire.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Enter the coupon code
@@ -142,7 +152,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/coupons/redeem' \
 
 ### Balance
 
-Balance displays the credit balances available to your organization.
+Balance is the amount of credit that an account holds for future charges. Usage draws it down, and top-ups and grants raise it.
 
 | **Field**                 | **Description**                                                           |
 | ------------------------- | ------------------------------------------------------------------------- |
@@ -187,7 +197,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/wallet' \
 
 ### Credit balances
 
-Credit balances itemizes every credit grant and top-up.
+Credit balances are the separate grants and purchases of credit that together make up a balance, each with its own amount and expiry.
 
 | **Field**      | **Description**                      |
 | -------------- | ------------------------------------ |
@@ -226,11 +236,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balances?limit=25' \
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `100`<br />**Example:** `25` |
+| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `100` |
 
 ### Balance notification
 
-Balance notification emails the organization's billing contact when the balance drops below a threshold, or the creator when none is set.
+Balance notification is an email that a billing system sends when the balance of an account drops below a threshold. It warns the account before its credit runs out.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Open the **Overview** tab
@@ -259,8 +269,8 @@ daytona billing balance-notification delete --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--threshold-cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000`<br />**Example:** `1000` |
-| `--email` | Sets the billing contact email for notifications and receipts.<br />**Example:** `finance@example.com` |
+| `--threshold-cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000` |
+| `--email` | Sets the billing contact email for notifications and receipts. |
 
 **API:**
 
@@ -295,12 +305,12 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/balance-notification'
 
 | **Field** | **Description** |
 | --- | --- |
-| `threshold_cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000`<br />**Example:** `1000` |
-| `email` | Sets the billing contact email for notifications and receipts.<br />**Value:** `null` for the default contact<br />**Example:** `"finance@example.com"` |
+| `threshold_cents` | Sets the balance in cents below which the notification is sent.<br />**Required**<br />**Minimum:** `500`<br />**Maximum:** `5000000` |
+| `email` | Sets the billing contact email for notifications and receipts.<br />**Value:** `null` for the default contact |
 
 ### Billing information
 
-Billing information displays the name, email, phone number, and address on file with the payment provider. It is read-only in the dashboard; edit it through the billing portal.
+Billing information is the name and contact details of an account that its invoices and receipts carry.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Open the **Overview** tab
@@ -321,7 +331,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/profile' \
 
 ### Payment method
 
-Payment method connects your wallet to a card, allowing you to add funds to your balance and pay invoices. Payment methods are managed through the hosted billing portal. Personal organizations receive a one-time grant of free credits when the first card is connected, and another when the creator verifies their email address.
+A payment method is a card or another means of payment on file that funds a balance and pays invoices.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Open the **Overview** tab
@@ -359,7 +369,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/portal-sessions' \
 
 ### Automatic top-up
 
-Automatic top-up adds credits to your wallet when the balance drops below a threshold. Automatic top-up is available for pre-paid organizations and is disabled after a failed payment; update the payment method and enable it again.
+Automatic top-up is a rule that buys credit whenever a balance drops below a threshold. It keeps a balance from running out between manual payments.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Open the **Overview** tab
@@ -383,8 +393,8 @@ daytona billing automatic-top-up delete --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--threshold-cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999`<br />**Example:** `2000` |
-| `--target-cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** the threshold plus `1000`<br />**Maximum:** `99999999`<br />**Example:** `10000` |
+| `--threshold-cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999` |
+| `--target-cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** the threshold plus `1000`<br />**Maximum:** `99999999` |
 
 **API:**
 
@@ -408,12 +418,12 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/automatic-top-up' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `threshold_cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999`<br />**Example:** `2000` |
-| `target_cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** threshold_cents plus `1000`<br />**Maximum:** `99999999`<br />**Example:** `10000` |
+| `threshold_cents` | Sets the balance in cents that triggers a top-up.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99998999` |
+| `target_cents` | Sets the balance in cents that a top-up brings the wallet to.<br />**Required**<br />**Minimum:** threshold_cents plus `1000`<br />**Maximum:** `99999999` |
 
 ### One time top-up
 
-One time top-up buys wallet credits by card on a hosted checkout page. A payment method must be on file.
+One time top-up is a single purchase of credit, made by hand rather than by a rule.
 
 1. Go to [Daytona Wallet ↗](https://app.daytona.com/dashboard/billing/wallet)
 2. Click **Top up**
@@ -430,7 +440,7 @@ daytona billing top-up 5000 --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `[amount-cents]` | Sets the top-up amount in cents.<br />**Minimum:** `1000`<br />**Maximum:** `99999999`<br />**Example:** `5000` |
+| `[amount-cents]` | Sets the top-up amount in cents.<br />**Minimum:** `1000`<br />**Maximum:** `99999999` |
 
 **API:**
 
@@ -445,11 +455,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/top-up-sessions' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `amount_cents` | Sets the top-up amount in cents.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99999999`<br />**Example:** `5000` |
+| `amount_cents` | Sets the top-up amount in cents.<br />**Required**<br />**Minimum:** `1000`<br />**Maximum:** `99999999` |
 
 ### Invoices
 
-Invoices are generated per billing period and for each top-up.
+Invoices are statements of the amount that an account owes for a billing period or a single purchase, each with a due date.
 
 | **Field**    | **Description**                  |
 | ------------ | -------------------------------- |
@@ -481,7 +491,7 @@ daytona billing invoice payment-session INVOICE_ID --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--out` | Writes the PDF to a file in place of standard output.<br />**Example:** `invoice.pdf` |
+| `--out` | Writes the PDF to a file in place of standard output. |
 | `--unpaid` | Lists only unpaid invoices. |
 
 **API:**
@@ -510,7 +520,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/invoices/INVOICE_ID/p
 
 ### Charges
 
-Charges displays all payment attempts made on your organization, including attempts that failed. A receipt PDF is available for each successful charge.
+Charges are the attempts to collect a payment from a payment method, whether they succeed or fail. A successful charge has a receipt.
 
 | **Field**       | **Description**                    |
 | --------------- | ---------------------------------- |
@@ -541,11 +551,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/charges/CHARGE_ID/pdf
 
 ## Spending
 
-[Daytona Spending ↗](https://app.daytona.com/dashboard/spending) shows the estimated cost of the selected project at list price before credits, with the usage it is billed for, and the organization's billing periods. A project API key with the spending read [permission](../python-sdk/api-keys.md#scopes) reads the same figures from the spending API on its own host. The key sets the project, so requests take no project ID.
+Spending is the cost and usage that resources accrue over time, estimated at list price before any credit applies.
 
 ### Spending summary
 
-Spending summary totals the selected project's estimated cost and billed usage over a date range, per resource: CPU, memory, disk, GPUs, storage, and bucket traffic.
+A spending summary is the total cost and usage of a project over a date range, split by resource.
 
 1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
 2. Open the **Overview** tab
@@ -559,12 +569,12 @@ curl 'https://analytics.api.daytona.com/usage/spending/summary?from=2026-09-01T0
 
 | **Field** | **Description** |
 | --- | --- |
-| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-10-01T00:00:00Z` |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp |
 
 ### Spending over time
 
-Spending over time charts the selected project's estimated cost or usage per five minutes, hour, or day.
+Spending over time is the cost or usage of a project in a series of equal intervals. It shows when spend rises or falls.
 
 1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
 2. Open the **Overview** tab
@@ -579,17 +589,13 @@ curl 'https://analytics.api.daytona.com/usage/spending/series?from=2026-09-01T00
 
 | **Field** | **Description** |
 | --- | --- |
-| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 3 days after from for `5m`, 92 days for `h`, and 366 days for `d`<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-08T00:00:00Z` |
-| `resolution` | Sets the interval that each point covers.<br />**Default:** `h`<br />**Value:** `5m`, `h`, or `d`<br />**Example:** `d` |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 3 days after from for `5m`, 92 days for `h`, and 366 days for `d`<br />**Format:** an RFC 3339 timestamp |
+| `resolution` | Sets the interval that each point covers.<br />**Default:** `h`<br />**Value:** `5m`, `h`, or `d` |
 
 ### Spending breakdown
 
-A spending breakdown is the cost and usage of a set of resources over a period, split into groups that share one attribute, such as their location or a tag. It shows which groups account for the most cost, so spending can be traced to the team, workload, or location behind it.
-
-The spending breakdown of a project is its estimated cost and billed usage, split by one attribute of the sandboxes and storage that produced them. It covers one project at a time, and each cost falls in exactly one group.
-
-Use the spending breakdown to find what drives the project's cost, or to charge costs back to the teams that label their sandboxes. Read it in the dashboard, or from the spending API with a project API key. One breakdown covers at most 366 days.
+A spending breakdown is the cost and usage of a set of resources over a period, split into groups that share one attribute, such as their location or a tag. It shows which groups account for the most cost, so spending can be traced to the team or location behind it.
 
 1. Go to [Daytona Spending ↗](https://app.daytona.com/dashboard/spending)
 2. Open the **Overview** tab
@@ -611,20 +617,13 @@ curl 'https://analytics.api.daytona.com/usage/spending/breakdown?by=label:team&f
 
 | **Field** | **Description** |
 | --- | --- |
-| `by` | Sets the dimension that groups the cost and usage.<br />**Required**<br />**Minimum:** 1 byte for a label key<br />**Maximum:** 512 bytes for a label key<br />**Format:** a dimension name, or label: followed by a label key<br />**Value:** `region`, `sandbox_class`, `storage_kind`, or `label:` and a key<br />**Example:** `region` |
-| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-10-01T00:00:00Z` |
-
-> **Notes:**
->
-> - **Prerequisites:** The request requires a project API key.
-> - **Limits:** The response holds at most 1,000 groups, the ones with the highest estimated cost.
-> - **Results:** The response lists the groups by estimated cost, highest first. Each group holds its key, its sandbox count, the usage in seconds, such as cpu_core_seconds, and the estimated cost in list_cents, in cents before credits. A null key holds the sandboxes without the label, and an empty key holds those with an empty value, or the compute when grouped by `storage_kind`.
-> - **Behaviour:** The storage of a stopped or paused sandbox counts under the latest label value of the sandbox, and under `sandbox` when grouped by `storage_kind`.
+| `by` | Sets the dimension that groups the cost and usage.<br />**Required**<br />**Minimum:** 1 byte for a label key<br />**Maximum:** 512 bytes for a label key<br />**Format:** a dimension name, or label: followed by a label key<br />**Value:** `region`, `sandbox_class`, `storage_kind`, or `label:` and a key |
+| `from` | Sets the inclusive start of the range.<br />**Required**<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Required**<br />**Maximum:** 366 days after from<br />**Format:** an RFC 3339 timestamp |
 
 ### Per-sandbox usage
 
-Per-sandbox usage shows the live usage of one sandbox and its estimated cost and billed usage per five-minute window. The windows of the last 30 days are on the sandbox's **Usage** tab, and the total over the whole life of a sandbox stays readable after the sandbox is deleted.
+Per-sandbox usage is the usage and estimated cost of one sandbox, measured in short windows over its life.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -661,14 +660,14 @@ curl 'https://analytics.api.daytona.com/usage/spending/sandboxes?from=2026-09-01
 
 | **Field** | **Description** |
 | --- | --- |
-| `from` | Sets the inclusive start of the range.<br />**Rules:** required for the window and ranking requests, not with the lifetime request<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-01T00:00:00Z` |
-| `to` | Sets the exclusive end of the range.<br />**Maximum:** 31 days after from for the window request, and 366 days for the ranking<br />**Rules:** required for the window and ranking requests, not with the lifetime request<br />**Format:** an RFC 3339 timestamp<br />**Example:** `2026-09-08T00:00:00Z` |
-| `cursor` | Sets the page of the ranking to read.<br />**Rules:** only with the ranking, the next_cursor of the previous page with the same range<br />**Format:** an opaque string |
+| `from` | Sets the inclusive start of the range.<br />**Format:** an RFC 3339 timestamp |
+| `to` | Sets the exclusive end of the range.<br />**Maximum:** 31 days after from for the window request, and 366 days for the ranking<br />**Format:** an RFC 3339 timestamp |
+| `cursor` | Sets the page of the ranking to read.<br />**Format:** an opaque string |
 | `limit` | Sets the page size of the ranking.<br />**Default:** `50`<br />**Minimum:** `1`<br />**Maximum:** `250` |
 
 ### Billing period
 
-Billing period shows the amount owed per product for the current and past periods.
+A billing period is the span of time that one invoice covers, at the end of which the amount owed is settled.
 
 - **Metric**, **Product**, **Units**, **Cost**: the current period's charges per resource and sandbox class
 - **Period**, **Issued**, **Total**: the closed past periods
@@ -732,11 +731,15 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/billing/usage-periods?limit=3
 | **Field** | **Description** |
 | --- | --- |
 | `cursor` | Continues from a previous page. |
-| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `60`<br />**Example:** `3` |
+| `limit` | Sets the page size.<br />**Minimum:** `1`<br />**Maximum:** `60` |
 
 ## Suspension
 
-Daytona suspends a pre-paid organization when its balance is depleted or when an invoice stays unpaid past the grace period. While suspended, creating, starting, resuming, restoring, and forking sandboxes fails with HTTP 402 and an organization suspended error; already running sandboxes are not affected. The suspension lifts automatically once its cause is resolved: a top-up or coupon that restores the balance, or payment of the unpaid invoice. The dashboard shows the suspension and its reason on the wallet page.
+Suspension is a hold that a platform puts on an account that cannot pay for new usage. It stops that usage from growing while payment is missing, and lifts once the cause is fixed.
+
+The suspension of an organization is a hold on a pre-paid organization whose balance is depleted, or whose invoice stays unpaid past the grace period. While it lasts, every request that would bring up a sandbox fails, and sandboxes that already run keep running.
+
+Top up the wallet or redeem a coupon to lift a suspension caused by the balance, or pay the invoice that caused it. Check the wallet page of the dashboard for the suspension and its reason. The suspension lifts on its own once its cause is resolved.
 
 ## Permissions
 

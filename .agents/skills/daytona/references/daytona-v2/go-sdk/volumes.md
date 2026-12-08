@@ -4,9 +4,9 @@ Persistent storage that sandboxes attach at creation and that outlives any singl
 
 Volumes are storage that exists independently of any one sandbox that uses it. A volume is mounted into a sandbox as a directory, and its data outlives the sandbox. A volume carries files between successive sandboxes and lets several sandboxes share it.
 
-Daytona keeps a volume as storage that belongs to a project rather than to any sandbox, mounted inside a sandbox as a directory. Its data stays when the sandbox is deleted, so a later sandbox can attach the volume and continue from what an earlier one wrote. The volume lives until it is deleted, whatever happens to the sandboxes that attach it.
+Daytona keeps each volume as storage of a project rather than of any sandbox, and a sandbox that attaches it sees it as a directory. The volume and its files last until the volume is deleted, whatever happens to the sandboxes that attach it.
 
-Use volumes to keep files across sandboxes and to share data between sandboxes that run at the same time. A sandbox attaches up to 8 volumes when it is created and keeps them until it is deleted. Linux sandboxes attach disk and bucket volumes, and macOS sandboxes attach only disk volumes. Windows and GPU sandboxes do not attach volumes.
+Use volumes to keep files across sandboxes and to share data between sandboxes that run at the same time. To carry the memory of a running sandbox as well as its files, [create a snapshot](./snapshots.md) instead. A sandbox attaches volumes only when it is created: Linux sandboxes attach disk and bucket volumes, and macOS sandboxes attach disk volumes.
 
 ## Contents
 
@@ -36,10 +36,6 @@ Volumes are used when data must outlive a sandbox or be shared between sandboxes
 ## Create volumes
 
 Create a volume to set up named storage before any sandbox uses it. The volume exists on its own, apart from any sandbox, and sandboxes attach it later.
-
-A new volume is named storage that no sandbox uses yet. A disk volume starts empty, and its size caps the space it takes in each sandbox, not the total data. A bucket volume is backed by a bucket, either one created and deleted with the volume or one that already exists.
-
-Create a disk volume, a [managed bucket volume](#managed-bucket-volumes), or an [external bucket volume](#external-bucket-volumes), then attach it when you create a sandbox. Each volume name is unique in the project.
 
 1. Go to [Daytona Volumes ↗](https://app.daytona.com/dashboard/volumes)
 2. Click **Create**
@@ -79,17 +75,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `"training-data"` |
-| `SizeGiB` | Sets the capacity of a disk volume in GiB.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `1000`<br />**Rules:** only for a disk volume |
-| `Type` | Sets the volume type.<br />**Default:** `daytona.VolumeTypeDisk`<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket`<br />**Example:** `daytona.VolumeTypeBucket` |
+| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search |
+| `SizeGiB` | Sets the capacity of a disk volume in GiB.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `1000` |
+| `Type` | Sets the volume type.<br />**Default:** `daytona.VolumeTypeDisk`<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket` |
 
 ### Managed bucket volumes
 
 Managed bucket volumes are object storage whose bucket the platform provisions for one volume only. The bucket is created together with the volume and is deleted together with it.
-
-A managed bucket starts empty and belongs to its volume, so they share one lifetime: deleting the volume deletes the bucket and every object in it.
-
-Use a managed bucket volume when sandboxes need object storage that no one has to provision. Create it with the bucket type and no bucket settings, and attach it at sandbox create. Traffic to and from a managed bucket volume is billed per uploaded GiB, per downloaded GiB, and per 1,000 requests.
 
 1. Go to [Daytona Volumes ↗](https://app.daytona.com/dashboard/volumes)
 2. Click **Create**
@@ -128,16 +120,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `"shared-outputs"` |
-| `Type` | Sets the volume type.<br />**Default:** `daytona.VolumeTypeDisk`<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket`<br />**Example:** `daytona.VolumeTypeBucket` |
+| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search |
+| `Type` | Sets the volume type.<br />**Default:** `daytona.VolumeTypeDisk`<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket` |
 
 ### External bucket volumes
 
 External bucket volumes are mounts of a bucket that its user owns, on AWS S3 or an S3-compatible service. The volume points at the bucket and does not own it.
-
-The volume stores only the bucket settings: no bucket is created for it, and deleting the volume leaves the bucket and its objects in place. The access key and the secret key are read from the project's [secrets](./secrets.md) and used outside the sandbox, so sandbox code reads and writes the bucket through the mount and never receives either of the keys.
-
-Use an external bucket volume to give sandboxes access to data that already lives in your bucket. Create the two project secrets first, then create the volume.
 
 | **Endpoint** | **Path style** | **Host in each secret's allowed domains** |
 | ------------ | -------------- | ----------------------------------------- |
@@ -197,24 +185,20 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search<br />**Example:** `"corp-data"` |
-| `Bucket` | Sets your bucket.<br />**Required**<br />**Example:** `&daytona.BucketOptions{Name: "corp-data", AccessKeySecret: "AWS_KEY", SecretKeySecret: "AWS_SECRET"}` |
-| `BucketOptions.Name` | Sets the name of your bucket.<br />**Required**<br />**Format:** 3 to 63 lowercase letters, digits, periods, and hyphens, starting and ending with a letter or digit<br />**Example:** `"corp-data"` |
-| `BucketOptions.AccessKeySecret` | Sets the project secret that holds the access key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `"AWS_KEY"` |
-| `BucketOptions.SecretKeySecret` | Sets the project secret that holds the secret key.<br />**Required**<br />**Format:** a project secret name<br />**Example:** `"AWS_SECRET"` |
-| `BucketOptions.Region` | Sets the S3 region of the bucket.<br />**Default:** the default bucket region of the deployment<br />**Format:** 1 to 64 lowercase letters, digits, and hyphens<br />**Example:** `"us-east-1"` |
-| `BucketOptions.Endpoint` | Sets the endpoint of an S3-compatible service.<br />**Default:** AWS S3<br />**Format:** an http or https URL with a public host<br />**Example:** `"https://storage.googleapis.com"` |
-| `BucketOptions.PathStyle` | Sends requests with path-style addressing instead of virtual-hosted addressing.<br />**Default:** `false` |
-| `BucketOptions.Prefix` | Limits the volume to keys under a prefix.<br />**Maximum:** 511 characters<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `"datasets/"` |
+| `name` | Sets the volume name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the name search |
+| `Bucket` | Sets your bucket.<br />**Required** |
+| `Bucket.Name` | Sets the name of your bucket.<br />**Required**<br />**Format:** 3 to 63 lowercase letters, digits, periods, and hyphens, starting and ending with a letter or digit |
+| `Bucket.AccessKeySecret` | Sets the project secret that holds the access key.<br />**Required**<br />**Format:** a project secret name |
+| `Bucket.SecretKeySecret` | Sets the project secret that holds the secret key.<br />**Required**<br />**Format:** a project secret name |
+| `Bucket.Region` | Sets the S3 region of the bucket.<br />**Default:** the default bucket region of the deployment<br />**Format:** 1 to 64 lowercase letters, digits, and hyphens |
+| `Bucket.Endpoint` | Sets the endpoint of an S3-compatible service.<br />**Default:** AWS S3<br />**Format:** an http or https URL with a public host |
+| `Bucket.PathStyle` | Sends requests with path-style addressing instead of virtual-hosted addressing.<br />**Default:** `false` |
+| `Bucket.Prefix` | Limits the volume to keys under a prefix.<br />**Maximum:** 511 characters<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments |
 | `Type` | Sets the volume type.<br />**Default:** `daytona.VolumeTypeBucket` when Bucket is set<br />**Value:** `daytona.VolumeTypeBucket` |
 
 ## Attach volumes
 
 Attach a volume to make its data appear as a directory at a path inside a sandbox. Programs in the sandbox read and write the volume as ordinary files.
-
-The volumes of a sandbox are fixed for its whole life: they are mounted when it is created and stay until it is deleted. Each mount places a volume, or one directory or key prefix of it, at an absolute path. A mounted key prefix is an access boundary, and a mounted directory of a disk volume is not.
-
-List the volumes in the create request, each by name or ID, and create a new sandbox to change them. The examples attach two disk volumes, training-data and checkpoints, and the external bucket volume corp-data. First create them as in [Create volumes](#create-volumes) and [External bucket volumes](#external-bucket-volumes).
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -261,19 +245,19 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Volumes` | Attaches volumes to the sandbox.<br />**Maximum:** 8 volumes<br />**Example:** `[]daytona.VolumeMount{{VolumeID: "training-data", MountPath: "/mnt/data"}}` |
-| `VolumeMount.VolumeID` | Sets the volume to mount.<br />**Required**<br />**Format:** a non-blank volume identifier<br />**Rules:** unique in the sandbox<br />**Example:** `"training-data"` |
-| `VolumeMount.MountPath` | Sets the path of the mount inside the sandbox.<br />**Required**<br />**Format:** an absolute path without control characters or .., other than / and protected system paths<br />**Rules:** unique in the sandbox, not under another mount path<br />**Example:** `"/mnt/data"` |
-| `VolumeMount.Subpath` | Sets the part of the volume that appears at the mount path: a directory of a disk volume, or a key prefix under the prefix of a bucket volume.<br />**Maximum:** 511 bytes, together with the prefix of a bucket volume<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments<br />**Example:** `"run-1"` |
-| `VolumeMount.ReadOnly` | Mounts the volume without write access.<br />**Default:** `false`<br />**Rules:** only for a bucket volume |
+| `Volumes` | Attaches volumes to the sandbox.<br />**Maximum:** 8 volumes |
+| `Volumes[].VolumeID` | Sets the volume to mount.<br />**Required**<br />**Format:** a non-blank volume identifier |
+| `Volumes[].MountPath` | Sets the path of the mount inside the sandbox.<br />**Required**<br />**Format:** an absolute path without control characters or .., other than / and protected system paths |
+| `Volumes[].Subpath` | Sets the part of the volume that appears at the mount path: a directory of a disk volume, or a key prefix under the prefix of a bucket volume.<br />**Maximum:** 511 bytes, together with the prefix of a bucket volume<br />**Format:** a relative path with no empty, current-directory, or parent-directory segments |
+| `Volumes[].ReadOnly` | Mounts the volume without write access.<br />**Default:** `false` |
 
 ## Disk volume data
 
-Remote storage cached on a local disk fetches a file from storage on its first read and serves later reads and writes from the local copy. Changes made to the copy reach the storage only when they are written back, so other clients see them later.
+Disk-cached remote storage is remote storage that a client reads and writes through a copy on its local disk. The first read of a file fetches it, and later reads and writes use the local copy. Changes reach the storage only when they are written back, so other clients see them later.
 
-A Linux sandbox reads and writes a disk volume as a local ext4 filesystem, in a private copy of the latest published commit that is built when the sandbox starts. The first read of a file fetches it from storage, and later reads and all writes run in the private copy at local disk speed. The sandbox's changes are committed back to the volume in the background and merged into its latest contents, and other sandboxes see them the next time they attach or pull the volume. A macOS sandbox mounts a disk volume over NFS instead, served by the sandbox's host.
+The data of a disk volume is its latest published commit, which each Linux sandbox reads and writes as a local ext4 filesystem in a private copy. Reads and writes in that copy run at local disk speed, and the sandbox's changes are merged back into the latest contents of the volume.
 
-Give each writing sandbox its own files, and write files that must stay consistent with each other from one sandbox only. Run the sync command before relying on a recent write in the next commit. A final commit can publish minutes after the sandbox reports stopped or deleted, so check the files before a new sandbox depends on them. A running sandbox sees the changes that other sandboxes commit only after it [pulls the volume](#pull-volume-changes).
+Give each writing sandbox its own files, and write related files that must stay consistent from one sandbox only. To see the changes that other sandboxes commit while a sandbox runs, [pull the volume](#pull-volume-changes). A final commit can publish minutes after a sandbox stops, so check the files before a new sandbox depends on them.
 
 | **Data**                                                              | **Commit**                                                                                                  |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -300,10 +284,6 @@ Give each writing sandbox its own files, and write files that must stay consiste
 ## Pull volume changes
 
 Pull a volume to bring changes that others committed into a local copy, without restarting the sandbox that holds it. The incoming changes are merged with the local ones.
-
-A pull brings the private copy of a disk volume in a running sandbox up to date with the commits other sandboxes have made. It works in both directions, so the sandbox's own changes are merged in rather than lost, and the sandbox keeps working on the merged copy.
-
-Pull a disk volume when a running sandbox needs changes that others committed. Bucket volumes need no pull, because every read goes to the bucket. A pull that finds no new commits returns without committing local changes. A pull fails if your own file or directory is named .rlp-sync, the uncommitted directory at the mount root where pulls stage changes.
 
 **main.go:**
 
@@ -356,33 +336,25 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `volumeID` | Sets the attached volume to pull.<br />**Required**<br />**Format:** a volume ID of 1 to 128 ASCII letters, digits, underscores, and hyphens<br />**Example:** `"vol_7fJk2mQpXv9dLc3RtY"` |
-| `requestID` | Sets the identity of the pull.<br />**Required**<br />**Format:** 1 to 128 ASCII letters, digits, underscores, and hyphens<br />**Example:** `"refresh-42"` |
-| `Timeout` | Sets how long to wait for the pull.<br />**Default:** `30*time.Second`<br />**Minimum:** `0`<br />**Value:** `0` for the default, `daytona.NoWait` for no wait, `daytona.WaitForever` for no deadline<br />**Example:** `10*time.Second` |
+| `volumeID` | Sets the attached volume to pull.<br />**Required**<br />**Format:** a volume ID of 1 to 128 ASCII letters, digits, underscores, and hyphens |
+| `requestID` | Sets the identity of the pull.<br />**Required**<br />**Format:** 1 to 128 ASCII letters, digits, underscores, and hyphens |
+| `Timeout` | Sets how long to wait for the pull.<br />**Default:** `30*time.Second`<br />**Minimum:** `0`<br />**Format:** a time.Duration<br />**Value:** `0` for the default, `daytona.NoWait` for no wait, `daytona.WaitForever` for no deadline |
 
 ## Bucket volume data
 
-Object storage keeps data as whole objects under keys in a bucket, read and written over the network instead of as blocks on a disk. Every client of the bucket sees the same objects.
+Object storage is storage that keeps data as whole objects in a bucket, read and written over the network instead of as blocks on a disk. Every client of the bucket sees the same objects. A filesystem mounted on a bucket shows each object as a file and turns each read or write into a request to the bucket.
 
-A bucket volume is the bucket itself, mounted with [Mountpoint for Amazon S3](https://github.com/awslabs/mountpoint-s3): there is no local copy, and each read and write is a request to the bucket. Changes are visible to every sandbox that has the bucket mounted and to any other client of the bucket. Files are S3 objects, so they follow the rules of S3 instead of those of a local filesystem.
+The data of a bucket volume is the bucket itself, and the sandbox reads and writes its objects directly, with no local copy. Each file is an object in the bucket, written from start to end and replaced as a whole, never changed in place.
 
-Use a bucket volume when other sandboxes and clients must see each change at once, and a disk volume for many small files. Closing a written file returns only after the object is stored, or with an error if the upload fails. A file whose writer exits before it finishes is stored with the bytes written so far, so write a marker file last when readers must know that the output is complete. A file is written sequentially from the start, and an existing file can be replaced but not modified in place. A bucket volume does not support renaming files, symbolic links, hard links, or changes to the permissions of a file.
+Use a bucket volume when other sandboxes and clients must see each change at once, and a disk volume for many small files. A writer that exits early stores the bytes written so far, so write a marker file last.
 
 ## Operations
 
 Operations on volumes are the reads and deletes made on storage that already exists. They show what storage is held and remove storage that is no longer needed.
 
-A volume exists in its project independently of the sandboxes that attach it, and keeps its data until the volume itself is deleted. It is addressed by name or ID, and its type and status describe whether it holds a disk or a bucket and what state it is in.
-
-Use the operations below to list or search the volumes of a project, get one by name or ID, and delete the volumes whose data no sandbox in the project needs anymore.
-
 ### List volumes
 
-List volumes to see the volumes of a project with their names, types, and statuses. A list returns the stored resources of one kind, one page at a time.
-
-The list holds every volume of the project until its deletion is complete. The SDKs and the CLI read it from the search index when one exists, so a volume created or deleted a moment ago can be missing or still listed.
-
-Use the list to find a volume to attach or to check volume statuses. The list is paginated, newest first, and each page holds the cursor of the next one. Volumes being deleted show the deleting status, and deleted volumes are left out.
+List volumes to see the volumes of a project and their state. A list returns the stored resources of one kind, one page at a time.
 
 **main.go:**
 
@@ -431,10 +403,6 @@ func main() {
 
 Iterate over all volumes to read every volume of the project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
 
-The iterator fetches the next page of the list when the current page is exhausted, and it stops at the last page, when the server returns no cursor.
-
-Use the iterator when a script needs to process every volume of the project in a single loop, one volume at a time. To find only some of them, [search volumes](#search-volumes) instead.
-
 **main.go:**
 
 ```go
@@ -468,10 +436,6 @@ func main() {
 ### Search volumes
 
 Search volumes to find the ones that match a text query or a set of filters. A search matches stored resources against the query and filters and returns them sorted, one page at a time.
-
-A search of volumes covers one project and reads an index that can lag briefly behind recent changes. Deleted volumes are left out, and a volume ID in the query matches that volume exactly.
-
-Use a search to find volumes by name, type, or status, or to sort them by size, usage, or last use. Filters combine with AND, and the values of one filter combine with OR. To read a volume you have just changed, [get it](#get-a-volume) instead.
 
 **main.go:**
 
@@ -509,30 +473,26 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `CreatedEndAt` | Filters by creation time, exclusive upper bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)` |
-| `CreatedStartAt` | Filters by creation time, inclusive lower bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)` |
+| `CreatedEndAt` | Filters by creation time, exclusive upper bound.<br />**Format:** a time.Time |
+| `CreatedStartAt` | Filters by creation time, inclusive lower bound.<br />**Format:** a time.Time |
 | `Cursor` | Continues from a previous page.<br />**Format:** the NextCursor of a previous page with the same filters and sort |
 | `Imported` | Returns volumes imported by the [migration from Daytona v0](../platform/migrate-from-v0.md) when `true`, and native volumes when `false`.<br />**Default:** `nil` for both |
-| `LastUsedEndAt` | Filters by last-use time, exclusive upper bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)` |
-| `LastUsedStartAt` | Filters by last-use time, inclusive lower bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)` |
+| `LastUsedEndAt` | Filters by last-use time, exclusive upper bound.<br />**Format:** a time.Time |
+| `LastUsedStartAt` | Filters by last-use time, inclusive lower bound.<br />**Format:** a time.Time |
 | `Limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `Name` | Matches one volume name exactly.<br />**Example:** `"training-data"` |
-| `NamePrefix` | Matches the names that start with this prefix, with letter case.<br />**Example:** `"training-"` |
-| `Order` | Sets the sort order.<br />**Default:** `daytona.SortOrderDescending`<br />**Value:** `daytona.SortOrderAscending` or `daytona.SortOrderDescending`<br />**Example:** `daytona.SortOrderAscending` |
-| `Q` | Matches free text against any part of the name, ignoring letter case, or one volume ID exactly.<br />**Example:** `"training"` |
-| `Sort` | Sets the sort field.<br />**Default:** `daytona.VolumeSearchSortCreatedAt`<br />**Value:** `daytona.VolumeSearchSortCreatedAt`, `daytona.VolumeSearchSortUpdatedAt`, `daytona.VolumeSearchSortName`, `daytona.VolumeSearchSortUsedBytes`, `daytona.VolumeSearchSortLastUsedAt`, or `daytona.VolumeSearchSortSizeGiB`<br />**Example:** `daytona.VolumeSearchSortUsedBytes` |
-| `Statuses` | Filters by status.<br />**Format:** a non-empty list of statuses<br />**Value:** `daytona.VolumeStatusReady`, `daytona.VolumeStatusDeleting`, or `daytona.VolumeStatusError`<br />**Example:** `[]daytona.VolumeStatus{daytona.VolumeStatusReady}` |
-| `Types` | Filters by volume type.<br />**Format:** a non-empty list of types<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket`<br />**Example:** `[]daytona.VolumeType{daytona.VolumeTypeDisk}` |
-| `UpdatedEndAt` | Filters by last-modified time, exclusive upper bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)` |
-| `UpdatedStartAt` | Filters by last-modified time, inclusive lower bound.<br />**Format:** a time.Time<br />**Example:** `time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)` |
+| `Name` | Matches one volume name exactly. |
+| `NamePrefix` | Matches the names that start with this prefix, with letter case. |
+| `Order` | Sets the sort order.<br />**Default:** `daytona.SortOrderDescending`<br />**Value:** `daytona.SortOrderAscending` or `daytona.SortOrderDescending` |
+| `Q` | Matches free text against any part of the name, ignoring letter case, or one volume ID exactly. |
+| `Sort` | Sets the sort field.<br />**Default:** `daytona.VolumeSearchSortCreatedAt`<br />**Value:** `daytona.VolumeSearchSortCreatedAt`, `daytona.VolumeSearchSortUpdatedAt`, `daytona.VolumeSearchSortName`, `daytona.VolumeSearchSortUsedBytes`, `daytona.VolumeSearchSortLastUsedAt`, or `daytona.VolumeSearchSortSizeGiB` |
+| `Statuses` | Filters by status.<br />**Format:** a non-empty list of statuses<br />**Value:** `daytona.VolumeStatusReady`, `daytona.VolumeStatusDeleting`, or `daytona.VolumeStatusError` |
+| `Types` | Filters by volume type.<br />**Format:** a non-empty list of types<br />**Value:** `daytona.VolumeTypeDisk` or `daytona.VolumeTypeBucket` |
+| `UpdatedEndAt` | Filters by last-modified time, exclusive upper bound.<br />**Format:** a time.Time |
+| `UpdatedStartAt` | Filters by last-modified time, inclusive lower bound.<br />**Format:** a time.Time |
 
 ### Get a volume
 
-Get a volume to read its type, status, size, and options, addressing the volume by its name or ID. A get returns the stored record of a single resource, as the service holds it.
-
-The record of a volume describes the volume as it is stored in the project. The record of a bucket volume names the secrets that hold its keys and never contains the keys themselves.
-
-Use it to check a volume before you attach it, by the same name or ID that sandboxes attach it by. For a disk volume, the response also reports the size of the files at the last commit and when that size was observed, both empty until the first commit. The options of a bucket volume hold the bucket settings and the names of the credential secrets.
+Get a volume to read its details. A get returns the stored record of a single resource, as the service holds it.
 
 **main.go:**
 
@@ -575,17 +535,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `nameOrID` | Sets the volume to get.<br />**Required**<br />**Format:** a volume name or ID<br />**Example:** `"training-data"` |
-| `Create` | Creates a disk volume with this name and the default size when none exists.<br />**Default:** `false`<br />**Rules:** has no effect with IDOnly |
-| `IDOnly` | Resolves the value only as an ID, without a name fallback.<br />**Default:** `false`<br />**Rules:** turns off Create |
+| `nameOrID` | Sets the volume to get.<br />**Required**<br />**Format:** a volume name or ID |
+| `Create` | Creates a disk volume with this name and the default size when none exists.<br />**Default:** `false` |
+| `IDOnly` | Resolves the value only as an ID, without a name fallback.<br />**Default:** `false` |
 
 ### Delete volumes
 
-Delete a volume by name or ID to remove it from the project once no sandbox needs its data. A delete releases storage that is no longer needed.
-
-A deleted disk volume takes its data with it, and a deleted managed bucket volume takes the bucket and every object in it. A deleted external bucket volume removes only the volume and leaves the bucket that you own and all of its objects in place.
-
-Use deletion to remove storage that no sandbox needs anymore. Before you delete a volume, delete every sandbox that attached it. Deletion runs in the background: the volume moves to the deleting status and then to deleted.
+Delete a volume to remove it from the project once no sandbox needs its data. A delete releases storage that is no longer needed.
 
 1. Go to [Daytona Volumes ↗](https://app.daytona.com/dashboard/volumes)
 2. Open the actions menu of the volume
@@ -620,7 +576,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `nameOrID` | Sets the volume to delete.<br />**Required**<br />**Format:** a volume name or ID<br />**Example:** `"training-data"` |
+| `nameOrID` | Sets the volume to delete.<br />**Required**<br />**Format:** a volume name or ID |
 | `IDOnly` | Resolves the value only as an ID, without a name fallback.<br />**Default:** `false` |
 
 ## Permissions

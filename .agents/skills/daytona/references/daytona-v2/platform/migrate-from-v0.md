@@ -2,11 +2,11 @@
 
 Review what moved from Daytona v0 and import archived Daytona v0 sandboxes as persistent sandboxes.
 
-Migration from Daytona v0 moves an organization's resources to Daytona v2. When an organization is migrated, Daytona syncs its API keys, container registries, and snapshots into the organization's default project. Sandboxes are not synced: you import archived Daytona v0 sandboxes one at a time, each as a new persistent sandbox in the default project.
+Migration from Daytona v0 is the move of an organization's resources from Daytona v0 to Daytona v2. It carries the credentials and images of an organization over to the new platform, so work there starts from what already exists.
 
-Snapshots arrive as named images in an older format. Each image converts on its first Linux sandbox create, or ahead of time through [image conversion](../python-sdk/images.md#convert-images). An imported sandbox boots from the last backup of its Daytona v0 sandbox and keeps the settings Daytona v2 supports. Importing copies a sandbox rather than moving it: the original keeps working on Daytona v0.
+Daytona brings each Daytona v0 snapshot over as a named image, and each imported sandbox as a copy that boots from the last backup of its Daytona v0 sandbox. The imported sandbox keeps the settings that Daytona v2 supports, and the original keeps working on Daytona v0.
 
-Every migration request is scoped to the organization's default project, and a request made with an API key for any other project is refused. API keys created in the default project can also be copied to Daytona v0, as described in [Daytona v0 key sync](../python-sdk/api-keys.md). An organization shared with Daytona v0 also shares its [single sign-on](./sso.md) configuration.
+Use migration from Daytona v0 when an organization moves its work to Daytona v2. Import each archived sandbox that you still need, and upgrade the code that calls the platform. Every migration request acts on the default project of the organization and is refused for any other project.
 
 | **Resource**             | **Migration**                                                                                                         |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Every migration request is scoped to the organization's default project, and a r
 
 ## Get the migration summary
 
-Get a summary of what the migration brought into the organization's default project. The summary reports whether the organization was migrated from Daytona v0 and counts the API keys, container registries, and images from Daytona v0 snapshots in the default project. Images are counted separately by whether they are converted to the current format. The summary also counts the Daytona v0 sandboxes imported so far.
+Get the migration summary to see what a migration from Daytona v0 brought into the default project of an organization. A summary counts the resources of each kind that the migration carried over, instead of listing them one by one.
 
 **API:**
 
@@ -50,7 +50,7 @@ curl 'https://api.daytona.com/migration/v0/summary' \
 
 ## List Daytona v0 sandboxes
 
-List the organization's Daytona v0 sandboxes, one page at a time. Daytona reads the list from Daytona v0 on each request, so it reflects the current state of each sandbox. Each entry reports whether the sandbox can be imported now and, when it cannot, why. A sandbox that was already imported carries the ID of the sandbox the import created.
+List Daytona v0 sandboxes to find the archived ones that an organization can import. Each entry reads the current state of its sandbox from Daytona v0 and says whether the sandbox can be imported now.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the project in the header
@@ -99,9 +99,7 @@ curl 'https://api.daytona.com/migration/v0/sandboxes?limit=100&cursor={nextCurso
 
 ## Import a Daytona v0 sandbox
 
-Import an archived Daytona v0 sandbox as a new persistent sandbox in the default project. The import registers the sandbox's last Daytona v0 backup as an image, converts the image to the current format, and creates the sandbox from it in the default project's region. The new sandbox waits in the queued state until the conversion finishes. The original Daytona v0 sandbox keeps working and is labeled with the ID of the sandbox the import created.
-
-A repeat import of the same sandbox returns the existing import instead of creating another sandbox, unless the request forces a new import. When the sandbox an earlier import created was deleted or failed, the next import creates a new one.
+Import a Daytona v0 sandbox to keep working on it on Daytona v2. An import creates a new persistent sandbox from the last backup of an archived sandbox and leaves the original working on Daytona v0.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the project in the header
@@ -163,11 +161,7 @@ The import carries the following settings from the Daytona v0 sandbox to the new
 
 ## Upgrade code to SDK 2.x
 
-Upgrade code to SDK 2.x to move a project from the Daytona v0 SDK to the current one. A code migration tool rewrites the imports, calls, and dependencies of a project, instead of a person editing each file.
-
-The migration tool reads the manifests and sources of a project to find its language, and runs the matching tool for TypeScript and JavaScript or for Python. It refuses a Git tree with uncommitted changes unless it is forced, and a dry run shows the diff without writing anything.
-
-Commit the project, review the diff of a dry run, and then let the tool write the changes. The report of the tool lists the items it could not migrate, for you to change by hand.
+Upgrade code to SDK 2.x to move a project in TypeScript and JavaScript or in Python from the Daytona v0 SDK to the current one. A code migration tool rewrites the imports, calls, and dependencies of a project, instead of a person editing each file.
 
 **CLI:**
 

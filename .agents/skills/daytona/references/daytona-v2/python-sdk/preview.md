@@ -2,11 +2,11 @@
 
 Access services running in your sandboxes through preview URLs.
 
-Preview URLs are addresses that route HTTP requests from outside a sandbox to a service that listens on a port inside it. A preview URL makes a web server, an API, or a WebSocket endpoint in the sandbox reachable from a browser or another service.
+Preview URLs are addresses that route HTTP requests from outside a sandbox to a service that listens on a port inside it. A preview URL makes a web server or an API in the sandbox reachable from a browser or another service.
 
-Daytona provides a preview URL for each exposed port of a sandbox. Any process listening for HTTP traffic on that port is reachable through the URL, under the preview domain of the sandbox's region. Each exposed port is private or public, and a private port requires a credential.
+Daytona assigns a preview URL to each exposed port of a sandbox, under the preview domain of the sandbox's region. The process that listens for HTTP traffic on that port answers requests to the URL. The URL stays the same across stops and starts of the sandbox, until the port is unexposed or the sandbox is deleted.
 
-Use preview URLs to open a web application that an agent or a developer starts in a sandbox, or to share a link with people who have no account. A standard preview URL takes a separate token, and a signed preview URL carries it in the URL. To serve previews on your own domain, with your own authentication and error pages, place your own proxy in front of preview URLs.
+Use preview URLs to open a web application that an agent or a developer starts in a sandbox, or to share a link with people who have no account. To serve previews on your own domain, with your own authentication and error pages, place your own proxy in front of preview URLs.
 
 ## Contents
 
@@ -37,10 +37,6 @@ Preview URLs make a service in a sandbox reachable over HTTP from outside the sa
 
 Expose ports to make a service in a sandbox reachable from outside it. Exposing a port gives a service in a sandbox an outside address that routes requests to the port.
 
-An exposed port of a sandbox is a preview endpoint with its own URL and a visibility that is set per port. A private endpoint requires authentication, and a public one does not.
-
-Expose a sandbox port to create its preview endpoint, or change the visibility of a port that is already exposed. A port is also exposed as a **private** endpoint when you first request its preview URL. Each exposed port is returned with its port, visibility, URL, and creation time. Exposing an already exposed port returns the existing endpoint with the requested visibility.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
 3. Open the **Previews** tab
@@ -64,16 +60,12 @@ sandbox.ports.expose(3000, public=False)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the sandbox port to expose.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
+| `port` | Sets the sandbox port to expose.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220 |
 | `public` | Makes the endpoint public.<br />**Default:** `False` |
 
 ## Create standard preview URLs
 
 Create standard preview URLs to reach a service in a sandbox from code that controls its HTTP headers. A URL that carries no credential relies on a separate token in each request.
-
-A standard preview URL of a sandbox holds the bare UUID of the sandbox and the port, under the preview domain of its region. Its sandbox token is bound to the sandbox and grants access to every private endpoint on it. It does not expire and stays the same across restarts.
-
-Use standard preview URLs for programmatic access and integrations where you control the HTTP headers. The UUID in the URL is not the sandbox ID, which is tagged with its [region](./regions.md). Depending on how it is requested, the returned token is the sandbox token or a short-lived token scoped to the port, and it is empty for a public endpoint.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -102,15 +94,11 @@ response = requests.get(
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the sandbox port to preview.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
+| `port` | Sets the sandbox port to preview.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220 |
 
 ### Authenticate requests
 
 Authenticate requests to reach a private preview endpoint. An authenticated request carries a credential that the server checks before it forwards the request to the service.
-
-A private endpoint of a sandbox accepts a preview token or a [sandbox access token](./operations.md#create-an-access-token) that grants its port. Every credential is stripped before the request reaches the application.
-
-Send the standard preview token in a header, or a sandbox access token as a bearer token. From clients that cannot set headers, such as browser WebSockets, send the sandbox access token in the query string instead. Requests without a valid credential are refused, and browsers are redirected to the sign-in page instead.
 
 **CLI:**
 
@@ -125,17 +113,17 @@ curl 'https://3000-{sandboxUuid}.{previewDomain}/?daytona_token=<SANDBOX_ACCESS_
 
 | **Flag** | **Description** |
 | --- | --- |
-| `daytona_token` | Sets a sandbox access token from a client that cannot set headers.<br />**Rules:** a query parameter |
+| `daytona_token` | Sets a sandbox access token from a client that cannot set headers. |
 | `-H` | Sets a request header. |
-| `x-daytona-preview-token` | Sets the standard preview token.<br />**Rules:** a header, not a query parameter |
+| `x-daytona-preview-token` | Sets the standard preview token. |
 
 ### Browser sign-in
 
 Browser sign-in is a login flow in which a page that needs a credential redirects the browser to a sign-in page and back. The browser then keeps a session cookie for later requests.
 
-A browser sign-in for a sandbox preview creates a session that is stored in a cookie scoped to that preview hostname and bound to the sandbox and port, so it does not carry over to other ports or sandboxes. A user is authorized when they are a member of the organization that owns the sandbox and hold the sandbox read permission on the sandbox's project.
+A browser sign-in to a sandbox preview is a session of one user, kept in a cookie scoped to that preview hostname. The session is bound to one sandbox and one port, so it does not carry over to other ports or sandboxes.
 
-Open a private preview URL in a browser without a credential, and Daytona redirects the navigation to sign in. Only top-level navigations trigger the redirect, and other requests receive 401. Membership and permissions are re-checked each time the session token is refreshed, so removing a member revokes access within one session token lifetime, 15 minutes by default. Session cookies are stripped before the request reaches your application, and every preview hostname reserves two paths that never reach it.
+Open a private preview URL in a browser without a credential to sign in with your account. To share a preview with people who have no account, [create a signed preview URL](#create-signed-preview-urls) instead. Removing a member revokes the session only when its session token is next refreshed.
 
 | **Path**                | **Description**                     |
 | ----------------------- | ----------------------------------- |
@@ -151,10 +139,6 @@ Open a private preview URL in a browser without a credential, and Daytona redire
 ## Create signed preview URLs
 
 Create signed preview URLs to share a link that works without headers. A signed URL embeds its credential in the address, so anyone with the link can use it until it expires or is revoked.
-
-A signed preview URL of a sandbox embeds its token in the hostname in place of the sandbox ID. Each token is valid for a single port and expires after the lifetime that you set.
-
-Use signed preview URLs to share links with users who cannot set custom headers, or to embed previews in iframes and emails. Revoke the signed URLs of a sandbox to cut off access before they expire. Tokens are 54 characters: the letter s followed by 53 lowercase base32 characters (a to z and 2 to 7). Standard and signed preview tokens are not interchangeable.
 
 ```python
 import requests
@@ -180,16 +164,12 @@ sandbox.ports.expire_signed_preview_links()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the sandbox port the signed URL opens.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
+| `port` | Sets the sandbox port the signed URL opens.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220 |
 | `expires_in_seconds` | Sets the lifetime of the signed URL in seconds.<br />**Default:** `60`<br />**Minimum:** `1`<br />**Maximum:** the deployment cap, `604800` by default |
 
 ### Token validation
 
 Token validation is the check a server runs on a credential before it serves a request. A server that validates on every request rejects a token once it stops being valid.
-
-A signed preview token is the whole credential for its port, checked on every request.
-
-Open a signed preview URL directly, because the URL holds the token and a request needs nothing else. Minting a signed link for a port that is not yet exposed exposes it as a private endpoint. Minting never changes the visibility of an exposed port. A signed URL works only for the port in its hostname, while its token is valid and not revoked, and while the port is exposed.
 
 **CLI:**
 
@@ -199,19 +179,11 @@ curl 'https://3000-{token}.{previewDomain}'
 
 ## Port operations
 
-Port operations inspect the ports of a running sandbox or remove their endpoints. A port is a number that identifies one service at a network address, so several programs can share it.
-
-Port operations on a sandbox act on its preview endpoints and its network listeners, two separate sets. A port with a listener is not reachable by preview URL until it has an endpoint.
-
-Use the operations below to list the exposed ports of a sandbox, remove a preview endpoint, and find the ports that have a listener inside the sandbox.
+Port operations are the reads and removals that act on the ports of a running sandbox. A port is a number that identifies one service at a network address, so several programs can share it.
 
 ### List exposed ports
 
 List exposed ports to see which preview endpoints a sandbox has. A paginated list returns its items one page at a time, with a cursor that points to the next page.
-
-The list of exposed ports of a sandbox holds one entry per preview endpoint, ordered by port number. A port with a listener but no endpoint is not in the list.
-
-List the exposed ports to find the URL and visibility of each endpoint. The list returns one page at a time, and each page holds the cursor of the next one. Each endpoint has its port, visibility, URL, and creation time. To find the ports with a listener, see [listening ports](#list-listening-ports).
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -247,10 +219,6 @@ for endpoint in sandbox.ports.iter_endpoints():
 
 Unexpose ports to remove their preview endpoints. Unexposing a port removes its outside address, so requests from outside no longer reach it.
 
-An unexposed port of a sandbox has no preview endpoint. Its preview URL and its signed preview URLs stop serving while the port stays unexposed.
-
-Unexpose a port when it no longer needs to be reachable from outside the sandbox. Exposing the port again before a [signed preview URL](#create-signed-preview-urls) expires makes that URL work again, so revoke the signed URLs to cut them off for good. The [standard preview token](#create-standard-preview-urls) is not affected and keeps working for the sandbox's other private endpoints.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
 3. Open the **Previews** tab
@@ -269,15 +237,11 @@ sandbox.ports.unexpose(3000)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the exposed port to remove.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Example:** `3000` |
+| `port` | Sets the exposed port to remove.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535` |
 
 ### List listening ports
 
 List listening ports to find which ports have a program waiting for connections inside a sandbox. A listening port is a port that a program opened to accept connections.
-
-Listening ports of a sandbox come from its network listeners, not its preview endpoints.
-
-List the ports that have a listener inside the sandbox, or check whether one port has a listener, before you request a preview URL for it. The list covers every TCP port with a listener.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -300,23 +264,23 @@ if sandbox.ports.is_in_use(3000):
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the port that is_in_use() checks for a listener.<br />**Required**<br />**Minimum:** `3000`<br />**Maximum:** `9999`<br />**Example:** `3000` |
+| `port` | Sets the port that is_in_use() checks for a listener.<br />**Required**<br />**Minimum:** `3000`<br />**Maximum:** `9999` |
 
 ## Sandbox activity
 
-Sandbox activity is the traffic that marks a sandbox as in use and resets its idle timer. An idle timer stops unused resources: each sign of use restarts it, and it acts when it runs out.
+Sandbox activity is the traffic that marks a sandbox as in use and resets its idle timer. An idle timer stops unused resources: each sign of use restarts it, and it acts when it runs out. Platforms use idle timers so that forgotten resources stop consuming compute, while resources that are still in use keep running.
 
-The activity of a sandbox includes only **authenticated** preview requests. Anonymous requests to public preview endpoints never reset its idle timer.
+The activity of a sandbox is the authenticated preview traffic that reaches it, and each request of that traffic resets the idle timer of the sandbox. An HTTP request counts for as long as it stays open, while a WebSocket counts only while its client sends data.
 
-Authenticate preview requests and streams, including WebSockets, to reset the [idle timeout](./lifecycle.md#timeouts) of their sandbox. A request is authenticated when it carries a credential that [authenticate requests](#authenticate-requests) accepts or a browser sign-in session, or uses a signed preview URL. An authenticated request to a sandbox that is not running wakes it when it can be woken. The request fails while the sandbox starts or when it cannot be woken.
+Authenticate preview requests and streams, including WebSockets, to reset the [idle timeout](./lifecycle.md#timeouts) of their sandbox. Send any [credential](#authenticate-requests) that preview URLs accept, such as the token of a signed preview URL or a [browser sign-in](#browser-sign-in) session. An authenticated request wakes a sandbox that is not running when possible, but fails while it starts or when it cannot be woken.
 
 ## Use your own proxy
 
 Use your own proxy to serve previews on a custom domain with your own authentication and error pages. A reverse proxy accepts requests on its own domain and forwards each one to the backend server that it selects from the incoming request.
 
-A proxy in front of sandbox previews resolves the sandbox and port from each request and forwards the request to their standard preview URL, with a credential for private endpoints.
+A proxy in front of sandbox previews is a reverse proxy that runs outside the platform, on a domain of its owner. It resolves the sandbox and port of each request on that domain and forwards the request to their standard preview URL.
 
-Place your own proxy in front of preview URLs to serve previews on a custom domain, such as preview.yourcompany.com. Send one of the two credential headers below even for public endpoints, so that proxy traffic counts as activity. Credentials are stripped before the request reaches the sandbox, and the rest of the path and query string is forwarded unchanged. WebSocket upgrades and streaming responses are proxied automatically.
+Place your own proxy in front of preview URLs when previews must appear under your own domain. Send a credential with every forwarded request, even to public endpoints, so that proxy traffic counts as [sandbox activity](#sandbox-activity). Credentials are stripped before the request reaches the sandbox.
 
 | **Header**                                | **Description**                         |
 | ----------------------------------------- | --------------------------------------- |

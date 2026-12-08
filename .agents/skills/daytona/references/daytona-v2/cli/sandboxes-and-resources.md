@@ -1413,6 +1413,7 @@ __Flags__
 Resume a sandbox
 
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
+Resume restores a paused sandbox's memory and processes. It only accepts a paused sandbox; use `sandbox start` for a cold boot from disk.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell
@@ -1741,7 +1742,8 @@ daytona sandbox ssh [flags] <sandbox-id> [ssh-args...] [command]
 Start a sandbox
 
 Only a persistent sandbox can stop, start again, pause, resume or fork (its class decides which of these it supports); on one that is not, the API answers 409 (exit code 6).
-A start on a sandbox that is already running sends no request and succeeds, whether or not it is persistent.
+Start cold boots a stopped or paused sandbox from its disk, discarding saved memory and running processes; use `sandbox resume` to preserve memory and processes.
+Start always submits a request after resolving the sandbox and confirming any Mac purchase. The API decides whether it is allowed, including conflicts for running or transitioning sandboxes (exit code 6); there is no local no-op or joining an existing start.
 Create a persistent sandbox with `sandbox create --persistent` or `sandbox create-macos --persistent`.
 
 ```shell

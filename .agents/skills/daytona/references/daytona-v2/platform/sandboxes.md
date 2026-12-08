@@ -6,7 +6,7 @@ A sandbox is a hardware-isolated virtual machine with its own kernel, filesystem
 
 Sandboxes run as [Linux](#linux-sandboxes), [Windows](#windows-sandboxes), [macOS](#macos-sandboxes), or [GPU](#gpu-sandboxes)-accelerated virtual machines. Every sandbox moves through a lifecycle of several states and transitions. A running sandbox exposes a toolbox for code, command, and process execution, sessions, file system, git operations, computer use, and log streaming.
 
-Use sandboxes to run code written by an agent, or to spin up thousands of identical sandboxes for evaluation and reinforcement learning workflows.
+Use sandboxes to run code written by an agent, or to spin up thousands of identical sandboxes for evaluation and reinforcement learning. Choose the sandbox type by the operating system and hardware that the code needs.
 
 | **Concept**     | **Description**                                                      |
 | --------------- | -------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ Use sandboxes to run code written by an agent, or to spin up thousands of identi
 
 ## Create sandboxes
 
-Daytona provides methods to create sandboxes from the dashboard or programmatically. The page of each sandbox type below shows its create code.
+Create sandboxes to get isolated virtual machines that run code. A create reserves resources on a host for a new sandbox and boots it from an image.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -61,7 +61,7 @@ Hardware is the physical servers, processors, and accelerators that run sandboxe
 
 ### Virtualization
 
-Server processors include instructions for running sandboxes as virtual machines directly on the hardware. A virtual machine monitor uses these instructions to create each sandbox as a guest with its own virtual processors, memory, and devices. The monitor maps the memory of each guest and the processor enforces that map, so a sandbox cannot reach host memory or another sandbox.
+Virtualization is the running of virtual machines directly on server processors, which include instructions for it. A virtual machine monitor uses these instructions to give each guest its own virtual processors, memory, and devices. The processor enforces the memory map of each guest, so a sandbox cannot reach host memory or another sandbox.
 
 | **Sandbox**                               | **Host**               | **Runtime**                              |
 | ----------------------------------------- | ---------------------- | ---------------------------------------- |
@@ -89,7 +89,7 @@ CPU architectures are the instruction sets that processors run, and a program co
 
 ### CPU types
 
-[CPU types](../python-sdk/linux-sandboxes.md#cpu-types) are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
+CPU types are the processor models that the hosts of sandboxes are built with. Models of the same architecture run the same base instructions but differ in speed and in optional instructions, which some programs need.
 
 | **CPU type**              | **CPU architecture** |
 | ------------------------- | -------------------- |
@@ -117,7 +117,7 @@ Capacity is the hardware that is kept ready to run sandboxes, sold in tiers that
 
 ### GPU models
 
-[GPU models](./gpu-sandboxes.md) are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
+GPU models are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
 
 | **Vendor**  | **GPU models**                                                                                     |
 | ----------- | -------------------------------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ Capacity is the hardware that is kept ready to run sandboxes, sold in tiers that
 
 ### Mac models
 
-[Mac models](../python-sdk/macos-sandboxes.md#mac-models) are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
+Mac models are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
 
 | **Model**        | **CPU cores** | **Memory** | **Disk**   |
 | ---------------- | --------- | ---------- | ---------- |
@@ -152,7 +152,7 @@ Operating systems are the software that manages the processor, memory, files, an
 
 ### Base images
 
-[Base images](../python-sdk/images.md#linux-base-image) are general-purpose images that combine an operating system with the language runtimes and command-line tools that programs call most often. One shared base gives every sandbox started from it the same tools.
+Base images are general-purpose images that combine an operating system with the language runtimes and command-line tools that programs call most often. One shared base gives every sandbox started from it the same tools.
 
 | **Base image**                             | **Contents**                                                                  |
 | ------------------------------------------ | ----------------------------------------------------------------------------- |
@@ -195,7 +195,7 @@ Memory is the working storage that a processor reads and writes while programs r
 
 ### Storage
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. Every sandbox writes to a disk of its own that is discarded when the sandbox is deleted, and persistent sandboxes keep that disk across stop and start. [Volumes](../python-sdk/volumes.md) keep files beyond any one sandbox.
+Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
 
 | **Storage**                                                   | [**Linux**](../python-sdk/linux-sandboxes.md#storage) | [**Windows**](./windows-sandboxes.md) | [**macOS**](../python-sdk/macos-sandboxes.md#storage) | [**GPU**](./gpu-sandboxes.md) |
 | ------------------------------------------------------------- | --------- | ----------- | --------- | ------- |
@@ -206,7 +206,7 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 
 ## Regions
 
-[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run. Every sandbox runs in a region. A create request can name one, and Daytona places the sandbox on capacity there.
+[Regions](../python-sdk/regions.md) are geographic or logical areas in which sandboxes run.
 
 | **Region** | **Multiplier** |
 | --- | --- |
@@ -223,7 +223,7 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 
 ## Toolbox
 
-A toolbox is the set of services inside a running sandbox that a program outside the sandbox calls to run code and work with files. Each toolbox request goes to the toolbox URL of the sandbox, where a proxy checks the credential and forwards the request to a daemon inside the sandbox.
+A toolbox is the set of services inside a running sandbox that a program outside the sandbox calls to run code and work with files. A proxy in front of the sandbox checks the credential of each request before a daemon inside the sandbox handles it.
 
 | **Service**                                              | **Description**                                                                   |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -237,10 +237,10 @@ A toolbox is the set of services inside a running sandbox that a program outside
 
 | **URL** | **Description** |
 | --- | --- |
-| **Toolbox URL** | The toolbox_proxy_url field of the sandbox, which each region sets and which does not follow from the region ID.<br />**Format:** `https://{proxyHost}/toolbox`<br />**Example:** `https://proxy.ash-1.us-east.daytona.app/toolbox` |
-| **Sandbox toolbox URL** | The toolbox URL with the sandbox ID appended, which the SDKs and the CLI send every toolbox request to.<br />**Format:** `{toolboxProxyUrl}/{sandboxId}`<br />**Example:** `https://proxy.ash-1.us-east.daytona.app/toolbox/{sandboxId}` |
-| **Request URL** | The address of one [Toolbox API](../api/README.md#toolbox-api) endpoint, called with an API key or a [sandbox access token](../python-sdk/operations.md#create-an-access-token).<br />**Format:** `{toolboxProxyUrl}/{sandboxId}/{path}`<br />**Example:** `https://proxy.ash-1.us-east.daytona.app/toolbox/{sandboxId}/processes` |
-| **WebSocket URL** | The request URL with `wss://` in place of `https://`, for streams such as PTY.<br />**Format:** `wss://{proxyHost}/toolbox/{sandboxId}/{path}`<br />**Example:** `wss://proxy.ash-1.us-east.daytona.app/toolbox/{sandboxId}/{path}` |
+| **Toolbox URL** | The toolbox_proxy_url field of the sandbox, which each region sets and which does not follow from the region ID.<br />**Format:** `https://{proxyHost}/toolbox` |
+| **Sandbox toolbox URL** | The toolbox URL with the sandbox ID appended, which the SDKs and the CLI send every toolbox request to.<br />**Format:** `{toolboxProxyUrl}/{sandboxId}` |
+| **Request URL** | The address of one [Toolbox API](../api/README.md#toolbox-api) endpoint, called with an API key or a [sandbox access token](../python-sdk/operations.md#create-an-access-token).<br />**Format:** `{toolboxProxyUrl}/{sandboxId}/{path}` |
+| **WebSocket URL** | The request URL with `wss://` in place of `https://`, for streams such as PTY.<br />**Format:** `wss://{proxyHost}/toolbox/{sandboxId}/{path}` |
 
 ## Lifecycle
 

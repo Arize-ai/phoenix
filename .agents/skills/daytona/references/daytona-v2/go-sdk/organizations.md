@@ -4,9 +4,9 @@ Manage your organizations and their resources.
 
 Organizations are accounts that group the people who work together and the sandboxes and other resources they share. A user works alone in a personal organization, or shares sandboxes and API keys with a team in a collaborative organization.
 
-Daytona places every project, with the sandboxes and API keys in it, in exactly one organization. Every organization has a default project that cannot be renamed or deleted. In a collaborative organization, the roles of each member decide what that member can do.
+Daytona places every project, with the sandboxes and API keys in it, in exactly one organization. Every organization has a default project that cannot be renamed or deleted.
 
-Use organizations to share sandboxes, API keys, billing, and limits with a team. Manage them from the dashboard or programmatically, and bring people in by inviting their email addresses.
+Use organizations to share sandboxes and billing with a team. Bring people in by inviting their email addresses, and they join once they accept the invitation.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Use organizations to share sandboxes, API keys, billing, and limits with a team.
 
 Personal and collaborative organizations are the two kinds of organization: one belongs to a single user, and the other is shared by a team. A single-user account needs no roles or invitations, while a team account uses both to control who joins and what each person can do.
 
-The personal organization of a user is created at signup for solo use and experimentation, while users create collaborative organizations for teams, with shared access and controls. Each organization of either kind has its own sandboxes, API keys, and resource quotas.
+The personal organization of a user is created at signup, and it cannot be deleted. A collaborative organization is created by a user and lasts until an admin deletes it. Each organization of either kind holds its own sandboxes and API keys, with quotas of its own.
 
 Use the personal organization to work alone, and [create a collaborative organization](#create-organization) when others need access to the same sandboxes. Switch between organizations with the organization switcher in the header of the dashboard.
 
@@ -44,10 +44,6 @@ Use the personal organization to work alone, and [create a collaborative organiz
 
 Create an organization to set up an account that a team shares. An organization is an account that groups users and the resources they share, and controls what each member can access.
 
-A new organization is collaborative, so other users can join it by invitation, and the user who creates it becomes its first member, with the admin role.
-
-Create an organization when more than one person needs access to the same sandboxes and API keys. Create it from the dashboard or programmatically, then invite the other members.
-
 1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
 2. Open the organization switcher in the header
 3. Click **Create Organization**
@@ -62,7 +58,7 @@ daytona org create 'My Organization'
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<name>` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `'My Organization'` |
+| `<name>` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters |
 
 **API:**
 
@@ -78,23 +74,15 @@ curl 'https://api.daytona.com/orgs' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `"My Organization"` |
+| `name` | Sets the organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters |
 
 ## Operations
 
-Operations on organizations act on organizations that already exist. They read and change an organization, or end the membership of the caller or the organization itself.
-
-An existing organization is addressed by its ID, which no operation changes. None of the operations moves a project, a sandbox, or a member to another organization.
-
-Use the operations below to find the organizations you belong to, rename one, and leave or delete an organization that you no longer work in.
+Operations on organizations are the reads and changes made to organizations that a user already belongs to. They change the organizations a user works in and end the ones that are no longer needed.
 
 ### List organizations
 
 List organizations to see every organization the authenticated user belongs to. A list operation returns the items in a collection that the calling user has permission to see.
-
-A list of organizations covers only the organizations in which the caller is a member, each with the roles the caller holds there and the default project of the organization.
-
-List organizations to find the ID of an organization before you select, rename, or leave it. The list is paginated, newest first, and each page holds the cursor of the next one.
 
 1. Go to [Daytona Dashboard ↗](https://app.daytona.com/dashboard)
 2. Open the organization switcher in the header
@@ -121,10 +109,6 @@ curl 'https://api.daytona.com/orgs' \
 
 Select an organization to make it the default target of the requests that follow. A selection is a stored default that saves naming the target in every request.
 
-A selection of an organization is stored in the active profile on the local computer and changes nothing in the organization. Selecting an organization also restores the project last used in it, or the default project of the organization when there is none.
-
-Select an organization before you run terminal commands against it. Pass an ID or an unambiguous name, or no argument to choose from a picker at a terminal. To keep the organization selected and change only the project, [select a project](./projects.md#select-project) instead.
-
 **CLI:**
 
 ```bash
@@ -137,11 +121,7 @@ daytona org use ORGANIZATION_ID
 
 ### Get by ID
 
-Get an organization by ID to read its name, kind, and settings. An ID is a unique value assigned to one resource when it is created, so a request by ID returns that resource and no other.
-
-A get of an organization returns its stored record, which also shows whether the creation of new resources in it is suspended. The record has the fields of an organization in the list, without the roles of the caller and the default project of the organization.
-
-Get an organization to check its settings, such as the timeout cap and the preview warning, before you change them. To find the ID of an organization, [list the organizations](#list-organizations) that you belong to first.
+Get an organization by ID to read its name and settings. An ID is a unique value assigned to one resource when it is created, so a request by ID returns that resource and no other.
 
 **CLI:**
 
@@ -159,10 +139,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 ### Current user
 
 The current user is the account that a request is authenticated as, identified by the credential the request carries. A client reads it to confirm which account its next requests act for.
-
-The current user is a user account and not a membership, so the same account answers the request whatever organization the caller has selected.
-
-Get the current user to confirm which account a session runs as, or to find your user ID before you [leave an organization](#leave-organization). A program that authenticates with an API key reads [the current API key](./api-keys.md#get-current-api-key) instead.
 
 **CLI:**
 
@@ -182,10 +158,6 @@ curl 'https://api.daytona.com/me' \
 ### Current organization API key
 
 The current organization API key is the key that authenticates a request, described back to the program that presents it. A program reads it to learn what it may do without a second credential.
-
-The current organization API key is reported with the organization permissions it holds at the time of the request. The response never contains the token.
-
-Get the current organization API key to check its permissions and expiry before a program relies on them. To describe a project API key instead, see [get current API key](./api-keys.md#get-current-api-key).
 
 **API:**
 
@@ -214,10 +186,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/api-keys/current' \
 
 Rename an organization to change the name that its members see. A rename changes the display name of a resource and keeps its ID, so references by ID keep working.
 
-A rename of an organization changes its name and nothing else: the members, projects, sandboxes, and API keys of the organization stay as they are.
-
-Rename an organization when its name no longer matches the team that uses it. The new name follows the same rules as on create: it is trimmed, and must be 1 to 64 characters with no control characters. Sending the current name unchanged is accepted, even when it is longer.
-
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Enter the new name in **Organization Name**
 3. Click **Save**
@@ -231,7 +199,7 @@ daytona org update ORGANIZATION_ID --name 'New Organization Name'
 | **Flag** | **Description** |
 | --- | --- |
 | `<id\|name>` | Sets the organization to rename.<br />**Required**<br />**Format:** an organization ID or name |
-| `--name` | Sets the new organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Example:** `'New Organization Name'` |
+| `--name` | Sets the new organization name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters |
 
 **API:**
 
@@ -247,15 +215,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the new organization name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters<br />**Rules:** at least one of name or max_sandbox_timeout_seconds<br />**Example:** `"New Organization Name"` |
+| `name` | Sets the new organization name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control characters |
 
 ### Leave organization
 
 Leave an organization to give up access to it. Leaving a group ends the caller's own membership and the access that came with it, while the group and its resources remain.
-
-A departure from an organization also removes the roles and project memberships of the member in it. The sandboxes and other resources the member created stay in the organization.
-
-Leave an organization when you no longer need access to it. If you are its only admin, [give the admin role](#update-access) to another member first, because the organization must keep at least one admin.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Open the organization switcher in the header
@@ -282,10 +246,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID' \
 
 Delete an organization to close an account that its team no longer uses. Deletion removes a resource permanently, with the data stored only in it.
 
-A deletion of an organization also deletes its projects, memberships, custom roles, and invitations, and revokes every API key that the organization holds.
-
-Delete an organization when its team no longer needs it, after you delete the sandboxes and the other resources that block the deletion, as the notes list.
-
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Open the organization switcher in the header
 3. Select the organization
@@ -311,13 +271,9 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 
 Roles are named sets of permissions that are granted to users as a unit. A user who holds several roles has the union of the permissions of all of them.
 
-The roles of an organization member are one or more of the built-in roles below and the custom roles of the organization. The admin role is protected: the organization must always keep at least one admin, and only an admin can grant or remove it.
-
-Assign roles to give each member only the access their work needs. An organization on the Team or Enterprise plan can also define [custom roles](#create-custom-role) from its own choice of permissions. When an invitation names no roles, the invited member receives the developer role.
-
 | **Role**                       | **Description**                                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| **`admin`**                    | Full control of the organization, its members, and everything in it                                  |
+| **`admin`**                    | Full control of the organization, its members, and everything in it. Protected, so the organization always keeps at least one admin, and only an admin can grant or remove it |
 | **`maintainer`**               | Full control of everything inside the organization's projects, with no authority over the organization itself |
 | **`developer`**                | Run and manage sandboxes, invoke functions, and view everything a sandbox can use                    |
 | **`read-only`**                | View every project resource, and change none of them                                                 |
@@ -338,10 +294,6 @@ Assign roles to give each member only the access their work needs. An organizati
 ### List roles
 
 List roles to see which roles can be granted and what each one allows. A role list names each role together with the permissions it grants, so roles can be compared before one is granted.
-
-A list of roles of an organization holds the built-in roles in catalog order, then the custom roles of the organization by name. The built-in roles are the same in every organization.
-
-List roles before you invite a member or change the access of one, to pick roles that grant what the work needs. A list without an organization returns only the built-in roles.
 
 **CLI:**
 
@@ -366,10 +318,6 @@ curl 'https://api.daytona.com/roles' \
 
 Get a role to read the permissions that it grants. A permission is the right to perform one action on one kind of resource, such as reading sandboxes.
 
-A get of a role identifies a built-in role by an identifier such as developer, which is the same in every organization, and a custom role by its UUID.
-
-Get a role to check what it grants before you assign it to a member or change it.
-
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Click the permission count of the role
 
@@ -381,7 +329,7 @@ daytona role get developer --org ORGANIZATION_ID
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<role>` | Sets the role to show.<br />**Required**<br />**Format:** a built-in role ID, or a custom role UUID or name<br />**Example:** `developer` |
+| `<role>` | Sets the role to show.<br />**Required**<br />**Format:** a built-in role ID, or a custom role UUID or name |
 | `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
 **API:**
@@ -395,10 +343,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
 ### Create custom role
 
 Create a custom role to grant a set of permissions that no built-in role matches. A custom role is a role that an organization defines from its own choice of permissions.
-
-A custom role exists only in the organization that defines it, and is assigned like a built-in role, to members, service accounts, and invitations. Every role includes the organization read permission. A role that grants any project permission also includes the permissions to read projects and to create project API keys in the organization.
-
-Create a custom role when the built-in roles grant too much or too little for a job. A custom role can grant only the permissions that you hold yourself.
 
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Click **Create Role**
@@ -419,11 +363,11 @@ daytona role create --org ORGANIZATION_ID \
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `'Sandbox operator'` |
-| `--description` | Sets the purpose of the role.<br />**Maximum:** 256 characters<br />**Example:** `'Runs and manages sandboxes'` |
+| `--name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters |
+| `--description` | Sets the purpose of the role.<br />**Maximum:** 256 characters |
 | `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
-| `--org-permission` | Sets the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --org-permission or --project-permission<br />**Example:** `read:organization,read:projects,write:project_api_keys` |
-| `--project-permission` | Sets the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --org-permission or --project-permission<br />**Example:** `read:sandboxes,write:sandboxes` |
+| `--org-permission` | Sets the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable |
+| `--project-permission` | Sets the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable |
 
 **API:**
 
@@ -442,18 +386,14 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `"Sandbox operator"` |
-| `project_permissions` | Sets the project permissions that the role grants.<br />**Required**<br />**Example:** `["read:sandboxes", "write:sandboxes"]` |
-| `organization_permissions` | Sets the organization permissions that the role grants.<br />**Required**<br />**Example:** `["read:organization", "read:projects", "write:project_api_keys"]` |
-| `description` | Sets the purpose of the role.<br />**Maximum:** 256 characters<br />**Example:** `"Runs and manages sandboxes"` |
+| `name` | Sets the role name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters |
+| `project_permissions` | Sets the project permissions that the role grants.<br />**Required** |
+| `organization_permissions` | Sets the organization permissions that the role grants.<br />**Required** |
+| `description` | Sets the purpose of the role.<br />**Maximum:** 256 characters |
 
 ### Update custom role
 
-Update a custom role to change its name, description, or permissions. An update replaces the fields it names and leaves the others as they are.
-
-An update of a custom role reaches every member and service account that holds it, and a new permission list replaces the list of the role. Narrowing a role revokes the API keys of its holders that exceed the new permissions of those holders.
-
-Update a custom role when a job needs more or fewer permissions than it grants. Preview the update first to see the changes without applying them. Built-in roles cannot be changed.
+Update a custom role to change its name and description, or what it grants. An update replaces the fields it names and leaves the others as they are.
 
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Open the actions of the role
@@ -474,14 +414,14 @@ daytona role update ROLE_ID --org ORGANIZATION_ID --project-permission read:sand
 | **Flag** | **Description** |
 | --- | --- |
 | `<role>` | Sets the custom role to change.<br />**Required**<br />**Format:** a custom role UUID or name |
-| `--clear-org-permissions` | Removes every organization permission from the role.<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --org-permission |
-| `--clear-project-permissions` | Removes every project permission from the role.<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --project-permission |
-| `--description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission<br />**Example:** `'Reads sandboxes'` |
+| `--clear-org-permissions` | Removes every organization permission from the role. |
+| `--clear-project-permissions` | Removes every project permission from the role. |
+| `--description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters |
 | `--dry-run` | Shows the number of members, service accounts, pending invitations, and API keys that the update affects, without applying the update. |
-| `--name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `'Sandbox reader'` |
+| `--name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters |
 | `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
-| `--org-permission` | Replaces the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --clear-org-permissions<br />**Example:** `read:organization,read:projects,write:project_api_keys` |
-| `--project-permission` | Replaces the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable<br />**Rules:** at least one of --clear-org-permissions, --clear-project-permissions, --description, --name, --org-permission, or --project-permission, not with --clear-project-permissions<br />**Example:** `read:sandboxes` |
+| `--org-permission` | Replaces the organization permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable |
+| `--project-permission` | Replaces the project permissions that the role grants.<br />**Format:** a comma-separated list of permissions, repeatable |
 
 **API:**
 
@@ -507,18 +447,14 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `"Reads sandboxes"` |
-| `name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions, unique in the organization, ignoring case, and not a built-in role name<br />**Example:** `"Sandbox reader"` |
-| `organization_permissions` | Replaces the organization permissions that the role grants.<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `["read:organization", "read:projects", "write:project_api_keys"]` |
-| `project_permissions` | Replaces the project permissions that the role grants.<br />**Rules:** at least one of description, name, organization_permissions, or project_permissions<br />**Example:** `["read:sandboxes"]` |
+| `description` | Sets the new purpose of the role.<br />**Maximum:** 256 characters |
+| `name` | Sets the new role name.<br />**Minimum:** 1 character<br />**Maximum:** 64 characters<br />**Format:** text without control or invisible characters |
+| `organization_permissions` | Replaces the organization permissions that the role grants. |
+| `project_permissions` | Replaces the project permissions that the role grants. |
 
 ### Delete custom role
 
 Delete a custom role to remove a role that no one needs anymore. Deleting a role removes it from the set of roles that members can be granted.
-
-A deletion of a custom role succeeds only while nothing holds it, so it never takes access away from a member, a service account, or a pending invitation.
-
-Delete a custom role when no member needs it, after you remove it from every member, service account, and pending invitation that holds it. Built-in roles cannot be deleted, and the deletion of a custom role does not require the Team or Enterprise plan.
 
 1. Go to [Daytona Roles ↗](https://app.daytona.com/dashboard/roles)
 2. Open the actions of the role
@@ -547,10 +483,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/roles/ROLE_ID' \
 
 List permissions to see every permission that roles and API keys can grant. A permission list names each permission once, so roles and keys refer to the same set of names.
 
-The list of permissions is the same in every organization: project permissions apply to the resources inside a project, and organization permissions apply to the organization itself. Each permission has an identifier, a display name, and a display category.
-
-List permissions when you build a custom role or an API key, to find the identifiers of the permissions that the role or the key is meant to grant.
-
 **API:**
 
 ```bash
@@ -561,23 +493,15 @@ curl 'https://api.daytona.com/permissions?scope=project' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `scope` | Restricts the list to one permission scope.<br />**Default:** both scopes<br />**Value:** `project` or `organization`<br />**Example:** `project` |
+| `scope` | Restricts the list to one permission scope.<br />**Default:** both scopes<br />**Value:** `project` or `organization` |
 
 ## Members
 
 Members are user accounts that belong to a group and hold access to its shared resources through the roles they are granted. A membership ties one account to one group, so the same account can be a member of several groups at once.
 
-A member of an organization holds at least one role in it. Ending a membership revokes every API key that the member created in the organization.
-
-Manage members to control who can reach the resources of the organization and what each person can do there. New members join by [invitation](#invitations).
-
 ### List members
 
 List members to see who belongs to an organization. A membership list shows every user who belongs to a group, together with the roles that each of those users holds.
-
-A list of members of an organization shows the email address, name, roles, and join time of each member, with the organization permissions those roles add up to.
-
-List members to check who has access before you change roles or remove someone. The list is paginated, newest member first, and each page holds the cursor of the next one.
 
 **CLI:**
 
@@ -605,10 +529,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members' \
 
 Invite a user to an organization to give that user access to its resources. An invitation is an offer of membership sent to an email address, and the invited user joins only after accepting it.
 
-An invitation to an organization grants nothing until it is accepted. A re-issued invitation replaces the roles of the earlier one instead of adding to them.
-
-Invite a member when someone new joins the team. An invitation expires 14 days after it is sent, and inviting the same address again re-issues it with a new expiry.
-
 1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
 2. Click **Invite Member**
 3. Enter the email address
@@ -623,9 +543,9 @@ daytona invite create mail@example.com --org ORGANIZATION_ID --role developer
 
 | **Flag** | **Description** |
 | --- | --- |
-| `<email>` | Sets the email address to invite.<br />**Required**<br />**Example:** `mail@example.com` |
+| `<email>` | Sets the email address to invite.<br />**Required** |
 | `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
-| `--role` | Sets the roles that the invitee receives.<br />**Default:** `developer`<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names<br />**Example:** `developer,billing` |
+| `--role` | Sets the roles that the invitee receives.<br />**Default:** `developer`<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names |
 
 **API:**
 
@@ -643,16 +563,12 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `email` | Sets the email address to invite.<br />**Required**<br />**Example:** `"mail@example.com"` |
+| `email` | Sets the email address to invite.<br />**Required** |
 | `roles` | Sets the roles that the invitee receives.<br />**Default:** `["developer"]`<br />**Minimum:** 1 role<br />**Maximum:** every built-in and custom role of the organization |
 
 ### Remove members
 
 Remove a member from an organization to take away that member's access. Removal ends the membership of another user in a group and revokes the access that the membership granted.
-
-A removal of a member also removes the roles and project memberships of that member in the organization. The sandboxes and other resources the member created stay in the organization.
-
-Remove a member who no longer works with the team, and preview the removal first to see how many API keys it revokes. You can remove only a member whose permissions you all hold, and only an admin can remove a member who holds the admin role.
 
 1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
 2. Open the actions of the member
@@ -690,10 +606,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID' \
 
 Update the access of a member to change what that member is allowed to do in an organization. Access is the set of actions that a user may perform, and under role-based access control it changes only when the roles of that user change.
 
-An update of the access of a member replaces the complete set of roles of that member, which must keep at least one role. Narrowing the roles revokes the API keys that the member created and is no longer allowed to hold under the new roles.
-
-Update the access of a member when that member's work changes. Preview the change first to see how many API keys and preview grants it revokes.
-
 1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
 2. Open the actions of the member
 3. Click **Edit roles**
@@ -713,7 +625,7 @@ daytona member update USER_ID --org ORGANIZATION_ID --role read-only --dry-run
 | **Flag** | **Description** |
 | --- | --- |
 | `<user>` | Sets the member whose roles to replace.<br />**Required**<br />**Format:** a user ID, email address, or name |
-| `--role` | Replaces the roles of the member.<br />**Required**<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names<br />**Example:** `maintainer,billing` |
+| `--role` | Replaces the roles of the member.<br />**Required**<br />**Format:** a comma-separated list of roles, repeatable<br />**Value:** [built-in role](./organizations.md#roles) IDs, or custom role UUIDs or names |
 | `--dry-run` | Shows the number of API keys that the change revokes, without applying the change. |
 | `--org` | Sets the organization that the command acts on.<br />**Default:** the selected organization<br />**Format:** an organization ID or name |
 
@@ -741,15 +653,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID/update-previe
 
 | **Field** | **Description** |
 | --- | --- |
-| `roles` | Replaces the roles of the member.<br />**Required**<br />**Minimum:** 1 role<br />**Maximum:** every built-in and custom role of the organization<br />**Example:** `["maintainer", "billing"]` |
+| `roles` | Replaces the roles of the member.<br />**Required**<br />**Minimum:** 1 role<br />**Maximum:** every built-in and custom role of the organization |
 
 ## Invitations
 
 Invitations are offers of membership that wait for an answer from the person invited. An invitation token is a long random string that identifies one invitation and is hard to guess.
-
-An invitation to an organization is identified by the token in its link, and the organization stores only a hash of that token. Any signed-in user who holds the token can view the invitation.
-
-View an organization invitation from the link or token in the invitation email, to check the organization, inviter, roles, and expiry before you [accept](#accept-invitation) or [decline](#decline-invitation) it.
 
 **CLI:**
 
@@ -781,10 +689,6 @@ curl 'https://api.daytona.com/invitations/lookup' \
 
 Accept a pending organization invitation to join the organization that sent it. Accepting an invitation turns an offer of membership into actual membership in the group that sent the offer.
 
-An acceptance of an invitation makes the signed-in user a member with the roles of the invitation, with access to the resource quotas of the organization. The signed-in account joins, whatever email address the invitation was sent to.
-
-Accept an invitation once you have checked its roles. Acceptance fails while the organization is at its member limit. After you accept, you can create an [API key](./api-keys.md) and sandboxes in its projects.
-
 1. Open the link in the invitation email
 2. Click **Accept**
 
@@ -814,10 +718,6 @@ curl 'https://api.daytona.com/invitations/accept' \
 ### Decline invitation
 
 Decline a pending invitation to refuse membership in the organization that sent it. Declining an invitation refuses the offer of membership, so the invited user does not join.
-
-A declined invitation stays declined until the organization cancels or re-issues it, and it still appears in the list of invitations of the organization.
-
-Decline an invitation that you do not want, instead of leaving it to expire.
 
 1. Open the link in the invitation email
 2. Click **Decline**
@@ -850,10 +750,6 @@ curl 'https://api.daytona.com/invitations/decline' \
 
 List pending invitations to see who has been invited to an organization and has not joined yet. A pending invitation is one that has been sent and still waits for its recipient to accept or decline.
 
-A list of invitations of an organization shows the email address, roles, status, and expiry of each invitation, and never contains the invitation tokens.
-
-List invitations to follow up with people who have not answered, or to find the ID of an invitation to cancel. The list is paginated, with the newest invitation first.
-
 **CLI:**
 
 ```bash
@@ -879,10 +775,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations' \
 ### Cancel invitation
 
 Cancel an invitation to withdraw an offer of membership that should no longer stand. Canceling an invitation withdraws the offer before its recipient answers, so it can no longer be accepted.
-
-A cancellation of an invitation invalidates its link, so the invitee can no longer join through it. An invitation that was already accepted cannot be canceled.
-
-Cancel an invitation sent to the wrong address or to someone who no longer needs access; a declined or expired invitation can be canceled too. To change only the roles of an invitation instead, [invite](#invite-members) the same address again with the new roles.
 
 1. Go to [Daytona Members ↗](https://app.daytona.com/dashboard/members)
 2. Open the actions of the invitation
@@ -911,10 +803,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/invitations/INVITATION_ID' \
 ## Limits
 
 Limits are caps on how many resources an account can hold or run at the same time. A request that would take the usage of an account past a cap is refused.
-
-The limits of an organization are shared by all its members, and each limit reports its effective cap and the usage counted against it. The member limit counts the pending invitations that reserve a seat as well as the members who have already joined.
-
-Get the effective [organization limits](./limits.md#organization-limits) and the current usage they are checked against, to see how much capacity is left before a large run. A `null` limit means that no limit applies or that Daytona does not return the limit. A read with an API key leaves out the member limit and returns the limits of its own organization.
 
 **main.go:**
 
@@ -952,15 +840,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `OrganizationID` | Sets the organization whose limits to get.<br />**Default:** the organization of the API key<br />**Rules:** required with JWT token authentication |
+| `OrganizationID` | Sets the organization whose limits to get.<br />**Default:** the organization of the API key |
 
 ### Set the timeout cap
 
 Set the timeout cap to bound how long the timeouts of sandboxes in an organization can be. A cap is an upper bound that every request is checked against, so a request for a longer timeout than the cap is refused instead of being shortened to fit.
-
-The timeout cap of an organization applies to every sandbox timeout in all its projects. A plan with a lower maximum lowers the cap in effect without changing the stored value, and moving back to a plan with a higher maximum restores it.
-
-Set a cap to keep every sandbox [timeout](./lifecycle.md#timeouts) in the organization at or below a length you choose. The cap can be any value up to the plan maximum, or the platform maximum when the plan sets none, and clearing it restores that maximum. The [limits](#limits) report the cap in effect.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Click **Edit** in **Sandbox Timeouts**
@@ -987,23 +871,15 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `max_sandbox_timeout_seconds` | Sets the longest timeout that a sandbox in the organization can have, in seconds.<br />**Minimum:** `1`<br />**Maximum:** the plan maximum, or the platform maximum of `86400` by default when the plan sets none<br />**Rules:** at least one of name or max_sandbox_timeout_seconds<br />**Value:** `null` for the plan or platform maximum<br />**Example:** `3600` |
+| `max_sandbox_timeout_seconds` | Sets the longest timeout that a sandbox in the organization can have, in seconds.<br />**Minimum:** `1`<br />**Maximum:** the plan maximum, or the platform maximum of `86400` by default when the plan sets none<br />**Value:** `null` for the plan or platform maximum |
 
 ## Entitlements and feature flags
 
 Entitlements are the capabilities that a plan grants to an account, and feature flags turn platform features on or off per account. A client reads both to decide which features to offer.
 
-Entitlements follow the plan of the organization, and the platform evaluates feature flags for each organization. Members can read both and change neither.
-
-Read the entitlements and feature flags to show or hide the features that depend on the plan of the organization or on a switch set by the platform.
-
 ### Entitlements
 
 Entitlements are the plan features that an account may use, each named by a key. A client checks a key before it offers the feature that the key names.
-
-The entitlements of an organization cover every entitlement key, each marked available or not, so a client never has to guess at the meaning of an absent key.
-
-Get the entitlements to check whether the plan includes a feature, such as turning off the [preview warning](#preview-warning), before you offer that feature to users.
 
 **API:**
 
@@ -1026,10 +902,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/entitlements' \
 
 Feature flags are switches that turn a feature on or off for some accounts without a new release. They let a platform roll a feature out in stages or limit it to chosen accounts.
 
-The feature flags of an organization are evaluated by the platform for that organization alone, and a read of them returns only the flags that are on.
-
-Get the feature flags to check whether a feature is turned on for the organization, and treat any flag that is missing from the response as turned off.
-
 **API:**
 
 ```bash
@@ -1040,10 +912,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/feature-flags' \
 ## Preview warning
 
 A preview warning is a page that a browser visitor sees, and has to click through, before a sandbox preview opens. It warns the visitor before content served from a sandbox loads.
-
-The preview warning of an organization is on by default and applies to every sandbox preview in it, deciding whether a visitor sees the warning page first. When the plan no longer includes turning the warning off, the warning turns back on.
-
-Turn the preview warning page off so that visitors open [sandbox previews](./preview.md) directly, or on to show the page again. The current setting is part of the organization that [get by ID](#get-by-id) returns.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Turn off **Show a warning page before sandbox previews**
@@ -1064,11 +932,11 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/preview-warning' \
 
 ## OpenTelemetry configuration
 
-OpenTelemetry configuration is the setting that tells a platform where to send the logs, traces, and metrics it collects. A collector at that address receives the data, in the OpenTelemetry format, and forwards it to one or more observability backends.
+OpenTelemetry configuration is the setting that tells a platform where to send its telemetry: the logs, traces, and metrics that programs and the systems they run on produce. A collector at that address receives the data in the OpenTelemetry format and forwards it to one or more observability backends. The backends can then change without a change to the setting.
 
-The OpenTelemetry configuration of an organization covers the logs, traces, and metrics of every sandbox in it, and holds the OTLP/HTTP endpoint and the request headers to send. The values of the headers are write-only and never returned.
+The OpenTelemetry configuration of an organization is the forwarding target for the telemetry of every sandbox in it, made of an OTLP/HTTP endpoint and its request headers. Telemetry that programs inside a sandbox send to its telemetry endpoint reaches the same target, next to the telemetry of the sandbox itself.
 
-Forward sandbox telemetry to your OpenTelemetry collector to keep it with the rest of your observability data. For the requests and their fields, see [forward sandbox telemetry](./opentelemetry.md#forward-sandbox-telemetry).
+Forward sandbox telemetry to your OpenTelemetry collector to keep it with the rest of your observability data. For the requests and their fields, see [forward sandbox telemetry](./opentelemetry.md#forward-sandbox-telemetry) on the OpenTelemetry page. A configuration set before a plan change keeps forwarding after the change, and stops only when you delete it from the organization.
 
 ## Permissions
 

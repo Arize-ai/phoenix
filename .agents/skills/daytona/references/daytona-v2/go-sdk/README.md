@@ -19,27 +19,15 @@ Use the Go SDK to run sandboxes from Go 1.26 or later. Pass a context.Context as
 
 Install the Go SDK to call sandboxes from a Go program. An installation adds a module and its dependencies to the go.mod file of a module.
 
-An installation of the Go SDK adds the module go.daytona.com/sdk/v2, whose package is named daytona. The module supports the v2 platform only.
-
-Add the module with go get in the directory of your module. The module requires Go 1.26 or later.
-
 **CLI:**
 
 ```bash
 go get go.daytona.com/sdk/v2@latest
 ```
 
-> **Notes:**
->
-> - The import path ends in v2, but the package name is daytona, so code calls daytona.New().
-
 ## Configure the client
 
 Configure the client to choose its credential and how it connects to the platform. A configuration is the set of values that a program starts with instead of values written into its code.
-
-A client configuration is read once, when the client is created, and the client makes no network request until its first call.
-
-Configure the client with option functions, or pass no option to read the credential from the environment, as [authentication](./authentication.md) describes. Set exactly one credential: an API key, or a JWT with a project. The configuration has no endpoint URL or region option, so pass the region to each create. The [Option reference](./reference/daytona.md#option) lists every option.
 
 **Go:**
 
@@ -78,24 +66,15 @@ func main() {
 | `WithAPIKey`               | Sets the project API key.<br />**Default:** the value of DAYTONA_API_KEY                                         |
 | `WithJWTToken`             | Sets the JWT of a signed-in user, which the client exchanges for a short-lived project token.<br />**Default:** the value of DAYTONA_JWT_TOKEN |
 | `WithProjectID`            | Scopes the JWT to a project.<br />**Default:** the value of DAYTONA_PROJECT_ID                                   |
-| `WithRequestTimeout`       | Sets the total time of one request.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoTimeout` for no limit<br />**Example:** `30*time.Second` |
+| `WithRequestTimeout`       | Sets the total time of one request.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoTimeout` for no limit |
 | `WithMaxResponseBytes`     | Sets the maximum size of a response body that the client reads into memory.<br />**Default:** 1 GiB<br />**Value:** `daytona.NoLimit` for no limit |
 | `WithHTTPClient`           | Sets the HTTP client whose transport sends the requests. The caller keeps ownership of the transport.            |
 | `WithLogger`               | Sets the logger for SDK diagnostics.<br />**Default:** `slog.Default()`                                          |
 | `WithSandboxEvents`        | Configures the subscription that keeps the state of sandbox handles current.                                     |
 
-> **Notes:**
->
-> - New() returns an error when it finds no credential, or more than one credential.
-> - The DAYTONA_V2_API_URL environment variable selects the API endpoint, and the SDK ignores DAYTONA_API_URL.
-
 ## Create a sandbox
 
 Create a sandbox to run code in an isolated virtual machine. Creation provisions a resource and returns a handle to it, and can wait for the resource to start.
-
-A creation of a sandbox returns a sandbox handle that the program uses for every later call on that sandbox. When the wait ends before the sandbox starts, Create returns the handle in its last observed state with no error, so check State() before you use it. The calls of a handle go through the client that created it, so they stop working once that client closes.
-
-Create the sandbox with the Create method of the client, and delete it with a context that is not canceled. Once the platform accepts the create, Create returns the handle even when it also returns an error, so delete a handle that is not nil.
 
 **Go:**
 
@@ -148,11 +127,6 @@ func run(ctx context.Context) error {
 | **Parameter** | **Description**                                                                   |
 | ------------- | --------------------------------------------------------------------------------- |
 | `Wait`        | Sets how long the create waits for the sandbox to start, in whole seconds.<br />**Default:** `60*time.Second` |
-
-> **Notes:**
->
-> - An empty image name starts the default image of the platform, which includes Python 3.
-> - Exec returns an error only when the call fails. A command that exits with a non-zero code returns its ExitCode in the result.
 
 ## Reference
 

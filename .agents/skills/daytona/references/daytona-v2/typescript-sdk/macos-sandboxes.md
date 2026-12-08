@@ -4,9 +4,9 @@ macOS virtual machine sandboxes, their capabilities, use cases, and architecture
 
 macOS sandboxes are **macOS virtual machines (VMs)** that run on dedicated Apple silicon. They let an agent or a person use macOS and Apple developer tools without owning or managing a Mac.
 
-Daytona runs each macOS sandbox as a virtual machine on a Mac mini that one organization reserves for 24 hours at a time. Code inside it sees a full macOS with a desktop and a shell, and nothing of other organizations, which never share that Mac. Up to two sandboxes share one reserved Mac, and each takes its cores, memory, and disk from it. A sandbox lives only while a reservation holds its Mac, and the end of the reservation erases the Mac.
+Daytona runs each macOS sandbox on a Mac that only one organization reserves, and code inside it sees a full macOS with a desktop and a shell. The sandbox lives only while the reservation holds that Mac.
 
-Use macOS sandboxes to build, test, and automate software that needs macOS, Xcode, or the iPhone simulator. When your organization holds no reservation, a create can buy one for you.
+Use macOS sandboxes to build and test software that needs macOS or Apple developer tools. Hold a Mac reservation for your organization before you create one, or let the create buy one for you.
 
 | **Component**   | **Description**                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
@@ -45,11 +45,7 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 ## Create a macOS sandbox
 
-Create a macOS sandbox to get a macOS virtual machine on a reserved Mac. Creation boots a virtual machine from an image and gives it a fixed share of the processor, memory, and disk of its host.
-
-A create of a macOS sandbox places the sandbox on one Mac reservation of the organization and boots it from a macOS image.
-
-Create a macOS sandbox from code after you [connect](./authentication.md#connect-to-the-api). With [auto-reserve](#auto-reserve) on, a create without a reservation buys one, and with it off, [reserve a Mac](#reserve-a-mac) first. A reservation that a create buys stays bought, even when the sandbox fails to start in time.
+Create a macOS sandbox to get a macOS virtual machine on a reserved Mac. Creation boots a virtual machine from an image and gives it a fixed share of the hardware of its host.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -65,26 +61,22 @@ const sandbox = await daytona.v2.createMacos('base-macos', { region: 'us-east-bo
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the macOS image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID<br />**Example:** `'base-macos'` |
-| `autoRenew` | Turns on [automatic renewal](#automatic-renewal) of the reservation that the create buys.<br />**Default:** the organization's auto-reserve setting<br />**Rules:** only with reservation `'new'` |
-| `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`, or `86400` for an image captured on an earlier version of macOS sandboxes<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum<br />**Example:** `600` |
-| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_<br />**Example:** `'ios-builder'` |
-| `persistent` | Keeps the disk across stop and start.<br />**Default:** `false`<br />**Rules:** set at creation and cannot change; stop, start, pause, resume, fork, and filesystem snapshots need a persistent sandbox |
-| `region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `'us-east-bos-1'` |
-| `reservation` | Sets the [reservation](#reserve-a-mac) that the sandbox runs on.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `'new'` for a new reservation of the cheapest model that fits<br />**Example:** `'new'` |
-| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model<br />**Example:** `{ cpu: 4, memory: 8, disk: 100 }` |
-| `cpu` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes.md#mac-models) |
-| `memory` | Sets the memory in GiB.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the memory of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
-| `disk` | Sets the whole guest disk in GiB, macOS included.<br />**Default:** the default resources of the Mac model, or the disk size of a captured image<br />**Minimum:** `80`<br />**Maximum:** the sandbox disk space of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
-| `waitSeconds` | Sets how many seconds create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait<br />**Example:** `120` |
+| `image` | Sets the macOS image that the sandbox starts from.<br />**Required**<br />**Format:** an image name or ID |
+| `autoRenew` | Turns on [automatic renewal](#automatic-renewal) of the reservation that the create buys.<br />**Default:** the organization's auto-reserve setting |
+| `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`, or `86400` for an image captured on an earlier version of macOS sandboxes<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum |
+| `name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_ |
+| `persistent` | Keeps the disk across stop and start.<br />**Default:** `false` |
+| `region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `reservation` | Sets the [reservation](#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `'new'` for a new reservation of the cheapest model that fits |
+| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
+| `resources.cpu` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes.md#mac-models) |
+| `resources.memory` | Sets the memory in GiB.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the memory of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
+| `resources.disk` | Sets the whole guest disk in GiB, macOS included.<br />**Default:** the default resources of the Mac model, or the disk size of a captured image<br />**Minimum:** `80`<br />**Maximum:** the sandbox disk space of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
+| `waitSeconds` | Sets how many seconds create waits for the sandbox to start.<br />**Default:** `60`<br />**Value:** `0` for no wait |
 
 ## Reserve a Mac
 
-Reserve a Mac to hold it for your organization before you create sandboxes on it. A reservation is the exclusive use of hardware for a fixed period, so no other workload competes for it.
-
-A Mac reservation buys one Mac of one model in one region for a 24-hour period, and nobody else uses that Mac while it is held. The period starts when a Mac accepts the reservation, not when it is requested, and it cannot end early.
-
-Give your own idempotency key when your code can retry a purchase, because a retry with the same key returns the same reservation without a second charge. Without a key of your own, a retry can buy a second Mac.
+Reserve a Mac to hold it for an organization before sandboxes are created on it. A reservation is the exclusive use of hardware for a fixed period, so no other workload competes for it.
 
 | **Status**               | **Description**                                                                        |
 | ------------------------ | -------------------------------------------------------------------------------------- |
@@ -116,18 +108,14 @@ console.log(reservation.id, reservation.status)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `'us-east-bos-1'` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
 | `autoRenew` | Turns on [automatic renewal](#automatic-renewal).<br />**Default:** the organization's auto-reserve setting |
-| `idempotencyKey` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'build-mac-2026-10-24'` |
-| `model` | Sets the Mac [model](#mac-models) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, or `m5pro-15c-24g`<br />**Example:** `'m4pro-12c-24g'` |
+| `idempotencyKey` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII |
+| `model` | Sets the Mac [model](#mac-models) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, or `m5pro-15c-24g` |
 
 ##### Reserve many Macs
 
 Reserve many Macs to run builds and tests in parallel across a fleet. A bulk purchase buys several units of the same item in one request.
-
-A bulk purchase of Mac reservations reserves from 1 to 100 Macs of one model in one request. Each Mac is a separate reservation with its own ID, period, charge, and renewal.
-
-Set a minimum count to accept fewer Macs than you ask for. By default, the request is all or nothing: if fewer Macs are available than the count, it reserves none and fails. With a minimum count, it reserves as many as are available, if that is at least the minimum.
 
 1. Go to [Daytona Reservations ↗](https://app.daytona.com/dashboard/reservations)
 2. Click **Reserve a Mac**
@@ -153,19 +141,15 @@ console.log(`reserved ${batch.reserved} of ${batch.requested} Macs`)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `'us-east-bos-1'` |
-| `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100`<br />**Example:** `20` |
-| `idempotencyKey` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'ci-fleet-2026-10-24'` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100` |
+| `idempotencyKey` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII |
 | `minCount` | Sets the fewest Macs to accept when fewer than the count are available.<br />**Default:** the count<br />**Minimum:** `1`<br />**Maximum:** the count |
-| `model` | Sets the Mac [model](#mac-models) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, or `m5pro-15c-24g`<br />**Example:** `'m4pro-12c-24g'` |
+| `model` | Sets the Mac [model](#mac-models) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, or `m5pro-15c-24g` |
 
 ### List reservations
 
 List reservations to see which Macs an organization holds and when their periods end. A reservation list is a record of past purchases as well as a view of the current ones.
-
-A list of Mac reservations returns the open reservations of the organization and those that ended in the last 30 days.
-
-List reservations to check their status, period end, and automatic renewal. A page holds 100 reservations by default and up to 200, and the next cursor of a page reads the next one.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -191,10 +175,6 @@ do {
 
 Iterate over all reservations to read every page without handling cursors. An iterator fetches the next page when the current one runs out.
 
-An iteration over Mac reservations stops when a page returns no cursor.
-
-Iterate when a script needs every reservation of the organization rather than one page. The iteration covers the same reservations as a [list](#list-reservations): the open ones and those that ended in the last 30 days.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -214,10 +194,6 @@ for await (const r of daytona.v2.reservations.iter()) {
 
 Get a reservation to read its current status and the end of its period. A get reads one resource by its identifier and changes nothing.
 
-A get of a Mac reservation returns the same fields as an item of the list.
-
-Get a reservation after a purchase to see when it becomes active, or before a renewal.
-
 1. Go to [Daytona Reservations ↗](https://app.daytona.com/dashboard/reservations)
 2. Click the reservation
 
@@ -232,11 +208,7 @@ console.log(r.id, r.status, r.periodEnd, r.autoRenew)
 
 ### Renew a reservation
 
-Renew a reservation to buy the next 24-hour period on the same Mac. A renewal extends a fixed-term purchase by one more term, without a new purchase.
-
-A renewal of a Mac reservation keeps the Mac, its sandboxes, and their disks.
-
-Renew a reservation by hand to keep a Mac past its period when [automatic renewal](#automatic-renewal) is off. Use a new idempotency key for each period you buy, and the same key to retry.
+Renew a reservation to buy the next period on the same Mac. A renewal extends a fixed-term purchase by one more term, without a new purchase.
 
 1. Go to [Daytona Reservations ↗](https://app.daytona.com/dashboard/reservations)
 2. Click the reservation
@@ -253,15 +225,11 @@ await daytona.v2.reservations.renew(reservation.id, { idempotencyKey: `renew-${r
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `idempotencyKey` | Makes a retried renewal return the reservation without charging another period.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII<br />**Example:** `'renew-2'` |
+| `idempotencyKey` | Makes a retried renewal return the reservation without charging another period.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII |
 
 ### Automatic renewal
 
 Automatic renewal is the purchase of the next period of a fixed-term resource before the current one ends, without a request from its owner. It keeps the resource in use without a gap between periods.
-
-The automatic renewal of a Mac reservation runs in the last hour of its period, and only while a sandbox on that Mac is active: being created, starting, running, or paused. When every sandbox on the Mac is stopped, or it has none, the reservation does not renew and ends with its period.
-
-Turn automatic renewal on for a reservation that sandboxes use across days, and off to let it end with its period. A new reservation takes the organization's auto-reserve setting. A failed renewal records the reason on the reservation, which then ends with its period.
 
 1. Go to [Daytona Reservations ↗](https://app.daytona.com/dashboard/reservations)
 2. Click the reservation
@@ -284,17 +252,9 @@ await daytona.v2.reservations.update(reservation.id, { autoRenew: false })
 
 Auto-reserve is the automatic reservation of a Mac when a sandbox needs one and none is held. It lets a create succeed without a separate purchase step.
 
-The auto-reserve of macOS sandboxes is a setting of the organization, and it buys a 24-hour reservation of the cheapest model that fits the sandbox, with automatic renewal on. It is on by default and holds at most 2 reservations at a time.
-
-Turn auto-reserve off to control every purchase and reserve Macs yourself. It buys a Mac only when your organization holds no live reservation in the region, not when your reservations are only full. When it already holds its maximum, a create fails. An organization admin changes it from the dashboard under Settings, Auto-reserve Macs, or with the requests below.
-
 ##### Get the auto-reserve settings
 
 Get the auto-reserve settings to read whether auto-reserve is on and how many reservations it may hold. Settings are stored values that control how a service behaves, and a read returns them without changing them.
-
-A read of the macOS settings returns the values of one organization, including when and by whom auto-reserve was last turned off.
-
-Get the settings before you change them, or to check why a create bought no Mac.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Navigate to the **macOS Sandboxes** section
@@ -309,10 +269,6 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/macos-settings' \
 ##### Set the auto-reserve settings
 
 Set the auto-reserve settings to turn auto-reserve on or off, or to change how many reservations it may hold. A partial update changes only the stored values it names.
-
-An update of the macOS settings applies to one organization. Turning auto-reserve off records the time and the admin, turning it off again keeps them, and turning it on clears them.
-
-Raise the limit when your organization needs more auto-reserved Macs at once than the limit allows.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Navigate to the **macOS Sandboxes** section
@@ -333,16 +289,16 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/macos-settings' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `macos_auto_reserve` | Turns auto-reserve on or off.<br />**Default:** the stored value<br />**Rules:** at least one of macos_auto_reserve or macos_auto_reserve_max_reservations |
-| `macos_auto_reserve_max_reservations` | Sets the most auto-reserved reservations that the organization holds at once.<br />**Default:** the stored value<br />**Minimum:** `1`<br />**Maximum:** `2147483647`<br />**Rules:** at least one of macos_auto_reserve or macos_auto_reserve_max_reservations |
+| `macos_auto_reserve` | Turns auto-reserve on or off.<br />**Default:** the stored value |
+| `macos_auto_reserve_max_reservations` | Sets the most auto-reserved reservations that the organization holds at once.<br />**Default:** the stored value<br />**Minimum:** `1`<br />**Maximum:** `2147483647` |
 
 ### Reservation end
 
-A reservation ends when its last paid period is over and it does not renew. The end of a fixed-term hardware rental returns the hardware to the provider, which erases it before the next customer.
+A reservation end is the point at which the last paid period of a fixed-term hardware rental is over without a renewal. It returns the hardware to the provider, which erases it before the next customer.
 
-The end of a Mac reservation has no grace period and sends no notice. Only the disks of persistent sandboxes survive it, as unnamed images, and everything else on the Mac is erased.
+The end of a Mac reservation comes with no grace period and no notice. Only the disks of persistent sandboxes survive it, each as an unnamed image, and everything else on the Mac is erased.
 
-Watch the end of the period, the automatic renewal setting, and any renewal error on your reservations, or [renew a reservation](#renew-a-reservation) by hand. A failed export holds the erase for up to 24 hours, and the disk of that sandbox is then lost. Copy the console logs and other data you need before the end.
+Watch the end of the period of each reservation, and [renew it](#renew-a-reservation) before then to keep its sandboxes running. After the end, [continue the work](#continue-after-the-end) of a persistent sandbox from its image. A failed export holds the erase for up to 24 hours, and the disk of that sandbox is then lost.
 
 | **Step** | **What happens**                                                                                                                       |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -367,10 +323,6 @@ Watch the end of the period, the automatic renewal setting, and any renewal erro
 
 Continue after the end to pick up the work of a persistent sandbox on a new reservation. A disk image saved from a stopped machine boots again on other hardware with the same files.
 
-A continuation of a macOS sandbox is a new sandbox created from the image that the end exported. It gets a new machine identity and needs a reservation with room for its disk.
-
-Find the exported image by the ID of the old sandbox, then create a sandbox from it on an existing reservation, a new one, or one that auto-reserve buys. Name the image to keep it past 30 days without use.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
 3. Select **macOS**
@@ -394,7 +346,7 @@ const sandbox = await daytona.v2.createMacos(image.id, {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the name that promote gives the image.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as img_ or sbx_<br />**Example:** `'ios-builder-day-2'` |
+| `name` | Sets the name that promote gives the image.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as img_ or sbx_ |
 | `anonymous` | Lists only the images without a name.<br />**Default:** `false` |
 | `sandboxId` | Lists only the images captured from one sandbox.<br />**Format:** a sandbox ID |
 
@@ -405,10 +357,6 @@ Hardware is the physical servers, processors, and accelerators that run sandboxe
 ### Mac models
 
 Mac models are the types of Mac, defined by their chip, memory, and disk. A model decides how much hardware a Mac offers to the sandboxes that run on it.
-
-The Mac model of a macOS sandbox is the model of the reservation it runs on, fixed when the reservation is bought. The model sets the hardware of the reservation, and the [resources](#resources) of each sandbox set its share of that hardware.
-
-Pick a model when you [reserve a Mac](#reserve-a-mac), by the cores, memory, and disk your sandboxes need. The [pricing](https://www.daytona.com/pricing) page sets its price per Mac-hour, and each reservation period is charged as 24 Mac-hours when the period starts.
 
 | **Model**        | **ID**          | **CPU cores** | **Memory** | **Disk**   | **Sandboxes per Mac**   |
 | ---------------- | --------------- | --------- | ---------- | ---------- | ----------------------- |
@@ -443,7 +391,7 @@ for (const model of await daytona.v2.macModels.list()) {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1`<br />**Example:** `'us-east-bos-1'` |
+| `region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
 
 ## Resources
 
@@ -459,10 +407,6 @@ Resources are the processor cores, memory, and disk space that a sandbox reserve
 ### CPU cores
 
 A CPU core is one processing unit of a processor, which runs its own stream of instructions. With simultaneous multithreading, a core runs two threads at once, and a virtual machine sees each thread as a virtual CPU, or vCPU. Cloud platforms size and bill virtual machines in cores or in vCPUs.
-
-A macOS sandbox gets whole physical cores of its Mac, at least 4, and its guest sees one CPU for each core. The number of cores is fixed when the sandbox is created, and a stop and start keeps it.
-
-Set the cores from the dashboard or programmatically, and leave cores free on the Mac when a second sandbox shares the reservation. A sandbox gets at most the cores of its Mac model, and two sandboxes on one Mac together get at most that many.
 
 | **macOS** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -486,16 +430,12 @@ const sandbox = await daytona.v2.createMacos('base-macos', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model<br />**Example:** `{ cpu: 6 }` |
-| `cpu` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes.md#mac-models) |
+| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
+| `resources.cpu` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes.md#mac-models) |
 
 ### Memory
 
 Memory is the working storage that a processor reads and writes while programs run, and its contents are lost when the machine stops. A virtual machine gets a share of the memory of its host, which its guest sees as its own physical memory. Cloud platforms size and bill virtual machines in gibibytes of memory.
-
-A macOS sandbox gets a fixed amount of the memory of its Mac, at least 4 GiB, set when the sandbox is created. Its memory does not grow on demand, so the amount set is all that its programs can use.
-
-Set the memory from the dashboard or programmatically to fit the builds and simulators that the sandbox runs. Two sandboxes on one Mac share its memory, so their sizes together stay within the memory of the Mac model.
 
 | **macOS** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -519,16 +459,12 @@ const sandbox = await daytona.v2.createMacos('base-macos', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model<br />**Example:** `{ memory: 12 }` |
-| `memory` | Sets the memory in GiB.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the memory of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
+| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
+| `resources.memory` | Sets the memory in GiB.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the memory of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
 
 ### Storage
 
-Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. Every sandbox writes to a disk of its own that is discarded when the sandbox is deleted, and persistent sandboxes keep that disk across stop and start. [Volumes](./volumes.md) keep files beyond any one sandbox.
-
-A macOS sandbox has one disk that holds macOS and every file the sandbox writes, at least 80 GiB, fixed when the sandbox is created. A sandbox created from a captured image gets the disk size of that image unless it sets a larger one.
-
-Set the disk from the dashboard or programmatically to fit Xcode, its simulators, and the build output of a project on top of macOS itself. A request for a disk smaller than the captured image that the sandbox starts from is refused.
+Storage is the disk space that a virtual machine reads and writes, on a disk of its host or on storage that outlives the virtual machine. A disk on the host belongs to one virtual machine, while network storage can keep files beyond any one virtual machine and be shared between them.
 
 | **macOS** | **Default** | **Minimum** | **Maximum** |
 | --- | --- | --- | --- |
@@ -552,16 +488,16 @@ const sandbox = await daytona.v2.createMacos('base-macos', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model<br />**Example:** `{ disk: 100 }` |
-| `disk` | Sets the whole guest disk in GiB, macOS included.<br />**Default:** the default resources of the Mac model, or the disk size of a captured image<br />**Minimum:** `80`<br />**Maximum:** the sandbox disk space of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
+| `resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
+| `resources.disk` | Sets the whole guest disk in GiB, macOS included.<br />**Default:** the default resources of the Mac model, or the disk size of a captured image<br />**Minimum:** `80`<br />**Maximum:** the sandbox disk space of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
 
 ## User and password
 
-An operating system user is the account that a desktop session and its processes run as. Its password protects system settings and the locked screen.
+An operating system user is the account that a desktop session and all of its processes run as. Its password protects system settings and the locked screen.
 
-The user of a macOS sandbox signs in when the sandbox starts, so the desktop opens without a login screen. A sandbox from a filesystem snapshot keeps the user settings of its source, including a changed password.
+The user of a macOS sandbox is an administrator account that signs in at start, so the desktop opens without a login screen. A sandbox from a filesystem snapshot keeps its source's user settings, including a changed password.
 
-Enter the password when macOS asks for it, such as when you allow an app under Privacy & Security or unlock the screen. SSH and the desktop view do not use this password, and check your sandbox token instead.
+Enter the password when macOS asks for it, such as when you allow an app under Privacy & Security or unlock the screen. SSH and the desktop view check your sandbox token instead of this password.
 
 | **Property**         | **Value**                                                                                       |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
