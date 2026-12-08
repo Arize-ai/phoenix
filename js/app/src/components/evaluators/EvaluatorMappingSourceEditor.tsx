@@ -34,7 +34,7 @@ const DATASET_FIELD_CONFIG: EvaluatorMappingSourceFieldConfig<"dataset">[] = [
     field: "output",
     label: "output",
     description:
-      "A sample task output (editable). Replace it with data in your task's output format so the evaluator reads the right values.",
+      "Sample task output, shared by all examples. Replace it with data in your task's output format so the evaluator reads the right values.",
   },
   {
     field: "reference",

@@ -57,8 +57,6 @@ const EXAMPLES = [
   metadata: { topic },
 }));
 
-const EXAMPLE_COUNT = 24;
-
 const SOURCE_CODE = `def evaluate(output, reference):
     return {"score": float(output == reference)}`;
 
@@ -115,7 +113,7 @@ function createDatasetEvaluatorEnvironment() {
             __typename: "Dataset",
             id: DATASET_ID,
             name: "support-qa",
-            exampleCount: EXAMPLE_COUNT,
+            exampleCount: EXAMPLES.length,
             examples: {
               edges: EXAMPLES.map(
                 ({ id, externalId, input, output, metadata }) => ({
@@ -130,7 +128,7 @@ function createDatasetEvaluatorEnvironment() {
               ),
               pageInfo: {
                 endCursor: EXAMPLES[EXAMPLES.length - 1].id,
-                hasNextPage: true,
+                hasNextPage: false,
               },
             },
           },

@@ -39,7 +39,10 @@ import {
 } from "@phoenix/components";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
 import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
-import { extractCodeEvaluatorVariables } from "@phoenix/components/evaluators/codeEvaluatorUtils";
+import {
+  extractCodeEvaluatorVariables,
+  extractRequiredCodeEvaluatorVariables,
+} from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
@@ -312,10 +315,7 @@ export const EditCodeEvaluatorDialogContent = ({
       if (
         JSON.stringify(next.testPayload) !== JSON.stringify(current.testPayload)
       ) {
-        state.setEvaluatorMappingSource({
-          recordKind: state.evaluatorMappingSource.recordKind,
-          source: next.testPayload,
-        });
+        state.setTestPayload(next.testPayload);
       }
       return { ok: true as const, output: buildSnapshot() };
     };
@@ -382,6 +382,10 @@ export const EditCodeEvaluatorDialogContent = ({
     () => extractCodeEvaluatorVariables({ language, sourceCode }),
     [language, sourceCode]
   );
+  const requiredVariables = extractRequiredCodeEvaluatorVariables({
+    language,
+    sourceCode,
+  });
 
   const compatibleSandboxConfigs = useMemo(
     () =>
@@ -527,6 +531,7 @@ export const EditCodeEvaluatorDialogContent = ({
       leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="code" />}
       right={
         <DatasetEvaluatorTestBench
+          requiredVariables={requiredVariables}
           inlineCode={{
             language,
             sourceCode,

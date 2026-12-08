@@ -169,6 +169,22 @@ describe("useEvaluatorPreviewRuns with overlapping runs on one row", () => {
     expect(dispose).toHaveBeenCalledTimes(2);
   });
 
+  it("settles a pending test when the bench unmounts", async () => {
+    let finished: Awaited<ReturnType<PreviewRuns["runOnRows"]>> | undefined;
+    await act(async () => {
+      void previewRuns.runOnRows([row("x")]).then((runs) => (finished = runs));
+    });
+
+    await act(async () => root.unmount());
+
+    expect(finished).toEqual([
+      expect.objectContaining({
+        status: "error",
+        message: "The evaluator form closed before the test finished",
+      }),
+    ]);
+  });
+
   it("does not mark the newer run's row missing when the older stream completes", async () => {
     const { older } = await startOverlappingRuns();
     await act(async () => older.onCompleted());

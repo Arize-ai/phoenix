@@ -17,9 +17,10 @@ export type RecordedRunResult = {
 };
 
 /**
- * A run remembers the evaluator definition it was produced by, so a later
- * edit to the prompt, model, mapping, or annotation config can mark it stale
- * instead of letting it sit beside a definition it did not come from.
+ * A run remembers the evaluator definition and the record data it was produced
+ * by, so a later edit to the prompt, model, mapping, annotation config, or the
+ * record's data can mark it stale instead of letting it sit beside inputs it
+ * did not come from.
  */
 export type RecordedRun = { fingerprint: string } & (
   | {
@@ -116,7 +117,7 @@ export function getRecordedRunResultState({
   run: RecordedRun | undefined;
   missingCount: number;
   isUnavailable: boolean;
-  /** The definition the bench is showing now; see {@link RecordedRun}. */
+  /** The definition and record data the bench is showing now; see {@link RecordedRun}. */
   currentFingerprint: string;
 }): RecordedRunResultState {
   if (isUnavailable) {

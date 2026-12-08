@@ -8,6 +8,7 @@ import type {
   ClassificationChoice,
   ClassificationEvaluatorAnnotationConfig,
   ContinuousEvaluatorAnnotationConfig,
+  DatasetEvaluatorMappingSource,
   EvaluatorInputMapping,
   EvaluatorKind,
   EvaluatorMappingSource,
@@ -35,6 +36,18 @@ export type EvaluatorMappingSourceState = {
     source: EvaluatorMappingSource<TRecordKind>;
   };
 }[EvaluatorRecordKind];
+
+/**
+ * The task output is one sample shared by every example, since a dataset holds
+ * no task output until an experiment runs; the other fields are the example's
+ * own and edited per example.
+ */
+export type DatasetExampleEdits = {
+  taskOutput: DatasetEvaluatorMappingSource["output"];
+  fieldsByExampleKey: Partial<
+    Record<string, Partial<DatasetEvaluatorMappingSource>>
+  >;
+};
 
 export type EvaluatorStoreProps = {
   datasetEvaluator?: {
@@ -71,7 +84,14 @@ export type EvaluatorStoreProps = {
     selectedExampleId: string | null;
     selectedSplitIds: string[];
   };
+  /**
+   * Edits to the dataset's examples on the test bench, made by the author or
+   * by PXI. Only the bench's tests see them.
+   */
+  datasetExampleEdits?: DatasetExampleEdits;
   evaluatorMappingSource: EvaluatorMappingSourceState;
+  /** The key of the bench row the mapping source was bound from, if any. */
+  evaluatorMappingSourceRecordKey?: string | null;
   showPromptPreview: boolean;
   /** The variable whose mapping path is being edited, if any. */
   focusedMappingVariable?: string | null;
@@ -130,6 +150,20 @@ export type EvaluatorStoreActions = {
   >(evaluatorMappingSource: {
     recordKind: TRecordKind;
     source: EvaluatorMappingSource<TRecordKind>;
+    /** The bench row the source was bound from; omitted for any other source. */
+    recordKey?: string | null;
+  }) => void;
+  /**
+   * Replaces the test payload, as PXI does. On a dataset bench the payload
+   * becomes an edit of the example the mapping source is bound to, so the
+   * bench shows and tests it; elsewhere it replaces the mapping source.
+   */
+  setTestPayload: (source: EvaluatorMappingSource) => void;
+  /** Edits one field of a dataset example on the bench. */
+  setDatasetExampleField: (params: {
+    exampleKey: string;
+    field: keyof DatasetEvaluatorMappingSource;
+    value: Record<string, unknown>;
   }) => void;
   /**
    * Switches which kind of record the mapping source describes, resetting it to
@@ -369,6 +403,11 @@ export const EVALUATOR_MAPPING_SOURCE_DEFAULT_STRING = JSON.stringify(
   null,
   2
 );
+
+export const DEFAULT_DATASET_EXAMPLE_EDITS: DatasetExampleEdits = {
+  taskOutput: EVALUATOR_MAPPING_SOURCE_DEFAULT.output,
+  fieldsByExampleKey: {},
+};
 
 /**
  * Common default values for all evaluator kinds.
@@ -651,15 +690,81 @@ export const createEvaluatorStore = (
               "setDatasetId"
             );
           },
-          setEvaluatorMappingSource(evaluatorMappingSource) {
+          setEvaluatorMappingSource({ recordKey = null, ...source }) {
             set(
               {
-                evaluatorMappingSource: readEvaluatorMappingSource(
-                  evaluatorMappingSource
-                ),
+                evaluatorMappingSource: readEvaluatorMappingSource(source),
+                evaluatorMappingSourceRecordKey: recordKey,
               },
               undefined,
               "setEvaluatorMappingSource"
+            );
+          },
+          setTestPayload(source) {
+            const {
+              dataset,
+              evaluatorMappingSource,
+              evaluatorMappingSourceRecordKey: exampleKey,
+            } = get();
+            if (
+              dataset == null ||
+              exampleKey == null ||
+              evaluatorMappingSource.recordKind !== "dataset"
+            ) {
+              set(
+                {
+                  evaluatorMappingSource: readEvaluatorMappingSource({
+                    recordKind: evaluatorMappingSource.recordKind,
+                    source,
+                  }),
+                },
+                undefined,
+                "setTestPayload"
+              );
+              return;
+            }
+            // A dataset form's draft tools only accept dataset-shaped payloads.
+            const { output, ...exampleFields } =
+              READ_MAPPING_SOURCE_BY_RECORD_KIND.dataset(
+                source as DatasetEvaluatorMappingSource
+              );
+            const edits =
+              get().datasetExampleEdits ?? DEFAULT_DATASET_EXAMPLE_EDITS;
+            set(
+              {
+                datasetExampleEdits: {
+                  taskOutput: output,
+                  fieldsByExampleKey: {
+                    ...edits.fieldsByExampleKey,
+                    [exampleKey]: exampleFields,
+                  },
+                },
+              },
+              undefined,
+              "setTestPayload"
+            );
+          },
+          setDatasetExampleField({ exampleKey, field, value }) {
+            const edits =
+              get().datasetExampleEdits ?? DEFAULT_DATASET_EXAMPLE_EDITS;
+            set(
+              {
+                datasetExampleEdits:
+                  field === "output"
+                    ? { ...edits, taskOutput: value }
+                    : {
+                        ...edits,
+                        fieldsByExampleKey: {
+                          ...edits.fieldsByExampleKey,
+                          [exampleKey]: {
+                            ...edits.fieldsByExampleKey[exampleKey],
+                            [field]: value,
+                          },
+                        },
+                      },
+              },
+              undefined,
+              "setDatasetExampleField"
             );
           },
           setEvaluatorRecordKind(recordKind) {

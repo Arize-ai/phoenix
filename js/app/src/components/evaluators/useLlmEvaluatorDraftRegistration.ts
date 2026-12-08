@@ -133,10 +133,7 @@ export const useLlmEvaluatorDraftRegistration = ({
       if (
         JSON.stringify(next.testPayload) !== JSON.stringify(current.testPayload)
       ) {
-        state.setEvaluatorMappingSource({
-          recordKind: state.evaluatorMappingSource.recordKind,
-          source: next.testPayload,
-        });
+        state.setTestPayload(next.testPayload);
       }
       reconcileJudgeOperations({
         playgroundStore,

@@ -30,6 +30,7 @@ import {
 import { useEvaluatorMappingSourceBoundToRow } from "@phoenix/components/evaluators/testBench/useEvaluatorMappingSourceBoundToRow";
 import {
   type EvaluatorPreviewDefinition,
+  fingerprintRowRun,
   selectPreviewEvaluatorName,
   useEvaluatorPreviewRuns,
 } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
@@ -77,7 +78,7 @@ export function useEvaluatorTestBench({
     context: focusedRow?.context,
   });
   const previewRuns = useEvaluatorPreviewRuns(definition);
-  const { runs, currentFingerprint } = previewRuns;
+  const { runs, definitionFingerprint } = previewRuns;
   const declaredVariables = useEvaluatorInputVariables();
   const entries: RecordedRunEntry[] = rows.map((row) => {
     const missingCount = getRecordMappingDiagnostics({
@@ -95,7 +96,10 @@ export function useEvaluatorTestBench({
         run,
         missingCount,
         isUnavailable: row.unavailableReason != null,
-        currentFingerprint,
+        currentFingerprint: fingerprintRowRun({
+          definitionFingerprint,
+          context: row.context,
+        }),
       }),
     };
   });

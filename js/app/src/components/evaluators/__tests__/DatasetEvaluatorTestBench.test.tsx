@@ -6,11 +6,15 @@ import type * as RelayRuntime from "relay-runtime";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { AgentProvider } from "@phoenix/contexts/AgentContext";
-import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
+import {
+  EvaluatorStoreProvider,
+  useEvaluatorStoreInstance,
+} from "@phoenix/contexts/EvaluatorContext";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
 import {
   DEFAULT_CODE_EVALUATOR_STORE_VALUES,
   EVALUATOR_MAPPING_SOURCE_DEFAULT,
+  type EvaluatorStore,
 } from "@phoenix/store/evaluatorStore";
 import type { DatasetEvaluatorMappingSource } from "@phoenix/types";
 
@@ -85,6 +89,43 @@ vi.mock("@phoenix/components/evaluators/EvaluatorMappingSourceEditor", () => ({
 
 type PreviewSubject = { key: string; context: DatasetEvaluatorMappingSource };
 
+type SubscriptionConfig = {
+  variables: { input: { subjects: PreviewSubject[] } };
+  onNext: (response: object) => void;
+  onCompleted: () => void;
+};
+
+const scored = (key: string) => ({
+  evaluatorPreview: {
+    key,
+    error: null,
+    results: [
+      {
+        evaluatorName: "exact-match",
+        error: null,
+        annotation: {
+          name: "exact-match",
+          label: null,
+          score: 1,
+          explanation: null,
+          decision: null,
+        },
+      },
+    ],
+  },
+});
+
+let evaluatorStore: { getState: () => EvaluatorStore };
+
+function CaptureEvaluatorStore({
+  onCapture,
+}: {
+  onCapture: (store: typeof evaluatorStore) => void;
+}) {
+  onCapture(useEvaluatorStoreInstance());
+  return null;
+}
+
 describe("DatasetEvaluatorTestBench", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -129,6 +170,9 @@ describe("DatasetEvaluatorTestBench", () => {
                 variables={["expected", "actual"]}
               >
                 <DatasetEvaluatorTestBench builtInEvaluatorId="exact-match" />
+                <CaptureEvaluatorStore
+                  onCapture={(store) => (evaluatorStore = store)}
+                />
               </EvaluatorInputVariablesProvider>
             </EvaluatorStoreProvider>
           </AgentProvider>
@@ -147,8 +191,21 @@ describe("DatasetEvaluatorTestBench", () => {
     expect(button, label).toBeDefined();
     await act(async () => button?.click());
   }
-  const testedSubjects = (): PreviewSubject[] =>
-    subscribe.mock.calls[0][0].variables.input.subjects;
+  const subscription = (index: number) =>
+    subscribe.mock.calls[index][0] as SubscriptionConfig;
+  const testedSubjects = (index = 0): PreviewSubject[] =>
+    subscription(index).variables.input.subjects;
+  const countStaleRows = () =>
+    document.querySelectorAll("tbody [data-stale='true']").length;
+  async function testAllAndScore() {
+    await click("Test all 2");
+    const stream = subscription(0);
+    await act(async () => {
+      stream.onNext(scored("example-1"));
+      stream.onNext(scored("example-2"));
+      stream.onCompleted();
+    });
+  }
 
   it("tests each example's own data against the sample task output", async () => {
     await click("Test all 2");
@@ -186,6 +243,36 @@ describe("DatasetEvaluatorTestBench", () => {
     expect(second.context).toMatchObject({
       output: { answer: "5" },
       reference: { answer: "Paris" },
+    });
+  });
+
+  it("marks every example's result stale when the shared task output changes", async () => {
+    await testAllAndScore();
+    expect(countStaleRows()).toBe(0);
+    await click("Edit output");
+    expect(countStaleRows()).toBe(2);
+  });
+
+  it("marks only the focused example's result stale when its own data changes", async () => {
+    await testAllAndScore();
+    await click("Edit reference");
+    expect(countStaleRows()).toBe(1);
+  });
+
+  it("shows and tests the payload PXI set on the focused example", async () => {
+    const payload = {
+      input: { question: "3 + 3" },
+      output: { answer: "6" },
+      reference: { answer: "6" },
+      metadata: { topic: "math" },
+    };
+    await act(async () => evaluatorStore.getState().setTestPayload(payload));
+    await click("Test all 2");
+    const [first, second] = testedSubjects();
+    expect(first).toEqual({ key: "example-1", context: payload });
+    expect(second.context).toMatchObject({
+      input: { question: "capital of France" },
+      output: { answer: "6" },
     });
   });
 });

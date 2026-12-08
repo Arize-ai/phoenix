@@ -201,6 +201,20 @@ export function fingerprintDefinition(
 }
 
 /**
+ * What a row's result was run against: the definition and the data sent for
+ * the row. Editing either leaves the row's result stale.
+ */
+export function fingerprintRowRun({
+  definitionFingerprint,
+  context,
+}: {
+  definitionFingerprint: string;
+  context: unknown;
+}): string {
+  return JSON.stringify({ definition: definitionFingerprint, context });
+}
+
+/**
  * The rows to send, one request's worth per batch. A record can be listed
  * twice under one key (an in-progress trace with two root spans) and the
  * server rejects a repeated key, so each key is sent once; and the server
@@ -241,7 +255,9 @@ export function useEvaluatorPreviewRuns({
   const [runError, setRunError] = useState<string | null>(null);
   const startPreview = useEvaluatorPreviewStream();
   // Closing the bench closes its streams, and the server stops their work.
-  const activePreviewsRef = useRef(new Set<Disposable>());
+  // Each stream's cancel also settles its batch, since a disposed stream
+  // reports nothing more and a caller (PXI) would otherwise wait forever.
+  const activePreviewsRef = useRef(new Map<Disposable, () => void>());
   // The run that owns each row: the latest one started on it. A row tested
   // again (or caught by a second Test all) while a stream is still running
   // belongs to the newer run, and the older stream's results and errors for
@@ -251,8 +267,9 @@ export function useEvaluatorPreviewRuns({
   useEffect(() => {
     const activePreviews = activePreviewsRef.current;
     return () => {
-      for (const preview of activePreviews) {
+      for (const [preview, cancel] of activePreviews) {
         preview.dispose();
+        cancel();
       }
       activePreviews.clear();
     };
@@ -269,7 +286,7 @@ export function useEvaluatorPreviewRuns({
     playgroundStore?.subscribe ?? subscribeToNothing,
     () => playgroundStore?.getState().instances
   );
-  const currentFingerprint = fingerprintDefinition(
+  const definitionFingerprint = fingerprintDefinition(
     buildPreviewEvaluator({
       codeEvaluatorId,
       builtInEvaluatorId,
@@ -316,13 +333,18 @@ export function useEvaluatorPreviewRuns({
       state,
     });
     invariant(evaluator, "a playground instance is required");
-    const fingerprint = fingerprintDefinition(
+    const batchDefinitionFingerprint = fingerprintDefinition(
       evaluator,
       state.evaluator.inputMapping
     );
     const subjectContextByKey = new Map(
       rows.map(({ key, context }) => [key, context])
     );
+    const fingerprintOf = (rowKey: string) =>
+      fingerprintRowRun({
+        definitionFingerprint: batchDefinitionFingerprint,
+        context: subjectContextByKey.get(rowKey),
+      });
     const pendingKeys = new Set(subjectContextByKey.keys());
     const runId = ++nextRunIdRef.current;
     for (const rowKey of pendingKeys) {
@@ -337,7 +359,7 @@ export function useEvaluatorPreviewRuns({
         const previous = current[rowKey];
         next[rowKey] = {
           status: "running",
-          fingerprint,
+          fingerprint: fingerprintOf(rowKey),
           previous:
             previous?.status === "running" ? previous.previous : previous,
         };
@@ -384,14 +406,26 @@ export function useEvaluatorPreviewRuns({
         settle(
           result.key,
           result.error != null
-            ? { status: "error", fingerprint, message: result.error }
-            : { status: "done", fingerprint, results: [...result.results] }
+            ? {
+                status: "error",
+                fingerprint: fingerprintOf(result.key),
+                message: result.error,
+              }
+            : {
+                status: "done",
+                fingerprint: fingerprintOf(result.key),
+                results: [...result.results],
+              }
         );
       },
       onError(message) {
         finish();
         for (const rowKey of pendingKeys) {
-          finishedRuns.set(rowKey, { status: "error", fingerprint, message });
+          finishedRuns.set(rowKey, {
+            status: "error",
+            fingerprint: fingerprintOf(rowKey),
+            message,
+          });
         }
         resolveBatch(finishedRuns);
         // Rows a newer run has taken over are that run's to report on.
@@ -426,7 +460,7 @@ export function useEvaluatorPreviewRuns({
         for (const rowKey of [...pendingKeys]) {
           settle(rowKey, {
             status: "error",
-            fingerprint,
+            fingerprint: fingerprintOf(rowKey),
             message: "The preview returned no result for this record",
           });
         }
@@ -434,7 +468,16 @@ export function useEvaluatorPreviewRuns({
       },
     });
     if (!isFinished) {
-      activePreviewsRef.current.add(preview);
+      activePreviewsRef.current.set(preview, () => {
+        for (const rowKey of pendingKeys) {
+          finishedRuns.set(rowKey, {
+            status: "error",
+            fingerprint: fingerprintOf(rowKey),
+            message: "The evaluator form closed before the test finished",
+          });
+        }
+        resolveBatch(finishedRuns);
+      });
     }
     return settled;
   };
@@ -454,7 +497,10 @@ export function useEvaluatorPreviewRuns({
       (row) =>
         finishedByKey.get(row.key) ?? {
           status: "error",
-          fingerprint: currentFingerprint,
+          fingerprint: fingerprintRowRun({
+            definitionFingerprint,
+            context: row.context,
+          }),
           message: "The preview returned no result for this record",
         }
     );
@@ -466,6 +512,6 @@ export function useEvaluatorPreviewRuns({
     runError,
     isRunnable,
     runBlocker,
-    currentFingerprint,
+    definitionFingerprint,
   };
 }

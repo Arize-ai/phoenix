@@ -655,6 +655,9 @@ test.describe.serial("Code Evaluators", () => {
       bench.getByRole("table", { name: `Examples in ${datasetName}` })
     ).toBeVisible();
     await expect(
+      bench.getByRole("row", { name: /"answer": "4"/ })
+    ).toBeVisible();
+    await expect(
       bench.getByRole("button", { name: "Test all 1" })
     ).toBeVisible();
     await expect(

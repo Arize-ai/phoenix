@@ -535,7 +535,8 @@ export function StaleNote() {
       </TriggerWrap>
       <Tooltip placement="top">
         <TooltipArrow />
-        The evaluator changed after this result. Re-test to refresh it.
+        The evaluator or this record's data changed after this result. Re-test
+        to refresh it.
       </Tooltip>
     </TooltipTrigger>
   );

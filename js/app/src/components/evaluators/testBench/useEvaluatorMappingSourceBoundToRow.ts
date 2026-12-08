@@ -39,9 +39,11 @@ export function useEvaluatorMappingSourceBoundToRow<
   );
   const syncMappingSource = useEffectEvent(() => {
     if (hasEvaluatorMappingSourceShape<TRecordKind>(context)) {
-      evaluatorStore
-        .getState()
-        .setEvaluatorMappingSource({ recordKind, source: context });
+      evaluatorStore.getState().setEvaluatorMappingSource({
+        recordKind,
+        source: context,
+        recordKey: rowKey,
+      });
     }
   });
   useEffect(() => {

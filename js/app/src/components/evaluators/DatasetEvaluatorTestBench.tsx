@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useEffectEvent, useState } from "react";
+import { Suspense, useEffect, useEffectEvent } from "react";
 import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
 import invariant from "tiny-invariant";
 import { useShallow } from "zustand/react/shallow";
@@ -43,24 +43,15 @@ import { datasetExampleToEvaluatorInput } from "@phoenix/components/evaluators/u
 import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import { EVALUATOR_MAPPING_SOURCE_DEFAULT } from "@phoenix/store/evaluatorStore";
+import {
+  DEFAULT_DATASET_EXAMPLE_EDITS,
+  type DatasetExampleEdits,
+  EVALUATOR_MAPPING_SOURCE_DEFAULT,
+} from "@phoenix/store/evaluatorStore";
 import type { DatasetEvaluatorMappingSource } from "@phoenix/types";
 import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 
 type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
-
-/**
- * Edits the author made to the examples on the bench, which only the tests
- * here see. The task output is one sample shared by every example, since a
- * dataset holds no task output until an experiment runs; the rest is the
- * example's own and edited per example.
- */
-type ExampleEdits = {
-  taskOutput: DatasetEvaluatorMappingSource["output"];
-  fieldsByExampleKey: Partial<
-    Record<string, Partial<DatasetEvaluatorMappingSource>>
-  >;
-};
 
 /** Which PXI test tool the bench answers, for an evaluator kind that has one. */
 export type DatasetEvaluatorAgentTest =
@@ -193,10 +184,12 @@ function DatasetExamplesBench({
     `,
     examplesRef
   );
-  const [exampleEdits, setExampleEdits] = useState<ExampleEdits>({
-    taskOutput: EVALUATOR_MAPPING_SOURCE_DEFAULT.output,
-    fieldsByExampleKey: {},
-  });
+  const { exampleEdits, setDatasetExampleField } = useEvaluatorStore(
+    useShallow((state) => ({
+      exampleEdits: state.datasetExampleEdits ?? DEFAULT_DATASET_EXAMPLE_EDITS,
+      setDatasetExampleField: state.setDatasetExampleField,
+    }))
+  );
   const examples = data.examples.edges.map(({ example }) => example);
   const rows: ExampleRow[] =
     examples.length > 0
@@ -342,22 +335,11 @@ function DatasetExamplesBench({
                 exampleKey={focusedEntry.row.key}
                 source={getExampleSource(focusedEntry.row.key)}
                 onFieldChange={({ field, value }) =>
-                  setExampleEdits((current) =>
-                    field === "output"
-                      ? { ...current, taskOutput: value }
-                      : {
-                          ...current,
-                          fieldsByExampleKey: {
-                            ...current.fieldsByExampleKey,
-                            [focusedEntry.row.key]: {
-                              ...current.fieldsByExampleKey[
-                                focusedEntry.row.key
-                              ],
-                              [field]: value,
-                            },
-                          },
-                        }
-                  )
+                  setDatasetExampleField({
+                    exampleKey: focusedEntry.row.key,
+                    field,
+                    value,
+                  })
                 }
               />
             }
@@ -387,7 +369,7 @@ function toExampleRow({
 }: {
   key: string;
   source: DatasetEvaluatorMappingSource;
-  exampleEdits: ExampleEdits;
+  exampleEdits: DatasetExampleEdits;
   recordId: string;
   href?: string;
 }): ExampleRow {
