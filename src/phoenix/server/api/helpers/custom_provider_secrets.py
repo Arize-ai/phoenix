@@ -365,12 +365,15 @@ def _map_config_secrets(
     assert_never(root)
 
 
-def list_config_secrets(config: GenerativeModelCustomerProviderConfig) -> list[str]:
+def list_config_secrets(
+    config: GenerativeModelCustomerProviderConfig, *, include_header_values: bool = True
+) -> list[str]:
     """Return the value of each credential present in the config."""
     secrets: list[str] = []
 
-    def collect(_: str, value: str) -> str:
-        secrets.append(value)
+    def collect(field_path: str, value: str) -> str:
+        if include_header_values or not _is_header_path(field_path):
+            secrets.append(value)
         return value
 
     _map_config_secrets(config=config, transform=collect)

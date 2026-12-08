@@ -1854,6 +1854,37 @@ class TestRedactProviderError:
             "HTTP 401: gateway key [REDACTED] rejected for mode [REDACTED], version [REDACTED]"
         )
 
+    def test_api_key_next_to_word_characters_is_scrubbed(self) -> None:
+        api_key = "sk-proj-AbC123xyz"
+        config = mp.GenerativeModelCustomerProviderConfig(
+            root=mp.OpenAICustomProviderConfig(
+                openai_authentication_method=mp.AuthenticationMethodApiKey(api_key=api_key),
+            )
+        )
+        error = Exception(f"key:{api_key}-1, bad key {api_key}_x, key=x{api_key}y")
+
+        result = mutation_module._redact_provider_error(error, config)
+
+        assert result == "key:[REDACTED]-1, bad key [REDACTED]_x, key=x[REDACTED]y"
+
+    def test_short_header_values_are_scrubbed_only_as_whole_words(self) -> None:
+        gateway_key = "gw-0123456789abcdef0123456789abcdef"
+        config = mp.GenerativeModelCustomerProviderConfig(
+            root=mp.OpenAICustomProviderConfig(
+                openai_authentication_method=mp.AuthenticationMethodApiKey(
+                    api_key="sk-super-secret-1234567890"
+                ),
+                openai_client_kwargs=mp.OpenAIClientKwargs(
+                    default_headers={"X-Gateway-Key": gateway_key, "X-Region": "us"}
+                ),
+            )
+        )
+        error = Exception(f"user unauthorized in region us: key={gateway_key}_v2")
+
+        result = mutation_module._redact_provider_error(error, config)
+
+        assert result == "user unauthorized in region [REDACTED]: key=[REDACTED]_v2"
+
     def test_default_credentials_have_no_secrets_to_scrub(self) -> None:
         """Default-credential auth methods carry no user-supplied secrets;
         the helper must not crash and must pass the message through unchanged.

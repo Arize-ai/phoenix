@@ -56,7 +56,7 @@ from phoenix.server.api.types.GenerativeModelCustomProvider import (
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.bearer_auth import PhoenixUser
-from phoenix.server.redaction import get_redactor
+from phoenix.server.redaction import MIN_LEN_FOR_PREVIEW, get_redactor
 
 
 @strawberry.type(description="The check of one model type a custom provider serves.")
@@ -92,6 +92,7 @@ def _redact_provider_error(
     without leaking the secret to the client.
     """
     message = str(error)
+    credentials = set(list_config_secrets(config, include_header_values=False))
     secrets = sorted(
         {secret for secret in list_config_secrets(config) if secret.strip()},
         key=len,
@@ -100,10 +101,17 @@ def _redact_provider_error(
     if not secrets:
         return message
     # One pass, longest first, so a short secret can't match inside a longer one or
-    # inside an earlier placeholder. A secret only matches where it is not part of a
-    # longer word, so a short header value such as "1" leaves "HTTP 401" intact.
+    # inside an earlier placeholder. A header value too short to preview only matches
+    # where it is not part of a longer word, so a value such as "1" leaves "HTTP 401"
+    # intact. Credentials and longer values match anywhere, since an upstream may run
+    # them into the text around them.
     pattern = re.compile(
-        r"(?<![\w-])(?:" + "|".join(re.escape(secret) for secret in secrets) + r")(?![\w-])"
+        "|".join(
+            re.escape(secret)
+            if secret in credentials or len(secret) >= MIN_LEN_FOR_PREVIEW
+            else rf"(?<![\w-]){re.escape(secret)}(?![\w-])"
+            for secret in secrets
+        )
     )
     return pattern.sub("[REDACTED]", message)
 
