@@ -165,18 +165,31 @@ class TestToThread:
         [
             pytest.param((2, 3), {}, 5, id="Basic addition with positional args"),
             pytest.param((10, 5), {}, 15, id="Basic addition with different values"),
-            # Note: to_thread doesn't support keyword arguments due to run_in_executor limitation
+            pytest.param((2, 3), {"scale": 10}, 50, id="Positional and keyword arguments"),
         ],
     )
     async def test_to_thread_basic_functionality(self, func_args, func_kwargs, expected_result):
         """Test to_thread wrapper with basic functions."""
 
-        def test_func(x: int, y: int) -> int:
-            return x + y
+        def test_func(x: int, y: int, scale: int = 1) -> int:
+            return (x + y) * scale
 
         wrapped_func = to_thread(test_func)
         result = await wrapped_func(*func_args, **func_kwargs)
         assert result == expected_result
+
+    @pytest.mark.asyncio
+    async def test_to_thread_preserves_contextvars(self):
+        """Test to_thread propagates caller contextvars to the worker thread."""
+        import contextvars
+
+        request_id: contextvars.ContextVar[str] = contextvars.ContextVar("request_id")
+        token = request_id.set("req-123")
+        try:
+            wrapped_func = to_thread(lambda: request_id.get(None))
+            assert await wrapped_func() == "req-123"
+        finally:
+            request_id.reset(token)
 
     @pytest.mark.asyncio
     async def test_to_thread_with_exception(self):
@@ -2327,6 +2340,84 @@ class TestTracedEvaluator:
         finally:
             # Reset tracer provider
             trace.set_tracer_provider(TracerProvider())
+
+    @pytest.mark.asyncio
+    async def test_async_evaluate_sync_evaluator_preserves_span_context(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Sync evaluators run via async_evaluate keep the evaluator span as parent."""
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+        exporter = InMemorySpanExporter()
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        monkeypatch.setattr(trace, "get_tracer_provider", lambda: provider)
+
+        observed_trace_ids: List[str] = []
+
+        @create_evaluator(name="sync_judge")
+        def sync_judge(text: str) -> float:
+            current_ctx = trace.get_current_span().get_span_context()
+            observed_trace_ids.append(format(current_ctx.trace_id, "032x"))
+            with trace.get_tracer(__name__).start_as_current_span("child_span"):
+                pass
+            return 1.0
+
+        scores = await sync_judge.async_evaluate({"text": "hello"})
+
+        assert len(scores) == 1
+        score_trace_id = scores[0].metadata["trace_id"]
+        assert observed_trace_ids == [score_trace_id]
+
+        spans = {span.name: span for span in exporter.get_finished_spans()}
+        eval_span = spans["sync_judge.async_evaluate"]
+        child_span = spans["child_span"]
+        assert format(eval_span.context.trace_id, "032x") == score_trace_id
+        assert child_span.context.trace_id == eval_span.context.trace_id
+        assert child_span.parent is not None
+        assert child_span.parent.span_id == eval_span.context.span_id
+
+    @pytest.mark.asyncio
+    async def test_async_evaluate_dataframe_sync_evaluator_preserves_span_context(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """Sync evaluators run via async_evaluate_dataframe keep the evaluator span as parent."""
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+        from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+        from phoenix.evals import async_evaluate_dataframe
+
+        exporter = InMemorySpanExporter()
+        provider = TracerProvider()
+        provider.add_span_processor(SimpleSpanProcessor(exporter))
+        monkeypatch.setattr(trace, "get_tracer_provider", lambda: provider)
+
+        @create_evaluator(name="df_sync_judge")
+        def df_sync_judge(text: str) -> float:
+            with trace.get_tracer(__name__).start_as_current_span("df_child_span"):
+                pass
+            return 1.0
+
+        df = pd.DataFrame({"text": ["hello"]})
+        result_df = await async_evaluate_dataframe(
+            dataframe=df,
+            evaluators=[df_sync_judge],
+            hide_tqdm_bar=True,
+        )
+
+        score_trace_id = result_df.loc[0, "df_sync_judge_score"]["metadata"]["trace_id"]
+        spans = {span.name: span for span in exporter.get_finished_spans()}
+        eval_span = spans["df_sync_judge.async_evaluate"]
+        child_span = spans["df_child_span"]
+        assert format(eval_span.context.trace_id, "032x") == score_trace_id
+        assert child_span.context.trace_id == eval_span.context.trace_id
+        assert child_span.parent is not None
+        assert child_span.parent.span_id == eval_span.context.span_id
 
     def test_evaluation_behavior_unchanged_when_tracing_fails(self):
         """Test that evaluation continues to work even if tracing fails."""

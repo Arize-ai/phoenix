@@ -411,8 +411,7 @@ def _add_trace_id_to_scores(scores: List[Score], trace_id: Optional[str]) -> Lis
 
 def to_thread(fn: Callable[..., Any]) -> Callable[..., Any]:
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, lambda: fn(*args, **kwargs))
+        return await asyncio.to_thread(fn, *args, **kwargs)
 
     return wrapper
 
