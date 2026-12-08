@@ -64,6 +64,21 @@ def _project_evaluator(project_evaluator_id: Optional[int]) -> Optional["Project
 )
 class EvaluationActivityGroup:
     group: strawberry.Private[evaluation_activity.ActivityGroup]
+    activity_key: strawberry.Private[str]
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
+            "Identifies the group within this activity's scope and time range, so two requests "
+            "for the same activity identify the same groups, whatever their order."
+        )
+    )
+    def id(self) -> strawberry.ID:
+        group_key = (
+            f"project:{self.group.project_id}"
+            if self.group.project_evaluator_id is None
+            else f"project_evaluator:{self.group.project_evaluator_id}"
+        )
+        return strawberry.ID(f"EvaluationActivityGroup:{self.activity_key}:{group_key}")
 
     @strawberry.field
     def project(self) -> Annotated["Project", strawberry.lazy(".Project")]:
@@ -184,6 +199,8 @@ class EvaluationActivityBin:
 )
 class EvaluationActivity:
     activity: strawberry.Private[evaluation_activity.EvaluationActivity]
+    key: strawberry.Private[str]
+    """The scope and range the activity was read for."""
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="Evaluations that produced an annotation in the range."
@@ -217,7 +234,10 @@ class EvaluationActivity:
         description="Activity per group, most evaluations first."
     )
     def groups(self) -> list[EvaluationActivityGroup]:
-        return [EvaluationActivityGroup(group=group) for group in self.activity.groups]
+        return [
+            EvaluationActivityGroup(group=group, activity_key=self.key)
+            for group in self.activity.groups
+        ]
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="Activity per time bin, oldest first, with every bin in the range."
@@ -237,8 +257,9 @@ async def resolve_evaluation_activity(
     if time_range.start is None:
         raise BadRequest("Start time is required")
     end = time_range.end or datetime.now(timezone.utc)
-    if end <= time_range.start:
-        raise BadRequest("End time must be after start time")
+    # An equal start and end is an empty range, whose activity is empty.
+    if end < time_range.start:
+        raise BadRequest("End time must not be before start time")
     activity = await evaluation_activity.load_evaluation_activity(
         info.context.db,
         project_id=project_id,
@@ -248,7 +269,11 @@ async def resolve_evaluation_activity(
         by_evaluator=by_evaluator,
         **_reads_for_selection(info),
     )
-    return EvaluationActivity(activity=activity)
+    scope = "server" if project_id is None else f"project:{project_id}"
+    return EvaluationActivity(
+        activity=activity,
+        key=f"{scope}:{time_range.start.isoformat()}:{end.isoformat()}",
+    )
 
 
 def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:

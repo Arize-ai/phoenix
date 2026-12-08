@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<072c45c021a9a117b7395b75b2290c64>>
+ * @generated SignedSource<<efd94e1564e36151887836951f8991b7>>
  * @lightSyntaxTransform
  */
 
@@ -54,73 +54,45 @@ v1 = [
     "variableName": "projectId"
   }
 ],
-v2 = {
+v2 = [
+  {
+    "kind": "Variable",
+    "name": "timeRange",
+    "variableName": "timeRange"
+  }
+],
+v3 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "excludesUntracedEvaluators",
+  "storageKey": null
+},
+v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v3 = {
-  "kind": "InlineFragment",
+v5 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "ProjectEvaluator",
+  "kind": "LinkedField",
+  "name": "projectEvaluator",
+  "plural": false,
   "selections": [
-    {
-      "alias": null,
-      "args": [
-        {
-          "kind": "Variable",
-          "name": "timeRange",
-          "variableName": "timeRange"
-        }
-      ],
-      "concreteType": "EvaluationActivity",
-      "kind": "LinkedField",
-      "name": "evaluationActivity",
-      "plural": false,
-      "selections": [
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "excludesUntracedEvaluators",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "concreteType": "EvaluationActivityGroup",
-          "kind": "LinkedField",
-          "name": "groups",
-          "plural": true,
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "ProjectEvaluator",
-              "kind": "LinkedField",
-              "name": "projectEvaluator",
-              "plural": false,
-              "selections": [
-                (v2/*:: as any*/)
-              ],
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "evaluationSeconds",
-              "storageKey": null
-            }
-          ],
-          "storageKey": null
-        }
-      ],
-      "storageKey": null
-    }
+    (v4/*:: as any*/)
   ],
-  "type": "Project",
-  "abstractKey": null
+  "storageKey": null
+},
+v6 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "evaluationSeconds",
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -137,7 +109,38 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v3/*:: as any*/)
+          {
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "alias": null,
+                "args": (v2/*:: as any*/),
+                "concreteType": "EvaluationActivity",
+                "kind": "LinkedField",
+                "name": "evaluationActivity",
+                "plural": false,
+                "selections": [
+                  (v3/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "EvaluationActivityGroup",
+                    "kind": "LinkedField",
+                    "name": "groups",
+                    "plural": true,
+                    "selections": [
+                      (v5/*:: as any*/),
+                      (v6/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ],
+            "type": "Project",
+            "abstractKey": null
+          }
         ],
         "storageKey": null
       }
@@ -166,20 +169,52 @@ return {
             "name": "__typename",
             "storageKey": null
           },
-          (v3/*:: as any*/),
-          (v2/*:: as any*/)
+          {
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "alias": null,
+                "args": (v2/*:: as any*/),
+                "concreteType": "EvaluationActivity",
+                "kind": "LinkedField",
+                "name": "evaluationActivity",
+                "plural": false,
+                "selections": [
+                  (v3/*:: as any*/),
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "EvaluationActivityGroup",
+                    "kind": "LinkedField",
+                    "name": "groups",
+                    "plural": true,
+                    "selections": [
+                      (v5/*:: as any*/),
+                      (v6/*:: as any*/),
+                      (v4/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  }
+                ],
+                "storageKey": null
+              }
+            ],
+            "type": "Project",
+            "abstractKey": null
+          },
+          (v4/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "919eb7ed76eaeb3f132f57eb012e4ed8",
+    "cacheID": "103bdb0a900b699be9f5dbaf7877fd00",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorTimeShareQuery",
     "operationKind": "query",
-    "text": "query ProjectEvaluatorTimeShareQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange) {\n        excludesUntracedEvaluators\n        groups {\n          projectEvaluator {\n            id\n          }\n          evaluationSeconds\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ProjectEvaluatorTimeShareQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange) {\n        excludesUntracedEvaluators\n        groups {\n          projectEvaluator {\n            id\n          }\n          evaluationSeconds\n          id\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

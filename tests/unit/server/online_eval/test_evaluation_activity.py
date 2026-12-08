@@ -408,6 +408,52 @@ async def test_activity_over_an_empty_range(db: DbSessionFactory) -> None:
     ]
 
 
+async def test_evaluation_activity_group_ids_follow_the_request_not_the_order(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """Clients cache groups by ID, so a group's ID names its evaluator within one scope, range
+    and grouping: the same in another request for that activity, and different in any other."""
+    await _seed(db)
+    query = """query ($range: TimeRange!, $otherRange: TimeRange!) {
+        timeOnly: evaluationActivity(timeRange: $range, groupBy: PROJECT_EVALUATOR) {
+            groups { id projectEvaluator { id } evaluationSeconds }
+        }
+        withCost: evaluationActivity(timeRange: $range, groupBy: PROJECT_EVALUATOR) {
+            groups { id projectEvaluator { id } cost }
+        }
+        otherRange: evaluationActivity(timeRange: $otherRange, groupBy: PROJECT_EVALUATOR) {
+            groups { id projectEvaluator { id } }
+        }
+        byProject: evaluationActivity(timeRange: $range) {
+            groups { id }
+        }
+    }"""
+    response = await gql_client.execute(
+        query,
+        {
+            "range": {"start": _at(12).isoformat(), "end": _at(15).isoformat()},
+            "otherRange": {"start": _at(12).isoformat(), "end": _at(14).isoformat()},
+        },
+    )
+    assert not response.errors and response.data
+
+    def ids_by_evaluator(alias: str) -> dict[str, str]:
+        assert response.data
+        return {
+            group["projectEvaluator"]["id"]: group["id"] for group in response.data[alias]["groups"]
+        }
+
+    ids = ids_by_evaluator("timeOnly")
+    assert len(set(ids.values())) == len(ids) == 3
+    assert ids_by_evaluator("withCost") == ids
+    other_range_ids = ids_by_evaluator("otherRange")
+    assert other_range_ids.keys() == ids.keys()
+    assert not set(other_range_ids.values()) & set(ids.values())
+    by_project_ids = {group["id"] for group in response.data["byProject"]["groups"]}
+    assert not by_project_ids & set(ids.values())
+
+
 async def test_evaluation_activity_graphql(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
@@ -602,7 +648,9 @@ async def test_lag_without_a_range_reads_every_evaluator_at_once(
     [
         pytest.param({"end": _at(15)}, "Start time is required", id="no-start"),
         pytest.param(
-            {"start": _at(15), "end": _at(12)}, "End time must be after start time", id="end-first"
+            {"start": _at(15), "end": _at(12)},
+            "End time must not be before start time",
+            id="end-first",
         ),
     ],
 )
@@ -619,3 +667,24 @@ async def test_evaluation_activity_rejects_a_bad_range(
         {"timeRange": {key: value.isoformat() for key, value in time_range.items()}},
     )
     assert response.errors and message in response.errors[0].message
+
+
+async def test_evaluation_activity_over_a_zero_length_range_is_empty(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    await _seed(db)
+    response = await gql_client.execute(
+        """query ($timeRange: TimeRange!) {
+            evaluationActivity(timeRange: $timeRange) {
+                evaluatedCount
+                groups { evaluatedCount evaluationSeconds }
+            }
+        }""",
+        {"timeRange": {"start": _at(12).isoformat(), "end": _at(12).isoformat()}},
+    )
+    assert not response.errors
+    assert response.data is not None
+    activity = response.data["evaluationActivity"]
+    assert activity["evaluatedCount"] == 0
+    assert all(group["evaluatedCount"] == 0 for group in activity["groups"])

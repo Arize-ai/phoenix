@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<25afdd7b4de80a7af4f90ffcca2723ba>>
+ * @generated SignedSource<<be3321e9b716934a64991dea1713fee2>>
  * @lightSyntaxTransform
  */
 
@@ -80,160 +80,129 @@ v3 = [
     "variableName": "projectId"
   }
 ],
-v4 = {
+v4 = [
+  {
+    "kind": "Variable",
+    "name": "timeBinConfig",
+    "variableName": "timeBinConfig"
+  },
+  {
+    "kind": "Variable",
+    "name": "timeRange",
+    "variableName": "timeRange"
+  }
+],
+v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "id",
   "storageKey": null
 },
-v5 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
-  "name": "evaluatedCount",
-  "storageKey": null
-},
 v6 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
-  "name": "failedCount",
+  "concreteType": "ProjectEvaluator",
+  "kind": "LinkedField",
+  "name": "projectEvaluator",
+  "plural": false,
+  "selections": [
+    (v5/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "name",
+      "storageKey": null
+    }
+  ],
   "storageKey": null
 },
 v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "cost",
+  "name": "evaluatedCount",
   "storageKey": null
 },
 v8 = {
-  "kind": "InlineFragment",
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "failedCount",
+  "storageKey": null
+},
+v9 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "cost",
+  "storageKey": null
+},
+v10 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "evaluationSeconds",
+  "storageKey": null
+},
+v11 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "EvaluationActivityBin",
+  "kind": "LinkedField",
+  "name": "series",
+  "plural": true,
   "selections": [
     {
       "alias": null,
-      "args": [
-        {
-          "kind": "Variable",
-          "name": "timeBinConfig",
-          "variableName": "timeBinConfig"
-        },
-        {
-          "kind": "Variable",
-          "name": "timeRange",
-          "variableName": "timeRange"
-        }
-      ],
-      "concreteType": "EvaluationActivity",
+      "args": null,
+      "kind": "ScalarField",
+      "name": "timestamp",
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "EvaluationActivityBinGroup",
       "kind": "LinkedField",
-      "name": "evaluationActivity",
-      "plural": false,
+      "name": "groups",
+      "plural": true,
       "selections": [
         {
           "alias": null,
           "args": null,
-          "concreteType": "EvaluationActivityGroup",
+          "concreteType": "ProjectEvaluator",
           "kind": "LinkedField",
-          "name": "groups",
-          "plural": true,
+          "name": "projectEvaluator",
+          "plural": false,
           "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "ProjectEvaluator",
-              "kind": "LinkedField",
-              "name": "projectEvaluator",
-              "plural": false,
-              "selections": [
-                (v4/*:: as any*/),
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "name",
-                  "storageKey": null
-                }
-              ],
-              "storageKey": null
-            },
-            (v5/*:: as any*/),
-            (v6/*:: as any*/),
-            (v7/*:: as any*/),
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "evaluationSeconds",
-              "storageKey": null
-            }
+            (v5/*:: as any*/)
           ],
+          "storageKey": null
+        },
+        (v7/*:: as any*/),
+        (v8/*:: as any*/),
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
+          "name": "addedCount",
           "storageKey": null
         },
         {
           "alias": null,
           "args": null,
-          "concreteType": "EvaluationActivityBin",
-          "kind": "LinkedField",
-          "name": "series",
-          "plural": true,
-          "selections": [
-            {
-              "alias": null,
-              "args": null,
-              "kind": "ScalarField",
-              "name": "timestamp",
-              "storageKey": null
-            },
-            {
-              "alias": null,
-              "args": null,
-              "concreteType": "EvaluationActivityBinGroup",
-              "kind": "LinkedField",
-              "name": "groups",
-              "plural": true,
-              "selections": [
-                {
-                  "alias": null,
-                  "args": null,
-                  "concreteType": "ProjectEvaluator",
-                  "kind": "LinkedField",
-                  "name": "projectEvaluator",
-                  "plural": false,
-                  "selections": [
-                    (v4/*:: as any*/)
-                  ],
-                  "storageKey": null
-                },
-                (v5/*:: as any*/),
-                (v6/*:: as any*/),
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "addedCount",
-                  "storageKey": null
-                },
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "lagP95Seconds",
-                  "storageKey": null
-                },
-                (v7/*:: as any*/)
-              ],
-              "storageKey": null
-            }
-          ],
+          "kind": "ScalarField",
+          "name": "lagP95Seconds",
           "storageKey": null
-        }
+        },
+        (v9/*:: as any*/)
       ],
       "storageKey": null
     }
   ],
-  "type": "Project",
-  "abstractKey": null
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -254,7 +223,41 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v8/*:: as any*/)
+          {
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "alias": null,
+                "args": (v4/*:: as any*/),
+                "concreteType": "EvaluationActivity",
+                "kind": "LinkedField",
+                "name": "evaluationActivity",
+                "plural": false,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "EvaluationActivityGroup",
+                    "kind": "LinkedField",
+                    "name": "groups",
+                    "plural": true,
+                    "selections": [
+                      (v6/*:: as any*/),
+                      (v7/*:: as any*/),
+                      (v8/*:: as any*/),
+                      (v9/*:: as any*/),
+                      (v10/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  },
+                  (v11/*:: as any*/)
+                ],
+                "storageKey": null
+              }
+            ],
+            "type": "Project",
+            "abstractKey": null
+          }
         ],
         "storageKey": null
       }
@@ -287,20 +290,55 @@ return {
             "name": "__typename",
             "storageKey": null
           },
-          (v8/*:: as any*/),
-          (v4/*:: as any*/)
+          {
+            "kind": "InlineFragment",
+            "selections": [
+              {
+                "alias": null,
+                "args": (v4/*:: as any*/),
+                "concreteType": "EvaluationActivity",
+                "kind": "LinkedField",
+                "name": "evaluationActivity",
+                "plural": false,
+                "selections": [
+                  {
+                    "alias": null,
+                    "args": null,
+                    "concreteType": "EvaluationActivityGroup",
+                    "kind": "LinkedField",
+                    "name": "groups",
+                    "plural": true,
+                    "selections": [
+                      (v6/*:: as any*/),
+                      (v7/*:: as any*/),
+                      (v8/*:: as any*/),
+                      (v9/*:: as any*/),
+                      (v10/*:: as any*/),
+                      (v5/*:: as any*/)
+                    ],
+                    "storageKey": null
+                  },
+                  (v11/*:: as any*/)
+                ],
+                "storageKey": null
+              }
+            ],
+            "type": "Project",
+            "abstractKey": null
+          },
+          (v5/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "79ab9bc5f1a8f4a5a33a656577bf9c7d",
+    "cacheID": "37c2eb106142b564693eb1b9c976e4a0",
     "id": null,
     "metadata": {},
     "name": "EvaluatorActivityChartsQuery",
     "operationKind": "query",
-    "text": "query EvaluatorActivityChartsQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n        groups {\n          projectEvaluator {\n            id\n            name\n          }\n          evaluatedCount\n          failedCount\n          cost\n          evaluationSeconds\n        }\n        series {\n          timestamp\n          groups {\n            projectEvaluator {\n              id\n            }\n            evaluatedCount\n            failedCount\n            addedCount\n            lagP95Seconds\n            cost\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query EvaluatorActivityChartsQuery(\n  $projectId: ID!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n        groups {\n          projectEvaluator {\n            id\n            name\n          }\n          evaluatedCount\n          failedCount\n          cost\n          evaluationSeconds\n          id\n        }\n        series {\n          timestamp\n          groups {\n            projectEvaluator {\n              id\n            }\n            evaluatedCount\n            failedCount\n            addedCount\n            lagP95Seconds\n            cost\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<4b2d978d249a529f48abacb1e90a2fa5>>
+ * @generated SignedSource<<7431e261fe9de1eb3c6cfe97991f8d65>>
  * @lightSyntaxTransform
  */
 
@@ -201,7 +201,8 @@ return {
               (v5/*:: as any*/),
               (v6/*:: as any*/),
               (v7/*:: as any*/),
-              (v8/*:: as any*/)
+              (v8/*:: as any*/),
+              (v3/*:: as any*/)
             ],
             "storageKey": null
           }
@@ -211,12 +212,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "95a9e5476e15032a6236ab4779a9fe2c",
+    "cacheID": "32dc79111442811166175bd4ac3162b3",
     "id": null,
     "metadata": {},
     "name": "ServerEvaluationChartsEvaluatorShareQuery",
     "operationKind": "query",
-    "text": "query ServerEvaluationChartsEvaluatorShareQuery(\n  $timeRange: TimeRange!\n) {\n  evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {\n    groups {\n      project {\n        name\n        id\n      }\n      projectEvaluator {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n    }\n  }\n}\n"
+    "text": "query ServerEvaluationChartsEvaluatorShareQuery(\n  $timeRange: TimeRange!\n) {\n  evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {\n    groups {\n      project {\n        name\n        id\n      }\n      projectEvaluator {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n      id\n    }\n  }\n}\n"
   }
 };
 })();

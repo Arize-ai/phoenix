@@ -2821,6 +2821,10 @@ type EvaluationActivityBinGroup {
 One project evaluator's evaluation activity, or one project's, over the range.
 """
 type EvaluationActivityGroup {
+  """
+  Identifies the group within this activity's scope and time range, so two requests for the same activity identify the same groups, whatever their order.
+  """
+  id: ID!
   project: Project!
 
   """The project evaluator, when activity is grouped by project evaluator."""

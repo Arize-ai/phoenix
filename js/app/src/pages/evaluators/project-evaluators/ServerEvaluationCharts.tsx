@@ -677,11 +677,17 @@ function ServerResourceSharePanel({
           emptyMessage={getResourceShareEmptyMessage(metric)}
         />
       ) : (
-        <EvaluatorResourceShareChart
-          timeRange={timeRange}
-          fetchKey={fetchKey}
-          metric={metric}
-        />
+        // Its own request can fail alone. Kept apart from the panel's boundary,
+        // the chart recovers on Project, on a refetch, or on a new range.
+        <ErrorBoundary
+          resetKey={`${fetchKey} ${timeRange.start.toISOString()} ${timeRange.end.toISOString()}`}
+        >
+          <EvaluatorResourceShareChart
+            timeRange={timeRange}
+            fetchKey={fetchKey}
+            metric={metric}
+          />
+        </ErrorBoundary>
       )}
     </ChartPanel>
   );
