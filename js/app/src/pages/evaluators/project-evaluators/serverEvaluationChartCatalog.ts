@@ -5,9 +5,7 @@ export type ServerEvaluationChartKey =
   | "queueThroughput"
   | "queueSize"
   | "lagByProject"
-  | "evaluationsByProject"
-  | "costByProject"
-  | "evaluationTimeByProject";
+  | "resourceShare";
 
 export type ServerEvaluationChart =
   ChartSelectorOption<ServerEvaluationChartKey> & {
@@ -43,26 +41,11 @@ export const SERVER_EVALUATION_CHARTS: readonly ServerEvaluationChart[] = [
     help: "How long evaluations took from queued to finished, for 95% of each project's evaluations.",
   },
   {
-    key: "evaluationsByProject",
-    name: "Evaluations by project",
-    description: "Evaluations completed per project over the time range",
+    key: "resourceShare",
+    name: "Resource share",
+    description: "Cost, time, or evaluations, with each one's share",
     chartType: "barHorizontal",
-    help: "Evaluations finished per project, including failures.",
-  },
-  {
-    key: "costByProject",
-    name: "Cost by project",
-    description: "What each project's evaluations cost over the time range",
-    chartType: "barHorizontal",
-    help: "Evaluation cost per project.",
-  },
-  {
-    key: "evaluationTimeByProject",
-    name: "Evaluation time by project",
-    description:
-      "Total time each project's evaluations ran over the time range",
-    chartType: "barHorizontal",
-    help: "Total time each project's evaluations ran. All projects share the same evaluation capacity.",
+    help: "Totals over the time range, and each one's share of all projects.",
   },
 ];
 

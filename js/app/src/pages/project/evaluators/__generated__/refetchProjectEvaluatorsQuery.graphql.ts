@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<846d9c34f22dd3daa05e0274dbb43c04>>
+ * @generated SignedSource<<791ae2be625f7f804267f281afe43563>>
  * @lightSyntaxTransform
  */
 
@@ -241,50 +241,11 @@ v20 = {
 v21 = {
   "alias": null,
   "args": null,
-  "concreteType": "ProjectEvaluatorEvaluationLoad",
-  "kind": "LinkedField",
-  "name": "evaluationLoad",
-  "plural": false,
-  "selections": [
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "evaluationCount",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "meanEvaluationSeconds",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "shareOfEvaluationTime",
-      "storageKey": null
-    },
-    {
-      "alias": null,
-      "args": null,
-      "kind": "ScalarField",
-      "name": "excludesUntracedEvaluators",
-      "storageKey": null
-    }
-  ],
-  "storageKey": null
-},
-v22 = {
-  "alias": null,
-  "args": null,
   "kind": "ScalarField",
   "name": "kind",
   "storageKey": null
 },
-v23 = {
+v22 = {
   "kind": "InlineFragment",
   "selections": [
     (v10/*:: as any*/),
@@ -299,24 +260,24 @@ v23 = {
   "type": "AnnotationConfigBase",
   "abstractKey": "__isAnnotationConfigBase"
 },
-v24 = {
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 },
-v25 = {
+v24 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "label",
   "storageKey": null
 },
-v26 = {
+v25 = {
   "kind": "InlineFragment",
   "selections": [
-    (v24/*:: as any*/),
+    (v23/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -325,7 +286,7 @@ v26 = {
       "name": "values",
       "plural": true,
       "selections": [
-        (v25/*:: as any*/),
+        (v24/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -340,34 +301,34 @@ v26 = {
   "type": "CategoricalAnnotationConfig",
   "abstractKey": null
 },
-v27 = {
+v26 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v28 = {
+v27 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "upperBound",
   "storageKey": null
 },
-v29 = {
+v28 = {
   "kind": "InlineFragment",
   "selections": [
-    (v24/*:: as any*/),
-    (v27/*:: as any*/),
-    (v28/*:: as any*/)
+    (v23/*:: as any*/),
+    (v26/*:: as any*/),
+    (v27/*:: as any*/)
   ],
   "type": "ContinuousAnnotationConfig",
   "abstractKey": null
 },
-v30 = {
+v29 = {
   "kind": "InlineFragment",
   "selections": [
-    (v24/*:: as any*/),
+    (v23/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -375,13 +336,13 @@ v30 = {
       "name": "threshold",
       "storageKey": null
     },
-    (v27/*:: as any*/),
-    (v28/*:: as any*/)
+    (v26/*:: as any*/),
+    (v27/*:: as any*/)
   ],
   "type": "FreeformAnnotationConfig",
   "abstractKey": null
 },
-v31 = {
+v30 = {
   "alias": null,
   "args": null,
   "concreteType": "Prompt",
@@ -394,54 +355,54 @@ v31 = {
   ],
   "storageKey": null
 },
-v32 = [
+v31 = [
   (v10/*:: as any*/)
 ],
-v33 = {
+v32 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelName",
   "storageKey": null
 },
-v34 = {
+v33 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelProvider",
   "storageKey": null
 },
-v35 = {
+v34 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "decisionId",
   "storageKey": null
 },
-v36 = {
+v35 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "language",
   "storageKey": null
 },
-v37 = {
+v36 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "backendType",
   "storageKey": null
 },
-v38 = [
+v37 = [
   {
     "kind": "Variable",
     "name": "timeRange",
     "variableName": "timeRange"
   }
 ],
-v39 = {
+v38 = {
   "alias": null,
-  "args": (v38/*:: as any*/),
+  "args": (v37/*:: as any*/),
   "concreteType": "ProjectEvaluatorFailureSummary",
   "kind": "LinkedField",
   "name": "failureSummary",
@@ -473,12 +434,12 @@ v39 = {
   ],
   "storageKey": null
 },
-v40 = [
+v39 = [
   (v6/*:: as any*/)
 ],
-v41 = {
+v40 = {
   "alias": null,
-  "args": (v38/*:: as any*/),
+  "args": (v37/*:: as any*/),
   "concreteType": "EvaluationLag",
   "kind": "LinkedField",
   "name": "lag",
@@ -508,21 +469,21 @@ v41 = {
   ],
   "storageKey": null
 },
-v42 = {
+v41 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v43 = {
+v42 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "cursor",
   "storageKey": null
 },
-v44 = {
+v43 = {
   "alias": null,
   "args": null,
   "concreteType": "PageInfo",
@@ -547,32 +508,32 @@ v44 = {
   ],
   "storageKey": null
 },
-v45 = [
+v44 = [
   {
     "kind": "Variable",
     "name": "first",
     "variableName": "first"
   }
 ],
-v46 = [
+v45 = [
   (v10/*:: as any*/),
   (v9/*:: as any*/)
 ],
-v47 = {
+v46 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "meanScore",
   "storageKey": null
 },
-v48 = {
+v47 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "count",
   "storageKey": null
 },
-v49 = {
+v48 = {
   "alias": null,
   "args": null,
   "concreteType": "LabelFraction",
@@ -580,7 +541,7 @@ v49 = {
   "name": "labelFractions",
   "plural": true,
   "selections": [
-    (v25/*:: as any*/),
+    (v24/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -591,7 +552,7 @@ v49 = {
   ],
   "storageKey": null
 },
-v50 = [
+v49 = [
   {
     "alias": null,
     "args": null,
@@ -665,7 +626,6 @@ return {
                               (v16/*:: as any*/),
                               (v19/*:: as any*/),
                               (v20/*:: as any*/),
-                              (v21/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -675,7 +635,7 @@ return {
                                 "plural": false,
                                 "selections": [
                                   (v9/*:: as any*/),
-                                  (v22/*:: as any*/),
+                                  (v21/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -684,17 +644,17 @@ return {
                                     "name": "outputConfigs",
                                     "plural": true,
                                     "selections": [
-                                      (v23/*:: as any*/),
-                                      (v26/*:: as any*/),
-                                      (v29/*:: as any*/),
-                                      (v30/*:: as any*/)
+                                      (v22/*:: as any*/),
+                                      (v25/*:: as any*/),
+                                      (v28/*:: as any*/),
+                                      (v29/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   },
                                   {
                                     "kind": "InlineFragment",
                                     "selections": [
-                                      (v31/*:: as any*/),
+                                      (v30/*:: as any*/),
                                       {
                                         "alias": null,
                                         "args": null,
@@ -702,7 +662,7 @@ return {
                                         "kind": "LinkedField",
                                         "name": "promptVersionTag",
                                         "plural": false,
-                                        "selections": (v32/*:: as any*/),
+                                        "selections": (v31/*:: as any*/),
                                         "storageKey": null
                                       },
                                       {
@@ -713,8 +673,8 @@ return {
                                         "name": "promptVersion",
                                         "plural": false,
                                         "selections": [
-                                          (v33/*:: as any*/),
-                                          (v34/*:: as any*/)
+                                          (v32/*:: as any*/),
+                                          (v33/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       }
@@ -732,7 +692,7 @@ return {
                                         "kind": "LinkedField",
                                         "name": "decisionVersionTag",
                                         "plural": false,
-                                        "selections": (v32/*:: as any*/),
+                                        "selections": (v31/*:: as any*/),
                                         "storageKey": null
                                       },
                                       {
@@ -744,7 +704,7 @@ return {
                                         "plural": false,
                                         "selections": [
                                           (v9/*:: as any*/),
-                                          (v35/*:: as any*/),
+                                          (v34/*:: as any*/),
                                           {
                                             "alias": null,
                                             "args": null,
@@ -752,11 +712,11 @@ return {
                                             "kind": "LinkedField",
                                             "name": "decision",
                                             "plural": false,
-                                            "selections": (v32/*:: as any*/),
+                                            "selections": (v31/*:: as any*/),
                                             "storageKey": null
                                           },
-                                          (v33/*:: as any*/),
-                                          (v34/*:: as any*/)
+                                          (v32/*:: as any*/),
+                                          (v33/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       }
@@ -767,7 +727,7 @@ return {
                                   {
                                     "kind": "InlineFragment",
                                     "selections": [
-                                      (v36/*:: as any*/),
+                                      (v35/*:: as any*/),
                                       {
                                         "alias": null,
                                         "args": null,
@@ -787,7 +747,7 @@ return {
                                             "name": "provider",
                                             "plural": false,
                                             "selections": [
-                                              (v37/*:: as any*/),
+                                              (v36/*:: as any*/),
                                               (v15/*:: as any*/)
                                             ],
                                             "storageKey": null
@@ -810,19 +770,19 @@ return {
                             "kind": "InlineDataFragmentSpread",
                             "name": "ProjectEvaluatorsTable_failures",
                             "selections": [
-                              (v39/*:: as any*/)
+                              (v38/*:: as any*/)
                             ],
-                            "args": (v38/*:: as any*/),
-                            "argumentDefinitions": (v40/*:: as any*/)
+                            "args": (v37/*:: as any*/),
+                            "argumentDefinitions": (v39/*:: as any*/)
                           },
                           {
                             "kind": "InlineDataFragmentSpread",
                             "name": "ProjectEvaluatorsTable_lag",
                             "selections": [
-                              (v41/*:: as any*/)
+                              (v40/*:: as any*/)
                             ],
-                            "args": (v38/*:: as any*/),
-                            "argumentDefinitions": (v40/*:: as any*/)
+                            "args": (v37/*:: as any*/),
+                            "argumentDefinitions": (v39/*:: as any*/)
                           },
                           {
                             "kind": "Defer",
@@ -859,21 +819,21 @@ return {
                             "kind": "Defer",
                             "selections": [
                               {
-                                "args": (v38/*:: as any*/),
+                                "args": (v37/*:: as any*/),
                                 "kind": "FragmentSpread",
                                 "name": "ProjectEvaluatorCost_cost"
                               }
                             ]
                           },
-                          (v42/*:: as any*/)
+                          (v41/*:: as any*/)
                         ],
                         "storageKey": null
                       },
-                      (v43/*:: as any*/)
+                      (v42/*:: as any*/)
                     ],
                     "storageKey": null
                   },
-                  (v44/*:: as any*/)
+                  (v43/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -910,14 +870,14 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v42/*:: as any*/),
+          (v41/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
               (v8/*:: as any*/),
               {
                 "alias": null,
-                "args": (v45/*:: as any*/),
+                "args": (v44/*:: as any*/),
                 "concreteType": "ProjectEvaluatorConnection",
                 "kind": "LinkedField",
                 "name": "evaluators",
@@ -949,7 +909,6 @@ return {
                           (v16/*:: as any*/),
                           (v19/*:: as any*/),
                           (v20/*:: as any*/),
-                          (v21/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -958,9 +917,9 @@ return {
                             "name": "evaluator",
                             "plural": false,
                             "selections": [
-                              (v42/*:: as any*/),
+                              (v41/*:: as any*/),
                               (v9/*:: as any*/),
-                              (v22/*:: as any*/),
+                              (v21/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -969,11 +928,11 @@ return {
                                 "name": "outputConfigs",
                                 "plural": true,
                                 "selections": [
-                                  (v42/*:: as any*/),
-                                  (v23/*:: as any*/),
-                                  (v26/*:: as any*/),
+                                  (v41/*:: as any*/),
+                                  (v22/*:: as any*/),
+                                  (v25/*:: as any*/),
+                                  (v28/*:: as any*/),
                                   (v29/*:: as any*/),
-                                  (v30/*:: as any*/),
                                   {
                                     "kind": "InlineFragment",
                                     "selections": [
@@ -988,7 +947,7 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v31/*:: as any*/),
+                                  (v30/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -996,7 +955,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "promptVersionTag",
                                     "plural": false,
-                                    "selections": (v46/*:: as any*/),
+                                    "selections": (v45/*:: as any*/),
                                     "storageKey": null
                                   },
                                   {
@@ -1007,8 +966,8 @@ return {
                                     "name": "promptVersion",
                                     "plural": false,
                                     "selections": [
+                                      (v32/*:: as any*/),
                                       (v33/*:: as any*/),
-                                      (v34/*:: as any*/),
                                       (v9/*:: as any*/)
                                     ],
                                     "storageKey": null
@@ -1027,7 +986,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "decisionVersionTag",
                                     "plural": false,
-                                    "selections": (v46/*:: as any*/),
+                                    "selections": (v45/*:: as any*/),
                                     "storageKey": null
                                   },
                                   {
@@ -1039,7 +998,7 @@ return {
                                     "plural": false,
                                     "selections": [
                                       (v9/*:: as any*/),
-                                      (v35/*:: as any*/),
+                                      (v34/*:: as any*/),
                                       {
                                         "alias": null,
                                         "args": null,
@@ -1047,11 +1006,11 @@ return {
                                         "kind": "LinkedField",
                                         "name": "decision",
                                         "plural": false,
-                                        "selections": (v46/*:: as any*/),
+                                        "selections": (v45/*:: as any*/),
                                         "storageKey": null
                                       },
-                                      (v33/*:: as any*/),
-                                      (v34/*:: as any*/)
+                                      (v32/*:: as any*/),
+                                      (v33/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -1062,7 +1021,7 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v36/*:: as any*/),
+                                  (v35/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -1082,7 +1041,7 @@ return {
                                         "name": "provider",
                                         "plural": false,
                                         "selections": [
-                                          (v37/*:: as any*/),
+                                          (v36/*:: as any*/),
                                           (v15/*:: as any*/),
                                           (v9/*:: as any*/)
                                         ],
@@ -1098,8 +1057,8 @@ return {
                             ],
                             "storageKey": null
                           },
-                          (v39/*:: as any*/),
-                          (v41/*:: as any*/),
+                          (v38/*:: as any*/),
+                          (v40/*:: as any*/),
                           {
                             "if": null,
                             "kind": "Defer",
@@ -1149,8 +1108,8 @@ return {
                                         "name": "summary",
                                         "plural": false,
                                         "selections": [
+                                          (v46/*:: as any*/),
                                           (v47/*:: as any*/),
-                                          (v48/*:: as any*/),
                                           {
                                             "alias": null,
                                             "args": null,
@@ -1165,7 +1124,7 @@ return {
                                             "name": "labelCount",
                                             "storageKey": null
                                           },
-                                          (v49/*:: as any*/)
+                                          (v48/*:: as any*/)
                                         ],
                                         "storageKey": null
                                       },
@@ -1182,8 +1141,8 @@ return {
                                             "name": "previousSummary",
                                             "plural": false,
                                             "selections": [
-                                              (v47/*:: as any*/),
-                                              (v49/*:: as any*/)
+                                              (v46/*:: as any*/),
+                                              (v48/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -1204,9 +1163,9 @@ return {
                                             "name": "timestamp",
                                             "storageKey": null
                                           },
+                                          (v46/*:: as any*/),
                                           (v47/*:: as any*/),
                                           (v48/*:: as any*/),
-                                          (v49/*:: as any*/),
                                           {
                                             "alias": null,
                                             "args": null,
@@ -1231,14 +1190,14 @@ return {
                             "selections": [
                               {
                                 "alias": null,
-                                "args": (v38/*:: as any*/),
+                                "args": (v37/*:: as any*/),
                                 "kind": "ScalarField",
                                 "name": "tracedEvaluationCount",
                                 "storageKey": null
                               },
                               {
                                 "alias": null,
-                                "args": (v38/*:: as any*/),
+                                "args": (v37/*:: as any*/),
                                 "concreteType": "SpanCostSummary",
                                 "kind": "LinkedField",
                                 "name": "costSummary",
@@ -1251,7 +1210,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "total",
                                     "plural": false,
-                                    "selections": (v50/*:: as any*/),
+                                    "selections": (v49/*:: as any*/),
                                     "storageKey": null
                                   },
                                   {
@@ -1261,7 +1220,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "prompt",
                                     "plural": false,
-                                    "selections": (v50/*:: as any*/),
+                                    "selections": (v49/*:: as any*/),
                                     "storageKey": null
                                   },
                                   {
@@ -1271,7 +1230,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "completion",
                                     "plural": false,
-                                    "selections": (v50/*:: as any*/),
+                                    "selections": (v49/*:: as any*/),
                                     "storageKey": null
                                   }
                                 ],
@@ -1279,21 +1238,21 @@ return {
                               }
                             ]
                           },
-                          (v42/*:: as any*/)
+                          (v41/*:: as any*/)
                         ],
                         "storageKey": null
                       },
-                      (v43/*:: as any*/)
+                      (v42/*:: as any*/)
                     ],
                     "storageKey": null
                   },
-                  (v44/*:: as any*/)
+                  (v43/*:: as any*/)
                 ],
                 "storageKey": null
               },
               {
                 "alias": null,
-                "args": (v45/*:: as any*/),
+                "args": (v44/*:: as any*/),
                 "filters": null,
                 "handle": "connection",
                 "key": "ProjectEvaluatorsTable_evaluators",
@@ -1311,7 +1270,7 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f713a6a613a92b78895fb1cfebce73db",
+    "cacheID": "98826a194b56dca5bf7a7a54ac55a7fa",
     "id": null,
     "metadata": {
       "connection": [
@@ -1328,7 +1287,7 @@ return {
     },
     "name": "refetchProjectEvaluatorsQuery",
     "operationKind": "query",
-    "text": "query refetchProjectEvaluatorsQuery(\n  $projectId: ID!\n  $first: Int!\n  $timeRange: TimeRange!\n  $scoreTimeRange: TimeRange!\n  $scorePreviousTimeRange: TimeRange!\n  $scoreTimeBinConfig: TimeBinConfig!\n  $includeMeanScore: Boolean!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluatorCount\n      evaluators(first: $first) {\n        edges {\n          node {\n            ...ProjectEvaluatorsTable_row\n            ...ProjectEvaluatorsTable_failures_3E0ZE6\n            ...ProjectEvaluatorsTable_lag_3E0ZE6\n            ...ProjectEvaluatorMeanScoreCell_scores_1qAmj3 @defer(label: \"refetchProjectEvaluatorsQuery$defer$ProjectEvaluatorMeanScoreCell_scores_1qAmj3\")\n            ...ProjectEvaluatorCost_cost_3E0ZE6 @defer(label: \"refetchProjectEvaluatorsQuery$defer$ProjectEvaluatorCost_cost_3E0ZE6\")\n            id\n            __typename\n          }\n          cursor\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment ProjectEvaluatorCost_cost_3E0ZE6 on ProjectEvaluator {\n  tracedEvaluationCount(timeRange: $timeRange)\n  costSummary(timeRange: $timeRange) {\n    total {\n      cost\n    }\n    prompt {\n      cost\n    }\n    completion {\n      cost\n    }\n  }\n}\n\nfragment ProjectEvaluatorMeanScoreCell_previousSummary on EvaluatorAnnotationScoreMetrics {\n  previousSummary {\n    meanScore\n    labelFractions {\n      label\n      fraction\n    }\n  }\n}\n\nfragment ProjectEvaluatorMeanScoreCell_scores_1qAmj3 on ProjectEvaluator {\n  annotationScoreMetrics(timeRange: $scoreTimeRange, previousTimeRange: $scorePreviousTimeRange, timeBinConfig: $scoreTimeBinConfig) @include(if: $includeMeanScore) {\n    annotationName\n    summary {\n      meanScore\n      count\n      scoreCount\n      labelCount\n      labelFractions {\n        label\n        fraction\n      }\n    }\n    ...ProjectEvaluatorMeanScoreCell_previousSummary @defer(label: \"ProjectEvaluatorMeanScoreCell_scores$defer$ProjectEvaluatorMeanScoreCell_previousSummary\")\n    series {\n      timestamp\n      meanScore\n      count\n      labelFractions {\n        label\n        fraction\n      }\n      resultCount\n    }\n  }\n}\n\nfragment ProjectEvaluatorsTable_failures_3E0ZE6 on ProjectEvaluator {\n  failureSummary(timeRange: $timeRange) {\n    failedCount\n    evaluatedCount\n    failureRate\n    lastFailedAt\n    lastError\n  }\n}\n\nfragment ProjectEvaluatorsTable_lag_3E0ZE6 on ProjectEvaluator {\n  lag(timeRange: $timeRange) {\n    p50Seconds\n    p95Seconds\n    p99Seconds\n  }\n}\n\nfragment ProjectEvaluatorsTable_row on ProjectEvaluator {\n  id\n  name\n  evaluationTarget\n  filterCondition\n  samplingRate\n  evaluationDelaySeconds\n  enabled\n  updatedAt\n  runSummary {\n    status\n    allArrivalsDeclined\n    lastRunAt\n    queuedCount\n    runningCount\n    evaluatedCount\n    failedCount\n    clearedCount\n    oldestWaitingOrRetryingAt\n  }\n  tracingEnabled\n  evaluationLoad {\n    evaluationCount\n    meanEvaluationSeconds\n    shareOfEvaluationTime\n    excludesUntracedEvaluators\n  }\n  evaluator {\n    __typename\n    id\n    kind\n    outputConfigs {\n      __typename\n      ... on AnnotationConfigBase {\n        __isAnnotationConfigBase: __typename\n        name\n        annotationType\n      }\n      ... on CategoricalAnnotationConfig {\n        optimizationDirection\n        values {\n          label\n          score\n        }\n      }\n      ... on ContinuousAnnotationConfig {\n        optimizationDirection\n        lowerBound\n        upperBound\n      }\n      ... on FreeformAnnotationConfig {\n        optimizationDirection\n        threshold\n        lowerBound\n        upperBound\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    ... on LLMEvaluator {\n      prompt {\n        id\n        name\n      }\n      promptVersionTag {\n        name\n        id\n      }\n      promptVersion {\n        modelName\n        modelProvider\n        id\n      }\n    }\n    ... on DecisionEvaluator {\n      decisionVersionTag {\n        name\n        id\n      }\n      decisionVersion {\n        id\n        decisionId\n        decision {\n          name\n          id\n        }\n        modelName\n        modelProvider\n      }\n    }\n    ... on CodeEvaluator {\n      language\n      sandboxConfig {\n        id\n        name\n        enabled\n        provider {\n          backendType\n          enabled\n          id\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query refetchProjectEvaluatorsQuery(\n  $projectId: ID!\n  $first: Int!\n  $timeRange: TimeRange!\n  $scoreTimeRange: TimeRange!\n  $scorePreviousTimeRange: TimeRange!\n  $scoreTimeBinConfig: TimeBinConfig!\n  $includeMeanScore: Boolean!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluatorCount\n      evaluators(first: $first) {\n        edges {\n          node {\n            ...ProjectEvaluatorsTable_row\n            ...ProjectEvaluatorsTable_failures_3E0ZE6\n            ...ProjectEvaluatorsTable_lag_3E0ZE6\n            ...ProjectEvaluatorMeanScoreCell_scores_1qAmj3 @defer(label: \"refetchProjectEvaluatorsQuery$defer$ProjectEvaluatorMeanScoreCell_scores_1qAmj3\")\n            ...ProjectEvaluatorCost_cost_3E0ZE6 @defer(label: \"refetchProjectEvaluatorsQuery$defer$ProjectEvaluatorCost_cost_3E0ZE6\")\n            id\n            __typename\n          }\n          cursor\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment ProjectEvaluatorCost_cost_3E0ZE6 on ProjectEvaluator {\n  tracedEvaluationCount(timeRange: $timeRange)\n  costSummary(timeRange: $timeRange) {\n    total {\n      cost\n    }\n    prompt {\n      cost\n    }\n    completion {\n      cost\n    }\n  }\n}\n\nfragment ProjectEvaluatorMeanScoreCell_previousSummary on EvaluatorAnnotationScoreMetrics {\n  previousSummary {\n    meanScore\n    labelFractions {\n      label\n      fraction\n    }\n  }\n}\n\nfragment ProjectEvaluatorMeanScoreCell_scores_1qAmj3 on ProjectEvaluator {\n  annotationScoreMetrics(timeRange: $scoreTimeRange, previousTimeRange: $scorePreviousTimeRange, timeBinConfig: $scoreTimeBinConfig) @include(if: $includeMeanScore) {\n    annotationName\n    summary {\n      meanScore\n      count\n      scoreCount\n      labelCount\n      labelFractions {\n        label\n        fraction\n      }\n    }\n    ...ProjectEvaluatorMeanScoreCell_previousSummary @defer(label: \"ProjectEvaluatorMeanScoreCell_scores$defer$ProjectEvaluatorMeanScoreCell_previousSummary\")\n    series {\n      timestamp\n      meanScore\n      count\n      labelFractions {\n        label\n        fraction\n      }\n      resultCount\n    }\n  }\n}\n\nfragment ProjectEvaluatorsTable_failures_3E0ZE6 on ProjectEvaluator {\n  failureSummary(timeRange: $timeRange) {\n    failedCount\n    evaluatedCount\n    failureRate\n    lastFailedAt\n    lastError\n  }\n}\n\nfragment ProjectEvaluatorsTable_lag_3E0ZE6 on ProjectEvaluator {\n  lag(timeRange: $timeRange) {\n    p50Seconds\n    p95Seconds\n    p99Seconds\n  }\n}\n\nfragment ProjectEvaluatorsTable_row on ProjectEvaluator {\n  id\n  name\n  evaluationTarget\n  filterCondition\n  samplingRate\n  evaluationDelaySeconds\n  enabled\n  updatedAt\n  runSummary {\n    status\n    allArrivalsDeclined\n    lastRunAt\n    queuedCount\n    runningCount\n    evaluatedCount\n    failedCount\n    clearedCount\n    oldestWaitingOrRetryingAt\n  }\n  tracingEnabled\n  evaluator {\n    __typename\n    id\n    kind\n    outputConfigs {\n      __typename\n      ... on AnnotationConfigBase {\n        __isAnnotationConfigBase: __typename\n        name\n        annotationType\n      }\n      ... on CategoricalAnnotationConfig {\n        optimizationDirection\n        values {\n          label\n          score\n        }\n      }\n      ... on ContinuousAnnotationConfig {\n        optimizationDirection\n        lowerBound\n        upperBound\n      }\n      ... on FreeformAnnotationConfig {\n        optimizationDirection\n        threshold\n        lowerBound\n        upperBound\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    ... on LLMEvaluator {\n      prompt {\n        id\n        name\n      }\n      promptVersionTag {\n        name\n        id\n      }\n      promptVersion {\n        modelName\n        modelProvider\n        id\n      }\n    }\n    ... on DecisionEvaluator {\n      decisionVersionTag {\n        name\n        id\n      }\n      decisionVersion {\n        id\n        decisionId\n        decision {\n          name\n          id\n        }\n        modelName\n        modelProvider\n      }\n    }\n    ... on CodeEvaluator {\n      language\n      sandboxConfig {\n        id\n        name\n        enabled\n        provider {\n          backendType\n          enabled\n          id\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();

@@ -6,7 +6,6 @@ import type {
 } from "../evaluatorActivity";
 import {
   getDurationTicks,
-  getEvaluatorCostRanking,
   getEvaluatorSeries,
   getEvaluatorTimeSeriesRows,
   hasEvaluatorMetricData,
@@ -21,6 +20,7 @@ const group = (
   evaluatedCount: 0,
   failedCount: 0,
   cost: null,
+  evaluationSeconds: null,
   ...overrides,
 });
 
@@ -135,38 +135,6 @@ describe("getEvaluatorTimeSeriesRows", () => {
         evaluator0: null,
         [OTHER_EVALUATORS_DATA_KEY]: null,
       },
-    ]);
-  });
-});
-
-describe("getEvaluatorCostRanking", () => {
-  it("ranks series by cost with their share of the total", () => {
-    const groups = [
-      group("a", { evaluatedCount: 3, cost: 1 }),
-      group("b", { evaluatedCount: 2, cost: 3 }),
-      group("c", { evaluatedCount: 1, cost: null }),
-    ];
-    const { series, getDataKey } = getEvaluatorSeries({
-      groups,
-      paletteSize: 12,
-    });
-    expect(getEvaluatorCostRanking({ groups, series, getDataKey })).toEqual([
-      { dataKey: "evaluator1", name: "b-name", cost: 3, share: 75 },
-      { dataKey: "evaluator0", name: "a-name", cost: 1, share: 25 },
-    ]);
-  });
-
-  it("keeps evaluators that recorded $0 and drops those with no cost", () => {
-    const groups = [
-      group("a", { evaluatedCount: 2, cost: 0 }),
-      group("b", { evaluatedCount: 1, cost: null }),
-    ];
-    const { series, getDataKey } = getEvaluatorSeries({
-      groups,
-      paletteSize: 12,
-    });
-    expect(getEvaluatorCostRanking({ groups, series, getDataKey })).toEqual([
-      { dataKey: "evaluator0", name: "a-name", cost: 0, share: 0 },
     ]);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<dcb3c5eea14ea44f36b7aef22d53a4de>>
+ * @generated SignedSource<<048573664972f995158537f3f328f07b>>
  * @lightSyntaxTransform
  */
 
@@ -15,12 +15,6 @@ import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorStats_projectEvaluator$data = {
   readonly createdAt: string;
   readonly evaluationDelaySeconds: number;
-  readonly evaluationLoad: {
-    readonly evaluationCount: number;
-    readonly excludesUntracedEvaluators: boolean;
-    readonly meanEvaluationSeconds: number | null;
-    readonly shareOfEvaluationTime: number | null;
-  };
   readonly evaluationTarget: EvaluationTarget;
   readonly evaluator: {
     readonly kind: EvaluatorKind;
@@ -233,45 +227,6 @@ return {
       "storageKey": null
     },
     {
-      "alias": null,
-      "args": null,
-      "concreteType": "ProjectEvaluatorEvaluationLoad",
-      "kind": "LinkedField",
-      "name": "evaluationLoad",
-      "plural": false,
-      "selections": [
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "evaluationCount",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "meanEvaluationSeconds",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "shareOfEvaluationTime",
-          "storageKey": null
-        },
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "excludesUntracedEvaluators",
-          "storageKey": null
-        }
-      ],
-      "storageKey": null
-    },
-    {
       "args": null,
       "kind": "FragmentSpread",
       "name": "useProjectEvaluatorResultAnnotationsFragment"
@@ -282,6 +237,6 @@ return {
 };
 })();
 
-(node as any).hash = "7a5b454543364cf63f436f91add81da7";
+(node as any).hash = "b4a3b350e59aa4dbbf494cf41fd4283c";
 
 export default node;
