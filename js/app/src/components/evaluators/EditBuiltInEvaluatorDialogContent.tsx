@@ -1,12 +1,16 @@
 import { useState } from "react";
 
 import { CodeEvaluatorForm } from "@phoenix/components/evaluators/CodeEvaluatorForm";
-import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
-import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
+import {
+  useEvaluatorStore,
+  useEvaluatorStoreInstance,
+} from "@phoenix/contexts/EvaluatorContext";
+import { jsonSchemaZodSchema } from "@phoenix/schemas";
 
 export const EditBuiltInEvaluatorDialogContent = ({
   onSubmit,
@@ -23,6 +27,9 @@ export const EditBuiltInEvaluatorDialogContent = ({
   evaluatorInputSchema: unknown;
 }) => {
   const store = useEvaluatorStoreInstance();
+  const builtInEvaluatorId = useEvaluatorStore((state) => state.evaluator.id);
+  const requiredVariables =
+    jsonSchemaZodSchema.safeParse(evaluatorInputSchema).data?.required ?? [];
   const [showValidationError, setShowValidationError] = useState(false);
   const handleSubmit = async () => {
     const isValid = await store.getState().validateAll();
@@ -67,7 +74,12 @@ export const EditBuiltInEvaluatorDialogContent = ({
           <CodeEvaluatorForm />
         </>
       }
-      right={<EvaluatorDatasetTestPanel />}
+      right={
+        <DatasetEvaluatorTestBench
+          builtInEvaluatorId={builtInEvaluatorId}
+          requiredVariables={requiredVariables}
+        />
+      }
     />
   );
 };

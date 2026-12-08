@@ -39,9 +39,8 @@ import {
 } from "@phoenix/components";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
 import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
-import { CodeEvaluatorTestSection } from "@phoenix/components/evaluators/CodeEvaluatorTestSection";
 import { extractCodeEvaluatorVariables } from "@phoenix/components/evaluators/codeEvaluatorUtils";
-import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
@@ -527,15 +526,13 @@ export const EditCodeEvaluatorDialogContent = ({
       }
       leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="code" />}
       right={
-        <EvaluatorDatasetTestPanel
-          testSection={
-            <CodeEvaluatorTestSection
-              sourceCode={sourceCode}
-              language={language}
-              sandboxConfigId={selectedSandboxConfigId}
-              isDraftMounted={isDraftMounted}
-            />
-          }
+        <DatasetEvaluatorTestBench
+          inlineCode={{
+            language,
+            sourceCode,
+            sandboxConfigId: selectedSandboxConfigId,
+          }}
+          agentTest={{ kind: "code", isDraftMounted }}
         />
       }
     />

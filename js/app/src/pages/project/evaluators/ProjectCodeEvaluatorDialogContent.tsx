@@ -2,14 +2,12 @@ import type { ReactNode } from "react";
 
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
+import type { EvaluatorPreviewInlineCode } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import {
   ProjectCodeEvaluatorFormSections,
   ProjectEvaluatorInputMappingDock,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
-import {
-  ProjectEvaluatorScopePanel,
-  type ProjectEvaluatorInlineCode,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
+import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   type ProjectEvaluatorSubmitGateInput,
   useProjectEvaluatorSubmitGate,
@@ -48,7 +46,7 @@ export const ProjectCodeEvaluatorDialogContent = ({
   /** The evaluator parameters that must resolve before execution. */
   requiredVariables: string[];
   codeDefinition?: ReactNode;
-  inlineCode?: ProjectEvaluatorInlineCode;
+  inlineCode?: EvaluatorPreviewInlineCode;
   scope: ProjectEvaluatorScope;
   onScopeChange: (scope: ProjectEvaluatorScope) => void;
   /**

@@ -7,7 +7,7 @@ import {
   TriggerWrap,
 } from "@phoenix/components";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
-import { formatElapsedShort } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 export type ProjectEvaluatorQueuedWork = {
   queuedCount: number;

@@ -6,12 +6,12 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
-  formatDurationShort,
   formatEvaluationDelay,
   formatEvaluationTargetPlural,
   formatSamplingRate,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { assertUnreachable } from "@phoenix/typeUtils";
+import { formatDurationShort } from "@phoenix/utils/timeFormatUtils";
 
 /** The run summary fields a status cell reads. */
 export type ProjectEvaluatorStatusFields = {

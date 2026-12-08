@@ -1,9 +1,9 @@
 import { useState, useTransition } from "react";
 
-import type { RecordedRunRow } from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
-
-/** The first page fits the record table without scrolling. */
-export const NUM_RECORDS_PER_PAGE = 10;
+import {
+  NUM_RECORDS_PER_PAGE,
+  type RecordedRunRow,
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 
 type LoadMoreState = {
   /** Trimmed, as the record query sends it. */

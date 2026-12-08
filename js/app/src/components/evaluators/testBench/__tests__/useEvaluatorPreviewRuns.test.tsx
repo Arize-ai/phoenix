@@ -3,9 +3,9 @@ import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
 import type * as RelayRuntime from "relay-runtime";
 
+import type { RecordedRunRow } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import { useEvaluatorPreviewRuns } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { useEvaluatorPreviewRuns } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
-import type { RecordedRunRow } from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
 import { DEFAULT_CODE_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 
 const { subscribe, dispose } = vi.hoisted(() => ({
@@ -208,5 +208,20 @@ describe("useEvaluatorPreviewRuns with overlapping runs on one row", () => {
     expect(finished).toEqual([
       expect.objectContaining({ status: "error", message: "boom" }),
     ]);
+  });
+
+  it("reports every GraphQL error the preview stream returns", async () => {
+    await act(async () => {
+      void previewRuns.runOnRows([row("x")]);
+    });
+    await act(async () =>
+      subscription(0).onError([
+        { message: "Unknown decision version" },
+        { message: "Missing credentials" },
+      ])
+    );
+    expect(previewRuns.runError).toBe(
+      "Unknown decision version\nMissing credentials"
+    );
   });
 });

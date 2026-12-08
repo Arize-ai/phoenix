@@ -18,10 +18,10 @@ import {
   formatQueueCount,
   MAX_QUEUE_COUNT,
 } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
-import { formatElapsedShort } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { StatItem } from "@phoenix/pages/project/TableAside";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { intFormatter } from "@phoenix/utils/numberFormatUtils";
+import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /**
  * Pieces shared by the project evaluators strip and the server-wide project

@@ -642,38 +642,23 @@ test.describe.serial("Code Evaluators", () => {
     ).toBeVisible();
   });
 
-  test("can open test evaluator section and verify UI elements", async ({
-    page,
-  }) => {
+  test("lists the dataset's examples on the test bench", async ({ page }) => {
     await gotoDatasetEvaluators(page, datasetName);
     await openEvaluatorEditor(page, evaluatorWithDescriptionName);
 
     const dialog = page.getByTestId("dialog");
-
-    // Ensure a sandbox is set so the Test button has a runtime to call.
-    const sandboxTrigger = selectTrigger(dialog, "Sandbox");
-    if ((await sandboxTrigger.textContent())?.includes("Select a sandbox")) {
-      await selectSandbox(page, dialog, pythonSandboxName);
-    }
-
-    // The test is always shown on the form's right side (no disclosure to
-    // expand), headed like every evaluator form's test, so its contents are
-    // visible without any interaction.
+    const bench = dialog.getByTestId("dataset-evaluator-test-bench");
     await expect(
-      dialog.getByRole("heading", { name: "Test with an Example" })
+      bench.getByRole("heading", { name: "Examples" })
     ).toBeVisible();
-
-    const testButton = dialog.getByRole("button", {
-      name: "Test",
-      exact: true,
-    });
-    await expect(testButton).toBeVisible();
-
-    // The descriptive copy next to the Test button.
     await expect(
-      dialog.getByText(
-        "Run your evaluator against the example data to verify it works correctly"
-      )
+      bench.getByRole("table", { name: `Examples in ${datasetName}` })
+    ).toBeVisible();
+    await expect(
+      bench.getByRole("button", { name: "Test all 1" })
+    ).toBeVisible();
+    await expect(
+      dialog.getByTestId("evaluator-record-inspector")
     ).toBeVisible();
 
     // Note: actually running the test requires a working sandbox runtime,

@@ -42,13 +42,11 @@ import {
   EvaluationQueueStrip,
   QUEUE_STATUS_LEGEND,
 } from "@phoenix/pages/project/evaluators/EvaluationQueueStrip";
-import {
-  formatElapsedShort,
-  formatEvaluationTarget,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import { formatEvaluationTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { useClosedTimeRange } from "@phoenix/pages/project/metrics/useClosedTimeRange";
 import { StatItem } from "@phoenix/pages/project/TableAside";
 import { costFormatter } from "@phoenix/utils/numberFormatUtils";
+import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /**
  * Refetches the queue stats at once. Provided by the evaluators page, and

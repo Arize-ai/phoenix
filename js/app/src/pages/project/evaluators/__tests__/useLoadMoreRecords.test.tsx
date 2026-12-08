@@ -1,11 +1,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-import type { RecordedRunRow } from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
 import {
   NUM_RECORDS_PER_PAGE,
-  useLoadMoreRecords,
-} from "@phoenix/pages/project/evaluators/useLoadMoreRecords";
+  type RecordedRunRow,
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import { useLoadMoreRecords } from "@phoenix/pages/project/evaluators/useLoadMoreRecords";
 
 type LoadMoreRecords = ReturnType<typeof useLoadMoreRecords>;
 

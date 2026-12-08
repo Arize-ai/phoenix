@@ -1,6 +1,6 @@
 import { css } from "@emotion/react";
 import type { ReactNode } from "react";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { Alert, Button, Icon, Icons, Text, Token } from "@phoenix/components";
 import {
@@ -14,58 +14,25 @@ import {
   materializeEvaluatorContext,
 } from "@phoenix/components/evaluators/evaluatorContext";
 import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
+import {
+  type EvaluatorMappingDiagnostic,
+  getRecordMappingDiagnostics,
+} from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
 import {
   EVALUATOR_SLOT_NAMES,
   type EvaluatorSlotName,
 } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
-import {
-  useEvaluatorStore,
-  useEvaluatorStoreInstance,
-} from "@phoenix/contexts/EvaluatorContext";
+import { unwrapSingleStringValue } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import { hasEvaluatorMappingSourceShape } from "@phoenix/components/evaluators/testBench/useEvaluatorMappingSourceBoundToRow";
+import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import { getEvaluatorMetadataEntries } from "@phoenix/pages/project/evaluators/evaluatorBoundVariables";
-import { unwrapSingleStringValue } from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
 import {
   formatMissingBindingMessage,
-  getProjectEvaluatorMappingDiagnostics,
-  type ProjectEvaluatorMappingDiagnostic,
   type ProjectEvaluatorRecordKind,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
-import type {
-  EvaluatorInputMapping,
-  EvaluatorMappingSource,
-} from "@phoenix/types";
+import type { EvaluatorInputMapping } from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
-
-/**
- * What each declared variable resolves to on one record. An evaluator that
- * declares no variables has nothing to check: it is not handed the record's
- * fields on their behalf, so none are listed for it.
- *
- * The one place this is derived per record: the row's missing count and the
- * inspector's list both read it. (The dock's counter asks a different
- * question, which variables have nothing to read on any record, and is
- * `useUnboundRequiredVariables`.)
- */
-export function getRecordMappingDiagnostics({
-  context,
-  inputMapping,
-  declaredVariables,
-  requiredVariables,
-}: {
-  context: unknown;
-  inputMapping: EvaluatorInputMapping;
-  declaredVariables: readonly string[];
-  requiredVariables?: readonly string[];
-}): ProjectEvaluatorMappingDiagnostic[] {
-  return getProjectEvaluatorMappingDiagnostics({
-    context,
-    pathMapping: inputMapping.pathMapping,
-    literalMapping: inputMapping.literalMapping,
-    variables: [...declaredVariables],
-    requiredVariables: requiredVariables && [...requiredVariables],
-  });
-}
 
 /** What one record hands the evaluator, and what in the mapping could not bind. */
 export type EvaluatorRecordInputs = {
@@ -75,7 +42,7 @@ export type EvaluatorRecordInputs = {
    * the most rows and so goes last.
    */
   values: Record<string, unknown>;
-  diagnostics: ProjectEvaluatorMappingDiagnostic[];
+  diagnostics: EvaluatorMappingDiagnostic[];
 };
 
 const LEADING_SLOT_NAMES: readonly EvaluatorSlotName[] = ["input", "output"];
@@ -104,13 +71,14 @@ export function getEvaluatorRecordInputs({
     declaredVariables,
     requiredVariables,
   });
-  const evaluationContext = hasEvaluatorMappingSourceShape(context)
-    ? materializeEvaluatorContext({
-        recordKind,
-        evaluatorMappingSource: { recordKind, source: context },
-        inputMapping,
-      })
-    : null;
+  const evaluationContext =
+    hasEvaluatorMappingSourceShape<ProjectEvaluatorRecordKind>(context)
+      ? materializeEvaluatorContext({
+          recordKind,
+          evaluatorMappingSource: { recordKind, source: context },
+          inputMapping,
+        })
+      : null;
   const slotValues = evaluationContext?.values ?? {};
   const source = isStringKeyedObject(context) ? context : {};
   const values: Record<string, unknown> = {};
@@ -160,7 +128,7 @@ export function getEvaluatorRecordInputs({
 /** One declared variable: where it reads from, and what it read here. */
 export type EvaluatorVariableBinding = {
   variable: string;
-  status: ProjectEvaluatorMappingDiagnostic["status"];
+  status: EvaluatorMappingDiagnostic["status"];
   /**
    * `default` is a slot reading the record field of its own name, `same-name`
    * an authored variable doing the same, `mapped` a path the author wrote,
@@ -173,7 +141,7 @@ export type EvaluatorVariableBinding = {
   value?: unknown;
   hasValue: boolean;
   /** What the binding check said, for the shared wording of a failure. */
-  diagnostic: ProjectEvaluatorMappingDiagnostic;
+  diagnostic: EvaluatorMappingDiagnostic;
   /**
    * A path that does not parse while its field has focus is still being
    * typed, so it is shown without a verdict rather than flagged.
@@ -682,50 +650,4 @@ function orderMetadataForReading(
     }
   }
   return ordered;
-}
-
-/**
- * Binds the mapping source to the open row's context, so the input mapping is
- * authored and diagnosed against the value a Run would actually send.
- *
- * The row object is rebuilt every render, and a session keeps its key while its
- * context changes under it — a refresh, a preview-window change, or a load-more
- * can all return a new transcript for the same row. Keying on what the context
- * says rather than on the row's identity follows the value, not the row.
- *
- * The record kind comes from the list the row renders in and is bound with the
- * context, so a target switch that remounts a cached list binds a record the
- * store reads as what it is, whichever of this and the target's record kind
- * effect runs first.
- */
-export function useEvaluatorMappingSourceBoundToRow({
-  recordKind,
-  rowKey,
-  context,
-}: {
-  recordKind: ProjectEvaluatorRecordKind;
-  rowKey: string | null;
-  context: unknown;
-}) {
-  const evaluatorStore = useEvaluatorStoreInstance();
-  const contextIdentity = useMemo(
-    () => (context == null ? null : JSON.stringify(context)),
-    [context]
-  );
-  const syncMappingSource = useEffectEvent(() => {
-    if (hasEvaluatorMappingSourceShape(context)) {
-      evaluatorStore
-        .getState()
-        .setEvaluatorMappingSource({ recordKind, source: context });
-    }
-  });
-  useEffect(() => {
-    syncMappingSource();
-  }, [recordKind, rowKey, contextIdentity]);
-}
-
-export function hasEvaluatorMappingSourceShape(
-  value: unknown
-): value is EvaluatorMappingSource<ProjectEvaluatorRecordKind> {
-  return isStringKeyedObject(value) && isStringKeyedObject(value.metadata);
 }

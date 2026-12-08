@@ -10,7 +10,7 @@ import type {
   FinishedRecordedRun,
   RecordedRunEntry,
   RecordedRunRow,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 
 function makeRow(recordId: string): RecordedRunRow {
   return {

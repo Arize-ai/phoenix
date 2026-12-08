@@ -3,6 +3,15 @@ import type { ComponentType } from "react";
 import { Suspense } from "react";
 import { graphql, useLazyLoadQuery } from "react-relay";
 
+import {
+  getContextSnippet,
+  type RecordedRunRow,
+  SAMPLE_ROW_KEY,
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import type {
+  EvaluatorPreviewDecision,
+  EvaluatorPreviewInlineCode,
+} from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 import type { ProjectEvaluatorScopePanelCountQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorScopePanelCountQuery.graphql";
 import type { ProjectEvaluatorScopePanelSessionCountQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorScopePanelSessionCountQuery.graphql";
@@ -11,19 +20,12 @@ import type { ProjectEvaluatorScopePanelSpansQuery } from "@phoenix/pages/projec
 import type { ProjectEvaluatorScopePanelTraceCountQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorScopePanelTraceCountQuery.graphql";
 import type { ProjectEvaluatorScopePanelTracesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorScopePanelTracesQuery.graphql";
 import {
-  type ProjectEvaluatorDecisionPreview,
-  type ProjectEvaluatorInlineCode,
   ProjectEvaluatorTestBench,
   ProjectEvaluatorTestBenchFallback,
   type TestBenchHeaderProps,
   type TimeWindow,
   useProjectEvaluatorPreview,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
-import {
-  getContextSnippet,
-  type RecordedRunRow,
-  SAMPLE_ROW_KEY,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
 import {
   type ProjectEvaluatorRecordKind,
   type ProjectEvaluatorScope,
@@ -42,11 +44,6 @@ import {
   getTraceDetailsPath,
 } from "@phoenix/utils/urlUtils";
 
-export type {
-  ProjectEvaluatorDecisionPreview,
-  ProjectEvaluatorInlineCode,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
-
 type MatchedCountLineProps = {
   projectId: string;
   filterCondition: string;
@@ -58,8 +55,8 @@ type RecordSourceProps = TestBenchHeaderProps & {
   filterCondition: string;
   timeWindow: TimeWindow;
   codeEvaluatorId?: string;
-  inlineCode?: ProjectEvaluatorInlineCode;
-  decision?: ProjectEvaluatorDecisionPreview;
+  inlineCode?: EvaluatorPreviewInlineCode;
+  decision?: EvaluatorPreviewDecision;
   playgroundStore?: ReturnType<typeof usePlaygroundStore>;
   requiredVariables?: string[];
 };
@@ -95,8 +92,8 @@ export const ProjectEvaluatorScopePanel = ({
   projectId: string;
   scope: ProjectEvaluatorScope;
   codeEvaluatorId?: string;
-  inlineCode?: ProjectEvaluatorInlineCode;
-  decision?: ProjectEvaluatorDecisionPreview;
+  inlineCode?: EvaluatorPreviewInlineCode;
+  decision?: EvaluatorPreviewDecision;
   requiredVariables?: string[];
 }) => {
   const { timeWindow } = useProjectEvaluatorPreview();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { graphql, useMutation } from "react-relay";
 
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { DecisionEvaluatorDraftProvider } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import { DecisionEvaluatorForm } from "@phoenix/components/evaluators/decision/DecisionEvaluatorForm";
 import {
@@ -13,18 +14,13 @@ import {
   DecisionEvaluatorValidationError,
   useDecisionEvaluatorSave,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorSave";
-import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
-import {
-  EvaluatorPreviewSection,
-  getEvaluatorPreviewHelpText,
-} from "@phoenix/components/evaluators/EvaluatorOutputPreview";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
-import { useEvaluatorPreview } from "@phoenix/components/evaluators/useEvaluatorPreview";
+import { toDecisionPreview } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
@@ -65,9 +61,8 @@ function DecisionDatasetEvaluatorFormContent({
   );
   const draft = useDecisionEvaluatorDraft({ initialEvaluator });
   const isDraftReady = !draft.isLoading && draft.isVersionReady;
-  const { getInputMapping, buildCreateInput, buildUpdateInput } =
+  const { buildCreateInput, buildUpdateInput } =
     useDecisionEvaluatorSave(draft);
-  const preview = useEvaluatorPreview();
   const [submitError, setSubmitError] = useState<string | undefined>();
   const [showValidationError, setShowValidationError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -116,17 +111,6 @@ function DecisionDatasetEvaluatorFormContent({
       }
     `);
 
-  const previewName = bindingName || "decision_preview";
-  const onTest = () =>
-    void preview.run(() => ({
-      evaluator: {
-        inlineDecisionEvaluator: {
-          name: previewName,
-          ...draft.getTestDefinition(),
-        },
-      },
-      inputMapping: getInputMapping(),
-    }));
   const onSubmit = async () => {
     if (!isDraftReady) return;
     setSubmitError(undefined);
@@ -172,7 +156,6 @@ function DecisionDatasetEvaluatorFormContent({
           draft.questions,
           draft.policy
         ),
-        evaluatorName: previewName,
       }}
     >
       <EvaluatorFormDialogContent
@@ -204,16 +187,7 @@ function DecisionDatasetEvaluatorFormContent({
         }
         leftDock={<DatasetEvaluatorInputMappingDock evaluatorKind="decision" />}
         right={
-          <EvaluatorDatasetTestPanel
-            testSection={
-              <EvaluatorPreviewSection
-                preview={preview}
-                onTest={onTest}
-                helpText={getEvaluatorPreviewHelpText("DECISION")}
-                isDisabled={!isDraftReady || isSubmitting}
-              />
-            }
-          />
+          <DatasetEvaluatorTestBench decision={toDecisionPreview(draft)} />
         }
         renderInputVariables={(form) => (
           <EvaluatorInputVariablesProvider variables={draft.variables}>

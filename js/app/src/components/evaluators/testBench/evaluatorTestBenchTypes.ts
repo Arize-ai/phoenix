@@ -61,6 +61,9 @@ export type RecordedRunRow = {
 
 export const SAMPLE_ROW_KEY = "__sample__";
 
+/** The first page fits the record table without scrolling. */
+export const NUM_RECORDS_PER_PAGE = 10;
+
 /**
  * What the Result column and the inspector say about one row, checked in the
  * order a test would fail: a record nothing can run on, a run in flight, a

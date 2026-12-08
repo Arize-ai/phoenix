@@ -1,7 +1,7 @@
 import type {
   FinishedRecordedRun,
   RecordedRunEntry,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import type { ProjectEvaluatorTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import type { AgentClientActionResult } from "@phoenix/store/agentStore";
 
