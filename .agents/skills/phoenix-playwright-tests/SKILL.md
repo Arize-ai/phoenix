@@ -172,6 +172,40 @@ const systemTextbox = systemSection
 await systemTextbox.fill("content");
 ```
 
+## Tests That Change Per-User State
+
+The tests of a spec run in parallel, in each browser project, against one server, and they share the users in the table above. A test that changes state that belongs to one user, such as that user's sessions, API keys or pending requests, breaks the other tests that use the same user. `test.describe.serial` does not prevent this, because the browser projects still run at the same time.
+
+Create a user for the test through the admin API, then sign in as that user:
+
+```typescript
+const adminContext = await browser.newContext({
+  baseURL,
+  storageState: "playwright/.auth/admin.json",
+});
+const createdUser = await adminContext.request.post("/v1/users", {
+  data: {
+    user: {
+      email,
+      username,
+      role: "MEMBER",
+      auth_method: "LOCAL",
+      password: initialPassword,
+    },
+    send_welcome_email: false,
+  },
+});
+expect(createdUser.status()).toBe(201);
+```
+
+A new user must replace the initial password at the first login.
+
+Before you open the PR, run a new spec without `--project`, so that all browser projects run at the same time, and with the default workers. A run with `--project=chromium` or `--workers=1` hides this kind of failure.
+
+```bash
+pnpm exec playwright test tests/example.spec.ts --reporter=list
+```
+
 ## Serial Tests (Shared State)
 
 Use `test.describe.serial` when tests depend on each other:
