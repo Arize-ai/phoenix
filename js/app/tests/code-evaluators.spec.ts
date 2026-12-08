@@ -649,7 +649,7 @@ test.describe.serial("Code Evaluators", () => {
     const dialog = page.getByTestId("dialog");
     const bench = dialog.getByTestId("dataset-evaluator-test-bench");
     await expect(
-      bench.getByRole("heading", { name: "Examples" })
+      bench.getByRole("heading", { name: "Examples", exact: true })
     ).toBeVisible();
     await expect(
       bench.getByRole("table", { name: `Examples in ${datasetName}` })
