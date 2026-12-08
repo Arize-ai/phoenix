@@ -9,6 +9,7 @@ from .legacy_agents import create_legacy_agents_router
 from .oauth2 import router as oauth2_router
 from .oauth2_authorization_server import oauth2_router as oauth2_as_router
 from .oauth2_authorization_server import router as oauth2_as_well_known_router
+from .qr_sign_in import router as qr_sign_in_router
 from .v1 import create_v1_router
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "oauth2_as_router",
     "oauth2_as_well_known_router",
     "oauth2_router",
+    "qr_sign_in_router",
 ]

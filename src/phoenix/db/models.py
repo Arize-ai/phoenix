@@ -2577,6 +2577,39 @@ class OAuth2AuthorizationCode(HasId):
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
+class QrSignInRequest(HasId):
+    """A signed-in user's request to sign in another device by scanning a QR code.
+
+    The QR code carries a single-use code. The scanning device claims the request with that
+    code and receives a claim token and a confirmation code to display. The user who created
+    the request approves it by entering the confirmation code, after which the claiming device
+    redeems its claim token for a browser session and the row is deleted.
+
+    Neither the code nor the claim token is stored — only their SHA-256 hashes.
+    """
+
+    __tablename__ = "qr_sign_in_requests"
+    code_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user: Mapped["User"] = relationship("User")
+    # Set when a device claims the request. A claimed request cannot be claimed again.
+    claim_token_hash: Mapped[Optional[str]] = mapped_column(
+        String, unique=True, index=True, nullable=True
+    )
+    confirmation_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    claimant_user_agent: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    claimant_ip_address: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # Set when the user who created the request approves the claiming device.
+    approved_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False, index=True)
+    __table_args__ = (dict(sqlite_autoincrement=True),)
+
+
 class RefreshToken(HasId):
     __tablename__ = "refresh_tokens"
     user_id: Mapped[int] = mapped_column(

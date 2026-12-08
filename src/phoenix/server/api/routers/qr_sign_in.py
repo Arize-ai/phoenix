@@ -1,0 +1,279 @@
+"""QR code sign-in: a signed-in user signs in another device by showing it a QR code.
+
+1. The signed-in device creates a request and shows its single-use code as a QR code.
+2. The other device scans the code and claims the request. It receives a claim token in a
+   cookie and a confirmation code to display.
+3. The user approves the request on the signed-in device by entering the confirmation code.
+4. The other device redeems its claim token for a browser session.
+"""
+
+from datetime import datetime, timedelta, timezone
+from secrets import randbelow, token_urlsafe
+from typing import Literal, Optional
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import joinedload
+from starlette.responses import JSONResponse
+
+from phoenix.auth import (
+    PHOENIX_ACCESS_TOKEN_COOKIE_NAME,
+    PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME,
+    ClaimSetStatus,
+    delete_qr_sign_in_claim_cookie,
+    set_qr_sign_in_claim_cookie,
+)
+from phoenix.config import get_env_disable_rate_limit
+from phoenix.db import models
+from phoenix.server.api.routers.auth import create_auth_response
+from phoenix.server.bearer_auth import PhoenixUser
+from phoenix.server.oauth2_authorization_server import hash_authorization_code
+from phoenix.server.rate_limiters import ServerRateLimiter, fastapi_ip_rate_limiter
+from phoenix.server.types import AccessTokenClaims
+
+_SCAN_TTL = timedelta(minutes=2)
+"""How long a new request waits for a device to scan its code."""
+_APPROVAL_TTL = timedelta(minutes=2)
+"""How long a claimed request waits for the user to approve it."""
+_REDEMPTION_TTL = timedelta(minutes=1)
+"""How long an approved request waits for the claiming device to redeem it."""
+_USER_AGENT_MAX_LENGTH = 256
+_NO_STORE_HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+
+_claim_rate_limiter = fastapi_ip_rate_limiter(
+    ServerRateLimiter(
+        per_second_rate_limit=0.2,
+        enforcement_window_seconds=60,
+        partition_seconds=60,
+        active_partitions=2,
+    ),
+    paths=["/auth/qr-sign-in/claim"],
+)
+
+router = APIRouter(
+    prefix="/auth/qr-sign-in",
+    include_in_schema=False,
+    dependencies=[] if get_env_disable_rate_limit() else [Depends(_claim_rate_limiter)],
+)
+
+
+class QrSignInClaim(BaseModel):
+    code: str = Field(min_length=1)
+
+
+class QrSignInApproval(BaseModel):
+    confirmation_code: str = Field(min_length=1)
+
+
+@router.post("/requests")
+async def create_qr_sign_in_request(request: Request) -> JSONResponse:
+    """Create the signed-in user's request, replacing any request they already have."""
+    user_id = _get_browser_session_user_id(request)
+    code = token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + _SCAN_TTL
+    async with request.app.state.db() as session:
+        await session.execute(
+            sa.delete(models.QrSignInRequest).where(models.QrSignInRequest.user_id == user_id)
+        )
+        qr_sign_in_request = models.QrSignInRequest(
+            code_hash=hash_authorization_code(code),
+            user_id=user_id,
+            expires_at=expires_at,
+        )
+        session.add(qr_sign_in_request)
+        await session.flush()
+        request_id = qr_sign_in_request.id
+    return JSONResponse(
+        {"id": request_id, "code": code, "expires_at": expires_at.isoformat()},
+        status_code=201,
+        headers=_NO_STORE_HEADERS,
+    )
+
+
+@router.get("/requests/{request_id}")
+async def get_qr_sign_in_request(request: Request, request_id: int) -> JSONResponse:
+    """Report whether a device has claimed the signed-in user's request, and which device."""
+    user_id = _get_browser_session_user_id(request)
+    async with request.app.state.db() as session:
+        qr_sign_in_request = await session.scalar(
+            sa.select(models.QrSignInRequest).where(
+                models.QrSignInRequest.id == request_id,
+                models.QrSignInRequest.user_id == user_id,
+                models.QrSignInRequest.expires_at > datetime.now(timezone.utc),
+            )
+        )
+    if qr_sign_in_request is None:
+        raise _REQUEST_NOT_FOUND
+    status: Literal["pending", "claimed", "approved"]
+    if qr_sign_in_request.approved_at is not None:
+        status = "approved"
+    elif qr_sign_in_request.claim_token_hash is not None:
+        status = "claimed"
+    else:
+        status = "pending"
+    return JSONResponse(
+        {
+            "status": status,
+            "expires_at": qr_sign_in_request.expires_at.isoformat(),
+            "claimant_user_agent": qr_sign_in_request.claimant_user_agent,
+            "claimant_ip_address": qr_sign_in_request.claimant_ip_address,
+        },
+        headers=_NO_STORE_HEADERS,
+    )
+
+
+@router.post("/requests/{request_id}/approve")
+async def approve_qr_sign_in_request(
+    request: Request, request_id: int, approval: QrSignInApproval
+) -> Response:
+    """Approve the claiming device if the confirmation code it displays was entered correctly.
+
+    A wrong confirmation code cancels the request, so the code cannot be guessed by retrying.
+    """
+    user_id = _get_browser_session_user_id(request)
+    now = datetime.now(timezone.utc)
+    is_owned_request = sa.and_(
+        models.QrSignInRequest.id == request_id,
+        models.QrSignInRequest.user_id == user_id,
+    )
+    async with request.app.state.db() as session:
+        approved_request_id = await session.scalar(
+            sa.update(models.QrSignInRequest)
+            .where(
+                is_owned_request,
+                models.QrSignInRequest.expires_at > now,
+                models.QrSignInRequest.claim_token_hash.is_not(None),
+                models.QrSignInRequest.approved_at.is_(None),
+                models.QrSignInRequest.confirmation_code == approval.confirmation_code,
+            )
+            .values(approved_at=now, expires_at=now + _REDEMPTION_TTL)
+            .returning(models.QrSignInRequest.id)
+        )
+        if approved_request_id is None:
+            await session.execute(sa.delete(models.QrSignInRequest).where(is_owned_request))
+    if approved_request_id is None:
+        raise HTTPException(
+            status_code=400,
+            detail="The sign-in request could not be approved. Create a new QR code to try again.",
+        )
+    return Response(status_code=204)
+
+
+@router.delete("/requests/{request_id}")
+async def delete_qr_sign_in_request(request: Request, request_id: int) -> Response:
+    """Cancel the signed-in user's request, which denies any device that claimed it."""
+    user_id = _get_browser_session_user_id(request)
+    async with request.app.state.db() as session:
+        await session.execute(
+            sa.delete(models.QrSignInRequest).where(
+                models.QrSignInRequest.id == request_id,
+                models.QrSignInRequest.user_id == user_id,
+            )
+        )
+    return Response(status_code=204)
+
+
+@router.post("/claim")
+async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JSONResponse:
+    """Claim a request for the scanning device. A request can be claimed once."""
+    claim_token = token_urlsafe(32)
+    confirmation_code = f"{randbelow(100):02d}"
+    now = datetime.now(timezone.utc)
+    user_agent = request.headers.get("user-agent")
+    client = request.client
+    async with request.app.state.db() as session:
+        claimed_request_id = await session.scalar(
+            sa.update(models.QrSignInRequest)
+            .where(
+                models.QrSignInRequest.code_hash == hash_authorization_code(claim.code),
+                models.QrSignInRequest.claim_token_hash.is_(None),
+                models.QrSignInRequest.expires_at > now,
+            )
+            .values(
+                claim_token_hash=hash_authorization_code(claim_token),
+                confirmation_code=confirmation_code,
+                claimant_user_agent=user_agent[:_USER_AGENT_MAX_LENGTH] if user_agent else None,
+                claimant_ip_address=client.host if client is not None else None,
+                expires_at=now + _APPROVAL_TTL,
+            )
+            .returning(models.QrSignInRequest.id)
+        )
+    if claimed_request_id is None:
+        raise HTTPException(status_code=404, detail="This QR code is no longer valid.")
+    response = JSONResponse(
+        {"confirmation_code": confirmation_code},
+        headers=_NO_STORE_HEADERS,
+    )
+    return set_qr_sign_in_claim_cookie(
+        response=response, claim_token=claim_token, max_age=_APPROVAL_TTL + _REDEMPTION_TTL
+    )
+
+
+@router.post("/redeem")
+async def redeem_qr_sign_in_request(request: Request) -> Response:
+    """Sign in the claiming device once its request is approved.
+
+    Responds 202 while the request awaits approval, so the device can ask again.
+    """
+    claim_token = request.cookies.get(PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME)
+    if not claim_token:
+        raise _REQUEST_NOT_FOUND
+    now = datetime.now(timezone.utc)
+    is_claimed_request = sa.and_(
+        models.QrSignInRequest.claim_token_hash == hash_authorization_code(claim_token),
+        models.QrSignInRequest.expires_at > now,
+    )
+    user: Optional[models.User] = None
+    async with request.app.state.db() as session:
+        # The request is single-use: the conditional DELETE ... RETURNING decides which of
+        # two concurrent redemptions receives the session.
+        user_id = await session.scalar(
+            sa.delete(models.QrSignInRequest)
+            .where(is_claimed_request, models.QrSignInRequest.approved_at.is_not(None))
+            .returning(models.QrSignInRequest.user_id)
+        )
+        if user_id is None:
+            is_awaiting_approval = await session.scalar(
+                sa.select(sa.exists().where(is_claimed_request))
+            )
+        else:
+            user = await session.scalar(
+                sa.select(models.User)
+                .where(models.User.id == user_id)
+                .options(joinedload(models.User.role))
+            )
+    if user is None:
+        if is_awaiting_approval:
+            return JSONResponse({"status": "pending"}, status_code=202, headers=_NO_STORE_HEADERS)
+        return delete_qr_sign_in_claim_cookie(
+            JSONResponse({"detail": _REQUEST_NOT_FOUND.detail}, status_code=404)
+        )
+    response = await create_auth_response(request, user)
+    return delete_qr_sign_in_claim_cookie(response)
+
+
+_REQUEST_NOT_FOUND = HTTPException(
+    status_code=404,
+    detail="The sign-in request was denied or has expired.",
+)
+
+
+def _get_browser_session_user_id(request: Request) -> int:
+    """Return the user of the browser session making the request, or respond 401.
+
+    Only a browser session can sign in another device. An API key or an OAuth2 client's
+    token cannot, because that would turn a scoped credential into a full browser session.
+    """
+    user = request.user
+    if (
+        request.cookies.get(PHOENIX_ACCESS_TOKEN_COOKIE_NAME)
+        and "authorization" not in request.headers
+        and isinstance(user, PhoenixUser)
+        and isinstance(user.claims, AccessTokenClaims)
+        and user.claims.status is ClaimSetStatus.VALID
+        and user.claims.attributes is not None
+        and user.claims.attributes.grant_id is None
+    ):
+        return int(user.identity)
+    raise HTTPException(status_code=401, detail="Sign in to Phoenix in this browser first.")
