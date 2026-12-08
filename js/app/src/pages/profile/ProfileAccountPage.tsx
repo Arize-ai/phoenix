@@ -1,7 +1,7 @@
 import { Flex } from "@phoenix/components";
 import { useViewer } from "@phoenix/contexts/ViewerContext";
 
-import { QrSignInCard } from "./QrSignInCard";
+import { QrSignInCard } from "./qrSignIn/QrSignInCard";
 import { ViewerProfileCard } from "./ViewerProfileCard";
 
 export function ProfileAccountPage() {
