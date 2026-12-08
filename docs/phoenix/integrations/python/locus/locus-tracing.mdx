@@ -5,7 +5,7 @@ description: "Send Locus agent runs to Phoenix to inspect model calls, tool call
 
 [Locus](https://locusagents.ai/) (`locus-sdk`) is an open-source Python SDK from Oracle for AI agents and multi-agent workflows. It supports OCI Generative AI, OpenAI, Anthropic, and OpenAI-compatible servers. A policy gate can allow, hold, or deny each consequential tool call.
 
-The Locus `TelemetryHook` emits OpenTelemetry spans that follow the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Phoenix reads these spans directly. You do not need an OpenInference instrumentor.
+The Locus `TelemetryHook` emits OpenTelemetry spans that follow the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Phoenix 15.10.0 or later converts these spans to OpenInference when they arrive. See [Translating semantic conventions](/docs/phoenix/tracing/concepts-tracing/translating-conventions). You do not need an OpenInference instrumentor.
 
 ## Install
 
