@@ -1,12 +1,5 @@
 # Migrations
 
-## v22.x to v23.0.0
-
-No manual steps are needed. The startup migration creates the `qr_sign_in_requests` table, which holds the short-lived
-requests for [QR code sign-in](https://arize.com/docs/phoenix/self-hosting/features/authentication#sign-in-on-another-device-with-a-qr-code).
-A signed-in browser user can now sign in a second device from **Profile** > **Account**. To turn this feature off for
-all users, set `PHOENIX_DISABLE_QR_SIGN_IN=true`.
-
 ## v21.x to v22.0.0
 
 No manual steps are needed. v22 calculates costs for decision and embedding spans.
