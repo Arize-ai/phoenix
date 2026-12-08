@@ -533,6 +533,22 @@ class TestSpanExporters:
 
         assert exporter._endpoint == "[::1]:4317"
 
+    def test_grpc_span_exporter_targets_host_port_env_endpoint_without_scheme(self) -> None:
+        # A bare `host:port` value in the environment must resolve to the real host
+        # instead of being parsed as `scheme:path` and rendered as `None:4317`.
+        with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "localhost:6006"}):
+            exporter = GRPCSpanExporter()
+
+        assert exporter._endpoint == "localhost:4317"
+
+    def test_grpc_span_exporter_targets_bare_host_env_endpoint(self) -> None:
+        # A bare host without a port follows the same authority parsing and uses
+        # the gRPC port from PHOENIX_GRPC_PORT (4317 under the test fixture).
+        with patch.dict(os.environ, {"PHOENIX_COLLECTOR_ENDPOINT": "my-phoenix.internal"}):
+            exporter = GRPCSpanExporter()
+
+        assert exporter._endpoint == "my-phoenix.internal:4317"
+
     def test_explicit_headers_with_file_endpoint_warns_and_continues(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture
     ) -> None:
@@ -608,6 +624,19 @@ class TestEndpointNormalization:
         assert endpoint == "http://[::1]:4317"
         assert parsed.hostname == "::1"
         assert parsed.port == 4317
+
+    def test_normalized_endpoint_env_host_port_without_scheme(self) -> None:
+        from phoenix.otel.otel import _normalized_endpoint
+
+        with patch(
+            "phoenix.otel.otel.get_env_collector_endpoint",
+            return_value="localhost:6006",
+        ):
+            with patch("phoenix.otel.otel.get_env_grpc_port", return_value=4317):
+                parsed, _endpoint = _normalized_endpoint(None, use_http=False)
+
+        assert parsed.hostname == "localhost"
+        assert parsed.netloc == "localhost:4317"
 
     def test_construct_http_endpoint_preserves_path_prefix(self) -> None:
         parsed = urlparse("http://example.com/phoenix")

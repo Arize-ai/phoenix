@@ -757,7 +757,10 @@ def _normalized_endpoint(
 ) -> Tuple[ParseResult, str]:
     if endpoint is None:
         base_endpoint = get_env_collector_endpoint() or "http://localhost:6006"
-        parsed = urlparse(base_endpoint)
+        # A value without an authority marker (e.g. `localhost:6006`) must be parsed
+        # with a leading `//`, otherwise `localhost` is read as the URL scheme and
+        # the hostname resolves to None.
+        parsed = urlparse(base_endpoint if _has_scheme(base_endpoint) else f"//{base_endpoint}")
         if parsed.hostname in _KNOWN_PROVIDERS:
             parsed = _KNOWN_PROVIDERS[parsed.hostname](parsed)
         elif use_http:
