@@ -6,8 +6,8 @@ GPU-accelerated sandboxes and their capabilities.
 >
 > GPU sandboxes for Daytona v2 are coming soon.
 
-GPU sandboxes are **Linux sandboxes with one or more dedicated GPUs** attached, for training, inference, and other GPU work. The GPUs of a running sandbox are its own.
+GPU sandboxes are **Linux sandboxes with one or more dedicated GPUs** attached for GPU acceleration. They let an agent or a program train and run models without owning or managing a GPU server.
 
-GPU sandboxes run workloads that require GPU acceleration, such as model inference, training, fine-tuning, and reinforcement learning. A create request asks for a number of GPUs, and Daytona places the sandbox on a host that has enough free GPUs.
+Daytona gives each GPU sandbox its own GPUs on one host, and no other sandbox uses them while it runs. The sandbox is ephemeral, so deleting it discards its filesystem.
 
-A GPU sandbox is ephemeral: deleting it discards its filesystem. Its state can be saved as a checkpoint of its processes, memory, and GPU memory, and resumed in a new GPU sandbox. The available GPU models and GPU sandbox features and limits may change over time.
+Use GPU sandboxes to train and fine-tune models, or to run inference on them. Save a checkpoint of the running state of a sandbox, GPU memory included, to resume its work in a new GPU sandbox.

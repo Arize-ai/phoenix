@@ -2,11 +2,11 @@
 
 Sandbox runtime, network, and project isolation.
 
-Isolation is the separation of sandboxes that share the same hosts, so that each sandbox runs with its own processes, memory, filesystem, and network. An isolated sandbox sees and uses only its own resources, none of another sandbox's.
+Isolation is the separation of sandboxes that share the same hosts, each with its own processes and memory. It lets untrusted code run on shared hardware, and it limits what that code can do to the host and the other sandboxes while the boundary holds.
 
-Sandboxes are isolated by default. The sandbox is the unit of isolation: many sandboxes share hardware, and each one keeps its state to itself. Each sandbox is a hardware-isolated virtual machine with its own kernel, and code in it cannot read another sandbox's filesystem or memory.
+Isolation applies to every sandbox, and the sandbox is its unit: many sandboxes share hardware, and each one keeps its state to itself. Each sandbox is a hardware-isolated virtual machine with its own kernel, and code in it cannot read another sandbox's filesystem or memory.
 
-Use the three boundaries to decide what code in a sandbox can reach. Runtime isolation covers its kernel and resources, network isolation its traffic, and project isolation its access to data and credentials. A sandbox is not on a shared network with other sandboxes, and its credentials and platform access are scoped to its project.
+Use isolation to judge what code in a sandbox can reach before you run code that you do not trust in it. To narrow its traffic further, set [network limits](./network-limits.md) on the sandbox. A sandbox shares no network with other sandboxes, and its credentials reach only its own project.
 
 | **Boundary** | **What is separated**                                        | **Methods**                                                                                                                                                       |
 | ------------ | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,10 +23,6 @@ Use the three boundaries to decide what code in a sandbox can reach. Runtime iso
 ## Runtime isolation
 
 Runtime isolation is the separation of what runs inside one sandbox from the host it executes on and from every other sandbox. Under hardware virtualization, the hypervisor on the host enforces the boundary, not the guest operating system inside the virtual machine.
-
-Runtime isolation of a sandbox is enforced by the hypervisor, not by the guest. Each sandbox runs as a virtual machine with its own kernel, filesystem, and network stack, and code inside it cannot reach other sandboxes or the host. The guest kernel sees only the resources of its own virtual machine.
-
-Size the [resources](./linux-sandboxes.md#resources) of a sandbox for the tools that run inside it, because those tools see only its own. See [hardware virtualization](../platform/sandboxes.md#virtualization) for the virtual machine monitor of each sandbox type. Raise the memory guarantee for tools that size themselves from total memory at startup.
 
 | **Resource**             | **What the guest reports**                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,10 +41,6 @@ grep MemTotal /proc/meminfo   # memory attached to the virtual machine now
 ## Network isolation
 
 Network isolation is the control of the traffic that leaves a sandbox, called egress, and the traffic that enters it, called ingress. Each direction has its own default and its own controls.
-
-Network isolation of a sandbox controls each direction separately. Sandboxes never share a network, and one sandbox reaches another only through an endpoint that the other exposes.
-
-Lock down egress with a [network policy](./network-limits.md), and open ingress per endpoint with a [preview](./preview.md) or [SSH access](./ssh-access.md). Egress is open by default, and ingress is closed until a port is exposed.
 
 | **Direction**           | **Default**                                | **Controls**                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -114,13 +106,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `NetworkPolicy` | Sets the outbound network policy.<br />**Format:** BlockAll, AllowDomains, AllowCIDRs, and OutboundProxy<br />**Example:** `&daytona.NetworkPolicySpec{BlockAll: &blockAll}` |
-| `BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false`<br />**Rules:** not `false` with AllowDomains |
-| `AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format)<br />**Rules:** not with BlockAll set to `false`<br />**Example:** `&domains` |
-| `AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format)<br />**Rules:** only with BlockAll set to `true` or with AllowDomains<br />**Example:** `[]string{"1.1.1.1/32", "208.80.152.0/22"}` |
-| `OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret<br />**Example:** `&daytona.OutboundProxySpec{URL: "https://proxy.example.com:8443"}` |
-| `URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `"https://proxy.example.com:8443"` |
-| `CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https URL, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `"PROXY_CREDENTIALS"` |
+| `NetworkPolicy` | Sets the outbound network policy.<br />**Format:** BlockAll, AllowDomains, AllowCIDRs, and OutboundProxy |
+| `NetworkPolicy.BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false` |
+| `NetworkPolicy.AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format) |
+| `NetworkPolicy.AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format) |
+| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
+| `NetworkPolicy.OutboundProxy.URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
+| `NetworkPolicy.OutboundProxy.CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
 **Inbound:**
 
@@ -170,16 +162,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `port` | Sets the sandbox port to expose.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220<br />**Example:** `3000` |
+| `port` | Sets the sandbox port to expose.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`<br />**Format:** a TCP port other than the sandbox daemon ports 2280, 2281, and 22220 |
 | `Public` | Makes the endpoint public.<br />**Default:** `false` |
 
 ## Project isolation
 
 Project isolation is the separation of tenants that share one platform, so that each tenant reaches only its own resources and credentials. Access control enforces the boundary.
-
-Project isolation of a sandbox is enforced at the boundary of its project. A sandbox and every resource it uses belong to exactly one project, and a project API key cannot see or operate on resources of another project.
-
-Use [projects](./projects.md) to separate tenants, and narrow access within a project with scoped API keys and secrets. [Organizations](./organizations.md) are the unit of membership and billing, and organization API keys are scoped to the whole organization.
 
 | **Mechanism**                                                | **What it scopes**            | **How it works**                                                                                                                                                                                                                                                 |
 | ------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -205,10 +193,10 @@ daytona key mint --project PROJECT_ID \
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--permission` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names, comma-separated or one per flag<br />**Example:** `write:sandboxes,delete:sandboxes` |
-| `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** a Go duration in whole seconds, counted from now, or an RFC 3339 timestamp<br />**Example:** `720h` |
-| `--name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters<br />**Example:** `tenant-a-key` |
-| `--project` | Selects the project that the key belongs to.<br />**Format:** a project ID or name<br />**Example:** `default` |
+| `--permission` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names, comma-separated or one per flag |
+| `--expires` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** a Go duration in whole seconds, counted from now, or an RFC 3339 timestamp |
+| `--name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters |
+| `--project` | Selects the project that the key belongs to.<br />**Format:** a project ID or name |
 
 **API:**
 
@@ -227,9 +215,9 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `project_permissions` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names<br />**Example:** `["write:sandboxes", "delete:sandboxes"]` |
-| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp<br />**Example:** `"2027-01-01T00:00:00Z"` |
-| `name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters<br />**Example:** `"tenant-a-key"` |
+| `project_permissions` | Sets the project permissions of the key.<br />**Required**<br />**Format:** [permission](./api-keys.md#scopes) names |
+| `expires_at` | Sets when the key expires.<br />**Default:** no expiry<br />**Format:** an RFC 3339 timestamp |
+| `name` | Sets the key name.<br />**Default:** `default`<br />**Maximum:** 128 characters |
 
 **Secrets:**
 
@@ -283,7 +271,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores<br />**Example:** `"MY_API_KEY"` |
-| `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Example:** `"secret-value"` |
-| `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host<br />**Example:** `[]string{"api.example.com"}` |
-| `Secrets` | Attaches project secrets by name.<br />**Example:** `[]string{"MY_API_KEY"}` |
+| `name` | Sets the secret name.<br />**Required**<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** a letter or underscore, followed by letters, digits, and underscores |
+| `value` | Sets the secret value.<br />**Required**<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
+| `AllowedDomains` | Sets the hosts that the secret may be sent to.<br />**Required**<br />**Minimum:** 1 host<br />**Maximum:** 50 hosts<br />**Format:** hostnames, or an asterisk and a period followed by a hostname to match its subdomains<br />**Value:** `[]string{"*"}` for any verified host |
+| `Secrets` | Attaches project secrets by name. |

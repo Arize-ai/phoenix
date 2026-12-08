@@ -565,7 +565,8 @@ default. See Sandbox.Restart.
 func (c *Client) Resume(ctx context.Context, id string, opts *LifecycleWaitOptions) error
 ```
 
-Resume resumes the sandbox identified by id, waiting up to 60 seconds by default.
+Resume resumes the paused sandbox identified by id, preserving memory and
+processes and waiting up to 60 seconds by default. See Sandbox.Resume.
 
 #### Client.Search
 
@@ -611,7 +612,9 @@ Snapshots returns the client's snapshot service.
 func (c *Client) Start(ctx context.Context, id string, opts *LifecycleWaitOptions) error
 ```
 
-Start starts or resumes the sandbox identified by id. See Sandbox.Start.
+Start requests a cold boot of the sandbox identified by id, discarding saved
+memory and processes. It submits start without a preflight read and returns
+API refusals unchanged. NoWait returns once accepted. See Sandbox.Start.
 
 #### Client.Stop
 

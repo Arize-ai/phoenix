@@ -2,11 +2,11 @@
 
 Export logs, traces, and metrics from sandboxes and from the Daytona SDKs over OpenTelemetry.
 
-OpenTelemetry for sandboxes covers two independent paths. Sandbox telemetry is the logs, traces, and metrics produced inside a sandbox, which are collected and can be forwarded to your own OpenTelemetry collector. SDK tracing is the client spans that the SDKs emit in your application, one for each request that they send.
+OpenTelemetry is an open standard for the telemetry that sandboxes and the programs in them produce, such as traces and metrics. It lets a team send that telemetry to the observability tools it already uses, and follow a request from an application into a sandbox.
 
-Every sandbox reports its own telemetry without setup: traces of toolbox requests, the output of its processes, and resource metrics. Programs you run in a sandbox send telemetry only when you point them at the sandbox telemetry endpoint. Daytona does not point any program at the endpoint, including instrumented services an image starts on its own, such as Docker.
+Daytona collects the telemetry that every sandbox reports about its own requests and processes, with no setup inside the sandbox. Programs in a sandbox see a telemetry endpoint, and what they send to it joins the telemetry of the sandbox. Forwarding belongs to the organization and covers every sandbox in it.
 
-SDK tracing is off by default. When it is on, each SDK request runs in a client span in your application's trace and carries W3C trace context headers. The SDKs do not install an OpenTelemetry tracer provider or exporter; your application configures both.
+Use OpenTelemetry to see sandbox telemetry in your own collector, next to the traces of the application that drives the sandboxes. To read the logs and metrics of one sandbox without a collector, see [operations](./operations.md#logs).
 
 ## Contents
 
@@ -17,7 +17,7 @@ SDK tracing is off by default. When it is on, each SDK request runs in a client 
 
 ## Send telemetry from a program
 
-Point a program in a sandbox at the telemetry endpoint to send its logs, traces, and metrics. Every process in the sandbox sees the endpoint address in the DAYTONA_OTEL_ENDPOINT environment variable. Daytona does not set the standard OpenTelemetry exporter variables, so set both of them when you start the program. Telemetry that the program sends is collected with the sandbox's own telemetry and forwarded to your collector when [telemetry forwarding](#forward-sandbox-telemetry) is set.
+Send telemetry from a program to collect it together with the telemetry of the sandbox. An OpenTelemetry exporter in a program sends its signals to the collector address that the standard exporter environment variables name.
 
 **main.go:**
 
@@ -58,11 +58,11 @@ func main() {
 
 ## Forward sandbox telemetry
 
-Forward the sandbox telemetry of an organization to your OpenTelemetry collector. Daytona forwards the logs, traces, and metrics of every sandbox in the organization to the OTLP/HTTP endpoint in the forwarding configuration. A forwarding configuration that was set before a plan change keeps forwarding until the configuration is deleted.
+Forward sandbox telemetry to send it to an OpenTelemetry collector that the organization runs. A collector receives telemetry over a standard protocol and passes it on to the tools that store and show it.
 
 ### Get the configuration
 
-Get the telemetry forwarding configuration. The response lists the names of the configured request headers; header values are write-only and never returned.
+Get the forwarding configuration to check where the telemetry of an organization goes. A get reads one resource by its identifier and changes nothing on the server.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Navigate to the **OpenTelemetry** section
@@ -87,7 +87,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 ### Set the configuration
 
-Set telemetry forwarding. Each write replaces the whole configuration, including headers.
+Set the forwarding configuration to choose the collector that receives the telemetry of an organization. A set replaces the whole stored configuration, so a setting that the new one leaves out is removed.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Click **Configure** in the **OpenTelemetry** section
@@ -112,12 +112,12 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `endpoint` | Sets the OTLP/HTTP endpoint that sandbox telemetry is forwarded to.<br />**Required**<br />**Maximum:** 2048 bytes<br />**Format:** an https URL without user info, query, or fragment, whose host is a public IP address or a name with at least one dot, other than localhost or a local name, that resolves only to public IP addresses<br />**Example:** `"https://otel.example.com"` |
-| `headers` | Sets the request headers sent to the endpoint.<br />**Default:** no headers<br />**Maximum:** 16 headers and 16 KiB of names and values<br />**Format:** a map of HTTP token header names of 1 to 128 bytes, other than transport headers, User-Agent, and names that start with Proxy-, to values of 1 to 4096 bytes of visible ASCII, space, or tab<br />**Rules:** header names unique regardless of case<br />**Value:** `"********"` for the stored value of the header<br />**Example:** `{"Authorization": "Bearer YOUR_COLLECTOR_TOKEN"}` |
+| `endpoint` | Sets the OTLP/HTTP endpoint that sandbox telemetry is forwarded to.<br />**Required**<br />**Maximum:** 2048 bytes<br />**Format:** an https URL without user info, query, or fragment, whose host is a public IP address or a name with at least one dot, other than localhost or a local name, that resolves only to public IP addresses |
+| `headers` | Sets the request headers sent to the endpoint.<br />**Default:** no headers<br />**Maximum:** 16 headers and 16 KiB of names and values<br />**Format:** a map of HTTP token header names of 1 to 128 bytes, other than transport headers, User-Agent, and names that start with Proxy-, to values of 1 to 4096 bytes of visible ASCII, space, or tab<br />**Value:** `"********"` for the stored value of the header |
 
 ### Delete the configuration
 
-Delete the telemetry forwarding configuration. Sandbox telemetry stops being forwarded.
+Delete the forwarding configuration to stop sending sandbox telemetry to the collector. Deletion removes a resource permanently, together with the data stored only in it.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Click **Disable** in the **OpenTelemetry** section
@@ -132,7 +132,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/otel-config' \
 
 ## Trace SDK requests
 
-Turn on SDK tracing to emit a client span for each request the SDK sends to Daytona. Each span is named after the HTTP method and the route template, such as daytona.post /sandboxes for a create request, and the SDK adds W3C trace context headers to the request. The spans go to the tracer provider that your application registers; without one, they are not exported.
+Trace SDK requests to see each call that an application makes to the platform as a span in its trace. A span records one operation with its start and end, and trace context headers link it to the spans of the services that it calls.
 
 Each span has the following attributes:
 

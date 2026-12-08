@@ -836,7 +836,8 @@ organization `OrgSuspendedError`, and a project at its monthly budget
 resume(options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
-Resume a paused sandbox and wait until it is started.
+Resume a paused sandbox with its saved memory and running processes, and
+wait until it is started. Unlike `start()`, this does not cold boot from disk.
 A return to stopped means the resume failed; this then throws
 `SandboxTerminalStateError`. A macOS sandbox is read once more after the
 events stream reports `started`, while budget remains, for its boot mode
@@ -1005,15 +1006,18 @@ reported `0` is no port, undefined.
 start(options: LifecycleWaitOptions = {}): Promise<void>;
 ```
 
-Start a stopped sandbox, or resume a paused one, and wait until it is started.
-If stop or pause is still in progress, wait for it to settle before
-sending start or resume, using the same timeout budget. A sandbox that is
-already `starting` (a start or resume another caller sent) is waited for
-without a new request; when that operation fails and the sandbox returns
-to `stopped` or `paused`, this throws `SandboxTerminalStateError` once the
-wait's long-poll reads confirm either state (up to one 30-second slice).
+Cold start a stopped or paused sandbox from disk and wait until it is started.
+Starting a paused sandbox discards its saved memory and running processes;
+use `resume()` instead to preserve them.
+Sends one start request immediately, without first reading the sandbox,
+regardless of cached state. The API decides whether a running or
+transitioning sandbox can start; its typed refusal propagates unchanged.
+After acceptance, the full `timeoutSeconds` budget waits for `started`;
+submitting the request does not consume that readiness budget.
+A target the events stream already held needs a confirming read, since it
+may predate this start. A fresh target event needs no read except on macOS.
 
-A stopped macOS sandbox starts with its disk and size on any Mac of the
+A stopped or paused macOS sandbox starts with its disk and size on any Mac of the
 organization (the handle reads the sandbox once more after the events
 stream reports `started`, while budget remains, for its boot mode and
 reservation; a failed read keeps the observed success). Other fields,

@@ -4,9 +4,9 @@ Control network access to your sandboxes.
 
 Network limits are rules that decide which network destinations a sandbox can reach. They are enforced outside the sandbox, so untrusted code inside it cannot lift them.
 
-Daytona applies network limits to the outbound traffic of each sandbox, from open access to a short list of approved destinations. A sandbox with a network policy runs behind a firewall that filters the addresses and names it can reach.
+Daytona applies network limits to the outbound traffic of each sandbox, so code inside it reaches only the destinations that its policy allows. The policy belongs to one sandbox, so other sandboxes of the project keep their own limits.
 
-Use network limits to keep untrusted code or an agent from reaching hosts it was not given. Set the policy when you create a sandbox, and replace or remove it later without recreating it. Egress is open by default.
+Use network limits to keep untrusted code or an agent from reaching hosts it was not given. Set the policy when you create a sandbox, and replace or remove it later without recreating it.
 
 ## Contents
 
@@ -35,11 +35,7 @@ Network limits are used when code in a sandbox must not reach arbitrary hosts.
 
 ## Create sandboxes with network restrictions
 
-Create a sandbox with network restrictions to control which destinations it can send traffic to. An egress policy blocks all outbound traffic except to an allow list, which keeps the code in the sandbox from sending any data to hosts it was not given.
-
-A network policy turns the open outbound access of a sandbox into an explicit allow list. With blocking on, the sandbox reaches only the domains and IPv4 ranges the policy names, and every other destination, by address or by name, is closed to it.
-
-Set the network policy when you create a sandbox, so it is in force before any code runs. The examples create [Linux sandboxes](./linux-sandboxes.md), and a [macOS sandbox](./macos-sandboxes.md) create takes the same policy. A [Windows sandbox](../platform/windows-sandboxes.md) takes no network policy.
+Create sandboxes with network restrictions to control which destinations they can send traffic to. An egress policy blocks all outbound traffic except to an allow list, which keeps the code in the sandbox from sending any data to hosts it was not given.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -62,21 +58,17 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `networkPolicy` | Sets the outbound network policy.<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy<br />**Example:** `{ blockAll: true, allowDomains: ['example.com'] }` |
-| `blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false`<br />**Rules:** not `false` with allowDomains |
-| `allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format)<br />**Rules:** not with blockAll set to `false`<br />**Example:** `['example.com', '*.daytona.io']` |
-| `allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format)<br />**Rules:** only with blockAll set to `true` or with allowDomains<br />**Example:** `['1.1.1.1/32']` |
-| `outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret<br />**Example:** `{ url: 'https://proxy.example.com:8443' }` |
-| `url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `'https://proxy.example.com:8443'` |
-| `credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https url, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `'PROXY_CREDENTIALS'` |
+| `networkPolicy` | Sets the outbound network policy.<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy |
+| `networkPolicy.blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false` |
+| `networkPolicy.allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format) |
+| `networkPolicy.allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format) |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret |
+| `networkPolicy.outboundProxy.url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
+| `networkPolicy.outboundProxy.credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
 ### Block all egress
 
 Block all egress to cut a sandbox off from every network destination, for code that needs no network. A block on all egress drops every outbound connection, so no data leaves the sandbox.
-
-A block on all egress of a sandbox leaves it with no reachable external address. DNS in the sandbox resolves no names either, so every lookup fails.
-
-Block all egress when you create the sandbox, or [update the policy](#update-network-policy) of an existing sandbox before untrusted code runs. A sandbox under a full block also loses access to package registries, so install dependencies first.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -97,15 +89,11 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false`<br />**Rules:** not `false` with allowDomains |
+| `networkPolicy.blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false` |
 
 ### Allow IPv4 ranges
 
 Allow IPv4 ranges to limit a sandbox to specific destinations by address, for hosts that have no stable name. Each entry is a single address or a range of consecutive addresses.
-
-A sandbox with a network allow list reaches only the addresses and ranges on it, and the list applies only when blocking is on. Each entry opens an address rather than a service, so the sandbox can reach an allowed address on any of its ports.
-
-Turn blocking on when you create the sandbox, because an IPv4 allow list does not turn it on by itself. Under an IPv4 allow list alone, a name resolves only when one of its addresses is in an allowed range.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -127,16 +115,12 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format)<br />**Rules:** only with blockAll set to `true` or with allowDomains<br />**Example:** `['208.80.152.0/22']` |
-| `blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false`<br />**Rules:** not `false` with allowDomains |
+| `networkPolicy.allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format) |
+| `networkPolicy.blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false` |
 
 ### Allow domains
 
 Allow domains to limit a sandbox to specific hosts by name, for services whose addresses change. Each entry is a hostname, or a wildcard domain that starts with an asterisk.
-
-A sandbox with a domain allow list resolves and connects only to the listed domains. A wildcard covers every subdomain of a host but not the host itself.
-
-Set the domain allow list when you create the sandbox. The domain list turns blocking on by itself, so the policy does not need to set the blocking field.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -157,15 +141,11 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format)<br />**Rules:** not with blockAll set to `false`<br />**Example:** `['pypi.org', '*.pythonhosted.org']` |
+| `networkPolicy.allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format) |
 
 ### Route egress through a proxy
 
 Route egress through a proxy to send the web traffic of a sandbox through a forward proxy, such as a corporate gateway. A forward proxy makes each request on behalf of its client, so the destination sees the address of the proxy instead of the address of the client.
-
-A proxy route of a sandbox sends its web egress to one HTTP or HTTPS forward proxy, except traffic to addresses on the network allow list. A policy read shows the proxy address and the name of the secret that holds its credentials, which code in the sandbox never sees.
-
-Route egress through a proxy when a sandbox must reach the internet through a gateway that your organization controls. When the proxy needs a username and password, [create a secret](./secrets.md#create-a-secret) for them first, because the policy names the secret. Only Linux sandboxes take a proxy route.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -185,15 +165,15 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret<br />**Example:** `{ url: 'https://proxy.example.com:8443' }` |
-| `url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment<br />**Example:** `'https://proxy.example.com:8443'` |
-| `credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password<br />**Rules:** only with an https url, a secret whose allowed_domains include the proxy host or are `["*"]` for an IP address host<br />**Example:** `'PROXY_CREDENTIALS'` |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret |
+| `networkPolicy.outboundProxy.url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
+| `networkPolicy.outboundProxy.credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
 ## Network allow list format
 
-A network allow list names allowed destinations by IPv4 address, as a single address or a CIDR block that covers a range. Traffic to an address outside the list is not allowed.
+A network allow list is a list of the destinations allowed by IPv4 address, each a single address or a CIDR block that covers a range. Traffic to an address outside the list is not allowed.
 
-The network allow list of a sandbox opens addresses, not services: each entry lets the sandbox reach that address or range on any port. Under a domain allow list, ports 80 and 443 are the exception, because they are checked by hostname.
+The network allow list of a sandbox is the part of its policy that opens destinations by address. Each entry opens its address or range on every port, except ports 80 and 443 under a domain allow list, which are checked by hostname.
 
 Use the network allow list for hosts reached by address, and the [domain allow list](#domain-allow-list-format) for those reached by name. Entries must be public IPv4 addresses or ranges, so a private or reserved range is rejected.
 
@@ -216,11 +196,11 @@ Use the network allow list for hosts reached by address, and the [domain allow l
 
 ## Domain allow list format
 
-A domain allow list names allowed destinations by hostname instead of by address. A service that moves between addresses stays reachable, because the rule follows its name.
+A domain allow list is a list of the destinations allowed by hostname instead of by address. A service that moves between addresses stays reachable, because the rule follows its name.
 
-The domain allow list of a sandbox governs names as well as connections. DNS in the sandbox resolves only the names on the list and refuses all others, so an unlisted host cannot even be looked up.
+The domain allow list of a sandbox is the part of its policy that governs names, in lookups as well as connections. Inside the sandbox, only the names on the list resolve, so code cannot look up an unlisted host.
 
-Use the domain allow list to let a sandbox reach only the services it names. Its web traffic then passes through a proxy that checks each hostname. A client that pins certificates or trusts only its own store fails.
+Use the domain allow list to let a sandbox reach only the services it names. A client that pins certificates or trusts only its own store fails, because the proxy terminates TLS and presents its own certificate.
 
 | **Rule**                  | **Description**                                                                                                                                            |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -252,17 +232,9 @@ Use the domain allow list to let a sandbox reach only the services it names. Its
 
 Operations on a network policy are reads and changes made after a sandbox exists. They let its network access change while the sandbox itself stays in place.
 
-A sandbox carries two policies: the desired policy, the last one requested, and the applied policy, the one in force. A change can name the revision it replaces, so a client that sends it cannot overwrite a newer change.
-
-Use these operations to tighten or lift the network access of a sandbox after it is created, without recreating it. The dashboard sets a policy only when it creates a sandbox.
-
 ### Get network policy
 
 Get the network policy of a sandbox to see its restrictions and status. A policy read reports the rules a sandbox is meant to have and whether those rules are in force.
-
-A read of the network policy of a sandbox shows the desired policy, the last one set, next to the applied policy, the last one the sandbox applied. A change is applied in the background, so the applied policy trails the desired one until the sandbox catches up.
-
-Use the result to check the status after an update or reset, and to read the ETag that identifies the current revision. The applied policy is in force only once the status shows that the sandbox has applied it.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -280,10 +252,6 @@ console.log(policy.status, policy.desired, policy.applied, policy.etag)
 
 Update a network policy to replace the restrictions of an existing sandbox, for example to block all egress once its dependencies are installed with open egress. A policy update swaps one set of network rules for another without recreating the sandbox.
 
-An update replaces the whole policy, with the same format and rules as at [create time](#create-sandboxes-with-network-restrictions). The new policy is stored at once and applied in the background.
-
-Update the policy before untrusted code runs, because a stopped or paused sandbox applies it only when it next runs. If a Linux sandbox cannot apply the policy, it blocks all outbound traffic until a valid update or a reset applies.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -300,17 +268,13 @@ console.log(updated.status) // pending until the sandbox applies it
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `networkPolicy` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy, as at [create](#create-sandboxes-with-network-restrictions)<br />**Example:** `{ blockAll: true, allowDomains: ['pypi.org'] }` |
-| `outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy)<br />**Example:** `{ url: 'https://proxy.example.com:8443' }` |
+| `networkPolicy` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy, as at [create](#create-sandboxes-with-network-restrictions) |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
 | `ifMatch` | Sets the revision token of the policy that the update replaces.<br />**Required**<br />**Format:** the etag field of the last get or update |
 
 ### Reset network policy
 
 Reset a network policy to remove the restrictions of a sandbox and return it to open egress. A reset clears the rules of a policy and restores the default network access.
-
-A reset removes the restrictions of the policy and increments its revision, as an update does. Like an update, a reset is applied in the background, and it takes effect once the sandbox applies it.
-
-Reset the policy once the code that needed it has finished, to give the sandbox open egress again. Like an [update](#update-network-policy), a reset names the revision it replaces.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -329,10 +293,6 @@ await sandbox.resetNetworkPolicy({ ifMatch: current.etag })
 ### Test network access
 
 Test network access to confirm that a policy allows the expected destinations and blocks all others, from inside the sandbox it restricts. A network test sends a request to a destination and reports whether it connects, so it checks the policy in force.
-
-The tests check the allow lists only when blocking is on: without a network policy, egress is open and every test succeeds. With blocking on, a test succeeds only when its target is listed.
-
-Run the commands below in the sandbox, for example through [process execution](./process-execution.md), and read the status code or error of each request. Under a domain allow list, DNS refuses unlisted hostnames, so a request to one fails before it connects.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -362,7 +322,7 @@ python3 -c "import urllib.request as u; print(u.urlopen('https://example.com', t
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--connect-timeout` | Sets the seconds that curl waits for the connection.<br />**Example:** `10` |
+| `--connect-timeout` | Sets the seconds that curl waits for the connection. |
 | `-I` | Sends a HEAD request and prints only the response headers. |
 
 ## Permissions

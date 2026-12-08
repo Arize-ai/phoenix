@@ -2,11 +2,11 @@
 
 Store credentials for private container registries and pull private images into sandboxes.
 
-Registries are container registries that store the images sandboxes boot from, under a name and a tag. A private registry serves its images only to clients with valid credentials, so a team keeps its images private and still boots sandboxes from them.
+Registries are container registries that store the images sandboxes boot from, under a name and a tag. A private registry keeps its images out of public view, so a team can boot sandboxes from images that only clients with its credentials can pull.
 
-Daytona stores a registry credential as the access a project holds to one private registry host: a username and a password or token that belong to the project, not to a person. The secret part is write-only, encrypted at rest and never shown again once stored. Without a credential for a host, the project can pull only the public images of that host.
+Daytona stores a registry credential as the access of a project to one private registry host, with a username and a secret that belong to the project. The credential opens the private images of that host to the project, which otherwise reaches only its public images. Its secret is never shown again after it is stored.
 
-Use registry credentials to boot sandboxes from private images. Once a credential is stored, [pull the image](./images.md#pull-images) to register it. The credential for the host in an image reference authenticates the import and later pulls of the image for Linux and GPU sandboxes. The base image of a Dockerfile build is pulled with the credential stored for its host.
+Use registry credentials to boot sandboxes from private images. Once a credential is stored, [pull the image](./images.md#pull-images) to register it. A Dockerfile build also pulls its base image with the credential stored for the host of that image.
 
 ## Contents
 
@@ -32,11 +32,7 @@ Registry credentials are used when the images that sandboxes boot from are not p
 
 ## Container registries
 
-A container registry stores images and serves them to clients that pull them by reference. A private registry asks for a username and a password or token before it serves an image.
-
-A registry credential belongs to one registry host in the project, and every import of an image from that host authenticates with it. Its password or token is write-only: it is encrypted at rest, and reads show the host, username, and other details of the credential, never the secret.
-
-Store a credential for each private registry host that images come from, from the dashboard or programmatically. Storing one for a host that already has a credential replaces it. The sections below list the host, kind, and other values for each provider.
+Container registries are servers that store images and serve them to clients. A client pulls an image by its reference, which names the registry host and the image.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -62,11 +58,11 @@ await daytona.v2.registries.set('YOUR_REGISTRY_HOST', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'ghcr.io'` |
-| `username` | Sets the registry username.<br />**Required**<br />**Rules:** the IAM role ARN for the ecr_role kind |
-| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'`<br />**Example:** `'basic'` |
-| `description` | Sets the description.<br />**Default:** no description<br />**Example:** `'CI pull credential'` |
-| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Rules:** required for every kind except ecr_role |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
+| `username` | Sets the registry username.<br />**Required** |
+| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'` |
+| `description` | Sets the description.<br />**Default:** no description |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 | **Field**         | **Description**                                                                                                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,10 +75,6 @@ await daytona.v2.registries.set('YOUR_REGISTRY_HOST', {
 ### Docker Hub
 
 Docker Hub is the registry that an image reference without a registry host points to. It serves public images to any client, and private images only to clients that sign in.
-
-A Docker Hub credential covers every host name of Docker Hub, and image references without a registry host use it. It holds a Docker Hub username and a token. Without a stored credential, the project can pull only public images from Docker Hub.
-
-Store a credential for Docker Hub to import private Docker Hub images into the project. Store it with the Docker Hub username, and with a Docker Hub token as the password.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -106,18 +98,14 @@ await daytona.v2.registries.set('docker.io', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'docker.io'` |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 | `username` | Sets the registry username.<br />**Required** |
-| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'`<br />**Example:** `'basic'` |
-| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Rules:** required for every kind except ecr_role |
+| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ### Google Artifact Registry
 
 Google Artifact Registry is the container registry of Google. It serves private images to clients that present the JSON key of a Google service account.
-
-A Google Artifact Registry credential is accepted only for a host of Google's registries, and each host holds its own credential. It holds a service account JSON key under a fixed username.
-
-Store a credential for Google Artifact Registry to import private images. In the dashboard, choose the **Google Container Registry** kind. The JSON key of the service account is the password.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -143,18 +131,14 @@ await daytona.v2.registries.set('us-docker.pkg.dev', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Rules:** a `gcr.io`, `*.gcr.io`, or `*-docker.pkg.dev` host with the kind `gcr`<br />**Example:** `'us-docker.pkg.dev'` |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 | `username` | Sets the registry username.<br />**Required**<br />**Value:** `'_json_key'` |
-| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'`<br />**Example:** `'gcr'` |
-| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Rules:** required for every kind except ecr_role |
+| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ### GitHub Container Registry
 
 GitHub Container Registry is the container registry of GitHub, at the host ghcr.io. It serves private images only to clients that sign in with a GitHub account.
-
-A GitHub Container Registry credential is accepted only for the registry host of GitHub, and one credential serves the whole project. It holds a GitHub username and a GitHub personal access token as the password. Images that a CI pipeline pushes there then import with it.
-
-Store a GitHub Container Registry credential once to import private images. To replace a leaked or expired token, store a credential for ghcr.io again. In the dashboard, choose the **GitHub Container Registry** kind. The credential uses the `ghcr` kind, which requires the host `ghcr.io`.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -178,18 +162,14 @@ await daytona.v2.registries.set('ghcr.io', {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'ghcr.io'` |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 | `username` | Sets the registry username.<br />**Required** |
-| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'`<br />**Example:** `'ghcr'` |
-| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Rules:** required for every kind except ecr_role |
+| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ### Amazon ECR
 
 Amazon ECR is the container registry of Amazon Web Services (AWS). Each AWS account has a private registry in each region, and AWS also runs a public registry.
-
-An Amazon ECR credential covers the private registry of one AWS account in one region. It holds an AWS access key ID and its secret access key. A credential can name an IAM role instead and hold no password, and only that form also reaches the public Amazon ECR registry.
-
-Store a credential for Amazon ECR to import its private images. The `ecr` kind takes the AWS access key ID as the username and the secret access key as the password. AWS STS checks the keys when they are stored and refuses keys that AWS rejects or that belong to an AWS account other than the host's. A failed check leaves any existing credential for the host unchanged.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click **Add Registry**
@@ -213,18 +193,14 @@ await daytona.v2.registries.set('AWS_ACCOUNT_ID.dkr.ecr.AWS_REGION.amazonaws.com
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'123456789012.dkr.ecr.us-east-1.amazonaws.com'` |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 | `username` | Sets the registry username.<br />**Required** |
-| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'`<br />**Example:** `'ecr'` |
-| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB<br />**Rules:** required for every kind except ecr_role |
+| `kind` | Sets the authentication kind.<br />**Required**<br />**Value:** `'basic'`, `'ghcr'`, `'gcr'`, `'ecr'`, or `'ecr_role'` |
+| `password` | Sets the password or token.<br />**Minimum:** 1 byte<br />**Maximum:** 64 KiB |
 
 ## Private registries
 
 Private registries are container registries that serve their images only to clients with valid credentials. An image in one is pulled like a public one, with the registry credential sent along with the request, and without valid credentials the registry refuses the pull.
-
-A private registry is read by the import into the project, never by a sandbox, and the import authenticates with the credential stored for the host in the image reference. Sandboxes boot from the registered [image](./images.md) that the import has produced inside the project.
-
-Store the credential for the host as in [container registries](#container-registries), import the private image, then create sandboxes from it by name. A Linux or GPU sandbox create takes the registered image name or ID, which must be ready first. Windows and macOS sandboxes ignore stored credentials.
 
 1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
 2. Click **Create Image**
@@ -251,24 +227,16 @@ const sandbox = await daytona.v2.create('private-runtime')
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `ref` | Sets the registry reference to pull.<br />**Required**<br />**Format:** an OCI image reference<br />**Example:** `'ghcr.io/acme/private-runtime:latest'` |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search<br />**Example:** `'private-runtime'` |
+| `ref` | Sets the registry reference to pull.<br />**Required**<br />**Format:** an OCI image reference |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
 
 ## Operations
 
 Operations on registry credentials act on the credentials already stored in a project. They show which registry hosts the project can authenticate against and remove access it no longer needs.
 
-A registry credential is identified by its host, and a project holds at most one per host. Its username is readable, but its password or token is encrypted at rest and never returned. Without a credential, the project can pull only public images from the host.
-
-Use the operations below to list the credentials of a project, get one by its host, and delete one when the project no longer imports private images from that host. To change a credential, store a new one for the same host, which replaces the old one.
-
 ### List registries
 
 List registries to see which registry hosts have a stored credential in a project. A paginated list returns a large collection in pages, and each page continues where the previous one ended.
-
-A list returns the registry credentials of a project one page at a time. Each entry shows the stored details of one credential, but never the password or token, which is encrypted at rest.
-
-Use a list to check which hosts have a credential before you [pull a private image](./images.md#pull-images). To read the stored details of one host, [get the registry](#get-a-registry) instead.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -281,16 +249,12 @@ registries.items.forEach((registry) => console.log(registry.host, registry.kind)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cursor` | Continues from a previous page.<br />**Example:** `registries.nextCursor` |
+| `cursor` | Continues from a previous page. |
 | `limit` | Sets the page size.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 ##### Iterate over all registries
 
 Iterate over all registries to read every registry credential of a project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
-
-An iteration over registries walks the list page by page, fetching a page only when the previous one runs out. A reader sees one sequence of registry credentials, not pages.
-
-Use the iterator when a script needs every registry credential of the project rather than one page of the list. To read one page at a time, [list registries](#list-registries) instead.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -306,10 +270,6 @@ for await (const registry of daytona.v2.registries.iter()) {
 
 Get a registry credential to read the stored values for one registry host. A get reads one resource by its identifier and changes nothing on the server.
 
-A get names the credential by its registry host and returns its kind, username, description, creation time, and last update time. The password or token is write-only: it is encrypted at rest and never returned by a get.
-
-Use a get to check a credential's kind and username after you store it. To change a value, store one for the host again to replace it. A get reports not found even for a stored credential until the API serves this read, so [list registries](#list-registries) to find one instead.
-
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Click the registry
 
@@ -324,15 +284,11 @@ console.log(registry.kind, registry.username)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'ghcr.io'` |
+| `host` | Sets the registry host.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 
 ### Delete a registry
 
 Delete a registry credential to stop imports from authenticating against its registry host. Deletion removes a resource permanently, together with the data stored only in it.
-
-A registry credential is the only credential for its host in the project, so after a delete, later pulls from that host can reach only the images that the host serves publicly.
-
-Delete a credential when the project no longer imports private images from its host. To replace a leaked or expired token, store a new credential instead. The [audit logs](./audit-logs.md) record credential deletes.
 
 1. Go to [Daytona Registries ↗](https://app.daytona.com/dashboard/registries)
 2. Open the actions menu of the registry
@@ -348,7 +304,7 @@ await daytona.v2.registries.delete('ghcr.io')
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `host` | Sets the registry host to delete.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path<br />**Example:** `'ghcr.io'` |
+| `host` | Sets the registry host to delete.<br />**Required**<br />**Format:** a bare host with an optional port, without scheme or path |
 
 ## Permissions
 

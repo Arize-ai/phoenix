@@ -2,7 +2,11 @@
 
 Overview of sandbox resource limits, organization limits, and API rate limits.
 
-Limits come in three kinds. [Sandbox limits](#sandbox-limits) cap the size of a single sandbox and how long it can run, and [organization limits](#organization-limits) cap what an organization has at once. [Rate limits](#rate-limits) cap how many API requests a project can make within a time window.
+Limits are the caps that a platform sets on the size and number of sandboxes and on the rate of requests it accepts. They keep one workload from taking the capacity that other users share, and keep use within what a plan covers.
+
+Daytona sets most of its limits by plan, and an Enterprise plan gets custom values for many of them. A request that would go above a limit is rejected. Rate limits count the API key requests of a project in fixed windows, so every key of one project draws on the same budget, and other credentials have budgets of their own.
+
+Use the limits to size sandboxes and to plan how many of them run at once. To raise a limit, [change the plan](../platform/billing.md#change-the-plan) of the organization. Some organization limits are never returned by a read, so a rejection can name a limit that a read shows as unset.
 
 ## Contents
 
@@ -13,7 +17,11 @@ Limits come in three kinds. [Sandbox limits](#sandbox-limits) cap the size of a 
 
 ## Sandbox limits
 
-Sandbox limits cap the size of a single sandbox and how long it can run. They depend on the [plan](../platform/billing.md#get-the-plan): a sandbox without set limits can use up to the limits of its plan, and a request above them is rejected. The default and minimum size of a sandbox are listed under [resources](./linux-sandboxes.md#resources).
+Sandbox limits are caps on the resources that one sandbox can hold and on how long it can run. They stop a single workload from taking more of a host than its account allows, whatever it asks for.
+
+The limits of a sandbox are those of the plan of its organization, and each one applies to a single sandbox on its own. A sandbox without set limits can use up to the limits of its plan.
+
+Size each sandbox within these limits, starting from the default and minimum [resources](./linux-sandboxes.md#resources). To run a larger or longer sandbox, [change the plan](../platform/billing.md#change-the-plan) of the organization. A create that asks for more than a limit is rejected.
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -26,7 +34,11 @@ Sandbox limits cap the size of a single sandbox and how long it can run. They de
 
 ## Organization limits
 
-Organization limits cap how many members an organization has and how many sandboxes, GPUs, Windows core licenses, and Mac reservations it uses at once. They depend on the [plan](../platform/billing.md#get-the-plan), and a request above a limit is rejected. Daytona also sets limits for each organization that it does not return, such as total sandboxes, volumes, images, and snapshots.
+Organization limits are caps on how much one organization uses at once, such as how many members it has and how many sandboxes it runs. They keep the total use of one account within what its plan covers, however many projects it splits that use across.
+
+The limits of an organization are set by its plan and count what all of its projects use at once. The organization also has limits that no read returns, such as on its total sandboxes and stored images.
+
+Check the limits of an organization before a workload that runs many sandboxes at once. Free capacity under a reached limit by stopping or deleting sandboxes, or raise it by changing the plan. A request above a limit is rejected with an error that names the limit.
 
 |  | **Starter** | **Team** | **Enterprise** |
 | --- | --- | --- | --- |
@@ -40,7 +52,7 @@ Organization limits cap how many members an organization has and how many sandbo
 
 ### Get organization limits
 
-Daytona provides methods to get the effective limits of an organization and the current usage counted against each one. The cap is null when no limit applies or when Daytona does not return the limit. An API key reads the limits of its own organization, and its response leaves out the member counts.
+Get organization limits to compare what an organization uses with what it may use. A read returns each reported cap together with the current count that is checked against it, and a read with an API key leaves out the member counts.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -56,26 +68,26 @@ console.log(limits.sandboxes.concurrent.usage, limits.sandboxes.concurrent.limit
 
 ## Rate limits
 
-Rate limits control how many API requests you can make within a fixed 60 second window. Requests authenticated with an [API key](./api-keys.md) are counted per project: every API key in a project draws on the same budget, so adding keys does not raise the limit.
-
-Other credentials have budgets of their own. Requests with an [organization API key](./api-keys.md#organization-api-keys) are counted per organization, shared by every key in it, and requests with a sandbox-scoped token per sandbox. Dashboard requests that manage organizations, projects, members, and keys are counted per signed-in user, and dashboard requests on project resources per project.
-
-Daytona also blocks a client IP address for a window after repeated requests with invalid credentials. Requests that carry a valid API key are not affected by this block.
+Rate limits are caps on how many requests a client can send within a time window. A server counts the requests of each client and rejects the ones over the cap until the window resets.
 
 ### Rate limit headers
 
-When Daytona enforces the request rate limit, every authenticated response includes rate limit headers. A response without these headers was not counted against the request rate limit. The header names carry an authenticated suffix, which identifies the rate limit bucket:
+Rate limit headers are response headers that report how much of a rate limit a client has left. A client reads them to slow down before the server starts to reject its requests.
+
+The rate limit headers of a response report the request rate limit of its project, and appear on every authenticated response while that limit is enforced. A response without them was not counted against the limit, and each header name carries a suffix that names its bucket.
+
+Pace requests by what the headers report, and slow down before the remaining budget runs out. To react to a rejected request, read its [error](#rate-limit-errors) instead, because not every rejection comes from the request rate limit.
 
 | **Header**                             | **Description**                                                              |
 | -------------------------------------- | ---------------------------------------------------------------------------- |
-| `X-RateLimit-Limit-authenticated`      | Maximum number of requests allowed in the time window                        |
+| `X-RateLimit-Limit-authenticated`      | Maximum number of requests allowed in the 60-second time window              |
 | `X-RateLimit-Remaining-authenticated`  | Number of requests remaining in the current window                           |
 | `X-RateLimit-Reset-authenticated`      | Time in seconds until the rate limit window resets                           |
 | `Retry-After`                          | Time in seconds to wait before retrying. Sent on `429` responses except `LIMIT_EXCEEDED`, and on some `503` responses |
 
 ### Rate limit errors
 
-Daytona returns HTTP 429 Too Many Requests for the following conditions, identified by the code field in the response body. Use it, not the presence of headers, to decide how to react.
+Rate limit errors are responses that refuse a request because a client sent too many requests or a capacity limit was reached. Each one tells the client whether to retry, and often how long to wait first.
 
 | **`code`**       | **Cause**                                                                                                                                          | **Retry**                                                                                     |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |

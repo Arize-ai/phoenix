@@ -137,7 +137,7 @@ Read 2-3 similar pages to match the site's voice, structure, and formatting.
 
 ## Theme versions
 
-The `mint`, `maple`, `luma`, `linden`, `almond`, and `sequoia` themes have a version 2, set with `"themeVersion": 2` next to `theme` in `docs.json`. New sites get version 2. If `themeVersion` is unset, the site renders version 1. Other themes (`palm`, `willow`, `aspen`) only have version 1, and a site that sets `themeVersion: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
+The `mint`, `maple`, `luma`, `linden`, `almond`, `sequoia`, and `aspen` themes have a version 2, set with `"themeVersion": 2` next to `theme` in `docs.json`. New sites get version 2. If `themeVersion` is unset, the site renders version 1. Other themes (`palm`, `willow`) only have version 1, and a site that sets `themeVersion: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
 
 What differs on version 2:
 

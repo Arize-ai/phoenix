@@ -4,9 +4,9 @@ Keeping sandbox state beyond the life of a sandbox.
 
 Persistence is how long the state of a sandbox lasts: the files on its disk, and the processes and data in its memory. State that persists outlives the events that would otherwise discard it.
 
-Sandboxes are ephemeral by default. The writable filesystem of a sandbox exists only while the sandbox does, and deleting a sandbox discards its filesystem, memory, and processes. Persistence carries the files, installed tools, and running state of a sandbox over to the next one.
+Daytona keeps the state of a sandbox only as long as the sandbox exists, and deleting the sandbox discards its disk and memory. Persistence carries the files and running state of a sandbox past its deletion, over to the sandboxes that come after it.
 
-Keep state beyond a sandbox by capturing it as an [image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-snapshots), or by writing it to external storage, such as a [volume](./volumes.md). Snapshots here save memory and disk, and macOS sandboxes have none. A [persistent sandbox](#persistent-sandboxes) also keeps its disk across stop and start.
+Keep state beyond a sandbox by capturing it as an [image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-snapshots), or by writing it to external storage, such as a [volume](./volumes.md). To keep the disk of a sandbox only across stop and start, create it as a persistent sandbox.
 
 | **Layer**            | **What is preserved**                          | **Methods**                                                                     |
 | -------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -47,11 +47,7 @@ Persistence is used when the state of a sandbox must survive past the sandbox it
 
 ## Ephemeral sandboxes
 
-An ephemeral sandbox is a sandbox whose state lasts only as long as the sandbox itself. Deleting it discards its disk, memory, and processes, and nothing of it remains unless it was saved elsewhere first.
-
-An ephemeral sandbox is the default: every sandbox is ephemeral unless it is created as persistent, and a GPU sandbox is always ephemeral. It cannot stop or pause, so a [timeout](./lifecycle.md#timeouts), a [spot reclaim](./preemption.md), or a host failure deletes it together with its state.
-
-Create an ephemeral sandbox for work that ends with the sandbox, such as one task, test run, or agent step, by leaving persistence off. Keep any result that must outlive it in a [volume](./volumes.md), a [captured image](./images.md#capture-images), or storage outside the sandbox.
+An ephemeral sandbox is a sandbox whose state lasts only as long as the sandbox itself. Deleting it discards all of its state, and nothing of it remains unless it was saved elsewhere first.
 
 ```python
 from daytona import Daytona
@@ -62,15 +58,11 @@ sandbox = daytona.v2.create(persistent=False)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume on the sandbox types that pause.<br />**Default:** `False`<br />**Rules:** set at creation and cannot change; stop, start, pause, resume, and fork need a persistent sandbox |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume on the sandbox types that pause.<br />**Default:** `False` |
 
 ## Persistent sandboxes
 
-A persistent sandbox is a sandbox that keeps its state when it stops or pauses, instead of losing it. Persistence is set when the sandbox is created and stays for the life of the sandbox.
-
-A persistent sandbox keeps its disk across [stop and start](./lifecycle.md#stop--start), and its memory across [pause and resume](./lifecycle.md#pause--resume). Its lifetime timeout takes the action it is set to, which can stop or pause it instead of deleting it. A sandbox is ephemeral unless it is created as persistent, and an ephemeral sandbox keeps its state only until it is deleted.
-
-Create a sandbox as persistent when its work spans sessions, such as an agent workspace that continues later. The setting cannot change after the create, so choose it when you create the sandbox.
+A persistent sandbox is a sandbox that keeps its state when it stops or pauses, instead of losing it.
 
 ```python
 from daytona import Daytona
@@ -81,11 +73,11 @@ sandbox = daytona.v2.create(persistent=True)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume on the sandbox types that pause.<br />**Default:** `False`<br />**Rules:** set at creation and cannot change; stop, start, pause, resume, and fork need a persistent sandbox |
+| `persistent` | Keeps the disk across stop and start, and the memory across pause and resume on the sandbox types that pause.<br />**Default:** `False` |
 
 ## Filesystem persistence
 
-Filesystem persistence keeps the contents of a sandbox's disk, such as installed packages and build artifacts. A sandbox that starts from a preserved filesystem has its environment intact, with nothing to reinstall or rebuild.
+Filesystem persistence is the keeping of the contents of a sandbox's disk, such as installed packages and build artifacts. A sandbox that starts from a preserved filesystem has its environment intact, with nothing to reinstall or rebuild.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -122,13 +114,13 @@ print(response.stdout)  # requests is already installed
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `"my-env"` |
-| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project<br />**Example:** `"my-env"` |
+| `image` | Sets the image that create() boots the new sandbox from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
+| `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the names cache or search, and unique among the image and snapshot names of the project |
 | `wait` | Holds the request until the image is ready.<br />**Value:** `"ready"` |
 
 ## Memory persistence
 
-Memory persistence keeps the runtime state of a sandbox: its running processes and everything loaded in memory. A sandbox that starts from preserved memory continues from the point it was saved, with its processes still running, instead of a clean boot.
+Memory persistence is the keeping of the runtime state of a sandbox: its running processes and everything loaded in memory. A sandbox that starts from preserved memory continues from the point it was saved, with its processes still running, instead of a clean boot.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -169,25 +161,21 @@ print(response.stdout)  # 200
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `name` | Sets the snapshot name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the name search, and unique among the image and snapshot names of the project<br />**Example:** `"my-snapshot"` |
-| `snapshot` | Sets the snapshot that create_from_snapshot() restores from.<br />**Required**<br />**Format:** a snapshot name or ID<br />**Example:** `"my-snapshot"` |
+| `name` | Sets the snapshot name.<br />**Required**<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, not the name search, and unique among the image and snapshot names of the project |
+| `snapshot` | Sets the snapshot that create_from_snapshot() restores from.<br />**Required**<br />**Format:** a snapshot name or ID |
 | `wait` | Holds the request until the snapshot is ready.<br />**Value:** `"ready"` |
 
 ## Persistence beyond a sandbox
 
-Persistence beyond a sandbox is the keeping of state after the sandbox that held it is deleted. The state survives as a saved copy or as data in storage outside the sandbox.
+Persistence beyond a sandbox is the keeping of state after the sandbox that held it is deleted. The state survives as a saved copy or as data in storage outside the sandbox. A saved copy can start any number of new sandboxes, while external storage is shared by the sandboxes that connect to it.
 
-The state of a sandbox ends with the sandbox. Deleting a sandbox deletes its state, and only a captured copy or data in storage outside the sandbox remains.
+Persistence beyond a sandbox is state that belongs to the project rather than to one sandbox. A captured copy is frozen at the moment of capture, while a volume changes with every sandbox that writes to it. Both stay in the project after the sandbox that wrote them is deleted.
 
-Capture an [image](./images.md) or a [snapshot](./snapshots.md) to start new sandboxes from the state of a sandbox. Write data to a [volume](./volumes.md) to keep it for later sandboxes.
+Capture an [image](./images.md) or a [snapshot](./snapshots.md) to start new sandboxes from the state of a sandbox. Write data to a [volume](./volumes.md) to keep it for later sandboxes, which attach the same volume and read it. A timeout or a spot reclaim can delete a sandbox without a request, so keep the state that matters outside it beforehand.
 
 ## Retention and lifecycle
 
 Retention is how long a system keeps a resource before it removes the resource, and a lifecycle is the set of states and rules that decide when that happens. A rule such as a timeout can act on a resource without a request from the owner of the resource.
-
-A sandbox is retained until it is deleted, either on a request or when its lifecycle acts on it. A timeout or a platform event, such as a spot reclaim or a host failure, can end a sandbox without a request from the user.
-
-Read the results of a sandbox before it is deleted, or keep them on a volume or in a captured image. When a [timeout](./lifecycle.md#timeouts) elapses, an ephemeral sandbox is deleted and a persistent one is paused or stopped. Without a lifecycle policy or a project default, the timeout is 300 seconds.
 
 | **Event**                                                   | **Effect**                                                                                                                                                                                                  |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -217,4 +205,4 @@ sandbox.delete()
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `command` | Sets the shell command to run.<br />**Example:** `"python3 -c 'print(1 + 1)'"` |
+| `command` | Sets the shell command to run. |

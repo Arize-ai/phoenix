@@ -11,17 +11,12 @@ Use the CLI to manage sandboxes from a terminal or a shell script. Run any comma
 ## Contents
 
 - [Install the Daytona CLI](#install-the-daytona-cli)
-- [Output for scripts and agents](#output-for-scripts-and-agents)
 - [Sections](#sections)
 - [daytona](#daytona)
 
 ## Install the Daytona CLI
 
 Install the Daytona CLI to run its commands on a local computer. An installation places the program in a directory on the search path of the shell.
-
-An installation of the CLI is one binary for the operating system and architecture of the computer. The installer checks that a new binary runs before it replaces the installed one.
-
-Install the CLI with Homebrew on macOS, or with the install script on Linux, macOS, and Windows. The daytona Homebrew formula and the latest GitHub release install the v2 CLI. The scripts verify the release checksum before they install it.
 
 **Homebrew:**
 
@@ -35,10 +30,6 @@ brew trust daytonaio/cli
 brew upgrade daytonaio/cli/daytona
 ```
 
-> **Notes:**
->
-> - Recent Homebrew versions skip a third-party tap in a bare brew upgrade until the tap is trusted, so trust it once after the install.
-
 **Linux and macOS:**
 
 ```bash
@@ -47,12 +38,8 @@ curl -fsSL https://github.com/daytona/clients/releases/latest/download/install.s
 
 | **Flag**    | **Description** |
 | ----------- | --------------- |
-| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
-| `--dir`     | Sets the directory to install to.<br />**Default:** the value of DAYTONA_INSTALL_DIR, otherwise /usr/local/bin when it is writable, otherwise ~/.local/bin<br />**Example:** `~/bin` |
-
-> **Notes:**
->
-> - The script prints a note when the install directory is not on your PATH.
+| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
+| `--dir`     | Sets the directory to install to.<br />**Default:** the value of DAYTONA_INSTALL_DIR, otherwise /usr/local/bin when it is writable, otherwise ~/.local/bin |
 
 **Windows:**
 
@@ -62,85 +49,8 @@ irm https://github.com/daytona/clients/releases/latest/download/install.ps1 | ie
 
 | **Variable**          | **Description** |
 | --------------------- | --------------- |
-| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
-| `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin<br />**Example:** `C:\Tools\Daytona` |
-
-> **Notes:**
->
-> - The script adds the install directory to your user PATH, so open a new terminal after it runs.
-
-## Output for scripts and agents
-
-Output for scripts and agents is the structured form of what a command prints. A program reads the output, the error, and the exit code of a command instead of the text that a person reads.
-
-Output for scripts and agents is JSON when the output of the CLI is piped or redirected, or YAML with `-o yaml`. YAML has the same fields as JSON. An object in the output is the object that the [Daytona API](../api/README.md) returns, with the same schema as in the API reference.
-
-Use `-o json` and read the exit code to drive the CLI from a script or an agent. Pass a request body as a JSON file with `--file` on commands that accept it.
-
-### Lists
-
-A list command prints one object that holds the items. The items have the schema of the object in the API reference.
-
-| **Field**     | **Type** | **Description** |
-| ------------- | -------- | --------------- |
-| `items`       | array    | The items of the page. It is an empty array when there are no items, never `null`. |
-| `next_cursor` | string   | The cursor of the next page, passed to `--cursor`. It is absent on the last page. |
-| `incomplete`  | boolean  | `true` when one or more regions did not answer, so the list is missing their items. |
-| `errors`      | array    | One object per region that did not answer: `region`, `status`, `code`, `source`, `trace_id`, and `message`. It is absent when every region answered. |
-
-### Errors
-
-An error is one JSON object on stderr, also with `-o yaml`. Stdout holds only the output of the command, and a field without a value is absent from the error.
-
-**JSON:**
-
-```json
-{
-  "error": {
-    "exit_code": 2,
-    "message": "invalid --cursor: it names region \"us-east-bos-9\", which the region catalog does not have",
-    "source": "CLI",
-    "hint": "the cursor is stale or was not printed by `daytona sandbox list`; list again without --cursor"
-  }
-}
-```
-
-| **Field**   | **Type** | **Description** |
-| ----------- | -------- | --------------- |
-| `exit_code` | integer  | The exit code of the command. |
-| `code`      | string   | The error code that the server returned. It is absent for an error of the CLI. |
-| `message`   | string   | A description of the error. |
-| `source`    | string   | The component that raised the error: `CLI` for an error of the CLI itself, or the component that the server names, such as `DAYTONA_API`. |
-| `trace_id`  | string   | The trace ID of the request, for support. |
-| `hint`      | string   | A next step that fixes the error. |
-
-### Exit codes
-
-The exit codes are stable, so a script can branch on them.
-
-| **Code** | **Meaning** |
-| -------- | ----------- |
-| `0`      | The command succeeded. |
-| `1`      | The command failed. |
-| `2`      | A flag, an argument, or the `--file` body is not valid, or the command needs `--yes` when it does not run at a terminal. |
-| `3`      | There is no credential, or the credential is not valid or has expired. |
-| `4`      | The credential does not have the permission. The error names the permission. |
-| `5`      | The resource does not exist. |
-| `6`      | The request conflicts with the state of the resource. |
-| `7`      | Some regions or items failed. The output keeps the items that succeeded. |
-| `8`      | A wait timed out. The work continues on the server. |
-| `130`    | The command was interrupted, or a confirmation was declined. |
-| `143`    | The command was terminated. |
-
-### Request bodies
-
-A command with a `--file` flag reads a JSON object from a file, or from stdin with `--file -`. The object is the request body of the matching API endpoint, with the schema of the request in the [API reference](../api/README.md), unless the description of the flag names other fields. A flag that is set replaces the field that it maps to.
-
-**CLI:**
-
-```bash
-daytona sandbox create --file sandbox.json --cpu 4 -o json
-```
+| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
+| `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin |
 
 ## Sections
 

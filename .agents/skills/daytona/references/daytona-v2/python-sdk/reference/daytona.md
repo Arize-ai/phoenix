@@ -722,7 +722,7 @@ Restart a sandbox by handle or id; see `Sandbox.restart`.
 def resume(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Resume a sandbox by handle or id; see `Sandbox.resume`.
+Restore paused memory by handle or id; see `Sandbox.resume`.
 
 #### DaytonaV2Client.search
 
@@ -862,7 +862,7 @@ ends the walk. Search is eventually consistent (see `search`).
 def start(sandbox: Union[Sandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Start a sandbox by handle or id; see `Sandbox.start`.
+Submit a cold start without a preflight read, by handle or id; see `Sandbox.start`.
 
 #### DaytonaV2Client.stop
 
@@ -1448,7 +1448,7 @@ ends the walk. Search is eventually consistent (see `search`).
 async def start(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Start a sandbox by handle or id; see `AsyncSandbox.start`.
+Submit a cold start without a preflight read, by handle or id; see `AsyncSandbox.start`.
 
 #### AsyncDaytonaV2Client.stop
 
@@ -1472,7 +1472,7 @@ Pause a sandbox by handle or id; see `AsyncSandbox.pause`.
 async def resume(sandbox: Union[AsyncSandbox, str], /, *, timeout: float = 60) -> None
 ```
 
-Resume a sandbox by handle or id; see `AsyncSandbox.resume`.
+Restore paused memory by handle or id; see `AsyncSandbox.resume`.
 
 #### AsyncDaytonaV2Client.restart
 

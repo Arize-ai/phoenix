@@ -2,11 +2,11 @@
 
 Run Docker Engine inside Daytona sandboxes.
 
-Docker is the container platform that builds images and runs containers, and running it inside a sandbox gives each sandbox its own Docker daemon instead of a daemon on a shared host.
+Docker is the container platform that builds images and runs containers inside a sandbox. Each sandbox gets its own Docker daemon instead of a daemon on a shared host, so the containers of one sandbox stay apart from those of every other.
 
-Daytona runs Docker Engine inside a sandbox as a full daemon, so the sandbox builds images and runs containers as a regular Linux server does. When the sandbox image ships Docker Engine, the sandbox starts it on every boot. Docker images, containers, and volumes are stored on the sandbox disk, next to the other files of the sandbox.
+Daytona runs Docker Engine inside a sandbox as a full daemon, so the sandbox builds images and runs containers as a regular Linux server does. Its containers are part of that sandbox, and they share its CPU and memory with the other processes in it.
 
-Use Docker in a sandbox to run multi-container applications, or to let agents run containers without access to a Docker daemon on your own servers. [Captured images](./images.md#capture-images) and [snapshots](./snapshots.md) keep the Docker data of a sandbox. The next sandbox created from them starts with those Docker images and containers already on its disk and does not pull them again.
+Use Docker in a sandbox to run multi-container applications, or to let agents run containers without access to a Docker daemon on your own servers. Docker starts after the sandbox does, so a program waits for it before it runs containers.
 
 ## Contents
 
@@ -36,10 +36,6 @@ Docker is used when a sandbox already runs containers or builds container images
 
 Start Docker to build images and run containers inside a sandbox. Docker Engine runs as a background daemon, and Docker commands send their requests to it over a local socket.
 
-Docker in a sandbox comes from the sandbox image, and starts in the background after the sandbox is running. A Docker failure leaves the sandbox usable.
-
-Create the sandbox from an image that ships Docker Engine, and wait for Docker to become ready before you run Docker commands. A command sent earlier can fail because Docker is not answering yet. If Docker fails, read the [logs](#docker-logs), fix the configuration, and retry.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
 3. Select the image in **Source**
@@ -68,18 +64,14 @@ print(response.stdout)
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `image` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference<br />**Example:** `"docker:dind"` |
-| `name` | Sets the image name, which the sandbox starts from.<br />**Example:** `"docker-dind"` |
-| `timeout` | Sets how many seconds the wait for Docker lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline<br />**Example:** `120` |
+| `image` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference |
+| `name` | Sets the image name, which the sandbox starts from. |
+| `timeout` | Sets how many seconds the wait for Docker lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline |
 | `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `"ready"` |
 
 ### Start modes
 
-A start mode decides which program starts a service when a sandbox boots, and which program only waits for the service. A container image can start Docker from its own entrypoint, or leave the start of Docker to the sandbox that runs the image.
-
-The Docker start mode is an environment variable that a sandbox reads once per boot. It decides whether the sandbox or the image starts Docker.
-
-Choose how Docker starts when you create the sandbox. The value is case-insensitive, and an unset, empty, or unknown value selects the default automatic mode. Automatic mode does not recognize an entrypoint that starts the daemon another way, such as through a shell command or a process supervisor. The sandbox then starts its own daemon first and the entrypoint's daemon typically fails against it, so set the entrypoint mode for these images.
+A start mode is the rule that decides which program starts a service when a sandbox boots, and which program only waits for it. A container image can start Docker from its own entrypoint, or leave the start of Docker to the sandbox that runs the image.
 
 | **Item**                  | **Value**                                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -115,16 +107,12 @@ sandbox = daytona.v2.create(
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of letters, digits, and underscores that do not start with a digit<br />**Example:** `{"DAYTONA_DOCKER_START": "entrypoint"}` |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `"docker-dind"` |
+| `env` | Sets environment variables inside the sandbox.<br />**Format:** names of letters, digits, and underscores that do not start with a digit |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID |
 
 ## Get Docker status
 
 Get the Docker status to learn whether Docker is ready to run commands. A service status reports where a service is in its startup and, when the service is not ready, the reason.
-
-The Docker status of a sandbox describes where Docker is in the current boot of the sandbox. Reading the status never starts or restarts Docker.
-
-Get the status before you run Docker commands, or after a failure to find its reason. The status is returned immediately. To block until Docker is ready, [wait for Docker](#wait-for-docker) instead.
 
 | **Field**                                | **Description**                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -162,10 +150,6 @@ print(status.state, status.owner, status.reason, status.process_id)
 
 Wait for Docker to block until it is ready to accept commands. A program that depends on a service checks the service until it answers, or gives up after a time limit.
 
-A wait for Docker in a sandbox ends when Docker is ready, or when Docker reaches a state from which it cannot become ready in the current boot.
-
-Wait for Docker after the sandbox starts and before the first Docker command that runs in the sandbox. The wait polls the Docker status and returns once Docker is ready. It fails at once when Docker is failed, not present, disabled, unmanaged, or unsupported. It fails with a timeout when Docker is not ready by the end of the time budget.
-
 ```python
 from daytona import Daytona
 from daytona.v2 import DockerNotReadyError, DockerWaitTimeoutError
@@ -183,15 +167,11 @@ except DockerWaitTimeoutError as e:
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `timeout` | Sets how many seconds the wait lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline<br />**Example:** `120` |
+| `timeout` | Sets how many seconds the wait lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline |
 
 ## Docker logs
 
 Docker logs are the output that the Docker daemon writes while it starts and runs, including the errors that stop it from starting or that make it exit later. A daemon runs in the background with no terminal, so its logs are the main record of what it did and why it failed.
-
-The output of Docker in a sandbox is kept in the logs of the process that runs Docker, and the Docker status of the sandbox names that process.
-
-Read the logs when the Docker status reports a failure. When the sandbox starts Docker itself, the process has the fixed name in the examples below, and its logs stay readable after Docker exits. When the image entrypoint starts Docker, its output is in the entrypoint's logs.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -212,15 +192,15 @@ if status.process_id:
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `process` | Sets the process whose logs to read.<br />**Required**<br />**Format:** a process ID or alias<br />**Example:** `"dockerd"` |
+| `process` | Sets the process whose logs to read.<br />**Required**<br />**Format:** a process ID or alias |
 
 ## Docker storage
 
 Docker storage is the directory tree where Docker keeps image layers, containers, and volumes. Rootful Docker keeps it at standard paths on the disk of the sandbox it runs on.
 
-Docker data in a sandbox lives on its disk, at the standard paths for rootful Docker. Docker shares that disk with everything else in the sandbox, with no separate Docker allowance.
+The Docker storage of a sandbox is part of its disk, prepared on every Linux sandbox. It shares that disk with everything else in the sandbox, with no separate allowance, so images and containers take space from the files of the sandbox.
 
-Raise the sandbox disk size at create time to store more images or containers. If either Docker storage path is not empty in the image, or is a symbolic link, the contents are left untouched and Docker storage is not prepared. The Docker storage state then reports it as unsupported, and images that preload Docker data this way are not supported.
+Create the sandbox with enough disk for its images and containers as well as its other files. An image that already has files or a symbolic link at a Docker storage path is not supported, and the sandbox leaves Docker storage unprepared.
 
 | **Path**                  | **Contents**                                                    |
 | ------------------------- | --------------------------------------------------------------- |
@@ -229,11 +209,11 @@ Raise the sandbox disk size at create time to store more images or containers. I
 
 ### Persistence
 
-Persistence is whether data outlives the process that wrote it. Data held in memory ends with its process, while data written to disk stays until something deletes it.
+Persistence is whether data outlives the process that wrote it. Data held in memory ends with its process, while data written to disk stays until something deletes it or the disk is lost.
 
-Docker data is part of the sandbox disk, so it follows the [persistence](./persistence.md) of the sandbox.
+The Docker data of a sandbox is part of its disk, so it follows the [persistence](./persistence.md) of the sandbox. Deleting the sandbox deletes it with the rest of the disk, and a persistent sandbox keeps it across stop and start.
 
-Use a captured image or a snapshot to start new sandboxes with Docker data already in place. A boot from a captured image is a reboot: running containers come back stopped and restart per their restart policy. To resume running containers with processes intact, use a snapshot.
+Start new sandboxes from a captured image or a snapshot to have Docker data in place. A captured image boots as a reboot, so running containers come back stopped and follow their restart policy, while a snapshot resumes them intact.
 
 | **Operation**                 | **Docker data**                                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

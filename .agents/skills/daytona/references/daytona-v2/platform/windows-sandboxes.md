@@ -6,8 +6,8 @@ Windows virtual machine sandboxes and their capabilities.
 >
 > Windows sandboxes for Daytona v2 are coming soon.
 
-Windows sandboxes are **Windows virtual machines (VMs)**. Each sandbox runs its own Windows operating system on shared physical hardware and has its own files, network connection, and a fixed amount of processor, memory, and disk. The hypervisor enforces the boundary and the isolation between sandboxes and the host machine.
+Windows sandboxes are **Windows virtual machines (VMs)** that each run their own Windows operating system, with their own files and a fixed share of the hardware of their host. They let an agent or a program run Windows software and desktop apps isolated from the host and from other sandboxes.
 
-A Windows sandbox starts from a prepared Windows base image or from an image captured from another Windows sandbox. The base image stays read-only, and each sandbox writes its changes to its own disk. A persistent Windows sandbox keeps its disk across stop and start.
+Daytona boots each Windows sandbox from a read-only Windows base image or from an image captured from another Windows sandbox, and writes its changes to a disk of its own. A persistent Windows sandbox keeps that disk across stop and start.
 
-While the sandbox is running, it exposes a toolbox for command and process execution, sessions, filesystem and git operations, and computer use. Commands run in PowerShell, and the desktop is reached over the remote desktop protocol. The features and limits of Windows sandboxes can differ from those of Linux sandboxes and may change over time.
+Use Windows sandboxes to run software that needs Windows, or to automate desktop apps through [computer use](../python-sdk/computer-use.md). Run commands in PowerShell, and open the desktop over the remote desktop protocol. Unlike [Linux sandboxes](../python-sdk/linux-sandboxes.md), Windows sandboxes do not pause, and they fork only when persistent, running, and without attached volumes.

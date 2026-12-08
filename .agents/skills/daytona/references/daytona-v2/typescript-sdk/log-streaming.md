@@ -2,11 +2,11 @@
 
 Stream logs as they are being produced, while the process is still running.
 
-Log streaming is the live delivery of the output of a process in a sandbox, such as a build, a test run, or a server, to a reader outside the sandbox while the process still runs. The reader follows long-running work as it happens instead of waiting for it to exit, and an agent can react to an error as soon as the process prints it, without polling for new output.
+Log streaming is the live delivery of the output of a process in a sandbox, such as a build or a server, to a reader outside the sandbox. The reader follows long-running work as it happens instead of waiting for it to exit, and an agent can react to an error as soon as it is printed.
 
-Daytona records the output of every process it starts in a sandbox and keeps it within retention limits. A client streams the output while the process runs, or reads the output kept so far. A client that disconnects resumes where it left off, unless retention has discarded output it missed.
+Daytona records the output of every process that it starts in a sandbox as a log, which grows while the process runs. Each log belongs to one process in one sandbox. Retention rules decide how long the log stays after the process exits and how much of it is kept.
 
-Use streaming for long-running or background commands, such as builds, tests, training runs, and servers, and read the existing logs when you need only the current output. For entrypoint log streaming, see [entrypoint process](./process-execution.md#entrypoint-process). To stream logs while sending input to a running command, see [execute interactive commands](./process-execution.md#execute-interactive-commands) in process execution.
+Use log streaming to follow builds and servers while they run, and read the stored logs when only the output so far matters. To stream logs while you send input to a command, see [execute interactive commands](./process-execution.md#execute-interactive-commands), and for the program that a sandbox starts with, see [entrypoint process](./process-execution.md#entrypoint-process).
 
 ## Contents
 
@@ -35,10 +35,6 @@ Log streaming gives an application the output of a process while it still runs.
 
 Stream logs to receive the output of a process as it is written. A log stream is a connection that stays open and carries each new piece of output to the reader until the program ends.
 
-A log stream of a sandbox process first replays the retained output, then carries new output as the process writes it. The stream ends once the process exits and all of its output is delivered.
-
-Stream logs to follow builds, tests, and servers while they run. A stream replays the retained output from the beginning, or from a cursor when you [resume a stream](#resume-a-stream). While the process is silent, the daemon sends a keepalive every 15 seconds.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -59,10 +55,6 @@ for await (const event of handle.streamLogs()) {
 ### Stream events
 
 Stream events are the typed messages that a server sends over an open connection, each with a name and a payload. A server-sent event also carries an ID that a client sends back to resume.
-
-An event of a log stream in a sandbox carries either the output of the process or a change to the process or to the stream itself.
-
-Handle the events of a log stream by type. Each event carries a cursor, also sent as the event ID, so a client can resume after any event. A stream ends after its end event or its error event.
 
 | **Event**     | **Payload**                                                              | **Meaning**                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -103,10 +95,6 @@ for await (const event of handle.streamLogs()) {
 
 Resume a stream to continue reading after a dropped connection. A cursor marks a position in a log, and a reader that keeps the cursor of the last item it read can start again right after it.
 
-A resumed log stream in a sandbox starts strictly after its cursor, so no frame arrives twice.
-
-Resume a stream from the cursor of the last event processed. An SSE client that reconnects sends the ID of the last event it received, and the daemon uses it in place of the cursor. If [log retention](#log-retention) evicted the position, the stream warns and continues from the oldest retained frame.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -138,10 +126,6 @@ for await (const event of handle.streamLogs({ cursor: lastCursor })) {
 
 Retrieve all existing logs to read the output that a process has written up to now. A log read returns what is stored at the moment of the request, unlike a stream, which waits for more.
 
-A log read in a sandbox returns one page of retained process output and does not wait for more.
-
-Retrieve the existing logs when you need the current output and not a live feed, for example after a command exits. Output longer than one page needs [pagination](#paginate-logs). A read without a cursor starts at the first frame the process wrote, which [log retention](#log-retention) can evict.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -165,10 +149,6 @@ for (const frame of page.items) {
 ### Paginate logs
 
 Paginate logs to read long output in parts. Pagination splits a long result into pages, and each page names the position where the next page starts.
-
-A page of logs in a sandbox holds consecutive frames and says whether it is the last page.
-
-Paginate logs when output exceeds one page. Pass the next cursor of a page to read the next page. A page is last when the process has exited and no frame follows it. An empty page without that mark means the read has caught up, and a running process can produce more.
 
 ```typescript
 import { Daytona } from '@daytona/sdk'
@@ -204,10 +184,6 @@ console.log(`${frames.length} frames in ${pages} pages, ${stdout.length} bytes o
 
 Binary output is output that is not text, such as compressed data or images, and it can hold byte sequences that are not valid UTF-8. Base64 encodes any bytes as text, so binary data can travel in a text format such as JSON without change.
 
-The output of a process in a sandbox is kept as raw bytes, and the encoding chosen for a read decides in which form those bytes reach the client.
-
-Read binary output in base64 to get it without loss. The default text encoding replaces bytes that are not valid UTF-8. Base64 encoding returns the raw bytes of each frame as standard base64 with padding.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -228,15 +204,15 @@ console.log(`${raw.length} bytes`)
 
 | **Parameter** | **Description** |
 | ------------- | --------------- |
-| `encoding`    | Sets the encoding of the frame data.<br />**Default:** `text`<br />**Value:** `text` or `base64`<br />**Example:** `"base64"` |
+| `encoding`    | Sets the encoding of the frame data.<br />**Default:** `text`<br />**Value:** `text` or `base64` |
 
 ## Log frames
 
 A log frame is a chunk of output that a reader takes from a program's output stream in one read. A frame is not a line, because one read can return part of a line or many lines.
 
-A log frame in a sandbox carries output from one channel of a process, with its log position.
+A log frame of a sandbox process is one chunk of output from one of its channels, with its position in the log and the time it was recorded. Frames keep their order within a channel, not across channels. A frame stays readable for as long as log retention keeps the output of its process.
 
-Read frames by channel to handle errors apart from regular output, and join the data of consecutive frames to rebuild lines. A frame holds up to 64 KiB of output, as the daemon read it from the process. Fast output puts many lines in one frame, and a line can span two frames.
+Read frames by channel to handle errors apart from regular output, and join the data of consecutive frames to rebuild lines. A frame holds at most 64 KiB of output, so a long line arrives split across frames.
 
 | **Field**       | **Description**                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -258,10 +234,6 @@ Read frames by channel to handle errors apart from regular output, and join the 
 ## Log retention
 
 Log retention is the set of rules that decide how long a sandbox keeps the output of a program and how much of the output it keeps. Output outside those rules is removed.
-
-The log retention of a sandbox process has two parts. A policy set at process start decides how long the record and logs stay. A size cap, independent of the policy, limits the amount kept.
-
-Set the retention policy of each process when the process starts, and read or save the output of the process before the daemon evicts it. The daemon keeps up to 8 MiB of output per process, and output beyond that limit evicts the oldest output of the same process. It keeps up to 256 MiB in total per sandbox, and a sweep every minute evicts the oldest output beyond it, from exited processes first and then from running processes.
 
 | **Policy**          | **Default for**                                                                            | **Behavior**                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -303,7 +275,7 @@ await handle.delete()
 | **Parameter** | **Description** |
 | ------------- | --------------- |
 | `cursor`      | Starts the page strictly after this cursor.<br />**Default:** the first frame |
-| `keepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `on_exit_ttl`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none`<br />**Example:** `"until_cleanup"` |
+| `keepLogs`    | Sets how long the sandbox keeps the process record and its log.<br />**Default:** `on_exit_ttl`<br />**Value:** `until_cleanup`, `on_exit_ttl`, or `none` |
 
 ## Permissions
 

@@ -6,7 +6,7 @@ A sandbox lifecycle is the set of states that a sandbox moves through from creat
 
 A persistent sandbox can leave the running state and return to it with its disk, and on some sandbox types with its memory. An ephemeral sandbox cannot be stopped or paused to be used later. Timeouts act on a sandbox without a request, so a sandbox that is no longer used does not hold resources.
 
-Act on a sandbox from the dashboard or in code, and set its timeouts when you create it. Wait for a state before a step that needs it, and check the table of each action for what each sandbox type supports.
+Use lifecycle actions to free the processor and memory of a sandbox between tasks and to continue its work later. To start new sandboxes from a sandbox that is already set up, capture an [image](./images.md#capture-images) of it instead.
 
 | **Lifecycle**              | [**Linux**](./linux-sandboxes.md) | [**Windows**](../platform/windows-sandboxes.md) | [**macOS**](./macos-sandboxes.md) | [**GPU**](../platform/gpu-sandboxes.md) |
 | -------------------------- | --------- | ----------- | --------- | ------- |
@@ -29,11 +29,11 @@ Act on a sandbox from the dashboard or in code, and set its timeouts when you cr
 
 ## States
 
-A state is the condition of a sandbox at one point in its lifecycle, such as starting, running, or stopped. The state decides which requests the sandbox accepts and which actions can move it to another state.
+A state is the condition of a sandbox at one point in its lifecycle, such as running or stopped. The state decides which requests the sandbox accepts and which actions can move it to another state.
 
-A state is reported for every sandbox, and some interfaces use a status name instead of the state name. A sandbox moves to another state when an action, a timeout, or the platform changes it, and each move has one trigger.
+The state of a sandbox is the single condition that the platform records for it at each moment, from its creation to its deletion. Each move to another state has one trigger, either a request on the sandbox or the platform itself, as when a timeout elapses.
 
-Read the state of a sandbox before you act on it, and [wait for a state](#wait-for-state) when the next step needs one. The states table pairs each state with its status name, and the transitions table lists each move with its trigger.
+Read the state of a sandbox before you act on it, and [wait for a state](#wait-for-state) when the next step needs one. A state read earlier can be out of date by the time the next request arrives.
 
 **Sandbox states:**
 
@@ -74,10 +74,6 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 ## Wait for state
 
 Wait for a sandbox to reach a state before a step that needs that state. A wait is a call that blocks until a resource reaches a target state or a time limit passes, without polling.
-
-A wait on a sandbox returns as soon as the sandbox reaches one of the target states. It stops early in a state from which the target is unreachable, such as the error or destroyed state.
-
-Wait for the sandbox to start after a create that returns at once, so that the next step finds it running. The [sandbox states](#states) table pairs each state with the status name that some interfaces use instead.
 
 **main.go:**
 
@@ -128,16 +124,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Timeout` | Sets the wait limit.<br />**Default:** `time.Minute`<br />**Value:** `daytona.NoWait` to skip the wait, `daytona.WaitForever` for no limit<br />**Example:** `2*time.Minute` |
-| `Until` | Sets the states, and Wait returns on any of them.<br />**Default:** `[]daytona.SandboxState{daytona.SandboxStateStarted}`<br />**Format:** a non-empty list<br />**Value:** `daytona.SandboxStateQueued`, `daytona.SandboxStateStarting`, `daytona.SandboxStateStarted`, `daytona.SandboxStatePausing`, `daytona.SandboxStatePaused`, `daytona.SandboxStateStopping`, `daytona.SandboxStateStopped`, `daytona.SandboxStateDestroying`, or `daytona.SandboxStateDestroyed`<br />**Example:** `[]daytona.SandboxState{daytona.SandboxStateStopped}` |
+| `Timeout` | Sets the wait limit.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` to skip the wait, `daytona.WaitForever` for no limit |
+| `Until` | Sets the states, and Wait returns on any of them.<br />**Default:** `[]daytona.SandboxState{daytona.SandboxStateStarted}`<br />**Format:** a non-empty list<br />**Value:** `daytona.SandboxStateQueued`, `daytona.SandboxStateStarting`, `daytona.SandboxStateStarted`, `daytona.SandboxStatePausing`, `daytona.SandboxStatePaused`, `daytona.SandboxStateStopping`, `daytona.SandboxStateStopped`, `daytona.SandboxStateDestroying`, or `daytona.SandboxStateDestroyed` |
 
 ## Stop / start
 
 Stop a sandbox to shut down its operating system and free its processor and memory, and start it to boot again from the same disk. A stop is a clean shutdown that keeps the disk, unlike a delete.
-
-A stop of a persistent sandbox ends its processes and keeps its disk, and a start boots it again from that disk. A stopped sandbox accepts no requests, and a request to it does not start it.
-
-Stop a persistent sandbox between sessions to free its processor and memory, and start it when the work continues. Each call returns once the sandbox reaches the new state.
 
 | **Sandbox type** | **Restart** | **Disk**             | **Start**                                                                                                                     | **Reservation**                                                                                                |
 | ---------------- | ----------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -208,15 +200,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit<br />**Example:** `120*time.Second` |
+| `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 ## Pause / resume
 
 Pause a sandbox to freeze its processes and save its memory, and resume it to continue where it stopped. A pause keeps running work without the cost of a new boot.
-
-A pause of a persistent sandbox saves its memory, processes, and disk, and a resume continues them without a new boot. A paused sandbox accepts no requests, and a request to it does not resume it.
-
-Pause a persistent sandbox to keep its processes between sessions without holding its processor and memory. A sandbox that cannot pause can still stop, which keeps its disk.
 
 | **Sandbox type** | **Volumes**                                  | **Resume**                                                                                 | **Reservation**                                                      |
 | ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
@@ -275,15 +263,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit<br />**Example:** `120*time.Second` |
+| `Timeout` | Sets how long the call waits for the sandbox to reach the new state.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 ## Fork
 
 Fork a sandbox to copy its disk into a new, independent sandbox. A fork branches the state of a machine so that two copies continue separately.
-
-A fork of a persistent sandbox is a new sandbox with its own ID, made from a copy of the disk of the source. The source keeps its state, and the fork continues separately from it.
-
-Fork a sandbox to try several changes from one state without touching the source. Give each fork its own name to tell the copies apart.
 
 | **Sandbox type** | **Memory**                                         | **Running source**                                                                                  | **Paused or stopped source**                                                          |
 | ---------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -329,17 +313,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Memory` | Copies the memory and running processes of the source into the fork.<br />**Default:** `true` on a Linux sandbox<br />**Format:** a pointer to a bool<br />**Rules:** not `true` on a macOS sandbox, which forks its disk only |
-| `Name` | Sets the display name of the fork.<br />**Default:** the source name followed by -fork, or a generated name when that is not a valid name<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-<br />**Example:** `"agent-workspace-2"` |
-| `Wait` | Sets how long the call waits for the fork to settle.<br />**Default:** `60*time.Second`<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit<br />**Example:** `120*time.Second` |
+| `Memory` | Copies the memory and running processes of the source into the fork.<br />**Default:** `true` on a Linux sandbox<br />**Format:** a pointer to a bool |
+| `Name` | Sets the display name of the fork.<br />**Default:** the source name followed by -fork, or a generated name when that is not a valid name<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb- |
+| `Wait` | Sets how long the call waits for the fork to settle.<br />**Default:** `60*time.Second`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 ## Timeouts
 
-Timeouts are timers that end a sandbox automatically after a set interval. They keep a sandbox that fails to start, outlives its work, or goes unused from holding resources.
-
-A sandbox has three timeouts: the create timeout deletes a sandbox that does not start in time, and the lifetime and idle timeouts act on a running one. When one of these elapses, an ephemeral sandbox is deleted, and a [persistent](./persistence.md) one takes the action that the timeout sets.
-
-Set a create timeout to delete a sandbox that does not start in time, and a lifetime timeout to cap how long it runs. Set an idle timeout with its action to act on a sandbox once unused, and [reset the idle timer](#reset-the-idle-timer) during background work. Change the timeouts later with an [update](#update).
+Timeouts are timers that act on a sandbox automatically after a set interval, with an action that the sandbox type sets. They keep a sandbox that outlives its work or goes unused from holding resources.
 
 | **Timeout**  | **Default**                                                                                     | **Action**                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -400,20 +380,16 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `CreateTimeout` | Sets how long the sandbox has to reach running before it is deleted.<br />**Default:** `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a whole number of seconds<br />**Value:** `daytona.WaitForever` for the maximum |
-| `LifecyclePolicy` | Sets the timeouts of the sandbox.<br />**Example:** `&daytona.LifecyclePolicyOptions{Timeout: time.Hour, OnTimeout: daytona.LifecycleActionDelete}` |
-| `Timeout` | Sets the wall-clock lifetime of the sandbox.<br />**Default:** the project's lifecycle default, otherwise `5*time.Minute`, lowered to the organization's maximum<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`, unless the organization or its plan sets a different maximum<br />**Format:** a whole number of seconds |
-| `OnTimeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when Timeout is not set, otherwise `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionPause` for a persistent Linux sandbox and `daytona.LifecycleActionStop` for a persistent Windows or macOS sandbox<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
-| `IdleExpiry` | Sets the time without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `time.Minute`<br />**Maximum:** `2147483647*time.Second`<br />**Format:** a whole number of seconds<br />**Rules:** only with OnIdleTimeout<br />**Value:** `daytona.NoTimeout` for no idle timeout |
-| `OnIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Rules:** only with IdleExpiry<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
+| `CreateTimeout` | Sets how long the sandbox has to reach running before it is deleted.<br />**Default:** `time.Hour`<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
+| `LifecyclePolicy` | Sets the timeouts of the sandbox. |
+| `LifecyclePolicy.Timeout` | Sets the wall-clock lifetime of the sandbox.<br />**Default:** the project's lifecycle default, otherwise `5*time.Minute`, lowered to the organization's maximum<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`, unless the organization or its plan sets a different maximum<br />**Format:** a time.Duration in whole seconds |
+| `LifecyclePolicy.OnTimeout` | Sets the action when the timeout elapses.<br />**Default:** the project's lifecycle default when Timeout is not set, otherwise `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionPause` for a persistent Linux sandbox and `daytona.LifecycleActionStop` for a persistent Windows or macOS sandbox<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
+| `LifecyclePolicy.IdleExpiry` | Sets the time without activity before the idle action fires.<br />**Default:** none, unless the project sets one<br />**Minimum:** `time.Minute`<br />**Maximum:** `2147483647*time.Second`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoTimeout` for no idle timeout |
+| `LifecyclePolicy.OnIdleTimeout` | Sets the action when the idle timeout elapses.<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
 
 ### Reset the idle timer
 
 Reset the idle timer to count a sandbox as active without sending it a request. An idle timer measures the time since the last activity and fires its action when that time reaches the idle timeout.
-
-A reset of the idle timer of a sandbox counts as activity, so the idle timeout counts again from the reset. The lifetime timeout keeps its deadline. A reset works in every state except deleting and deleted, and a sandbox without an idle timeout returns no idle deadline.
-
-Reset the idle timer during work that does not count as activity, such as a background command or a job outside the sandbox. To change the length of the idle timeout instead, [update](#update) the sandbox. A reset needs a project API key, so code inside the sandbox cannot keep its own sandbox running with a sandbox token.
 
 **main.go:**
 
@@ -455,10 +431,6 @@ func main() {
 ## Update
 
 Update a sandbox to change its timeouts after it is created. An update is a partial change to an existing resource: it sets the fields it names and keeps the rest.
-
-An update of a sandbox changes its lifetime and idle timeouts in place, without recreating the sandbox. A new lifetime timeout counts from the update, not from the start of the sandbox.
-
-Update a sandbox to move its lifetime timeout, or to set or clear its idle timeout. An ephemeral sandbox takes only the delete action, and updating a deleting or deleted sandbox fails.
 
 | **Sandbox type** | **Actions**                                        | **Wake on request** |
 | ---------------- | -------------------------------------------------- | ------------------- |
@@ -522,19 +494,15 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `IdleExpiry` | Sets the time without activity before the idle action.<br />**Minimum:** `time.Minute`<br />**Maximum:** `2147483647*time.Second`<br />**Format:** a whole number of seconds<br />**Rules:** `daytona.NoTimeout` not with OnIdleTimeout<br />**Value:** `daytona.NoTimeout` for no idle timeout<br />**Example:** `30*time.Minute` |
-| `OnIdleTimeout` | Sets the idle action.<br />**Rules:** not with IdleExpiry `daytona.NoTimeout`<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
+| `IdleExpiry` | Sets the time without activity before the idle action.<br />**Minimum:** `time.Minute`<br />**Maximum:** `2147483647*time.Second`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoTimeout` for no idle timeout |
+| `OnIdleTimeout` | Sets the idle action.<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
 | `OnTimeout` | Sets the timeout action.<br />**Value:** `daytona.LifecycleActionDelete`, or `daytona.LifecycleActionStop` for a persistent sandbox, and `daytona.LifecycleActionPause` for a persistent Linux sandbox |
-| `Timeout` | Sets the time until the timeout, counted from now.<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`, unless the organization or its plan sets a different maximum<br />**Format:** a whole number of seconds<br />**Example:** `time.Hour` |
-| `WakeOnRequest` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Format:** a pointer to a bool<br />**Rules:** `true` only for a persistent Linux sandbox |
+| `Timeout` | Sets the time until the timeout, counted from now.<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`, unless the organization or its plan sets a different maximum<br />**Format:** a time.Duration in whole seconds |
+| `WakeOnRequest` | Starts or resumes the sandbox when an authenticated toolbox, SSH, or private-preview request arrives.<br />**Format:** a pointer to a bool |
 
 ## Delete
 
 Delete a sandbox to remove it and release its resources. Deletion removes a resource permanently, together with the data stored only in it.
-
-A deletion of a sandbox works in any state and discards its disk and memory once the teardown finishes, and cannot be undone. Images and snapshots captured from the sandbox remain after it is deleted.
-
-Delete a sandbox when its work is done. To keep files from it, take a [snapshot](./snapshots.md) or write the files to a [volume](./volumes.md) or other storage outside the sandbox first. The sandbox moves from deleting to deleted when the teardown finishes.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -580,5 +548,5 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `id` | Sets the sandbox that client.Delete deletes.<br />**Required**<br />**Format:** a sandbox ID<br />**Example:** `sandbox.ID()` |
-| `Timeout` | Sets how long the call waits for the sandbox to be deleted.<br />**Default:** `time.Minute`<br />**Value:** `daytona.NoWait` to return once the delete is accepted, `daytona.WaitForever` for no limit<br />**Example:** `2*time.Minute` |
+| `id` | Sets the sandbox that client.Delete deletes.<br />**Required**<br />**Format:** a sandbox ID |
+| `Timeout` | Sets how long the call waits for the sandbox to be deleted.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration<br />**Value:** `daytona.NoWait` to return once the delete is accepted, `daytona.WaitForever` for no limit |

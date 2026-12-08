@@ -1,12 +1,12 @@
-# Pseudo Terminal (PTY) (Go SDK)
+# Pseudo Terminal (Go SDK)
 
 Interact with pseudo terminal sessions in your sandboxes.
 
-A pseudo terminal (PTY) is an interactive terminal session inside a sandbox, with a window size and live input and output, as in a local terminal. Shells, editors, and REPLs that need a real terminal run in it, so an agent or a person drives them interactively.
+A pseudo terminal (PTY) is an interactive terminal session inside a sandbox, with a window size and live input and output, as in a local terminal. Shells and editors that need a real terminal run in it, so an agent or a person drives them interactively.
 
-Daytona runs each PTY session as a process under a virtual terminal inside a sandbox, managed like the other processes described in [process execution](./process-execution.md). A client connects to the session and drives its terminal as a person at a keyboard does.
+Daytona runs each PTY session as a process under a virtual terminal in a sandbox, like the other processes of [process execution](./process-execution.md). The program in it sees a real terminal and receives a signal each time the window size changes. The session keeps running when a client disconnects, until its program exits or it is killed.
 
-Use PTY sessions for programs that expect a real terminal, such as REPLs and editors. An agent works in one interactive shell that keeps its working directory and variables between commands. A connected client sends input, reads output, and resizes the terminal while the session runs.
+Use PTY sessions to run programs that expect a real terminal, such as REPLs and editors, or to give an agent one shell that keeps its state between commands. To run a command to completion and get its exit code without a terminal, use [process execution](./process-execution.md#execute-commands) instead.
 
 ## Contents
 
@@ -45,10 +45,6 @@ PTY sessions are used when a program expects a real terminal.
 ## Start PTY session
 
 Start a PTY session to run a shell or a program in a terminal inside a sandbox. A new terminal session opens a pseudo terminal, starts the program on one end, and leaves the other end to the program that controls it, such as a terminal window.
-
-A PTY session belongs to one sandbox and runs as a process inside it, under a virtual terminal with a size in columns and rows. It runs until its program exits or until it is killed.
-
-Use a PTY session for a shell or a program that expects a terminal: with a command it runs that command, and without one an interactive shell. On Linux and macOS that shell is the user's login shell or the first of bash, zsh, and sh in the image, and on Windows it is PowerShell.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -126,20 +122,16 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `command` | Sets the command that runs in the terminal.<br />**Default:** an interactive shell<br />**Example:** `"python3 -i"` |
-| `Cwd` | Sets the working directory of the command.<br />**Example:** `"/tmp"` |
-| `Env` | Sets environment variables for the command.<br />**Example:** `map[string]string{"TERM": "xterm"}` |
-| `KeepLogs` | Sets how long the record and output are kept after the session exits.<br />**Default:** `daytona.ProcessKeepLogsUntilCleanup`<br />**Value:** `daytona.ProcessKeepLogsUntilCleanup`, `daytona.ProcessKeepLogsOnExitTTL`, or `daytona.ProcessKeepLogsNone`<br />**Example:** `daytona.ProcessKeepLogsOnExitTTL` |
-| `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
+| `command` | Sets the command that runs in the terminal.<br />**Default:** an interactive shell |
+| `Cwd` | Sets the working directory of the command. |
+| `Env` | Sets environment variables for the command. |
+| `KeepLogs` | Sets how long the record and output are kept after the session exits.<br />**Default:** `daytona.ProcessKeepLogsUntilCleanup`<br />**Value:** `daytona.ProcessKeepLogsUntilCleanup`, `daytona.ProcessKeepLogsOnExitTTL`, or `daytona.ProcessKeepLogsNone` |
+| `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd |
 | `Terminal` | Sets the terminal size in columns and rows.<br />**Default:** `&daytona.TerminalSize{Cols: 80, Rows: 24}`<br />**Minimum:** `1` for Cols and Rows<br />**Maximum:** `65535` for Cols and Rows, or `32767` on Windows |
 
 ## Name PTY session
 
 Name a PTY session to reach it by a name instead of its ID. A process name is an alias that programs use to find a process without knowing the identifier that the sandbox assigned to it.
-
-The name of a PTY session belongs to the session only while it runs. When the session exits, the name is released for reuse, and the session stays reachable by its ID only.
-
-Use a name so that another client can reach the session without knowing its ID. Names are unique among live processes, so a second live process with the same name is rejected. While the session runs, its name resolves wherever an ID is accepted.
 
 **main.go:**
 
@@ -183,15 +175,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd<br />**Example:** `"dev-shell"` |
+| `Name` | Sets a name that replaces the session ID in requests while the session runs.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, other than a single or double period, entrypoint, or dockerd |
 
 ## Configure shell, user, and timeout
 
-Configure the shell, user, and timeout of a PTY session to control what runs in the terminal and for how long. A login shell is the shell that an operating system assigns to a user account, and the user that a process runs as decides which files and commands the process can reach.
-
-A PTY session runs as one operating system user of the sandbox, through one shell. Its timeout bounds the life of the session: when the timeout elapses, the session is killed.
-
-Set these options when the default shell or user does not fit the program, or when a session must not run longer than a set time. A shell that cannot be found or a nonexistent user fails the start. When the timeout elapses, the session is killed and reports a timeout.
+Configure the shell, user, and timeout of a PTY session to control what runs in the terminal and for how long. A login shell is the shell that an operating system assigns to a user account, and the user of a process decides which files it can reach.
 
 **main.go:**
 
@@ -232,17 +220,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `ExecutionTimeout` | Sets how long the session can run before Daytona kills it.<br />**Value:** `daytona.NoTimeout` for no limit<br />**Example:** `10*time.Minute` |
-| `Shell` | Sets the shell that runs the session.<br />**Default:** on Linux and macOS, the login shell of the user, or the first of `"bash"`, `"zsh"`, and `"sh"` in the image, and on Windows, `"pwsh.exe"`, or `"powershell.exe"` when PowerShell 7 is missing<br />**Format:** a path, or a name looked up on PATH<br />**Example:** `"/bin/bash"` |
-| `User` | Sets the OS user that the session runs as.<br />**Example:** `"root"` |
+| `ExecutionTimeout` | Sets how long the session can run before Daytona kills it.<br />**Format:** a time.Duration<br />**Value:** `daytona.NoTimeout` for no limit |
+| `Shell` | Sets the shell that runs the session.<br />**Default:** on Linux and macOS, the login shell of the user, or the first of `"bash"`, `"zsh"`, and `"sh"` in the image, and on Windows, `"pwsh.exe"`, or `"powershell.exe"` when PowerShell 7 is missing<br />**Format:** a path, or a name looked up on PATH |
+| `User` | Sets the OS user that the session runs as. |
 
 ## Connect to PTY session
 
 Connect to a PTY session to drive a terminal that already runs. A client connected to a running terminal sends keystrokes to it and receives its output, as a terminal window does.
-
-A connection to a PTY session is a handle on a session that already runs in the sandbox. A live connection carries the output that the session produces after it opens, and nothing from before.
-
-Connect to a session by its ID to continue work that another client started. Connecting creates a handle without contacting the sandbox. The handle sends input to the session, reads its output, resizes it, and stops it. To see earlier output, [replay it from a cursor](#replay-output-from-a-cursor).
 
 **main.go:**
 
@@ -306,10 +290,6 @@ func main() {
 
 List PTY sessions to find the terminals of a sandbox. A process list shows the processes of a sandbox with their state, so a program can pick one to inspect or stop.
 
-The list of PTY sessions of a sandbox holds the sessions that run and the exited sessions that are still retained, each listed with its own current state.
-
-Use the list to find the ID of a session to [connect to](#connect-to-pty-session). Check the current state of each session in the sandbox before you send it input, resize it, or kill it.
-
 **main.go:**
 
 ```go
@@ -357,11 +337,7 @@ func main() {
 
 ## Get PTY session info
 
-Get PTY session info to read the state of one session. Process information describes a running or exited process: its identifier, its state, and how it ended.
-
-The info of a PTY session describes one session, running or exited.
-
-Use the info to check whether a session still runs, and to read its exit code after it exits. The info holds the state, the process ID, the terminal size, and the working directory of the session, and the exit code of the session once its state is terminal.
+Get PTY session info to read the state of one session. Process information describes the state of a running or exited process and how it ended.
 
 **main.go:**
 
@@ -417,10 +393,6 @@ func main() {
 
 Kill a PTY session to stop its processes and remove it. A signal stops a process, or asks the process to stop and leaves the choice to its program.
 
-A signal to a PTY session reaches the processes of the session, including its shell. Removing the session deletes its record and output, and removing a session that still runs kills it first.
-
-Stop a session when you no longer need it. An interactive shell ignores the default termination signal, so a session started without a command keeps running unless the signal escalates to a kill. To stop and remove a session in one step, [delete the PTY session](#delete-a-pty-session).
-
 **main.go:**
 
 ```go
@@ -466,17 +438,13 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `EscalateAfter` | Sets how long to wait before sending the escalation signal to a session that still runs.<br />**Minimum:** `0`<br />**Maximum:** `10*time.Minute`<br />**Example:** `new(5*time.Second)` |
-| `EscalateTo` | Sets the escalation signal.<br />**Default:** `daytona.ProcessSignalKill`<br />**Rules:** only with EscalateAfter<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2`<br />**Example:** `daytona.ProcessSignalQuit` |
-| `Signal` | Sets the signal to send.<br />**Default:** `daytona.ProcessSignalTerminate`<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2`<br />**Example:** `daytona.ProcessSignalInterrupt` |
+| `EscalateAfter` | Sets how long to wait before sending the escalation signal to a session that still runs.<br />**Minimum:** `0`<br />**Maximum:** `10*time.Minute`<br />**Format:** a pointer to time.Duration |
+| `EscalateTo` | Sets the escalation signal.<br />**Default:** `daytona.ProcessSignalKill`<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2` |
+| `Signal` | Sets the signal to send.<br />**Default:** `daytona.ProcessSignalTerminate`<br />**Value:** `daytona.ProcessSignalTerminate`, `daytona.ProcessSignalKill`, `daytona.ProcessSignalInterrupt`, `daytona.ProcessSignalHangup`, `daytona.ProcessSignalQuit`, `daytona.ProcessSignalUser1`, or `daytona.ProcessSignalUser2` |
 
 ### Delete a PTY session
 
 Delete a PTY session to stop it and remove its record in one step. A delete combines the stop of a process with the removal of what the sandbox kept about it.
-
-A delete of a PTY session ends the session and its record together.
-
-Use a delete when no later step in your program needs the session or its output. A running session gets a termination signal, then the session record and its output are removed. Deleting a process that is not a PTY session fails and leaves it running.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -527,10 +495,6 @@ func main() {
 
 Resize a PTY session to change the columns and rows of its terminal. A terminal reports its size to the program inside it, and full-screen programs fit their screen to that size.
 
-The terminal size of a PTY session is part of the session, and the session record reports it.
-
-Resize a running session when the window that shows it changes size, as a browser terminal does. The program in the terminal receives a window size change signal and can redraw. The session record then reports the new size of the terminal.
-
 **main.go:**
 
 ```go
@@ -580,17 +544,13 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `size` | Sets the terminal size in columns and rows.<br />**Required** |
-| `id` | Sets the PTY session that Connect opens a terminal connection to.<br />**Required**<br />**Format:** a process ID<br />**Example:** `handle.ID()` |
-| `Cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `150` |
-| `Rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows<br />**Example:** `40` |
+| `id` | Sets the PTY session that Connect opens a terminal connection to.<br />**Required**<br />**Format:** a process ID |
+| `Cols` | Sets the number of terminal columns.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows |
+| `Rows` | Sets the number of terminal rows.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `65535`, or `32767` on Windows |
 
 ## Send input
 
 Send input to a PTY session to type into its terminal from a program. A terminal passes the bytes it receives to the program in it, as if a person typed them.
-
-Input to a PTY session reaches its terminal as typed keystrokes, and control keys are single bytes. The terminal has no separate signal for the end of input.
-
-End each command with a newline, as a person presses Enter after a command. Send Ctrl+C as 0x03 and Ctrl+D as 0x04. To signal the end of input, send Ctrl+D.
 
 **main.go:**
 
@@ -630,15 +590,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `data` | Sets the input to send to the terminal.<br />**Required**<br />**Format:** a byte slice<br />**Example:** `[]byte("ls -la\n")` |
+| `data` | Sets the input to send to the terminal.<br />**Required**<br />**Format:** a byte slice |
 
 ## Read output
 
 Read output to get what a PTY session wrote to its terminal. Terminal output is a stream of bytes that holds text and the escape sequences that set colors and move the cursor.
-
-The output of a PTY session is kept with the session as a sequence of frames, and each frame carries its own cursor. Retention can evict old output.
-
-Read the output to see what a session printed. A read returns one page of up to 1,000 frames by default, and the server clamps the page size that a read requests to between 1 and 5,000 frames. To read past the first page, [replay output from a cursor](#replay-output-from-a-cursor).
 
 **main.go:**
 
@@ -683,16 +639,12 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Encoding` | Sets the encoding of the frame data.<br />**Default:** `daytona.LogEncodingText`<br />**Value:** `daytona.LogEncodingText` or `daytona.LogEncodingBase64`<br />**Example:** `daytona.LogEncodingBase64` |
+| `Encoding` | Sets the encoding of the frame data.<br />**Default:** `daytona.LogEncodingText`<br />**Value:** `daytona.LogEncodingText` or `daytona.LogEncodingBase64` |
 | `Limit` | Sets the number of log frames in a page.<br />**Default:** `0`<br />**Value:** `0` to `5000`, with `0` for the server default of 1000 frames and larger values clamped to `5000` |
 
 ## Replay output from a cursor
 
 Replay output from a cursor to continue reading where an earlier read stopped. A cursor marks a position in a stream, so a reader that stores it resumes there instead of from the start.
-
-An output frame of a PTY session carries a cursor, and a read with a cursor returns the frames after it. Retention can evict old output from the session.
-
-Replay from the last cursor a client processed to resume without gaps or duplicates, such as after a reconnect. A cursor that points into evicted output fails, and the error carries the oldest cursor still available. For how long output is kept, see [log retention](./log-streaming.md#log-retention).
 
 **main.go:**
 
@@ -761,10 +713,6 @@ func main() {
 
 Wait for completion to block until a PTY session exits. A program that waits for a process learns when the process ended and how, from its exit code or from the signal that stopped it.
 
-A wait on a PTY session ends when the session exits or when the wait time elapses. The wait itself does not stop the session or change its state.
-
-Wait for the session before a step that needs its result, such as the exit code of a build that must pass. The result holds the exit code, the ending signal if any, and a reason: exited, killed by a signal, timed out, failed to start, or lost. If the wait time elapses first, the result reports a timeout with no exit code, and the session keeps running.
-
 **main.go:**
 
 ```go
@@ -810,15 +758,11 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Timeout` | Sets how long Wait waits for the session to exit.<br />**Default:** no limit<br />**Value:** `daytona.WaitForever` for no limit<br />**Example:** `30*time.Second` |
+| `Timeout` | Sets how long Wait waits for the session to exit.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
 ## Interactive commands
 
 Interactive commands are commands that a person or a program types into a running shell one after another. The shell runs each command and prints a prompt for the next one.
-
-An interactive shell in a PTY session keeps its state between commands, such as the working directory and variables. The state lasts as long as the shell runs.
-
-Run several commands in one interactive shell when a command depends on the state that earlier commands left. Read the output in parallel while you send input. The output stream ends after the shell exits and all of its output is delivered.
 
 **main.go:**
 
@@ -891,10 +835,6 @@ func main() {
 
 A long-running process is a command that runs until it finishes or until something interrupts it, such as a server or a loop. In a terminal, Ctrl+C interrupts the command in the foreground.
 
-Ctrl+C as input to a PTY session goes through its terminal and interrupts the foreground command, and the shell keeps running. A signal to the session also reaches the shell.
-
-Interrupt a running command with Ctrl+C to get the shell back without ending the session. To end the whole session including its shell, see [kill PTY session](#kill-pty-session).
-
 **main.go:**
 
 ```go
@@ -960,11 +900,7 @@ func main() {
 
 ## Resource management
 
-Resource management is the cleanup of what a program holds, such as processes, once the program no longer needs it. A cleanup in a final block runs even when a step fails.
-
-An exited PTY session stays in the sandbox as a record with its output. The record and the output last until the session is deleted or its retention ends.
-
-Remove a PTY session when you no longer need it, because its record and output stay in the sandbox until it is deleted or its retention ends. Delete it in a final block, so the cleanup runs even when a step fails.
+Resource management is the release of what a program holds once the program no longer needs it, such as memory and files. A resource that is never released stays reserved, and leaks of this kind add up until no space is left.
 
 **main.go:**
 

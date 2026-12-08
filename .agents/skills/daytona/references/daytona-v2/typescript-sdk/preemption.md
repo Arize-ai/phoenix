@@ -2,9 +2,9 @@
 
 Discounted spot sandboxes that Daytona can reclaim when it needs capacity.
 
-Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. Capacity that can be reclaimed, known as spot capacity, sells at a lower price than capacity that cannot. A preemptible sandbox trades a guarantee of continuous running for a lower price, which suits work that can stop and start again.
+Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. A preemptible sandbox runs on capacity that can be reclaimed, known as spot capacity, and gives up continuous running for a lower price. It suits work that can stop and start again.
 
-Sandboxes run on on-demand capacity by default, and a placed sandbox keeps its resources until it is deleted. A spot sandbox is billed at a discount, and the platform can reclaim it at any time to free capacity for on-demand sandboxes. The tier of a sandbox is set when it is created and never changes.
+Daytona places every sandbox on one of two capacity tiers, on-demand or spot, when the sandbox is created, and the tier never changes. An on-demand sandbox keeps its resources until it is deleted, while a spot sandbox is reclaimed at any time to free capacity for on-demand sandboxes.
 
 Use spot sandboxes for work that tolerates an interruption in exchange for a lower price. Keep results in storage outside the sandbox, such as your own object storage. A reclaimed ephemeral sandbox is deleted with its filesystem, while a reclaimed persistent sandbox keeps its disk.
 
@@ -45,10 +45,6 @@ Spot sandboxes are used for work that tolerates an interruption in exchange for 
 
 Spot sandboxes are sandboxes on spot capacity, which is sold at a lower price and can be reclaimed from a running sandbox. They are the preemptible tier of compute.
 
-A spot sandbox is a Linux or Windows sandbox that differs from an on-demand sandbox of its type only in price and reclaim. A sandbox restored from a [snapshot](./snapshots.md) is always on-demand, even when the snapshot was taken from a spot sandbox.
-
-Create a spot sandbox to run work at a discount when the work can be reclaimed. See [pricing](https://www.daytona.com/pricing) for the spot discount. GPU and macOS sandboxes cannot be spot.
-
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
 3. Open the **Lifecycle** section
@@ -69,27 +65,23 @@ const sandbox = await daytona.v2.create({ spot: true })
 
 ## Reclaim policy
 
-A reclaim policy is the rule that decides when a platform takes capacity back from preemptible sandboxes, and which sandboxes it takes it from first. A preemptible sandbox runs on spare capacity, which the platform takes back when work with a higher priority needs it.
+A reclaim policy is the rule that decides when a platform takes capacity back from preemptible sandboxes, and which sandboxes it takes it from first. A preemptible sandbox runs on spare capacity, which the platform takes back when work with a higher priority needs it. A reclaim needs no request from the owner of the sandbox.
 
-The reclaim policy of a spot sandbox is a threshold on the CPU, memory, and disk that sandboxes on its host reserve or are about to reserve. When any of the three crosses it, running spot sandboxes on the host are reclaimed, newest first, until the projected reservation drops below it. On-demand sandboxes are never reclaimed.
+The reclaim policy of a spot sandbox is a threshold on the share of each host resource that sandboxes on the host reserve or are about to reserve. When one resource crosses it, running spot sandboxes on the host are reclaimed, newest first, until the projected reservation drops below it. On-demand sandboxes are never reclaimed.
 
-Plan for a reclaim at any time, and create a replacement sandbox when one happens. A reclaimed sandbox is [billed](../platform/billing.md) like a sandbox that you delete, pause, or stop. A reclaim is immediate, with no advance notice and no grace period.
+Plan for a reclaim at any time, and create a replacement sandbox when one happens, because the platform never creates one on its own. Continue the work in it as [reclaim recovery](#reclaim-recovery) describes. A reclaim is immediate, with no advance notice and no grace period.
 
 ## Reclaim outcomes
 
-A reclaim outcome is the state that a preemptible sandbox is left in after its capacity is taken back. It decides which data of the sandbox survives, and whether the sandbox can continue or must be replaced.
+A reclaim outcome is the state that a preemptible sandbox is left in after its capacity is taken back. It decides which data of the sandbox survives, and whether the sandbox can continue or must be replaced. A sandbox that keeps its disk continues from its files, while a deleted one leaves only data stored outside it.
 
-The reclaim outcome of a spot sandbox depends on whether the sandbox is persistent. An ephemeral sandbox is deleted like on a user request, and only data outside it remains. A persistent Linux sandbox is paused, or stopped when a volume is attached, and a persistent Windows sandbox is stopped.
+The reclaim outcome of a spot sandbox is one of two results, decided by whether the sandbox is persistent. An ephemeral sandbox is deleted as on a request of its owner. A persistent sandbox keeps its disk and is paused, or stopped when it runs Windows or has a volume attached.
 
-Keep the data that must survive a reclaim in storage outside the sandbox. Resume a paused sandbox or start a stopped one to continue from its preserved disk. See the [sandbox states](./lifecycle.md#states) for every state and transition.
+Keep the data that must survive a reclaim in storage outside the sandbox, such as a [volume](./volumes.md) or your own object storage. Bring a sandbox that kept its disk back to a running [state](./lifecycle.md#states) to continue from its files. A deleted sandbox cannot continue, so replace it with a new one.
 
 ## Reclaim detection
 
-Reclaim detection tells a reclaim apart from a delete that the owner of a sandbox requested. Both end the sandbox, and only a record of the reclaim shows which of the two happened.
-
-The reclaim time of a sandbox is recorded before the sandbox is torn down, and it stays on the sandbox until the sandbox is started or resumed. A sandbox that was never reclaimed has none.
-
-Keep the ID of each spot sandbox you create, and read the sandbox as soon as you notice an interruption. A deleted sandbox is left out of [list](./operations.md#list-sandboxes) and [search](./operations.md#search-sandboxes) results, so read its reclaim time by ID. The record stays readable by ID until it is purged.
+Reclaim detection is the check that tells a reclaim apart from a delete that the owner of a sandbox requested. Both end the sandbox, and only a record of the reclaim shows which of the two happened.
 
 ```typescript
 import { Daytona, DaytonaNotFoundError } from '@daytona/sdk'
@@ -125,10 +117,6 @@ for (const item of page.items) {
 
 Reclaim recovery is the continuation of the work of a reclaimed sandbox in a new one. The new sandbox starts from the data that the reclaimed one stored outside itself, such as its last checkpoint.
 
-A recovery of a reclaimed ephemeral sandbox is the creation of a new sandbox, because the reclaimed one is deleted with its filesystem. The new sandbox has a new ID and starts from the data stored outside the reclaimed sandbox.
-
-Read the previous sandbox by the ID you kept, as in [reclaim detection](#reclaim-detection). If it was reclaimed, create a replacement sandbox and continue from the last checkpoint in your own storage. A reclaim cannot be requested, so to test recovery, replace the reclaim check with a condition you control.
-
 ```typescript
 import { Daytona } from '@daytona/sdk'
 
@@ -153,8 +141,8 @@ if (previous.spotEvictedAt) {
 
 ## Opt in to preemption
 
-Opting in to preemption trades continuous running for a lower price. It suits work that tolerates an interruption and can be restarted, or continued from a checkpoint, in another sandbox.
+Opt in to preemption to trade continuous running for a lower price. The result is a sandbox that can be interrupted at any time, which suits work that can restart or continue from a checkpoint. The saving grows with the share of work on preemptible capacity, and each interruption costs the work done since the last checkpoint.
 
-A choice of preemption for a sandbox is made once, when the sandbox is created, and it covers that sandbox alone. Other sandboxes in the same project keep their own tier.
+An opt-in to preemption places one sandbox on spot capacity when the sandbox is created, and the sandbox keeps that tier for its whole life. Other sandboxes in the same project keep their own tier, while a fork of a spot sandbox inherits it.
 
-Opt in for work that can restart, and keep sandboxes that serve live traffic or hold the only copy of their state on on-demand capacity. When a sandbox stops responding, read its [reclaim time](#reclaim-detection) to tell a reclaim apart from a failure.
+Opt in for batch and test work that can restart, and keep sandboxes that serve live traffic or hold the only copy of their state on on-demand capacity. When a sandbox stops responding, check whether it was [reclaimed](#reclaim-detection), then continue the work in a [new sandbox](#reclaim-recovery). Only Linux and Windows sandboxes run on spot capacity.
