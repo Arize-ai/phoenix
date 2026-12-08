@@ -3,7 +3,6 @@ import { createContext, useContext } from "react";
 
 import type { RedactedCredentialFieldProps } from "@phoenix/components";
 import { RedactedCredentialField } from "@phoenix/components";
-import type { GenerativeModelSDK } from "@phoenix/constants/generativeConstants";
 import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { isRedacted } from "@phoenix/utils/redactionUtils";
@@ -20,16 +19,41 @@ export const AZURE_DEFAULT_SCOPE =
 export const CREDENTIAL_REENTRY_MESSAGE =
   "Enter this again. A saved value only works with the connection settings it was saved with.";
 
-const SECRET_FIELDS_BY_SDK: Readonly<
-  Record<GenerativeModelSDK, readonly string[]>
-> = {
-  OPENAI: ["openai_api_key"],
-  AZURE_OPENAI: ["azure_api_key", "azure_client_secret"],
-  ANTHROPIC: ["anthropic_api_key"],
-  AWS_BEDROCK: ["aws_secret_access_key", "aws_session_token"],
-  GOOGLE_GENAI: ["google_api_key"],
-  TYPESAFE: ["typesafe_api_key"],
-};
+/** The secret fields of the selected SDK and auth method. */
+function getSecretFieldNames(values: ProviderFormData): string[] {
+  switch (values.sdk) {
+    case "OPENAI":
+      return ["openai_api_key"];
+    case "AZURE_OPENAI":
+      switch (values.azure_auth_method) {
+        case "api_key":
+          return ["azure_api_key"];
+        case "ad_token_provider":
+          return ["azure_client_secret"];
+        case "default_credentials":
+          return [];
+        default:
+          return assertUnreachable(values.azure_auth_method);
+      }
+    case "ANTHROPIC":
+      return ["anthropic_api_key"];
+    case "AWS_BEDROCK":
+      switch (values.aws_auth_method) {
+        case "access_keys":
+          return ["aws_secret_access_key", "aws_session_token"];
+        case "default_credentials":
+          return [];
+        default:
+          return assertUnreachable(values.aws_auth_method);
+      }
+    case "GOOGLE_GENAI":
+      return ["google_api_key"];
+    case "TYPESAFE":
+      return ["typesafe_api_key"];
+    default:
+      return assertUnreachable(values);
+  }
+}
 
 function getHeaderRows(
   values: ProviderFormData
@@ -155,12 +179,10 @@ export function listCredentialsNeedingReentry({
     return [];
   }
   const fieldValues = currentValues as unknown as Record<string, unknown>;
-  const fieldNames = SECRET_FIELDS_BY_SDK[currentValues.sdk].filter(
-    (fieldName) => {
-      const fieldValue = fieldValues[fieldName];
-      return typeof fieldValue === "string" && isRedacted(fieldValue);
-    }
-  );
+  const fieldNames = getSecretFieldNames(currentValues).filter((fieldName) => {
+    const fieldValue = fieldValues[fieldName];
+    return typeof fieldValue === "string" && isRedacted(fieldValue);
+  });
   const headersFieldName = getHeadersFieldName(currentValues);
   if (headersFieldName) {
     currentHeaders.forEach(({ value }, index) => {

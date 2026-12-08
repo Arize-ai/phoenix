@@ -80,6 +80,41 @@ describe("CustomProviderForm decision models", () => {
     if (!element) throw new Error(`no input with placeholder ${placeholder}`);
     return element;
   };
+  const chooseOption = async ({
+    selectLabel,
+    optionLabel,
+  }: {
+    selectLabel: string;
+    optionLabel: string;
+  }) => {
+    const user = userEvent.setup();
+    const trigger = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        'button[aria-haspopup="listbox"]'
+      ),
+    ].find((candidate) =>
+      candidate
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .some((id) =>
+          document.getElementById(id)?.textContent?.startsWith(selectLabel)
+        )
+    );
+    if (!trigger) throw new Error(`no select labeled ${selectLabel}`);
+    await act(() => user.click(trigger));
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find((candidate) => candidate.textContent === optionLabel);
+    if (!option) throw new Error(`no option ${optionLabel}`);
+    await act(() => user.click(option));
+  };
+  const inputByName = (name: string) => {
+    const element = container.querySelector<HTMLInputElement>(
+      `input[name="${name}"]`
+    );
+    if (!element) throw new Error(`no input named ${name}`);
+    return element;
+  };
 
   it("turns decision models on without a URL of their own", async () => {
     const user = userEvent.setup();
@@ -375,6 +410,54 @@ describe("CustomProviderForm decision models", () => {
         openai_api_key: "\ue000REDACTED\ue000d6b6\ue000token",
       } as ProviderFormData,
       onSubmit: onSubmit,
+    });
+    await act(() => user.click(findButton("Update Provider")));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves an Azure edit that switches from an API key to the Azure AD token provider", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render({
+      initialValues: {
+        ...(createDefaultFormData("AZURE_OPENAI") as ProviderFormData),
+        name: "azure",
+        azure_endpoint: "https://example.openai.azure.com/",
+        azure_auth_method: "api_key",
+        azure_api_key: "\ue000REDACTED\ue000d6b6\ue000token",
+      } as ProviderFormData,
+      onSubmit,
+      providerId: "provider-1",
+    });
+    await chooseOption({
+      selectLabel: "Authentication Method",
+      optionLabel: "Azure AD Token Provider",
+    });
+    await act(() => user.type(inputByName("azure_tenant_id"), "tenant"));
+    await act(() => user.type(inputByName("azure_client_id"), "client"));
+    await act(() => user.type(inputByName("azure_client_secret"), "secret"));
+    await act(() => user.click(findButton("Update Provider")));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves an AWS edit that switches from access keys to default credentials", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render({
+      initialValues: {
+        ...(createDefaultFormData("AWS_BEDROCK") as ProviderFormData),
+        name: "bedrock",
+        aws_region: "us-east-1",
+        aws_auth_method: "access_keys",
+        aws_access_key_id: "AKIAIOSFODNN7EXAMPLE",
+        aws_secret_access_key: "\ue000REDACTED\ue000d6b6\ue000token",
+      } as ProviderFormData,
+      onSubmit,
+      providerId: "provider-1",
+    });
+    await chooseOption({
+      selectLabel: "Authentication Method",
+      optionLabel: "Default Credentials (IAM Role)",
     });
     await act(() => user.click(findButton("Update Provider")));
     expect(onSubmit).toHaveBeenCalledTimes(1);
