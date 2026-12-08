@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { Alert, Button, Flex, Heading, Text, View } from "@phoenix/components";
 import { useFunctionality } from "@phoenix/contexts/FunctionalityContext";
+import { useInterval } from "@phoenix/hooks";
 import { prependBasename } from "@phoenix/utils/routingUtils";
 
 import { AuthLayout } from "./AuthLayout";
@@ -51,38 +52,30 @@ export function QrSignInPage() {
     }
   }, []);
 
-  const isAwaitingApproval = state.status === "awaitingApproval";
-  useEffect(() => {
-    if (!isAwaitingApproval) {
-      return undefined;
+  const redeemRequest = async () => {
+    const response = await fetch(prependBasename("/auth/qr-sign-in/redeem"), {
+      method: "POST",
+    });
+    if (response.status === 202) {
+      return;
     }
-    let isCancelled = false;
-    const redeemRequest = async () => {
-      const response = await fetch(prependBasename("/auth/qr-sign-in/redeem"), {
-        method: "POST",
-      });
-      if (isCancelled || response.status === 202) {
-        return;
-      }
-      if (response.ok) {
-        window.location.assign(prependBasename("/"));
-        return;
-      }
-      setState({
-        status: "failed",
-        message:
-          "The sign-in request was denied or has expired. Show a new code on your other device and scan it again.",
-      });
-    };
-    const intervalId = window.setInterval(() => {
+    if (response.ok) {
+      window.location.assign(prependBasename("/"));
+      return;
+    }
+    setState({
+      status: "failed",
+      message:
+        "The sign-in request was denied or has expired. Show a new code on your other device and scan it again.",
+    });
+  };
+  useInterval(
+    () => {
       // A failed poll is retried on the next interval.
       redeemRequest().catch(() => {});
-    }, POLL_INTERVAL_MS);
-    return () => {
-      isCancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [isAwaitingApproval]);
+    },
+    state.status === "awaitingApproval" ? POLL_INTERVAL_MS : null
+  );
 
   const claimRequest = async () => {
     setState({ status: "claiming" });

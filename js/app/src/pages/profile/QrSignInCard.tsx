@@ -1,5 +1,6 @@
-import { css } from "@emotion/react";
+import { css, keyframes } from "@emotion/react";
 import { QRCodeSVG } from "qrcode.react";
+import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
@@ -18,7 +19,6 @@ import {
   Loading,
   Modal,
   ModalOverlay,
-  ProgressCircle,
   Text,
   TextField,
   View,
@@ -31,6 +31,7 @@ import {
   DialogTitle,
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
+import { useInterval } from "@phoenix/hooks";
 import { assertUnreachable } from "@phoenix/typeUtils";
 import { prependBasename } from "@phoenix/utils/routingUtils";
 
@@ -84,146 +85,104 @@ function requestPath(requestId: number): string {
 }
 
 export function QrSignInCard() {
-  return (
-    <Card title="Sign in on another device">
-      <View padding="size-200">
-        <Flex
-          direction="row"
-          gap="size-200"
-          alignItems="center"
-          justifyContent="space-between"
-        >
-          <Text>
-            Show a QR code and scan it with the camera of a phone or tablet to
-            sign in there with this account.
-          </Text>
-          <DialogTrigger>
-            <Button size="S">Show QR code</Button>
-            <ModalOverlay isDismissable>
-              <Modal size="S">
-                <Dialog>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Sign in on another device</DialogTitle>
-                      <DialogTitleExtra>
-                        <DialogCloseButton slot="close" />
-                      </DialogTitleExtra>
-                    </DialogHeader>
-                    <QrSignInRequest />
-                  </DialogContent>
-                </Dialog>
-              </Modal>
-            </ModalOverlay>
-          </DialogTrigger>
-        </Flex>
-      </View>
-    </Card>
-  );
-}
-
-/**
- * Creates a sign-in request when it mounts and cancels it when it unmounts,
- * so a code is valid only while its dialog is open.
- */
-function QrSignInRequest() {
-  const [state, setState] = useState<QrSignInRequestState>({
-    status: "creating",
-  });
-  const [numRequestsStarted, setNumRequestsStarted] = useState(1);
+  // null while the dialog is closed
+  const [state, setState] = useState<QrSignInRequestState | null>(null);
   // The request to cancel when the dialog closes. An approved request is left
   // in place: the other device still has to redeem it.
   const cancellableRequestIdRef = useRef<number | null>(null);
+  // Identifies the newest attempt to create a request, so that a response
+  // that arrives after the dialog closed or restarted is discarded.
+  const latestCreationIdRef = useRef(0);
 
-  useEffect(() => {
-    let isCancelled = false;
-    const createRequest = async () => {
-      try {
-        const response = await authFetch(prependBasename(REQUESTS_PATH), {
-          method: "POST",
-        });
-        if (!response.ok) {
-          throw new Error("Failed to create the sign-in request");
-        }
-        const { id, code, display_seconds } =
-          (await response.json()) as CreatedRequest;
-        if (isCancelled) {
-          void authFetch(requestPath(id), { method: "DELETE" });
-          return;
-        }
-        cancellableRequestIdRef.current = id;
+  const startNewRequest = async () => {
+    const creationId = ++latestCreationIdRef.current;
+    setState({ status: "creating" });
+    try {
+      const response = await authFetch(prependBasename(REQUESTS_PATH), {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error("Failed to create the sign-in request");
+      }
+      const { id, code, display_seconds } =
+        (await response.json()) as CreatedRequest;
+      if (creationId !== latestCreationIdRef.current) {
+        void authFetch(requestPath(id), { method: "DELETE" });
+        return;
+      }
+      cancellableRequestIdRef.current = id;
+      setState({
+        status: "pending",
+        requestId: id,
+        signInUrl: createSignInUrl(code),
+        displaySeconds: display_seconds,
+      });
+    } catch {
+      if (creationId === latestCreationIdRef.current) {
         setState({
-          status: "pending",
-          requestId: id,
-          signInUrl: createSignInUrl(code),
-          displaySeconds: display_seconds,
+          status: "failed",
+          message: "Phoenix could not create a QR code.",
         });
-      } catch {
-        if (!isCancelled) {
-          setState({
-            status: "failed",
-            message: "Phoenix could not create a QR code.",
-          });
-        }
       }
-    };
-    void createRequest();
-    return () => {
-      isCancelled = true;
-      const requestId = cancellableRequestIdRef.current;
-      if (requestId != null) {
-        cancellableRequestIdRef.current = null;
-        void authFetch(requestPath(requestId), { method: "DELETE" });
-      }
-    };
-  }, [numRequestsStarted]);
+    }
+  };
+
+  const closeDialog = () => {
+    latestCreationIdRef.current += 1;
+    const requestId = cancellableRequestIdRef.current;
+    if (requestId != null) {
+      cancellableRequestIdRef.current = null;
+      void authFetch(requestPath(requestId), { method: "DELETE" });
+    }
+    setState(null);
+  };
 
   const activeRequestId =
-    state.status === "pending" || state.status === "claimed"
+    state?.status === "pending" || state?.status === "claimed"
       ? state.requestId
       : null;
-  useEffect(() => {
-    if (activeRequestId == null) {
-      return undefined;
-    }
-    let isCancelled = false;
-    const pollRequest = async () => {
-      const response = await authFetch(requestPath(activeRequestId));
-      if (isCancelled) {
-        return;
-      }
-      if (response.status === 404) {
+  const pollRequest = async (requestId: number) => {
+    const response = await authFetch(requestPath(requestId));
+    if (response.status === 404) {
+      if (cancellableRequestIdRef.current === requestId) {
         cancellableRequestIdRef.current = null;
-        setState({ status: "expired" });
-        return;
       }
-      if (!response.ok) {
-        return;
+      setState((currentState) =>
+        isStateOfRequest({ state: currentState, requestId })
+          ? { status: "expired" }
+          : currentState
+      );
+      return;
+    }
+    if (!response.ok) {
+      return;
+    }
+    const requestStatus = (await response.json()) as RequestStatus;
+    if (requestStatus.status === "claimed") {
+      setState((currentState) =>
+        currentState?.status === "pending" &&
+        currentState.requestId === requestId
+          ? {
+              status: "claimed",
+              requestId,
+              claimantUserAgent: requestStatus.claimant_user_agent,
+              claimantIpAddress: requestStatus.claimant_ip_address,
+            }
+          : currentState
+      );
+    }
+  };
+  useInterval(
+    () => {
+      if (activeRequestId != null) {
+        // A failed poll is retried on the next interval.
+        pollRequest(activeRequestId).catch(() => {});
       }
-      const requestStatus = (await response.json()) as RequestStatus;
-      if (requestStatus.status === "claimed") {
-        setState((currentState) =>
-          currentState.status === "pending"
-            ? {
-                status: "claimed",
-                requestId: activeRequestId,
-                claimantUserAgent: requestStatus.claimant_user_agent,
-                claimantIpAddress: requestStatus.claimant_ip_address,
-              }
-            : currentState
-        );
-      }
-    };
-    const intervalId = window.setInterval(() => {
-      // A failed poll is retried on the next interval.
-      pollRequest().catch(() => {});
-    }, POLL_INTERVAL_MS);
-    return () => {
-      isCancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [activeRequestId]);
+    },
+    activeRequestId != null ? POLL_INTERVAL_MS : null
+  );
 
-  const pendingState = state.status === "pending" ? state : null;
+  const pendingState = state?.status === "pending" ? state : null;
   const displayedRequestId = pendingState?.requestId;
   const displayedSignInUrl = pendingState?.signInUrl;
   const displaySeconds = pendingState?.displaySeconds;
@@ -246,7 +205,7 @@ function QrSignInRequest() {
       }
       const { code, display_seconds } = (await response.json()) as ReplacedCode;
       setState((currentState) =>
-        currentState.status === "pending" &&
+        currentState?.status === "pending" &&
         currentState.requestId === displayedRequestId
           ? {
               ...currentState,
@@ -267,11 +226,6 @@ function QrSignInRequest() {
     };
   }, [displayedRequestId, displayedSignInUrl, displaySeconds]);
 
-  const startNewRequest = () => {
-    setState({ status: "creating" });
-    setNumRequestsStarted((numRequests) => numRequests + 1);
-  };
-
   const approveRequest = async ({
     requestId,
     confirmationCode,
@@ -282,6 +236,7 @@ function QrSignInRequest() {
     // The server cancels the request when the number is wrong, so there is
     // nothing left to cancel whatever the outcome.
     cancellableRequestIdRef.current = null;
+    let outcome: QrSignInRequestState;
     try {
       const response = await authFetch(`${requestPath(requestId)}/approve`, {
         method: "POST",
@@ -290,21 +245,25 @@ function QrSignInRequest() {
       });
       // 409 means the request was already approved, for example from
       // another tab that shows the same dialog.
-      setState(
+      outcome =
         response.ok || response.status === 409
           ? { status: "approved" }
           : {
               status: "failed",
               message:
                 "The number did not match or the request expired. The other device was not signed in.",
-            }
-      );
+            };
     } catch {
-      setState({
+      outcome = {
         status: "failed",
         message: "Phoenix could not approve the sign-in request.",
-      });
+      };
     }
+    setState((currentState) =>
+      isStateOfRequest({ state: currentState, requestId })
+        ? outcome
+        : currentState
+    );
   };
 
   const denyRequest = (requestId: number) => {
@@ -316,6 +275,88 @@ function QrSignInRequest() {
     });
   };
 
+  return (
+    <Card title="Sign in on another device">
+      <View padding="size-200">
+        <Flex
+          direction="row"
+          gap="size-200"
+          alignItems="center"
+          justifyContent="space-between"
+        >
+          <Text>
+            Show a QR code and scan it with the camera of a phone or tablet to
+            sign in there with this account.
+          </Text>
+          <DialogTrigger
+            isOpen={state != null}
+            onOpenChange={(isOpen) => {
+              if (isOpen) {
+                void startNewRequest();
+              } else {
+                closeDialog();
+              }
+            }}
+          >
+            <Button size="S">Show QR code</Button>
+            <ModalOverlay isDismissable>
+              <Modal size="S">
+                <Dialog>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Sign in on another device</DialogTitle>
+                      <DialogTitleExtra>
+                        <DialogCloseButton slot="close" />
+                      </DialogTitleExtra>
+                    </DialogHeader>
+                    {state != null && (
+                      <QrSignInRequest
+                        state={state}
+                        onStartNewRequest={() => {
+                          void startNewRequest();
+                        }}
+                        onApprove={approveRequest}
+                        onDeny={denyRequest}
+                      />
+                    )}
+                  </DialogContent>
+                </Dialog>
+              </Modal>
+            </ModalOverlay>
+          </DialogTrigger>
+        </Flex>
+      </View>
+    </Card>
+  );
+}
+
+function isStateOfRequest({
+  state,
+  requestId,
+}: {
+  state: QrSignInRequestState | null;
+  requestId: number;
+}): boolean {
+  return (
+    (state?.status === "pending" || state?.status === "claimed") &&
+    state.requestId === requestId
+  );
+}
+
+function QrSignInRequest({
+  state,
+  onStartNewRequest,
+  onApprove,
+  onDeny,
+}: {
+  state: QrSignInRequestState;
+  onStartNewRequest: () => void;
+  onApprove: (approval: {
+    requestId: number;
+    confirmationCode: string;
+  }) => Promise<void>;
+  onDeny: (requestId: number) => void;
+}) {
   switch (state.status) {
     case "creating":
       return (
@@ -337,9 +378,9 @@ function QrSignInRequest() {
           claimantUserAgent={state.claimantUserAgent}
           claimantIpAddress={state.claimantIpAddress}
           onApprove={(confirmationCode) =>
-            approveRequest({ requestId: state.requestId, confirmationCode })
+            onApprove({ requestId: state.requestId, confirmationCode })
           }
-          onDeny={() => denyRequest(state.requestId)}
+          onDeny={() => onDeny(state.requestId)}
         />
       );
     case "approved":
@@ -377,7 +418,7 @@ function QrSignInRequest() {
             <Button slot="close" size="S">
               Close
             </Button>
-            <Button variant="primary" size="S" onPress={startNewRequest}>
+            <Button variant="primary" size="S" onPress={onStartNewRequest}>
               Show a new code
             </Button>
           </DialogFooter>
@@ -396,6 +437,42 @@ const qrCodeCSS = css`
   line-height: 0;
 `;
 
+const emptyRing = keyframes`
+  to {
+    stroke-dashoffset: 100;
+  }
+`;
+
+/**
+ * A ring that empties one time over --countdown-ring-seconds. The values
+ * match the small ProgressCircle.
+ */
+const countdownRingCSS = css`
+  flex: none;
+  width: 18px;
+  height: 18px;
+  /* Start the arc at the top of the ring. */
+  transform: rotate(-90deg);
+  circle {
+    fill: none;
+    stroke-width: 2px;
+  }
+  .countdown-ring__track {
+    stroke: var(--global-color-gray-300);
+  }
+  .countdown-ring__arc {
+    stroke: var(--global-color-primary);
+    stroke-dasharray: 100;
+    animation: ${emptyRing} calc(var(--countdown-ring-seconds) * 1s) linear
+      forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .countdown-ring__arc {
+      animation: none;
+    }
+  }
+`;
+
 /**
  * Shows one code with a ring that empties over the time the code is on
  * display. Mount it with the code as its key so the ring restarts with each
@@ -408,15 +485,6 @@ function QrCode({
   signInUrl: string;
   displaySeconds: number;
 }) {
-  const [secondsRemaining, setSecondsRemaining] = useState(displaySeconds);
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      setSecondsRemaining((seconds) => Math.max(seconds - 1, 0));
-    }, 1000);
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, []);
   const isLoopbackAddress = LOOPBACK_HOSTNAMES.includes(
     window.location.hostname
   );
@@ -442,11 +510,24 @@ function QrCode({
           />
         </div>
         <Flex direction="row" gap="size-150" alignItems="center">
-          <ProgressCircle
-            size="S"
-            aria-label="Time until the code changes"
-            value={(secondsRemaining / displaySeconds) * 100}
-          />
+          {/* The text beside the ring gives the same information. */}
+          <svg
+            aria-hidden
+            viewBox="0 0 18 18"
+            css={countdownRingCSS}
+            style={
+              { "--countdown-ring-seconds": displaySeconds } as CSSProperties
+            }
+          >
+            <circle className="countdown-ring__track" cx="9" cy="9" r="7" />
+            <circle
+              className="countdown-ring__arc"
+              cx="9"
+              cy="9"
+              r="7"
+              pathLength="100"
+            />
+          </svg>
           <Text color="text-700" size="S">
             Scan this code with the camera of your other device. The code works
             one time and changes every {displaySeconds} seconds.
