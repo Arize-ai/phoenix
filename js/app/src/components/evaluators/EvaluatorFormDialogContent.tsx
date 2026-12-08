@@ -18,6 +18,7 @@ export const EvaluatorFormDialogContent = ({
   title,
   submitLabel,
   cancelLabel = "Cancel",
+  onCancel,
   onSubmit,
   isSubmitting,
   isSubmitDisabled = false,
@@ -35,6 +36,11 @@ export const EvaluatorFormDialogContent = ({
   title: string;
   submitLabel: string;
   cancelLabel?: string;
+  /**
+   * Replaces closing the dialog on Cancel and on the close button, e.g. to
+   * confirm discarding unsaved changes first.
+   */
+  onCancel?: () => void;
   onSubmit: () => void;
   isSubmitting: boolean;
   isSubmitDisabled?: boolean;
@@ -55,7 +61,11 @@ export const EvaluatorFormDialogContent = ({
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogTitleExtra>
-          <DialogCloseButton isDisabled={isSubmitting} />
+          {onCancel ? (
+            <DialogCloseButton isDisabled={isSubmitting} onPress={onCancel} />
+          ) : (
+            <DialogCloseButton isDisabled={isSubmitting} />
+          )}
         </DialogTitleExtra>
       </DialogHeader>
       <fieldset
@@ -86,9 +96,15 @@ export const EvaluatorFormDialogContent = ({
             {submitHint}
           </Text>
         ) : null}
-        <Button slot="close" isDisabled={isSubmitting}>
-          {cancelLabel}
-        </Button>
+        {onCancel ? (
+          <Button isDisabled={isSubmitting} onPress={onCancel}>
+            {cancelLabel}
+          </Button>
+        ) : (
+          <Button slot="close" isDisabled={isSubmitting}>
+            {cancelLabel}
+          </Button>
+        )}
         <Button
           {...submitButtonProps}
           variant="primary"

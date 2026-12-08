@@ -24,6 +24,11 @@ import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import {
+  type EvaluatorPreviewDecision,
+  selectPreviewEvaluatorName,
+  toDecisionPreview,
+} from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
+import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
@@ -34,17 +39,13 @@ import {
   ProjectDecisionEvaluatorFormSections,
   ProjectEvaluatorInputMappingDock,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
-import {
-  type ProjectEvaluatorDecisionPreview,
-  ProjectEvaluatorScopePanel,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
+import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   getProjectEvaluatorSubmitRefusal,
   useProjectEvaluatorFilterValidity,
   type ProjectEvaluatorSubmitGateInput,
   useProjectEvaluatorSubmitGate,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorSubmitGate";
-import { selectPreviewEvaluatorName } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
   toEvaluationDelayInput,
   toEvaluatorRecordKind,
@@ -90,16 +91,6 @@ const createMutation = graphql`
     }
   }
 `;
-
-function toDecisionPreview(
-  draft: DecisionEvaluatorDraft
-): ProjectEvaluatorDecisionPreview {
-  try {
-    return { definition: draft.getTestDefinition() };
-  } catch (error) {
-    return { blocker: getMutationErrorMessage(error).replace(/\.$/, "") };
-  }
-}
 
 function getBindingFields(scope: ProjectEvaluatorScope) {
   return {
@@ -153,7 +144,7 @@ function ProjectDecisionEvaluatorLayout({
   scope: ProjectEvaluatorScope;
   variables: readonly string[];
   definition: ReactNode;
-  decision: ProjectEvaluatorDecisionPreview;
+  decision: EvaluatorPreviewDecision;
   /** What the bench colours results against: the draft's derived outputs. */
   outputConfigs: AnnotationConfig[];
   isSubmitting: boolean;

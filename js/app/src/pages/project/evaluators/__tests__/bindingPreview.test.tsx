@@ -10,15 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
-import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
-import {
-  EvaluatorInputsView,
-  getEvaluatorRecordInputs,
-  getRecordMappingDiagnostics,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
-import { ProjectEvaluatorRecordInspector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordInspector";
-import { ProjectEvaluatorRecordTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import {
   type RecordedRunEntry,
   formatBulkTestLabel,
@@ -27,7 +18,15 @@ import {
   getRecordedRunResultState,
   summarizeRecordedRuns,
   toReadableValue,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
+import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
+import {
+  EvaluatorInputsView,
+  getEvaluatorRecordInputs,
+} from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
+import { ProjectEvaluatorRecordInspector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordInspector";
+import { ProjectEvaluatorRecordTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";
 import { getSampleTraceEvaluationContext } from "@phoenix/pages/project/evaluators/sampleTraceEvaluationContext";
 import { DEFAULT_LLM_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
@@ -345,16 +344,6 @@ describe("the evaluator inputs", () => {
     ).toContain(
       "Add a parameter to the evaluator's function to pass it data from this trace."
     );
-  });
-
-  it("counts nothing missing on a record when nothing is declared", () => {
-    expect(
-      getRecordMappingDiagnostics({
-        context: getSampleSpanEvaluationContext().context,
-        inputMapping: { pathMapping: {}, literalMapping: {} },
-        declaredVariables: [],
-      })
-    ).toEqual([]);
   });
 
   it("marks a row whose mapping cannot bind, and disables its test button", async () => {

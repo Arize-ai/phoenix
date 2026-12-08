@@ -31,10 +31,7 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStats_projectEvaluator.graphql";
 import type { ProjectEvaluatorStatsDailyRatesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStatsDailyRatesQuery.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
-import {
-  formatElapsedShort,
-  formatRelativeOrNever,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import { formatRelativeOrNever } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { EvaluatorResultAnnotationMetricPanel } from "@phoenix/pages/project/evaluators/projectEvaluatorMetricPanels";
 import {
   StatField,
@@ -46,6 +43,7 @@ import {
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import { ProjectEvaluatorProjectTimeShare } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
 import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /** Matches the height of the metric chart strips above the tables. */
 const stripCSS = css`
@@ -216,7 +214,7 @@ function ProjectEvaluatorActivityPanel({
           <Text size="S">
             {formatQueueCount(runSummary.queuedCount)}
             {runSummary.oldestWaitingOrRetryingAt != null
-              ? ` · ${formatElapsedShort(runSummary.oldestWaitingOrRetryingAt)} waiting`
+              ? ` · ${formatElapsedShort({ since: runSummary.oldestWaitingOrRetryingAt })} waiting`
               : ""}
           </Text>
         </StatField>
