@@ -4489,6 +4489,11 @@ class EvalWorkLease(HasId):
 
 SPAN_CURSOR_ID = 1
 
+SPAN_ROWID_FLOOR = -(2**31)
+"""An exclusive lower bound below every span id on every backend, inside the INT4 range so it
+binds against ``spans.id``. New PostgreSQL deployments start span ids at
+``SPAN_ROWID_FLOOR + 1``."""
+
 
 class EvalSpanCursor(Base):
     """The span producer's position in the span arrival log, as Span.id values. The table

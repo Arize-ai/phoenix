@@ -1,6 +1,7 @@
 import datetime
 
 import pytest
+from sqlalchemy import select
 from strawberry.relay.types import GlobalID
 
 from phoenix.db import models
@@ -77,7 +78,12 @@ class TestDocumentAnnotationMutations:
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
     ) -> None:
-        span_gid = str(GlobalID("Span", "1"))
+        async with db() as session:
+            span_rowid = await session.scalar(
+                select(models.Span.id).where(models.Span.span_id == "span1")
+            )
+        assert span_rowid is not None
+        span_gid = str(GlobalID("Span", str(span_rowid)))
 
         # === CREATE ===
 

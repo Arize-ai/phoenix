@@ -1843,10 +1843,10 @@ async def spans(db: DbSessionFactory) -> list[models.Span]:
 
 
 @pytest.fixture
-async def span_annotation(db: DbSessionFactory) -> None:
+async def span_annotation(db: DbSessionFactory, spans: list[models.Span]) -> None:
     async with db() as session:
         span_annotation = models.SpanAnnotation(
-            span_rowid=1,
+            span_rowid=spans[0].id,
             name="test annotation",
             annotator_kind="HUMAN",
             label="ambiguous",

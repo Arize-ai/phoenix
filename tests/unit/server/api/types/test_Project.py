@@ -1,7 +1,7 @@
 import base64
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from itertools import cycle, product
 from random import Random, random
@@ -1742,8 +1742,16 @@ async def test_project_spans(
     end_cursor: Cursor,
     has_next_page: bool,
     gql_client: AsyncGraphQLClient,
-    llama_index_rag_spans: Any,
+    llama_index_rag_spans: list[int],
 ) -> None:
+    def cursor_at_span_position(cursor: Cursor) -> Cursor:
+        return replace(cursor, rowid=llama_index_rag_spans[cursor.rowid - 1])
+
+    if "after" in variables:
+        after = cursor_at_span_position(Cursor.from_string(variables["after"]))
+        variables = {**variables, "after": str(after)}
+    start_cursor = cursor_at_span_position(start_cursor)
+    end_cursor = cursor_at_span_position(end_cursor)
     query = """
       query ($projectId: ID!, $after: String = null, $before: String = null, $filterCondition: String = null, $first: Int!, $last: Int = null, $sort: SpanSort = null) {
         node(id: $projectId) {
@@ -1843,7 +1851,7 @@ async def test_project_spans_limit_first_page_size(
 
 
 @pytest.fixture
-async def llama_index_rag_spans(db: DbSessionFactory) -> None:
+async def llama_index_rag_spans(db: DbSessionFactory) -> list[int]:
     # Inserts the first three traces from the llama-index-rag trace fixture
     # (minus embeddings) along with associated span evaluations.
     async with db() as session:
@@ -2467,6 +2475,7 @@ async def llama_index_rag_spans(db: DbSessionFactory) -> None:
                 },
             ],
         )
+    return list(span_rowids)
 
 
 @dataclass
@@ -2836,7 +2845,12 @@ class TestProject:
 
         # Test pagination
         first = 2
-        cursors = [b"3:INT:2", b"4:INT:1", b"2:INT:1", b"1:INT:0"]
+        cursors = [
+            f"{_data.project_sessions[2].id}:INT:2".encode(),
+            f"{_data.project_sessions[3].id}:INT:1".encode(),
+            f"{_data.project_sessions[1].id}:INT:1".encode(),
+            f"{_data.project_sessions[0].id}:INT:0".encode(),
+        ]
         for direction, (afters, ids) in {
             "desc": ([b""] + cursors, result),
             "asc": ([b""] + cursors[::-1], result[::-1]),
@@ -2884,7 +2898,10 @@ class TestProject:
 
         # Test pagination
         first = 2
-        cursors = [b"4:INT:1", b"2:INT:1"]
+        cursors = [
+            f"{_data.project_sessions[3].id}:INT:1".encode(),
+            f"{_data.project_sessions[1].id}:INT:1".encode(),
+        ]
         for direction, (afters, ids) in {
             "desc": ([b""] + cursors, result),
             "asc": ([b""] + cursors[::-1], result[::-1]),
@@ -2934,7 +2951,12 @@ class TestProject:
 
         # Test pagination
         first = 2
-        cursors = [b"3:INT:2", b"4:INT:1", b"2:INT:1", b"1:INT:1"]
+        cursors = [
+            f"{_data.project_sessions[2].id}:INT:2".encode(),
+            f"{_data.project_sessions[3].id}:INT:1".encode(),
+            f"{_data.project_sessions[1].id}:INT:1".encode(),
+            f"{_data.project_sessions[0].id}:INT:1".encode(),
+        ]
         for direction, (afters, ids) in {
             "desc": ([b""] + cursors, result),
             "asc": ([b""] + cursors[::-1], result[::-1]),
@@ -2982,7 +3004,10 @@ class TestProject:
 
         # Test pagination
         first = 2
-        cursors = [b"4:INT:1", b"2:INT:1"]
+        cursors = [
+            f"{_data.project_sessions[3].id}:INT:1".encode(),
+            f"{_data.project_sessions[1].id}:INT:1".encode(),
+        ]
         for direction, (afters, ids) in {
             "desc": ([b""] + cursors, result),
             "asc": ([b""] + cursors[::-1], result[::-1]),
