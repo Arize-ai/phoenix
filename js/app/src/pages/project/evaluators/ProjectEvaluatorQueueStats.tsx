@@ -259,7 +259,7 @@ function ServerQueueStatusStat({ queue }: { queue: EvaluationQueue }) {
               {`All projects, per hour: ${formatAddedPerHour(queue.addedPerMinute)} added · ${formatCompletedPerHour(queue.completedPerMinute)} completed`}
             </Text>
             {queue.oldestWaitingAt != null ? (
-              <Text size="S">{`All projects, oldest wait: ${formatElapsedShort(queue.oldestWaitingAt)}`}</Text>
+              <Text size="S">{`All projects, oldest wait: ${formatElapsedShort({ since: queue.oldestWaitingAt })}`}</Text>
             ) : null}
           </>
         }

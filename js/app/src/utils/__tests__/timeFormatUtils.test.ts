@@ -307,10 +307,18 @@ describe("timeFormatUtils", () => {
   describe("formatElapsedShort", () => {
     it("shows the largest whole unit elapsed", () => {
       const now = Date.parse("2026-10-01T12:00:00Z");
-      expect(formatElapsedShort("2026-10-01T11:59:30Z", now)).toBe("<1m");
-      expect(formatElapsedShort("2026-10-01T11:48:00Z", now)).toBe("12m");
-      expect(formatElapsedShort("2026-10-01T09:00:00Z", now)).toBe("3h");
-      expect(formatElapsedShort("2026-09-29T11:00:00Z", now)).toBe("2d");
+      expect(formatElapsedShort({ since: "2026-10-01T11:59:30Z", now })).toBe(
+        "<1m"
+      );
+      expect(formatElapsedShort({ since: "2026-10-01T11:48:00Z", now })).toBe(
+        "12m"
+      );
+      expect(formatElapsedShort({ since: "2026-10-01T09:00:00Z", now })).toBe(
+        "3h"
+      );
+      expect(formatElapsedShort({ since: "2026-09-29T11:00:00Z", now })).toBe(
+        "2d"
+      );
     });
   });
 });

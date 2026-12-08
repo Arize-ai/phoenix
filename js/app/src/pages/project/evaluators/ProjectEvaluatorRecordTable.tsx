@@ -80,7 +80,7 @@ export function ProjectEvaluatorRecordTable({
       cell: ({ row: { original } }) =>
         original.row.startTime ? (
           <Text size="XS" color="text-500">
-            {formatElapsedShort(original.row.startTime)}
+            {formatElapsedShort({ since: original.row.startTime })}
           </Text>
         ) : null,
     },

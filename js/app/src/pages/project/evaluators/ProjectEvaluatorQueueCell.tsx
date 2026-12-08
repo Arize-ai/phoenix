@@ -43,7 +43,7 @@ export function ProjectEvaluatorQueueCell({
         <Text fontFamily="mono">
           {formattedCount}
           <Text fontFamily="mono" color="text-700">
-            {` · ${formatElapsedShort(oldestWaitingOrRetryingAt)}`}
+            {` · ${formatElapsedShort({ since: oldestWaitingOrRetryingAt })}`}
           </Text>
         </Text>
       </TriggerWrap>

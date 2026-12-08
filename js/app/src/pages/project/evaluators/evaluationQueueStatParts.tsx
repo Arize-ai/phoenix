@@ -195,7 +195,9 @@ export function OldestWaitStat({
   return (
     <StatItem label="Oldest wait" help={help}>
       <StatValue color={isWaitingTooLong ? "warning" : null}>
-        {oldestWaitingAt != null ? formatElapsedShort(oldestWaitingAt) : "--"}
+        {oldestWaitingAt != null
+          ? formatElapsedShort({ since: oldestWaitingAt })
+          : "--"}
       </StatValue>
     </StatItem>
   );

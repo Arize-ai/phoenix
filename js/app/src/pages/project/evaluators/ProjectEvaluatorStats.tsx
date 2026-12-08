@@ -214,7 +214,7 @@ function ProjectEvaluatorActivityPanel({
           <Text size="S">
             {formatQueueCount(runSummary.queuedCount)}
             {runSummary.oldestWaitingOrRetryingAt != null
-              ? ` · ${formatElapsedShort(runSummary.oldestWaitingOrRetryingAt)} waiting`
+              ? ` · ${formatElapsedShort({ since: runSummary.oldestWaitingOrRetryingAt })} waiting`
               : ""}
           </Text>
         </StatField>

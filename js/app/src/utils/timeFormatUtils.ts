@@ -233,7 +233,7 @@ export function formatRelativeShort(
 }
 
 /** A duration in its largest whole unit: "<1m", "12m", "3h", "2d". */
-export function formatDurationShort(milliseconds: number): string {
+function formatDurationShort(milliseconds: number): string {
   const duration = Math.max(0, milliseconds);
   if (duration >= ONE_DAY_MS) {
     return `${Math.floor(duration / ONE_DAY_MS)}d`;
@@ -247,11 +247,18 @@ export function formatDurationShort(milliseconds: number): string {
   return "<1m";
 }
 
-/** Time elapsed since `since`, in its largest whole unit. */
-export function formatElapsedShort(
-  since: string,
-  now: number = Date.now()
-): string {
+/**
+ * Time elapsed since `since`, in its largest whole unit.
+ * @param params.since - ISO timestamp the elapsed time starts from
+ * @param params.now - reference time in epoch milliseconds; defaults to the current time
+ */
+export function formatElapsedShort({
+  since,
+  now = Date.now(),
+}: {
+  since: string;
+  now?: number;
+}): string {
   return formatDurationShort(now - new Date(since).getTime());
 }
 

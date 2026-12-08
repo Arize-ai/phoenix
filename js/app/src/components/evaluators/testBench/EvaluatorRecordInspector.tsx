@@ -106,7 +106,7 @@ export function EvaluatorRecordInspector({
           {row.isSample ? null : (
             <span className="record-inspector__meta">
               {row.startTime ? (
-                <span>{formatElapsedShort(row.startTime)} ago</span>
+                <span>{formatElapsedShort({ since: row.startTime })} ago</span>
               ) : null}
               {row.latencyMs != null ? (
                 <LatencyText latencyMs={row.latencyMs} size="XS" />
