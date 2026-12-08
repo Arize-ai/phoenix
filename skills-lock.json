@@ -8,8 +8,8 @@
       "sourceType": "github"
     },
     "daytona": {
-      "commit": "43c2a3001d404e7391e8dbbdf2508bd12d9ce458",
-      "computedHash": "a6ca08a0a268bddf9698e9eabe05bf9850c3acf97e8e7c38bea637fa45e922e6",
+      "commit": "5a467bdf22e92c4ec118cffb58cc8db1bd06c825",
+      "computedHash": "01c857b12e32368eabd32ed2c67274a186b0cd21cf427025fbf84916b698075d",
       "skillPath": "skills/daytona/SKILL.md",
       "source": "daytona/skills",
       "sourceType": "github"
@@ -29,11 +29,11 @@
       "sourceType": "github"
     },
     "mintlify": {
-      "computedHash": "9c464a06f12adfd76d94aa56519d949a1ade16b7d53b1c7cbd9081ecb8c7ec91",
+      "computedHash": "9582d25025487a14bc4c6c13b8d20f15f9a4df65416b5ef4a2315eca146142ab",
       "source": "mintlify.com",
       "sourceType": "well-known",
       "sourceUrl": "https://mintlify.com/docs",
-      "wellKnownDigest": "sha256:1b67bd927cc37953d32563a52493443c4ca404084b378208a08628ee53a1af03"
+      "wellKnownDigest": "sha256:f335e375117d27d39472795120664aa390dd18b09d690228dc0cd4b657cc662c"
     },
     "relay-best-practices": {
       "commit": "bdf1d9cecda20e13efac1503d779715be068f28c",

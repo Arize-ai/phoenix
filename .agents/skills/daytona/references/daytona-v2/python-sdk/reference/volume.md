@@ -9,6 +9,7 @@
 - [PullVolumeResult](#pullvolumeresult)
 - [VolumeMount](#volumemount)
 - [Volume](#volume)
+- [BucketOptions](#bucketoptions)
 - [PullVolumeStatus](#pullvolumestatus)
 - [VolumeState](#volumestate)
 - [VolumeType](#volumetype)
@@ -111,13 +112,20 @@ def __init__() -> None
 def create(*,
            name: str,
            size_gib: Optional[int] = None,
-           type: Optional[Literal['disk', 'bucket']] = None) -> Volume
+           type: Optional[Literal['disk', 'bucket']] = None,
+           bucket: Optional[BucketOptions] = None) -> Volume
 ```
 
 Create a volume.
 
 `type` omitted lets the server choose the volume's type; `size_gib`
 (disk volumes only) omitted uses the server default.
+
+`bucket` mounts an existing S3-compatible bucket of yours as a
+bucket volume (`type` omitted becomes `"bucket"`); without it, a
+bucket volume uses a platform-managed bucket. Its credentials are two
+project secret names or an IAM role ARN, never both; `size_gib` does
+not apply to a bucket volume. Each is checked before any request.
 
 #### VolumesService.delete
 
@@ -263,13 +271,20 @@ becomes readable. Any other error is raised as it is.
 async def create(*,
                  name: str,
                  size_gib: Optional[int] = None,
-                 type: Optional[Literal['disk', 'bucket']] = None) -> Volume
+                 type: Optional[Literal['disk', 'bucket']] = None,
+                 bucket: Optional[BucketOptions] = None) -> Volume
 ```
 
 Create a volume.
 
 `type` omitted lets the server choose the volume's type; `size_gib`
 (disk volumes only) omitted uses the server default.
+
+`bucket` mounts an existing S3-compatible bucket of yours as a
+bucket volume (`type` omitted becomes `"bucket"`); without it, a
+bucket volume uses a platform-managed bucket. Its credentials are two
+project secret names or an IAM role ARN, never both; `size_gib` does
+not apply to a bucket volume. Each is checked before any request.
 
 #### AsyncVolumesService.delete
 
@@ -340,6 +355,35 @@ class Volume()
 - `options` _Optional\[Mapping\[str, JsonValue\]\] = None_
 - `used_bytes` _Optional\[int\] = None_
 - `used_bytes_at` _Optional\[datetime\] = None_
+
+## BucketOptions
+
+```python
+@dataclass(frozen=True, kw_only=True)
+class BucketOptions()
+```
+
+An existing S3-compatible bucket for `volumes.create(bucket=...)`.
+
+The platform reaches the bucket either with two project secret names,
+`access_key_secret` and `secret_key_secret` (the secrets holding the
+access key and the secret key), or, for an AWS bucket, with `role_arn`
+alone: an IAM role the platform assumes with your organization ID as its
+external ID. `endpoint` omitted means AWS; `region` is the bucket's S3
+region (not a Daytona region), the default bucket region when omitted;
+`prefix` scopes the volume to a key prefix; `path_style` selects
+path-style addressing (`False` when omitted).
+
+**Attributes**:
+
+- `name` _str_
+- `endpoint` _Optional\[str\] = None_
+- `region` _Optional\[str\] = None_
+- `prefix` _Optional\[str\] = None_
+- `path_style` _Optional\[bool\] = None_
+- `access_key_secret` _Optional\[str\] = None_
+- `secret_key_secret` _Optional\[str\] = None_
+- `role_arn` _Optional\[str\] = None_
 
 ## PullVolumeStatus
 

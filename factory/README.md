@@ -121,6 +121,7 @@ Each part does one job, so it can be changed and tested on its own:
 | `factory-guard.yml` | Fails factory PRs that touch `.github/`, `.cursor/`, `.claude/`, `.agents/`, `factory/`, `plugins/`, `AGENTS.md` or `CLAUDE.md` |
 | `factory-sync.yml` | Plans resource changes on PRs, applies them on merge, and pushes `claude-lock.json` to the `factory-state` branch, which holds only the lock |
 | `factory-log-scan.yml` | Daily at 5am Eastern, checks Grafana for the last day of server errors and, if there are any, runs the `railway-triage` agent, which follows the `phoenix-railway-triage` skill to file a user-facing `bug` issue per new bug or update the issue that covers it. Can label new issues `factory` to start the bug lane. See [Log scan](#log-scan) |
+| `factory-triage.yml` | Labels each new issue `factory-triage-issue` as the app, then runs `triage.py` on that label: normalizes an external issue, investigates a bug or enhancement in a session without credentials, and posts one comment with a question or the result. See [Triaging an issue](#triaging-an-issue) |
 | `factory-cla-check.yml` | Hourly, reads every open, non-draft PR at least an hour old. One whose CLA Assistant comment says the CLA is unsigned gets the `cla-unsigned` label and one reminder, and is closed if still unsigned a day after the reminder; a signed one loses the label. See [CLA check](#cla-check) |
 
 ### Trust boundaries
@@ -145,6 +146,76 @@ Automatic reviews capture the head SHA from the event that opened the PR as read
 - **Human gates.** GitHub controls who can add the `factory-review` label or dispatch the workflow. Factory Review also admits PRs automatically when they are ready for review. Only a human merges. The reviewer recommends a verdict in the review body. The workflow publishes it as a `COMMENT` review.
 
 A maintainer's part is to label an issue, or a `factory-candidate` someone without write access wrote, answer the questions on a `NEEDS_DECISION` comment, and review PRs once they leave draft, as deeply as the assessment's review depth says. Each run leaves one factory comment. It says the session started, and the result replaces it when the session ends: as a new comment, which notifies, unless the factory posted a review that already did. To run an issue again, re-add the `factory` label. To request another Factory Review, re-add `factory-review`, then act on the verdict label it leaves.
+
+## Triaging an issue
+
+Factory Triage is a pilot that turns a new issue into work someone can start and verify.
+When an issue opens, the Factory app labels it `factory-triage-issue`, and that label event
+starts `triage.py`. The app applies the label because a label applied with `GITHUB_TOKEN`
+starts no workflow. The label stays on the issue. A maintainer with repository write access
+can remove and reapply it to triage the issue again.
+
+The admission scanner screens the issue snapshot first. A report it rejects gets one comment
+that asks `@Arize-ai/phoenix-devs` to review it, and nothing else runs.
+
+**Normalize.** This step runs only when the author has no write access to the repository.
+A session with the review GitHub vault searches and reads issues with read-only tools. It has
+no repository mount and no sandbox tools. The runner validates the result and applies it:
+
+- A duplicate gets the `duplicate` and `factory-close` labels and a comment that links the
+  other issue. The issue stays open for a maintainer to check.
+- An issue that holds pieces that can be implemented and verified independently keeps its
+  text, and the runner creates one sub-issue for each piece, labeled `bug` or `enhancement`.
+  The app opens each sub-issue, so each one is triaged on its own run and goes directly to
+  investigation.
+- An issue that is one piece of work gets `bug` or `enhancement` if it has neither.
+
+**Investigate.** Issues labeled `bug` or `enhancement` go to the same session that
+[Factory Repro](#reproducing-an-issue) uses, with no vaults or GitHub credentials. A bug is
+reproduced on a disposable checkout of the default-branch commit. An enhancement is checked
+against the code and docs for one missing outcome that a test could verify. Issues with
+neither label are left alone.
+
+**Send one message.** The app posts one comment with the evidence. It asks the reporter for
+the fact that changes the next step, asks `@Arize-ai/phoenix-devs` to resolve a product choice
+or review uncertain evidence, or records that the issue is ready. Text the agent wrote cannot
+mention anyone. The comment starts with a hidden marker that holds the Claude session ID, and
+the session stays idle. The runner sets these labels and removes the ones that no longer apply:
+
+| Result | Labels |
+| --- | --- |
+| The bug was reproduced | `bug-reproduced`, `ready for work` |
+| A comparable test completed without the symptom | `cannot reproduce` |
+| The enhancement has a clear, verifiable outcome | `ready for work` |
+| The reporter must supply a fact | `needs information`, with any label above |
+
+If the issue changes during a run, the runner posts nothing. The normalizer has a spend cap
+of $3 and the investigation a cap of $10, at list price.
+
+The workflow needs the `FACTORY_ANTHROPIC_API_KEY` and `FACTORY_APP_PRIVATE_KEY` secrets and
+the `FACTORY_APP_CLIENT_ID` and `FACTORY_GITHUB_LOGIN` variables.
+
+## Reproducing an issue
+
+Factory Repro runs when a maintainer with repository write access adds or reapplies
+`factory-repro`. [Factory Triage](#triaging-an-issue) reproduces new bugs on its own.
+
+The admission scanner screens the issue snapshot before the reproducer receives it.
+The existing `bug-reproducer` checks ordinary product behavior using synthetic data
+on a disposable checkout of the default-branch commit. The session receives no
+vaults or GitHub credentials, and its toolset excludes GitHub and Grafana.
+Reports of possible vulnerabilities and reports that need private data or an external
+deployment go to maintainer review.
+
+Factory adds `bug-reproduced` when the attempt confirms the symptom. When a comparable
+test completes without seeing it, Factory adds `cannot reproduce`. Each definitive
+result clears the opposite label. Inconclusive attempts and requests for more details
+leave the result labels alone. The workflow comments on the issue with the result and
+leaves the issue open. Each session has a spend cap of $10 at list price.
+
+The workflow uses the existing `FACTORY_ANTHROPIC_API_KEY` secret and the resource IDs
+that Factory Sync publishes to `factory-state`. The GitHub job needs `contents: read`
+for checkout and `issues: write` for labels and comments.
 
 ## Previewing a PR
 
@@ -177,6 +248,8 @@ Each workflow run posts its own PR comment as soon as it starts, saying the prev
 ## Reviewing a PR
 
 Factory Review runs when a PR opens ready for review or leaves draft, including PRs from forks. It screens the pinned head before starting a session and adds `factory-review` while the session runs. The factory posts one review and a verdict label. People with Triage access can also start a review by applying the label. GitHub requires Write access to dispatch the workflow from the Actions tab.
+
+When a visible change needs more evidence, the reviewer can use the attached `phoenix-ui-capture` skill to capture screenshots or a short recording. The new GitHub review comment names the reviewed commit and links to the workflow run's downloadable media. Earlier reviews retain their own links. The workflow passes `--artifact-dir` to `review.py watch` to collect media before the upload step.
 
 ### The maintainer's loop
 
@@ -334,6 +407,8 @@ bootstrap.sh     run by each coordinator first: Node from .nvmrc, `make setup`, 
 dispatch.py      admits an issue, starts its session, and follows it to a reviewable PR
 github_app.py    mints the GitHub App's installation tokens and keeps sessions and the vault supplied
 preview/         the preview image: plan.py picks its base and extracts the seed, its Dockerfile and bake file, the launcher that seeds it on startup, and deploy.py, which deploys it to Railway
+triage.py        normalizes a new issue, investigates it, and posts one comment that asks a question or records that it is ready for work
+repro.py         reproduces a bug on request and labels the issue with the result
 review.py        admits a pull request, starts its pr-reviewer session, and reports and labels the review's verdict
 finish.py        admits a pull request, copies it from a fork if needed, starts its pr-finisher session, and follows it to a mergeable PR
 log_scan.py      counts the day's server errors in Grafana and, if any, runs the triage session

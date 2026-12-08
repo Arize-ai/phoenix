@@ -91,7 +91,7 @@ downloadFile(
    options: DownloadFileOptions = {}): Promise<void>;
 ```
 
-Stream a sandbox file to disk via an exclusive random temp file in the destination directory, renaming on success. Progress callback errors are swallowed. Node.js only.
+Stream a sandbox file to disk via an exclusive random temp file in the destination directory, renaming on success. A `localPath` that is a directory, or a symbolic link to one, throws `BadRequestError` before any request. Progress callback errors are swallowed. Node.js only.
 
 **Parameters**:
 
@@ -311,8 +311,10 @@ readText(path: string, options?: ReadFileOptions): Promise<string>;
 ```
 
 Read a UTF-8 text file into memory, with the bounds of `readBytes`.
-Decoding is strict (invalid UTF-8 throws a `TypeError`) and a leading
-byte-order mark is kept as `\uFEFF`.
+Decoding is strict: content that is not valid UTF-8 throws
+`BadRequestError` naming the path, with the decoder's `TypeError` as its
+`cause` (read it with `readBytes` instead). A leading byte-order
+mark is kept as `\uFEFF`.
 
 **Parameters**:
 
@@ -640,7 +642,12 @@ Options of `replace()`.
 
 - `onProgress?` _TransferProgressCallback_
 - `signal?` _AbortSignal_
-- `atomic?` _boolean_
+- `atomic?` _boolean_ - Write to a temporary file and rename it into place. Without it the upload
+  writes the destination in place, so a cancelled or failed upload can leave
+  it truncated; set it when readers must see either the old file or the
+  whole new one. On a filesystem that cannot rename atomically (such as a
+  volume mount) it rejects with `AtomicUploadUnsupportedError`; the SDK
+  never retries non-atomically.
 
 ***
 
@@ -753,7 +760,11 @@ Every `Daytona.search()` option (`GET /sandboxes/search`).
 
 **Properties**:
 
-- `q?` _string_ - Free text over name and image; also an exact match when it is a sandbox id.
+- `q?` _string_ - Free text, matched word by word: a sandbox matches when any word of `q` is
+  a word of its name or image reference (whole words, no prefix matching:
+  use `namePrefix` / `imageRefPrefix`). A `q` shaped like a sandbox id also
+  matches that sandbox. Results follow `sort` / `order` (newest first by
+  default), not relevance.
 - `states?` _Exclude\<SandboxState, 'unknown'\> \| readonly Exclude\<SandboxState, 'unknown'\>\[\]_ - SDK lifecycle states; `creating` and `error` each match multiple server states.
 - `sandboxClass?` _SandboxClass \| readonly SandboxClass\[\]_ - A single value or a list (any-of).
 - `region?` _string \| readonly string\[\]_ - A single value or a list (any-of) over region IDs. A region that contains

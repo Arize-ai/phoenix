@@ -53,6 +53,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `PATCH` | `/images/{id}` | [Update an image](./images.md#update-an-image) | [images](./images.md) |
 | `DELETE` | `/images/{id}` | [Delete an image](./images.md#delete-an-image) | [images](./images.md) |
 | `GET` | `/images/{id}/build-logs-url` | [Get an image's build logs URL](./images.md#get-an-images-build-logs-url) | [images](./images.md) |
+| `GET` | `/images/{id}/builds` | [List an image's builds](./images.md#list-an-images-builds) | [images](./images.md) |
 | `POST` | `/images/{id}/convert` | [Change an image format](./images.md#change-an-image-format) | [images](./images.md) |
 | `POST` | `/sandboxes/{sandbox_id}/images` | [Create an image from a sandbox](./images.md#create-an-image-from-a-sandbox) | [images](./images.md) |
 | `GET` | `/migration/v0/sandboxes` | [List Daytona v0 sandboxes](./migration.md#list-daytona-v0-sandboxes) | [migration](./migration.md) |
@@ -115,9 +116,7 @@ Authentication uses Bearer tokens; each operation's security declaration names t
 | `GET` | `/mac-catalog` | [Get the Mac catalog](./catalog.md#get-the-mac-catalog) | [catalog](./catalog.md) |
 | `GET` | `/mac-models` | [List Mac models](./catalog.md#list-mac-models) | [catalog](./catalog.md) |
 | `GET` | `/sandboxes/{sandbox_id}/usage` | [Get current sandbox usage](./usage.md#get-current-sandbox-usage) | [usage](./usage.md) |
-| `GET` | `/sandboxes/{sandbox_id}/usage/history` | [Get sandbox usage history](./usage.md#get-sandbox-usage-history) | [usage](./usage.md) |
 | `GET` | `/usage/budget` | [Get the project's spend budget](./usage.md#get-the-projects-spend-budget) | [usage](./usage.md) |
-| `GET` | `/usage/report` | [Get a project usage report](./usage.md#get-a-project-usage-report) | [usage](./usage.md) |
 | `GET` | `/me` | [Get the current user](./users.md#get-the-current-user) | [users](./users.md) |
 | `GET` | `/me/privacy-policy` | [Get the privacy policy status](./users.md#get-the-privacy-policy-status) | [users](./users.md) |
 | `POST` | `/me/privacy-policy/accept` | [Accept the privacy policy](./users.md#accept-the-privacy-policy) | [users](./users.md) |

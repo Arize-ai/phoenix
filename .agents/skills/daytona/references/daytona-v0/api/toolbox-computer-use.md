@@ -652,7 +652,7 @@ Get a list of all recordings (active and completed)
 
 **Start a new recording**
 
-Start a new screen recording session
+Start a new screen recording session. Returns once ffmpeg is capturing. If the screen cannot be captured (no display, no active console session), fails with 409 and code RECORDING_CAPTURE_FAILED; the message carries the underlying error.
 
 ### Request Body
 
@@ -670,6 +670,7 @@ Schema: **StartRecordingRequest**
 |--------|-------------|--------|
 | 201 | Created | Recording |
 | 400 | Bad Request | ErrorResponse |
+| 409 | Conflict | ErrorResponse |
 | 500 | Internal Server Error | ErrorResponse |
 
 ---
@@ -678,7 +679,7 @@ Schema: **StartRecordingRequest**
 
 **Stop a recording**
 
-Stop an active screen recording session
+Stop an active screen recording session. The returned status is completed, or failed if the recording did not complete cleanly (ffmpeg ended on its own, exited with an error or had to be killed); a failed recording's file may be partial or unplayable, so callers must check status.
 
 ### Request Body
 

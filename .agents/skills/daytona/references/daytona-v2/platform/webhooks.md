@@ -4,16 +4,9 @@ Signed HTTP requests that notify your endpoints when sandboxes and other resourc
 
 Webhooks are HTTP requests that a platform sends to a registered address when a sandbox or a related resource changes. They let a program react to a change as it happens, instead of polling for the state of each sandbox.
 
-Daytona sends webhooks per organization, and every endpoint receives them signed with its own secret. Each delivery names a versioned event type and holds the resource with the same field names and values as a read of that resource. Events from every project of the organization go to the same endpoints.
+Daytona sends webhooks per organization, and events from every project of the organization go to the same endpoints. Each delivery reports one change to a sandbox or a related resource, and every endpoint subscribed to its event type receives its own copy.
 
 Use webhooks to start work when a sandbox is ready, or to react before the wallet runs out. Turn them on and manage the endpoints in the dashboard. A delivery is retried until the endpoint acknowledges it, so a receiver can get the same event more than once.
-
-| **Concept**        | **Description**                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------- |
-| **Webhook**        | An HTTP request that a platform sends to a registered address when an event occurs.   |
-| **Endpoint**       | A URL that receives webhook deliveries.                                               |
-| **Event type**     | The name of a kind of change, which an endpoint subscribes to.                        |
-| **Signing secret** | A secret shared by the sender and an endpoint that proves a delivery came from the sender. |
 
 ## Contents
 
@@ -41,20 +34,61 @@ Webhooks are used when a program must act on a change in the organization as soo
 
 Enable webhooks to start sending the events of an organization to its endpoints. Enabling sets up the sending side once, so later changes add or remove endpoints without enabling again.
 
-A webhook setup of an organization covers every project in it and happens once per organization. No event is sent until the organization has at least one endpoint that subscribes to its type.
-
-Enable webhooks once per organization, before you add the first endpoint. Use the dashboard, where the Webhooks page opens the endpoint manager once the setup completes. Events that occurred before an endpoint existed are not sent to it.
-
 1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
 2. Click **Enable webhooks**
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/initialize' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "organization_id": "ORGANIZATION_ID",
+  "initialized": true,
+  "svix_application_id": "SVIX_APPLICATION_ID",
+  "has_endpoints": false,
+  "last_error": null,
+  "created_at": "2026-09-10T12:00:00Z",
+  "updated_at": "2026-09-10T12:00:00Z"
+}
+```
+
+### Get the webhook status
+
+Get the webhook status to see whether webhooks are on for the organization and whether it has an endpoint. A status is a report of the state of a service at the moment of the request.
+
+1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks' \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "organization_id": "ORGANIZATION_ID",
+  "initialized": true,
+  "svix_application_id": "SVIX_APPLICATION_ID",
+  "has_endpoints": true,
+  "last_error": null,
+  "created_at": "2026-09-10T12:00:00Z",
+  "updated_at": "2026-09-10T12:05:00Z"
+}
+```
 
 ## Endpoints
 
 Endpoints are the URLs that receive webhook deliveries. Each endpoint subscribes to a set of event types and has its own signing secret, so a receiver can check that a request came from the sender.
-
-The endpoints of an organization are its webhook receivers, kept in an endpoint manager that the dashboard embeds. An endpoint without an event type filter receives every event type, including the types added later.
-
-Add an endpoint for each service that reacts to events, and subscribe it only to the event types it handles. Rotate its signing secret and inspect its deliveries in the same manager. A manager session expires after one hour, and the page opens a new one on your return.
 
 1. Go to [Daytona Webhooks ↗](https://app.daytona.com/dashboard/webhooks)
 2. Click **Add endpoint**
@@ -62,13 +96,42 @@ Add an endpoint for each service that reacts to events, and subscribe it only to
 4. Select the event types under **Subscribe to events**
 5. Click **Create**
 
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/portal-access' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
+**Response:**
+
+```json
+{
+  "token": "PORTAL_TOKEN",
+  "url": "PORTAL_URL"
+}
+```
+
+### Check for new endpoints
+
+Check for new endpoints to send events to an endpoint as soon as it is added. A sender that looks for new endpoints only at intervals misses the events between an add and its next check.
+
+**API:**
+
+```bash
+curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/webhooks/refresh-endpoints' \
+  --request POST \
+  --header 'Authorization: Bearer YOUR_OIDC_TOKEN'
+```
+
 ## Events
 
 Events are the changes on a platform that trigger a webhook, each named by an event type. A type names the resource and the change, such as a creation or a change of status.
 
 The event types on this page are versioned: every type starts with its version, and a payload keeps its fields within that version. A breaking change to a payload ships under a new version, beside the current one.
 
-Subscribe an endpoint to the event types of the resources it tracks. Accept event types and statuses that the receiver does not recognize, because new values are added within a version. Only named images send events, so an anonymous image sends its first event when you [promote](../python-sdk/images.md#promote-images) it.
+Subscribe an endpoint to the event types of the resources it tracks, and leave out the types it does not act on. Read the [payloads](#payloads) for the fields each event carries. Accept event types and statuses that the receiver does not recognize, because new values are added within a version.
 
 | **Event**                   | **ID**                       | **Description**                                                                                                                       |
 | --------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,9 +227,9 @@ Read the resource from the payload instead of fetching it again, because the pay
 
 Verify deliveries to confirm that each request came from the sender and was not changed or replayed. A signature is a hash of the request body and its timestamp, made with a secret that only the sender and the receiver hold.
 
-A verification of a delivery checks its signature against the raw request body, before any parsing, and the signing secret of the endpoint. The delivery is an HTTP POST with a JSON body, and any response other than a 2xx status makes it retry under the same message ID.
+A verification of a delivery checks its signature against the raw request body, before any parsing, and the signing secret of the endpoint. Every retry of a delivery keeps the message ID of its first attempt.
 
-Verify every delivery with a Svix webhook verification library and the signing secret of the endpoint from the dashboard. Reject a delivery whose signature does not match, and deduplicate the rest on the message ID. Reject a timestamp more than five minutes from the current time as a replay.
+Verify every delivery before acting on it, so a forged or altered request never starts work. Use a Svix webhook verification library with the signing secret of the endpoint from the dashboard. Reject a delivery whose timestamp is more than five minutes from the current time.
 
 | **Header**           | **Description**                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------- |
@@ -180,7 +243,7 @@ Webhooks are scoped to the organization and governed by two organization permiss
 
 The [audit logs](../python-sdk/audit-logs.md) record enabling webhooks and opening the endpoint manager.
 
-| **Permission**           | **Grants**                                                     |
-| ------------------------ | -------------------------------------------------------------- |
-| **`read:organization`**  | See whether webhooks are on for the organization               |
-| **`write:organization`** | Enable webhooks, and add, change, and remove endpoints         |
+| **Permission**           | **Grants**                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| **`read:organization`**  | Get the webhook status of the organization                                                                    |
+| **`write:organization`** | Enable webhooks, open the endpoint manager to add, change, and remove endpoints, and check for new endpoints |

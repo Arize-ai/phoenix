@@ -8,12 +8,6 @@ Daytona provides the CLI as one binary for Linux, macOS, and Windows. At a termi
 
 Use the CLI to manage sandboxes from a terminal or a shell script. Run any command with --help or -h to print its description and flags. This reference is generated from the source of the CLI and lists every command and flag.
 
-| **Concept** | **Description**                                                                       |
-| ----------- | ------------------------------------------------------------------------------------- |
-| **Command** | A word that names an action of a command-line program, followed by its arguments.     |
-| **Flag**    | A named option, written with leading hyphens, that changes how a command runs.        |
-| **Profile** | A saved set of credentials and settings that a command-line program uses for a call. |
-
 ## Contents
 
 - [Install the Daytona CLI](#install-the-daytona-cli)
@@ -23,10 +17,6 @@ Use the CLI to manage sandboxes from a terminal or a shell script. Run any comma
 ## Install the Daytona CLI
 
 Install the Daytona CLI to run its commands on a local computer. An installation places the program in a directory on the search path of the shell.
-
-An installation of the CLI is one binary for the operating system and architecture of the computer. The installer checks that a new binary runs before it replaces the installed one.
-
-Install the CLI with Homebrew on macOS, or with the install script on Linux, macOS, and Windows. The daytona Homebrew formula and the latest GitHub release install the v2 CLI. The scripts verify the release checksum before they install it.
 
 **Homebrew:**
 
@@ -40,10 +30,6 @@ brew trust daytonaio/cli
 brew upgrade daytonaio/cli/daytona
 ```
 
-> **Notes:**
->
-> - Recent Homebrew versions skip a third-party tap in a bare brew upgrade until the tap is trusted, so trust it once after the install.
-
 **Linux and macOS:**
 
 ```bash
@@ -52,12 +38,8 @@ curl -fsSL https://github.com/daytona/clients/releases/latest/download/install.s
 
 | **Flag**    | **Description** |
 | ----------- | --------------- |
-| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
-| `--dir`     | Sets the directory to install to.<br />**Default:** the value of DAYTONA_INSTALL_DIR, otherwise /usr/local/bin when it is writable, otherwise ~/.local/bin<br />**Example:** `~/bin` |
-
-> **Notes:**
->
-> - The script prints a note when the install directory is not on your PATH.
+| `--version` | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
+| `--dir`     | Sets the directory to install to.<br />**Default:** the value of DAYTONA_INSTALL_DIR, otherwise /usr/local/bin when it is writable, otherwise ~/.local/bin |
 
 **Windows:**
 
@@ -67,12 +49,8 @@ irm https://github.com/daytona/clients/releases/latest/download/install.ps1 | ie
 
 | **Variable**          | **Description** |
 | --------------------- | --------------- |
-| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v<br />**Example:** `2.1.0` |
-| `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin<br />**Example:** `C:\Tools\Daytona` |
-
-> **Notes:**
->
-> - The script adds the install directory to your user PATH, so open a new terminal after it runs.
+| `DAYTONA_VERSION`     | Sets the release to install.<br />**Default:** the highest stable 2.x release, or the highest 2.x pre-release if no stable one exists<br />**Format:** a release version, with or without a leading v |
+| `DAYTONA_INSTALL_DIR` | Sets the directory to install to.<br />**Default:** %LOCALAPPDATA%\Daytona\bin |
 
 ## Sections
 
@@ -83,7 +61,7 @@ The reference groups commands into the following sections. Global flags that app
 | [Login and context](./login-and-context.md) | [`daytona login`](./login-and-context.md#daytona-login), [`daytona logout`](./login-and-context.md#daytona-logout), [`daytona profile`](./login-and-context.md#daytona-profile), [`daytona whoami`](./login-and-context.md#daytona-whoami) |
 | [Sandboxes and resources](./sandboxes-and-resources.md) | [`daytona cpu-type`](./sandboxes-and-resources.md#daytona-cpu-type), [`daytona image`](./sandboxes-and-resources.md#daytona-image), [`daytona mac-model`](./sandboxes-and-resources.md#daytona-mac-model), [`daytona region`](./sandboxes-and-resources.md#daytona-region), [`daytona reservation`](./sandboxes-and-resources.md#daytona-reservation), [`daytona sandbox`](./sandboxes-and-resources.md#daytona-sandbox), [`daytona snapshot`](./sandboxes-and-resources.md#daytona-snapshot), [`daytona volume`](./sandboxes-and-resources.md#daytona-volume) |
 | [Organization management](./organization-management.md) | [`daytona audit`](./organization-management.md#daytona-audit), [`daytona billing`](./organization-management.md#daytona-billing), [`daytona invite`](./organization-management.md#daytona-invite), [`daytona key`](./organization-management.md#daytona-key), [`daytona member`](./organization-management.md#daytona-member), [`daytona org`](./organization-management.md#daytona-org), [`daytona org-key`](./organization-management.md#daytona-org-key), [`daytona project`](./organization-management.md#daytona-project), [`daytona registry`](./organization-management.md#daytona-registry), [`daytona role`](./organization-management.md#daytona-role), [`daytona secret`](./organization-management.md#daytona-secret), [`daytona service-account`](./organization-management.md#daytona-service-account) |
-| [Other](./other.md) | [`daytona completion`](./other.md#daytona-completion), [`daytona config`](./other.md#daytona-config), [`daytona docs`](./other.md#daytona-docs), [`daytona version`](./other.md#daytona-version) |
+| [Other](./other.md) | [`daytona completion`](./other.md#daytona-completion), [`daytona config`](./other.md#daytona-config), [`daytona docs`](./other.md#daytona-docs), [`daytona upgrade`](./other.md#daytona-upgrade), [`daytona version`](./other.md#daytona-version) |
 
 ## daytona
 
@@ -92,8 +70,9 @@ Daytona — sandboxes, images, snapshots and your organization, from the termina
 daytona is the command line for the Daytona platform.
 
 At a terminal it is interactive: tables, pickers and a confirmation before
-destructive actions. When piped, redirected or run with --output json it is a
-strict tool: no prompts, --yes required for destructive verbs, JSON on stdout,
+the commands --yes lists (deletes, removals, Mac purchases, plan changes).
+When piped, redirected or run with --output json it is a strict tool: no
+prompts, --yes required where a terminal would ask, JSON on stdout,
 diagnostics on stderr, and an error is one JSON object on stderr.
 Authorization is decided by the server; the CLI only presents the credential
 you give it, except that commands that need a login session refuse an API key
@@ -129,4 +108,4 @@ Global flags apply to every command.
 | `--project` |  | `string` |  | project id or name for this call (env DAYTONA_PROJECT) |
 | `--quiet` | `-q` | `bool` |  | suppress progress and informational output on stderr |
 | `--version` | `-v` | `bool` |  | print the CLI version and exit |
-| `--yes` | `-y` | `bool` |  | confirm destructive and billable actions; required off a terminal (env DAYTONA_YES=1) |
+| `--yes` | `-y` | `bool` |  | confirm the commands that ask first: every delete, remove, revoke and leave command, Mac reservation purchases (reservation create, sandbox create-macos without a reservation, a macOS sandbox start that auto-reserves), reservation renew, reservation update --auto-renew=true, org region proxy-token rotate with no or a zero --overlap (it ends the old token at once), billing plan set and billing automatic-top-up set; non-interactive runs (no terminal, -o json\|yaml, or CI) refuse them without it. --dry-run previews and every other command, including creates that buy no Mac reservation and the other billing writes, never ask (env DAYTONA_YES=1) |

@@ -136,7 +136,7 @@ only: other platforms raise `UnsupportedOperationError` for a
 
 ```python
 def start(*,
-          resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResult
+          resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
@@ -157,7 +157,7 @@ def status() -> ComputerUseStatusResponse
 #### ComputerUseService.stop
 
 ```python
-def stop() -> ComputerUseLifecycleResult
+def stop() -> ComputerUseLifecycleResponse
 ```
 
 ## AsyncComputerUseService
@@ -182,7 +182,7 @@ async def status() -> ComputerUseStatusResponse
 
 ```python
 async def start(*,
-                resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResult
+                resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
@@ -197,7 +197,7 @@ the new resolution instead. Linux sandboxes only: other platforms raise
 #### AsyncComputerUseService.stop
 
 ```python
-async def stop() -> ComputerUseLifecycleResult
+async def stop() -> ComputerUseLifecycleResponse
 ```
 
 #### AsyncComputerUseService.restart
@@ -236,7 +236,7 @@ def find(*,
          name: str | None = None,
          name_match: ComputerUseA11yNameMatch | None = None,
          states: Sequence[str] | None = None,
-         limit: int | None = None) -> ComputerUseA11yFindResult
+         limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### A11yService.focus
@@ -263,7 +263,7 @@ def set_value(*, id: str, value: str) -> None
 def tree(*,
          scope: ComputerUseA11yScope,
          pid: int | None = None,
-         max_depth: int | None = None) -> ComputerUseA11yTree
+         max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
 
 Read the accessibility tree, at most 256 levels below the root.
@@ -290,7 +290,7 @@ def __init__() -> None
 async def tree(*,
                scope: ComputerUseA11yScope,
                pid: int | None = None,
-               max_depth: int | None = None) -> ComputerUseA11yTree
+               max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
 
 Read the accessibility tree, at most 256 levels below the root.
@@ -309,7 +309,7 @@ async def find(*,
                name: str | None = None,
                name_match: ComputerUseA11yNameMatch | None = None,
                states: Sequence[str] | None = None,
-               limit: int | None = None) -> ComputerUseA11yFindResult
+               limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### AsyncA11yService.focus
@@ -347,19 +347,19 @@ def __init__() -> None
 #### AddonProcessesService.errors
 
 ```python
-def errors(name: str, /) -> ComputerUseProcessErrors
+def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 #### AddonProcessesService.logs
 
 ```python
-def logs(name: str, /) -> ComputerUseProcessLogs
+def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AddonProcessesService.restart
 
 ```python
-def restart(name: str, /) -> ComputerUseProcessRestartResult
+def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AddonProcessesService.status
@@ -405,19 +405,19 @@ async def status(name: str, /) -> ComputerUseProcessRunningStatus
 #### AsyncAddonProcessesService.restart
 
 ```python
-async def restart(name: str, /) -> ComputerUseProcessRestartResult
+async def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AsyncAddonProcessesService.logs
 
 ```python
-async def logs(name: str, /) -> ComputerUseProcessLogs
+async def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AsyncAddonProcessesService.errors
 
 ```python
-async def errors(name: str, /) -> ComputerUseProcessErrors
+async def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 ## DisplayService
@@ -437,13 +437,13 @@ def __init__() -> None
 #### DisplayService.info
 
 ```python
-def info() -> ComputerUseDisplayInfo
+def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### DisplayService.windows
 
 ```python
-def windows() -> ComputerUseDisplayWindows
+def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## AsyncDisplayService
@@ -461,13 +461,13 @@ def __init__() -> None
 #### AsyncDisplayService.info
 
 ```python
-async def info() -> ComputerUseDisplayInfo
+async def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### AsyncDisplayService.windows
 
 ```python
-async def windows() -> ComputerUseDisplayWindows
+async def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## KeyboardService
@@ -594,7 +594,7 @@ def scroll(*,
            x: int,
            y: int,
            direction: ComputerUseScrollDirection,
-           amount: int | None = None) -> ComputerUseScrollResult
+           amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## AsyncMouseService
@@ -649,7 +649,7 @@ async def scroll(*,
                  x: int,
                  y: int,
                  direction: ComputerUseScrollDirection,
-                 amount: int | None = None) -> ComputerUseScrollResult
+                 amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## RecordingService
@@ -710,7 +710,7 @@ file.
 #### RecordingService.list
 
 ```python
-def list() -> ComputerUseRecordingList
+def list() -> ComputerUseRecordingsResponse
 ```
 
 List the live and retained recordings (one response, not paginated).
@@ -820,7 +820,7 @@ Example::
 #### AsyncRecordingService.list
 
 ```python
-async def list() -> ComputerUseRecordingList
+async def list() -> ComputerUseRecordingsResponse
 ```
 
 List the live and retained recordings (one response, not paginated).
@@ -894,7 +894,7 @@ def screenshot(*,
                format: ComputerUseScreenshotFormat | None = None,
                quality: int | None = None,
                scale: float | None = None,
-               show_cursor: bool | None = None) -> ComputerUseScreenshot
+               show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.
@@ -921,7 +921,7 @@ async def screenshot(*,
                      format: ComputerUseScreenshotFormat | None = None,
                      quality: int | None = None,
                      scale: float | None = None,
-                     show_cursor: bool | None = None) -> ComputerUseScreenshot
+                     show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.

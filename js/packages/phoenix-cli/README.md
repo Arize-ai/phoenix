@@ -619,6 +619,30 @@ px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
 
 ---
 
+### `px experiment export <experiment-id>`
+
+Export an experiment's runs as the JSON or CSV file Phoenix renders for them, to stdout or a file.
+
+```bash
+# Print an experiment as JSON
+px experiment export RXhwZXJpbWVudDox
+
+# Write an experiment to a CSV file
+px experiment export RXhwZXJpbWVudDox --format csv --output experiment.csv
+```
+
+| Option              | Description                                      | Default             |
+| ------------------- | ------------------------------------------------ | ------------------- |
+| `--format <format>` | `json` or `csv`                                  | `json`              |
+| `--output <path>`   | Write the export to a file; `-` writes to stdout | stdout              |
+| `--endpoint <url>`  | Phoenix API endpoint                             | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                                  | Configured API key  |
+| `--no-progress`     | Suppress progress output                         | Progress enabled    |
+
+The body is written exactly as the server returns it, so `> runs.csv` and `--output runs.csv` produce the same file.
+
+---
+
 ### `px prompt list`
 
 List all prompts.
