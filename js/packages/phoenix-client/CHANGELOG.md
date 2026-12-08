@@ -1,5 +1,24 @@
 # @arizeai/phoenix-client
 
+## 8.1.0
+
+### Minor Changes
+
+- d4c40ea: `runExperiment`, `evaluateExperiment` and `resumeEvaluation` accept a phoenix-evals criteria classification evaluator and record one evaluation per criterion, named after the criterion. A criterion that could not be classified is recorded with no score or label, its reason as the explanation and `failure_kind` in the metadata. `resumeEvaluation` re-runs the evaluator when any of its criteria's evaluations is missing or errored.
+- da8995e: Add `getModelProviders` under the `models` subpath to list the server's enabled built-in model providers.
+
+### Patch Changes
+
+- 78526fd: Add the optional `tags` field to the generated prompt creation API types.
+  The `createPrompt()` helper does not yet expose tags.
+- c55e498: Fix experiments treating a label-list classification evaluator (such as `createLanguageDetectionEvaluator`) as a criteria evaluator. Its `choices` is an array of string labels, which the criteria guard matched on `Array.isArray` alone, producing `undefined` evaluation names and throwing `criterionResults.map is not a function` on every run. The guard now requires the array items to be criterion objects.
+- 97b94d2: Add the `409 Conflict` response to the generated types for `POST /v1/projects` (`createProject`), which the server now returns when a project with the same name already exists.
+- d8b20d4: fix(phoenix-client): preserve non-string enum values when converting prompt schemas
+- 88ad514: Add generated types for the `GET /v1/spans/{span_identifier}` REST route, which fetches a single span by its global ID or OpenTelemetry span ID.
+- 2639a86: Add the 409 response to the generated `DELETE /v1/prompts/{prompt_identifier}` types. The server returns it when an LLM evaluator uses the prompt.
+- 83af35d: fix(client): JSON-quote `getSpans` string attribute filters that the server would decode, such as `'"hello"'` or `"NaN"`, so they match the stored string
+- 1757995: Add the new `sort` fields (`end_time`, `latency_ms`, `name`, `cumulative_llm_token_count_total`, `status_code`) for `GET /v1/projects/{project_identifier}/spans` (`getSpans`), and the `sort` and `order` query parameters for `GET /v1/projects/{project_identifier}/spans/otlpv1` (`spanSearch`), to the generated types.
+
 ## 8.0.4
 
 ### Patch Changes
