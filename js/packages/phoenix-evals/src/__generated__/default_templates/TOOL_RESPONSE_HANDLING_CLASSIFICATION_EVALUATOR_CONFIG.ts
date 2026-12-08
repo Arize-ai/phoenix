@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const TOOL_RESPONSE_HANDLING_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const TOOL_RESPONSE_HANDLING_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "tool_response_handling",
   description: "For determining if an AI agent properly handled a tool's response, including error handling, data extraction, transformation, and safe information disclosure. Requires conversation context, the tool call(s), the tool result(s), and the agent's output.",
   optimizationDirection: "MAXIMIZE",
@@ -85,4 +85,4 @@ Given the above data, did the agent handle the tool response correctly or incorr
   "correct": 1,
   "incorrect": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

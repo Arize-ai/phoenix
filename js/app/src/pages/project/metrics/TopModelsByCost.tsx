@@ -34,7 +34,7 @@ export function TopModelsByCost({
   timeRange,
 }: ProjectMetricViewProps) {
   const colors = useCategoryChartColors();
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
 
   const data = useLazyLoadQuery<TopModelsByCostQuery>(
@@ -51,6 +51,7 @@ export function TopModelsByCost({
             }
             topModelsByCost(timeRange: $timeRange) {
               name
+              modelType
               costSummary(projectId: $projectId, timeRange: $timeRange) {
                 prompt {
                   cost
@@ -166,6 +167,7 @@ export function TopModelsByCost({
             iconType="circle"
             iconSize={8}
             onToggleDataKey={toggleDataKey}
+            onShowAll={showAll}
           />
         </BarChart>
       </ChartResponsiveContainer>

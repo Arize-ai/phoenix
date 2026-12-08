@@ -13,7 +13,7 @@ import { Text } from "@phoenix/components";
 import {
   AnnotationScoreText,
   type AnnotationOptimizationConfig,
-  getPositiveOptimizationFromConfig,
+  getOptimizationValueFromConfig,
 } from "@phoenix/components/annotation";
 import {
   ChartEmptyStateOverlay,
@@ -73,7 +73,7 @@ function TooltipContent({
               name={annotationName}
               value={
                 <AnnotationScoreText
-                  positiveOptimization={getPositiveOptimizationFromConfig({
+                  optimizationValue={getOptimizationValueFromConfig({
                     config: annotationConfigsByName.get(annotationName),
                     score,
                   })}
@@ -147,7 +147,7 @@ export function AnnotationScoreTimeSeriesChart({
 
   const timeTickFormatter = useBinTimeTickFormatter({ scale });
   const hasData = names.length > 0;
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
 
   return (
@@ -204,6 +204,7 @@ export function AnnotationScoreTimeSeriesChart({
                 iconType="line"
                 iconSize={8}
                 onToggleDataKey={toggleDataKey}
+                onShowAll={showAll}
               />
             </LineChart>
           </ChartResponsiveContainer>

@@ -34,6 +34,15 @@ The default network port for OTLP/gRPC is 4317.
 See https://opentelemetry.io/docs/specs/otlp/#otlpgrpc-default-port"""
 
 _ENV_FILE_KEY_PATTERN = compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# Matches envFileParser.ts in @arizeai/phoenix-config: its line breaks and JavaScript's trim().
+_ENV_FILE_LINE_BREAK = compile(r"\r\n|\r|\n")
+_ENV_FILE_TRIM_CHARS = "".join(
+    map(
+        chr,
+        [0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680, *range(0x2000, 0x200B)]
+        + [0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF],
+    )
+)
 _warned_env_file_permissions: Set[str] = set()
 _warned_invalid_env_file_values: Set[str] = set()
 _warned_skipped_env_files: Set[str] = set()
@@ -123,19 +132,19 @@ def _warn_if_env_file_permissive(path: Path, mode: int) -> None:
 def _parse_env_file(text: str) -> Dict[str, str]:
     """Parse dotenv-formatted text, keeping only non-empty ``PHOENIX_``-prefixed keys."""
     values: Dict[str, str] = {}
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
+    for raw_line in _ENV_FILE_LINE_BREAK.split(text):
+        line = raw_line.strip(_ENV_FILE_TRIM_CHARS)
         if not line or line.startswith("#"):
             continue
         if line.startswith("export "):
-            line = line[len("export ") :].lstrip()
+            line = line[len("export ") :].lstrip(_ENV_FILE_TRIM_CHARS)
         key, sep, value = line.partition("=")
         if not sep:
             continue
-        key = key.strip()
+        key = key.strip(_ENV_FILE_TRIM_CHARS)
         if not key.startswith("PHOENIX_") or not _ENV_FILE_KEY_PATTERN.match(key):
             continue
-        value = value.strip()
+        value = value.strip(_ENV_FILE_TRIM_CHARS)
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
             value = value[1:-1]
         if value:
@@ -203,7 +212,11 @@ def clear_env_file_cache() -> None:
 
 
 def _load_process_env_values(keys: Iterable[str]) -> Dict[str, str]:
-    return {key: value.strip() for key in keys if (value := os.getenv(key)) is not None}
+    # A value that is empty after trimming counts as unset — the same rule the
+    # phoenix-client configuration documents — so `export PHOENIX_API_KEY=`
+    # does not suppress the env-file tier or pin resolution to a value nothing
+    # can use.
+    return {key: value for key in keys if (value := (os.getenv(key) or "").strip())}
 
 
 def _resolve_env_tier(keys: Iterable[str]) -> Dict[str, str]:
@@ -250,7 +263,10 @@ def warn_if_using_file_endpoint_with_credentials(*, credential_source: Optional[
 
 def _reject_invalid_env_value(env_key: str, value: str, message: str) -> None:
     """Raise for an invalid process-env value; warn once and ignore an env-file value."""
-    if os.getenv(env_key) is not None:
+    # Same empty-counts-as-unset rule as _load_process_env_values: an empty
+    # process value must not turn the raise branch on for an env-file value.
+    process_value = os.getenv(env_key)
+    if process_value is not None and process_value.strip():
         raise ValueError(f"Invalid value for environment variable {env_key}: {value}. {message}")
     if env_key not in _warned_invalid_env_file_values:
         _warned_invalid_env_file_values.add(env_key)
@@ -440,7 +456,8 @@ def parse_env_headers(s: str) -> Dict[str, str]:
                 continue
             logger.warning(
                 "Header values in environment variables should be URL encoded, attempting to "
-                "URL encode header: {name}: ****"
+                "URL encode header: %s",
+                f"{name}: ****",
             )
 
         name, value = header.split("=", 1)

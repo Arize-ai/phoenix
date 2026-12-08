@@ -754,6 +754,11 @@ export interface PlaygroundState extends Omit<PlaygroundProps, "instances"> {
    */
   setDirty: (instanceId: number, dirty: boolean) => void;
   /**
+   * Unlink an instance from its saved prompt while keeping its template.
+   * The dirty state is left alone so unsaved edits stay flagged as unsaved.
+   */
+  detachPrompt: (instanceId: number) => void;
+  /**
    * Set the selected repetition number for an instance, which controls the currently displayed repetition
    */
   setSelectedRepetitionNumber: (

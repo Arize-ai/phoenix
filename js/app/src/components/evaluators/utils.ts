@@ -1,5 +1,6 @@
 import { graphql, readInlineData } from "relay-runtime";
 
+import { getOptimizationValue } from "@phoenix/components/annotation/optimizationUtils";
 import type {
   AnnotationConfigInput,
   CreateDatasetLLMEvaluatorInput,
@@ -331,13 +332,16 @@ export const inferIncludeExplanationFromPrompt = (
  * This function transforms frontend annotation configs into the format
  * expected by the GraphQL mutations.
  */
-const toAnnotationConfigInput = (
+export const toAnnotationConfigInput = (
   config: AnnotationConfig
 ): AnnotationConfigInput => {
+  const description = config.description ?? null;
+
   if ("values" in config) {
     return {
       categorical: {
         name: config.name,
+        description,
         optimizationDirection: config.optimizationDirection,
         values: config.values.map((v) => ({
           label: v.label,
@@ -352,6 +356,7 @@ const toAnnotationConfigInput = (
     return {
       freeform: {
         name: freeformConfig.name,
+        description,
         optimizationDirection: freeformConfig.optimizationDirection,
         ...(freeformConfig.threshold != null
           ? { threshold: freeformConfig.threshold }
@@ -370,6 +375,7 @@ const toAnnotationConfigInput = (
   return {
     continuous: {
       name: continuousConfig.name,
+      description,
       optimizationDirection: continuousConfig.optimizationDirection,
       lowerBound: continuousConfig.lowerBound ?? null,
       upperBound: continuousConfig.upperBound ?? null,
@@ -445,3 +451,74 @@ export const getOutputConfigValidationErrors = (
 
   return errors;
 };
+
+/**
+ * Maps an evaluator preview's annotation score onto the optimization value of
+ * the output config it came from. Multi-output evaluators name annotations
+ * `evaluatorName.configName`.
+ */
+export function getOutputConfigOptimizationValue({
+  annotationName,
+  score,
+  evaluatorName,
+  outputConfigs,
+}: {
+  annotationName: string;
+  score: number | null | undefined;
+  evaluatorName: string;
+  outputConfigs: AnnotationConfig[];
+}): number | null {
+  if (outputConfigs.length === 0) {
+    return null;
+  }
+
+  let matchedConfig: AnnotationConfig | undefined;
+  if (outputConfigs.length === 1) {
+    matchedConfig = outputConfigs[0];
+  } else {
+    const prefix = evaluatorName + ".";
+    if (annotationName.startsWith(prefix)) {
+      const configName = annotationName.slice(prefix.length);
+      matchedConfig = outputConfigs.find((c) => c.name === configName);
+    }
+  }
+
+  if (matchedConfig == null) {
+    return null;
+  }
+
+  const optimizationDirection =
+    matchedConfig.optimizationDirection === "MAXIMIZE" ||
+    matchedConfig.optimizationDirection === "MINIMIZE"
+      ? matchedConfig.optimizationDirection
+      : undefined;
+
+  let lowerBound: number | undefined;
+  let upperBound: number | undefined;
+  let threshold: number | undefined;
+
+  if ("values" in matchedConfig) {
+    const scores = matchedConfig.values
+      .map((v) => v.score)
+      .filter((s): s is number => s != null);
+    if (scores.length > 0) {
+      lowerBound = Math.min(...scores);
+      upperBound = Math.max(...scores);
+    }
+  } else if ("threshold" in matchedConfig) {
+    threshold = matchedConfig.threshold ?? undefined;
+    lowerBound = matchedConfig.lowerBound ?? undefined;
+    upperBound = matchedConfig.upperBound ?? undefined;
+  } else if ("lowerBound" in matchedConfig) {
+    lowerBound = matchedConfig.lowerBound ?? undefined;
+    upperBound = matchedConfig.upperBound ?? undefined;
+  }
+
+  return getOptimizationValue({
+    score,
+    lowerBound,
+    upperBound,
+    threshold,
+    optimizationDirection,
+  });
+}

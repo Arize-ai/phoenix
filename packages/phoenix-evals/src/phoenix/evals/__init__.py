@@ -3,10 +3,13 @@ from importlib.metadata import version
 from typing import Any
 
 from . import llm, metrics, tracing, utils
+from .decision import DecisionModel
 from .evaluators import (
     ClassificationEvaluator,
+    Criterion,
     EvalInput,
     Evaluator,
+    EvaluatorDescription,
     KindType,
     LLMEvaluator,
     Score,
@@ -34,8 +37,10 @@ def __getattr__(name: str) -> Any:
 
 __all__ = [
     "ClassificationEvaluator",
+    "Criterion",
     "EvalInput",
     "Evaluator",
+    "EvaluatorDescription",
     "LLMEvaluator",
     "Score",
     "ToolSchema",
@@ -48,6 +53,7 @@ __all__ = [
     "templating",
     "llm",
     "LLM",
+    "DecisionModel",
     "phoenix_prompt_to_prompt_template",
     "bind_evaluator",
     "tracing",

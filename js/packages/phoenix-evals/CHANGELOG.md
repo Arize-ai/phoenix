@@ -1,5 +1,41 @@
 # @arizeai/phoenix-evals
 
+## 2.9.0
+
+### Minor Changes
+
+- d4c40ea: Classify multiple criteria in one request. `createClassificationEvaluator` now also accepts a list of criteria as `choices`, each with a `name`, an `instruction`, `labels` mapped to optional descriptions, an optional `scoreMap` and an optional `optimizationDirection`. It returns a `CriteriaClassificationEvaluator` whose `evaluate` resolves to one `CriterionResult` per criterion. Labels stay constrained to each criterion's labels in the structured-output schema, and a criterion that fails (an unknown label, a missing answer or a decision-model refusal) carries a `failure`, its reason as the explanation and `failure_kind` in the metadata, without discarding the other criteria. `generateClassifications` is the multi-criterion counterpart of `generateClassification`.
+- c55e498: Add a built-in language detection evaluator (createLanguageDetectionEvaluator) that classifies the primary natural language of a conversation session into a fixed label set. `ClassificationEvaluator`'s `choices` may now be a plain list of labels (no score map), and a `ClassificationChoices` type is exported. The choices type is now carried through the evaluator's arguments, constructor, and return type, so `evaluator.choices` reflects the real shape of the choices passed in (a label list or a score map) rather than being asserted.
+- 0ff4e70: Add a built-in sentiment evaluator (createSentimentEvaluator) that classifies the user's expressed sentiment in a conversation as positive / neutral / negative.
+
+## 2.8.1
+
+### Patch Changes
+
+- 02ed180: Remove Slack community links from the package README
+
+## 2.8.0
+
+### Minor Changes
+
+- d03cfdc: Support the Gemini Decisions API (`gemini-decision-1`) in classification evaluators. Pass `google.decisionModel("gemini-decision-1")` as the `model` to `createClassificationEvaluator` or any built-in. Requires `@ai-sdk/google` >= 4.0.118.
+
+## 2.7.1
+
+### Patch Changes
+
+- 0128562: fix(phoenix-evals): keep `metadata` returned by custom evaluator functions wrapped with `createEvaluator`
+
+## 2.7.0
+
+### Minor Changes
+
+- b00c105: Classification evaluators, including every built-in, can now run on AI SDK decision models such as `openai.decisionModel("gpt-6-luna")`. The label comes from `experimental_decide`, with label probabilities (and the provider's confidence, when reported) in `metadata`. The rendered prompt is sent as plain text, and refusals throw the AI SDK's `Experimental_DecisionRefusalError`. Decide spans now record the decision state, question and answer. New exports: `isDecisionModel` and the `DecisionModel` type.
+  
+  This replaces the evaluation model support from the previous release, and changes what evaluation models such as TypeSafe's Jev are sent. They now go through `experimental_decide` too. Message prompts are joined into plain text instead of being serialized as JSON state.
+  
+  `ai` is pinned to `7.0.137` and `@ai-sdk/otel` to `1.0.137`, because the decision API is experimental and has changed in patch releases, and `@ai-sdk/otel` depends on one exact `ai` version. Use `@ai-sdk/openai` 4.0.89 or later with OpenAI decision models. Earlier versions receive the state as JSON-encoded text instead of plain text.
+
 ## 2.6.0
 
 ### Minor Changes

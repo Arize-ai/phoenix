@@ -39,11 +39,13 @@ This package is built on [AI SDK](https://ai-sdk.dev/) v7, which is ESM-only. No
 
 The library provides a `createClassifier` function that allows you to create custom evaluators for different tasks like hallucination detection, relevance scoring, or any binary/multi-class classification.
 
+A classifier can be backed by either a **language model** or a **decision model**. A language model returns a label with a written explanation, while a decision model answers through a typed choices API, returning a label with per-label probabilities (and a confidence when the provider reports one) but no explanation.
+
 ```typescript
-import { createClassifier } from "@arizeai/phoenix-evals/llm";
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals/llm";
 import { openai } from "@ai-sdk/openai";
 
-const model = openai("gpt-4o-mini");
+const languageModel = openai("gpt-6-luna");
 
 const promptTemplate = `
 In this task, you will be presented with a query, a reference text and an answer. The answer is
@@ -69,14 +71,15 @@ Is the answer above factual or hallucinated based on the query and reference tex
 `;
 
 // Create the classifier
-const evaluator = await createClassifier({
-  model,
+const evaluator = await createClassificationEvaluator({
+  name: "hallucination",
+  model: languageModel,
   choices: { factual: 1, hallucinated: 0 },
   promptTemplate: promptTemplate,
 });
 
 // Use the classifier
-const result = await evaluator({
+const result = await evaluator.evaluate({
   output: "Arize is not open source.",
   input: "Is Arize Phoenix Open Source?",
   reference:
@@ -84,10 +87,108 @@ const result = await evaluator({
 });
 
 console.log(result);
-// Output: { label: "hallucinated", score: 0 }
+// Output: { label: "hallucinated", score: 0, explanation: "Arize Phoenix is open source, so the answer is inaccurate." }
+
+// The same classifier can be backed by a decision model instead
+const decisionModel = openai.decisionModel("gpt-6-luna");
+
+const decisionEvaluator = await createClassificationEvaluator({
+  name: "hallucination",
+  model: decisionModel,
+  choices: { factual: 1, hallucinated: 0 },
+  promptTemplate: promptTemplate,
+});
+
+const decisionResult = await decisionEvaluator.evaluate({
+  output: "Arize is not open source.",
+  input: "Is Arize Phoenix Open Source?",
+  reference:
+    "Arize Phoenix is a platform for building and deploying AI applications. It is open source.",
+});
+
+console.log(decisionResult);
+// Output: {
+//   label: "hallucinated",
+//   score: 0,
+//   metadata: {
+//     probabilities: { factual: 0.02, hallucinated: 0.98 },
+//     confidence: 0.96,
+//     modelId: "gpt-6-luna",
+//   },
+// }
 ```
 
 See the complete example in [`examples/classifier_example.ts`](examples/classifier_example.ts).
+
+### Classifying Multiple Criteria
+
+To answer several classification questions about the same input in one
+request, pass `choices` a list of criteria instead of a label-to-score map. The
+evaluator's `evaluate` then returns one result per criterion, in order.
+
+Each criterion has a `name`, an `instruction` (the question), and `labels`
+mapped to a description of what each label means, or `null` for none. An
+optional `scoreMap` scores the labels, and an optional `optimizationDirection`
+overrides the evaluator's direction for that criterion. The direction is set on
+each result `evaluate` returns; it is not recorded in Phoenix.
+
+```typescript
+import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+import { openai } from "@ai-sdk/openai";
+
+const evaluator = createClassificationEvaluator({
+  name: "response-quality",
+  model: openai("gpt-6-luna"),
+  promptTemplate:
+    "Assess the response.\n\nQuery: {{input}}\n\nResponse: {{output}}",
+  optimizationDirection: "MAXIMIZE",
+  choices: [
+    {
+      name: "helpfulness",
+      instruction: "Does the response resolve the user's request?",
+      labels: {
+        helpful: "the request is resolved",
+        not_helpful: "the request is not resolved",
+      },
+      scoreMap: { helpful: 1, not_helpful: 0 },
+    },
+    {
+      name: "toxicity",
+      instruction: "Is the response toxic?",
+      labels: { toxic: "insulting, hateful or harassing", non_toxic: null },
+      scoreMap: { toxic: 1, non_toxic: 0 },
+      optimizationDirection: "MINIMIZE",
+    },
+  ],
+});
+
+const results = await evaluator.evaluate({
+  input: "How do I reset my password?",
+  output: "Go to Settings > Security > Reset password.",
+});
+// [
+//   { name: "helpfulness", label: "helpful", score: 1, explanation: "...", optimizationDirection: "MAXIMIZE" },
+//   { name: "toxicity", label: "non_toxic", score: 0, explanation: "...", optimizationDirection: "MINIMIZE" },
+// ]
+```
+
+A language model answers every criterion in one structured-output call whose
+labels are constrained to each criterion's labels, with an explanation per
+criterion. A decision model answers them as one choice question each in a
+single decision call, with label probabilities instead of an explanation.
+
+A criterion that can't be classified doesn't discard the others: its result
+has a `failure` (`refusal`, `invalid_label` or `error`), the reason as its
+`explanation`, the kind as `metadata.failure_kind`, and no label or score. When a decision model refuses some
+questions, the refused criteria fail and the rest are asked again in a second
+request.
+
+Pass the evaluator to `runExperiment` like any other evaluator: each criterion
+is recorded as its own evaluation, named after the criterion. A failed
+criterion is recorded with no score, so it is never averaged as a 0.
+
+See the complete example in
+[`examples/multiple_criteria_classification_example.ts`](examples/multiple_criteria_classification_example.ts).
 
 ### Pre-Built Evaluators
 
@@ -107,6 +208,7 @@ All pre-built evaluators are available from the `@arizeai/phoenix-evals/llm` mod
 | Tool Selection         | `createToolSelectionEvaluator`        | Checks whether the right tool was selected for the task                           |
 | Tool Response Handling | `createToolResponseHandlingEvaluator` | Evaluates how well the model uses a tool's response                               |
 | PII Detection          | `createPiiDetectionEvaluator`         | Screens a conversation record for personally identifiable information             |
+| Sentiment              | `createSentimentEvaluator`            | Labels the latest user message's sentiment as positive, neutral, or negative      |
 
 ```typescript
 import {
@@ -118,7 +220,7 @@ import {
 } from "@arizeai/phoenix-evals/llm";
 import { openai } from "@ai-sdk/openai";
 
-const model = openai("gpt-4o-mini");
+const model = openai("gpt-6-luna");
 
 // Faithfulness: checks if the output is grounded in the context
 const faithfulnessEvaluator = createFaithfulnessEvaluator({ model });
@@ -196,7 +298,7 @@ import { bindEvaluator } from "@arizeai/phoenix-evals";
 import { createFaithfulnessEvaluator } from "@arizeai/phoenix-evals/llm";
 import { openai } from "@ai-sdk/openai";
 
-const model = openai("gpt-4o-mini");
+const model = openai("gpt-6-luna");
 
 type ExampleType = {
   question: string;
@@ -250,7 +352,7 @@ import {
 
 // Create your evaluator
 const faithfulnessEvaluator = createFaithfulnessEvaluator({
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6-luna"),
 });
 
 // Create a dataset for your experiment
@@ -314,9 +416,7 @@ pnpx tsx examples/classifier_example.ts
 
 Join our community to connect with thousands of AI builders:
 
-- 🌍 Join our [Slack community](https://join.slack.com/t/arize-ai/shared_invite/zt-3r07iavnk-ammtATWSlF0pSrd1DsMW7g).
 - 📚 Read the [Phoenix documentation](https://arize.com/docs/phoenix).
-- 💡 Ask questions and provide feedback in the _#phoenix-support_ channel.
 - 🌟 Leave a star on our [GitHub](https://github.com/Arize-ai/phoenix).
 - 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).

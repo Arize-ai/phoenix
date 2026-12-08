@@ -24,6 +24,9 @@ import {
   Tabs,
   Text,
   Token,
+  Tooltip,
+  TooltipArrow,
+  TooltipTrigger,
 } from "@phoenix/components";
 import { CompactEmptyState } from "@phoenix/components/core/empty";
 import { SearchIcon } from "@phoenix/components/core/field";
@@ -49,6 +52,7 @@ export type PromptData = {
 
 export type PromptMenuValue = {
   promptId: string;
+  promptName: string;
   promptVersionId: string;
   promptTagName: string | null;
 };
@@ -68,7 +72,7 @@ export type PromptMenuProps = {
  * - Right dropdown: Version/tag selector. Defaults to "latest", allows switching versions.
  */
 export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
-  const { promptId, promptVersionId, promptTagName } = value || {};
+  const { promptId, promptName, promptVersionId, promptTagName } = value || {};
   const fetchKey = promptVersionId
     ? `PromptMenu:${promptId}:${promptVersionId}`
     : (promptId ?? undefined);
@@ -175,22 +179,53 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
     });
   };
 
-  if (selectedPrompt) {
+  const handleDetachPrompt = () => {
+    onChange({
+      promptId: null,
+      promptVersionId: null,
+      promptTagName: null,
+    });
+  };
+
+  // The prompt list is capped, so a loaded prompt may not resolve in it; it
+  // must stay detachable either way
+  if (promptId) {
     return (
       <div css={promptMenuContainerCSS}>
         <CompositeField>
           <PromptSelector
             prompts={prompts}
-            selectedPrompt={selectedPrompt}
+            selectedPrompt={
+              selectedPrompt ?? {
+                id: promptId,
+                name: promptName ?? "",
+                versionTags: [],
+                versions: [],
+              }
+            }
             onSelectPrompt={handleSelectPrompt}
           />
-          <PromptVersionSelector
-            prompt={selectedPrompt}
-            selectedVersionInfo={selectedVersionInfo}
-            selectedTagName={promptTagName}
-            onSelectVersion={handleSelectVersion}
-            onSelectTag={handleSelectTag}
-          />
+          {selectedPrompt ? (
+            <PromptVersionSelector
+              prompt={selectedPrompt}
+              selectedVersionInfo={selectedVersionInfo}
+              selectedTagName={promptTagName}
+              onSelectVersion={handleSelectVersion}
+              onSelectTag={handleSelectTag}
+            />
+          ) : null}
+          <TooltipTrigger>
+            <Button
+              size="S"
+              aria-label="Detach prompt"
+              leadingVisual={<Icon svg={<Icons.Close />} />}
+              onPress={handleDetachPrompt}
+            />
+            <Tooltip>
+              <TooltipArrow />
+              Detach from the saved prompt and keep editing
+            </Tooltip>
+          </TooltipTrigger>
         </CompositeField>
       </div>
     );

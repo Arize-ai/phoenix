@@ -1,7 +1,9 @@
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Optional
+from unittest.mock import patch
 
 import pytest
 from openai import AsyncOpenAI, AuthenticationError
@@ -39,7 +41,9 @@ from phoenix.db.types.prompts import (
     PromptToolRaw,
     PromptTools,
 )
+from phoenix.server.api.evaluators import _request_tool_call_in_prompt
 from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers import playground_clients
 from phoenix.server.api.helpers.message_helpers import PlaygroundMessage, create_playground_message
 from phoenix.server.api.helpers.playground_clients import (
     OPENAI_CHAT_COMPLETIONS_MODELS,
@@ -56,6 +60,7 @@ from phoenix.server.api.helpers.playground_clients import (
     _get_builtin_provider_client,
     _get_custom_provider_client,
     _resolve_provider_api_key,
+    anthropic_model_supports_forced_tool_choice,
     get_openai_client_class,
 )
 from phoenix.server.api.helpers.playground_registry import (
@@ -65,7 +70,7 @@ from phoenix.server.api.helpers.playground_registry import (
 from phoenix.server.api.input_types.GenerativeCredentialInput import GenerativeCredentialInput
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.types.ChatCompletionMessageRole import ChatCompletionMessageRole
-from phoenix.server.api.types.ChatCompletionSubscriptionPayload import TextChunk
+from phoenix.server.api.types.ChatCompletionSubscriptionPayload import TextChunk, ToolCallChunk
 from phoenix.server.api.types.GenerativeProvider import GenerativeProviderKey
 from phoenix.server.types import DbSessionFactory
 from tests.unit.vcr import CustomVCR
@@ -244,6 +249,118 @@ class TestOpenAIBaseStreamingClient:
         assert attributes.pop(OUTPUT_MIME_TYPE) == TEXT
 
         assert not attributes
+
+    async def test_stream_keeps_content_and_tool_calls_of_the_chunk_with_finish_reason(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        """Some servers put the last text or tool call fragment in the same chunk as finish_reason."""
+        from openai.types.chat import ChatCompletionChunk
+        from openai.types.chat.chat_completion_chunk import (
+            Choice,
+            ChoiceDelta,
+            ChoiceDeltaToolCall,
+            ChoiceDeltaToolCallFunction,
+        )
+
+        def make_chunk(
+            *,
+            content: str | None = None,
+            tool_calls: list[ChoiceDeltaToolCall] | None = None,
+            finish_reason: Any = None,
+        ) -> ChatCompletionChunk:
+            return ChatCompletionChunk(
+                id="chatcmpl-test",
+                object="chat.completion.chunk",
+                created=0,
+                model="test-model",
+                choices=[
+                    Choice(
+                        index=0,
+                        delta=ChoiceDelta(content=content, tool_calls=tool_calls),
+                        finish_reason=finish_reason,
+                    )
+                ],
+            )
+
+        fake_chunks = [
+            make_chunk(content="Hello"),
+            make_chunk(content=" world", finish_reason="stop"),
+        ]
+        tool_chunks = [
+            make_chunk(
+                tool_calls=[
+                    ChoiceDeltaToolCall(
+                        index=0,
+                        id="call_1",
+                        function=ChoiceDeltaToolCallFunction(
+                            name="get_weather", arguments='{"city"'
+                        ),
+                    )
+                ]
+            ),
+            make_chunk(
+                tool_calls=[
+                    ChoiceDeltaToolCall(
+                        index=0,
+                        function=ChoiceDeltaToolCallFunction(arguments=': "Paris"}'),
+                    )
+                ],
+                finish_reason="tool_calls",
+            ),
+        ]
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield AsyncOpenAI(api_key="test-key", max_retries=0)
+
+        client = OpenAICompatibleClient(
+            client_factory=LLMClientFactory(create_client, ("openai", "test")),
+            model_name="test-model",
+            provider="openai",
+        )
+
+        async def stream_of(
+            chunks: list[ChatCompletionChunk],
+        ) -> AsyncIterator[ChatCompletionChunk]:
+            for chunk in chunks:
+                yield chunk
+
+        for chunks in (fake_chunks, tool_chunks):
+
+            async def fake_create_stream(*_: Any, _chunks: Any = chunks, **__: Any) -> Any:
+                return stream_of(_chunks)
+
+            monkeypatch.setattr(client, "_openai_chat_completion_create_stream", fake_create_stream)
+            received = [
+                chunk
+                async for chunk in client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "Hi")],
+                    tools=None,
+                    invocation_parameters=PromptOpenAIInvocationParameters(
+                        type="openai",
+                        openai=PromptOpenAIInvocationParametersContent(),
+                    ),
+                    tracer=tracer,
+                )
+            ]
+            if chunks is fake_chunks:
+                assert "".join(c.content for c in received if isinstance(c, TextChunk)) == (
+                    "Hello world"
+                )
+            else:
+                tool_call_chunks = [c for c in received if isinstance(c, ToolCallChunk)]
+                assert [
+                    (c.id, c.function.name, c.function.arguments) for c in tool_call_chunks
+                ] == [
+                    ("call_1", "get_weather", '{"city"'),
+                    ("call_1", "", ': "Paris"}'),
+                ]
+
+        spans = in_memory_span_exporter.get_finished_spans()
+        assert len(spans) == 2
 
     async def test_tool_call_response_records_expected_attributes(
         self,
@@ -463,7 +580,7 @@ class TestOpenAIBaseStreamingClient:
         assert status_description is not None
         assert isinstance(status_description, str)
         assert status_description.startswith("Error code: 401")
-        assert "invalid_api_key" in status_description
+        assert "Incorrect API key provided" in status_description
 
         events = span.events
         assert len(events) == 1
@@ -623,6 +740,24 @@ class TestAnthropicStreamingClient:
             "disable_parallel_tool_use": True,
         }
 
+    def test_null_function_in_tool_call_yields_empty_name_and_input(self) -> None:
+        """A tool call whose function is an explicit null must not crash message building.
+
+        Playground tool calls are accumulated from provider streams, where a chunk can
+        carry `"function": null`. `_playground_tool_call_to_oi_tool_call` already guards
+        this with `if (function := tool_call.get("function")) is not None`; the Anthropic
+        message builder must not raise AttributeError on the same input.
+        """
+        client = self._anthropic_client()
+        content = client._anthropic_message_content(
+            "Evaluating.",
+            [{"id": "tc1", "function": None}],
+        )
+        assert content == [
+            {"type": "text", "text": "Evaluating."},
+            {"type": "tool_use", "id": "tc1", "name": "", "input": {}},
+        ]
+
     def test_one_or_more_tool_choice_survives_disable_parallel_tool_calls(self) -> None:
         """Disabling parallel tool use must not downgrade a required tool choice to `auto`."""
         params = self._anthropic_params(
@@ -634,6 +769,30 @@ class TestAnthropicStreamingClient:
             )
         )
         assert params["tool_choice"] == {"type": "any", "disable_parallel_tool_use": True}
+
+    def test_one_or_more_tool_choice_is_sent_to_models_that_reject_it(self) -> None:
+        """The client sends the tool choice it's given; only evaluators downgrade it (#17480)."""
+        client: Any = AnthropicClient(
+            client_factory=_null_client_factory("anthropic"),
+            model_name="claude-opus-5-5",
+            provider="anthropic",
+        )
+        params, _, _ = client._anthropic_message_params(
+            messages=[
+                create_playground_message(ChatCompletionMessageRole.USER, "Evaluate this answer.")
+            ],
+            tools=PromptTools(
+                type="tools",
+                tool_choice=PromptToolChoiceOneOrMore(type="one_or_more"),
+                tools=[_function_tool()],
+            ),
+            response_format=None,
+            invocation_parameters=PromptAnthropicInvocationParameters(
+                type="anthropic",
+                anthropic=PromptAnthropicInvocationParametersContent(max_tokens=1024),
+            ),
+        )
+        assert params["tool_choice"] == {"type": "any"}
 
     def test_tool_choice_none_survives_disable_parallel_tool_calls(self) -> None:
         """`none` means "do not call tools" and must not be turned into `auto`."""
@@ -729,6 +888,84 @@ class TestAnthropicStreamingClient:
             "anthropic-beta": "computer-use-2025-01-24,computer-use-2025-11-24"
         }
 
+    async def test_stream_uses_the_final_snapshot_usage(self) -> None:
+        """message_delta can raise the input and cache counts (e.g. after server tools run).
+
+        The SDK folds those into the snapshot on `message_stop`, so the span has to take
+        the prompt, cache read, cache write and completion counts from there.
+        """
+
+        def usage(**counts: Any) -> SimpleNamespace:
+            fields = dict(
+                input_tokens=None,
+                output_tokens=None,
+                cache_creation_input_tokens=None,
+                cache_read_input_tokens=None,
+            )
+            return SimpleNamespace(**{**fields, **counts})
+
+        message_start = SimpleNamespace(
+            type="message_start",
+            message=SimpleNamespace(usage=usage(input_tokens=120, output_tokens=1)),
+        )
+        message_stop = SimpleNamespace(
+            type="message_stop",
+            message=SimpleNamespace(
+                usage=usage(
+                    input_tokens=5120,
+                    output_tokens=300,
+                    cache_read_input_tokens=64,
+                    cache_creation_input_tokens=32,
+                ),
+                model_dump_json=lambda **_: "{}",
+            ),
+        )
+
+        class _Stream:
+            async def __aiter__(self) -> Any:
+                for event in (message_start, message_stop):
+                    yield event
+
+        class _StreamManager:
+            async def __aenter__(self) -> _Stream:
+                return _Stream()
+
+            async def __aexit__(self, *_: Any) -> bool:
+                return False
+
+        class _Span:
+            def __init__(self) -> None:
+                self.attributes: dict[str, Any] = {}
+
+            def set_attribute(self, key: str, value: Any) -> None:
+                self.attributes[key] = value
+
+            def set_attributes(self, attributes: dict[str, Any]) -> None:
+                self.attributes.update(attributes)
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield SimpleNamespace(_client=None)
+
+        client: Any = AnthropicClient(
+            client_factory=LLMClientFactory(create_client, ("anthropic", "test")),
+            model_name="claude-sonnet-5-5",
+            provider="anthropic",
+        )
+        client._get_anthropic_message_stream_manager = lambda **_: _StreamManager()
+        span = _Span()
+
+        with patch.object(playground_clients, "_HttpxClient", lambda *_, **__: None):
+            async for _ in client._chat_completion_create(
+                messages=[], tools=None, response_format=None, span=span
+            ):
+                pass
+
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT] == 5120 + 64 + 32
+        assert span.attributes[LLM_TOKEN_COUNT_COMPLETION] == 300
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ] == 64
+        assert span.attributes[LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE] == 32
+
 
 # mime types
 JSON = OpenInferenceMimeTypeValues.JSON.value
@@ -749,6 +986,9 @@ LLM_TOKEN_COUNT_TOTAL = SpanAttributes.LLM_TOKEN_COUNT_TOTAL
 LLM_TOKEN_COUNT_PROMPT = SpanAttributes.LLM_TOKEN_COUNT_PROMPT
 LLM_TOKEN_COUNT_COMPLETION = SpanAttributes.LLM_TOKEN_COUNT_COMPLETION
 LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ = SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_READ
+LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE = (
+    SpanAttributes.LLM_TOKEN_COUNT_PROMPT_DETAILS_CACHE_WRITE
+)
 LLM_TOKEN_COUNT_COMPLETION_DETAILS_REASONING = (
     SpanAttributes.LLM_TOKEN_COUNT_COMPLETION_DETAILS_REASONING
 )
@@ -802,6 +1042,35 @@ class TestBedrockClient:
         )
         assert request["toolConfig"]["toolChoice"] == {"any": {}}
 
+    def test_evaluator_tools_without_forced_tool_choice_map_to_auto(self) -> None:
+        """An evaluator on a model that rejects `any` reaches Converse as `auto` (#17480)."""
+        client: Any = BedrockClient(
+            client_factory=_null_client_factory("aws"),
+            model_name="us.anthropic.claude-opus-5-5-v1:0",
+            provider="aws",
+        )
+        assert client.supports_forced_tool_choice is False
+        tools, messages = _request_tool_call_in_prompt(
+            PromptTools(
+                type="tools",
+                tool_choice=PromptToolChoiceOneOrMore(type="one_or_more"),
+                tools=[_function_tool()],
+            ),
+            [create_playground_message(ChatCompletionMessageRole.USER, "Evaluate this answer.")],
+        )
+        request = client._converse_build_request(
+            messages=messages,
+            tools=tools,
+            response_format=None,
+            invocation_parameters=PromptAwsInvocationParameters(
+                type="aws",
+                aws=PromptAwsInvocationParametersContent(max_tokens=1024),
+            ),
+            span=INVALID_SPAN,
+        )
+        assert request["toolConfig"]["toolChoice"] == {"auto": {}}
+        assert request["system"] == [{"text": "Respond by calling the `correctness` tool."}]
+
     def test_tool_choice_none_withholds_tool_config(self) -> None:
         """Converse has no `none` tool choice; the tools must be withheld entirely."""
         request = self._converse_request(
@@ -834,6 +1103,159 @@ class TestBedrockClient:
         request = self._converse_request(PromptTools(type="tools", tools=[_function_tool()]))
         tool_spec = request["toolConfig"]["tools"][0]["toolSpec"]
         assert "strict" not in tool_spec
+
+    def test_ai_tool_calls_are_sent_as_tool_use_blocks(self) -> None:
+        """Replayed AI tool calls must reach Converse as `toolUse` content blocks."""
+        client: Any = BedrockClient(
+            client_factory=_null_client_factory("aws"),
+            model_name="anthropic.claude-3-5-sonnet-20240620-v1:0",
+            provider="aws",
+        )
+        messages = client._build_converse_messages(
+            [
+                create_playground_message(
+                    ChatCompletionMessageRole.AI,
+                    "",
+                    tool_calls=[
+                        {
+                            "id": "call_1",
+                            "function": {"name": "get_weather", "arguments": {"city": "Paris"}},
+                        }
+                    ],
+                ),
+            ]
+        )
+        assert messages == [
+            {
+                "role": "assistant",
+                "content": [
+                    {
+                        "toolUse": {
+                            "toolUseId": "call_1",
+                            "name": "get_weather",
+                            "input": {"city": "Paris"},
+                        }
+                    }
+                ],
+            }
+        ]
+
+    @staticmethod
+    def _parallel_tool_call_history() -> list[PlaygroundMessage]:
+        return [
+            create_playground_message(ChatCompletionMessageRole.USER, "Weather in Paris and Rome?"),
+            create_playground_message(
+                ChatCompletionMessageRole.AI,
+                "",
+                tool_calls=[
+                    {
+                        "id": "call_1",
+                        "function": {"name": "get_weather", "arguments": {"city": "Paris"}},
+                    },
+                    {
+                        "id": "call_2",
+                        "function": {"name": "get_weather", "arguments": {"city": "Rome"}},
+                    },
+                ],
+            ),
+            create_playground_message(
+                ChatCompletionMessageRole.TOOL, '{"temp_c": 21}', tool_call_id="call_1"
+            ),
+            create_playground_message(
+                ChatCompletionMessageRole.TOOL, '{"temp_c": 25}', tool_call_id="call_2"
+            ),
+        ]
+
+    def _request_for(
+        self, messages: list[PlaygroundMessage], tools: Optional[PromptTools]
+    ) -> dict[str, Any]:
+        client: Any = BedrockClient(
+            client_factory=_null_client_factory("aws"),
+            model_name="anthropic.claude-3-5-sonnet-20240620-v1:0",
+            provider="aws",
+        )
+        return dict(
+            client._converse_build_request(
+                messages=messages,
+                tools=tools,
+                response_format=None,
+                invocation_parameters=None,
+                span=INVALID_SPAN,
+            )
+        )
+
+    def test_parallel_tool_results_are_sent_in_one_user_turn(self) -> None:
+        """Converse needs every toolResult for an assistant turn in the next user turn."""
+        request = self._request_for(
+            self._parallel_tool_call_history(),
+            PromptTools(type="tools", tools=[_function_tool()]),
+        )
+        assert [message["role"] for message in request["messages"]] == [
+            "user",
+            "assistant",
+            "user",
+        ]
+        assert request["messages"][2]["content"] == [
+            {"toolResult": {"toolUseId": "call_1", "content": [{"text": '{"temp_c": 21}'}]}},
+            {"toolResult": {"toolUseId": "call_2", "content": [{"text": '{"temp_c": 25}'}]}},
+        ]
+
+    def test_consecutive_same_role_messages_are_merged(self) -> None:
+        """Converse requires alternating roles, so adjacent same-role turns become one."""
+        request = self._request_for(
+            [
+                create_playground_message(ChatCompletionMessageRole.USER, "first"),
+                create_playground_message(ChatCompletionMessageRole.USER, "second"),
+                create_playground_message(ChatCompletionMessageRole.AI, "one"),
+                create_playground_message(ChatCompletionMessageRole.AI, "two"),
+                create_playground_message(ChatCompletionMessageRole.USER, "third"),
+            ],
+            None,
+        )
+        assert request["messages"] == [
+            {"role": "user", "content": [{"text": "first"}, {"text": "second"}]},
+            {"role": "assistant", "content": [{"text": "one"}, {"text": "two"}]},
+            {"role": "user", "content": [{"text": "third"}]},
+        ]
+
+    @pytest.mark.parametrize(
+        "tools",
+        [
+            pytest.param(None, id="no-tools"),
+            pytest.param(
+                PromptTools(
+                    type="tools",
+                    tool_choice=PromptToolChoiceNone(type="none"),
+                    tools=[_function_tool()],
+                ),
+                id="tool-choice-none",
+            ),
+        ],
+    )
+    def test_tool_history_without_tool_config_is_sent_as_text(
+        self, tools: Optional[PromptTools]
+    ) -> None:
+        """Without a toolConfig, Converse rejects toolUse/toolResult blocks, so the
+        replayed calls and results are sent as text and no tools are offered."""
+        request = self._request_for(self._parallel_tool_call_history(), tools)
+        assert "toolConfig" not in request
+        assert request["messages"] == [
+            {"role": "user", "content": [{"text": "Weather in Paris and Rome?"}]},
+            {
+                "role": "assistant",
+                "content": [
+                    {"text": '[tool call call_1] get_weather({"city": "Paris"})'},
+                    {"text": '[tool call call_2] get_weather({"city": "Rome"})'},
+                ],
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"text": '[tool result call_1] {"temp_c": 21}'},
+                    {"text": '[tool result call_2] {"temp_c": 25}'},
+                ],
+            },
+        ]
 
 
 class TestGetOpenAIClientClass:
@@ -1114,12 +1536,8 @@ class TestDefaultApiTypeRouting:
         assert set(OPENAI_CHAT_COMPLETIONS_MODELS) == {
             "gpt-4.1",
             "gpt-4.1-mini",
-            "gpt-4.1-nano",
             "gpt-4o",
             "gpt-4o-mini",
-            "gpt-4-turbo",
-            "gpt-4",
-            "gpt-3.5-turbo",
         }
         assert not set(OPENAI_CHAT_COMPLETIONS_MODELS) & set(OPENAI_REASONING_MODELS)
 
@@ -1217,6 +1635,12 @@ class TestCurrentLineupIsOfferedInThePlayground:
             (GenerativeProviderKey.AWS, "anthropic.claude-opus-5-5"),
             (GenerativeProviderKey.ANTHROPIC, "claude-opus-5"),
             (GenerativeProviderKey.AWS, "anthropic.claude-opus-5"),
+            (GenerativeProviderKey.OPENAI, "gpt-6.2-sol"),
+            (GenerativeProviderKey.OPENAI, "gpt-6.1-terra"),
+            (GenerativeProviderKey.ANTHROPIC, "claude-fable-5-2"),
+            (GenerativeProviderKey.GOOGLE, "gemini-4-neon"),
+            (GenerativeProviderKey.GOOGLE, "gemini-4-hydrogen"),
+            (GenerativeProviderKey.GOOGLE, "gemini-4-carbon"),
         ],
     )
     def test_model_is_registered_for_its_provider(
@@ -1300,12 +1724,19 @@ def _identity_decrypt(value: bytes) -> bytes:
 
 class TestMiniMaxProvider:
     def test_registry_includes_target_models(self) -> None:
+        assert PLAYGROUND_CLIENT_REGISTRY.list_models(GenerativeProviderKey.MINIMAX) == [
+            "MiniMax-M3.1-Flash",
+            "MiniMax-M4",
+            "MiniMax-M3",
+        ]
+
+    @pytest.mark.parametrize(
+        "model_name",
+        ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "custom-model"],
+    )
+    def test_registry_preserves_custom_model_support(self, model_name: str) -> None:
         assert (
-            PLAYGROUND_CLIENT_REGISTRY.get_client(GenerativeProviderKey.MINIMAX, "MiniMax-M3")
-            is MiniMaxClient
-        )
-        assert (
-            PLAYGROUND_CLIENT_REGISTRY.get_client(GenerativeProviderKey.MINIMAX, "MiniMax-M2.7")
+            PLAYGROUND_CLIENT_REGISTRY.get_client(GenerativeProviderKey.MINIMAX, model_name)
             is MiniMaxClient
         )
 
@@ -1316,12 +1747,14 @@ class TestMiniMaxProvider:
             ("https://api.minimaxi.com/v1", "https://api.minimaxi.com/v1/"),
         ],
     )
+    @pytest.mark.parametrize("model_name", ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"])
     async def test_builtin_client_uses_configured_endpoint(
         self,
         db: DbSessionFactory,
         monkeypatch: pytest.MonkeyPatch,
         configured_base_url: str | None,
         expected_base_url: str,
+        model_name: str,
     ) -> None:
         monkeypatch.setenv("MINIMAX_API_KEY", "test-key")
         if configured_base_url is None:
@@ -1331,7 +1764,7 @@ class TestMiniMaxProvider:
         async with db() as session:
             client = await _get_builtin_provider_client(
                 ModelProvider.MINIMAX,
-                "MiniMax-M3",
+                model_name,
                 None,
                 None,
                 session,
@@ -1488,3 +1921,65 @@ class TestResolveProviderApiKey:
                 credentials,
             )
         assert isinstance(client, OpenAIChatCompletionsClient)
+
+
+@pytest.mark.parametrize(
+    "model_name, expected",
+    [
+        pytest.param("claude-opus-5-5", False, id="opus-5-5"),
+        pytest.param("claude-sonnet-5-5", False, id="sonnet-5-5"),
+        pytest.param("claude-fable-5-1", False, id="fable-5-1"),
+        pytest.param("claude-opus-5-5-20261001", False, id="dated-snapshot"),
+        pytest.param("claude-opus-5-5@20261001", False, id="vertex-snapshot"),
+        pytest.param("anthropic.claude-opus-5-5", False, id="bedrock"),
+        pytest.param("us.anthropic.claude-sonnet-5-5-v1:0", False, id="bedrock-region-profile"),
+        pytest.param("global.anthropic.claude-fable-5-1", False, id="bedrock-global-profile"),
+        pytest.param("us-gov.anthropic.claude-opus-5-5-v1:0", False, id="bedrock-govcloud-profile"),
+        pytest.param(
+            "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-opus-5-5-v1:0",
+            False,
+            id="bedrock-inference-profile-arn",
+        ),
+        pytest.param("Claude-Opus-5-5", False, id="case-insensitive"),
+        pytest.param("claude-opus-5", True, id="opus-5"),
+        pytest.param("claude-fable-5", True, id="fable-5"),
+        pytest.param("claude-haiku-5-5", True, id="haiku-5-5"),
+        pytest.param("claude-opus-5-50", False, id="unknown-model"),
+        pytest.param("claude-opus-5@20260801", True, id="vertex-snapshot-opus-5"),
+        pytest.param("claude-sonnet-4-20250514", True, id="dated-sonnet-4"),
+        pytest.param("anthropic.claude-opus-5", True, id="bedrock-opus-5"),
+        pytest.param("anthropic.claude-opus-4-6-v1", True, id="bedrock-opus-4-6"),
+        pytest.param("anthropic.claude-opus-4-5-20251101-v1:0", True, id="bedrock-dated-opus-4-5"),
+        pytest.param("us-gov.anthropic.claude-opus-5-v1:0", True, id="bedrock-govcloud-opus-5"),
+    ],
+)
+def test_anthropic_model_supports_forced_tool_choice(model_name: str, expected: bool) -> None:
+    assert anthropic_model_supports_forced_tool_choice(model_name) is expected
+
+
+@pytest.mark.parametrize(
+    "client_class, provider, model_name, expected",
+    [
+        pytest.param(
+            AnthropicClient, "anthropic", "claude-opus-5-5", False, id="anthropic-opus-5-5"
+        ),
+        pytest.param(AnthropicClient, "anthropic", "claude-opus-5", True, id="anthropic-opus-5"),
+        pytest.param(
+            BedrockClient, "aws", "anthropic.claude-opus-5-5", False, id="bedrock-opus-5-5"
+        ),
+        pytest.param(BedrockClient, "aws", "anthropic.claude-opus-5", True, id="bedrock-opus-5"),
+        pytest.param(
+            BedrockClient, "aws", "amazon.nova-pro-v1:0", True, id="bedrock-non-anthropic"
+        ),
+        pytest.param(OpenAIChatCompletionsClient, "openai", "gpt-4o-mini", True, id="openai"),
+    ],
+)
+def test_supports_forced_tool_choice(
+    client_class: Any, provider: str, model_name: str, expected: bool
+) -> None:
+    client = client_class(
+        client_factory=_null_client_factory(provider),
+        model_name=model_name,
+        provider=provider,
+    )
+    assert client.supports_forced_tool_choice is expected
