@@ -934,6 +934,13 @@
               },
               "docs/phoenix/integrations/python/mcp-tracing",
               {
+                "group": "Locus",
+                "pages": [
+                  "docs/phoenix/integrations/python/locus",
+                  "docs/phoenix/integrations/python/locus/locus-tracing"
+                ]
+              },
+              {
                 "group": "Microsoft Agent Framework",
                 "pages": [
                   "docs/phoenix/integrations/python/microsoft-agent-framework",

@@ -1,0 +1,82 @@
+---
+title: "Locus Tracing"
+description: "Send Locus agent runs to Phoenix to inspect model calls, tool calls, token usage, and sessions."
+---
+
+[Locus](https://locusagents.ai/) (`locus-sdk`) is an open-source Python SDK from Oracle for AI agents and multi-agent workflows. It supports OCI Generative AI, OpenAI, Anthropic, and OpenAI-compatible servers. A policy gate can allow, hold, or deny each consequential tool call.
+
+The Locus `TelemetryHook` emits OpenTelemetry spans that follow the [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Phoenix reads these spans directly. You do not need an OpenInference instrumentor.
+
+## Install
+
+```bash
+pip install arize-phoenix-otel "locus-sdk[openai,telemetry]"
+```
+
+## Setup
+
+Set your API keys and the Phoenix endpoint as environment variables:
+
+```bash
+export OPENAI_API_KEY=[your_key_here]
+export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+export PHOENIX_API_KEY=[your_phoenix_api_key]
+export PHOENIX_PROJECT_NAME=locus-agents
+```
+
+Register Phoenix as the global tracer provider. Do this before you create the agent. `register()` reads the endpoint, API key, and project name from the environment:
+
+```python
+from phoenix.otel import register
+
+tracer_provider = register()
+```
+
+## Run Locus
+
+Add `TelemetryHook` to the agent:
+
+```python
+from locus.agent import Agent
+from locus.hooks.builtin import TelemetryHook
+from locus.tools import tool
+
+
+@tool
+def lookup_order(order_id: str) -> str:
+    """Look up the status of an order."""
+    return f"Order {order_id} shipped yesterday."
+
+
+agent = Agent(
+    model="openai:gpt-5.5",
+    name="support-agent",
+    system_prompt="You answer questions about orders. Use lookup_order.",
+    tools=[lookup_order],
+    hooks=[TelemetryHook(record_arguments=True, record_results=True)],
+)
+
+result = agent.run_sync("Where is order ord-4821?", thread_id="customer-42")
+print(result.message)
+```
+
+`record_arguments` and `record_results` add tool inputs and outputs to the tool spans. They are off by default because tool data can contain personal information.
+
+## Observe
+
+Each agent run is one trace:
+
+- The `invoke_agent` span is an agent span with the token totals for the run.
+- Each `chat` span is an LLM span with the model name and token counts.
+- Each `execute_tool` span is a tool span with its parameters and output.
+- The `thread_id` becomes the session ID. Runs on the same thread are grouped in one session.
+
+Locus does not record prompt or completion text on spans.
+
+A sub-agent that you expose with `agent.as_tool()` records its run under the tool call that started it. A multi-agent run is one trace.
+
+## Resources
+
+* [Locus observability guide](https://locusagents.ai/concepts/observability/)
+
+* [Locus on GitHub](https://github.com/oracle/locus)

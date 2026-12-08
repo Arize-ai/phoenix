@@ -349,6 +349,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [LangGraph Tracing](https://arize.com/docs/phoenix/integrations/python/langgraph/langgraph-tracing): Auto-instrument LangGraph stateful workflows
 - [LlamaIndex Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-tracing): Auto-instrument LlamaIndex queries and pipelines
 - [LlamaIndex Workflows Tracing](https://arize.com/docs/phoenix/integrations/python/llamaindex/llamaindex-workflows-tracing): Trace LlamaIndex workflow orchestration
+- [Locus Tracing](https://arize.com/docs/phoenix/integrations/python/locus/locus-tracing): Send Locus agent runs to Phoenix through its GenAI OpenTelemetry spans, with no instrumentor
 - [MCP Tracing (Python)](https://arize.com/docs/phoenix/integrations/python/mcp-tracing): Trace MCP client and server interactions
 - [Microsoft Agent Framework Tracing](https://arize.com/docs/phoenix/integrations/python/microsoft-agent-framework/microsoft-agent-framework-tracing): Reshape Microsoft Agent Framework spans into OpenInference with a span processor
 - [NeMo Agent Tracing](https://arize.com/docs/phoenix/integrations/python/nvidia/nemo-agent-tracing): Trace NVIDIA NeMo agent workflows
@@ -472,6 +473,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [LangChain Integration (Python)](https://arize.com/docs/phoenix/integrations/python/langchain): Connect LangChain chains, memory, and agents to Phoenix
 - [LangGraph Integration](https://arize.com/docs/phoenix/integrations/python/langgraph): Connect LangGraph stateful graph pipelines to Phoenix
 - [LlamaIndex Integration](https://arize.com/docs/phoenix/integrations/python/llamaindex): Connect LlamaIndex ingestion, indexing, and retrieval to Phoenix
+- [Locus Integration](https://arize.com/docs/phoenix/integrations/python/locus): Connect Locus agents and multi-agent workflows to Phoenix
 - [NVIDIA NeMo Integration](https://arize.com/docs/phoenix/integrations/python/nvidia): Connect the NVIDIA NeMo Agent Toolkit to Phoenix
 - [Portkey Integration](https://arize.com/docs/phoenix/integrations/python/portkey): Connect the Portkey AI gateway's routing and caching to Phoenix
 - [Pydantic AI Integration](https://arize.com/docs/phoenix/integrations/python/pydantic): Connect Pydantic AI agents and its evals framework to Phoenix
