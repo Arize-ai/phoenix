@@ -45,7 +45,7 @@ class _SpanCostDetailsTree(NamedTuple):
 
 async def test_project_resolver_returns_correct_project(
     gql_client: AsyncGraphQLClient,
-    project_with_a_single_trace_and_span: None,
+    project_with_a_single_trace_and_span: _SpanRowId,
 ) -> None:
     query = """
       query ($spanId: ID!) {
@@ -59,7 +59,7 @@ async def test_project_resolver_returns_correct_project(
         }
       }
     """
-    span_id = str(GlobalID(Span.__name__, str(1)))
+    span_id = str(GlobalID(Span.__name__, str(project_with_a_single_trace_and_span)))
     response = await gql_client.execute(
         query=query,
         variables={"spanId": span_id},
@@ -77,7 +77,7 @@ async def test_project_resolver_returns_correct_project(
 
 async def test_querying_spans_contained_in_datasets(
     gql_client: AsyncGraphQLClient,
-    project_with_a_single_trace_and_span: None,
+    project_with_a_single_trace_and_span: _SpanRowId,
     simple_dataset: None,
 ) -> None:
     query = """
@@ -89,7 +89,7 @@ async def test_querying_spans_contained_in_datasets(
         }
       }
     """
-    span_id = str(GlobalID(Span.__name__, str(1)))
+    span_id = str(GlobalID(Span.__name__, str(project_with_a_single_trace_and_span)))
     response = await gql_client.execute(
         query=query,
         variables={
@@ -103,7 +103,7 @@ async def test_querying_spans_contained_in_datasets(
 
 
 async def test_querying_spans_not_contained_in_datasets(
-    gql_client: AsyncGraphQLClient, project_with_a_single_trace_and_span: None
+    gql_client: AsyncGraphQLClient, project_with_a_single_trace_and_span: _SpanRowId
 ) -> None:
     query = """
       query ($spanId: ID!) {
@@ -114,7 +114,7 @@ async def test_querying_spans_not_contained_in_datasets(
         }
       }
     """
-    span_id = str(GlobalID(Span.__name__, str(1)))
+    span_id = str(GlobalID(Span.__name__, str(project_with_a_single_trace_and_span)))
     response = await gql_client.execute(
         query=query,
         variables={
@@ -495,7 +495,7 @@ async def _span_data(
 @pytest.fixture
 async def project_with_a_single_trace_and_span(
     db: DbSessionFactory,
-) -> None:
+) -> _SpanRowId:
     """
     Contains a project with a single trace and a single span.
     """
@@ -513,7 +513,7 @@ async def project_with_a_single_trace_and_span(
             )
             .returning(models.Trace.id)
         )
-        await session.execute(
+        span_rowid: int | None = await session.scalar(
             insert(models.Span)
             .values(
                 trace_rowid=trace_id,
@@ -536,11 +536,14 @@ async def project_with_a_single_trace_and_span(
             )
             .returning(models.Span.id)
         )
+    assert span_rowid is not None
+    return span_rowid
 
 
 @pytest.fixture
 async def simple_dataset(
     db: DbSessionFactory,
+    project_with_a_single_trace_and_span: _SpanRowId,
 ) -> None:
     """
     A dataset with one example added in one version
@@ -567,7 +570,7 @@ async def simple_dataset(
         example_0 = models.DatasetExample(
             id=0,
             dataset_id=0,
-            span_rowid=1,
+            span_rowid=project_with_a_single_trace_and_span,
         )
         session.add(example_0)
         await session.flush()
@@ -641,7 +644,7 @@ async def simple_dataset(
 )
 async def test_span_annotation_summaries(
     gql_client: AsyncGraphQLClient,
-    spans_with_annotations: None,
+    spans_with_annotations: _SpanRowId,
     filter_config: Optional[dict[str, Any]],
     expected_summary_count: int,
     expected_summary_name: str,
@@ -700,7 +703,7 @@ async def test_span_annotation_summaries(
         }}
       }}
     """
-    span_id = str(GlobalID(Span.__name__, str(1)))
+    span_id = str(GlobalID(Span.__name__, str(spans_with_annotations)))
     response = await gql_client.execute(
         query,
         variables={"spanId": span_id},
@@ -746,7 +749,7 @@ async def test_span_annotation_summaries(
 
 async def test_span_annotation_summaries_are_ordered_by_name(
     gql_client: AsyncGraphQLClient,
-    spans_with_annotations: None,
+    spans_with_annotations: _SpanRowId,
 ) -> None:
     """Summaries have no id, so clients cache them by position (see the resolver)."""
     response = await gql_client.execute(
@@ -761,7 +764,7 @@ async def test_span_annotation_summaries_are_ordered_by_name(
           }
         }
         """,
-        variables={"spanId": str(GlobalID(Span.__name__, str(1)))},
+        variables={"spanId": str(GlobalID(Span.__name__, str(spans_with_annotations)))},
     )
     assert not response.errors
     assert response.data is not None
@@ -772,7 +775,7 @@ async def test_span_annotation_summaries_are_ordered_by_name(
 @pytest.fixture
 async def spans_with_annotations(
     db: DbSessionFactory,
-) -> None:
+) -> _SpanRowId:
     """
     Creates a project with a trace and a span, and adds annotations to the span.
 
@@ -797,7 +800,7 @@ async def spans_with_annotations(
         db: Database session factory
 
     Returns:
-        None
+        The span's id
     """
     async with db() as session:
         # Create project
@@ -949,6 +952,7 @@ async def spans_with_annotations(
         # Add all annotations to the session. Relevance goes in first so the
         # summaries' order cannot fall out of insertion order by accident.
         session.add_all(relevance_annotations + hallucination_annotations)
+    return span.id
 
 
 @pytest.fixture
@@ -1023,7 +1027,7 @@ async def test_span_with_invalid_mime_type_does_not_crash(
 
 async def test_as_example_revision_with_annotations(
     gql_client: AsyncGraphQLClient,
-    spans_with_annotations: None,
+    spans_with_annotations: _SpanRowId,
 ) -> None:
     """
     Test the asExampleRevision field returns span data with annotations.
@@ -1046,7 +1050,7 @@ async def test_as_example_revision_with_annotations(
         }
       }
     """
-    span_id = str(GlobalID(Span.__name__, str(1)))
+    span_id = str(GlobalID(Span.__name__, str(spans_with_annotations)))
     response = await gql_client.execute(
         query=query,
         variables={"spanId": span_id},
