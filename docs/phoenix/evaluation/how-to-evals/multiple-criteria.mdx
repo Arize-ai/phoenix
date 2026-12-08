@@ -89,7 +89,8 @@ Each criterion requires a unique `name`, a non-empty `instruction`, and a map of
 
 ## Choose the judge
 
-A language model answers the criteria using structured output. A decision model answers a choice question for each criterion. Successful decision results include label probabilities when the provider reports them and omit a written explanation.
+- **Language model.** Phoenix sends the rendered prompt once and asks the model to generate one structured object with a label for each criterion and explanations where supported. The provider can return this object through tool calling or native structured output. The model sees the full set of criteria in one generation, so another criterion can influence a label.
+- **Decision model.** Phoenix sends the rendered prompt once as shared input, alongside a separate choice question for each criterion. Each question has its own instruction and labels. The OpenAI and Gemini Decisions APIs support independent questions over shared input. If a question needs an earlier answer, run it separately and include that answer in its input. Successful decision results include label probabilities when the provider reports them and omit a written explanation. [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions#ask-multiple-questions) · [Gemini Decisions API](https://aistudio.google.com/docs/decisions-api#request)
 
 To use a decision model with the same criteria, replace the judge in the example.
 
