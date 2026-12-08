@@ -20,9 +20,10 @@ from phoenix.server.online_eval.clock import current_database_time
 _State = models.ProjectEvaluatorState
 
 
-async def current_span_start_rowid(session: AsyncSession) -> int:
-    """The span start for a span evaluator that starts now: the newest span."""
-    return await session.scalar(select(func.max(models.Span.id))) or 0
+async def load_span_high_water(session: AsyncSession) -> int:
+    """The newest span id, or ``SPAN_ROWID_FLOOR`` when there are no spans."""
+    stmt = select(func.coalesce(func.max(models.Span.id), models.SPAN_ROWID_FLOOR))
+    return (await session.execute(stmt)).scalar_one()
 
 
 async def load_states(
@@ -41,7 +42,7 @@ async def load_states(
 async def start_at_newest_span(session: AsyncSession, project_evaluator_id: int) -> None:
     """Start a span evaluator at the newest span, so it evaluates only spans that arrive
     from now on."""
-    span_start_rowid = await current_span_start_rowid(session)
+    span_start_rowid = await load_span_high_water(session)
     await session.execute(
         _upsert(
             _dialect(session),
