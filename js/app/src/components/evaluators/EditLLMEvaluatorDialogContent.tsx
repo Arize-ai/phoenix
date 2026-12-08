@@ -118,7 +118,7 @@ export const EditLLMEvaluatorDialogContent = ({
         formLeftPanel ?? (
           <>
             <EvaluatorNameAndDescriptionFields />
-            <LLMEvaluatorForm showInputMapping={false} />
+            <LLMEvaluatorForm />
           </>
         )
       }

@@ -181,7 +181,6 @@ function DecisionDatasetEvaluatorFormContent({
               isDisabled={isSubmitting}
               scoringDescription="Turn each answer into the score this dataset records, and which answers are good."
               sharedEvaluatorNote={`${otherBindingCount > 0 ? `${otherBindingCount} other dataset evaluators use it. ` : ""}Input mappings apply only to this dataset.`}
-              showInputMapping={false}
             />
           </>
         }

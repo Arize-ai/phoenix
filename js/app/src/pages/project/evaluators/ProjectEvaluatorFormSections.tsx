@@ -137,7 +137,7 @@ export const ProjectLlmEvaluatorFormSections = (
     <>
       <EvaluatorNameAndDescriptionFields />
       <ProjectEvaluatorScopeSection {...scopeProps} />
-      <LLMEvaluatorForm showInputMapping={false} />
+      <LLMEvaluatorForm />
       <ProjectEvaluatorAdvancedSection {...scopeProps} />
     </>
   );
@@ -272,7 +272,6 @@ export const ProjectDecisionEvaluatorFormSections = ({
         draft={draft}
         isDisabled={isDisabled}
         scoringDescription="Turn each answer into the score this evaluator records, and which answers are good."
-        showInputMapping={false}
       />
       <ProjectEvaluatorAdvancedSection {...scopeProps} />
     </>
