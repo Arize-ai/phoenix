@@ -19,7 +19,8 @@ You review a change to the Phoenix server in `/workspace/phoenix`. Review change
 Hold the change to `AGENTS.md` § Code Standards and the project skills for its area. Check these first:
 
 - Every `@strawberry.mutation` and `@strawberry.subscription` declares `permission_classes`. Side-effecting resolvers are mutations, never `Query` fields. Run `make check-graphql-permissions`.
-- Schema changes ship a migration that works on both SQLite and PostgreSQL, with no single-dialect SQL.
+- Schema changes ship a migration that works on both SQLite and PostgreSQL, with no single-dialect SQL. The DDL schema files in `src/phoenix/db/ddl/` match the migration (`tests/unit/db/test_ddl_assets.py`), the PR title marks the change as breaking (`feat!:`), and `MIGRATION.md` has an entry for the next major version.
+- No module-level state reads environment variables or holds per-app data at import, such as a rate limiter or a router that depends on a setting. A factory that `create_app` calls builds it, as `create_auth_router` does, so that tests can change the setting and each app has its own state.
 - Resolvers use dataloaders, not direct queries (no N+1).
 - Data-mutating operations emit events so subscribers stay in sync.
 - User-supplied URLs and headers are validated before the server dials out.
