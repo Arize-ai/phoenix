@@ -1,5 +1,8 @@
 import json
+import time
 import warnings
+from collections.abc import Iterator
+from datetime import datetime
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -609,6 +612,47 @@ class TestGetSpansDataframeRootSpansOnlyDeprecation:
         )
         with pytest.warns(DeprecationWarning, match="root_spans_only is deprecated"):
             await AsyncSpans(client).get_spans_dataframe(root_spans_only=False)
+
+
+@pytest.fixture
+def pacific_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is not available on this platform")
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.mark.usefixtures("pacific_time")
+@pytest.mark.parametrize(
+    ("naive_time", "expected_utc_time"),
+    [
+        pytest.param(datetime(2026, 1, 15, 12), "2026-01-15T20:00:00+00:00", id="standard-time"),
+        pytest.param(datetime(2026, 7, 15, 12), "2026-07-15T19:00:00+00:00", id="daylight-time"),
+        pytest.param(
+            pd.Timestamp("2026-07-15 12:00"),
+            "2026-07-15T19:00:00+00:00",
+            id="daylight-time-pandas-timestamp",
+        ),
+    ],
+)
+def test_get_spans_dataframe_reads_naive_times_with_the_local_offset_of_their_date(
+    naive_time: datetime,
+    expected_utc_time: str,
+) -> None:
+    sent_bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent_bodies.append(json.loads(request.content))
+        return httpx.Response(200, json={"data": []})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+    Spans(client).get_spans_dataframe(start_time=naive_time, end_time=naive_time)
+
+    assert sent_bodies[0]["start_time"] == expected_utc_time
+    assert sent_bodies[0]["end_time"] == expected_utc_time
 
 
 class TestGetSpansSort:
