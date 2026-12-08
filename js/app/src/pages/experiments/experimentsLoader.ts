@@ -1,8 +1,10 @@
+import { loadQuery } from "react-relay";
+import { createContext } from "react-router";
 import type {
   LoaderFunctionArgs,
   ShouldRevalidateFunction,
 } from "react-router";
-import { fetchQuery } from "relay-runtime";
+import { Observable } from "relay-runtime";
 import invariant from "tiny-invariant";
 
 import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
@@ -20,7 +22,13 @@ export type ExperimentUrlFilter = {
   > | null;
 };
 
+export const committedExperimentLocationContext = createContext<{
+  datasetId: string | undefined;
+  search: string;
+} | null>(null);
+
 export async function experimentsLoader({
+  context,
   params,
   request,
 }: LoaderFunctionArgs) {
@@ -41,22 +49,50 @@ export async function experimentsLoader({
     experimentFilterCondition:
       condition && validation?.isValid ? condition : null,
   };
-  const experimentsRequest = fetchQuery<ExperimentsPageQuery>(
+  const previousLocation = context.get(committedExperimentLocationContext);
+  const previousCondition =
+    previousLocation?.datasetId === datasetId
+      ? readFilterConditionParam(
+          new URLSearchParams(previousLocation.search),
+          EXPERIMENT_FILTER_CONDITION_PARAM
+        )
+      : "";
+  // A clear also changes the rows. Only entry to an unfiltered table can
+  // fall through to Suspense while the query loads.
+  const shouldWaitForRows = Boolean(
+    variables.experimentFilterCondition ||
+    (previousCondition && previousCondition !== condition)
+  );
+  const queryRef = loadQuery<ExperimentsPageQuery>(
     environment,
     ExperimentsPageQueryNode,
-    variables
-  ).toPromise();
-  // Wait only on a filter change, so the table swaps rows in place instead of
-  // showing its skeleton. Otherwise the page renders at once, and its own query
-  // reuses this request and reports any error.
-  if (variables.experimentFilterCondition) {
-    await experimentsRequest;
-  } else {
-    experimentsRequest.catch(() => {});
+    variables,
+    { fetchPolicy: shouldWaitForRows ? "network-only" : "store-and-network" }
+  );
+  const { signal } = request;
+  const disposeQuery = () => queryRef.dispose();
+  signal.addEventListener("abort", disposeQuery, { once: true });
+  const { source } = queryRef;
+  if (shouldWaitForRows && source) {
+    try {
+      await Observable.create((sink) => {
+        const abort = () => sink.error(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        const subscription = source.subscribe(sink);
+        return () => {
+          signal.removeEventListener("abort", abort);
+          subscription.unsubscribe();
+        };
+      }).toPromise();
+    } catch (error) {
+      signal.removeEventListener("abort", disposeQuery);
+      disposeQuery();
+      throw error;
+    }
   }
 
   const urlFilter: ExperimentUrlFilter = { condition, validation };
-  return { variables, urlFilter };
+  return { queryRef, urlFilter };
 }
 
 export const revalidateExperiments: ShouldRevalidateFunction = ({

@@ -3,6 +3,7 @@ import {
   createRoutesFromElements,
   Navigate,
   Route,
+  RouterContextProvider,
   type ShouldRevalidateFunction,
 } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -26,6 +27,7 @@ import {
 import { EvaluatorsPage } from "@phoenix/pages/evaluators/EvaluatorsPage";
 import { evaluatorsPageLoader } from "@phoenix/pages/evaluators/evaluatorsPageLoader";
 import {
+  committedExperimentLocationContext,
   experimentsLoader,
   revalidateExperiments,
 } from "@phoenix/pages/experiments/experimentsLoader";
@@ -1285,6 +1287,19 @@ registerRouteNavigationCatalog({
 
 const router = createBrowserRouter(appRouteObjects, {
   basename: window.Config.basename,
+  async getContext(): Promise<RouterContextProvider> {
+    // The router starts its initial load before createBrowserRouter returns.
+    await Promise.resolve();
+    const context = new RouterContextProvider();
+    const { initialized, location, matches } = router.state;
+    if (initialized) {
+      context.set(committedExperimentLocationContext, {
+        datasetId: matches.at(-1)?.params.datasetId,
+        search: location.search,
+      });
+    }
+    return context;
+  },
 });
 
 // The navigation.goTo operation judges whether a navigation settled from the

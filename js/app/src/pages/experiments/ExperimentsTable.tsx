@@ -12,8 +12,10 @@ import {
 } from "react";
 import { graphql, usePaginationFragment } from "react-relay";
 import {
+  useHref,
   useLocation,
   useNavigate,
+  useNavigation,
   useNavigationType,
   useSearchParams,
 } from "react-router";
@@ -96,7 +98,10 @@ import { useInterval } from "@phoenix/hooks/useInterval";
 import { useWordColor } from "@phoenix/hooks/useWordColor";
 import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
-import { withFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
+import {
+  readFilterConditionParam,
+  withFilterConditionParam,
+} from "@phoenix/utils/filterConditionUtils";
 import {
   floatFormatter,
   formatPercent,
@@ -263,8 +268,10 @@ export function ExperimentsTable({
 }) {
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const [rowSelection, setRowSelection] = useState({});
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { search } = useLocation();
+  const [, setSearchParams] = useSearchParams();
+  const { pathname, search } = useLocation();
+  const currentPath = useHref({ pathname });
+  const { location: pendingLocation } = useNavigation();
   const navigationType = useNavigationType();
   const [draft, setDraft] = useState<{
     urlCondition: string;
@@ -480,10 +487,14 @@ export function ExperimentsTable({
   };
 
   const onValidFilterCondition = (condition: string) => {
-    if (
-      !draft ||
-      (searchParams.get(EXPERIMENT_FILTER_CONDITION_PARAM) ?? "") === condition
-    ) {
+    const destinationCondition =
+      pendingLocation?.pathname === currentPath
+        ? readFilterConditionParam(
+            new URLSearchParams(pendingLocation.search),
+            EXPERIMENT_FILTER_CONDITION_PARAM
+          )
+        : urlFilter.condition;
+    if (!draft || destinationCondition === condition) {
       return;
     }
     setDraft({ ...draft, submittedCondition: condition });

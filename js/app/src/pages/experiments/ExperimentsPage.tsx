@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql } from "react-relay";
 import { Group, Panel } from "react-resizable-panels";
 import { Outlet, useLoaderData } from "react-router";
 
@@ -19,6 +19,7 @@ import {
   useMetricChartsLayout,
 } from "@phoenix/components/chart";
 import { TableSkeleton } from "@phoenix/components/table";
+import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 
 import type { ExperimentsPageQuery } from "./__generated__/ExperimentsPageQuery.graphql";
 import { ExperimentsEmpty } from "./ExperimentsEmpty";
@@ -46,12 +47,11 @@ export const ExperimentsPageQueryNode = graphql`
 `;
 
 export function ExperimentsPage() {
-  const { variables, urlFilter } = useLoaderData<typeof experimentsLoader>();
-  const data = useLazyLoadQuery<ExperimentsPageQuery>(
-    ExperimentsPageQueryNode,
-    variables,
-    { fetchPolicy: "store-or-network" }
-  );
+  const { queryRef, urlFilter } = useLoaderData<typeof experimentsLoader>();
+  const data = useOwnedPreloadedQuery<ExperimentsPageQuery>({
+    query: ExperimentsPageQueryNode,
+    queryRef,
+  });
 
   if (!data.dataset?.experimentCount) {
     return <ExperimentsEmpty />;
@@ -63,7 +63,9 @@ export function ExperimentsPage() {
         <ErrorBoundary fallback={ErrorBoundaryFallback}>
           <ExperimentsTable
             dataset={data.dataset}
-            appliedFilterCondition={variables.experimentFilterCondition ?? null}
+            appliedFilterCondition={
+              queryRef.variables.experimentFilterCondition ?? null
+            }
             urlFilter={urlFilter}
           />
         </ErrorBoundary>

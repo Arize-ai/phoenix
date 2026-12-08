@@ -65,6 +65,48 @@ function urlFilterCondition(page: Page): string | null {
   return new URL(page.url()).searchParams.get("experimentFilterCondition");
 }
 
+function isExperimentsQuery({
+  request,
+  condition,
+}: {
+  request: Request;
+  condition: string | null;
+}): boolean {
+  if (!new URL(request.url()).pathname.endsWith("/graphql")) {
+    return false;
+  }
+  const body = request.postDataJSON() as {
+    query?: string;
+    variables?: { experimentFilterCondition?: string | null };
+  };
+  return (
+    body.query?.startsWith("query ExperimentsPageQuery(") === true &&
+    body.variables?.experimentFilterCondition === condition
+  );
+}
+
+async function holdExperimentsQuery({
+  page,
+  condition,
+}: {
+  page: Page;
+  condition: string | null;
+}) {
+  const matchesRequest = (request: Request): boolean =>
+    isExperimentsQuery({ request, condition });
+  let release: () => void = () => {};
+  const heldResponse = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/graphql", async (route) => {
+    if (matchesRequest(route.request())) {
+      await heldResponse;
+    }
+    await route.continue();
+  });
+  return { matchesRequest, release };
+}
+
 test.describe("Experiments filter condition", () => {
   let datasetId: string;
   let datasetName: string;
@@ -193,38 +235,19 @@ test.describe("Experiments filter condition", () => {
     await page.goto(`/datasets/${datasetId}/experiments`);
     await expectExperiments(page, ALL_EXPERIMENTS);
 
-    let releaseRequest: () => void = () => {};
-    const holdRequest = new Promise<void>((resolve) => {
-      releaseRequest = resolve;
-    });
-    const isSubmittedExperimentsQuery = (request: Request): boolean => {
-      if (!new URL(request.url()).pathname.endsWith("/graphql")) {
-        return false;
-      }
-      const body = request.postDataJSON() as {
-        query?: string;
-        variables?: { experimentFilterCondition?: string };
-      };
-      return (
-        body.query?.startsWith("query ExperimentsPageQuery(") === true &&
-        body.variables?.experimentFilterCondition === submittedCondition
-      );
-    };
-    await page.route("**/graphql", async (route) => {
-      if (isSubmittedExperimentsQuery(route.request())) {
-        await holdRequest;
-      }
-      await route.continue();
+    const heldQuery = await holdExperimentsQuery({
+      page,
+      condition: submittedCondition,
     });
 
     try {
       await Promise.all([
-        page.waitForRequest(isSubmittedExperimentsQuery),
+        page.waitForRequest(heldQuery.matchesRequest),
         filterField(page).fill(submittedCondition),
       ]);
       await filterField(page).fill(newerDraft);
     } finally {
-      releaseRequest();
+      heldQuery.release();
     }
 
     await expect.poll(() => urlFilterCondition(page)).toBe(submittedCondition);
@@ -233,6 +256,69 @@ test.describe("Experiments filter condition", () => {
     await expect(
       page.getByRole("button", { name: "Filter condition error" })
     ).toBeVisible();
+  });
+
+  test("waits for unfiltered rows before clearing a filter from the URL", async ({
+    page,
+  }) => {
+    const condition = 'metadata["model"] == "gpt-5"';
+    await page.goto(
+      `/datasets/${datasetId}/experiments?experimentFilterCondition=${encodeURIComponent(condition)}`
+    );
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+
+    const heldQuery = await holdExperimentsQuery({ page, condition: null });
+
+    try {
+      await Promise.all([
+        page.waitForRequest(heldQuery.matchesRequest),
+        page.getByRole("button", { name: "Clear filter condition" }).click(),
+      ]);
+      // Give the router a render opportunity while the response is held.
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(resolve))
+      );
+      expect(urlFilterCondition(page)).toBe(condition);
+      await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+    } finally {
+      heldQuery.release();
+    }
+
+    await expect.poll(() => urlFilterCondition(page)).toBeNull();
+    await expectExperiments(page, ALL_EXPERIMENTS);
+  });
+
+  test("supersedes a pending filter when the draft returns to the applied filter", async ({
+    page,
+  }) => {
+    const appliedCondition = 'metadata["model"] == "gpt-5"';
+    const pendingCondition = 'metadata["model"] == "claude"';
+    await page.goto(
+      `/datasets/${datasetId}/experiments?experimentFilterCondition=${encodeURIComponent(appliedCondition)}`
+    );
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
+
+    const heldQuery = await holdExperimentsQuery({
+      page,
+      condition: pendingCondition,
+    });
+
+    try {
+      await Promise.all([
+        page.waitForRequest(heldQuery.matchesRequest),
+        filterField(page).fill(pendingCondition),
+      ]);
+      await Promise.all([
+        page.waitForEvent("requestfailed", heldQuery.matchesRequest),
+        filterField(page).fill(appliedCondition),
+      ]);
+    } finally {
+      heldQuery.release();
+    }
+
+    expect(urlFilterCondition(page)).toBe(appliedCondition);
+    await expect(filterField(page)).toHaveText(appliedCondition);
+    await expectExperiments(page, [GPT_HOT, GPT_COLD]);
   });
 
   test("says No results when the condition matches nothing", async ({
