@@ -72,12 +72,15 @@ async function signInAsNewUser({
 }
 
 /**
- * Shows a QR code on the signed-in page and returns the single-use code it
- * carries, which a scanning device would read from the QR code.
+ * Opens the account page, shows a QR code there, and returns the single-use
+ * code it carries, which a scanning device would read from the QR code.
  */
 async function showQrCode(page: Page): Promise<string> {
-  await page.goto("/profile/api-keys");
-  await page.getByRole("tab", { name: "Account" }).click();
+  await page.goto("/profile/account");
+  return await openQrCodeDialog(page);
+}
+
+async function openQrCodeDialog(page: Page): Promise<string> {
   const createdRequest = page.waitForResponse(
     (response) =>
       response.url().endsWith("/auth/qr-sign-in/requests") &&
@@ -258,17 +261,16 @@ test.describe("QR code sign-in", () => {
     baseURL,
   }) => {
     await signInAsNewUser({ page, browser, baseURL });
-    const code = await showQrCode(page);
+    // The menu opens the account page without a page load, so that the Back
+    // button removes the dialog without a call to its close handler.
+    await page.getByRole("button", { name: "Account" }).click();
+    await page.getByRole("menuitem", { name: "Profile" }).click();
+    const code = await openQrCodeDialog(page);
     const { scanningPage } = await scanQrCode({ browser, baseURL, code });
     await expect(page.getByText("A device scanned the code")).toBeVisible();
 
-    // The Back button returns to the tab that showQrCode opened first, which
-    // removes the dialog without a call to its close handler.
     await page.goBack();
-    await expect(page.getByRole("tab", { name: "API Keys" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
+    await page.waitForURL(/\/projects(\?|$)/);
 
     await expect(scanningPage.getByText("Sign-in not completed")).toBeVisible();
   });
