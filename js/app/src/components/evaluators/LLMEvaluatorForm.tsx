@@ -1,29 +1,15 @@
-import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { Flex, Label, Switch, View } from "@phoenix/components";
 import { EvaluatorCategoricalChoiceConfig } from "@phoenix/components/evaluators/EvaluatorCategoricalChoiceConfig";
 import { EvaluatorChatTemplate } from "@phoenix/components/evaluators/EvaluatorChatTemplate";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { EvaluatorPromptPreview } from "@phoenix/components/evaluators/EvaluatorPromptPreview";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { TemplateFormatRadioGroup } from "@phoenix/components/playground/TemplateFormatRadioGroup";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 
-export const LLMEvaluatorForm = ({
-  showInputMapping = true,
-  showAnnotationConfig = true,
-  inputMappingSection,
-}: {
-  showInputMapping?: boolean;
-  showAnnotationConfig?: boolean;
-  /**
-   * Replaces the dataset mapping section with one that resolves variables
-   * against project records.
-   */
-  inputMappingSection?: ReactNode;
-}) => {
+export const LLMEvaluatorForm = () => {
   const evaluatorKind = useEvaluatorStore((state) => state.evaluator.kind);
   if (evaluatorKind !== "LLM") {
     throw new Error("LLMEvaluatorForm called for non-LLM evaluator");
@@ -66,37 +52,17 @@ export const LLMEvaluatorForm = ({
           <EvaluatorChatTemplate />
         )}
       </Flex>
-      {showAnnotationConfig ? (
-        <View marginBottom="size-200" flex="none">
-          <Flex direction="column" gap="size-100">
-            <EvaluatorSectionHeader
-              title="Evaluator Annotation"
-              description="Define the annotation that your evaluator will create."
-            />
-            {isCategoricalAnnotationConfig ? (
-              <EvaluatorCategoricalChoiceConfig />
-            ) : null}
-          </Flex>
-        </View>
-      ) : null}
-      {inputMappingSection}
-      {inputMappingSection == null && showInputMapping ? (
+      <View marginBottom="size-200" flex="none">
         <Flex direction="column" gap="size-100">
           <EvaluatorSectionHeader
-            title="Map Prompt Variables (optional)"
-            description="Variables left blank are matched to fields of the same name."
+            title="Evaluator Annotation"
+            description="Define the annotation that your evaluator will create."
           />
-          <View
-            borderRadius="medium"
-            borderWidth="thin"
-            padding="size-200"
-            marginTop="size-50"
-            borderColor="default"
-          >
-            <EvaluatorInputMapping />
-          </View>
+          {isCategoricalAnnotationConfig ? (
+            <EvaluatorCategoricalChoiceConfig />
+          ) : null}
         </Flex>
-      ) : null}
+      </View>
     </>
   );
 };

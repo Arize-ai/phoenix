@@ -11,6 +11,7 @@ import {
   createDecisionQuestion,
   createDecisionStateDraft,
 } from "@phoenix/components/playground/decisionUtils";
+import { AgentProvider } from "@phoenix/contexts/AgentContext";
 import {
   EvaluatorStoreProvider,
   useEvaluatorStoreInstance,
@@ -35,6 +36,15 @@ vi.mock("react-relay", async (importOriginal) => ({
     false,
   ],
   useRelayEnvironment: () => ({}),
+  useLazyLoadQuery: () => ({
+    dataset: { name: "golden", exampleCount: 0 },
+  }),
+  usePaginationFragment: () => ({
+    data: { examples: { edges: [] } },
+    hasNext: false,
+    isLoadingNext: false,
+    loadNext: vi.fn(),
+  }),
 }));
 vi.mock("relay-runtime", async (importOriginal) => ({
   ...(await importOriginal<typeof RelayRuntime>()),
@@ -59,12 +69,6 @@ vi.mock(
     PlaygroundInstanceModelControls: () => <span>Decision model</span>,
   })
 );
-vi.mock("@phoenix/components/evaluators/EvaluatorExampleDataset", () => ({
-  EvaluatorExampleDataset: () => null,
-}));
-vi.mock("@phoenix/components/evaluators/EvaluatorInputPreview", () => ({
-  EvaluatorInputPreview: () => null,
-}));
 vi.mock(
   "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields",
   () => ({ EvaluatorNameAndDescriptionFields: () => null })
@@ -274,34 +278,42 @@ describe("Decision dataset evaluator authoring", () => {
             setThemeMode: vi.fn(),
           }}
         >
-          <Dialog aria-label="Decision evaluator">
-            <EvaluatorStoreProvider
-              initialState={{
-                ...DEFAULT_STORE_VALUES,
-                evaluator: {
-                  ...DEFAULT_STORE_VALUES.evaluator,
-                  kind: "DECISION",
-                  isBuiltin: false,
-                  name: "quality",
-                  globalName: "quality",
-                  description: "",
-                  inputMapping: {
-                    pathMapping: { answer: "input.answer" },
-                    literalMapping: {},
+          <AgentProvider>
+            <Dialog aria-label="Decision evaluator">
+              <EvaluatorStoreProvider
+                initialState={{
+                  ...DEFAULT_STORE_VALUES,
+                  evaluator: {
+                    ...DEFAULT_STORE_VALUES.evaluator,
+                    kind: "DECISION",
+                    isBuiltin: false,
+                    name: "quality",
+                    globalName: "quality",
+                    description: "",
+                    inputMapping: {
+                      pathMapping: { answer: "input.answer" },
+                      literalMapping: {},
+                    },
                   },
-                },
-                datasetEvaluator: isEditing ? { id: "binding-1" } : undefined,
-              }}
-            >
-              <DecisionDatasetEvaluatorForm
-                datasetId="dataset-1"
-                datasetEvaluatorId={isEditing ? "binding-1" : undefined}
-                initialEvaluator={isEditing ? saved : undefined}
-                onClose={onClose}
-                onSaved={onSaved}
-              />
-            </EvaluatorStoreProvider>
-          </Dialog>
+                  dataset: {
+                    id: "dataset-1",
+                    readonly: false,
+                    selectedExampleId: null,
+                    selectedSplitIds: [],
+                  },
+                  datasetEvaluator: isEditing ? { id: "binding-1" } : undefined,
+                }}
+              >
+                <DecisionDatasetEvaluatorForm
+                  datasetId="dataset-1"
+                  datasetEvaluatorId={isEditing ? "binding-1" : undefined}
+                  initialEvaluator={isEditing ? saved : undefined}
+                  onClose={onClose}
+                  onSaved={onSaved}
+                />
+              </EvaluatorStoreProvider>
+            </Dialog>
+          </AgentProvider>
         </ThemeContext.Provider>
       )
     );
@@ -328,7 +340,7 @@ describe("Decision dataset evaluator authoring", () => {
     await click("Author revised Decision");
     await click("Change threshold");
     await click("Map answer");
-    await click("Test");
+    await click("Test all 1");
     expect(calls(CREATE)).toHaveLength(0);
     expect(subscribe).toHaveBeenCalledTimes(1);
     const { input } = subscribe.mock.calls[0][0].variables;

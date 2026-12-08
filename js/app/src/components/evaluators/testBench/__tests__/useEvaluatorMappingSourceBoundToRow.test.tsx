@@ -2,11 +2,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { useEvaluatorMappingSourceBoundToRow } from "@phoenix/components/evaluators/testBench/useEvaluatorMappingSourceBoundToRow";
 import {
   EvaluatorStoreProvider,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
-import { useEvaluatorMappingSourceBoundToRow } from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
 import type { EvaluatorStoreInstance } from "@phoenix/store/evaluatorStore";
 
 const SESSION_ROW = {

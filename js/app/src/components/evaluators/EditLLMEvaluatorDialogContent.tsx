@@ -2,8 +2,9 @@ import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
-import { EvaluatorDatasetTestPanel } from "@phoenix/components/evaluators/EvaluatorDatasetTestPanel";
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
@@ -11,6 +12,7 @@ import { LLMEvaluatorForm } from "@phoenix/components/evaluators/LLMEvaluatorFor
 import { useLlmEvaluatorDraftRegistration } from "@phoenix/components/evaluators/useLlmEvaluatorDraftRegistration";
 import { EVALUATOR_VALIDATION_MESSAGE } from "@phoenix/constants";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
+import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 
 export const EditLLMEvaluatorDialogContent = ({
   onSubmit,
@@ -34,6 +36,11 @@ export const EditLLMEvaluatorDialogContent = ({
   error?: string;
   llmEvaluatorNodeId?: string | null;
   title?: string;
+  /**
+   * Replaces the form's left panel. Without it the form is a dataset
+   * evaluator's: name, description, prompt and annotation, with the mapping
+   * to dataset example fields docked under them.
+   */
   formLeftPanel?: ReactNode;
   /**
    * Pinned to the bottom of the left panel, outside its scroll region.
@@ -45,6 +52,7 @@ export const EditLLMEvaluatorDialogContent = ({
   formRightPanel?: ReactNode;
 }) => {
   const store = useEvaluatorStoreInstance();
+  const playgroundStore = usePlaygroundStore();
 
   useAdvertiseAgentContext(
     useMemo(
@@ -114,8 +122,20 @@ export const EditLLMEvaluatorDialogContent = ({
           </>
         )
       }
-      leftDock={formLeftDock}
-      right={formRightPanel ?? <EvaluatorDatasetTestPanel />}
+      leftDock={
+        formLeftDock ??
+        (formLeftPanel == null ? (
+          <DatasetEvaluatorInputMappingDock evaluatorKind="prompt" />
+        ) : undefined)
+      }
+      right={
+        formRightPanel ?? (
+          <DatasetEvaluatorTestBench
+            playgroundStore={playgroundStore}
+            agentTest={{ kind: "llm" }}
+          />
+        )
+      }
     />
   );
 };

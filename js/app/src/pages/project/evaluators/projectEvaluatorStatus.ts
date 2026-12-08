@@ -6,12 +6,12 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
-  formatDurationShort,
   formatEvaluationDelay,
   formatEvaluationTargetPlural,
   formatSamplingRate,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { assertUnreachable } from "@phoenix/typeUtils";
+import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
 /** The run summary fields a status cell reads. */
 export type ProjectEvaluatorStatusFields = {
@@ -138,7 +138,7 @@ function describeProjectEvaluatorStatus({
         explanation:
           oldestWaitingOrRetryingAt == null
             ? "None finished yet"
-            : `None finished yet. Oldest waited ${formatDurationShort(now - new Date(oldestWaitingOrRetryingAt).getTime())}`,
+            : `None finished yet. Oldest waited ${formatElapsedShort({ since: oldestWaitingOrRetryingAt, now })}`,
       };
     }
     case "NEVER_RUN":
