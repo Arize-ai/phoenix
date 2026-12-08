@@ -122,6 +122,7 @@
 
 - [How to Evals](https://arize.com/docs/phoenix/evaluation/how-to-evals): Set up and run evaluations end-to-end
 - [Custom LLM Evaluators](https://arize.com/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): Build evaluators with custom prompts and scoring logic
+- [Evaluate multiple criteria](https://arize.com/docs/phoenix/evaluation/how-to-evals/multiple-criteria): Judge the same input against several criteria in Python or TypeScript
 - [Configuring the LLM](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-llm): Set up LLM providers for evaluations
 - [Configuring the Decision Model](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model): Set up decision-model judges (OpenAI, TypeSafe) for classification evaluations
 - [Prompt Formats](https://arize.com/docs/phoenix/evaluation/how-to-evals/prompt-formats): Customize evaluator prompt structures

@@ -186,6 +186,7 @@
                     "group": "LLM Evaluators",
                     "pages": [
                       "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
+                      "docs/phoenix/evaluation/how-to-evals/multiple-criteria",
                       "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
                       "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
                       "docs/phoenix/evaluation/how-to-evals/prompt-formats"
