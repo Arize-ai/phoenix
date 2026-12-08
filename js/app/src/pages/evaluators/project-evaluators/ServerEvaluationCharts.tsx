@@ -81,10 +81,7 @@ import {
   QueueThroughputChart,
   TimeTooltipContent,
 } from "@phoenix/pages/project/metrics/EvaluationQueueCharts";
-import {
-  getDurationTicks,
-  getEvaluatorSeries,
-} from "@phoenix/pages/project/metrics/evaluatorActivity";
+import { getDurationTicks } from "@phoenix/pages/project/metrics/evaluatorActivity";
 import {
   formatQueueGrowthSummary,
   getQueueSizeRows,
@@ -663,8 +660,18 @@ function ServerResourceSharePanel({
           rows={getResourceShareRows({
             groups: activity.groups,
             metric,
-            series: projectSeries.series,
-            getSeriesKey: (group) => projectSeries.getKey(group.project.id),
+            namedRowCount: SHOWN_PROJECT_COUNT,
+            getEntity: ({ project }) => ({
+              key: project.id,
+              name: project.name,
+            }),
+            getColorIndex: (projectId) =>
+              projectSeries.series.find(({ key }) => key === projectId)
+                ?.colorIndex ?? null,
+            getOtherName: (foldedCount) =>
+              foldedCount === 1
+                ? "1 other project"
+                : `${foldedCount} other projects`,
           })}
           metric={metric}
           emptyMessage={getResourceShareEmptyMessage(metric)}
@@ -724,31 +731,20 @@ function EvaluatorResourceShareChart({
     },
     { fetchKey, fetchPolicy: "store-and-network" }
   );
-  const groups = data.evaluationActivity.groups;
-  const { series, getDataKey } = getEvaluatorSeries({
-    groups: groups.map((group) => ({
-      ...group,
-      projectEvaluator:
-        group.projectEvaluator == null
-          ? null
-          : {
-              id: group.projectEvaluator.id,
-              name: `${group.projectEvaluator.name} · ${group.project.name}`,
-            },
-    })),
-    paletteSize: SHOWN_PROJECT_COUNT,
-  });
   return (
     <ResourceShareChart
       rows={getResourceShareRows({
-        groups,
+        groups: data.evaluationActivity.groups,
         metric,
-        series: series.map(({ dataKey, name, colorIndex }) => ({
-          key: dataKey,
-          name,
-          colorIndex,
-        })),
-        getSeriesKey: (group) => getDataKey(group.projectEvaluator?.id),
+        namedRowCount: SHOWN_PROJECT_COUNT,
+        getEntity: ({ projectEvaluator, project }) =>
+          projectEvaluator == null
+            ? null
+            : {
+                key: projectEvaluator.id,
+                name: `${projectEvaluator.name} · ${project.name}`,
+              },
+        getOtherName: () => "Other evaluators",
       })}
       metric={metric}
       emptyMessage={getResourceShareEmptyMessage(metric)}

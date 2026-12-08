@@ -11,10 +11,11 @@ import {
   TooltipTrigger,
   TriggerWrap,
 } from "@phoenix/components";
-import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
+import { ErrorBoundary } from "@phoenix/components/exception";
 import type { ProjectEvaluatorTimeShareQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorTimeShareQuery.graphql";
 import { formatLag } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { ProjectEvaluatorTracingOffValue } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTracingOffValue";
+import type { EvaluationTimeShare } from "@phoenix/pages/project/metrics/resourceShare";
 import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
 import { formatPercentShort } from "@phoenix/utils/numberFormatUtils";
 
@@ -39,7 +40,7 @@ export function ProjectEvaluatorTimeShareValue({
   size,
   fontFamily = "mono",
 }: {
-  timeShare: { seconds: number; share: number } | undefined;
+  timeShare: EvaluationTimeShare | undefined;
   isTracingEnabled: boolean;
   /** Whether the total leaves out an enabled evaluator with tracing off. */
   excludesUntracedEvaluators: boolean;
@@ -110,7 +111,8 @@ export function ProjectEvaluatorProjectTimeShare({
 }: {
   projectEvaluatorId: string;
   projectId: string;
-  timeRange: TimeRangeISOStrings;
+  /** Closed, since the project's activity needs a start. */
+  timeRange: TimeRange;
   /** Refreshes the share in place when it changes. */
   fetchKey?: string;
   isTracingEnabled: boolean;
@@ -127,27 +129,47 @@ export function ProjectEvaluatorProjectTimeShare({
       />
     );
   }
+  const timeRangeISOStrings = {
+    start: timeRange.start.toISOString(),
+    end: timeRange.end.toISOString(),
+  };
   return (
-    <Suspense
-      fallback={
-        <span
-          css={skeletonCSS}
-          aria-busy="true"
-          aria-label="Loading time share"
-        >
-          <Skeleton width={40} height={16} />
-        </span>
-      }
+    // A failed share shows as unknown rather than taking down the table or
+    // stats around it.
+    <ErrorBoundary
+      resetKey={`${fetchKey} ${timeRangeISOStrings.start} ${timeRangeISOStrings.end}`}
+      fallback={() => (
+        <ProjectEvaluatorTimeShareValue
+          timeShare={undefined}
+          isTracingEnabled
+          excludesUntracedEvaluators={false}
+          scope="project"
+          size={size}
+          fontFamily={fontFamily}
+        />
+      )}
     >
-      <ProjectTimeShare
-        projectEvaluatorId={projectEvaluatorId}
-        projectId={projectId}
-        timeRange={timeRange}
-        fetchKey={fetchKey}
-        size={size}
-        fontFamily={fontFamily}
-      />
-    </Suspense>
+      <Suspense
+        fallback={
+          <span
+            css={skeletonCSS}
+            aria-busy="true"
+            aria-label="Loading time share"
+          >
+            <Skeleton width={40} height={16} />
+          </span>
+        }
+      >
+        <ProjectTimeShare
+          projectEvaluatorId={projectEvaluatorId}
+          projectId={projectId}
+          timeRange={timeRangeISOStrings}
+          fetchKey={fetchKey}
+          size={size}
+          fontFamily={fontFamily}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
@@ -161,7 +183,7 @@ function ProjectTimeShare({
 }: {
   projectEvaluatorId: string;
   projectId: string;
-  timeRange: TimeRangeISOStrings;
+  timeRange: { start: string; end: string };
   fetchKey?: string;
 } & TimeShareTextProps) {
   const data = useLazyLoadQuery<ProjectEvaluatorTimeShareQuery>(

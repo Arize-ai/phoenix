@@ -53,10 +53,18 @@ import { ProjectEvaluatorRowActions } from "@phoenix/pages/project/evaluators/Pr
 import { ProjectEvaluatorStatusCell } from "@phoenix/pages/project/evaluators/ProjectEvaluatorStatusCell";
 import { ProjectEvaluatorTargetIcon } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTargetIcon";
 import { ProjectEvaluatorTimeShareValue } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
+import type { EvaluationTimeShare } from "@phoenix/pages/project/metrics/resourceShare";
 import { getEvaluationTimeShares } from "@phoenix/pages/project/metrics/resourceShare";
+import { useClosedTimeRange } from "@phoenix/pages/project/metrics/useClosedTimeRange";
 
 type QueryData = ProjectEvaluatorsTabTableQuery["response"];
-type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"];
+type TableRow = QueryData["projectEvaluators"]["edges"][number]["node"] & {
+  /**
+   * Carried on the row, not read by the columns, so a refetch does not rebuild
+   * the columns and remount every cell.
+   */
+  timeShare: EvaluationTimeShare | undefined;
+};
 
 /** Every project evaluator on the server is loaded; sorting happens here. */
 const PROJECT_EVALUATORS_LIMIT = 1000;
@@ -194,6 +202,7 @@ export function ProjectEvaluatorsTabTable({
   onEvaluatorsDeleted: () => void;
 }) {
   const { timeRangeISOStrings } = useTimeRange();
+  const shareTimeRange = useClosedTimeRange();
   const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -202,11 +211,15 @@ export function ProjectEvaluatorsTabTable({
       query ProjectEvaluatorsTabTableQuery(
         $first: Int!
         $timeRange: TimeRange!
+        $shareTimeRange: TimeRange!
       ) {
         evaluationQueue {
           queuedCount
         }
-        evaluationActivity(timeRange: $timeRange, groupBy: PROJECT_EVALUATOR) {
+        evaluationActivity(
+          timeRange: $shareTimeRange
+          groupBy: PROJECT_EVALUATOR
+        ) {
           excludesUntracedEvaluators
           groups {
             projectEvaluator {
@@ -281,19 +294,31 @@ export function ProjectEvaluatorsTabTable({
         }
       }
     `,
-    { first: PROJECT_EVALUATORS_LIMIT, timeRange: timeRangeISOStrings },
+    {
+      first: PROJECT_EVALUATORS_LIMIT,
+      timeRange: timeRangeISOStrings,
+      // Activity needs a start, so an open range is closed as the charts do.
+      shareTimeRange: {
+        start: shareTimeRange.start.toISOString(),
+        end: shareTimeRange.end.toISOString(),
+      },
+    },
     { fetchKey, fetchPolicy: "store-and-network" }
   );
   const trimmedFilter = filter.trim().toLowerCase();
   const nodes = data.projectEvaluators.edges.map((edge) => edge.node);
-  const rows = nodes.filter(
-    (node) =>
-      trimmedFilter.length === 0 ||
-      node.name.toLowerCase().includes(trimmedFilter) ||
-      node.project.name.toLowerCase().includes(trimmedFilter)
-  );
-  const serverQueuedCount = data.evaluationQueue.queuedCount;
   const timeShares = getEvaluationTimeShares(data.evaluationActivity.groups);
+  const rows: TableRow[] = nodes
+    .filter(
+      (node) =>
+        trimmedFilter.length === 0 ||
+        node.name.toLowerCase().includes(trimmedFilter) ||
+        node.project.name.toLowerCase().includes(trimmedFilter)
+    )
+    .map((node) => ({ ...node, timeShare: timeShares.get(node.id) }));
+  const serverQueuedCount = data.evaluationQueue.queuedCount;
+  const excludesUntracedEvaluators =
+    data.evaluationActivity.excludesUntracedEvaluators;
   // Only shown rows count, so a filter that hides a selected row also keeps
   // it out of a delete.
   const selectedEvaluators = rows
@@ -426,14 +451,14 @@ export function ProjectEvaluatorsTabTable({
       meta: { textAlign: "right" },
       sortDescFirst: true,
       sortUndefined: "last",
-      accessorFn: (row) => timeShares.get(row.id)?.share,
+      // Tracing off shows no share, so it sorts with the rows that have none.
+      accessorFn: (row) =>
+        row.tracingEnabled ? row.timeShare?.share : undefined,
       cell: ({ row }) => (
         <ProjectEvaluatorTimeShareValue
-          timeShare={timeShares.get(row.original.id)}
+          timeShare={row.original.timeShare}
           isTracingEnabled={row.original.tracingEnabled}
-          excludesUntracedEvaluators={
-            data.evaluationActivity.excludesUntracedEvaluators
-          }
+          excludesUntracedEvaluators={excludesUntracedEvaluators}
           scope="server"
         />
       ),
@@ -555,7 +580,7 @@ export function ProjectEvaluatorsTabTable({
   });
   const table = useTable({
     features: appTableFeatures,
-    data: rows as TableRow[],
+    data: rows,
     columns,
     state: {
       sorting,

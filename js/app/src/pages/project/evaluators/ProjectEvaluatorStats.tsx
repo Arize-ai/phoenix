@@ -227,10 +227,7 @@ function ProjectEvaluatorActivityPanel({
           <ProjectEvaluatorProjectTimeShare
             projectEvaluatorId={projectEvaluator.id}
             projectId={projectEvaluator.project.id}
-            timeRange={{
-              start: timeRange.start.toISOString(),
-              end: timeRange.end.toISOString(),
-            }}
+            timeRange={timeRange}
             isTracingEnabled={projectEvaluator.tracingEnabled}
             size="S"
             fontFamily="default"

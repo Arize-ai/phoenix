@@ -41,7 +41,7 @@ import {
   getTimeRangeFromLastNTimeRangeKey,
   isLastNTimeRangeKey,
 } from "@phoenix/components/datetime/utils";
-import { useProjectContext } from "@phoenix/contexts/ProjectContext";
+import { usePreferencesContext } from "@phoenix/contexts/PreferencesContext";
 import { useRefreshingLazyLoadQuery } from "@phoenix/hooks/useRefreshingLazyLoadQuery";
 import { useTimeBinScale } from "@phoenix/hooks/useTimeBin";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
@@ -531,8 +531,10 @@ export function EvaluatorSharePanel({
   projectId,
   timeRange,
 }: ProjectMetricChartPanelProps) {
-  const metric = useProjectContext((state) => state.evaluatorShareMetric);
-  const setMetric = useProjectContext((state) => state.setEvaluatorShareMetric);
+  const metric = usePreferencesContext((state) => state.evaluatorShareMetric);
+  const setMetric = usePreferencesContext(
+    (state) => state.setEvaluatorShareMetric
+  );
   return (
     <ChartPanel
       title={getResourceShareTitle({ metric, grouping: "evaluator" })}
@@ -567,12 +569,16 @@ function EvaluatorShareChart({
   const rows = getResourceShareRows({
     groups,
     metric,
-    series: series.map(({ dataKey, name, colorIndex }) => ({
-      key: dataKey,
-      name,
-      colorIndex,
-    })),
-    getSeriesKey: (group) => getDataKey(group.projectEvaluator?.id),
+    namedRowCount: CATEGORICAL_CHART_COLORS.length,
+    getEntity: ({ projectEvaluator }) =>
+      projectEvaluator == null
+        ? null
+        : { key: projectEvaluator.id, name: projectEvaluator.name },
+    // Colors match the evaluator charts beside this one.
+    getColorIndex: (projectEvaluatorId) =>
+      series.find(({ dataKey }) => dataKey === getDataKey(projectEvaluatorId))
+        ?.colorIndex ?? null,
+    getOtherName: () => "Other evaluators",
   });
   return (
     <ResourceShareChart

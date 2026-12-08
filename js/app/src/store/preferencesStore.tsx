@@ -110,6 +110,10 @@ export interface PreferencesProps {
     grouping: ResourceShareGrouping;
   };
   /**
+   * What the evaluator share chart on a project's pages measures
+   */
+  evaluatorShareMetric: ResourceShareMetric;
+  /**
    * The last N time range to load data for
    */
   lastNTimeRangeKey: LastNTimeRangeKey;
@@ -256,6 +260,10 @@ export interface PreferencesState extends PreferencesProps {
   setServerResourceShareView: (
     serverResourceShareView: PreferencesState["serverResourceShareView"]
   ) => void;
+  /**
+   * Setter for the evaluator share chart's measure
+   */
+  setEvaluatorShareMetric: (evaluatorShareMetric: ResourceShareMetric) => void;
   /**
    * Setter for the last N time range to load data for
    */
@@ -417,6 +425,12 @@ export const createPreferencesStore = (
     setServerResourceShareView: (serverResourceShareView) => {
       set({ serverResourceShareView }, false, {
         type: "setServerResourceShareView",
+      });
+    },
+    evaluatorShareMetric: "cost",
+    setEvaluatorShareMetric: (evaluatorShareMetric) => {
+      set({ evaluatorShareMetric }, false, {
+        type: "setEvaluatorShareMetric",
       });
     },
     lastNTimeRangeKey: DEFAULT_LAST_N_TIME_RANGE_KEY,

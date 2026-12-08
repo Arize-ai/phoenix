@@ -120,63 +120,113 @@ export function isTracedResourceShareMetric(
   return metric !== "evaluations";
 }
 
-export type ResourceShareSeries = {
+export const OTHER_RESOURCE_SHARE_ROW_KEY = "other";
+
+export type ResourceShareRow = {
   key: string;
   name: string;
-  /** The series' slot in the categorical palette; null for the rest. */
+  /** The row's slot in the categorical palette; null for the rest. */
   colorIndex: number | null;
-};
-
-export type ResourceShareRow = ResourceShareSeries & {
   value: number;
   /** The row's part of the total, from 0 to 1. */
   share: number;
 };
 
 /**
- * Each series' total of the metric, largest first, then the series that
- * folds the rest together. A series with no value recorded has no row; one
- * that recorded 0 does.
+ * A row per entity, largest first by the metric, so the one using the most
+ * is always named. Entities past `namedRowCount`, and groups with no entity,
+ * fold into one last row. An entity keeps the palette slot the charts beside
+ * this one give it, and one they fold away takes a free slot. An entity with
+ * no value recorded has no row; one that recorded 0 does.
  */
 export function getResourceShareRows<Group extends ResourceShareGroup>({
   groups,
   metric,
-  series,
-  getSeriesKey,
+  namedRowCount,
+  getEntity,
+  getColorIndex,
+  getOtherName,
 }: {
   groups: ReadonlyArray<Group>;
   metric: ResourceShareMetric;
-  series: ReadonlyArray<ResourceShareSeries>;
-  getSeriesKey: (group: Group) => string;
+  /** How many rows to name, at most the palette's size. */
+  namedRowCount: number;
+  /** The entity a group's values add to; null folds them into the rest. */
+  getEntity: (group: Group) => { key: string; name: string } | null;
+  /**
+   * The entity's palette slot in the charts beside this one, if named there.
+   * Without charts beside it, colors follow rank.
+   */
+  getColorIndex?: (key: string) => number | null;
+  /** The last row's name, given how many entities it folds together. */
+  getOtherName: (foldedCount: number) => string;
 }): ResourceShareRow[] {
-  const totalBySeriesKey = new Map<string, number>();
+  const entities = new Map<string, { name: string; value: number }>();
+  let otherValue: number | null = null;
   for (const group of groups) {
     const value = getResourceShareValue({ group, metric });
     if (value == null) {
       continue;
     }
-    const seriesKey = getSeriesKey(group);
-    totalBySeriesKey.set(
-      seriesKey,
-      (totalBySeriesKey.get(seriesKey) ?? 0) + value
-    );
+    const entity = getEntity(group);
+    if (entity == null) {
+      otherValue = (otherValue ?? 0) + value;
+      continue;
+    }
+    const current = entities.get(entity.key);
+    entities.set(entity.key, {
+      name: entity.name,
+      value: (current?.value ?? 0) + value,
+    });
   }
-  const rows = series
-    .flatMap((entry) => {
-      const value = totalBySeriesKey.get(entry.key);
-      return value == null ? [] : [{ ...entry, value }];
-    })
+  const ranked = [...entities]
+    .map(([key, { name, value }]) => ({ key, name, value }))
     .sort(
       (a, b) =>
-        Number(a.colorIndex == null) - Number(b.colorIndex == null) ||
-        b.value - a.value
+        b.value - a.value ||
+        a.name.localeCompare(b.name) ||
+        a.key.localeCompare(b.key)
     );
+  const named = ranked.slice(0, namedRowCount);
+  const folded = ranked.slice(namedRowCount);
+  for (const entity of folded) {
+    otherValue = (otherValue ?? 0) + entity.value;
+  }
+  const siblingColorIndexes = named.map(
+    ({ key }) => getColorIndex?.(key) ?? null
+  );
+  const usedColorIndexes = new Set(
+    siblingColorIndexes.filter((index) => index != null)
+  );
+  let nextColorIndex = 0;
+  const rows: Omit<ResourceShareRow, "share">[] = named.map((entity, index) => {
+    let colorIndex = siblingColorIndexes[index];
+    if (colorIndex == null) {
+      while (usedColorIndexes.has(nextColorIndex)) {
+        nextColorIndex += 1;
+      }
+      colorIndex = nextColorIndex;
+      usedColorIndexes.add(colorIndex);
+    }
+    return { ...entity, colorIndex };
+  });
+  if (otherValue != null) {
+    rows.push({
+      key: OTHER_RESOURCE_SHARE_ROW_KEY,
+      name: getOtherName(folded.length),
+      colorIndex: null,
+      value: otherValue,
+    });
+  }
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   return rows.map((row) => ({
     ...row,
     share: total > 0 ? row.value / total : 0,
   }));
 }
+
+/** An evaluator's evaluation time and its part of a total, from 0 to 1. */
+export type EvaluationTimeShare = { seconds: number; share: number };
 
 /**
  * Each evaluator's part of the evaluation time its groups recorded, keyed by
@@ -187,7 +237,7 @@ export function getEvaluationTimeShares(
     readonly projectEvaluator: { readonly id: string } | null;
     readonly evaluationSeconds: number | null;
   }>
-): Map<string, { seconds: number; share: number }> {
+): Map<string, EvaluationTimeShare> {
   const totalSeconds = groups.reduce(
     (total, group) => total + (group.evaluationSeconds ?? 0),
     0

@@ -514,8 +514,8 @@ async def test_evaluation_activity_graphql_reads_only_what_is_selected(
         response = await gql_client.execute(query, {"timeRange": time_range})
         assert not response.errors
     assert reads == [
-        {"read_counts", "read_added", "read_cost"},
-        {"read_queue_size"},
+        {"read_counts", "read_added", "read_cost", "read_series"},
+        {"read_queue_size", "read_series"},
         {"read_counts", "read_evaluation_seconds"},
         {"read_cost"},
     ]

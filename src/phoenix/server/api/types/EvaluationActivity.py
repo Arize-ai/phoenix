@@ -273,6 +273,7 @@ def _reads_for_selection(info: Info[Context, None]) -> dict[str, bool]:
         "read_cost": reads_bin_groups or selects("cost") or selects("groups", "cost"),
         "read_evaluation_seconds": selects("groups", "evaluationSeconds"),
         "read_queue_size": selects("series", "queueSize"),
+        "read_series": selects("series"),
     }
 
 

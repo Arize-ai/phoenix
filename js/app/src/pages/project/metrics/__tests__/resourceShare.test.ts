@@ -18,11 +18,8 @@ const group = (id: string, overrides: Partial<Group> = {}): Group => ({
   ...overrides,
 });
 
-const SERIES = [
-  { key: "a", name: "a-name", colorIndex: 0 },
-  { key: "b", name: "b-name", colorIndex: 1 },
-  { key: "other", name: "Other", colorIndex: null },
-];
+/** Palette slots the charts beside the share chart give their entities. */
+const SIBLING_COLOR_INDEX_BY_KEY: Record<string, number> = { a: 0, b: 1 };
 
 function getRows({
   groups,
@@ -34,24 +31,34 @@ function getRows({
   return getResourceShareRows({
     groups,
     metric,
-    series: SERIES,
-    getSeriesKey: ({ id }) =>
-      SERIES.some(({ key }) => key === id) ? id : "other",
+    namedRowCount: 2,
+    getEntity: ({ id }) =>
+      id === "deleted" ? null : { key: id, name: `${id}-name` },
+    getColorIndex: (key) => SIBLING_COLOR_INDEX_BY_KEY[key] ?? null,
+    getOtherName: (foldedCount) => `${foldedCount} other`,
   });
 }
 
 describe("getResourceShareRows", () => {
-  it("ranks series by the metric, folded series last, with their share", () => {
+  it("names the largest by the metric, whatever their run count, and folds the rest last", () => {
     const groups = [
-      group("a", { cost: 1 }),
-      group("b", { cost: 2 }),
-      group("c", { cost: 4 }),
-      group("d", { cost: 1 }),
+      group("a", { evaluatedCount: 50, cost: 1 }),
+      group("b", { evaluatedCount: 40, cost: 2 }),
+      group("c", { evaluatedCount: 1, cost: 4 }),
+      group("d", { evaluatedCount: 30, cost: 0.5 }),
+      group("deleted", { evaluatedCount: 5, cost: 0.5 }),
     ];
     expect(getRows({ groups, metric: "cost" })).toEqual([
+      // Not named beside the chart, so it takes the first free palette slot.
+      { key: "c", name: "c-name", colorIndex: 0, value: 4, share: 0.5 },
       { key: "b", name: "b-name", colorIndex: 1, value: 2, share: 0.25 },
-      { key: "a", name: "a-name", colorIndex: 0, value: 1, share: 0.125 },
-      { key: "other", name: "Other", colorIndex: null, value: 5, share: 0.625 },
+      {
+        key: "other",
+        name: "2 other",
+        colorIndex: null,
+        value: 2,
+        share: 0.25,
+      },
     ]);
   });
 

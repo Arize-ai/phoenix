@@ -11,6 +11,7 @@ import {
   ProjectEvaluatorProjectTimeShare,
   ProjectEvaluatorTimeShareValue,
 } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTimeShare";
+import type { EvaluationTimeShare } from "@phoenix/pages/project/metrics/resourceShare";
 
 installTestMatchMedia();
 
@@ -32,7 +33,7 @@ function renderCell({
   timeShare,
   isTracingEnabled = true,
 }: {
-  timeShare: { seconds: number; share: number } | undefined;
+  timeShare: EvaluationTimeShare | undefined;
   isTracingEnabled?: boolean;
 }) {
   act(() => {
@@ -69,9 +70,13 @@ describe("ProjectEvaluatorTimeShareValue", () => {
   });
 });
 
-const TIME_RANGE = {
+const TIME_RANGE_ISO_STRINGS = {
   start: "2026-12-01T00:00:00.000Z",
   end: "2026-12-08T00:00:00.000Z",
+};
+const TIME_RANGE = {
+  start: new Date(TIME_RANGE_ISO_STRINGS.start),
+  end: new Date(TIME_RANGE_ISO_STRINGS.end),
 };
 
 function renderTimeShare({
@@ -106,7 +111,7 @@ describe("ProjectEvaluatorProjectTimeShare", () => {
     const operation = environment.mock.getMostRecentOperation();
     expect(operation.request.variables).toEqual({
       projectId: "project-1",
-      timeRange: TIME_RANGE,
+      timeRange: TIME_RANGE_ISO_STRINGS,
     });
     await act(async () => {
       environment.mock.resolve(operation, {
