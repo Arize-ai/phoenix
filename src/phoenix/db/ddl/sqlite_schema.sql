@@ -1432,6 +1432,35 @@ CREATE INDEX ix_llm_evaluators_prompt_version_tag_id ON llm_evaluators
     (prompt_version_tag_id);
 
 
+-- Table: qr_sign_in_requests
+-- --------------------------
+CREATE TABLE qr_sign_in_requests (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    code_hash VARCHAR NOT NULL,
+    user_id INTEGER NOT NULL,
+    previous_code_hash VARCHAR,
+    claim_token_hash VARCHAR,
+    confirmation_code VARCHAR,
+    claimant_user_agent VARCHAR,
+    claimant_ip_address VARCHAR,
+    approved_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    CONSTRAINT fk_qr_sign_in_requests_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES users (id)
+        ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX ix_qr_sign_in_requests_claim_token_hash ON qr_sign_in_requests
+    (claim_token_hash);
+CREATE UNIQUE INDEX ix_qr_sign_in_requests_code_hash ON qr_sign_in_requests (code_hash);
+CREATE INDEX ix_qr_sign_in_requests_expires_at ON qr_sign_in_requests (expires_at);
+CREATE INDEX ix_qr_sign_in_requests_previous_code_hash ON qr_sign_in_requests
+    (previous_code_hash);
+CREATE INDEX ix_qr_sign_in_requests_user_id ON qr_sign_in_requests (user_id);
+
+
 -- Table: refresh_tokens
 -- ---------------------
 CREATE TABLE refresh_tokens (
