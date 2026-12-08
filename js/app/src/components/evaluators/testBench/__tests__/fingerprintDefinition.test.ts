@@ -4,7 +4,7 @@ import type { OptimizationDirection } from "@phoenix/components/evaluators/__gen
 import {
   fingerprintDefinition,
   type PreviewEvaluatorInput,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
+} from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 
 /**
  * A bench result goes stale when the fingerprint of what it ran against

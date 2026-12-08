@@ -14,7 +14,6 @@ import { DecisionMenu } from "@phoenix/components/evaluators/decision/DecisionMe
 import { DecisionScoringConfigEditor } from "@phoenix/components/evaluators/decision/DecisionScoringConfigEditor";
 import { DecisionVersionPicker } from "@phoenix/components/evaluators/decision/DecisionVersionPicker";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import {
   createDecisionDraft,
@@ -31,21 +30,19 @@ import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playgroun
 /**
  * A decision evaluator's definition, laid out like the LLM evaluator form: a
  * section header, then a row with the saved decision and its version on the
- * left and the judge model on the right, then the state and questions, the
- * scoring, and the dataset input mapping unless `showInputMapping` is off.
+ * left and the judge model on the right, then the state and questions, and
+ * the scoring.
  */
 export function DecisionEvaluatorForm({
   draft,
   isDisabled,
   scoringDescription,
   sharedEvaluatorNote,
-  showInputMapping = true,
 }: {
   draft: DecisionEvaluatorDraft;
   isDisabled?: boolean;
   scoringDescription: string;
   sharedEvaluatorNote?: string;
-  showInputMapping?: boolean;
 }) {
   const { initialEvaluator } = draft;
   const evaluatorStore = useEvaluatorStoreInstance();
@@ -164,23 +161,6 @@ export function DecisionEvaluatorForm({
           </View>
         </>
       )}
-      {showInputMapping ? (
-        <Flex direction="column" gap="size-100">
-          <EvaluatorSectionHeader
-            title="Input Mapping"
-            description="Inputs named input, output, reference, or metadata fill from the example when left blank."
-          />
-          <View
-            borderRadius="medium"
-            borderWidth="thin"
-            padding="size-200"
-            marginTop="size-50"
-            borderColor="default"
-          >
-            <EvaluatorInputMapping />
-          </View>
-        </Flex>
-      ) : null}
     </>
   );
 }
