@@ -1523,6 +1523,7 @@ class SpanAnnotation(HasId):
             "span_rowid",
             "identifier",
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -1565,6 +1566,7 @@ class TraceAnnotation(HasId):
             "trace_rowid",
             "identifier",
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -1612,6 +1614,7 @@ class DocumentAnnotation(HasId):
             "identifier",
             name="uq_document_annotations_name_span_rowid_document_pos_identifier",
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 
@@ -1654,6 +1657,7 @@ class ProjectSessionAnnotation(HasId):
             "project_session_id",
             "identifier",
         ),
+        dict(sqlite_autoincrement=True),
     )
 
 

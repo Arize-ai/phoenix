@@ -198,7 +198,8 @@ def test_keys_and_uniqueness_are_rendered(backend: str) -> None:
     column definitions, so none of it reached the caller.
     """
     ddl = render_schema_ddl(tables=["span_annotations"], detail="detailed", dialect=backend)
-    assert "PRIMARY KEY (id)" in ddl
+    # SQLite renders an AUTOINCREMENT key inline on the column.
+    assert "PRIMARY KEY (id)" in ddl or "id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT" in ddl
     assert "UNIQUE (name, span_rowid, identifier)" in ddl
     assert "FOREIGN KEY (span_rowid)" in ddl
     assert "REFERENCES spans (id)" in ddl
