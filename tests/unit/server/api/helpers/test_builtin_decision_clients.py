@@ -105,7 +105,7 @@ EXPECTED_ANSWERS = {
     "team": ChoiceAnswer(
         choice="billing", confidence=0.8, probabilities={"billing": 0.9, "technical": 0.1}
     ),
-    "severity": ScaleAnswer(expected_level=0.7, confidence=0.6, probabilities={0: 0.3, 1: 0.7}),
+    "severity": ScaleAnswer(expected_level=0.7, confidence=0.6, probabilities=[0.3, 0.7]),
 }
 
 OPENAI_DECISION_RESPONSE = {

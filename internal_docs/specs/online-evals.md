@@ -39,11 +39,16 @@ In the code, schema, and metrics:
   quiet. "Scan" and "sweep" are what a producer does, not role names.
 - **Evaluation consumer** — `EvaluationConsumer`, one per target, runs queued evaluations.
 - **Span cursor** — the span producer's position in the span arrival log
-  (`eval_span_cursors.produced_through_id`). **High water** is the newest span id it has seen.
-- **Scan window** — the span ids one tick reads, from the span cursor to the window end.
+  (`eval_span_cursors.produced_through_id`): every span at or below it has had the full
+  visibility lag.
+- **Scan window** — the span ids one tick reads, above the last window it read and at most
+  10,000 ids wide. Its **high water** is where it ends, and its **gaps** are the ids in it that
+  were not there when it was read.
 - **Catch-up scan** — the span producer's hourly re-read behind the span cursor.
 - **Visibility lag** — how long producers wait before relying on new rows, so rows from
-  transactions that commit late are seen (`VISIBILITY_LAG_SECONDS`, 60 s).
+  transactions that commit late are seen (`VISIBILITY_LAG_SECONDS`, 60 s). The span producer
+  queues spans when it first reads them, and waits the visibility lag only to look again at a
+  scan window's gaps before it moves the span cursor.
 - **Retention floor** and **retention cleanup** — finished span work below the floor and older
   than the retention period is deleted.
 - **Span start** — `project_evaluator_state.span_start_rowid`: a span evaluator evaluates only
@@ -95,14 +100,19 @@ on both.
 
 ### Spans
 
-The span producer scans the span arrival log. Each tick, once the newest span it has seen is
-older than the visibility lag, it reads the scan window (at most 10,000 span ids), applies each
-span evaluator's filter and sampling, adds a work unit per sampled span, and moves the span
-cursor to the window end. After a full window the next tick starts at once. An hourly catch-up
-scan re-reads the 100,000 span ids behind the cursor to pick up spans that became visible after
-their window was read. The scan lease keeps one replica scanning at a time, but no write depends
-on it: the unique (span, evaluator) key absorbs duplicates, and a scan commits only if the cursor
-has not moved since it was read.
+The span producer scans the span arrival log. Each tick reads the next scan window (at most
+10,000 span ids wide), applies each span evaluator's filter and sampling, and adds a work unit
+per sampled span. When more span ids are there than one window takes, the next tick starts at
+once. Every tick, unless it is still catching up, the producer looks up the gaps of the windows
+it has read and adds work for the gap ids that now exist, so a span that commits after its window
+was read waits one tick. Once a
+window is older than the visibility lag, the producer looks at its remaining gaps once more and
+moves the span cursor to the window's high water. An hourly catch-up scan re-reads the 100,000
+span ids behind the cursor to pick up spans that became visible even later. The scan lease keeps one replica scanning at a time, but no write depends on
+it: the unique (span, evaluator) key absorbs duplicates, and a scan commits only if the cursor has
+not moved since it was read. Windows the cursor has not yet passed are kept only in memory, so a
+replica that takes the lease over, or restarts, reads them again; spans that already have work
+are skipped.
 
 Retention cleanup deletes finished span work older than the retention period, but never above the
 retention floor, the cursor minus the catch-up scan's lookback, so the catch-up scan cannot queue
@@ -142,10 +152,11 @@ before it was disabled. A span evaluator also starts again at now when its filte
 rate changes, so a widened selection does not reach back over spans already passed. Trace and
 session decisions already made are final, so their selection edits need nothing.
 
-A span evaluator's span start is the span cursor, which trails the newest span by about the
-visibility lag, so spans from a minute or two before the start can still be evaluated. A trace or
-session counts if it has activity after the start, within the 60-second visibility lag. Older data
-belongs to backfill, which is a separate feature.
+A span evaluator's span start is the newest span id when it starts, and it evaluates the spans
+above it. A span whose insert took its id before the start and that commits after it is not evaluated
+when a span with a higher id committed first. A trace or session counts if it has activity after
+the start, within the 60-second visibility lag. Older data belongs to backfill, which is a
+separate feature.
 
 Start points are written in the same transaction as the configuration change, through the one
 write path that GraphQL, REST, and the CLI share.
@@ -189,10 +200,10 @@ succeeded; Starting when work is queued but none has completed; Never ran otherw
 ## Clearing
 
 A user can clear the queued evaluations of one project evaluator, one project, or every project.
-Evaluations already running are not cleared. Turning an evaluator off does not clear its queue, so
-a large clear never fails the toggle: its queued evaluations are cleared, not run, when their turn
-comes, the evaluators page clears them right after turning one off, and turning it on again
-clears any still queued. Cleared evaluations are not failures and do not affect the status.
+Evaluations already running are not cleared. Turning an evaluator off clears its queue once the
+change is saved, and turning it on again clears any still queued. Clears run in batches, so a long
+queue never holds the database for long. Cleared evaluations are not failures and do not affect
+the status.
 
 ## Failures
 

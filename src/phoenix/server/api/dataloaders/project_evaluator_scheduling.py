@@ -19,8 +19,9 @@ ProjectEvaluatorId: TypeAlias = int
 
 _SPAN_ARRIVAL_LOOKBACK = timedelta(minutes=10)
 """How long before a span evaluator's last change to look for spans above its start. The
-start is the span producer's cursor when the evaluator was created, enabled, or rescoped,
-and the cursor trails ingestion, so spans above it can have arrived shortly before."""
+start is the newest span when the evaluator was created, enabled, or rescoped, but a span
+above it can carry an earlier ingest time when its insert took its id before the change and
+committed after."""
 
 _TargetWorkUnitModel: TypeAlias = Union[
     type[models.EvalSessionWorkUnit],

@@ -52,6 +52,10 @@ from phoenix.server.api.types.Evaluator import (
 from phoenix.server.app import create_app
 from phoenix.server.dml_event import SpanAnnotationInsertEvent
 from phoenix.server.dml_event_handler import DmlEventHandler
+from phoenix.server.evaluators.services.project_bindings import (
+    ProjectEvaluatorPatch,
+    apply_project_evaluator_patch,
+)
 from phoenix.server.types import DbSessionFactory, LastUpdatedAt
 from tests.unit._helpers import _add_project, _add_span, _add_trace, _user_role_id
 from tests.unit.conftest import (
@@ -2581,6 +2585,34 @@ async def test_project_evaluator_run_summary_declined_all_for_spans_with_negativ
     ) == {
         "noStart": ("NEVER_RUN", True),
         "startedAtZero": ("NEVER_RUN", False),
+    }
+
+
+async def test_project_evaluator_run_summary_not_declined_for_spans_read_before_it_started(
+    db: DbSessionFactory,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    """A span evaluator given a new filter after the span producer read its project's spans
+    starts above them, so they say nothing about whether the new filter declines."""
+    now = datetime.now(timezone.utc)
+    project_evaluator_id, span_ids = await _seed_span_project_evaluator(
+        db, span_start_time=now, filter_condition="span_kind == 'TOOL'"
+    )
+    async with db() as session:
+        session.add(models.EvalSpanCursor(id=1, produced_through_id=min(span_ids) - 1))
+    async with db() as session:
+        await apply_project_evaluator_patch(
+            session,
+            await session.get_one(models.ProjectEvaluator, project_evaluator_id),
+            ProjectEvaluatorPatch(filter_condition="span_kind == 'CHAIN'"),
+        )
+    async with db() as session:
+        await session.execute(
+            update(models.EvalSpanCursor).values(produced_through_id=max(span_ids))
+        )
+
+    assert await _query_run_statuses(gql_client, {"restarted": project_evaluator_id}) == {
+        "restarted": ("NEVER_RUN", False),
     }
 
 

@@ -17,6 +17,7 @@ from phoenix.server.api.helpers.decision_clients import (
 from phoenix.server.types import DbSessionFactory
 from tests.unit.graphql import AsyncGraphQLClient, GraphQLExecutionResult
 
+from .test_project_evaluator_mutations import _queue_work, _work_statuses
 from .test_saved_decision_mutations import CREATE_VERSION, create, version_input
 
 CREATE_EVALUATOR = """
@@ -1245,3 +1246,32 @@ async def test_project_evaluator_update_saves_binding_and_version_together(
     version = updated["evaluator"]["decisionVersion"]
     assert version["id"] != binding["evaluator"]["decisionVersion"]["id"]
     assert version["decision"]["versionCount"] == 2
+
+
+async def test_disabling_a_project_decision_evaluator_clears_its_queued_work(
+    gql_client: AsyncGraphQLClient, db: DbSessionFactory
+) -> None:
+    created = await gql_client.execute(
+        CREATE_PROJECT_EVALUATOR,
+        variables={"input": project_input(await project_id(db), decisionVersion=version_input())},
+    )
+    assert created.data and not created.errors, created.errors
+    binding = created.data["createProjectDecisionEvaluator"]["evaluator"]
+    await _queue_work(db, binding["id"], ["PENDING", "ERROR", "RUNNING"])
+
+    result = await gql_client.execute(
+        UPDATE_PROJECT_EVALUATOR,
+        variables={
+            "input": {
+                "projectEvaluatorId": binding["id"],
+                "samplingRate": 1.0,
+                "evaluationTarget": "TRACE",
+                "filterCondition": "",
+                "enabled": False,
+            }
+        },
+    )
+
+    assert result.data and not result.errors, result.errors
+    assert result.data["updateProjectDecisionEvaluator"]["evaluator"]["enabled"] is False
+    assert await _work_statuses(db, binding["id"]) == ["DROPPED", "DROPPED", "RUNNING"]

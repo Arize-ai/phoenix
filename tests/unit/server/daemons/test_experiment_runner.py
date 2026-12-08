@@ -291,7 +291,7 @@ def _make_eval_work_item(
         experiment_run=_make_experiment_run(run_id=run_id),
         dataset_example_revision=_make_dataset_example_revision(),
         dataset_evaluator_id=spec.dataset_evaluator_id,
-        name=spec.evaluation_name,
+        name=spec.name,
         evaluator=evaluator,
         db=running_experiment._db,
         tracer_factory=running_experiment._tracer_factory,
@@ -1146,7 +1146,7 @@ class TestRoundRobinFairness:
 class TestEvalWorkItemContext:
     async def test_hides_every_annotation_under_its_own_name(self) -> None:
         experiment = _make_running_experiment()
-        work_item = _make_eval_work_item(experiment, output_names=("quality",))
+        work_item = _make_eval_work_item(experiment, name="quality", output_names=("score",))
         work_item.dataset_example_revision.metadata_ = {
             "annotations": {
                 "quality": [
@@ -1639,7 +1639,7 @@ class TestEvalWorkItemPersistsErrorAnnotation:
         annotation = annotations_arg[0]
         assert isinstance(annotation, models.ExperimentRunAnnotation)
         assert annotation.error == "Bad request (injected)"
-        assert annotation.name == "test-output"
+        assert annotation.name == "test-evaluator"
         assert annotation.score is None
         assert annotation.label is None
 

@@ -201,6 +201,17 @@ describe("decision annotation rendering", () => {
     expect(text).toContain("p(b)");
     expect(text).toContain("gpt-x");
   });
+  it("shows no confidence row when the provider reported none", () => {
+    const text = details({
+      ...answered,
+      answer: {
+        ...answered.answer!,
+        confidence: null,
+      } as typeof answered.answer,
+    });
+    expect(text).not.toContain("confidence");
+    expect(text).toContain("p(b)");
+  });
   it("notes the choice options it leaves out", () => {
     const text = details({
       ...answered,
