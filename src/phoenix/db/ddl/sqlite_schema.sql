@@ -761,7 +761,7 @@ CREATE INDEX ix_decisions_decision_labels_decision_id ON decisions_decision_labe
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE document_annotations (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     span_rowid INTEGER NOT NULL,
     document_position INTEGER NOT NULL,
     name VARCHAR NOT NULL,
@@ -775,7 +775,6 @@ CREATE TABLE document_annotations (
     user_id INTEGER,
     identifier VARCHAR DEFAULT ('') NOT NULL,
     source VARCHAR NOT NULL,
-    CONSTRAINT pk_document_annotations PRIMARY KEY (id),
     CONSTRAINT uq_document_annotations_name_span_rowid_document_pos_identifier
         UNIQUE (name, span_rowid, document_position, identifier),
     CONSTRAINT "ck_document_annotations_`valid_annotator_kind`"
@@ -1806,7 +1805,7 @@ CREATE TABLE project_evaluator_state (
 -- Table: project_session_annotations
 -- ----------------------------------
 CREATE TABLE project_session_annotations (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     project_session_id INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
@@ -1815,17 +1814,16 @@ CREATE TABLE project_session_annotations (
     metadata JSONB NOT NULL,
     annotator_kind VARCHAR NOT NULL,
     user_id INTEGER,
-    identifier VARCHAR DEFAULT '' NOT NULL,
-    source VARCHAR NOT NULL
-        CONSTRAINT "ck_project_session_annotations_`valid_source`"
-        CHECK (source IN ('API', 'APP')),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT pk_project_session_annotations PRIMARY KEY (id),
+    identifier VARCHAR DEFAULT ('') NOT NULL,
+    source VARCHAR NOT NULL,
+    created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+    updated_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
     CONSTRAINT uq_project_session_annotations_name_project_session_id_identifier
         UNIQUE (name, project_session_id, identifier),
     CONSTRAINT "ck_project_session_annotations_`valid_annotator_kind`"
         CHECK (annotator_kind IN ('LLM', 'CODE', 'HUMAN', 'DECISION', 'AGENT')),
+    CONSTRAINT "ck_project_session_annotations_`valid_source`"
+        CHECK (source IN ('API', 'APP')),
     CONSTRAINT fk_project_session_annotations_project_session_id_project_sessions
         FOREIGN KEY (project_session_id)
         REFERENCES project_sessions (id)
@@ -2175,7 +2173,7 @@ CREATE INDEX ix_secrets_user_id ON secrets (user_id);
 -- Table: span_annotations
 -- -----------------------
 CREATE TABLE span_annotations (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     span_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
@@ -2188,7 +2186,6 @@ CREATE TABLE span_annotations (
     user_id INTEGER,
     identifier VARCHAR DEFAULT ('') NOT NULL,
     source VARCHAR NOT NULL,
-    CONSTRAINT pk_span_annotations PRIMARY KEY (id),
     CONSTRAINT uq_span_annotations_name_span_rowid_identifier
         UNIQUE (name, span_rowid, identifier),
     CONSTRAINT "ck_span_annotations_`valid_annotator_kind`"
@@ -2228,7 +2225,7 @@ CREATE INDEX ix_system_settings_updated_at ON system_settings (updated_at);
 -- Table: trace_annotations
 -- ------------------------
 CREATE TABLE trace_annotations (
-    id INTEGER NOT NULL,
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     trace_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
@@ -2241,7 +2238,6 @@ CREATE TABLE trace_annotations (
     user_id INTEGER,
     identifier VARCHAR DEFAULT ('') NOT NULL,
     source VARCHAR NOT NULL,
-    CONSTRAINT pk_trace_annotations PRIMARY KEY (id),
     CONSTRAINT uq_trace_annotations_name_trace_rowid_identifier
         UNIQUE (name, trace_rowid, identifier),
     CONSTRAINT "ck_trace_annotations_`valid_annotator_kind`"
