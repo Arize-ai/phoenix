@@ -1,5 +1,15 @@
 # @arizeai/phoenix-cli
 
+## 1.27.0
+
+### Minor Changes
+
+- 89fd938: feat(cli): add `px experiment export` to export an experiment's runs as CSV or JSON
+
+### Patch Changes
+
+- a5aa850: Accept base64 GlobalIDs (e.g. `RGF0YXNldDox`) as dataset identifiers in every command that takes a dataset name or ID: `px dataset get`, `px dataset delete`, `px dataset-versions list`, and `px experiment list --dataset`. The server returns dataset IDs as Relay GlobalIDs, but the CLI previously only recognized hex strings as IDs, so every real dataset ID fell through to name resolution and failed. Hex identifiers remain supported.
+
 ## 1.26.0
 
 ### Minor Changes
