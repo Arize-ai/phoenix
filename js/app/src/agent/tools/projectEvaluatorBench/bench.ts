@@ -5,8 +5,8 @@ import type {
   RecordedRunEntry,
   RecordedRunResultState,
   RecordedRunRow,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
-import { isRecordedRunEntryRunnable } from "@phoenix/pages/project/evaluators/projectEvaluatorTestBenchTypes";
+} from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
+import { isRecordedRunEntryRunnable } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import type {
   ProjectEvaluatorRecordKind,
   ProjectEvaluatorTarget,

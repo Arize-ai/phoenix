@@ -52,25 +52,6 @@ export function formatRelativeOrNever(at: string | null): string {
 
 const countFormatter = new Intl.NumberFormat();
 
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-/** A duration in its largest whole unit: "<1m", "12m", "3h", "2d". */
-export function formatDurationShort(milliseconds: number): string {
-  const duration = Math.max(0, milliseconds);
-  if (duration >= DAY_MS) {
-    return `${Math.floor(duration / DAY_MS)}d`;
-  }
-  if (duration >= HOUR_MS) {
-    return `${Math.floor(duration / HOUR_MS)}h`;
-  }
-  if (duration >= MINUTE_MS) {
-    return `${Math.floor(duration / MINUTE_MS)}m`;
-  }
-  return "<1m";
-}
-
 /** A lag in its two largest units: "42s", "3m 50s", "2h 35m", "1d 4h". */
 export function formatLag(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
@@ -88,14 +69,6 @@ export function formatLag(seconds: number): string {
     return secs > 0 ? `${minutes}m ${secs}s` : `${minutes}m`;
   }
   return `${secs}s`;
-}
-
-/** Time elapsed since `since`, in its largest whole unit. */
-export function formatElapsedShort(
-  since: string,
-  now: number = Date.now()
-): string {
-  return formatDurationShort(now - new Date(since).getTime());
 }
 
 /**

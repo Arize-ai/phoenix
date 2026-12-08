@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { previewSubjectBatches } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
 import { EVALUATOR_PREVIEW_MAX_SUBJECTS } from "@phoenix/components/evaluators/useEvaluatorPreview";
-import { previewSubjectBatches } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 
 const rows = (count: number) =>
   Array.from({ length: count }, (_, index) => ({ key: `row-${index}` }));
