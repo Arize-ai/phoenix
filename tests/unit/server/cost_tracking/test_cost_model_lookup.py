@@ -1309,6 +1309,62 @@ class TestCostModelLookupByType:
                 2,
                 id="decision_provider_breaks_ties",
             ),
+            pytest.param(
+                [_model(1, "DECISION", name_pattern="jev-latest", provider="typesafe")],
+                _decision(
+                    response={"model_name": "jev-1.15.0"},
+                    model_name="jev-1.15.0",
+                    request={"model_name": "jev-latest"},
+                    provider="typesafe",
+                ),
+                1,
+                id="decision_response_name_without_price_is_priced_by_request_name",
+            ),
+            pytest.param(
+                [_model(1, "LLM", name_pattern="^gpt-6-luna$")],
+                {
+                    "openinference": {"span": {"kind": "LLM"}},
+                    "llm": {
+                        "response": {"model_name": "gpt-6-luna-2026-12-01"},
+                        "request": {"model_name": "gpt-6-luna"},
+                    },
+                },
+                1,
+                id="llm_response_name_without_price_is_priced_by_request_name",
+            ),
+            pytest.param(
+                [_model(1, "EMBEDDING", name_pattern="^text-embedding-4$", provider=None)],
+                {
+                    "openinference": {"span": {"kind": "EMBEDDING"}},
+                    "embedding": {"model_name": "text-embedding-4-2026-12-01"},
+                    "llm": {"model_name": "text-embedding-4"},
+                },
+                1,
+                id="embedding_model_name_without_price_is_priced_by_llm_name",
+            ),
+            pytest.param(
+                [
+                    _model(1, "DECISION", name_pattern="jev-1\\.14\\.0", provider="typesafe"),
+                    _model(2, "DECISION", name_pattern="jev-latest", provider="typesafe"),
+                ],
+                _decision(
+                    response={"model_name": "jev-1.14.0"},
+                    request={"model_name": "jev-latest"},
+                    provider="typesafe",
+                ),
+                1,
+                id="response_name_with_price_is_priced_by_it",
+            ),
+            pytest.param(
+                [_model(1, "DECISION", name_pattern="jev-latest", provider="typesafe")],
+                _decision(
+                    response={"model_name": "jev-1.15.0"},
+                    request={"model_name": "jev-preview"},
+                    provider="typesafe",
+                ),
+                None,
+                id="no_name_with_price_is_unpriced",
+            ),
         ],
     )
     def test_find_model(
