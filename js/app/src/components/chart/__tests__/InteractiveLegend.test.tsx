@@ -487,7 +487,7 @@ describe("InteractiveLegend", () => {
     const row = legend?.querySelector(":scope > .overflow-row");
     expect(row).not.toBeNull();
     expect(row?.classList.contains("overflow-row--collapsed")).toBe(true);
-    expect(row?.querySelectorAll(".recharts-legend-item")).toHaveLength(2);
+    expect(row?.querySelectorAll(".recharts-legend-item")).toHaveLength(3);
     expect(legend?.querySelector("li")).toBeNull();
   });
 
@@ -499,7 +499,7 @@ describe("InteractiveLegend", () => {
     const items = container.querySelectorAll<HTMLElement>(
       ".recharts-legend-item"
     );
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     items.forEach((item) => {
       expect(item.style.fontSize).toBe("var(--global-font-size-xs)");
     });
@@ -515,7 +515,7 @@ describe("InteractiveLegend", () => {
     const legend = container.querySelector(".recharts-default-legend");
     expect(legend?.tagName).toBe("UL");
     expect(legend?.querySelector(".overflow-row")).toBeNull();
-    expect(legend?.querySelectorAll("li.recharts-legend-item")).toHaveLength(2);
+    expect(legend?.querySelectorAll("li.recharts-legend-item")).toHaveLength(3);
   });
 
   it("does not toggle when the provided legend onClick prevents default", () => {
