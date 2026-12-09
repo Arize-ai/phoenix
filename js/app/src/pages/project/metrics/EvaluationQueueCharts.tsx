@@ -196,7 +196,7 @@ export function QueueThroughputChart({
   const { extent, ticks } = getMirroredCountAxis(
     Math.max(0, ...rows.map((row) => Math.max(row.added, row.completed)))
   );
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   return (
     <TimeRangeChartBrush
@@ -261,6 +261,7 @@ export function QueueThroughputChart({
                 iconSize={8}
                 itemSorter={null}
                 onToggleDataKey={toggleDataKey}
+                onShowAll={showAll}
               />
             </BarChart>
           </ChartResponsiveContainer>
@@ -287,7 +288,7 @@ export function QueueSizeChart({
   const processedColor = grayscaleColors.gray1;
   const gradientId = useId();
   const hasData = rows.some((row) => row.queueSize > 0 || row.processed > 0);
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   return (
     <TimeRangeChartBrush
@@ -354,6 +355,7 @@ export function QueueSizeChart({
                 iconSize={8}
                 itemSorter={null}
                 onToggleDataKey={toggleDataKey}
+                onShowAll={showAll}
               />
             </ComposedChart>
           </ChartResponsiveContainer>
