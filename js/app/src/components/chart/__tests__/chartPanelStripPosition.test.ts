@@ -60,16 +60,19 @@ describe("getVisiblePanelRange", () => {
   });
 
   it("offsets the panels by the gutter", () => {
-    expect(
+    // Panel 1 shows 90px, past the 80px threshold, until a 16px gutter pushes
+    // it to 74px
+    const getRange = (gutter: number) =>
       getVisiblePanelRange({
         scrollLeft: 0,
-        viewportWidth: 16 + PANEL_WIDTH + 60,
-        contentWidth: THREE_PANEL_WIDTH + 32,
+        viewportWidth: PANEL_WIDTH + GAP + 90,
+        contentWidth: THREE_PANEL_WIDTH + 2 * gutter,
         panelCount: 3,
         gap: GAP,
-        gutter: 16,
-      })
-    ).toEqual({ firstIndex: 0, lastIndex: 0 });
+        gutter,
+      });
+    expect(getRange(0)).toEqual({ firstIndex: 0, lastIndex: 1 });
+    expect(getRange(16)).toEqual({ firstIndex: 0, lastIndex: 0 });
   });
 
   it("keeps one panel in view when the viewport is narrower than a panel", () => {
@@ -222,10 +225,17 @@ describe("getStripLayout", () => {
     ).toMatchObject({ firstVisibleIndex: 1, lastVisibleIndex: 2 });
   });
 
-  it("finds the panels in view past the page gutter", () => {
+  it("sizes and counts the panels inside the page gutter", () => {
+    const stripWidth = 886;
+    const panelWidth = 419;
+    const maxScrollLeft = 2 * 16 + 3 * panelWidth + 2 * GAP - stripWidth;
     expect(
-      getLayout({ stripWidth: 886, gutter: 16, scrollLeft: 886 })
-    ).toMatchObject({ firstVisibleIndex: 2, lastVisibleIndex: 2 });
+      getLayout({ stripWidth, gutter: 16, scrollLeft: maxScrollLeft })
+    ).toMatchObject({
+      overflowingPanelWidth: panelWidth,
+      firstVisibleIndex: 1,
+      lastVisibleIndex: 2,
+    });
   });
 
   it("leaves out the marks for two scrolling panels", () => {
