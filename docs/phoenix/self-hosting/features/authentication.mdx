@@ -262,7 +262,19 @@ An application, such as a mobile app, can use the same QR code to get an OAuth2 
 
 The QR code carries a URL of the form `https://<phoenix-host>/qr-sign-in#<code>`. The application reads the Phoenix address and the code from that URL, then takes these steps:
 
-1. Register an OAuth2 client with the grant type `urn:ietf:params:oauth:grant-type:device_code`, through [dynamic client registration](#oauth2-authorization-server) at `POST /oauth2/register`. Include `refresh_token` in `grant_types` to refresh the tokens later.
+1. Register an OAuth2 client with the grant type `urn:ietf:params:oauth:grant-type:device_code`, through [dynamic client registration](#oauth2-authorization-server) at `POST /oauth2/register`. Include `refresh_token` in `grant_types` to refresh the tokens later. The registration requires at least one entry in `redirect_uris`, although this sign-in does not use it. The response carries the `client_id` for the next steps.
+
+   ```bash
+   curl -X POST https://<phoenix-host>/oauth2/register \
+     -H "Content-Type: application/json" \
+     -d '{
+       "client_name": "<application-name>",
+       "redirect_uris": ["<application-scheme>://callback"],
+       "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+       "token_endpoint_auth_method": "none"
+     }'
+   ```
+
 2. Claim the sign-in request with the code and the client ID, and show the two-digit `confirmation_code` to the user.
 
    ```bash
@@ -292,7 +304,7 @@ The QR code carries a URL of the form `https://<phoenix-host>/qr-sign-in#<code>`
 
    The response is `400` with `{"error": "authorization_pending"}` until the user approves the request. It is `400` with `{"error": "expired_token"}` when the user denied the request or the request expired. After approval, the response is the same token response as for an authorization code, and the device code cannot be used again. The token endpoint limits requests by address and answers `429` when the limit is reached; it does not send the `slow_down` error. Wait longer between requests after a `429`. Applications that share one address, for example behind the same network gateway, share that limit.
 
-To find out whether a Phoenix server supports this sign-in before the claim, read `grant_types_supported` in `/.well-known/oauth-authorization-server`. The device code grant type is listed unless `PHOENIX_DISABLE_QR_SIGN_IN=true`. An application cannot sign in this way when the OAuth2 authorization server is turned off with `PHOENIX_ENABLE_OAUTH2_AUTHORIZATION_SERVER=false`.
+To find out whether a Phoenix server supports this sign-in before the claim, read `grant_types_supported` in `/.well-known/oauth-authorization-server`. The device code grant type is listed unless `PHOENIX_DISABLE_QR_SIGN_IN=true`. An application cannot sign in this way when the OAuth2 authorization server is turned off with `PHOENIX_ENABLE_OAUTH2_AUTHORIZATION_SERVER=false`. An application also cannot register itself when `PHOENIX_OAUTH2_DYNAMIC_CLIENT_REGISTRATION=disabled`: the registration answers `403`, although `grant_types_supported` still lists the grant type.
 
 ## Password Recovery
 

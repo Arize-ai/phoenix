@@ -337,6 +337,20 @@ async def test_request_endpoints_require_a_browser_session(
                 await scanning_device.delete(request_path, headers=headers),
             ]
             assert [response.status_code for response in responses] == [401] * 5
+        # A request with an Authorization header is not a browser request, even when the
+        # browser session cookie comes with it and the header carries the same access token.
+        responses_with_cookie_and_header = [
+            await signed_in_device.post("/auth/qr-sign-in/requests", headers=bearer_headers),
+            await signed_in_device.get(request_path, headers=bearer_headers),
+            await signed_in_device.post(f"{request_path}/code", headers=bearer_headers),
+            await signed_in_device.post(
+                f"{request_path}/approve",
+                json={"confirmation_code": "00"},
+                headers=bearer_headers,
+            ),
+            await signed_in_device.delete(request_path, headers=bearer_headers),
+        ]
+        assert [response.status_code for response in responses_with_cookie_and_header] == [401] * 5
         # The request survived the rejected calls.
         status = await signed_in_device.get(request_path)
         assert status.status_code == 200
@@ -799,6 +813,60 @@ async def test_application_cannot_claim_when_the_authorization_server_is_disable
         )
         assert rejected.status_code == 400
         assert "device_code" not in rejected.text
+
+
+async def test_application_registers_itself_for_qr_sign_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, _),
+        _application_device(signed_in_device) as application_device,
+    ):
+        registered = await application_device.post(
+            "/oauth2/register",
+            json={
+                "client_name": _APPLICATION_NAME,
+                "redirect_uris": ["phoenixmobile://callback"],
+                "grant_types": [DEVICE_CODE_GRANT_TYPE, "refresh_token"],
+                "token_endpoint_auth_method": "none",
+            },
+        )
+        assert registered.status_code == 201
+        assert DEVICE_CODE_GRANT_TYPE in registered.json()["grant_types"]
+
+        _, code = await _create_request(signed_in_device)
+        await _claim_request_as_application(
+            application_device, code=code, client_id=registered.json()["client_id"]
+        )
+
+
+async def test_expired_device_code_gives_no_grant(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+        async with db() as session:
+            await session.execute(
+                update(models.QrSignInRequest)
+                .where(models.QrSignInRequest.id == request_id)
+                .values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1))
+            )
+
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert redeemed.status_code == 400
+        assert redeemed.json() == {"error": "expired_token"}
 
 
 async def test_denied_application_receives_no_grant(

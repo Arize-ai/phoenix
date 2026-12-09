@@ -1,5 +1,5 @@
 import type { Dispatch } from "react";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import { useInterval } from "@phoenix/hooks";
 import { assertUnreachable } from "@phoenix/typeUtils";
@@ -14,6 +14,7 @@ import {
 } from "./qrSignInApi";
 
 const POLL_INTERVAL_MS = 2000;
+const CODE_REPLACEMENT_RETRY_INTERVAL_MS = 2000;
 
 type PendingQrSignInRequest = {
   status: "pending";
@@ -125,7 +126,8 @@ function reduceQrSignInRequestState(
 
 /**
  * Replaces the code of a pending request with a new one each time its display
- * time ends.
+ * time ends. A replacement that fails is tried again after a short time,
+ * because the server expires a code soon after its display time.
  */
 function useCodeReplacement({
   pendingRequest,
@@ -134,28 +136,45 @@ function useCodeReplacement({
   pendingRequest: PendingQrSignInRequest | null;
   dispatch: Dispatch<QrSignInRequestAction>;
 }) {
-  const requestId = pendingRequest?.requestId;
-  const code = pendingRequest?.code;
-  const displaySeconds = pendingRequest?.displaySeconds;
-  useEffect(() => {
-    if (requestId == null || code == null || displaySeconds == null) {
-      return undefined;
+  const [codeWithFailedReplacement, setCodeWithFailedReplacement] = useState<
+    string | null
+  >(null);
+  // Two replacements at the same time could show a code that the server has
+  // already replaced.
+  const isReplacingCodeRef = useRef(false);
+
+  const replaceCode = async ({ requestId, code }: PendingQrSignInRequest) => {
+    if (isReplacingCodeRef.current) {
+      return;
     }
-    const timeoutId = window.setTimeout(() => {
-      replaceQrSignInCode(requestId)
-        .then((replacedCode) => {
-          if (replacedCode != null) {
-            dispatch({ type: "codeReplaced", requestId, ...replacedCode });
-          }
-        })
-        // When the code cannot be replaced, the request was claimed or it
-        // expires soon. The status poll reports both.
-        .catch(() => {});
-    }, displaySeconds * 1000);
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [requestId, code, displaySeconds, dispatch]);
+    isReplacingCodeRef.current = true;
+    try {
+      const replacedCode = await replaceQrSignInCode(requestId);
+      // Without a new code, the request was claimed or is gone. The status
+      // poll reports both.
+      if (replacedCode != null) {
+        dispatch({ type: "codeReplaced", requestId, ...replacedCode });
+      }
+    } catch {
+      setCodeWithFailedReplacement(code);
+    } finally {
+      isReplacingCodeRef.current = false;
+    }
+  };
+
+  const getReplacementIntervalMs = () => {
+    if (pendingRequest == null) {
+      return null;
+    }
+    return pendingRequest.code === codeWithFailedReplacement
+      ? CODE_REPLACEMENT_RETRY_INTERVAL_MS
+      : pendingRequest.displaySeconds * 1000;
+  };
+  useInterval(() => {
+    if (pendingRequest != null) {
+      replaceCode(pendingRequest);
+    }
+  }, getReplacementIntervalMs());
 }
 
 /**

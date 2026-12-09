@@ -361,6 +361,47 @@ test.describe("QR code sign-in", () => {
     await expect.poll(() => qrCode.innerHTML()).not.toEqual(firstQrCodeMarkup);
   });
 
+  test("replaces the code soon after a replacement fails", async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    await signInAsNewUser({ page, browser, baseURL });
+    await page.clock.install();
+    await showQrCode(page);
+    const qrCode = page.getByRole("img", {
+      name: "QR code to sign in on another device",
+    });
+    const firstQrCodeMarkup = await qrCode.innerHTML();
+    const isCodeReplacement = (url: string) =>
+      /\/auth\/qr-sign-in\/requests\/\d+\/code$/.test(url);
+
+    await page.route(
+      (url) => isCodeReplacement(url.href),
+      (route) => route.fulfill({ status: 502 }),
+      { times: 1 }
+    );
+    const failedReplacement = page.waitForResponse(
+      (response) =>
+        isCodeReplacement(response.url()) && response.status() === 502
+    );
+    await page.clock.fastForward("00:20");
+    await failedReplacement;
+
+    const replacedCode = page.waitForResponse(
+      (response) => isCodeReplacement(response.url()) && response.ok()
+    );
+    // The server expires the first code 10 seconds after its display time, so
+    // the next attempt must not wait for another full display time.
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward("00:02");
+        return await qrCode.innerHTML();
+      })
+      .not.toEqual(firstQrCodeMarkup);
+    await replacedCode;
+  });
+
   test("shows the number when the first claim request is lost", async ({
     page,
     browser,

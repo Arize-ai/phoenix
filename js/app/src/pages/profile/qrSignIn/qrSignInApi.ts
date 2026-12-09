@@ -96,8 +96,9 @@ export async function fetchQrSignInRequestStatus(
 
 /**
  * Replaces the code of a request that no device has scanned yet. Returns null
- * when the server does not replace the code, which means that the request was
- * claimed or is gone.
+ * when the request was claimed or is gone, so that it can show no new code.
+ * Throws when the replacement fails for another reason, such as a server that
+ * cannot be reached for a moment.
  */
 export async function replaceQrSignInCode(
   requestId: number
@@ -105,8 +106,11 @@ export async function replaceQrSignInCode(
   const response = await authFetch(`${requestPath(requestId)}/code`, {
     method: "POST",
   });
-  if (!response.ok) {
+  if (response.status === 409) {
     return null;
+  }
+  if (!response.ok) {
+    throw new Error(`Phoenix could not replace the code (${response.status}).`);
   }
   const { code, display_seconds } = (await response.json()) as {
     code: string;
