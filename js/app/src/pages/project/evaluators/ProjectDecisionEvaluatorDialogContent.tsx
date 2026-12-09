@@ -28,11 +28,13 @@ import {
   selectPreviewEvaluatorName,
   toDecisionPreview,
 } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
+import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
+import { useFilterSearchParam } from "@phoenix/hooks";
 import type { ProjectDecisionEvaluatorDialogContentCreateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentCreateMutation.graphql";
 import type { ProjectDecisionEvaluatorDialogContentUpdateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentUpdateMutation.graphql";
 import {
@@ -223,6 +225,7 @@ function CreateProjectDecisionEvaluatorForm({
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
   const { timeRange } = useTimeRange();
+  const [filter] = useFilterSearchParam(EVALUATOR_FILTER_PARAM);
   const draft = useDecisionEvaluatorDraft({ sourceEvaluator });
   const { buildCreateInput } = useDecisionEvaluatorSave(draft);
   const [create] =
@@ -273,6 +276,7 @@ function CreateProjectDecisionEvaluatorForm({
       await refetchProjectEvaluators({
         environment,
         projectId,
+        filter,
         timeRange,
       });
       onSuccess();

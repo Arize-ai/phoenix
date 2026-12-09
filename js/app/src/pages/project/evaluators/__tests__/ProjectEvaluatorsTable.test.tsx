@@ -847,6 +847,7 @@ describe("ProjectEvaluatorsTable results column", () => {
       void refetchProjectEvaluators({
         environment,
         projectId: PROJECT_ID,
+        filter: "",
         timeRange: PAGE_TIME_RANGE,
       });
     });
@@ -901,6 +902,53 @@ describe("ProjectEvaluatorsTable results column", () => {
       "evaluator-1": expect.stringContaining("0.75"),
       "evaluator-2": "--",
     });
+  });
+
+  it("shows a row added by refetching the evaluators while the table is filtered by name", async () => {
+    const load = createStreamingMultipartResponse();
+    const refetch = createStreamingMultipartResponse();
+    authFetchMock
+      .mockResolvedValueOnce(load.response)
+      .mockResolvedValueOnce(refetch.response);
+    const { environment } = await renderTable({ filter: "evaluator" });
+    load.sendPart(makeInitialPart({ root: "project", indexes: [1] }));
+    load.sendPart(makeScoresPart({ indexes: [1], meanScore: 0.75 }));
+    load.end();
+    await settle();
+
+    await act(async () => {
+      void refetchProjectEvaluators({
+        environment,
+        projectId: PROJECT_ID,
+        filter: "evaluator",
+        timeRange: PAGE_TIME_RANGE,
+      });
+    });
+    refetch.sendPart(
+      makeInitialPart({
+        root: "project",
+        indexes: [1, 2],
+        scoresDeferLabel: getDeferLabel({
+          query: refetchProjectEvaluatorsQueryNode,
+          fragmentName: "ProjectEvaluatorMeanScoreCell_scores",
+        }),
+        costDeferLabel: getDeferLabel({
+          query: refetchProjectEvaluatorsQueryNode,
+          fragmentName: "ProjectEvaluatorCost_cost",
+        }),
+      })
+    );
+    refetch.sendPart(
+      makeCostPart({ costs: { 1: null, 2: null }, hasNext: true })
+    );
+    refetch.sendPart(makeScoresPart({ indexes: [1, 2], meanScore: 0.75 }));
+    refetch.end();
+    await settle();
+
+    expect(Object.keys(readResultsCells())).toEqual([
+      "evaluator-1",
+      "evaluator-2",
+    ]);
   });
 
   it("shows the failed state only on the rows whose next page of scores failed", async () => {
