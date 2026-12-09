@@ -236,6 +236,10 @@ export function ProjectEvaluatorsTabTable({
   const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  // While the pointer or focus is on the rows, a refresh that re-sorts them
+  // would move another evaluator under the next click. Delete if the table
+  // stops sorting by values that change on refresh.
+  const [heldRowIds, setHeldRowIds] = useState<string[] | null>(null);
   const data = useLazyLoadQuery<ProjectEvaluatorsTabTableQuery>(
     graphql`
       query ProjectEvaluatorsTabTableQuery(
@@ -376,6 +380,17 @@ export function ProjectEvaluatorsTabTable({
                 evaluationActivity.excludesUntracedEvaluators,
             },
     }));
+  const heldRowIndexById = new Map(
+    heldRowIds?.map((rowId, index) => [rowId, index])
+  );
+  const tableData =
+    heldRowIds === null
+      ? rows
+      : rows.toSorted(
+          (rowA, rowB) =>
+            (heldRowIndexById.get(rowA.id) ?? heldRowIds.length) -
+            (heldRowIndexById.get(rowB.id) ?? heldRowIds.length)
+        );
   const serverQueuedCount = data.evaluationQueue.queuedCount;
   // Only shown rows count, so a filter that hides a selected row also keeps
   // it out of a delete.
@@ -652,8 +667,9 @@ export function ProjectEvaluatorsTabTable({
   });
   const table = useTable({
     features: appTableFeatures,
-    data: rows,
+    data: tableData,
     columns,
+    manualSorting: heldRowIds !== null,
     state: {
       sorting,
       rowSelection,
@@ -676,6 +692,8 @@ export function ProjectEvaluatorsTabTable({
     columnSizeVars[`--col-${header.column.id}-size`] = header.column.getSize();
   }
   const tableRows = table.getRowModel().rows;
+  const holdRowOrder = () =>
+    setHeldRowIds((rowIds) => rowIds ?? tableRows.map((row) => row.id));
   return (
     <>
       <ColumnOrderingProvider
@@ -805,7 +823,23 @@ export function ProjectEvaluatorsTabTable({
               )}
             </TableEmptyWrap>
           ) : (
-            <tbody>
+            <tbody
+              onPointerEnter={holdRowOrder}
+              onFocus={holdRowOrder}
+              onPointerLeave={(event) => {
+                if (!event.currentTarget.contains(document.activeElement)) {
+                  setHeldRowIds(null);
+                }
+              }}
+              onBlur={(event) => {
+                if (
+                  !event.currentTarget.contains(event.relatedTarget) &&
+                  !event.currentTarget.matches(":hover")
+                ) {
+                  setHeldRowIds(null);
+                }
+              }}
+            >
               {tableRows.map((row) => (
                 <tr key={row.id}>
                   {row.getVisibleCells().map((cell) => (

@@ -183,13 +183,45 @@ function fetchGraphQLObservable(
   });
 }
 
+const queryRequestsInFlight = new Set<Promise<void>>();
+
+/**
+ * Resolves once every query request in flight at the call has finished and
+ * written what it read to the store.
+ */
+export function waitForQueriesInFlight(): Promise<void> {
+  return Promise.all(queryRequestsInFlight).then(() => undefined);
+}
+
+function trackQueryInFlight(
+  request: Observable<GraphQLResponse>
+): Observable<GraphQLResponse> {
+  return Observable.create((sink) => {
+    let finish = () => {};
+    const requestInFlight = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    queryRequestsInFlight.add(requestInFlight);
+    const subscription = request.subscribe({
+      next: (response) => sink.next(response),
+      error: (error: Error) => sink.error(error),
+      complete: () => sink.complete(),
+    });
+    return () => {
+      subscription.unsubscribe();
+      queryRequestsInFlight.delete(requestInFlight);
+      finish();
+    };
+  });
+}
+
 /**
  * Relay requires developers to configure a "fetch" function that tells Relay how to load
  * the results of GraphQL queries from your server (or other data source). See more at
  * https://relay.dev/docs/en/quick-start-guide#relay-environment.
  */
-export const fetchRelay: FetchFunction = (params, variables, _cacheConfig) =>
-  fetchGraphQLObservable(
+export const fetchRelay: FetchFunction = (params, variables, _cacheConfig) => {
+  const request = fetchGraphQLObservable(
     graphQLPath,
     {
       method: "POST",
@@ -221,6 +253,10 @@ export const fetchRelay: FetchFunction = (params, variables, _cacheConfig) =>
       return undefined;
     }
   );
+  return params.operationKind === "query"
+    ? trackQueryInFlight(request)
+    : request;
+};
 
 const subscribe = createFetchMultipartSubscription(graphQLPath, {
   fetch: graphQLFetch,

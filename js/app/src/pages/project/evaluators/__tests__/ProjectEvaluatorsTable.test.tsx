@@ -221,12 +221,14 @@ function makeEvaluator({
 type EvaluatorNodeFixtureOptions = {
   kind?: EvaluatorFixtureKind;
   tracingEnabled?: boolean;
+  enabled?: boolean;
 };
 
 function makeEvaluatorNode({
   index,
   kind = "CODE",
   tracingEnabled = true,
+  enabled = true,
 }: { index: number } & EvaluatorNodeFixtureOptions) {
   return {
     __typename: "ProjectEvaluator",
@@ -236,10 +238,10 @@ function makeEvaluatorNode({
     filterCondition: null,
     samplingRate: 1,
     evaluationDelaySeconds: 0,
-    enabled: true,
+    enabled,
     updatedAt: "2026-07-01T00:00:00+00:00",
     runSummary: {
-      status: "HEALTHY",
+      status: enabled ? "HEALTHY" : "DISABLED",
       allArrivalsDeclined: false,
       lastRunAt: null,
       queuedCount: 0,
@@ -1371,5 +1373,103 @@ describe("ProjectEvaluatorsTable deletes", () => {
     await settle();
 
     expect(readRowNames()).toEqual(["evaluator-10"]);
+  });
+});
+
+describe("ProjectEvaluatorsTable enabled switches", () => {
+  /** Whether each row's enabled switch is on, by evaluator name. */
+  function readSwitches() {
+    return Object.fromEntries(
+      [
+        ...container.querySelectorAll<HTMLInputElement>('input[role="switch"]'),
+      ].map((input) => [
+        input.getAttribute("aria-label")?.replace(/^(Enable|Disable) /, ""),
+        input.checked,
+      ])
+    );
+  }
+
+  it("keeps a switch at its last click when a stream refetch read before the click lands after it", async () => {
+    localStorage.setItem(
+      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnVisibility: Object.fromEntries(
+            HIDDEN_COLUMN_IDS.filter((columnId) => columnId !== "enabled").map(
+              (columnId) => [columnId, false]
+            )
+          ),
+        },
+        version: 1,
+      })
+    );
+    const load = createStreamingMultipartResponse();
+    const streamRefetch = createStreamingMultipartResponse();
+    const disabledRows = { 1: { enabled: false }, 2: { enabled: false } };
+    authFetchMock.mockImplementation(
+      async (_url: string, init: RequestInit) => {
+        const { query, variables } = JSON.parse(String(init.body)) as {
+          query: string;
+          variables: {
+            input?: { projectEvaluatorId: string; enabled: boolean };
+          };
+        };
+        if (query.includes("mutation ProjectEvaluatorEnabledSwitchMutation")) {
+          const { projectEvaluatorId, enabled } = variables.input!;
+          return new Response(
+            JSON.stringify({
+              data: {
+                setProjectEvaluatorEnabled: {
+                  evaluator: {
+                    id: projectEvaluatorId,
+                    enabled,
+                    runSummary: {
+                      status: "HEALTHY",
+                      queuedCount: 0,
+                      runningCount: 0,
+                      clearedCount: 0,
+                      oldestWaitingOrRetryingAt: null,
+                    },
+                  },
+                },
+              },
+            }),
+            { headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return query.includes("query projectEvaluatorsLoaderQuery")
+          ? load.response
+          : streamRefetch.response;
+      }
+    );
+    const { rerender } = await renderTable();
+    load.sendPart(
+      makeInitialPart({ root: "project", indexes: [1, 2], nodes: disabledRows })
+    );
+    load.end();
+    await settle();
+
+    streamState.fetchKey++;
+    await rerender();
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(
+        container.querySelector<HTMLElement>(
+          'input[aria-label="Enable evaluator-2"]'
+        )!
+      )
+    );
+    await settle();
+    // The stream refetch started before the click and read evaluator-2 as off.
+    streamRefetch.sendPart(
+      makeInitialPart({ root: "node", indexes: [1, 2], nodes: disabledRows })
+    );
+    streamRefetch.end();
+    await settle();
+
+    expect(readSwitches()).toEqual({
+      "evaluator-1": false,
+      "evaluator-2": true,
+    });
   });
 });

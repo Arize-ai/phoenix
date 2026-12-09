@@ -1,8 +1,10 @@
+import type { SortingState } from "@tanstack/react-table";
 import { act, Suspense } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RelayEnvironmentProvider } from "react-relay";
 import { MemoryRouter } from "react-router";
 import { Environment, Network, RecordSource, Store } from "relay-runtime";
+import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
@@ -45,6 +47,8 @@ vi.mock("@phoenix/pages/project/metrics/useClosedTimeRange", () => ({
 import ProjectEvaluatorsTabTableQueryNode from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
 import { ProjectEvaluatorsTabTable } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
 import { ProjectEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
+import { useServerEvaluatorsRefreshKey } from "@phoenix/pages/evaluators/project-evaluators/useServerEvaluatorsRefreshKey";
+import { QueueStatsRefreshContext } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueStats";
 import { fetchRelay } from "@phoenix/RelayEnvironment";
 
 const TIME_SHARES_DEFER_LABEL = [
@@ -76,14 +80,18 @@ afterEach(() => {
 function makeEvaluatorNode({
   index,
   tracingEnabled,
+  enabled = true,
+  queuedCount = 0,
 }: {
   index: number;
   tracingEnabled: boolean;
+  enabled?: boolean;
+  queuedCount?: number;
 }) {
   return {
     id: `ProjectEvaluator:${index}`,
     name: `evaluator-${index}`,
-    enabled: true,
+    enabled,
     evaluationTarget: "SPAN",
     filterCondition: null,
     samplingRate: 1,
@@ -95,10 +103,10 @@ function makeEvaluatorNode({
       id: `Evaluator:${index}`,
     },
     runSummary: {
-      status: "HEALTHY",
+      status: enabled ? "HEALTHY" : "DISABLED",
       allArrivalsDeclined: false,
       lastRunAt: null,
-      queuedCount: 0,
+      queuedCount,
       runningCount: 0,
       evaluatedCount: 0,
       failedCount: 0,
@@ -173,7 +181,30 @@ async function settle() {
   });
 }
 
-function renderTable() {
+/** The table as the page mounts it, refetching when the page refreshes. */
+function ProjectEvaluatorsTabTableWithRefresh({
+  sorting,
+}: {
+  sorting: SortingState;
+}) {
+  const { refreshKey, refresh } = useServerEvaluatorsRefreshKey();
+  return (
+    <QueueStatsRefreshContext.Provider value={refresh}>
+      <button type="button" onClick={refresh}>
+        Refresh
+      </button>
+      <ProjectEvaluatorsTabTable
+        filter=""
+        fetchKey={refreshKey}
+        sorting={sorting}
+        onSortingChange={() => {}}
+        onEvaluatorsDeleted={refresh}
+      />
+    </QueueStatsRefreshContext.Provider>
+  );
+}
+
+function renderTable({ sorting = [] }: { sorting?: SortingState } = {}) {
   const environment = new Environment({
     network: Network.create(fetchRelay),
     store: new Store(new RecordSource()),
@@ -186,13 +217,7 @@ function renderTable() {
             <MemoryRouter>
               <ProjectEvaluatorsTabTableProvider>
                 <Suspense fallback={<div>loading rows</div>}>
-                  <ProjectEvaluatorsTabTable
-                    filter=""
-                    fetchKey={0}
-                    sorting={[]}
-                    onSortingChange={() => {}}
-                    onEvaluatorsDeleted={() => {}}
-                  />
+                  <ProjectEvaluatorsTabTableWithRefresh sorting={sorting} />
                 </Suspense>
               </ProjectEvaluatorsTabTableProvider>
             </MemoryRouter>
@@ -248,5 +273,228 @@ describe("ProjectEvaluatorsTabTable server time share", () => {
       "evaluator-1": "75%",
       "evaluator-2": "tracing off",
     });
+  });
+});
+
+type EvaluatorRowFixture = {
+  index: number;
+  enabled?: boolean;
+  queuedCount?: number;
+};
+
+/** The table query's rows, without the time shares that follow them. */
+function makeRowsData(evaluators: EvaluatorRowFixture[]) {
+  return {
+    evaluationQueue: {
+      queuedCount: evaluators.reduce(
+        (total, { queuedCount = 0 }) => total + queuedCount,
+        0
+      ),
+    },
+    projectEvaluators: {
+      edges: evaluators.map((evaluator) => ({
+        node: makeEvaluatorNode({ ...evaluator, tracingEnabled: true }),
+      })),
+    },
+  };
+}
+
+function makeJSONResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/**
+ * Answers the enabled switch's mutation at once, and holds each table query
+ * until the test answers it.
+ */
+function routeRequests() {
+  const pendingTableQueries: ((response: Response) => void)[] = [];
+  authFetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+    const { query, variables } = JSON.parse(String(init.body)) as {
+      query: string;
+      variables: { input?: { projectEvaluatorId: string; enabled: boolean } };
+    };
+    if (query.includes("mutation ProjectEvaluatorEnabledSwitchMutation")) {
+      const { projectEvaluatorId, enabled } = variables.input!;
+      return makeJSONResponse({
+        data: {
+          setProjectEvaluatorEnabled: {
+            evaluator: {
+              id: projectEvaluatorId,
+              enabled,
+              runSummary: {
+                status: enabled ? "HEALTHY" : "DISABLED",
+                queuedCount: 0,
+                runningCount: 0,
+                clearedCount: 0,
+                oldestWaitingOrRetryingAt: null,
+              },
+            },
+          },
+        },
+      });
+    }
+    return new Promise<Response>((resolve) => {
+      pendingTableQueries.push(resolve);
+    });
+  });
+  return {
+    getPendingTableQueryCount: () => pendingTableQueries.length,
+    respondToTableQuery: (evaluators: EvaluatorRowFixture[]) =>
+      act(async () => {
+        const respond = pendingTableQueries.shift();
+        if (respond == null) {
+          throw new Error("no table query is waiting for a response");
+        }
+        respond(makeJSONResponse({ data: makeRowsData(evaluators) }));
+      }),
+  };
+}
+
+function getSwitch(name: string) {
+  const switchInput = [
+    ...container.querySelectorAll<HTMLInputElement>('input[role="switch"]'),
+  ].find((input) => input.getAttribute("aria-label")?.endsWith(` ${name}`));
+  if (switchInput == null) {
+    throw new Error(`no switch for ${name}`);
+  }
+  return switchInput;
+}
+
+/** Whether each row's enabled switch is on, by evaluator name. */
+function readSwitches() {
+  return Object.fromEntries(
+    [
+      ...container.querySelectorAll<HTMLInputElement>('input[role="switch"]'),
+    ].map((input) => [
+      input.getAttribute("aria-label")?.replace(/^(Enable|Disable) /, ""),
+      input.checked,
+    ])
+  );
+}
+
+/** Each row's evaluator name and in-queue cell, top to bottom. */
+function readRows() {
+  const headers = [...container.querySelectorAll("thead th")];
+  const nameColumn = headers.findIndex(
+    (header) => header.textContent === "name"
+  );
+  const queueColumn = headers.findIndex((header) =>
+    header.textContent?.includes("in queue")
+  );
+  return [...container.querySelectorAll("tbody tr")].map((row) => {
+    const cells = row.querySelectorAll("td");
+    return [cells[nameColumn]?.textContent, cells[queueColumn]?.textContent];
+  });
+}
+
+async function refreshPage() {
+  const refreshButton = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Refresh"
+  );
+  await act(async () => refreshButton!.click());
+}
+
+describe("ProjectEvaluatorsTabTable enabled switches", () => {
+  it("keeps a switch at its last click when a refetch read before the click lands after it", async () => {
+    const requests = routeRequests();
+    renderTable();
+    await requests.respondToTableQuery([
+      { index: 1, enabled: false },
+      { index: 2, enabled: false },
+    ]);
+    await settle();
+
+    const user = userEvent.setup();
+    await act(async () => user.click(getSwitch("evaluator-1")));
+    await settle();
+    expect(requests.getPendingTableQueryCount()).toBe(1);
+    await act(async () => user.click(getSwitch("evaluator-2")));
+    await settle();
+    // The refetch that turning on evaluator-1 started read evaluator-2 before
+    // it was turned on.
+    await requests.respondToTableQuery([
+      { index: 1, enabled: true },
+      { index: 2, enabled: false },
+    ]);
+    await settle();
+
+    expect(readSwitches()).toEqual({
+      "evaluator-1": true,
+      "evaluator-2": true,
+    });
+    // Turning on evaluator-2 refetches once that read has landed.
+    expect(requests.getPendingTableQueryCount()).toBe(1);
+  });
+});
+
+describe("ProjectEvaluatorsTabTable row order", () => {
+  const SORTING: SortingState = [{ id: "queue", desc: true }];
+
+  it("keeps the row order while the pointer is over the rows, and sorts once it leaves", async () => {
+    const requests = routeRequests();
+    renderTable({ sorting: SORTING });
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 5 },
+      { index: 2, queuedCount: 1 },
+    ]);
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-1", "5"],
+      ["evaluator-2", "1"],
+    ]);
+
+    const user = userEvent.setup();
+    const [, secondRow] = container.querySelectorAll("tbody tr");
+    await act(async () => user.hover(secondRow));
+    await refreshPage();
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 0 },
+      { index: 2, queuedCount: 9 },
+    ]);
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-1", "0"],
+      ["evaluator-2", "9"],
+    ]);
+
+    await act(async () => user.unhover(secondRow));
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "9"],
+      ["evaluator-1", "0"],
+    ]);
+  });
+
+  it("keeps the row order while focus is in the rows, and sorts once it leaves", async () => {
+    const requests = routeRequests();
+    renderTable({ sorting: SORTING });
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 5 },
+      { index: 2, queuedCount: 1 },
+    ]);
+    await settle();
+
+    const switchInput = getSwitch("evaluator-2");
+    await act(async () => switchInput.focus());
+    await refreshPage();
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 0 },
+      { index: 2, queuedCount: 9 },
+    ]);
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-1", "0"],
+      ["evaluator-2", "9"],
+    ]);
+
+    await act(async () => switchInput.blur());
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "9"],
+      ["evaluator-1", "0"],
+    ]);
   });
 });
