@@ -1,6 +1,7 @@
 import { act, type ReactNode, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
+import { MemoryRouter } from "react-router";
 import { createMockEnvironment } from "relay-test-utils";
 
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
@@ -25,11 +26,12 @@ import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 import { createDecisionTaskInstance } from "@phoenix/store/playground";
 
-const { commit, onSuccess, relay, loadVersion } = vi.hoisted(() => ({
+const { commit, onSuccess, relay, loadVersion, refetch } = vi.hoisted(() => ({
   commit: vi.fn(),
   onSuccess: vi.fn(),
   relay: { environment: {} as unknown },
   loadVersion: vi.fn(),
+  refetch: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("react-relay", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRelay>()),
@@ -47,7 +49,7 @@ vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
   useTimeRange: () => ({ timeRangeISOStrings: {} }),
 }));
 vi.mock("@phoenix/pages/project/evaluators/refetchProjectEvaluators", () => ({
-  refetchProjectEvaluators: () => Promise.resolve(),
+  refetchProjectEvaluators: refetch,
 }));
 vi.mock("@phoenix/contexts/NotificationContext", () => ({
   useNotifySuccess: () => vi.fn(),
@@ -185,37 +187,39 @@ describe("Project decision evaluator forms", () => {
 
   const agentStore = createAgentStore();
   agentStore.getState().setPermissions({ edits: "bypass" });
-  async function render(children: ReactNode) {
+  async function render(children: ReactNode, url = "/") {
     await act(async () =>
       root.render(
-        <AgentContext.Provider value={agentStore}>
-          <ThemeContext.Provider
-            value={{
-              theme: "light",
-              themeMode: "light",
-              systemTheme: "light",
-              setThemeMode: vi.fn(),
-            }}
-          >
-            <Dialog aria-label="Decision evaluator">
-              <EvaluatorStoreProvider
-                initialState={{
-                  ...DEFAULT_STORE_VALUES,
-                  evaluator: {
-                    ...DEFAULT_STORE_VALUES.evaluator,
-                    kind: "DECISION",
-                    isBuiltin: false,
-                    globalName: "relevance",
-                    description: "",
-                    inputMapping: { pathMapping: {}, literalMapping: {} },
-                  },
-                }}
-              >
-                {children}
-              </EvaluatorStoreProvider>
-            </Dialog>
-          </ThemeContext.Provider>
-        </AgentContext.Provider>
+        <MemoryRouter initialEntries={[url]}>
+          <AgentContext.Provider value={agentStore}>
+            <ThemeContext.Provider
+              value={{
+                theme: "light",
+                themeMode: "light",
+                systemTheme: "light",
+                setThemeMode: vi.fn(),
+              }}
+            >
+              <Dialog aria-label="Decision evaluator">
+                <EvaluatorStoreProvider
+                  initialState={{
+                    ...DEFAULT_STORE_VALUES,
+                    evaluator: {
+                      ...DEFAULT_STORE_VALUES.evaluator,
+                      kind: "DECISION",
+                      isBuiltin: false,
+                      globalName: "relevance",
+                      description: "",
+                      inputMapping: { pathMapping: {}, literalMapping: {} },
+                    },
+                  }}
+                >
+                  {children}
+                </EvaluatorStoreProvider>
+              </Dialog>
+            </ThemeContext.Provider>
+          </AgentContext.Provider>
+        </MemoryRouter>
       )
     );
   }
@@ -226,7 +230,7 @@ describe("Project decision evaluator forms", () => {
     expect(button, label).toBeDefined();
     await act(async () => button?.click());
   };
-  const renderCreate = (extra?: ReactNode) =>
+  const renderCreate = (extra?: ReactNode, url?: string) =>
     render(
       <>
         {extra}
@@ -238,7 +242,8 @@ describe("Project decision evaluator forms", () => {
           onSuccess={onSuccess}
           registerDirtyCheck={vi.fn()}
         />
-      </>
+      </>,
+      url
     );
 
   it("creates the evaluator and binds it to the project's spans", async () => {
@@ -260,6 +265,18 @@ describe("Project decision evaluator forms", () => {
       decisionVersion: expect.objectContaining({ modelName: "jev-latest" }),
     });
     expect(onSuccess).toHaveBeenCalled();
+  });
+
+  it("refetches the list under its name filter after creating", async () => {
+    await renderCreate(
+      null,
+      "/projects/project-1/evaluators/new/decision?evaluatorsFilter=relev"
+    );
+    await click("Create");
+
+    expect(refetch).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "project-1", filter: "relev" })
+    );
   });
 
   it("sends nothing while a field fails validation", async () => {

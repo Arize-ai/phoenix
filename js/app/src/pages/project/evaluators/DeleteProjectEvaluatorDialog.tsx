@@ -3,6 +3,8 @@ import { useRelayEnvironment } from "react-relay";
 import { useNullableTimeRangeContext } from "@phoenix/components/datetime";
 import { DeleteEvaluatorDialog } from "@phoenix/components/evaluators/DeleteEvaluatorDialog";
 import type { EvaluatorToDelete } from "@phoenix/components/evaluators/deleteEvaluatorsCopy";
+import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
+import { useFilterSearchParam } from "@phoenix/hooks";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { useDeleteProjectEvaluators } from "@phoenix/pages/project/evaluators/useDeleteProjectEvaluators";
 
@@ -32,6 +34,7 @@ export function DeleteProjectEvaluatorDialog({
   const environment = useRelayEnvironment();
   // Lists across projects, such as the All evaluators tab, have no time range.
   const timeRangeContext = useNullableTimeRangeContext();
+  const [filter] = useFilterSearchParam(EVALUATOR_FILTER_PARAM);
   if (projectId != null && timeRangeContext === null) {
     throw new Error(
       "DeleteProjectEvaluatorDialog with a projectId must be used within a TimeRangeContextProvider"
@@ -55,6 +58,7 @@ export function DeleteProjectEvaluatorDialog({
           await refetchProjectEvaluators({
             environment,
             projectId,
+            filter,
             timeRange: timeRangeContext.timeRange,
           });
         }
