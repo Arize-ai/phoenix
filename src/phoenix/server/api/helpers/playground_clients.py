@@ -1403,7 +1403,6 @@ class PerplexityClient(OpenAICompatibleClient):
         "moonshotai/Kimi-K3",
         "moonshotai/Kimi-K2.5",
         "deepseek-ai/DeepSeek-V4.1-Flash",
-        "openai/gpt-oss-120b",
         "zai-org/GLM-5.3",
         "Qwen/Qwen3-235B-A22B-Thinking-2507",
         "deepseek-ai/DeepSeek-R1",
@@ -1437,6 +1436,7 @@ class ZAIClient(OpenAICompatibleClient):
     model_names=[
         PROVIDER_DEFAULT,
         "muse-wonder-1.0",
+        "muse-ember-1.1",
         "muse-ember-1.0",
         "muse-spark-1.3",
         "muse-spark-1.3-contributor",
