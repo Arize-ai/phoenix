@@ -99,9 +99,10 @@ class RunDecisionVersionInput:
         default=None,
         description=(
             "Send the request to this endpoint instead of the built-in provider's default, "
-            "such as a local Ollama. Requires an API key in `credentials` or a stored secret "
-            "where the provider needs one; the server-configured key is never sent to a "
-            "custom URL. A custom provider brings its own endpoint."
+            "such as a local Ollama. Stored secrets and server environment variables are "
+            "sent only to the provider's own or the server-configured endpoint; for any "
+            "other endpoint, provide the API key in `credentials` where the provider needs "
+            "one. A custom provider brings its own endpoint."
         ),
     )
 

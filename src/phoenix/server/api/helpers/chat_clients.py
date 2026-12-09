@@ -3333,16 +3333,21 @@ CHAT_ENDPOINTS: Mapping[GenerativeProviderKey, BuiltInEndpoint] = dict(
             GenerativeProviderKey.OPENAI,
             "openai",
             base_url_env_var="OPENAI_BASE_URL",
+            sdk_base_url="https://api.openai.com/v1",
             organization_env_var="OPENAI_ORG_ID",
             project_env_var="OPENAI_PROJECT_ID",
         ),
         _endpoint(
-            GenerativeProviderKey.ANTHROPIC, "anthropic", base_url_env_var="ANTHROPIC_BASE_URL"
+            GenerativeProviderKey.ANTHROPIC,
+            "anthropic",
+            base_url_env_var="ANTHROPIC_BASE_URL",
+            sdk_base_url="https://api.anthropic.com",
         ),
         _endpoint(
             GenerativeProviderKey.GOOGLE,
             "google_genai",
             other_api_key_env_vars=("GOOGLE_API_KEY",),
+            sdk_base_url="https://generativelanguage.googleapis.com",
         ),
         _endpoint(
             GenerativeProviderKey.OLLAMA,
