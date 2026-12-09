@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 // others.
 test.use({ storageState: { cookies: [], origins: [] } });
 
+const DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 const NEW_USER_INITIAL_PASSWORD = "initial-password";
 const NEW_USER_PASSWORD = "qr-sign-in-password";
 
@@ -155,6 +156,63 @@ test.describe("QR code sign-in", () => {
     await scanningPage.waitForURL(/\/projects(\?|$)/);
     await scanningPage.goto("/profile/account");
     await expect(scanningPage.getByLabel("Email")).toHaveValue(email);
+  });
+
+  test("gives an application an OAuth2 grant after the number is approved", async ({
+    page,
+    browser,
+    baseURL,
+    request,
+  }) => {
+    const email = await signInAsNewUser({ page, browser, baseURL });
+    const code = await showQrCode(page);
+
+    // An application sends no cookies. It names its OAuth2 client when it
+    // claims the request, and it redeems a device code at the token endpoint.
+    const registration = await request.post("/oauth2/register", {
+      data: {
+        client_name: "Phoenix Mobile",
+        redirect_uris: ["phoenixmobile://callback"],
+        grant_types: [DEVICE_CODE_GRANT_TYPE, "refresh_token"],
+      },
+    });
+    expect(registration.status()).toBe(201);
+    const { client_id: clientId } = (await registration.json()) as {
+      client_id: string;
+    };
+    const claim = await request.post("/auth/qr-sign-in/claim", {
+      data: { code, client_id: clientId },
+    });
+    expect(claim.status()).toBe(200);
+    const { confirmation_code: confirmationCode, device_code: deviceCode } =
+      (await claim.json()) as {
+        confirmation_code: string;
+        device_code: string;
+      };
+
+    await expect(page.getByText("Application: Phoenix Mobile")).toBeVisible();
+    await page
+      .getByLabel("Number shown on the other device")
+      .fill(confirmationCode);
+    await page.getByRole("button", { name: "Approve sign-in" }).click();
+    await expect(page.getByText("Sign-in approved")).toBeVisible();
+
+    const token = await request.post("/oauth2/token", {
+      form: {
+        grant_type: DEVICE_CODE_GRANT_TYPE,
+        device_code: deviceCode,
+        client_id: clientId,
+      },
+    });
+    expect(token.status()).toBe(200);
+    const { access_token: accessToken } = (await token.json()) as {
+      access_token: string;
+    };
+    const viewer = await request.post("/graphql", {
+      data: { query: "{ viewer { email } }" },
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    expect(await viewer.json()).toEqual({ data: { viewer: { email } } });
   });
 
   test("keeps waiting for approval when the server fails one time", async ({

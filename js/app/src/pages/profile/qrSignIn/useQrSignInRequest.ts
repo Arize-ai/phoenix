@@ -30,6 +30,7 @@ export type QrSignInRequestState =
       requestId: number;
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
+      claimantClientName: string | null;
     }
   | { status: "approved" }
   | { status: "expired" }
@@ -55,6 +56,7 @@ type QrSignInRequestAction =
       requestId: number;
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
+      claimantClientName: string | null;
     }
   | { type: "requestExpired"; requestId: number }
   | { type: "requestApproved"; requestId: number }
@@ -106,6 +108,7 @@ function reduceQrSignInRequestState(
             requestId: action.requestId,
             claimantUserAgent: action.claimantUserAgent,
             claimantIpAddress: action.claimantIpAddress,
+            claimantClientName: action.claimantClientName,
           }
         : state;
     case "requestExpired":

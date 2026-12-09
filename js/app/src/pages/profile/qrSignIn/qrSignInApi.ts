@@ -21,6 +21,8 @@ export type QrSignInRequestStatus =
       status: "claimed";
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
+      /** The name of the application that scanned the code, or null for a browser */
+      claimantClientName: string | null;
     }
   | { status: "approved" }
   /** The request expired or was cancelled */
@@ -55,17 +57,23 @@ export async function fetchQrSignInRequestStatus(
   if (!response.ok) {
     throw new Error("Failed to fetch the sign-in request");
   }
-  const { status, claimant_user_agent, claimant_ip_address } =
-    (await response.json()) as {
-      status: "pending" | "claimed" | "approved";
-      claimant_user_agent: string | null;
-      claimant_ip_address: string | null;
-    };
+  const {
+    status,
+    claimant_user_agent,
+    claimant_ip_address,
+    claimant_client_name,
+  } = (await response.json()) as {
+    status: "pending" | "claimed" | "approved";
+    claimant_user_agent: string | null;
+    claimant_ip_address: string | null;
+    claimant_client_name: string | null;
+  };
   return status === "claimed"
     ? {
         status,
         claimantUserAgent: claimant_user_agent,
         claimantIpAddress: claimant_ip_address,
+        claimantClientName: claimant_client_name,
       }
     : { status };
 }

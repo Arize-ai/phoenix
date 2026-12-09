@@ -1,6 +1,7 @@
 import { Controller, useForm } from "react-hook-form";
 
 import {
+  Alert,
   Button,
   FieldError,
   Flex,
@@ -24,11 +25,14 @@ type ApprovalFormParams = {
 export function QrSignInApprovalForm({
   claimantUserAgent,
   claimantIpAddress,
+  claimantClientName,
   onApprove,
   onDeny,
 }: {
   claimantUserAgent: string | null;
   claimantIpAddress: string | null;
+  /** The name of the application that scanned the code, or null for a browser */
+  claimantClientName: string | null;
   onApprove: (confirmationCode: string) => Promise<void>;
   onDeny: () => void;
 }) {
@@ -49,7 +53,20 @@ export function QrSignInApprovalForm({
             A device scanned the code and now shows a two-digit number. Approve
             the sign-in only if that device is yours.
           </Text>
+          {claimantClientName != null && (
+            <Alert variant="info" title="An application asks for access">
+              The application reports its name as "{claimantClientName}". After
+              you approve it, it can use Phoenix with your account, and it stays
+              signed in after you log out of this browser. You can remove it on
+              the Apps tab of your profile.
+            </Alert>
+          )}
           <Flex direction="column" gap="size-50">
+            {claimantClientName != null && (
+              <Text color="text-700" size="S">
+                Application: {claimantClientName}
+              </Text>
+            )}
             <Text color="text-700" size="S">
               Device: {claimantUserAgent ?? "unknown"}
             </Text>

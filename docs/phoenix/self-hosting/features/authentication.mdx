@@ -248,13 +248,51 @@ A signed-in user can sign in a second device, such as a phone or tablet, without
 2. Scan the code with the camera of the other device. The device opens Phoenix in its browser. Select **Continue**. The device then shows a two-digit number.
 3. Enter that number on the signed-in device and select **Approve sign-in**. The other device is then signed in to the same account.
 
-Each code works one time. While the dialog is open, Phoenix replaces the code with a new one every 20 seconds; a ring next to the code shows the time that remains. A sign-in request is cancelled when the dialog is closed, when the user selects **Deny**, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code; an API key or an OAuth2 client cannot.
+Each code works one time. While the dialog is open, Phoenix replaces the code with a new one every 20 seconds; a ring next to the code shows the time that remains. A sign-in request is cancelled when the dialog is closed, when the user selects **Deny**, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code and approve a sign-in; an API key or an OAuth2 client cannot.
 
 To turn this feature off for all users, set `PHOENIX_DISABLE_QR_SIGN_IN=true`. This can be helpful when every sign-in must go through your identity provider.
 
 <Note>
 The other device must be able to reach Phoenix at the address shown in the browser of the signed-in device. An address such as `localhost` works on the same computer only.
 </Note>
+
+### Sign In an Application with a QR Code
+
+An application, such as a mobile app, can use the same QR code to get an OAuth2 grant. The application then holds the same access and refresh tokens as after an OAuth2 authorization. It stays signed in when the user logs out of the browser, and the user can remove it under **Profile** > **Apps**.
+
+The QR code carries a URL of the form `https://<phoenix-host>/qr-sign-in#<code>`. The application reads the Phoenix address and the code from that URL, then takes these steps:
+
+1. Register an OAuth2 client with the grant type `urn:ietf:params:oauth:grant-type:device_code`, through [dynamic client registration](#oauth2-authorization-server) at `POST /oauth2/register`. Include `refresh_token` in `grant_types` to refresh the tokens later.
+2. Claim the sign-in request with the code and the client ID, and show the two-digit `confirmation_code` to the user.
+
+   ```bash
+   curl -X POST https://<phoenix-host>/auth/qr-sign-in/claim \
+     -H "Content-Type: application/json" \
+     -d '{"code": "<code>", "client_id": "<client-id>"}'
+   ```
+
+   ```json
+   {
+     "confirmation_code": "42",
+     "device_code": "<device-code>",
+     "expires_in": 180,
+     "interval": 5
+   }
+   ```
+
+3. The user enters the number on the signed-in device, which shows the name of the application, and selects **Approve sign-in**.
+4. Request the tokens at the token endpoint every `interval` seconds.
+
+   ```bash
+   curl -X POST https://<phoenix-host>/oauth2/token \
+     -d grant_type=urn:ietf:params:oauth:grant-type:device_code \
+     -d device_code=<device-code> \
+     -d client_id=<client-id>
+   ```
+
+   The response is `400` with `{"error": "authorization_pending"}` until the user approves the request. It is `400` with `{"error": "expired_token"}` when the user denied the request or the request expired. After approval, the response is the same token response as for an authorization code, and the device code cannot be used again.
+
+To find out whether a Phoenix server supports this sign-in before the claim, read `grant_types_supported` in `/.well-known/oauth-authorization-server`. The device code grant type is listed unless `PHOENIX_DISABLE_QR_SIGN_IN=true`. An application cannot sign in this way when the OAuth2 authorization server is turned off with `PHOENIX_ENABLE_OAUTH2_AUTHORIZATION_SERVER=false`.
 
 ## Password Recovery
 
