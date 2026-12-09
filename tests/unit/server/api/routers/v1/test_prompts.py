@@ -132,7 +132,7 @@ class TestPrompts:
                 ],
             },
         )
-        assert response.status_code == 200, response.text
+        assert response.status_code == 201, response.text
         version_id = from_global_id_with_expected_type(
             GlobalID.from_id(response.json()["data"]["id"]), PromptVersion.__name__
         )
