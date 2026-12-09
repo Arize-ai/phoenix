@@ -697,6 +697,22 @@ _SPAN_TIME_RANGE_CASES = [
         id="naive-datetime-min",
     ),
     pytest.param(
+        "Asia/Kolkata",
+        datetime.min,
+        datetime(2026, 12, 7, 12, 0),
+        "0001-01-01T00:00:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="naive-datetime-min-east-of-utc",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 1, 15, 12, 0),
+        datetime.max,
+        "2026-01-15T20:00:00+00:00",
+        "9999-12-31T23:59:59.999999+00:00",
+        id="naive-datetime-max-west-of-utc",
+    ),
+    pytest.param(
         "America/Los_Angeles",
         datetime(2026, 12, 7, 11, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))),
         datetime(2026, 12, 7, 6, 30, tzinfo=timezone.utc),

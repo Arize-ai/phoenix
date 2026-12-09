@@ -32,4 +32,10 @@ def normalize_datetime(
                 # or pre-1970 dates on Windows); fall back to the current local offset.
                 local_tz = datetime.now(timezone.utc).astimezone().tzinfo
         dt = dt.replace(tzinfo=local_tz)
-    return dt.astimezone(timezone.utc)
+    try:
+        return dt.astimezone(timezone.utc)
+    except OverflowError:
+        offset = dt.utcoffset()
+        if offset is not None and offset.total_seconds() > 0:
+            return datetime.min.replace(tzinfo=timezone.utc)
+        return datetime.max.replace(tzinfo=timezone.utc)
