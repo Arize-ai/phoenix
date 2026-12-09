@@ -1,4 +1,5 @@
 # type: ignore
+import asyncio
 import json
 import warnings
 from typing import Any, Dict, List, Optional
@@ -1937,6 +1938,28 @@ class TestEvaluateDataframe:
         assert exec_details[0]["status"] == "COMPLETED"
         assert exec_details[1]["status"] == "FAILED"
         assert len(exec_details[1]["exceptions"]) > 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("concurrency", [0, -1])
+    async def test_async_evaluate_dataframe_rejects_nonpositive_concurrency(
+        self, concurrency: int
+    ) -> None:
+        from phoenix.evals import async_evaluate_dataframe
+
+        @create_evaluator(name="text_length", kind="code")
+        def text_length(text: str) -> int:
+            return len(text)
+
+        with pytest.raises(ValueError, match="concurrency must be at least 1"):
+            await asyncio.wait_for(
+                async_evaluate_dataframe(
+                    dataframe=pd.DataFrame({"text": ["hello"]}),
+                    evaluators=[text_length],
+                    concurrency=concurrency,
+                    hide_tqdm_bar=True,
+                ),
+                timeout=1,
+            )
 
     @pytest.mark.asyncio
     async def test_async_evaluate_dataframe_with_failures(self):

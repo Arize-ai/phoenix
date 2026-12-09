@@ -1791,8 +1791,8 @@ async def async_evaluate_dataframe(
             and passed to each evaluator.
         evaluators: List of evaluators to apply to each row. Input mapping should be
             already bound via `bind_evaluator` or column names should match evaluator input fields.
-        concurrency: Optional number of concurrent consumers. If None, uses AsyncExecutor's default
-            (3).
+        concurrency: Optional positive number of concurrent consumers. If None, uses
+            AsyncExecutor's default (3).
         tqdm_bar_format: Optional format string for the progress bar. If None, use the default
             formatter.
         hide_tqdm_bar: Optional flag to control whether to hide the progress bar. If None, the
