@@ -77,6 +77,7 @@ const PEEK_EASE_WIDTH = 32;
  * `gutter`, they shrink, never below `minPanelWidth`, just enough to keep
  * that much showing against the strip's edge, easing in over
  * {@link PEEK_EASE_WIDTH} so the width changes continuously with the strip.
+ * A lone panel has nothing to peek, so it scrolls only below `minPanelWidth`.
  */
 export function getOverflowingPanelWidth({
   stripWidth,
@@ -93,6 +94,9 @@ export function getOverflowingPanelWidth({
   peekWidth: number;
   gutter?: number;
 }): number | null {
+  if (panelCount <= 1) {
+    return stripWidth >= 2 * gutter + minPanelWidth ? null : minPanelWidth;
+  }
   const restingWidth = minPanelWidth + gap + peekWidth;
   const requiredWidth =
     2 * gutter + panelCount * restingWidth + (panelCount - 1) * gap;
@@ -124,4 +128,71 @@ export function getOverflowingPanelWidth({
   }
   const easeProgress = (availableWidth - easeStart) / PEEK_EASE_WIDTH;
   return Math.max(minPanelWidth, restingWidth - easeProgress * shrinkDepth);
+}
+
+/** Below this many panels the peek alone shows there is more to scroll to */
+const MIN_PANELS_FOR_POSITION_MARKS = 3;
+
+/** How a strip lays out its panels at one width and scroll offset. */
+export type StripLayout = {
+  /** Each panel's width while the strip scrolls; null while they all fit */
+  overflowingPanelWidth: number | null;
+  firstVisibleIndex: number;
+  lastVisibleIndex: number;
+  hasPositionMarks: boolean;
+};
+
+/**
+ * Sizes a strip's panels for its width with {@link getOverflowingPanelWidth}
+ * and finds the panels in view at its scroll offset with
+ * {@link getVisiblePanelRange}. A scrolling strip of three or more panels
+ * shows position marks.
+ */
+export function getStripLayout({
+  stripWidth,
+  scrollLeft,
+  panelCount,
+  minPanelWidth,
+  gap,
+  peekWidth,
+  gutter,
+}: {
+  stripWidth: number;
+  scrollLeft: number;
+  panelCount: number;
+  minPanelWidth: number;
+  gap: number;
+  peekWidth: number;
+  gutter: number;
+}): StripLayout {
+  const overflowingPanelWidth = getOverflowingPanelWidth({
+    stripWidth,
+    panelCount,
+    minPanelWidth,
+    gap,
+    peekWidth,
+    gutter,
+  });
+  const contentWidth =
+    overflowingPanelWidth == null
+      ? stripWidth
+      : 2 * gutter +
+        panelCount * overflowingPanelWidth +
+        (panelCount - 1) * gap;
+  const { firstIndex, lastIndex } = getVisiblePanelRange({
+    scrollLeft,
+    viewportWidth: stripWidth,
+    contentWidth,
+    panelCount,
+    gap,
+    gutter,
+  });
+  return {
+    overflowingPanelWidth,
+    firstVisibleIndex: firstIndex,
+    lastVisibleIndex: lastIndex,
+    hasPositionMarks:
+      overflowingPanelWidth != null &&
+      panelCount >= MIN_PANELS_FOR_POSITION_MARKS,
+  };
 }

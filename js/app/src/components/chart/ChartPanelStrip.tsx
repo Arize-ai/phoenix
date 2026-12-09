@@ -10,19 +10,13 @@ import { useRef, useState } from "react";
 import { Skeleton, View } from "@phoenix/components";
 
 import { CHART_MIN_WIDTH } from "./ChartPanel";
-import {
-  getOverflowingPanelWidth,
-  getVisiblePanelRange,
-} from "./chartPanelStripPosition";
+import { getStripLayout, type StripLayout } from "./chartPanelStripPosition";
 
 /** The gap between panels, in sync with `--global-dimension-size-100` */
 const CHART_GAP = 8;
 
 /** How much of the next panel shows past the gap while the strip scrolls */
 const CHART_PEEK_WIDTH = 16;
-
-/** Below this many panels the peek alone shows there is more to scroll to */
-const MIN_PANELS_FOR_POSITION_MARKS = 3;
 
 /** The page gutter, in sync with `--global-dimension-size-200` */
 const PAGE_GUTTER = 16;
@@ -102,13 +96,6 @@ const chartPanelStripCSS = css`
   }
 `;
 
-type StripLayout = {
-  /** Each panel's width while the strip scrolls; null while they all fit */
-  overflowingPanelWidth: number | null;
-  firstVisibleIndex: number;
-  lastVisibleIndex: number;
-};
-
 /**
  * Sizes the strip's panels for its width and tracks which of them are in
  * view, re-measuring on scroll, on resize, and after every commit (panels
@@ -127,6 +114,7 @@ function useStripLayout({
     overflowingPanelWidth: null,
     firstVisibleIndex: 0,
     lastVisibleIndex: chartCount - 1,
+    hasPositionMarks: false,
   });
 
   const update = () => {
@@ -135,39 +123,22 @@ function useStripLayout({
     if (!scroller || scroller.clientWidth === 0) {
       return;
     }
-    const { scrollLeft, clientWidth } = scroller;
-    const overflowingPanelWidth = getOverflowingPanelWidth({
-      stripWidth: clientWidth,
+    const next = getStripLayout({
+      stripWidth: scroller.clientWidth,
+      scrollLeft: scroller.scrollLeft,
       panelCount: chartCount,
       minPanelWidth: CHART_MIN_WIDTH,
       gap: CHART_GAP,
       peekWidth: CHART_PEEK_WIDTH,
       gutter,
     });
-    const contentWidth =
-      overflowingPanelWidth == null
-        ? clientWidth
-        : 2 * gutter +
-          chartCount * overflowingPanelWidth +
-          (chartCount - 1) * CHART_GAP;
-    const { firstIndex, lastIndex } = getVisiblePanelRange({
-      scrollLeft,
-      viewportWidth: clientWidth,
-      contentWidth,
-      panelCount: chartCount,
-      gap: CHART_GAP,
-      gutter,
-    });
     setLayout((previous) =>
-      previous.overflowingPanelWidth === overflowingPanelWidth &&
-      previous.firstVisibleIndex === firstIndex &&
-      previous.lastVisibleIndex === lastIndex
+      previous.overflowingPanelWidth === next.overflowingPanelWidth &&
+      previous.firstVisibleIndex === next.firstVisibleIndex &&
+      previous.lastVisibleIndex === next.lastVisibleIndex &&
+      previous.hasPositionMarks === next.hasPositionMarks
         ? previous
-        : {
-            overflowingPanelWidth,
-            firstVisibleIndex: firstIndex,
-            lastVisibleIndex: lastIndex,
-          }
+        : next
     );
   };
 
@@ -220,8 +191,12 @@ export function ChartPanelStrip({
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const gutter = hasPageGutters ? PAGE_GUTTER : 0;
-  const { overflowingPanelWidth, firstVisibleIndex, lastVisibleIndex } =
-    useStripLayout({ scrollerRef, chartCount, gutter });
+  const {
+    overflowingPanelWidth,
+    firstVisibleIndex,
+    lastVisibleIndex,
+    hasPositionMarks,
+  } = useStripLayout({ scrollerRef, chartCount, gutter });
   const isOverflowing = overflowingPanelWidth != null;
 
   const scrollPanelIntoView = (panelIndex: number) => {
@@ -240,7 +215,7 @@ export function ChartPanelStrip({
   return (
     <View height="100%" overflow="visible" position="relative" zIndex={2}>
       <div css={chartPanelStripCSS} data-marks-above={hasRoomForMarksAbove}>
-        {isOverflowing && chartCount >= MIN_PANELS_FOR_POSITION_MARKS ? (
+        {hasPositionMarks ? (
           // Pointer-only shortcut: keyboard users scroll the focused strip
           // with arrow keys, and screen readers read every panel in order, so
           // the marks stay out of the tab order and the accessibility tree.
@@ -270,7 +245,8 @@ export function ChartPanelStrip({
                 // Fixed rather than tracking the scroll position, since some
                 // screen readers re-announce a focused element whose name
                 // changes, which would talk over arrow-key scrolling
-                "aria-label": `${chartCount} charts`,
+                "aria-label":
+                  chartCount === 1 ? "1 chart" : `${chartCount} charts`,
                 tabIndex: 0,
               }
             : {})}
