@@ -78,6 +78,12 @@ const chartPanelStripCSS = css`
     padding-bottom: 3px;
   }
 
+  /* With 16px free above, the marks sit entirely in it and the panels keep
+     their place: 8px above the bars, 6px between them and the panels */
+  &[data-marks-above="true"] .chart-panel-strip__position {
+    margin-top: -11px;
+  }
+
   .chart-panel-strip__position-mark {
     all: unset;
     box-sizing: content-box;
@@ -194,6 +200,7 @@ export const CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS = 230;
 export function ChartPanelStrip({
   chartCount,
   hasPageGutters = false,
+  hasRoomForMarksAbove = false,
   children,
 }: {
   /** How many chart panels `children` renders */
@@ -204,6 +211,11 @@ export function ChartPanelStrip({
    * container's edge instead of being cut off at a gutter.
    */
   hasPageGutters?: boolean;
+  /**
+   * The strip sits below at least `--global-dimension-size-200` of free space,
+   * which then holds the position marks so they do not push the panels down.
+   */
+  hasRoomForMarksAbove?: boolean;
   children: ReactNode;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -227,7 +239,7 @@ export function ChartPanelStrip({
 
   return (
     <View height="100%" overflow="visible" position="relative" zIndex={2}>
-      <div css={chartPanelStripCSS}>
+      <div css={chartPanelStripCSS} data-marks-above={hasRoomForMarksAbove}>
         {isOverflowing && chartCount >= MIN_PANELS_FOR_POSITION_MARKS ? (
           // Pointer-only shortcut: keyboard users scroll the focused strip
           // with arrow keys, and screen readers read every panel in order, so
