@@ -10,10 +10,7 @@ import { escapeFieldNameForReactHookForm } from "@phoenix/components/evaluators/
 import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/SwitchableEvaluatorInput";
 import { dropPathsShadowedByLiterals } from "@phoenix/components/evaluators/utils";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import type {
-  EvaluatorInputMapping as EvaluatorInputMappingValue,
-  EvaluatorRecordKind,
-} from "@phoenix/types";
+import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
  * Where the evaluator's declared variables are read from on the record it
@@ -32,7 +29,6 @@ export const EvaluatorRecordInputMapping = ({
   requiredVariables,
   emptyState,
   canDescribeInputs = true,
-  filterInitialMapping = keepInputMapping,
 }: {
   recordKind: EvaluatorRecordKind;
   /**
@@ -50,26 +46,15 @@ export const EvaluatorRecordInputMapping = ({
    * shows its descriptions without the link to edit them.
    */
   canDescribeInputs?: boolean;
-  /**
-   * Drops paths the saved mapping holds that cannot apply to this record
-   * kind, before the rows are built from it.
-   */
-  filterInitialMapping?: (
-    inputMapping: EvaluatorInputMappingValue
-  ) => EvaluatorInputMappingValue;
 }) => {
   const variables = useEvaluatorInputVariables();
   const allowsLiteral = recordKind === "dataset";
   const { control, getValues, setValue } = useEvaluatorInputMappingControlsForm(
     {
       pruneEmptyEntries: true,
-      // Mounted under a key of the record kind, so switching what the evaluator
-      // runs on rebuilds these rows without the previous record kind's paths in
-      // them.
-      filterInitialMapping: (inputMapping) =>
-        allowsLiteral
-          ? filterInitialMapping(inputMapping)
-          : dropPathsShadowedByLiterals(filterInitialMapping(inputMapping)),
+      filterInitialMapping: allowsLiteral
+        ? undefined
+        : dropPathsShadowedByLiterals,
       declaredVariables: variables,
       pathsReplaceLiterals: !allowsLiteral,
     }
@@ -156,12 +141,6 @@ export const EvaluatorRecordInputMapping = ({
     </div>
   );
 };
-
-function keepInputMapping(
-  inputMapping: EvaluatorInputMappingValue
-): EvaluatorInputMappingValue {
-  return inputMapping;
-}
 
 const mappingRowsCSS = css`
   display: flex;

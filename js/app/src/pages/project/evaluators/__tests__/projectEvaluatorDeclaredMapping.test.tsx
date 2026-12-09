@@ -10,10 +10,10 @@ import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/EvaluatorInputMapping";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
 import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { ProjectEvaluatorInputMappingDock } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import type { EvaluatorStoreInstance } from "@phoenix/store/evaluatorStore";
 
 vi.mock("@phoenix/components/evaluators/EvaluatorPathField", () => ({
@@ -208,7 +208,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               <EvaluatorInputVariablesContext.Provider
                 value={declaredVariables}
               >
-                <ProjectEvaluatorInputMappingDock
+                <EvaluatorRecordInputMappingDock
                   recordKind="span"
                   evaluatorKind={evaluatorKind}
                 />

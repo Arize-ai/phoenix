@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useId } from "react";
 
 import {
@@ -12,17 +12,12 @@ import {
 } from "@phoenix/components";
 import { DecisionEvaluatorForm } from "@phoenix/components/evaluators/decision/DecisionEvaluatorForm";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
-import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { LLMEvaluatorForm } from "@phoenix/components/evaluators/LLMEvaluatorForm";
 import { formatEvaluationTargetPlural } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { ProjectEvaluatorScopeFieldGroup } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields";
-import {
-  dropOtherRecordKindPathMappings,
-  type ProjectEvaluatorScope,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
+import type { ProjectEvaluatorScope } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 
 /** Scope-editing props shared by every left definition panel. */
 type ProjectEvaluatorScopeProps = {
@@ -118,7 +113,7 @@ export const ProjectEvaluatorAdvancedSection = ({
 /**
  * The left definition panel for an LLM project evaluator; the matching-record
  * test bench lives in {@link ProjectEvaluatorScopePanel} and the input
- * mapping in {@link ProjectEvaluatorInputMappingDock}, pinned under this.
+ * mapping in `EvaluatorRecordInputMappingDock`, pinned under this.
  *
  * The layout mirrors the dataset evaluator form: name and description, then
  * target, sampling, and the record filter, then the prompt with the annotation
@@ -138,34 +133,13 @@ export const ProjectLlmEvaluatorFormSections = (
 };
 
 /**
- * The {@link EvaluatorRecordInputMappingDock} of a project evaluator form. A
- * project evaluator can be moved to another record kind, so the saved
- * mapping is cleared of paths into the previous kind's metadata.
- */
-export const ProjectEvaluatorInputMappingDock = (
-  props: Omit<
-    ComponentProps<typeof EvaluatorRecordInputMappingDock>,
-    "recordKind" | "filterInitialMapping"
-  > & { recordKind: ProjectEvaluatorRecordKind }
-) => {
-  return (
-    <EvaluatorRecordInputMappingDock
-      {...props}
-      filterInitialMapping={(inputMapping) =>
-        dropOtherRecordKindPathMappings(inputMapping, props.recordKind)
-      }
-    />
-  );
-};
-
-/**
  * The left definition panel for a code project evaluator. When authoring code
  * (`codeDefinition` given) it is laid out the same way as
  * {@link ProjectLlmEvaluatorFormSections}: name and description, then the
  * scope, then the code authoring fields. When attaching an existing evaluator
  * there is no name to edit, so a summary card of that evaluator stands in for
  * the name, and the scope follows it. The input mapping is docked under
- * either layout by {@link ProjectEvaluatorInputMappingDock}.
+ * either layout by `EvaluatorRecordInputMappingDock`.
  */
 export const ProjectCodeEvaluatorFormSections = ({
   codeEvaluatorName,

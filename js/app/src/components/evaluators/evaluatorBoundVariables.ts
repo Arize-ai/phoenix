@@ -1,4 +1,5 @@
 import type {
+  EvaluatorInputMapping,
   EvaluatorRecordKind,
   ProjectEvaluatorRecordKind,
 } from "@phoenix/types";
@@ -181,4 +182,40 @@ export function getEvaluatorMetadataEntryNames(
   return new Set(
     getEvaluatorMetadataEntries(recordKind).map(({ name }) => name)
   );
+}
+
+/**
+ * Drops paths rooted at a `metadata` name the new record kind does not carry —
+ * a path that matches nothing fails the evaluation server-side.
+ */
+export function dropOtherRecordKindPathMappings({
+  inputMapping,
+  recordKind,
+}: {
+  inputMapping: EvaluatorInputMapping;
+  recordKind: ProjectEvaluatorRecordKind;
+}): EvaluatorInputMapping {
+  const ownNames = getEvaluatorMetadataEntryNames(recordKind);
+  const staleNames = EVALUATOR_RECORD_KINDS.filter(
+    (otherRecordKind) => otherRecordKind !== recordKind
+  )
+    .flatMap((otherRecordKind) => [
+      ...getEvaluatorMetadataEntryNames(otherRecordKind),
+    ])
+    .filter((name) => !ownNames.has(name));
+  const pathMapping = Object.fromEntries(
+    Object.entries(inputMapping.pathMapping).filter(
+      ([, path]) =>
+        !staleNames.some((name) => isPathRootedAt(path, `metadata.${name}`))
+    )
+  );
+  return { ...inputMapping, pathMapping };
+}
+
+function isPathRootedAt(path: string, root: string): boolean {
+  if (!path.startsWith(root)) {
+    return false;
+  }
+  const next = path.charAt(root.length);
+  return next === "" || next === "." || next === "[";
 }

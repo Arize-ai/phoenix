@@ -1,7 +1,6 @@
 import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilterRootScopeConstants";
 
 import {
-  dropOtherRecordKindPathMappings,
   getDefaultProjectEvaluatorFilterCondition,
   isSameInputMapping,
   PROJECT_EVALUATOR_TARGETS,
@@ -62,55 +61,6 @@ describe("toProjectEvaluatorSamplingFraction", () => {
     [150, 1],
   ])("clamps %s percent to %s", (percent, expected) => {
     expect(toProjectEvaluatorSamplingFraction(percent)).toBe(expected);
-  });
-});
-
-describe("dropOtherRecordKindPathMappings", () => {
-  it("drops paths rooted at the record kind the evaluator no longer runs on", () => {
-    expect(
-      dropOtherRecordKindPathMappings(
-        {
-          literalMapping: { rubric: "helpfulness" },
-          pathMapping: {
-            whole: "metadata.attributes",
-            nested: "metadata.attributes.llm.model_name",
-            bracketed: "metadata.attributes['a.b']",
-            scalar: "metadata.latency_ms",
-            similarPrefix: "metadata.attributesX.name",
-            shared: "metadata.start_time",
-            kept: "metadata.turns[0].input",
-            slot: "metadata.first_input",
-          },
-        },
-        "session"
-      )
-    ).toEqual({
-      literalMapping: { rubric: "helpfulness" },
-      pathMapping: {
-        similarPrefix: "metadata.attributesX.name",
-        shared: "metadata.start_time",
-        kept: "metadata.turns[0].input",
-        slot: "metadata.first_input",
-      },
-    });
-  });
-
-  it("drops session-rooted paths when the evaluator moves to spans", () => {
-    expect(
-      dropOtherRecordKindPathMappings(
-        {
-          literalMapping: {},
-          pathMapping: {
-            stale: "metadata.turns[0].input",
-            kept: "metadata.attributes",
-          },
-        },
-        "span"
-      )
-    ).toEqual({
-      literalMapping: {},
-      pathMapping: { kept: "metadata.attributes" },
-    });
   });
 });
 

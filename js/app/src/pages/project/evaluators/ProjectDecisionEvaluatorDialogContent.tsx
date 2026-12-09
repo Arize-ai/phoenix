@@ -23,6 +23,7 @@ import {
   useDecisionEvaluatorSave,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorSave";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorPreviewOutputConfigsProvider } from "@phoenix/components/evaluators/EvaluatorPreviewOutputConfigsContext";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
@@ -41,10 +42,7 @@ import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { ProjectDecisionEvaluatorDialogContentCreateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentCreateMutation.graphql";
 import type { ProjectDecisionEvaluatorDialogContentUpdateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentUpdateMutation.graphql";
-import {
-  ProjectDecisionEvaluatorFormSections,
-  ProjectEvaluatorInputMappingDock,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectDecisionEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   getProjectEvaluatorSubmitRefusal,
@@ -189,7 +187,7 @@ function ProjectDecisionEvaluatorLayout({
         )}
         left={definition}
         leftDock={
-          <ProjectEvaluatorInputMappingDock
+          <EvaluatorRecordInputMappingDock
             recordKind={recordKind}
             evaluatorKind="decision"
             canDescribeInputs={false}

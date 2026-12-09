@@ -1,7 +1,3 @@
-import {
-  EVALUATOR_RECORD_KINDS,
-  getEvaluatorMetadataEntryNames,
-} from "@phoenix/components/evaluators/evaluatorBoundVariables";
 import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
 import type { EvaluationTarget } from "@phoenix/pages/project/evaluators/__generated__/createProjectLlmEvaluatorMutation.graphql";
 import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilterRootScopeConstants";
@@ -10,31 +6,6 @@ import type {
   ProjectEvaluatorRecordKind,
 } from "@phoenix/types";
 import { assertUnreachable } from "@phoenix/typeUtils";
-
-/**
- * Drops paths rooted at a `metadata` name the new record kind does not carry —
- * a path that matches nothing fails the evaluation server-side.
- */
-export function dropOtherRecordKindPathMappings(
-  inputMapping: EvaluatorInputMapping,
-  recordKind: ProjectEvaluatorRecordKind
-): EvaluatorInputMapping {
-  const ownNames = getEvaluatorMetadataEntryNames(recordKind);
-  const staleNames = EVALUATOR_RECORD_KINDS.filter(
-    (otherRecordKind) => otherRecordKind !== recordKind
-  )
-    .flatMap((otherRecordKind) => [
-      ...getEvaluatorMetadataEntryNames(otherRecordKind),
-    ])
-    .filter((name) => !ownNames.has(name));
-  const pathMapping = Object.fromEntries(
-    Object.entries(inputMapping.pathMapping).filter(
-      ([, path]) =>
-        !staleNames.some((name) => isPathRootedAt(path, `metadata.${name}`))
-    )
-  );
-  return { ...inputMapping, pathMapping };
-}
 
 /**
  * Whether two input mappings carry the same entries, ignoring key order.
@@ -65,14 +36,6 @@ function sortedEntriesJson(mapping: Record<string, unknown> | undefined) {
 }
 
 /** `metadata.turns` and `metadata.turns[0]` are rooted there; `metadata.turnsX` is not. */
-function isPathRootedAt(path: string, root: string): boolean {
-  if (!path.startsWith(root)) {
-    return false;
-  }
-  const next = path.charAt(root.length);
-  return next === "" || next === "." || next === "[";
-}
-
 /**
  * The artifact types a project evaluator can run against. Values are the
  * GraphQL `EvaluationTarget` enum members; `satisfies` fails to compile if the

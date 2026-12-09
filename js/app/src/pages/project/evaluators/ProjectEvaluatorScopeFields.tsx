@@ -16,7 +16,6 @@ import { formatEvaluationTarget } from "@phoenix/pages/project/evaluators/projec
 import { UncommittedFilterContext } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideover";
 import { useProjectEvaluatorPreview } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
-  dropOtherRecordKindPathMappings,
   getDefaultProjectEvaluatorFilterCondition,
   hasEvaluationDelay,
   isProjectEvaluatorTarget,
@@ -84,14 +83,7 @@ export const ProjectEvaluatorScopeFieldGroup = ({
       }));
       const recordKind = toEvaluatorRecordKind(next.targetType);
       if (recordKind !== toEvaluatorRecordKind(scope.targetType)) {
-        const state = evaluatorStore.getState();
-        state.setEvaluatorRecordKind(recordKind);
-        state.setPathMapping(
-          dropOtherRecordKindPathMappings(
-            state.evaluator.inputMapping,
-            recordKind
-          ).pathMapping
-        );
+        evaluatorStore.getState().setEvaluatorRecordKind(recordKind);
       }
     }
     onScopeChange(next);

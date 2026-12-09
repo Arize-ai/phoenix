@@ -18,6 +18,7 @@ import {
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { commitAsync } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
 import {
   buildInputSchemaInput,
@@ -29,10 +30,7 @@ import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { CreateProjectCodeEvaluatorDialogContentMutation } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentMutation.graphql";
 import type { CreateProjectCodeEvaluatorDialogContentQuery } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentQuery.graphql";
-import {
-  ProjectCodeEvaluatorFormSections,
-  ProjectEvaluatorInputMappingDock,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectCodeEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import {
   getProjectEvaluatorSubmitRefusal,
@@ -368,7 +366,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
         />
       }
       leftDock={
-        <ProjectEvaluatorInputMappingDock
+        <EvaluatorRecordInputMappingDock
           recordKind={toEvaluatorRecordKind(scope.targetType)}
           requiredVariables={requiredVariables}
           evaluatorKind="code"

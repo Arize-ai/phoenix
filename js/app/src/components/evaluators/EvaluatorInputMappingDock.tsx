@@ -1,5 +1,5 @@
 import { css } from "@emotion/react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -125,17 +125,12 @@ export const EvaluatorRecordInputMappingDock = ({
   requiredVariables,
   evaluatorKind,
   canDescribeInputs,
-  filterInitialMapping,
 }: {
   recordKind: EvaluatorRecordKind;
   requiredVariables?: readonly string[];
   evaluatorKind: EvaluatorFormKind;
   /** See {@link EvaluatorRecordInputMapping}; defaults to true. */
   canDescribeInputs?: boolean;
-  /** See {@link EvaluatorRecordInputMapping}. */
-  filterInitialMapping?: ComponentProps<
-    typeof EvaluatorRecordInputMapping
-  >["filterInitialMapping"];
 }) => {
   const variables = useEvaluatorInputVariables();
   const unboundVariables = useUnboundRequiredVariables({
@@ -168,7 +163,6 @@ export const EvaluatorRecordInputMappingDock = ({
       <EvaluatorRecordInputMapping
         key={`${recordKind}:${inputMappingRevision}`}
         recordKind={recordKind}
-        filterInitialMapping={filterInitialMapping}
         requiredVariables={requiredVariables}
         canDescribeInputs={canDescribeInputs}
         emptyState={

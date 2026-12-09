@@ -17,6 +17,7 @@ import {
   readDecisionEvaluatorData,
 } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { getEditEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
@@ -38,10 +39,7 @@ import type { EditProjectEvaluatorSlideoverUpdateCodeMutation } from "@phoenix/p
 import type { EditProjectEvaluatorSlideoverUpdateLlmMutation } from "@phoenix/pages/project/evaluators/__generated__/EditProjectEvaluatorSlideoverUpdateLlmMutation.graphql";
 import { ProjectCodeEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectCodeEvaluatorDialogContent";
 import { EditProjectDecisionEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectDecisionEvaluatorDialogContent";
-import {
-  ProjectEvaluatorInputMappingDock,
-  ProjectLlmEvaluatorFormSections,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectLlmEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { convertProjectEvaluatorOutputConfigs } from "@phoenix/pages/project/evaluators/projectEvaluatorOptions";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import { ProjectEvaluatorSlideover } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideover";
@@ -587,7 +585,7 @@ function EditLlmProjectEvaluatorContent({
               />
             }
             formLeftDock={
-              <ProjectEvaluatorInputMappingDock
+              <EvaluatorRecordInputMappingDock
                 recordKind={toEvaluatorRecordKind(scope.targetType)}
                 evaluatorKind="prompt"
               />
