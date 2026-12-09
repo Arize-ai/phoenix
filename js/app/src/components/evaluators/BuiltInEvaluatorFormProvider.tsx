@@ -1,11 +1,8 @@
 import type { ReactNode } from "react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { FormProvider, useForm, useFormContext } from "react-hook-form";
 
-import {
-  useEvaluatorStore,
-  useEvaluatorStoreInstance,
-} from "@phoenix/contexts/EvaluatorContext/useEvaluatorStore";
+import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext/useEvaluatorStore";
 import type { EvaluatorInputMapping } from "@phoenix/types";
 
 export type BuiltInEvaluatorFormValues = EvaluatorInputMapping;
@@ -20,11 +17,14 @@ export const BuiltInEvaluatorFormProvider = ({
   children: ReactNode;
 }) => {
   const store = useEvaluatorStoreInstance();
-  const { pathMapping, literalMapping } = useEvaluatorStore(
-    (state) => state.evaluator.inputMapping
+  const [initialInputMapping] = useState(
+    () => store.getState().evaluator.inputMapping
   );
   const form = useForm<BuiltInEvaluatorFormValues>({
-    defaultValues: { pathMapping, literalMapping },
+    defaultValues: {
+      pathMapping: initialInputMapping.pathMapping,
+      literalMapping: initialInputMapping.literalMapping,
+    },
     mode: "onChange",
   });
   const subscribe = form.subscribe;
