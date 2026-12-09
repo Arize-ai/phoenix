@@ -256,14 +256,25 @@ export function formatBulkTestLabel({
 /** How many leading characters of a hex id to show. */
 export const SHORT_ID_LENGTH = 8;
 
+/** How many trailing characters of a long non-hex id to show. */
+const TRAILING_ID_LENGTH = 6;
+
+/** The longest non-hex id that is shown whole. */
+const MAX_WHOLE_ID_LENGTH = 12;
+
 /**
- * Shortens long hex ids (span and trace ids) to {@link SHORT_ID_LENGTH}
- * characters. Other ids, such as session ids, are often readable names and
- * are returned whole.
+ * Shortens a record id for display. Long hex ids (span and trace ids) keep
+ * their first {@link SHORT_ID_LENGTH} characters. Other long ids, such as
+ * dataset example ids, keep their last {@link TRAILING_ID_LENGTH} characters
+ * after an ellipsis, as `IdTruncate` does, because ids in one dataset often
+ * share a prefix and differ only at the end. Short ids are returned whole.
  */
 export function shortenRecordId(recordId: string): string {
-  return /^[0-9a-f]{16,}$/i.test(recordId)
-    ? recordId.slice(0, SHORT_ID_LENGTH)
+  if (/^[0-9a-f]{16,}$/i.test(recordId)) {
+    return recordId.slice(0, SHORT_ID_LENGTH);
+  }
+  return recordId.length > MAX_WHOLE_ID_LENGTH
+    ? `…${recordId.slice(-TRAILING_ID_LENGTH)}`
     : recordId;
 }
 

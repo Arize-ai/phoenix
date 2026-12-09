@@ -36,6 +36,7 @@ import {
   type RecordedRunEntry,
   type RecordedRunRow,
   SAMPLE_ROW_KEY,
+  shortenRecordId,
   summarizeRecordedRuns,
   toReadableValue,
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
@@ -275,7 +276,7 @@ function DatasetExamplesBench({
         original.row.isSample ? null : (
           <IDBadge
             id={original.row.recordId}
-            label={original.row.recordId}
+            label={shortenRecordId(original.row.recordId)}
             variant="quiet"
             tooltipText="Copy Example ID"
           />
