@@ -114,7 +114,7 @@ describe("built-in dataset evaluator forms", () => {
     container.remove();
   });
 
-  /** The evaluator's inputs and settings, under one shared form as in the dialog. */
+  /** The evaluator's arguments, under the form provider as in the dialog. */
   const render = async ({
     name,
     inputMapping = { pathMapping: {}, literalMapping: {} },
@@ -135,11 +135,10 @@ describe("built-in dataset evaluator forms", () => {
         >
           {({ store: storeInstance }) => {
             store = storeInstance;
-            const { Inputs, Settings } = getBuiltInEvaluatorFormParts(name);
+            const { Arguments } = getBuiltInEvaluatorFormParts(name);
             return (
               <BuiltInEvaluatorFormProvider>
-                <Inputs />
-                <Settings />
+                <Arguments />
               </BuiltInEvaluatorFormProvider>
             );
           }}
@@ -227,7 +226,7 @@ describe("built-in dataset evaluator forms", () => {
     });
   });
 
-  it("keeps an input mapped in the dock when a setting changes afterwards", async () => {
+  it("keeps a mapped input when a setting changes afterwards", async () => {
     await render({ name: "exact_match" });
     await act(async () => {
       await userEvent.type(getPathField("Expected")!, "reference.answer");

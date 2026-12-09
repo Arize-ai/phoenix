@@ -9,31 +9,26 @@ const VALIDATED_FIELD_NAMES = [
   "literalMapping.words",
 ] as const;
 
-export const ContainsEvaluatorInputs = () => (
-  <>
-    <BuiltInEvaluatorInputField
-      variableName="text"
-      label="Text"
-      literalPlaceholder="Enter literal text value"
-      isRequired
-    />
-    <BuiltInEvaluatorInputField
-      variableName="words"
-      label="Words"
-      defaultMode="literal"
-      literalPlaceholder="e.g. word1, word2, word3"
-      isRequired
-    />
-  </>
-);
-
-export const ContainsEvaluatorSettings = () => {
+export const ContainsEvaluatorArguments = () => {
   useBuiltInEvaluatorValidator({
     validatorKey: "containsFields",
     fieldNames: VALIDATED_FIELD_NAMES,
   });
   return (
     <>
+      <BuiltInEvaluatorInputField
+        variableName="text"
+        label="Text"
+        literalPlaceholder="Enter literal text value"
+        isRequired
+      />
+      <BuiltInEvaluatorInputField
+        variableName="words"
+        label="Words"
+        defaultMode="literal"
+        literalPlaceholder="e.g. word1, word2, word3"
+        isRequired
+      />
       <BuiltInEvaluatorSettingSwitch
         argumentName="case_sensitive"
         label="Case sensitive"

@@ -15,35 +15,32 @@ const VALIDATED_FIELD_NAMES = [
   "literalMapping.actual",
 ] as const;
 
-export const JSONDistanceEvaluatorInputs = () => (
-  <>
-    <BuiltInEvaluatorInputField
-      variableName="expected"
-      label="Expected"
-      literalPlaceholder="Enter expected JSON"
-      isRequired
-    />
-    <BuiltInEvaluatorInputField
-      variableName="actual"
-      label="Actual"
-      literalPlaceholder="Enter actual JSON"
-      isRequired
-    />
-  </>
-);
-
-export const JSONDistanceEvaluatorSettings = () => {
+export const JSONDistanceEvaluatorArguments = () => {
   useBuiltInEvaluatorValidator({
     validatorKey: "jsonDistanceFields",
     fieldNames: VALIDATED_FIELD_NAMES,
   });
   return (
-    <BuiltInEvaluatorSettingSwitch
-      argumentName="parse_strings"
-      label="Parse strings as JSON"
-      description="When enabled, string inputs are parsed as JSON before comparison. When disabled, inputs are compared as-is."
-      defaultValue={true}
-    />
+    <>
+      <BuiltInEvaluatorInputField
+        variableName="expected"
+        label="Expected"
+        literalPlaceholder="Enter expected JSON"
+        isRequired
+      />
+      <BuiltInEvaluatorInputField
+        variableName="actual"
+        label="Actual"
+        literalPlaceholder="Enter actual JSON"
+        isRequired
+      />
+      <BuiltInEvaluatorSettingSwitch
+        argumentName="parse_strings"
+        label="Parse strings as JSON"
+        description="When enabled, string inputs are parsed as JSON before comparison. When disabled, inputs are compared as-is."
+        defaultValue={true}
+      />
+    </>
   );
 };
 

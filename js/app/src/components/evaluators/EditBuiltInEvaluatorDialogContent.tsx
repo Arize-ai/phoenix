@@ -1,22 +1,16 @@
 import { useState } from "react";
 
-import { Flex, Text } from "@phoenix/components";
-import {
-  type BuiltInEvaluatorFormParts,
-  getBuiltInEvaluatorFormParts,
-} from "@phoenix/components/evaluators/builtInEvaluatorFormParts";
+import { Flex } from "@phoenix/components";
+import { getBuiltInEvaluatorFormParts } from "@phoenix/components/evaluators/builtInEvaluatorFormParts";
 import { BuiltInEvaluatorFormProvider } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
 import { BuiltInEvaluatorOutputConfig } from "@phoenix/components/evaluators/BuiltInEvaluatorOutputConfig";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { getEditEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { EvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
-import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
-import { useUnboundRequiredVariables } from "@phoenix/components/evaluators/useUnboundRequiredVariables";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
@@ -44,7 +38,7 @@ export const EditBuiltInEvaluatorDialogContent = ({
   );
   const formParts = getBuiltInEvaluatorFormParts(builtInEvaluatorName);
   const [savedName] = useState(() => store.getState().evaluator.name);
-  const { Settings, CodeBlock } = formParts;
+  const { Arguments, CodeBlock } = formParts;
   const requiredVariables =
     jsonSchemaZodSchema.safeParse(evaluatorInputSchema).data?.required ?? [];
   const [showValidationError, setShowValidationError] = useState(false);
@@ -91,22 +85,16 @@ export const EditBuiltInEvaluatorDialogContent = ({
             <EvaluatorNameAndDescriptionFields isNameRequired />
             <Flex direction="column" gap="size-200">
               <EvaluatorSectionHeader
-                title="Evaluator Settings"
-                description="Options passed to the built-in evaluator on every run."
+                title="Evaluator Arguments"
+                description="Map each input to a path on the example or a fixed value, and choose how the evaluator compares them."
               />
               <Flex direction="column" gap="size-100">
-                <Settings />
+                <Arguments />
               </Flex>
               <BuiltInEvaluatorOutputConfig />
               <CodeBlock />
             </Flex>
           </>
-        }
-        leftDock={
-          <BuiltInEvaluatorInputMappingDock
-            formParts={formParts}
-            requiredVariables={requiredVariables}
-          />
         }
         right={
           <DatasetEvaluatorTestBench
@@ -116,39 +104,5 @@ export const EditBuiltInEvaluatorDialogContent = ({
         }
       />
     </BuiltInEvaluatorFormProvider>
-  );
-};
-
-/**
- * The inputs a built-in evaluator reads from the example, in the same docked
- * Input Mapping section as the other evaluator forms.
- */
-const BuiltInEvaluatorInputMappingDock = ({
-  formParts: { Inputs },
-  requiredVariables,
-}: {
-  formParts: BuiltInEvaluatorFormParts;
-  requiredVariables: readonly string[];
-}) => {
-  const variables = useEvaluatorInputVariables();
-  const unboundVariables = useUnboundRequiredVariables({
-    variables,
-    requiredVariables,
-    recordKind: "dataset",
-  });
-  return (
-    <EvaluatorInputMappingDock
-      title="Input Mapping"
-      unboundCount={unboundVariables.length}
-      testId="evaluator-mapping-dock"
-    >
-      <Text size="S" color="text-500">
-        Map each input to a path on the example, or switch it to Text to pass
-        the same value for every example.
-      </Text>
-      <Flex direction="column" gap="size-100">
-        <Inputs />
-      </Flex>
-    </EvaluatorInputMappingDock>
   );
 };

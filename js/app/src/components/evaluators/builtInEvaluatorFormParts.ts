@@ -1,41 +1,27 @@
 import type { ComponentType } from "react";
 
 import { ContainsEvaluatorCodeBlock } from "@phoenix/components/evaluators/ContainsEvaluatorCodeBlock";
-import {
-  ContainsEvaluatorInputs,
-  ContainsEvaluatorSettings,
-} from "@phoenix/components/evaluators/ContainsEvaluatorForm";
+import { ContainsEvaluatorArguments } from "@phoenix/components/evaluators/ContainsEvaluatorForm";
 import { ExactMatchEvaluatorCodeBlock } from "@phoenix/components/evaluators/ExactMatchEvaluatorCodeBlock";
-import {
-  ExactMatchEvaluatorInputs,
-  ExactMatchEvaluatorSettings,
-} from "@phoenix/components/evaluators/ExactMatchEvaluatorForm";
+import { ExactMatchEvaluatorArguments } from "@phoenix/components/evaluators/ExactMatchEvaluatorForm";
 import {
   JSONDistanceEvaluatorFormCodeBlock,
-  JSONDistanceEvaluatorInputs,
-  JSONDistanceEvaluatorSettings,
+  JSONDistanceEvaluatorArguments,
 } from "@phoenix/components/evaluators/JSONDistanceEvaluatorForm";
 import { LevenshteinDistanceEvaluatorCodeBlock } from "@phoenix/components/evaluators/LevenshteinDistanceEvaluatorCodeBlock";
-import {
-  LevenshteinDistanceEvaluatorInputs,
-  LevenshteinDistanceEvaluatorSettings,
-} from "@phoenix/components/evaluators/LevenshteinDistanceEvaluatorForm";
+import { LevenshteinDistanceEvaluatorArguments } from "@phoenix/components/evaluators/LevenshteinDistanceEvaluatorForm";
 import { RegexEvaluatorCodeBlock } from "@phoenix/components/evaluators/RegexEvaluatorCodeBlock";
-import {
-  RegexEvaluatorInputs,
-  RegexEvaluatorSettings,
-} from "@phoenix/components/evaluators/RegexEvaluatorForm";
+import { RegexEvaluatorArguments } from "@phoenix/components/evaluators/RegexEvaluatorForm";
 
 /**
- * A built-in evaluator's form, in the pieces the dialog places: the inputs it
- * reads from the example go in the mapping dock, its settings and code in the
- * form body. All render under a `BuiltInEvaluatorFormProvider`.
+ * A built-in evaluator's form, in the pieces the dialog places. All render
+ * under a `BuiltInEvaluatorFormProvider`.
  */
 export type BuiltInEvaluatorFormParts = {
-  /** The arguments rendered by `Inputs`, counted by the dock when unmapped. */
+  /** The arguments read from the example rather than set as options. */
   inputVariableNames: readonly string[];
-  Inputs: ComponentType;
-  Settings: ComponentType;
+  /** Every argument, in the order of the evaluator function's parameters. */
+  Arguments: ComponentType;
   CodeBlock: ComponentType;
 };
 
@@ -44,32 +30,27 @@ const BUILT_IN_EVALUATOR_FORM_PARTS: Partial<
 > = {
   contains: {
     inputVariableNames: ["text", "words"],
-    Inputs: ContainsEvaluatorInputs,
-    Settings: ContainsEvaluatorSettings,
+    Arguments: ContainsEvaluatorArguments,
     CodeBlock: ContainsEvaluatorCodeBlock,
   },
   exact_match: {
     inputVariableNames: ["expected", "actual"],
-    Inputs: ExactMatchEvaluatorInputs,
-    Settings: ExactMatchEvaluatorSettings,
+    Arguments: ExactMatchEvaluatorArguments,
     CodeBlock: ExactMatchEvaluatorCodeBlock,
   },
   regex: {
     inputVariableNames: ["text"],
-    Inputs: RegexEvaluatorInputs,
-    Settings: RegexEvaluatorSettings,
+    Arguments: RegexEvaluatorArguments,
     CodeBlock: RegexEvaluatorCodeBlock,
   },
   levenshtein_distance: {
     inputVariableNames: ["expected", "actual"],
-    Inputs: LevenshteinDistanceEvaluatorInputs,
-    Settings: LevenshteinDistanceEvaluatorSettings,
+    Arguments: LevenshteinDistanceEvaluatorArguments,
     CodeBlock: LevenshteinDistanceEvaluatorCodeBlock,
   },
   json_distance: {
     inputVariableNames: ["expected", "actual"],
-    Inputs: JSONDistanceEvaluatorInputs,
-    Settings: JSONDistanceEvaluatorSettings,
+    Arguments: JSONDistanceEvaluatorArguments,
     CodeBlock: JSONDistanceEvaluatorFormCodeBlock,
   },
 };

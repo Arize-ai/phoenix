@@ -11,10 +11,8 @@ import type { EvaluatorInputMapping } from "@phoenix/types";
 export type BuiltInEvaluatorFormValues = EvaluatorInputMapping;
 
 /**
- * One form over a built-in evaluator's input mapping, shared by its inputs in
- * the mapping dock and its settings in the form body, and written back to the
- * evaluator store on every change. A single form keeps the two from writing
- * stale copies of each other's values to the store.
+ * One form over a built-in evaluator's arguments, written back to the
+ * evaluator store's input mapping on every change.
  */
 export const BuiltInEvaluatorFormProvider = ({
   children,

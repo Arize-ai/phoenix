@@ -15,16 +15,7 @@ const VALIDATED_FIELD_NAMES = [
   "literalMapping.text",
 ] as const;
 
-export const RegexEvaluatorInputs = () => (
-  <BuiltInEvaluatorInputField
-    variableName="text"
-    label="Text"
-    literalPlaceholder="Enter text value"
-    isRequired
-  />
-);
-
-export const RegexEvaluatorSettings = () => {
+export const RegexEvaluatorArguments = () => {
   const { control, trigger } = useBuiltInEvaluatorForm();
   useBuiltInEvaluatorValidator({
     validatorKey: "regexFields",
@@ -65,6 +56,12 @@ export const RegexEvaluatorSettings = () => {
             onValidationChange={handleRegexValidationChange}
           />
         )}
+      />
+      <BuiltInEvaluatorInputField
+        variableName="text"
+        label="Text"
+        literalPlaceholder="Enter text value"
+        isRequired
       />
       <BuiltInEvaluatorSettingSwitch
         argumentName="full_match"

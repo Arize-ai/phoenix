@@ -9,34 +9,31 @@ const VALIDATED_FIELD_NAMES = [
   "literalMapping.actual",
 ] as const;
 
-export const LevenshteinDistanceEvaluatorInputs = () => (
-  <>
-    <BuiltInEvaluatorInputField
-      variableName="expected"
-      label="Expected"
-      literalPlaceholder="Enter expected value"
-      isRequired
-    />
-    <BuiltInEvaluatorInputField
-      variableName="actual"
-      label="Actual"
-      literalPlaceholder="Enter actual value"
-      isRequired
-    />
-  </>
-);
-
-export const LevenshteinDistanceEvaluatorSettings = () => {
+export const LevenshteinDistanceEvaluatorArguments = () => {
   useBuiltInEvaluatorValidator({
     validatorKey: "levenshteinFields",
     fieldNames: VALIDATED_FIELD_NAMES,
   });
   return (
-    <BuiltInEvaluatorSettingSwitch
-      argumentName="case_sensitive"
-      label="Case sensitive"
-      description="Whether comparison is case-sensitive."
-      defaultValue={true}
-    />
+    <>
+      <BuiltInEvaluatorInputField
+        variableName="expected"
+        label="Expected"
+        literalPlaceholder="Enter expected value"
+        isRequired
+      />
+      <BuiltInEvaluatorInputField
+        variableName="actual"
+        label="Actual"
+        literalPlaceholder="Enter actual value"
+        isRequired
+      />
+      <BuiltInEvaluatorSettingSwitch
+        argumentName="case_sensitive"
+        label="Case sensitive"
+        description="Whether comparison is case-sensitive."
+        defaultValue={true}
+      />
+    </>
   );
 };
