@@ -23,7 +23,6 @@ import {
   ChartPanelStrip,
 } from "@phoenix/components/chart";
 import { Badge } from "@phoenix/components/core/badge";
-import { Token } from "@phoenix/components/core/token";
 import { useProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import type {
@@ -156,7 +155,7 @@ function ProjectEvaluatorStatusLabel({
   status: ProjectEvaluatorStatus;
 }) {
   return status.isQuiet ? (
-    <Token isQuiet>{status.label}</Token>
+    <Text size="S">{status.label}</Text>
   ) : (
     <Badge variant={status.variant}>{status.label}</Badge>
   );
