@@ -13,7 +13,7 @@ export function DatasetEvaluatorStatusCell() {
   return (
     <TooltipTrigger delay={0}>
       <Focusable>
-        <Token role="button" isQuiet isDisabled>
+        <Token role="button" isQuiet>
           N/A
         </Token>
       </Focusable>

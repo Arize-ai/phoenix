@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("DatasetEvaluatorStatusCell", () => {
-  it("draws N/A as a quiet, disabled token on a focusable trigger", () => {
+  it("draws N/A as a quiet token, not a dimmed one, on a focusable trigger", () => {
     act(() => {
       root.render(
         <ThemeProvider themeMode="dark">
@@ -31,8 +31,9 @@ describe("DatasetEvaluatorStatusCell", () => {
         </ThemeProvider>
       );
     });
-    const token = container.querySelector("[data-quiet][data-disabled]");
+    const token = container.querySelector("[data-quiet]");
     expect(token?.textContent).toBe("N/A");
+    expect(token?.hasAttribute("data-disabled")).toBe(false);
     expect(token?.getAttribute("role")).toBe("button");
     expect(token?.getAttribute("tabindex")).toBe("0");
   });
