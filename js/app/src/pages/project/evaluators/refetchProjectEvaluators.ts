@@ -13,6 +13,7 @@ const query = graphql`
   query refetchProjectEvaluatorsQuery(
     $projectId: ID!
     $first: Int!
+    $filter: ProjectEvaluatorFilter
     $timeRange: TimeRange!
     $scoreTimeRange: TimeRange!
     $scorePreviousTimeRange: TimeRange!
@@ -22,7 +23,7 @@ const query = graphql`
     project: node(id: $projectId) {
       ... on Project {
         evaluatorCount
-        evaluators(first: $first)
+        evaluators(first: $first, filter: $filter)
           @connection(key: "ProjectEvaluatorsTable_evaluators") {
           edges {
             node {
@@ -56,10 +57,16 @@ const query = graphql`
 export async function refetchProjectEvaluators({
   environment,
   projectId,
+  filter,
   timeRange,
 }: {
   environment: Environment;
   projectId: string;
+  /**
+   * The table's name search. The table renders a separate connection for each
+   * search, so rows refetched under another one do not reach it.
+   */
+  filter: string;
   /**
    * The page time range. The variables derived from it must match the
    * evaluators table's, or the rows written here lack the fields it reads.
@@ -70,12 +77,14 @@ export async function refetchProjectEvaluators({
     timeRange,
     utcOffsetMinutes: getUTCOffsetMinutes(),
   });
+  const trimmedFilter = filter.trim();
   await fetchQuery<refetchProjectEvaluatorsQuery>(
     environment,
     query,
     {
       projectId,
       first: PAGE_SIZE,
+      filter: trimmedFilter ? { col: "name", value: trimmedFilter } : null,
       timeRange: {
         start: timeRange.start?.toISOString(),
         end: timeRange.end?.toISOString(),

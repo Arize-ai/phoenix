@@ -16,6 +16,7 @@ import {
   getOutputConfigValidationErrors,
 } from "@phoenix/components/evaluators/utils";
 import type { TemplateFormat } from "@phoenix/components/templateEditor/types";
+import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import {
   EvaluatorStoreProvider,
   useEvaluatorStoreInstance,
@@ -25,6 +26,7 @@ import {
   usePlaygroundContext,
   usePlaygroundStore,
 } from "@phoenix/contexts/PlaygroundContext";
+import { useFilterSearchParam } from "@phoenix/hooks";
 import type { CreateProjectEvaluatorSlideoverAddCodeMutation } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectEvaluatorSlideoverAddCodeMutation.graphql";
 import { CreateProjectCodeEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/CreateProjectCodeEvaluatorDialogContent";
 import { createProjectLlmEvaluator } from "@phoenix/pages/project/evaluators/createProjectLlmEvaluator";
@@ -623,6 +625,7 @@ function CreateLlmProjectEvaluatorDialog({
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
   const { timeRange } = useTimeRange();
+  const [filter] = useFilterSearchParam(EVALUATOR_FILTER_PARAM);
   const playgroundStore = usePlaygroundStore();
   const instanceId = usePlaygroundContext((state) => state.instances[0].id);
   invariant(instanceId != null, "instanceId is required");
@@ -684,6 +687,7 @@ function CreateLlmProjectEvaluatorDialog({
       await refetchProjectEvaluators({
         environment,
         projectId,
+        filter,
         timeRange,
       });
       onSuccess();

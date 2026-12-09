@@ -1,6 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
+import { MemoryRouter } from "react-router";
 
 import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import type { EvaluatorPlaygroundProviderQuery } from "@phoenix/components/evaluators/__generated__/EvaluatorPlaygroundProviderQuery.graphql";
@@ -18,28 +19,41 @@ import {
 import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_LLM_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 
-const { failure, commitMutation, createLlmEvaluator } = vi.hoisted(() => ({
-  failure: { error: new Error("unset") },
-  commitMutation: vi.fn(),
-  createLlmEvaluator: vi.fn(),
-}));
+const { failure, commitMutation, createLlmEvaluator, refetch } = vi.hoisted(
+  () => ({
+    /** The error every create or attach fails with; null lets them succeed. */
+    failure: { error: new Error("unset") as Error | null },
+    commitMutation: vi.fn(),
+    createLlmEvaluator: vi.fn(),
+    refetch: vi.fn(() => Promise.resolve()),
+  })
+);
 vi.mock("react-relay", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRelay>()),
   useMutation: () => [
-    (config: { onError: (error: Error) => void }) => {
+    (config: {
+      onCompleted: (response: object, errors: null) => void;
+      onError: (error: Error) => void;
+    }) => {
       commitMutation();
-      config.onError(failure.error);
+      if (failure.error) {
+        config.onError(failure.error);
+      } else {
+        config.onCompleted({}, null);
+      }
     },
     false,
   ],
   useLazyLoadQuery: (node: { params: { name: string } }) =>
     queryData[node.params.name],
-  useRelayEnvironment: () => ({}),
+  useRelayEnvironment: () => ({ commitUpdate: vi.fn() }),
 }));
 vi.mock("@phoenix/pages/project/evaluators/createProjectLlmEvaluator", () => ({
   createProjectLlmEvaluator: () => {
     createLlmEvaluator();
-    return Promise.reject(failure.error);
+    return failure.error
+      ? Promise.reject(failure.error)
+      : Promise.resolve({ id: "evaluator-1", name: "correctness" });
   },
 }));
 vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
@@ -47,7 +61,7 @@ vi.mock("@phoenix/components/datetime", async (importOriginal) => ({
   useTimeRange: () => ({ timeRangeISOStrings: {} }),
 }));
 vi.mock("@phoenix/pages/project/evaluators/refetchProjectEvaluators", () => ({
-  refetchProjectEvaluators: () => Promise.resolve(),
+  refetchProjectEvaluators: refetch,
 }));
 vi.mock("@phoenix/contexts/NotificationContext", () => ({
   useNotifySuccess: () => vi.fn(),
@@ -178,12 +192,14 @@ describe("Creating a project evaluator that fails", () => {
         >
           <PreferencesProvider>
             <AgentProvider>
-              <CreateProjectEvaluatorSlideover
-                isOpen
-                projectId="project-1"
-                creationMode={creationMode}
-                onCreated={vi.fn()}
-              />
+              <MemoryRouter>
+                <CreateProjectEvaluatorSlideover
+                  isOpen
+                  projectId="project-1"
+                  creationMode={creationMode}
+                  onCreated={vi.fn()}
+                />
+              </MemoryRouter>
             </AgentProvider>
           </PreferencesProvider>
         </ThemeContext.Provider>
@@ -242,6 +258,84 @@ describe("Creating a project evaluator that fails", () => {
   });
 });
 
+describe("Creating a project evaluator while the list is filtered by name", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    failure.error = null;
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it.each([
+    { name: "an LLM evaluator", creationMode: llmTemplate, submit: "Create" },
+    { name: "a code evaluator", creationMode: codeCopy, submit: "Create" },
+    {
+      name: "an attached code evaluator",
+      creationMode: {
+        kind: "code",
+        evaluatorId: "evaluator-1",
+        name: "exact_match",
+        description: "",
+        outputConfigs: [createDefaultFreeformOutputConfig("score")],
+        variables: [],
+        requiredVariables: [],
+        inputMapping: { pathMapping: {}, literalMapping: {} },
+        inputDescriptions: {},
+      } satisfies ProjectEvaluatorCreationMode,
+      submit: "Add evaluator",
+    },
+  ])(
+    "$name refetches the list under its name filter",
+    async ({ creationMode, submit }) => {
+      await act(async () =>
+        root.render(
+          <ThemeContext.Provider
+            value={{
+              theme: "light",
+              themeMode: "light",
+              systemTheme: "light",
+              setThemeMode: vi.fn(),
+            }}
+          >
+            <PreferencesProvider>
+              <AgentProvider>
+                <MemoryRouter
+                  initialEntries={[
+                    "/projects/project-1/evaluators/new?evaluatorsFilter=match",
+                  ]}
+                >
+                  <CreateProjectEvaluatorSlideover
+                    isOpen
+                    projectId="project-1"
+                    creationMode={creationMode}
+                    onCreated={vi.fn()}
+                  />
+                </MemoryRouter>
+              </AgentProvider>
+            </PreferencesProvider>
+          </ThemeContext.Provider>
+        )
+      );
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (element) => element.textContent?.trim() === submit
+      );
+      expect(button, submit).toBeDefined();
+      await act(async () => button?.click());
+
+      expect(refetch).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: "project-1", filter: "match" })
+      );
+    }
+  );
+});
+
 /**
  * PXI submits through the form's own submit, so it must be held by the same
  * gate as the button: a required input with nothing mapped disables the
@@ -281,12 +375,14 @@ describe("PXI submitting a project evaluator form whose save button is disabled"
         >
           <PreferencesProvider>
             <AgentContext.Provider value={agentStore}>
-              <CreateProjectEvaluatorSlideover
-                isOpen
-                projectId="project-1"
-                creationMode={creationMode}
-                onCreated={vi.fn()}
-              />
+              <MemoryRouter>
+                <CreateProjectEvaluatorSlideover
+                  isOpen
+                  projectId="project-1"
+                  creationMode={creationMode}
+                  onCreated={vi.fn()}
+                />
+              </MemoryRouter>
             </AgentContext.Provider>
           </PreferencesProvider>
         </ThemeContext.Provider>

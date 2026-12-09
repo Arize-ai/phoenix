@@ -24,7 +24,9 @@ import {
   buildOutputConfigsInput,
   getOutputConfigValidationErrors,
 } from "@phoenix/components/evaluators/utils";
+import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
+import { useFilterSearchParam } from "@phoenix/hooks";
 import type { CreateProjectCodeEvaluatorDialogContentMutation } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentMutation.graphql";
 import type { CreateProjectCodeEvaluatorDialogContentQuery } from "@phoenix/pages/project/evaluators/__generated__/CreateProjectCodeEvaluatorDialogContentQuery.graphql";
 import {
@@ -70,6 +72,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   const store = useEvaluatorStoreInstance();
   const environment = useRelayEnvironment();
   const { timeRange } = useTimeRange();
+  const [filter] = useFilterSearchParam(EVALUATOR_FILTER_PARAM);
   const data = useLazyLoadQuery<CreateProjectCodeEvaluatorDialogContentQuery>(
     graphql`
       query CreateProjectCodeEvaluatorDialogContentQuery {
@@ -245,6 +248,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       await refetchProjectEvaluators({
         environment,
         projectId,
+        filter,
         timeRange,
       });
       onSuccess();
