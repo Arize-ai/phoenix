@@ -1,21 +1,33 @@
 """The evaluator activity's cost: the same totals and per-bin costs as joining the project
 evaluators to their trace projects' costs, read without that join."""
 
+import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
+from unittest.mock import AsyncMock
 
+import pytest
 import sqlalchemy as sa
 from pytest import approx
 
 from phoenix.datetime_utils import normalize_datetime
 from phoenix.db import models
+from phoenix.server.api.helpers.decision_clients import DecisionRequest, TypeSafeDecisionClient
 from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
+from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
+from phoenix.server.daemons.generative_model_store import GenerativeModelStore
 from phoenix.server.online_eval.evaluation_activity import (
     ActivityBinGroup,
     ActivityGroup,
     load_evaluation_activity,
 )
+from phoenix.server.online_eval.tracing import persist_evaluator_traces
 from phoenix.server.types import DbSessionFactory
+from phoenix.tracers import Tracer
+from tests.unit.db.types.test_decision_evaluators import questions
+from tests.unit.server.decision_client_factories import built_in_factory
+from tests.unit.server.evaluators.runtime.test_decision import response
 
 from ..._helpers import _add_project, _add_span
 from .test_span_producer import _seed_code_criteria, _seed_criteria
@@ -162,3 +174,57 @@ async def test_cost_equals_the_evaluator_join_and_is_read_by_trace_project(
         } == {bin_key: approx(cost) for bin_key, cost in expected_bins.items()}
         assert len(cost_reads) == 1
         assert models.ProjectEvaluator.__tablename__ not in cost_reads[0]
+
+
+@pytest.mark.parametrize(
+    "served_model_name",
+    [
+        pytest.param("jev-latest", id="served_version_with_price"),
+        pytest.param("jev-1.15.0", id="served_version_without_price_is_priced_by_requested_model"),
+    ],
+)
+async def test_decision_evaluator_cost_reaches_the_activity(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    served_model_name: str,
+) -> None:
+    async with db() as session:
+        project = await _add_project(session)
+        session.add(
+            models.GenerativeModel(
+                name="typesafe/jev-latest",
+                provider="typesafe",
+                name_pattern=re.compile("jev-latest"),
+                is_built_in=True,
+                type="DECISION",
+                token_prices=[
+                    models.TokenPrice(token_type="input", is_prompt=True, base_rate=4.2e-8),
+                    models.TokenPrice(token_type="output", is_prompt=False, base_rate=0.0),
+                ],
+            )
+        )
+    project_evaluator_id = (await _seed_criteria(db, project.id))[1]
+    model_store = GenerativeModelStore(db=db)
+    await model_store._fetch_models()
+    tracer = Tracer(span_cost_calculator=SpanCostCalculator(model_store=model_store))
+    client = TypeSafeDecisionClient(
+        model_name="jev-latest",
+        client_factory=built_in_factory(
+            TypeSafeDecisionClient, api_key="test", base_url="https://example.com"
+        ),
+    )
+    served_response = replace(response(), model=served_model_name, input_tokens=1000)
+    monkeypatch.setattr(client, "invoke", AsyncMock(return_value=served_response))
+    start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+    await client.create(
+        request=DecisionRequest(state={"id": 1}, questions=questions()), tracer=tracer
+    )
+    await persist_evaluator_traces(db=db, tracer=tracer, project_evaluator_id=project_evaluator_id)
+
+    activity = await load_evaluation_activity(
+        db, project_id=project.id, start=start, end=start + timedelta(hours=2), time_bins=_HOURLY
+    )
+    [group] = activity.groups
+    assert group.project_evaluator_id == project_evaluator_id
+    assert group.cost == approx(1000 * 4.2e-8)

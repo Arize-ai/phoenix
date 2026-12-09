@@ -15,7 +15,7 @@ from typing_extensions import TypeAlias, assert_never
 from phoenix.db import models
 from phoenix.db.helpers import SupportedSQLDialect, truncate_name
 from phoenix.db.models import Base
-from phoenix.server.cost_tracking.helpers import get_model_name
+from phoenix.server.cost_tracking.helpers import get_model_names
 from phoenix.trace.attributes import get_attribute_value
 
 
@@ -158,11 +158,11 @@ def should_calculate_span_cost(
 ) -> bool:
     """
     Whether the span is an LLM, DECISION or EMBEDDING span with a model name to price it by.
-    The name is read by `get_model_name`, as in the cost lookup.
+    The names are read by `get_model_names`, as in the cost lookup.
     """
     span_kind = get_attribute_value(attributes, SpanAttributes.OPENINFERENCE_SPAN_KIND)
     return (
         isinstance(span_kind, str)
         and span_kind in _COST_SPAN_KINDS
-        and bool(get_model_name(attributes))
+        and bool(get_model_names(attributes))
     )
