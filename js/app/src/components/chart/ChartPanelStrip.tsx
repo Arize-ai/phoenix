@@ -73,7 +73,9 @@ const chartPanelStripCSS = css`
     all: unset;
     box-sizing: content-box;
     width: var(--global-dimension-size-300);
-    height: var(--global-dimension-size-50);
+    /* The bar height breakdown tables use, so the marks read as the same
+       family of thin bars */
+    height: 3px;
     /* A taller hit area than the mark it draws */
     padding-block: var(--global-dimension-size-50);
     background-clip: content-box;
