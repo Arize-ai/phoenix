@@ -210,6 +210,9 @@ export function ChartPanelStrip({
       block: "nearest",
       inline: "nearest",
     });
+    // A click focuses the mark, which would leave arrow keys with nothing to
+    // scroll
+    scrollerRef.current?.focus({ preventScroll: true });
   };
 
   return (

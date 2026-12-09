@@ -45,8 +45,10 @@ async function openScrollingTracesStrip(page: Page) {
 }
 
 test.describe("Chart panel strip", () => {
-  test("a position mark scrolls its chart into view", async ({ page }) => {
-    await openScrollingTracesStrip(page);
+  test("a position mark scrolls its chart into view and leaves the strip focused", async ({
+    page,
+  }) => {
+    const scroller = await openScrollingTracesStrip(page);
     const marks = page.locator(".chart-panel-strip__position-mark");
     await expect(marks).toHaveCount(3);
     await expect(marks.last()).toHaveAttribute("data-in-view", "false");
@@ -55,6 +57,7 @@ test.describe("Chart panel strip", () => {
 
     await expect(marks.last()).toHaveAttribute("data-in-view", "true");
     await expect(marks.first()).toHaveAttribute("data-in-view", "false");
+    await expect(scroller).toBeFocused();
   });
 
   test("the scrolled content insets the first chart by the page gutter", async ({
