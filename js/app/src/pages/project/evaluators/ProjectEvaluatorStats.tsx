@@ -41,6 +41,7 @@ import {
   StatField,
   StatFieldList,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatFields";
+import type { ProjectEvaluatorStatus } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import {
   getProjectEvaluatorStatus,
   isProjectEvaluatorSandboxUnavailable,
@@ -149,6 +150,18 @@ export function ProjectEvaluatorStats({
   );
 }
 
+function ProjectEvaluatorStatusLabel({
+  status,
+}: {
+  status: ProjectEvaluatorStatus;
+}) {
+  return status.isQuiet ? (
+    <Token isQuiet>{status.label}</Token>
+  ) : (
+    <Badge variant={status.variant}>{status.label}</Badge>
+  );
+}
+
 /** The evaluator's status, queue, load and daily rates, tiled like the metric panels. */
 function ProjectEvaluatorActivityPanel({
   projectEvaluator,
@@ -175,12 +188,10 @@ function ProjectEvaluatorActivityPanel({
       <StatFieldList>
         <StatField label="status">
           <Flex direction="row" gap="size-100" alignItems="center">
-            {status.isQuiet ? (
-              <Token isQuiet>{status.label}</Token>
-            ) : status.explanation ? (
+            {status.explanation ? (
               <TooltipTrigger delay={0}>
                 <Focusable>
-                  <Badge variant={status.variant}>{status.label}</Badge>
+                  <ProjectEvaluatorStatusLabel status={status} />
                 </Focusable>
                 <Tooltip>
                   <TooltipArrow />
@@ -188,7 +199,7 @@ function ProjectEvaluatorActivityPanel({
                 </Tooltip>
               </TooltipTrigger>
             ) : (
-              <Badge variant={status.variant}>{status.label}</Badge>
+              <ProjectEvaluatorStatusLabel status={status} />
             )}
             {runSummary.status === "ERROR" &&
             isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (

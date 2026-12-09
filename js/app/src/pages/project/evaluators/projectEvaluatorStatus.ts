@@ -58,8 +58,8 @@ export type ProjectEvaluatorStatus = {
   /** Why the evaluator is in this state, for states whose label doesn't say. */
   explanation: string | null;
   /**
-   * Drawn with no fill or color, so the states that ask something of the
-   * reader stand out, as the trace tree marks only errors.
+   * Drawn with no fill or color. Only the states that need someone to act
+   * keep their color, as the trace tree marks only errors.
    */
   isQuiet: boolean;
 };
@@ -100,11 +100,7 @@ export function getProjectEvaluatorStatus({
   now?: number;
 }): ProjectEvaluatorStatus {
   const status = describeProjectEvaluatorStatus({ projectEvaluator, now });
-  return {
-    ...status,
-    color: STATUS_COLOR_BY_VARIANT[status.variant],
-    isQuiet: projectEvaluator.runSummary.status === "HEALTHY",
-  };
+  return { ...status, color: STATUS_COLOR_BY_VARIANT[status.variant] };
 }
 
 function describeProjectEvaluatorStatus({
@@ -113,32 +109,45 @@ function describeProjectEvaluatorStatus({
 }: {
   projectEvaluator: ProjectEvaluatorStatusSource;
   now: number;
-}): Omit<ProjectEvaluatorStatus, "color" | "isQuiet"> {
+}): Omit<ProjectEvaluatorStatus, "color"> {
   const { evaluationTarget, runSummary } = projectEvaluator;
   const targets = formatEvaluationTargetPlural(evaluationTarget);
   switch (runSummary.status) {
     case "DISABLED":
-      return { label: "Disabled", variant: "default", explanation: null };
+      return {
+        label: "Disabled",
+        variant: "default",
+        explanation: null,
+        isQuiet: false,
+      };
     case "ERROR":
       return isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator)
         ? {
             label: "Blocked",
             variant: "danger",
             explanation: "Its sandbox is turned off or was removed",
+            isQuiet: false,
           }
         : {
             label: "Error",
             variant: "danger",
             explanation: "Last evaluation failed",
+            isQuiet: false,
           };
     case "DEGRADED":
       return {
         label: "Degraded",
         variant: "warning",
         explanation: "Its next evaluation has waited more than 10 minutes",
+        isQuiet: false,
       };
     case "HEALTHY":
-      return { label: "Healthy", variant: "success", explanation: null };
+      return {
+        label: "Healthy",
+        variant: "success",
+        explanation: null,
+        isQuiet: true,
+      };
     case "STARTING": {
       const { oldestWaitingOrRetryingAt } = runSummary;
       return {
@@ -148,6 +157,7 @@ function describeProjectEvaluatorStatus({
           oldestWaitingOrRetryingAt == null
             ? "None finished yet"
             : `None finished yet. Oldest waited ${formatElapsedShort({ since: oldestWaitingOrRetryingAt, now })}`,
+        isQuiet: true,
       };
     }
     case "NEVER_RUN":
@@ -156,6 +166,7 @@ function describeProjectEvaluatorStatus({
           label: `No matching ${targets}`,
           variant: "default",
           explanation: explainNoMatches({ projectEvaluator, targets }),
+          isQuiet: false,
         };
       }
       return {
@@ -165,6 +176,7 @@ function describeProjectEvaluatorStatus({
           evaluationTarget === "SPAN"
             ? `No new ${targets} yet`
             : `No new ${targets} yet. Each is evaluated ${formatEvaluationDelay(projectEvaluator.evaluationDelaySeconds)} after its last span`,
+        isQuiet: true,
       };
     default:
       return assertUnreachable(runSummary.status);
