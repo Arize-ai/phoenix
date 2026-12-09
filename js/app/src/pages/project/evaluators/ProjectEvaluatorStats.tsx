@@ -1,7 +1,6 @@
 import { css } from "@emotion/react";
 import { addMinutes, startOfMinute, subDays } from "date-fns";
 import { Suspense, useState } from "react";
-import { Focusable } from "react-aria";
 import { useFragment, useLazyLoadQuery } from "react-relay";
 import { graphql } from "relay-runtime";
 
@@ -174,19 +173,10 @@ function ProjectEvaluatorActivityPanel({
       <StatFieldList>
         <StatField label="status">
           <Flex direction="row" gap="size-100" alignItems="center">
-            {status.explanation ? (
-              <TooltipTrigger delay={0}>
-                <Focusable>
-                  <HealthStatusLabel status={status} />
-                </Focusable>
-                <Tooltip>
-                  <TooltipArrow />
-                  <Text size="XS">{status.explanation}</Text>
-                </Tooltip>
-              </TooltipTrigger>
-            ) : (
-              <HealthStatusLabel status={status} />
-            )}
+            <HealthStatusLabel
+              status={status}
+              explanation={status.explanation}
+            />
             {runSummary.status === "ERROR" &&
             isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (
               <CanViewSandboxes>
