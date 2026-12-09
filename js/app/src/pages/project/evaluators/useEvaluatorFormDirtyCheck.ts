@@ -41,6 +41,7 @@ export function useEvaluatorFormDirtyCheck({
         evaluator: storeState?.evaluator,
         outputConfigs: storeState?.outputConfigs,
         template: playgroundStore?.getState().instances[0]?.template,
+        messages: playgroundStore?.getState().allInstanceMessages,
         scope: scopeRef.current,
         localState: localStateRef.current,
       });

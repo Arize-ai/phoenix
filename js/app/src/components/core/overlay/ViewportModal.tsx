@@ -183,6 +183,15 @@ function ViewportModalOverlayInner({
     };
   }, [registerViewportOverlay, unregisterViewportOverlay]);
 
+  // `close` releases the frame before the owner decides; an owner that keeps
+  // the overlay open (to confirm discarding edits) re-renders it, so block again.
+  useLayoutEffect(() => {
+    if (!registrationRef.current) {
+      registerViewportOverlay?.();
+      registrationRef.current = true;
+    }
+  });
+
   const close = () => {
     // Release the frame's blocked state synchronously so the regions it
     // stamped `inert` are interactive again before focus restoration runs.

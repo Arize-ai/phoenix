@@ -28,10 +28,11 @@ import type { EvaluatorFormDirtyCheck } from "@phoenix/pages/project/evaluators/
 export function ProjectEvaluatorSlideover({
   title,
   children,
+  onOpenChange,
   ...props
 }: {
   title: string;
-  /** Receives the dialog's own close, which the form calls when it is done. */
+  /** Receives a close that skips the unsaved-changes check, for after a save. */
   children: (
     close: () => void,
     registerDirtyCheck: RegisterDirtyCheck
@@ -42,25 +43,24 @@ export function ProjectEvaluatorSlideover({
   const registerDirtyCheck = (check: EvaluatorFormDirtyCheck) => {
     dirtyCheckRef.current = check;
   };
+  const close = () => onOpenChange?.(false);
   return (
     <>
       <ViewportModalOverlay
         {...props}
         isDismissable
-        shouldCloseOnInteractOutside={(element) => {
-          if (!isModalUnderlay(element)) {
-            return false;
-          }
-          if (dirtyCheckRef.current()) {
+        shouldCloseOnInteractOutside={isModalUnderlay}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && dirtyCheckRef.current()) {
             setIsDiscardConfirmOpen(true);
-            return false;
+            return;
           }
-          return true;
+          onOpenChange?.(isOpen);
         }}
       >
         <ViewportModal size="fullscreen">
           <Dialog aria-label={title}>
-            {({ close }) => (
+            {() => (
               <ProjectEvaluatorPreviewProvider>
                 <Suspense fallback={<Loading />}>
                   {children(close, registerDirtyCheck)}
@@ -75,7 +75,7 @@ export function ProjectEvaluatorSlideover({
         onKeepEditing={() => setIsDiscardConfirmOpen(false)}
         onDiscard={() => {
           setIsDiscardConfirmOpen(false);
-          props.onOpenChange?.(false);
+          close();
         }}
       />
     </>
