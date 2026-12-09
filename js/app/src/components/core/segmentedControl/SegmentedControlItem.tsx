@@ -18,7 +18,9 @@ import type { SegmentedControlItemProps } from "./types";
 /**
  * react-aria slides the thumb by seeding an inline `translate` with the viewport
  * delta between the outgoing and incoming segment, measured on both axes. Drop
- * the vertical one, or page reflow flings the thumb off its track. Takes
+ * the vertical one, or page reflow flings the thumb off its track. Rewriting
+ * the value starts a transition from the seeded offset that react-aria has
+ * already finished cancelling for, so cancel that one here too. Takes
  * `isSelected` as a prop so a selection change re-renders it, running this
  * layout effect after the indicator child has seeded the value.
  */
@@ -29,7 +31,13 @@ function SegmentedControlThumb({ isSelected }: { isSelected: boolean }) {
     const thumb = thumbRef.current;
     const translate = thumb?.style.translate;
     if (thumb && isSelected && translate) {
+      const seededAnimations = thumb.getAnimations();
       thumb.style.translate = `${translate.split(" ")[0]} 0px`;
+      for (const animation of thumb.getAnimations()) {
+        if (!seededAnimations.includes(animation)) {
+          animation.cancel();
+        }
+      }
     }
   }, [isSelected]);
 
