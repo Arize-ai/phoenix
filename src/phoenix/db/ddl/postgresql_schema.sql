@@ -1551,10 +1551,15 @@ CREATE TABLE public.qr_sign_in_requests (
     confirmation_code VARCHAR,
     claimant_user_agent VARCHAR,
     claimant_ip_address VARCHAR,
+    oauth2_client_id BIGINT,
     approved_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
     CONSTRAINT pk_qr_sign_in_requests PRIMARY KEY (id),
+    CONSTRAINT fk_qr_sign_in_requests_oauth2_client_id_oauth2_clients
+        FOREIGN KEY (oauth2_client_id)
+        REFERENCES public.oauth2_clients (id)
+        ON DELETE CASCADE,
     CONSTRAINT fk_qr_sign_in_requests_user_id_users
         FOREIGN KEY (user_id)
         REFERENCES public.users (id)
@@ -1567,6 +1572,8 @@ CREATE UNIQUE INDEX ix_qr_sign_in_requests_code_hash ON public.qr_sign_in_reques
     USING btree (code_hash);
 CREATE INDEX ix_qr_sign_in_requests_expires_at ON public.qr_sign_in_requests
     USING btree (expires_at);
+CREATE INDEX ix_qr_sign_in_requests_oauth2_client_id ON public.qr_sign_in_requests
+    USING btree (oauth2_client_id);
 CREATE INDEX ix_qr_sign_in_requests_previous_code_hash ON public.qr_sign_in_requests
     USING btree (previous_code_hash);
 CREATE INDEX ix_qr_sign_in_requests_user_id ON public.qr_sign_in_requests

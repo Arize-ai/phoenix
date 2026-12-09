@@ -1443,9 +1443,14 @@ CREATE TABLE qr_sign_in_requests (
     confirmation_code VARCHAR,
     claimant_user_agent VARCHAR,
     claimant_ip_address VARCHAR,
+    oauth2_client_id INTEGER,
     approved_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
     expires_at TIMESTAMP NOT NULL,
+    CONSTRAINT fk_qr_sign_in_requests_oauth2_client_id_oauth2_clients
+        FOREIGN KEY (oauth2_client_id)
+        REFERENCES oauth2_clients (id)
+        ON DELETE CASCADE,
     CONSTRAINT fk_qr_sign_in_requests_user_id_users
         FOREIGN KEY (user_id)
         REFERENCES users (id)
@@ -1456,6 +1461,8 @@ CREATE UNIQUE INDEX ix_qr_sign_in_requests_claim_token_hash ON qr_sign_in_reques
     (claim_token_hash);
 CREATE UNIQUE INDEX ix_qr_sign_in_requests_code_hash ON qr_sign_in_requests (code_hash);
 CREATE INDEX ix_qr_sign_in_requests_expires_at ON qr_sign_in_requests (expires_at);
+CREATE INDEX ix_qr_sign_in_requests_oauth2_client_id ON qr_sign_in_requests
+    (oauth2_client_id);
 CREATE INDEX ix_qr_sign_in_requests_previous_code_hash ON qr_sign_in_requests
     (previous_code_hash);
 CREATE INDEX ix_qr_sign_in_requests_user_id ON qr_sign_in_requests (user_id);
