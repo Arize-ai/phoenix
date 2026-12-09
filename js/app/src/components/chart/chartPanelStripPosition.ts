@@ -1,3 +1,10 @@
+/**
+ * How much of a panel must show for it to count as in view. Low enough that a
+ * panel a reader still sees as in frame while scrolling counts, high enough
+ * that a peeking sliver does not.
+ */
+const IN_VIEW_SHARE = 0.3;
+
 /** The panels a horizontally scrolled strip of equal-width panels shows. */
 export type VisiblePanelRange = {
   firstIndex: number;
@@ -6,8 +13,8 @@ export type VisiblePanelRange = {
 
 /**
  * Which panels of a strip of equal-width columns, inset by `gutter` on both
- * sides of the scrolled content, are in view at a scroll offset. A panel counts once half of it shows, or half the viewport when the
- * viewport is narrower than a panel, so at least one panel is always in view.
+ * sides of the scrolled content, are in view at a scroll offset. A panel counts once {@link IN_VIEW_SHARE} of it shows, or of the
+ * viewport when the viewport is narrower than a panel.
  */
 export function getVisiblePanelRange({
   scrollLeft,
@@ -30,7 +37,7 @@ export function getVisiblePanelRange({
   const panelWidth =
     (contentWidth - 2 * gutter - gap * (panelCount - 1)) / panelCount;
   const viewportEnd = scrollLeft + viewportWidth;
-  const minVisibleWidth = Math.min(panelWidth, viewportWidth) / 2;
+  const minVisibleWidth = Math.min(panelWidth, viewportWidth) * IN_VIEW_SHARE;
   let firstIndex = -1;
   let lastIndex = -1;
   for (let panelIndex = 0; panelIndex < panelCount; panelIndex++) {
