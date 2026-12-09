@@ -148,6 +148,7 @@ describe("getExperimentsOverDatasetInput", () => {
       {
         categorical: {
           name: "result",
+          description: null,
           optimizationDirection: "MAXIMIZE",
           values: [
             { label: "pass", score: 1 },
