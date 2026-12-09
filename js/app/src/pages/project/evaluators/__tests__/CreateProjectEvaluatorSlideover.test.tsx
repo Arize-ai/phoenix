@@ -1,4 +1,4 @@
-import { act, type ReactNode } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
 import { MemoryRouter } from "react-router";
@@ -28,6 +28,7 @@ const {
   createLlmEvaluator,
   refetch,
   playgroundStoreRef,
+  filterEditor,
 } = vi.hoisted(() => ({
   /** The error every create or attach fails with; null lets them succeed. */
   failure: { error: new Error("unset") as Error | null },
@@ -35,6 +36,9 @@ const {
   createLlmEvaluator: vi.fn(),
   refetch: vi.fn(() => Promise.resolve()),
   playgroundStoreRef: { current: null as PlaygroundStore | null },
+  filterEditor: {
+    onFilterConditionChange: null as ((condition: string) => void) | null,
+  },
 }));
 vi.mock("react-relay", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRelay>()),
@@ -79,20 +83,47 @@ vi.mock(
   async (importOriginal) => {
     const { usePlaygroundStore } =
       await import("@phoenix/contexts/PlaygroundContext");
+    const { ProjectEvaluatorScopeFieldGroup } =
+      await import("@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields");
+    type ScopeProps = ComponentProps<typeof ProjectEvaluatorScopeFieldGroup>;
     return {
       ...(await importOriginal<object>()),
       // Stands in for the prompt editor, which writes through this store.
-      ProjectLlmEvaluatorFormSections: () => {
+      ProjectLlmEvaluatorFormSections: (scopeProps: ScopeProps) => {
         playgroundStoreRef.current = usePlaygroundStore();
-        return null;
+        return <ProjectEvaluatorScopeFieldGroup {...scopeProps} />;
       },
-      ProjectCodeEvaluatorFormSections: () => null,
+      ProjectCodeEvaluatorFormSections: ({
+        projectId,
+        scope,
+        onScopeChange,
+        onFilterValidityChange,
+      }: ScopeProps) => (
+        <ProjectEvaluatorScopeFieldGroup
+          projectId={projectId}
+          scope={scope}
+          onScopeChange={onScopeChange}
+          onFilterValidityChange={onFilterValidityChange}
+        />
+      ),
       ProjectEvaluatorInputMappingDock: () => null,
     };
   }
 );
 vi.mock("@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel", () => ({
   ProjectEvaluatorScopePanel: () => null,
+}));
+// Stands in for the span filter editor, which reports each keystroke here and
+// commits a condition only once the server validates it.
+vi.mock("@phoenix/pages/project/SpanFilterConditionField", () => ({
+  SpanFilterConditionFieldCore: ({
+    onFilterConditionChange,
+  }: {
+    onFilterConditionChange: (condition: string) => void;
+  }) => {
+    filterEditor.onFilterConditionChange = onFilterConditionChange;
+    return null;
+  },
 }));
 
 installTestStorage();
@@ -625,6 +656,26 @@ describe("Closing a project evaluator form", () => {
     });
     expect(edited).toMatchObject({ ok: true });
     await pressEscape();
+    expect(isDiscardDialogOpen()).toBe(true);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  /** Types into the filter the way its editor does; the text never validates. */
+  const typeUnfinishedFilter = () =>
+    act(() => filterEditor.onFilterConditionChange?.("span_kind =="));
+
+  it("a new LLM evaluator asks on Escape when its only edit is an unfinished filter", async () => {
+    await render({ kind: "scratch" });
+    await typeUnfinishedFilter();
+    await pressEscape();
+    expect(isDiscardDialogOpen()).toBe(true);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("a new code evaluator asks on a click outside when its only edit is an unfinished filter", async () => {
+    await render({ kind: "newCode" });
+    await typeUnfinishedFilter();
+    await clickOutside();
     expect(isDiscardDialogOpen()).toBe(true);
     expect(onOpenChange).not.toHaveBeenCalled();
   });

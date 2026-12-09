@@ -223,6 +223,11 @@ describe("Project decision evaluator forms", () => {
       )
     );
   }
+  const callOperation = (name: string, input: unknown = {}) => {
+    const action = agentStore.getState().registeredClientActions[name];
+    expect(action, name).toBeDefined();
+    return act(() => action(input, { callId: "call-1", sessionId: null }));
+  };
   const click = async (label: string) => {
     const button = Array.from(document.querySelectorAll("button")).find(
       (element) => element.textContent?.trim() === label
@@ -335,5 +340,43 @@ describe("Project decision evaluator forms", () => {
     expect(variables.input).not.toHaveProperty("evaluatorId");
     expect(variables.input).not.toHaveProperty("decisionVersion");
     expect(onSuccess).toHaveBeenCalled();
+  });
+
+  it("a new decision evaluator counts no edits until its decision is edited", async () => {
+    const registerDirtyCheck = vi.fn();
+    await render(
+      <CreateProjectDecisionEvaluatorDialogContent
+        title="Create new decision evaluator"
+        projectId="project-1"
+        scope={scope}
+        onScopeChange={vi.fn()}
+        onSuccess={onSuccess}
+        registerDirtyCheck={registerDirtyCheck}
+      />
+    );
+    const isDirty = registerDirtyCheck.mock.lastCall?.[0];
+    expect(isDirty?.()).toBe(false);
+
+    await callOperation("evaluators.decision.edit", {
+      operations: [{ type: "set_state", template: "Answer:\n{{output}}" }],
+    });
+    expect(isDirty?.()).toBe(true);
+  });
+
+  it("a copied decision evaluator counts no edits once its source has loaded", async () => {
+    loadVersion.mockImplementation(loadSavedVersion);
+    const registerDirtyCheck = vi.fn();
+    await render(
+      <CreateProjectDecisionEvaluatorDialogContent
+        title="Copy decision evaluator"
+        projectId="project-1"
+        scope={scope}
+        onScopeChange={vi.fn()}
+        onSuccess={onSuccess}
+        registerDirtyCheck={registerDirtyCheck}
+        sourceEvaluator={savedEvaluator}
+      />
+    );
+    expect(registerDirtyCheck.mock.lastCall?.[0]()).toBe(false);
   });
 });
