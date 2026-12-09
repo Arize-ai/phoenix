@@ -236,6 +236,18 @@ export function ProjectEvaluatorsTabTable({
   const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  // While the pointer is over the rows or a control in them has keyboard
+  // focus, a refresh that re-sorts them would move another evaluator under
+  // the next click. Delete if the table stops sorting by values that change
+  // on refresh.
+  const [heldRowOrder, setHeldRowOrder] = useState<{
+    rowIds: string[];
+    sorting: SortingState;
+  } | null>(null);
+  // A sort asked for while the order is held applies at once, and the hold
+  // continues from the new order.
+  const heldRowIds =
+    heldRowOrder?.sorting === sorting ? heldRowOrder.rowIds : null;
   const data = useLazyLoadQuery<ProjectEvaluatorsTabTableQuery>(
     graphql`
       query ProjectEvaluatorsTabTableQuery(
@@ -257,6 +269,7 @@ export function ProjectEvaluatorsTabTable({
               id
               name
               enabled
+              updatedAt
               evaluationTarget
               filterCondition
               samplingRate
@@ -376,6 +389,17 @@ export function ProjectEvaluatorsTabTable({
                 evaluationActivity.excludesUntracedEvaluators,
             },
     }));
+  const heldRowIndexById = new Map(
+    heldRowIds?.map((rowId, index) => [rowId, index])
+  );
+  const tableData =
+    heldRowIds === null
+      ? rows
+      : rows.toSorted(
+          (rowA, rowB) =>
+            (heldRowIndexById.get(rowA.id) ?? heldRowIds.length) -
+            (heldRowIndexById.get(rowB.id) ?? heldRowIds.length)
+        );
   const serverQueuedCount = data.evaluationQueue.queuedCount;
   // Only shown rows count, so a filter that hides a selected row also keeps
   // it out of a delete.
@@ -398,6 +422,7 @@ export function ProjectEvaluatorsTabTable({
             projectEvaluatorId={row.original.id}
             name={row.original.name}
             enabled={row.original.enabled}
+            updatedAt={row.original.updatedAt}
             clearableCount={getClearableCount(row.original.runSummary)}
           />
         </StopPropagation>
@@ -652,8 +677,9 @@ export function ProjectEvaluatorsTabTable({
   });
   const table = useTable({
     features: appTableFeatures,
-    data: rows,
+    data: tableData,
     columns,
+    manualSorting: heldRowIds !== null,
     state: {
       sorting,
       rowSelection,
@@ -676,6 +702,14 @@ export function ProjectEvaluatorsTabTable({
     columnSizeVars[`--col-${header.column.id}-size`] = header.column.getSize();
   }
   const tableRows = table.getRowModel().rows;
+  if (heldRowOrder !== null && heldRowIds === null) {
+    setHeldRowOrder({ rowIds: tableRows.map((row) => row.id), sorting });
+  }
+  const holdRowOrder = () =>
+    setHeldRowOrder(
+      (rowOrder) =>
+        rowOrder ?? { rowIds: tableRows.map((row) => row.id), sorting }
+    );
   return (
     <>
       <ColumnOrderingProvider
@@ -805,7 +839,42 @@ export function ProjectEvaluatorsTabTable({
               )}
             </TableEmptyWrap>
           ) : (
-            <tbody>
+            // Over and out rather than enter and leave: React's enter and
+            // leave count a menu or dialog opened from a row as part of it.
+            <tbody
+              onPointerOver={(event) => {
+                if (
+                  event.target instanceof Node &&
+                  event.currentTarget.contains(event.target)
+                ) {
+                  holdRowOrder();
+                }
+              }}
+              onPointerOut={(event) => {
+                if (
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  ) &&
+                  !event.currentTarget.querySelector(":focus-visible")
+                ) {
+                  setHeldRowOrder(null);
+                }
+              }}
+              onFocus={(event) => {
+                if (event.target.matches(":focus-visible")) {
+                  holdRowOrder();
+                }
+              }}
+              onBlur={(event) => {
+                if (
+                  !event.currentTarget.contains(event.relatedTarget) &&
+                  !event.currentTarget.matches(":hover")
+                ) {
+                  setHeldRowOrder(null);
+                }
+              }}
+            >
               {tableRows.map((row) => (
                 <tr key={row.id}>
                   {row.getVisibleCells().map((cell) => (
