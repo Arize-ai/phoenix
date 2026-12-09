@@ -6,6 +6,11 @@
    cookie and a confirmation code to display.
 3. The user approves the request on the signed-in device by entering the confirmation code.
 4. The other device redeems its claim token for a browser session.
+
+An application, such as a mobile app, takes the same steps with two differences. It names its
+OAuth2 client when it claims the request, and it receives the claim token in the response
+body as a device code. It redeems the device code at the OAuth2 token endpoint for an OAuth2
+grant, so it holds the same kind of credential as after an OAuth2 authorization.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -15,6 +20,7 @@ from typing import Literal, Optional
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from starlette.responses import JSONResponse
 
@@ -29,7 +35,11 @@ from phoenix.config import get_env_disable_qr_sign_in, get_env_disable_rate_limi
 from phoenix.db import models
 from phoenix.server.api.routers.auth import create_auth_response
 from phoenix.server.bearer_auth import PhoenixUser
-from phoenix.server.oauth2_authorization_server import hash_authorization_code
+from phoenix.server.oauth2_authorization_server import (
+    DEVICE_CODE_GRANT_TYPE,
+    get_oauth2_client_by_client_id,
+    hash_authorization_code,
+)
 from phoenix.server.rate_limiters import ServerRateLimiter, fastapi_ip_rate_limiter
 from phoenix.server.types import AccessTokenClaims
 
@@ -42,6 +52,9 @@ _APPROVAL_TTL = timedelta(minutes=2)
 """How long a claimed request waits for the user to approve it."""
 _REDEMPTION_TTL = timedelta(minutes=1)
 """How long an approved request waits for the claiming device to redeem it."""
+_DEVICE_CODE_POLL_INTERVAL_SECONDS = 5
+"""How long an application waits between token requests. The rate limit of the token
+endpoint allows one request in this time from one address."""
 _USER_AGENT_MAX_LENGTH = 256
 _NO_STORE_HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
@@ -93,6 +106,8 @@ router = APIRouter()
 
 class QrSignInClaim(BaseModel):
     code: str = Field(min_length=1, max_length=64)
+    client_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    """The OAuth2 client of an application. A browser sends no client."""
 
 
 class QrSignInApproval(BaseModel):
@@ -167,14 +182,17 @@ async def get_qr_sign_in_request(request: Request, request_id: int) -> JSONRespo
     user_id = _get_browser_session_user_id(request)
     async with request.app.state.db() as session:
         qr_sign_in_request = await session.scalar(
-            sa.select(models.QrSignInRequest).where(
+            sa.select(models.QrSignInRequest)
+            .where(
                 models.QrSignInRequest.id == request_id,
                 models.QrSignInRequest.user_id == user_id,
                 models.QrSignInRequest.expires_at > datetime.now(timezone.utc),
             )
+            .options(joinedload(models.QrSignInRequest.oauth2_client))
         )
     if qr_sign_in_request is None:
         raise _REQUEST_NOT_FOUND
+    oauth2_client = qr_sign_in_request.oauth2_client
     status: Literal["pending", "claimed", "approved"]
     if qr_sign_in_request.approved_at is not None:
         status = "approved"
@@ -187,6 +205,7 @@ async def get_qr_sign_in_request(request: Request, request_id: int) -> JSONRespo
             "status": status,
             "claimant_user_agent": qr_sign_in_request.claimant_user_agent,
             "claimant_ip_address": qr_sign_in_request.claimant_ip_address,
+            "claimant_client_name": oauth2_client.name if oauth2_client is not None else None,
         },
         headers=_NO_STORE_HEADERS,
     )
@@ -256,7 +275,11 @@ async def delete_qr_sign_in_request(request: Request, request_id: int) -> Respon
 
 @router.post("/claim")
 async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JSONResponse:
-    """Claim a request for the scanning device. A request can be claimed once."""
+    """Claim a request for the scanning device. A request can be claimed once.
+
+    A browser receives the claim token in a cookie. An application that names its OAuth2
+    client receives it in the response body as a device code for the token endpoint.
+    """
     code_hash = hash_authorization_code(claim.code)
     claim_token = token_urlsafe(32)
     confirmation_code = f"{randbelow(100):02d}"
@@ -264,6 +287,11 @@ async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JS
     user_agent = request.headers.get("user-agent")
     client = request.client
     async with request.app.state.db() as session:
+        oauth2_client_id: Optional[int] = None
+        if claim.client_id is not None:
+            oauth2_client_id = await _get_device_code_client_id(
+                request, session=session, client_id=claim.client_id
+            )
         claimed_request_id = await session.scalar(
             sa.update(models.QrSignInRequest)
             .where(
@@ -279,18 +307,30 @@ async def claim_qr_sign_in_request(request: Request, claim: QrSignInClaim) -> JS
                 confirmation_code=confirmation_code,
                 claimant_user_agent=user_agent[:_USER_AGENT_MAX_LENGTH] if user_agent else None,
                 claimant_ip_address=client.host if client is not None else None,
+                oauth2_client_id=oauth2_client_id,
                 expires_at=now + _APPROVAL_TTL,
             )
             .returning(models.QrSignInRequest.id)
         )
     if claimed_request_id is None:
         raise HTTPException(status_code=404, detail="This QR code is no longer valid.")
+    claim_token_lifetime = _APPROVAL_TTL + _REDEMPTION_TTL
+    if oauth2_client_id is not None:
+        return JSONResponse(
+            {
+                "confirmation_code": confirmation_code,
+                "device_code": claim_token,
+                "expires_in": int(claim_token_lifetime.total_seconds()),
+                "interval": _DEVICE_CODE_POLL_INTERVAL_SECONDS,
+            },
+            headers=_NO_STORE_HEADERS,
+        )
     response = JSONResponse(
         {"confirmation_code": confirmation_code},
         headers=_NO_STORE_HEADERS,
     )
     return set_qr_sign_in_claim_cookie(
-        response=response, claim_token=claim_token, max_age=_APPROVAL_TTL + _REDEMPTION_TTL
+        response=response, claim_token=claim_token, max_age=claim_token_lifetime
     )
 
 
@@ -307,6 +347,8 @@ async def redeem_qr_sign_in_request(request: Request) -> Response:
     is_claimed_request = sa.and_(
         models.QrSignInRequest.claim_token_hash == hash_authorization_code(claim_token),
         models.QrSignInRequest.expires_at > now,
+        # A request that an application claimed gives an OAuth2 grant, never a browser session.
+        models.QrSignInRequest.oauth2_client_id.is_(None),
     )
     user: Optional[models.User] = None
     async with request.app.state.db() as session:
@@ -341,6 +383,24 @@ _REQUEST_NOT_FOUND = HTTPException(
     status_code=404,
     detail="The sign-in request was denied or has expired.",
 )
+
+
+async def _get_device_code_client_id(
+    request: Request, *, session: AsyncSession, client_id: str
+) -> int:
+    """Return the id of the OAuth2 client that may redeem a QR code sign-in, or respond 400."""
+    if not getattr(request.app.state, "oauth2_authorization_server_enabled", True):
+        raise HTTPException(
+            status_code=400,
+            detail="Applications cannot sign in with a QR code on this deployment.",
+        )
+    oauth2_client = await get_oauth2_client_by_client_id(session, client_id)
+    if oauth2_client is None or DEVICE_CODE_GRANT_TYPE not in oauth2_client.grant_types:
+        raise HTTPException(
+            status_code=400,
+            detail="This application is not registered to sign in with a QR code.",
+        )
+    return oauth2_client.id
 
 
 def _get_browser_session_user_id(request: Request) -> int:

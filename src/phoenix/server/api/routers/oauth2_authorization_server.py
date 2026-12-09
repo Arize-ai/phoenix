@@ -18,6 +18,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 
 from phoenix.auth import PHOENIX_ACCESS_TOKEN_COOKIE_NAME, ClaimSetStatus, Token
 from phoenix.config import (
+    get_env_disable_qr_sign_in,
     get_env_disable_rate_limit,
     get_env_oauth2_allowed_redirect_hosts,
     get_env_oauth2_consent_origin_check,
@@ -28,6 +29,7 @@ from phoenix.config import (
 from phoenix.db import models
 from phoenix.server.bearer_auth import PhoenixUser, create_access_and_refresh_tokens
 from phoenix.server.oauth2_authorization_server import (
+    DEVICE_CODE_GRANT_TYPE,
     OAuth2AuthorizationServerError,
     RedirectUriDialPosition,
     RedirectUriValidationError,
@@ -69,7 +71,9 @@ _DCR_CLIENT_ID_PREFIX = "px_dcr_"
 _DCR_CLIENT_ID_RANDOM_LENGTH = 22
 _DCR_CLIENT_NAME_MAX_LENGTH = 200
 _DCR_LOGO_URI_MAX_LENGTH = 2048
-_DCR_SUPPORTED_GRANT_TYPES = frozenset({"authorization_code", "refresh_token"})
+_DCR_SUPPORTED_GRANT_TYPES = frozenset(
+    {"authorization_code", "refresh_token", DEVICE_CODE_GRANT_TYPE}
+)
 _DCR_SUPPORTED_RESPONSE_TYPES = frozenset({"code"})
 _DCR_MAX_UNCONSUMED_PER_IP_PER_DAY = 50
 _DCR_ZERO_GRANT_TTL = timedelta(days=7)
@@ -311,6 +315,8 @@ async def token(request: Request) -> JSONResponse:
         return await _exchange_authorization_code(request, form)
     if grant_type == "refresh_token":
         return await _exchange_refresh_token(request, form)
+    if grant_type == DEVICE_CODE_GRANT_TYPE and not get_env_disable_qr_sign_in():
+        return await _exchange_device_code(request, form)
     return _oauth_error("unsupported_grant_type")
 
 
@@ -396,7 +402,12 @@ def _authorization_server_metadata(request: Request) -> dict[str, Any]:
         "token_endpoint": f"{issuer}/oauth2/token",
         "revocation_endpoint": f"{issuer}/oauth2/revoke",
         "response_types_supported": ["code"],
-        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "grant_types_supported": [
+            "authorization_code",
+            "refresh_token",
+            # Tells an application that it can sign in by scanning a QR code.
+            *([] if get_env_disable_qr_sign_in() else [DEVICE_CODE_GRANT_TYPE]),
+        ],
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none"],
     }
@@ -502,8 +513,93 @@ async def _exchange_authorization_code(request: Request, form: Any) -> JSONRespo
         session.add(grant)
         await session.flush()
         grant_id = grant.id
-    access_token_expiry = _access_token_expiry(request, grant_expires_at=grant.expires_at)
-    refresh_token_expiry = _refresh_token_expiry(request, grant_expires_at=grant.expires_at)
+    return await _first_token_response(
+        request,
+        user=user,
+        grant_id=grant_id,
+        grant_expires_at=grant.expires_at,
+        scopes=scopes,
+        audience=audience,
+    )
+
+
+async def _exchange_device_code(request: Request, form: Any) -> JSONResponse:
+    """Redeem the device code of a QR code sign-in for a new grant.
+
+    The device code is the claim token that the application received when it claimed the
+    sign-in request. The errors follow RFC 8628 section 3.5.
+    """
+    device_code = _form_str(form, "device_code")
+    client_id = _form_str(form, "client_id")
+    if not device_code or not client_id:
+        return _oauth_error("invalid_request")
+    now = datetime.now(timezone.utc)
+    async with request.app.state.db() as session:
+        client = await get_oauth2_client_by_client_id(session, client_id)
+        if client is None or DEVICE_CODE_GRANT_TYPE not in client.grant_types:
+            return _oauth_error("unauthorized_client")
+        is_claimed_request = sa.and_(
+            models.QrSignInRequest.claim_token_hash == hash_authorization_code(device_code),
+            models.QrSignInRequest.oauth2_client_id == client.id,
+            models.QrSignInRequest.expires_at > now,
+        )
+        # The device code is single-use: the conditional DELETE ... RETURNING decides which
+        # of two concurrent redemptions mints the grant.
+        user_id = await session.scalar(
+            sa.delete(models.QrSignInRequest)
+            .where(is_claimed_request, models.QrSignInRequest.approved_at.is_not(None))
+            .returning(models.QrSignInRequest.user_id)
+        )
+        if user_id is None:
+            is_awaiting_approval = await session.scalar(
+                sa.select(sa.exists().where(is_claimed_request))
+            )
+            # The user denied the request, or it expired: the two are not told apart.
+            return _oauth_error(
+                "authorization_pending" if is_awaiting_approval else "expired_token"
+            )
+        user = await session.scalar(
+            sa.select(models.User)
+            .where(models.User.id == user_id)
+            .options(joinedload(models.User.role))
+        )
+        if user is None:
+            return _oauth_error("expired_token")
+        scopes = granted_scopes_from_request(None)
+        grant = models.OAuth2Grant(
+            user_id=user_id,
+            oauth2_client_id=client.id,
+            scopes=list(scopes),
+            audience=None,
+            expires_at=now + get_env_oauth2_grant_expiry(),
+            last_used_at=now,
+            revoked_at=None,
+        )
+        session.add(grant)
+        await session.flush()
+        grant_id = grant.id
+    return await _first_token_response(
+        request,
+        user=user,
+        grant_id=grant_id,
+        grant_expires_at=grant.expires_at,
+        scopes=scopes,
+        audience=None,
+    )
+
+
+async def _first_token_response(
+    request: Request,
+    *,
+    user: models.User,
+    grant_id: int,
+    grant_expires_at: Optional[datetime],
+    scopes: tuple[str, ...],
+    audience: Optional[list[str]],
+) -> JSONResponse:
+    """Mint the first access and refresh tokens of a new grant."""
+    access_token_expiry = _access_token_expiry(request, grant_expires_at=grant_expires_at)
+    refresh_token_expiry = _refresh_token_expiry(request, grant_expires_at=grant_expires_at)
     token_store: TokenStore = request.app.state.get_token_store()
     access_token, refresh_token = await create_access_and_refresh_tokens(
         token_store=token_store,

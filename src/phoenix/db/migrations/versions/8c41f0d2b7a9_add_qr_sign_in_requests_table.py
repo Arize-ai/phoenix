@@ -39,6 +39,12 @@ def upgrade() -> None:
         sa.Column("confirmation_code", sa.String(), nullable=True),
         sa.Column("claimant_user_agent", sa.String(), nullable=True),
         sa.Column("claimant_ip_address", sa.String(), nullable=True),
+        sa.Column(
+            "oauth2_client_id",
+            _Integer,
+            sa.ForeignKey("oauth2_clients.id", ondelete="CASCADE"),
+            nullable=True,
+        ),
         sa.Column("approved_at", sa.TIMESTAMP(timezone=True), nullable=True),
         sa.Column(
             "created_at",
@@ -67,11 +73,17 @@ def upgrade() -> None:
         unique=True,
     )
     op.create_index("ix_qr_sign_in_requests_user_id", "qr_sign_in_requests", ["user_id"])
+    op.create_index(
+        "ix_qr_sign_in_requests_oauth2_client_id",
+        "qr_sign_in_requests",
+        ["oauth2_client_id"],
+    )
     op.create_index("ix_qr_sign_in_requests_expires_at", "qr_sign_in_requests", ["expires_at"])
 
 
 def downgrade() -> None:
     op.drop_index("ix_qr_sign_in_requests_expires_at", table_name="qr_sign_in_requests")
+    op.drop_index("ix_qr_sign_in_requests_oauth2_client_id", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_user_id", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_claim_token_hash", table_name="qr_sign_in_requests")
     op.drop_index("ix_qr_sign_in_requests_previous_code_hash", table_name="qr_sign_in_requests")

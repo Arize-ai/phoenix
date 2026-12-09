@@ -2585,7 +2585,8 @@ class QrSignInRequest(HasId):
     the one before it so that a scan made just before a replacement still works. The device
     receives a claim token and a confirmation code to display. The user who created the
     request approves it by entering the confirmation code, after which the claiming device
-    redeems its claim token for a browser session and the row is deleted.
+    redeems its claim token and the row is deleted. A browser redeems for a browser session.
+    An application that claimed with its OAuth2 client redeems for an OAuth2 grant.
 
     Neither the codes nor the claim token are stored — only their SHA-256 hashes.
     """
@@ -2606,6 +2607,13 @@ class QrSignInRequest(HasId):
     confirmation_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     claimant_user_agent: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     claimant_ip_address: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # Set when an application claims the request. Null when a browser claims it.
+    oauth2_client_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("oauth2_clients.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    oauth2_client: Mapped[Optional["OAuth2Client"]] = relationship("OAuth2Client")
     # Set when the user who created the request approves the claiming device.
     approved_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())

@@ -5,6 +5,8 @@ import contextlib
 from collections.abc import AsyncIterator
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from secrets import token_hex
+from typing import Optional
 
 import httpx2
 import pytest
@@ -20,6 +22,7 @@ from phoenix.config import ENV_PHOENIX_DISABLE_QR_SIGN_IN
 from phoenix.db import models
 from phoenix.db.facilitator import PHOENIX_CLI_OAUTH2_CLIENT_ID
 from phoenix.server.bearer_auth import create_access_and_refresh_tokens
+from phoenix.server.oauth2_authorization_server import DEVICE_CODE_GRANT_TYPE
 from phoenix.server.types import DbSessionFactory
 from tests.unit.server.api.routers.test_oauth2_authorizations_on_log_out import (
     _auth_client,
@@ -475,3 +478,390 @@ async def test_claim_attempts_from_one_address_are_rate_limited(
             for _ in range(13)
         ]
     assert status_codes == [404] * 12 + [429]
+
+
+_APPLICATION_NAME = "Phoenix Mobile"
+_num_application_devices = 0
+
+
+async def _register_application(
+    db: DbSessionFactory, *, grant_types: tuple[str, ...] = (DEVICE_CODE_GRANT_TYPE,)
+) -> str:
+    """Registers an OAuth2 client for an application and returns its client id."""
+    client_id = f"px_test_{token_hex(8)}"
+    async with db() as session:
+        session.add(
+            models.OAuth2Client(
+                client_id=client_id,
+                name=_APPLICATION_NAME,
+                redirect_uris=["phoenixmobile://callback"],
+                grant_types=list(grant_types),
+                token_endpoint_auth_method="none",
+                is_first_party=False,
+            )
+        )
+    return client_id
+
+
+@contextlib.asynccontextmanager
+async def _application_device(
+    signed_in_device: httpx2.AsyncClient,
+) -> AsyncIterator[httpx2.AsyncClient]:
+    """Yields a device that holds no cookies, as an application on a phone does.
+
+    Each device has its own address, because the token endpoint limits requests by address.
+    """
+    global _num_application_devices
+    _num_application_devices += 1
+    app = signed_in_device._transport.app  # type: ignore[attr-defined]
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(
+            app=app, client=(f"10.0.{_num_application_devices}.1", 50000)
+        ),
+        base_url="http://test",
+    ) as application_device:
+        yield application_device
+
+
+async def _claim_request_as_application(
+    application_device: httpx2.AsyncClient, *, code: str, client_id: str
+) -> tuple[str, str]:
+    """Returns the confirmation code and the device code."""
+    claimed = await application_device.post(
+        "/auth/qr-sign-in/claim", json={"code": code, "client_id": client_id}
+    )
+    assert claimed.status_code == 200
+    assert not claimed.cookies
+    assert claimed.json()["interval"] > 0
+    return claimed.json()["confirmation_code"], claimed.json()["device_code"]
+
+
+async def _redeem_device_code(
+    application_device: httpx2.AsyncClient, *, device_code: str, client_id: str
+) -> httpx2.Response:
+    return await application_device.post(
+        "/oauth2/token",
+        data={
+            "grant_type": DEVICE_CODE_GRANT_TYPE,
+            "device_code": device_code,
+            "client_id": client_id,
+        },
+    )
+
+
+async def _approve_request(
+    signed_in_device: httpx2.AsyncClient, *, request_id: int, confirmation_code: str
+) -> None:
+    approved = await signed_in_device.post(
+        f"/auth/qr-sign-in/requests/{request_id}/approve",
+        json={"confirmation_code": confirmation_code},
+    )
+    assert approved.status_code == 204
+
+
+async def _viewer_email(device: httpx2.AsyncClient, *, access_token: str) -> Optional[str]:
+    viewer = await device.post(
+        "/graphql",
+        json={"query": "{ viewer { email } }"},
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
+    if viewer.status_code != 200 or viewer.json()["data"]["viewer"] is None:
+        return None
+    email = viewer.json()["data"]["viewer"]["email"]
+    assert isinstance(email, str)
+    return email
+
+
+async def test_approved_application_receives_an_oauth2_grant_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        status = await signed_in_device.get(f"/auth/qr-sign-in/requests/{request_id}")
+        assert status.json()["status"] == "claimed"
+        assert status.json()["claimant_client_name"] == _APPLICATION_NAME
+
+        awaiting_approval = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert awaiting_approval.status_code == 400
+        assert awaiting_approval.json() == {"error": "authorization_pending"}
+
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert redeemed.status_code == 200
+        assert redeemed.json()["token_type"] == "Bearer"
+        access_token = redeemed.json()["access_token"]
+        assert (
+            await _viewer_email(application_device, access_token=access_token)
+            == DEFAULT_ADMIN_EMAIL
+        )
+        assert not application_device.cookies
+
+        device_code_replay = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert device_code_replay.status_code == 400
+        assert device_code_replay.json() == {"error": "expired_token"}
+
+        # The application holds an ordinary grant: it refreshes at the token endpoint.
+        refreshed = await application_device.post(
+            "/oauth2/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": redeemed.json()["refresh_token"],
+                "client_id": client_id,
+            },
+        )
+        assert refreshed.status_code == 200
+        async with db() as session:
+            grants = (
+                await session.scalars(
+                    select(models.OAuth2Grant)
+                    .join(models.OAuth2Client)
+                    .where(models.OAuth2Client.client_id == client_id)
+                )
+            ).all()
+        assert len(grants) == 1
+
+
+async def test_application_stays_signed_in_after_the_browser_logs_out(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        access_token = redeemed.json()["access_token"]
+
+        logged_out = await signed_in_device.get("/auth/logout")
+        assert logged_out.status_code in (200, 302, 307)
+        assert not await _is_signed_in(signed_in_device)
+
+        assert (
+            await _viewer_email(application_device, access_token=access_token)
+            == DEFAULT_ADMIN_EMAIL
+        )
+
+
+async def test_application_claim_gives_no_browser_session(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+
+        as_browser = await application_device.post(
+            "/auth/qr-sign-in/redeem",
+            headers={"Cookie": f"{PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME}={device_code}"},
+        )
+        assert as_browser.status_code == 404
+        assert PHOENIX_ACCESS_TOKEN_COOKIE_NAME not in as_browser.cookies
+
+        # The failed attempt did not use up the device code.
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert redeemed.status_code == 200
+
+
+async def test_browser_claim_gives_no_oauth2_grant(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code = await _claim_request(scanning_device, code)
+        claim_token = scanning_device.cookies[PHOENIX_QR_SIGN_IN_CLAIM_COOKIE_NAME]
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+
+        as_application = await _redeem_device_code(
+            application_device, device_code=claim_token, client_id=client_id
+        )
+        assert as_application.status_code == 400
+        assert as_application.json() == {"error": "expired_token"}
+
+        redeemed = await scanning_device.post("/auth/qr-sign-in/redeem")
+        assert redeemed.status_code == 204
+
+
+async def test_device_code_is_redeemed_by_the_claiming_client_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        other_client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+
+        as_other_client = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=other_client_id
+        )
+        assert as_other_client.status_code == 400
+        assert as_other_client.json() == {"error": "expired_token"}
+
+        as_unknown_client = await _redeem_device_code(
+            application_device, device_code=device_code, client_id="px_unknown"
+        )
+        assert as_unknown_client.status_code == 400
+        assert as_unknown_client.json() == {"error": "unauthorized_client"}
+
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert redeemed.status_code == 200
+
+
+async def test_application_must_be_registered_for_qr_sign_in_to_claim(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, scanning_device, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id_without_grant_type = await _register_application(
+            db, grant_types=("authorization_code", "refresh_token")
+        )
+        _, code = await _create_request(signed_in_device)
+        for client_id in ("px_unknown", client_id_without_grant_type):
+            rejected = await application_device.post(
+                "/auth/qr-sign-in/claim", json={"code": code, "client_id": client_id}
+            )
+            assert rejected.status_code == 400
+            assert "device_code" not in rejected.text
+
+        # A rejected claim does not use up the code.
+        await _claim_request(scanning_device, code)
+
+
+async def test_application_cannot_claim_when_the_authorization_server_is_disabled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        _, code = await _create_request(signed_in_device)
+        app = signed_in_device._transport.app  # type: ignore[attr-defined]
+        monkeypatch.setattr(app.state, "oauth2_authorization_server_enabled", False)
+
+        rejected = await application_device.post(
+            "/auth/qr-sign-in/claim", json={"code": code, "client_id": client_id}
+        )
+        assert rejected.status_code == 400
+        assert "device_code" not in rejected.text
+
+
+async def test_denied_application_receives_no_grant(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        _, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        denied = await signed_in_device.delete(f"/auth/qr-sign-in/requests/{request_id}")
+        assert denied.status_code == 204
+
+        redeemed = await _redeem_device_code(
+            application_device, device_code=device_code, client_id=client_id
+        )
+        assert redeemed.status_code == 400
+        assert redeemed.json() == {"error": "expired_token"}
+
+
+async def test_device_code_is_redeemed_once_under_concurrency(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        request_id, code = await _create_request(signed_in_device)
+        confirmation_code, device_code = await _claim_request_as_application(
+            application_device, code=code, client_id=client_id
+        )
+        await _approve_request(
+            signed_in_device, request_id=request_id, confirmation_code=confirmation_code
+        )
+
+        redemptions = await asyncio.gather(
+            *(
+                _redeem_device_code(
+                    application_device, device_code=device_code, client_id=client_id
+                )
+                for _ in range(2)
+            )
+        )
+        assert sorted(redemption.status_code for redemption in redemptions) == [200, 400]
+
+
+async def test_authorization_server_metadata_advertises_qr_sign_in_while_enabled(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async with (
+        _devices(monkeypatch, tmp_path) as (signed_in_device, _, db),
+        _application_device(signed_in_device) as application_device,
+    ):
+        client_id = await _register_application(db)
+        metadata = await application_device.get("/.well-known/oauth-authorization-server")
+        assert DEVICE_CODE_GRANT_TYPE in metadata.json()["grant_types_supported"]
+
+        monkeypatch.setenv(ENV_PHOENIX_DISABLE_QR_SIGN_IN, "true")
+        metadata = await application_device.get("/.well-known/oauth-authorization-server")
+        assert DEVICE_CODE_GRANT_TYPE not in metadata.json()["grant_types_supported"]
+        redeemed = await _redeem_device_code(
+            application_device, device_code="any", client_id=client_id
+        )
+        assert redeemed.status_code == 400
+        assert redeemed.json() == {"error": "unsupported_grant_type"}
