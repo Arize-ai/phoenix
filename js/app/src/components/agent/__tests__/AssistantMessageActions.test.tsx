@@ -11,6 +11,9 @@ import { createAgentStore } from "@phoenix/store/agentStore";
 
 import { AssistantMessageActions } from "../AssistantMessageActions";
 
+const copyToClipboard = vi.hoisted(() => vi.fn());
+vi.mock("copy-to-clipboard", () => ({ default: copyToClipboard }));
+
 installTestMatchMedia();
 installTestStorage();
 
@@ -39,6 +42,7 @@ let requests: RecordedRequest[];
 let explanationErrorDetail: unknown;
 let explanationResponseGate: Promise<void> | null;
 let explanationErrorStatus: number;
+let explanationErrorText: { body: string; contentType: string } | null;
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -48,6 +52,8 @@ beforeEach(() => {
   explanationErrorDetail = null;
   explanationResponseGate = null;
   explanationErrorStatus = 422;
+  explanationErrorText = null;
+  copyToClipboard.mockReset();
   vi.stubGlobal("fetch", async (input: Request | string) => {
     if (typeof input === "string") {
       // The token refresh after a 401; failing it starts the login redirect
@@ -59,6 +65,12 @@ beforeEach(() => {
     const hasExplanation = body?.data?.[0]?.result?.explanation != null;
     if (hasExplanation && explanationResponseGate) {
       await explanationResponseGate;
+    }
+    if (hasExplanation && explanationErrorText != null) {
+      return new Response(explanationErrorText.body, {
+        status: explanationErrorStatus,
+        headers: { "Content-Type": explanationErrorText.contentType },
+      });
     }
     if (hasExplanation && explanationErrorDetail != null) {
       return new Response(JSON.stringify({ detail: explanationErrorDetail }), {
@@ -121,6 +133,29 @@ function findExplanationField() {
 async function pressButton(button: HTMLButtonElement) {
   await act(async () => {
     button.click();
+  });
+}
+
+/**
+ * Sends the pointer sequence a browser fires for a click, which the
+ * popover's outside-press handling listens for and `click()` alone skips
+ */
+async function pressWithPointer(element: HTMLElement) {
+  await act(async () => {
+    element.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0 })
+    );
+    element.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, button: 0 })
+    );
+    element.focus();
+    element.dispatchEvent(
+      new PointerEvent("pointerup", { bubbles: true, button: 0 })
+    );
+    element.dispatchEvent(
+      new MouseEvent("mouseup", { bubbles: true, button: 0 })
+    );
+    element.click();
   });
 }
 
@@ -242,6 +277,42 @@ describe("AssistantMessageActions", () => {
     expect(document.body.textContent).toContain("Explanation is too long");
   });
 
+  it("shows a short plain-text error body as the save error", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    explanationErrorStatus = 503;
+    explanationErrorText = {
+      body: "Service temporarily unavailable",
+      contentType: "text/plain",
+    };
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.body.textContent).toContain(
+      "Service temporarily unavailable"
+    );
+  });
+
+  it("shows the status instead of an HTML error page", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    explanationErrorStatus = 502;
+    explanationErrorText = {
+      body: `<html><body><h1>502 Bad Gateway</h1>${"<p>proxy</p>".repeat(200)}</body></html>`,
+      contentType: "text/html",
+    };
+
+    await typeExplanation("Clear and correct.");
+    await pressButton(getButtonByText("Send"));
+
+    expect(document.body.textContent).toContain(
+      "Request failed with status 502"
+    );
+    expect(document.body.textContent).not.toContain("proxy");
+    expect(findExplanationField()?.value).toBe("Clear and correct.");
+  });
+
   it("leaves the rating buttons reachable while the prompt is open", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
@@ -277,29 +348,50 @@ describe("AssistantMessageActions", () => {
 
     await pressButton(getButtonByText("Skip"));
 
-    expect(getButtonByLabel("Thumbs up").getAttribute("aria-expanded")).toBe(
-      "false"
-    );
+    expect(
+      getButtonByLabel("Thumbs up").getAttribute("aria-expanded")
+    ).toBeNull();
   });
 
-  it("only dismisses the prompt when another toolbar action is pressed", async () => {
+  it("opens the trace in one press while the prompt is open", async () => {
     const openWindow = vi.spyOn(window, "open").mockImplementation(() => null);
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
-    const traceButton = getButtonByLabel("Trace");
+    expect(findExplanationField()).not.toBeNull();
 
-    await act(async () => {
-      traceButton.dispatchEvent(
-        new PointerEvent("pointerdown", { bubbles: true, button: 0 })
-      );
-      traceButton.dispatchEvent(
-        new PointerEvent("pointerup", { bubbles: true, button: 0 })
-      );
-      traceButton.click();
-    });
+    await pressWithPointer(getButtonByLabel("Trace"));
 
     expect(findExplanationField()).toBeNull();
-    expect(openWindow).not.toHaveBeenCalled();
+    expect(openWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the response in one press while the prompt is open", async () => {
+    await renderActions();
+    await pressButton(getButtonByLabel("Thumbs up"));
+    expect(findExplanationField()).not.toBeNull();
+
+    await pressWithPointer(getButtonByLabel("Copy"));
+
+    expect(findExplanationField()).toBeNull();
+    expect(copyToClipboard).toHaveBeenCalledWith("Here is your answer.");
+  });
+
+  it("leaves focus in the chat input when it is pressed while the prompt is open", async () => {
+    const chatInput = document.createElement("textarea");
+    chatInput.setAttribute("aria-label", "Chat input");
+    document.body.appendChild(chatInput);
+    try {
+      await renderActions();
+      await pressButton(getButtonByLabel("Thumbs up"));
+      expect(findExplanationField()).not.toBeNull();
+
+      await pressWithPointer(chatInput);
+
+      expect(document.querySelector("textarea:not([aria-label])")).toBeNull();
+      expect(document.activeElement).toBe(chatInput);
+    } finally {
+      chatInput.remove();
+    }
   });
 
   it("returns focus to thumbs up when the prompt is skipped", async () => {
@@ -339,8 +431,9 @@ describe("AssistantMessageActions", () => {
   it("switches to thumbs down from the open prompt", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
+    expect(findExplanationField()).not.toBeNull();
 
-    await pressButton(getButtonByLabel("Thumbs down"));
+    await pressWithPointer(getButtonByLabel("Thumbs down"));
 
     expect(getPostedLabels()).toEqual([
       "positive",
@@ -354,8 +447,9 @@ describe("AssistantMessageActions", () => {
   it("undoes the thumbs up from the open prompt", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
+    expect(findExplanationField()).not.toBeNull();
 
-    await pressButton(getButtonByLabel("Thumbs up"));
+    await pressWithPointer(getButtonByLabel("Thumbs up"));
 
     expect(getRequestsByMethod("DELETE")).toHaveLength(2);
     expect(findExplanationField()).toBeNull();

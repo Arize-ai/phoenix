@@ -7,8 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { OverlayTriggerStateContext } from "react-aria-components";
-import { useOverlayTriggerState } from "react-stately";
+import { useInteractOutside } from "react-aria";
 
 import {
   getAssistantMessageMetadata,
@@ -91,11 +90,18 @@ function toFeedbackResult(feedback: AssistantFeedback) {
 }
 
 /**
+ * Longest plain-text error body shown as is. Longer bodies, such as a proxy's
+ * HTML error page, would flood the popover.
+ */
+const MAX_PLAIN_TEXT_ERROR_LENGTH = 200;
+
+/**
  * Best-effort extraction of a human-readable error message from a failed
  * annotation request. openapi-fetch has already read the response body into
- * `error`, so the body cannot be read again here. FastAPI validation errors
- * carry `detail` as a list of `{ msg }` entries. Falls back to the status code
- * if no message can be found.
+ * `error`, so the body cannot be read again here. A body that is not JSON
+ * arrives as raw text and is shown only when it is short plain text. FastAPI
+ * validation errors carry `detail` as a list of `{ msg }` entries. Falls back
+ * to the status code if no message can be found.
  */
 function getAnnotationErrorMessage({
   error,
@@ -104,8 +110,15 @@ function getAnnotationErrorMessage({
   error: unknown;
   status: number;
 }) {
-  if (typeof error === "string" && error.length > 0) {
-    return error;
+  if (typeof error === "string") {
+    const text = error.trim();
+    if (
+      text.length > 0 &&
+      text.length <= MAX_PLAIN_TEXT_ERROR_LENGTH &&
+      !text.includes("<")
+    ) {
+      return text;
+    }
   }
   if (typeof error === "object" && error !== null && "detail" in error) {
     const { detail } = error;
@@ -376,7 +389,6 @@ export function AssistantMessageActions({
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [isExplanationOpen, setIsExplanationOpen] = useState(false);
   const thumbsUpRef = useRef<HTMLButtonElement>(null);
-  const thumbsDownRef = useRef<HTMLButtonElement>(null);
   const explanationPopoverRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreFocusRef = useRef(false);
   const closeExplanation = () => {
@@ -402,20 +414,24 @@ export function AssistantMessageActions({
     },
     []
   );
-  // Gives the Popover a trigger state so it can close on, and consume, an
-  // outside press
-  const explanationState = useOverlayTriggerState({
-    isOpen: isExplanationOpen,
-    onOpenChange: (isOpen) => {
-      // Stay open while saving so a failed save can still show its error
-      if (!isOpen && isSubmittingFeedback) {
-        return;
-      }
-      if (isOpen) {
-        setIsExplanationOpen(true);
-      } else {
-        closeExplanation();
-      }
+  const handleExplanationOpenChange = (isOpen: boolean) => {
+    // Stay open while saving so a failed save can still show its error
+    if (!isOpen && isSubmittingFeedback) {
+      return;
+    }
+    if (isOpen) {
+      setIsExplanationOpen(true);
+    } else {
+      closeExplanation();
+    }
+  };
+  // The prompt is optional, so a press elsewhere closes it and still does
+  // what it was aimed at, such as Copy or focusing the chat input
+  useInteractOutside({
+    ref: explanationPopoverRef,
+    isDisabled: !isExplanationOpen,
+    onInteractOutside: () => {
+      handleExplanationOpenChange(false);
     },
   });
 
@@ -523,7 +539,7 @@ export function AssistantMessageActions({
             ref={thumbsUpRef}
             label="Thumbs up"
             // Keeps the toolbar visible while the popover it anchors is open
-            aria-expanded={isExplanationOpen}
+            aria-expanded={isExplanationOpen || undefined}
             tooltip={
               selectedFeedback === "positive"
                 ? "Undo helpful feedback"
@@ -542,7 +558,6 @@ export function AssistantMessageActions({
         ) : null}
         {canAnnotate ? (
           <MessageAction
-            ref={thumbsDownRef}
             label="Thumbs down"
             tooltip={
               selectedFeedback === "negative"
@@ -572,28 +587,22 @@ export function AssistantMessageActions({
         ) : null}
         {children}
       </MessageActions>
-      <OverlayTriggerStateContext.Provider value={explanationState}>
-        <Popover
-          ref={setExplanationPopoverRef}
-          triggerRef={thumbsUpRef}
-          // Non-modal with outside-press consumption: a press elsewhere only
-          // dismisses, while the exempt rating buttons still act in one press
-          isNonModal
-          closeOnInteractOutside
-          shouldCloseOnInteractOutside={(element) =>
-            !thumbsUpRef.current?.contains(element) &&
-            !thumbsDownRef.current?.contains(element)
-          }
-          placement="bottom start"
-          style={{ width: "min(320px, calc(100vw - 32px))" }}
-        >
-          <PopoverArrow />
-          <PositiveFeedbackExplanationForm
-            onSubmitExplanation={handleSubmitExplanation}
-            onClose={closeExplanation}
-          />
-        </Popover>
-      </OverlayTriggerStateContext.Provider>
+      <Popover
+        ref={setExplanationPopoverRef}
+        triggerRef={thumbsUpRef}
+        isOpen={isExplanationOpen}
+        onOpenChange={handleExplanationOpenChange}
+        // Non-modal so the rest of the page stays usable while it is open
+        isNonModal
+        placement="bottom start"
+        style={{ width: "min(320px, calc(100vw - 32px))" }}
+      >
+        <PopoverArrow />
+        <PositiveFeedbackExplanationForm
+          onSubmitExplanation={handleSubmitExplanation}
+          onClose={closeExplanation}
+        />
+      </Popover>
     </MessageToolbar>
   );
 }
