@@ -112,6 +112,7 @@ export const Default: Story = {
 
 const STRIP_CASES = [
   { label: "2 charts, fits", chartCount: 2, width: 900 },
+  { label: "2 charts", chartCount: 2, width: 600 },
   { label: "3 charts", chartCount: 3, width: 1000 },
   { label: "3 charts", chartCount: 3, width: 840 },
   { label: "4 charts", chartCount: 4, width: 600 },

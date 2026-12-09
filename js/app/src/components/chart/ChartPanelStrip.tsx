@@ -21,6 +21,9 @@ const CHART_GAP = 8;
 /** How much of the next panel shows past the gap while the strip scrolls */
 const CHART_PEEK_WIDTH = 16;
 
+/** Below this many panels the peek alone shows there is more to scroll to */
+const MIN_PANELS_FOR_POSITION_MARKS = 3;
+
 /** The page gutter, in sync with `--global-dimension-size-200` */
 const PAGE_GUTTER = 16;
 
@@ -177,8 +180,8 @@ export const CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS = 230;
  * available width evenly down to {@link CHART_MIN_WIDTH}, after which the
  * strip scrolls horizontally so every chart stays readable. While it scrolls,
  * the panels widen so the next one peeks into view by {@link CHART_PEEK_WIDTH}
- * at every width, and a row of marks above them, one per panel, shows how
- * many there are and which are in view; a mark scrolls its panel into view,
+ * at every width, and, for three or more panels, a row of marks above them,
+ * one per panel, shows how many there are and which are in view; a mark scrolls its panel into view,
  * and the scroller takes focus so arrow keys scroll it.
  * Fills its container; a strip placed edge to edge takes `hasPageGutters`
  * rather than padding its container, so scrolled panels reach the edge.
@@ -220,7 +223,7 @@ export function ChartPanelStrip({
   return (
     <View height="100%" overflow="visible" position="relative" zIndex={2}>
       <div css={chartPanelStripCSS}>
-        {isOverflowing ? (
+        {isOverflowing && chartCount >= MIN_PANELS_FOR_POSITION_MARKS ? (
           // Pointer-only shortcut: keyboard users scroll the focused strip
           // with arrow keys, so the marks stay out of the tab order and the
           // accessibility tree, and the strip's label carries the position.

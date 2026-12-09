@@ -226,6 +226,21 @@ describe("ChartPanelStrip", () => {
     );
   });
 
+  it("leaves out the position marks for two panels", () => {
+    viewportWidth = 600;
+    act(() => {
+      root.render(
+        <ChartPanelStrip chartCount={2}>
+          <div>Throughput</div>
+          <div>Queue size</div>
+        </ChartPanelStrip>
+      );
+    });
+    expect(getScroller().getAttribute("data-overflowing")).toBe("true");
+    expect(getScroller().getAttribute("role")).toBe("region");
+    expect(getMarksInView()).toEqual([]);
+  });
+
   it("insets the panels by the page gutter inside the scrolled content", () => {
     viewportWidth = 1000;
     act(() => {
