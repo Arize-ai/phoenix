@@ -3,6 +3,7 @@
  *
  */
 
+import isEqual from "lodash/isEqual";
 import invariant from "tiny-invariant";
 
 import {
@@ -10,11 +11,8 @@ import {
   SDK_DEFAULT_PROVIDER,
 } from "@phoenix/constants/generativeConstants";
 import type { EditCustomProviderButtonQuery$data } from "@phoenix/pages/settings/__generated__/EditCustomProviderButtonQuery.graphql";
+import { isBlankHeaderRow } from "@phoenix/schemas/httpHeadersSchema";
 import { assertUnreachable } from "@phoenix/typeUtils";
-import {
-  safelyJSONStringify,
-  safelyParseJSONObjectString,
-} from "@phoenix/utils/jsonUtils";
 import { compressObject } from "@phoenix/utils/objectUtils";
 
 import type { PatchGenerativeModelCustomProviderMutationInput } from "./__generated__/EditCustomProviderButtonPatchMutation.graphql";
@@ -33,6 +31,7 @@ import type {
   GoogleGenAIFormData,
   OpenAIFormData,
   ProviderFormData,
+  ProviderHeaderFormRow,
   TypeSafeFormData,
 } from "./CustomProviderForm";
 import { sdkCanServeDecisions } from "./decisionSdks";
@@ -90,7 +89,7 @@ export function createDefaultFormData(
         openai_base_url: undefined,
         openai_organization: undefined,
         openai_project: undefined,
-        openai_default_headers: undefined,
+        openai_default_headers: [],
         model_names: undefined,
         ...noDecisionModels,
       } satisfies OpenAIFormData;
@@ -108,7 +107,7 @@ export function createDefaultFormData(
         azure_client_id: undefined,
         azure_client_secret: undefined,
         azure_scope: undefined,
-        azure_default_headers: undefined,
+        azure_default_headers: [],
         model_names: undefined,
         ...noDecisionModels,
       } satisfies AzureOpenAIFormData;
@@ -120,7 +119,7 @@ export function createDefaultFormData(
         provider: SDK_DEFAULT_PROVIDER.ANTHROPIC,
         anthropic_api_key: "",
         anthropic_base_url: undefined,
-        anthropic_default_headers: undefined,
+        anthropic_default_headers: [],
         model_names: undefined,
       } satisfies AnthropicFormData;
 
@@ -145,7 +144,7 @@ export function createDefaultFormData(
         provider: SDK_DEFAULT_PROVIDER.GOOGLE_GENAI,
         google_api_key: "",
         google_base_url: undefined,
-        google_headers: undefined,
+        google_headers: [],
         model_names: undefined,
         ...noDecisionModels,
       } satisfies GoogleGenAIFormData;
@@ -157,7 +156,7 @@ export function createDefaultFormData(
         provider: SDK_DEFAULT_PROVIDER.TYPESAFE,
         typesafe_api_key: "",
         typesafe_base_url: undefined,
-        typesafe_default_headers: undefined,
+        typesafe_default_headers: [],
         decision_enabled: true,
         decision_model_names: undefined,
       } satisfies TypeSafeFormData;
@@ -287,6 +286,21 @@ function getDecisionModelsFormValues(
   };
 }
 
+function toHeaderFormRows(
+  headers: readonly ProviderHeaderFormRow[] | null | undefined
+): ProviderHeaderFormRow[] {
+  return headers?.map(({ name, value }) => ({ name, value })) ?? [];
+}
+
+function toHeaderInputs(
+  rows: readonly ProviderHeaderFormRow[] | undefined
+): ProviderHeaderFormRow[] | undefined {
+  const filledRows = rows?.filter((row) => !isBlankHeaderRow(row));
+  return filledRows?.length
+    ? filledRows.map(({ name, value }) => ({ name: name.trim(), value }))
+    : undefined;
+}
+
 function getBaseFormValues(provider: CustomProviderNode) {
   return {
     name: provider.name,
@@ -323,7 +337,7 @@ function getOpenAIClientFormValues(
     openai_base_url: kwargs?.baseUrl ?? undefined,
     openai_organization: kwargs?.organization ?? undefined,
     openai_project: kwargs?.project ?? undefined,
-    openai_default_headers: safelyJSONStringify(kwargs?.defaultHeaders),
+    openai_default_headers: toHeaderFormRows(kwargs?.defaultHeaders),
   };
 }
 
@@ -377,7 +391,7 @@ function getAzureClientFormValues(
 ): Pick<AzureOpenAIFormData, "azure_endpoint" | "azure_default_headers"> {
   return {
     azure_endpoint: kwargs?.azureEndpoint ?? "",
-    azure_default_headers: safelyJSONStringify(kwargs?.defaultHeaders),
+    azure_default_headers: toHeaderFormRows(kwargs?.defaultHeaders),
   };
 }
 
@@ -390,7 +404,7 @@ function transformAnthropicConfig(
     sdk: "ANTHROPIC",
     anthropic_api_key: config?.anthropicAuthenticationMethod?.apiKey || "",
     anthropic_base_url: config?.anthropicClientKwargs?.baseUrl ?? undefined,
-    anthropic_default_headers: safelyJSONStringify(
+    anthropic_default_headers: toHeaderFormRows(
       config?.anthropicClientKwargs?.defaultHeaders
     ),
     ...getChatModelsFormValues(provider.models),
@@ -428,7 +442,7 @@ function transformGoogleGenAIConfig(
     sdk: "GOOGLE_GENAI",
     google_api_key: config?.googleGenaiAuthenticationMethod?.apiKey || "",
     google_base_url: httpOptions?.baseUrl ?? undefined,
-    google_headers: safelyJSONStringify(httpOptions?.headers),
+    google_headers: toHeaderFormRows(httpOptions?.headers),
     ...getChatModelsFormValues(provider.models),
     ...getDecisionModelsFormValues(provider.models),
   };
@@ -443,7 +457,7 @@ function transformTypeSafeConfig(
     sdk: "TYPESAFE",
     typesafe_api_key: config?.typesafeAuthenticationMethod?.apiKey || "",
     typesafe_base_url: config?.typesafeClientKwargs?.baseUrl ?? undefined,
-    typesafe_default_headers: safelyJSONStringify(
+    typesafe_default_headers: toHeaderFormRows(
       config?.typesafeClientKwargs?.defaultHeaders
     ),
     ...getDecisionModelsFormValues(provider.models),
@@ -506,10 +520,7 @@ export function buildClientConfig(
             baseUrl: formData.openai_base_url,
             organization: formData.openai_organization,
             project: formData.openai_project,
-            defaultHeaders:
-              typeof formData.openai_default_headers === "string"
-                ? safelyParseJSONObjectString(formData.openai_default_headers)
-                : undefined,
+            defaultHeaders: toHeaderInputs(formData.openai_default_headers),
           }),
         },
       };
@@ -575,10 +586,7 @@ export function buildClientConfig(
 
       // Build azureOpenaiClientKwargs with required fields directly (not via compactObject)
       // to ensure it's never undefined. Optional fields are added conditionally.
-      const defaultHeaders =
-        typeof formData.azure_default_headers === "string"
-          ? safelyParseJSONObjectString(formData.azure_default_headers)
-          : undefined;
+      const defaultHeaders = toHeaderInputs(formData.azure_default_headers);
 
       return {
         azureOpenai: {
@@ -599,12 +607,7 @@ export function buildClientConfig(
           },
           anthropicClientKwargs: compressObject({
             baseUrl: formData.anthropic_base_url,
-            defaultHeaders:
-              typeof formData.anthropic_default_headers === "string"
-                ? safelyParseJSONObjectString(
-                    formData.anthropic_default_headers
-                  )
-                : undefined,
+            defaultHeaders: toHeaderInputs(formData.anthropic_default_headers),
           }),
         },
       };
@@ -667,10 +670,7 @@ export function buildClientConfig(
     case "GOOGLE_GENAI": {
       const httpOptions = compressObject({
         baseUrl: formData.google_base_url,
-        headers:
-          typeof formData.google_headers === "string"
-            ? safelyParseJSONObjectString(formData.google_headers)
-            : undefined,
+        headers: toHeaderInputs(formData.google_headers),
       });
 
       return {
@@ -691,10 +691,7 @@ export function buildClientConfig(
           },
           typesafeClientKwargs: compressObject({
             baseUrl: formData.typesafe_base_url,
-            defaultHeaders:
-              typeof formData.typesafe_default_headers === "string"
-                ? safelyParseJSONObjectString(formData.typesafe_default_headers)
-                : undefined,
+            defaultHeaders: toHeaderInputs(formData.typesafe_default_headers),
           }),
         },
       };
@@ -838,5 +835,5 @@ function hasChanged({
 }): boolean {
   const current = formData as unknown as Record<string, unknown>;
   const original = originalValues as unknown as Record<string, unknown>;
-  return fields.some((field) => current[field] !== original[field]);
+  return fields.some((field) => !isEqual(current[field], original[field]));
 }

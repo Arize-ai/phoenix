@@ -6,7 +6,6 @@ import strawberry
 from pydantic import ValidationError
 from strawberry import UNSET
 from strawberry.relay import Node, NodeID
-from strawberry.scalars import JSON
 from strawberry.types import Info
 from typing_extensions import Self, assert_never
 
@@ -20,6 +19,7 @@ from phoenix.server.api.types.GenerativeProvider import (
     CONFIG_TYPE_TO_GENERATIVE_PROVIDER_KEY,
 )
 from phoenix.server.api.types.ModelType import ModelType
+from phoenix.server.api.types.ProviderHeader import ProviderHeader, to_provider_headers
 from phoenix.server.api.types.SealedString import SealedString
 from phoenix.server.redaction import get_redactor
 
@@ -109,7 +109,7 @@ class OpenAIClientKwargs:
     base_url: str | None = UNSET
     organization: str | None = UNSET
     project: str | None = UNSET
-    default_headers: JSON | None = UNSET
+    default_headers: list[ProviderHeader] | None = UNSET
 
     @classmethod
     def from_orm(cls, kwargs: mp.OpenAIClientKwargs | None) -> Self | None:
@@ -119,9 +119,7 @@ class OpenAIClientKwargs:
             base_url=kwargs.base_url,
             organization=kwargs.organization,
             project=kwargs.project,
-            default_headers=JSON(kwargs.default_headers)
-            if kwargs.default_headers is not None
-            else None,
+            default_headers=to_provider_headers(kwargs.default_headers),
         )
 
 
@@ -177,15 +175,13 @@ class AzureOpenAIAuthenticationMethod:
 @strawberry.type
 class AzureOpenAIClientKwargs:
     azure_endpoint: str
-    default_headers: JSON | None = UNSET
+    default_headers: list[ProviderHeader] | None = UNSET
 
     @classmethod
     def from_orm(cls, kwargs: mp.AzureOpenAIClientKwargs) -> Self:
         return cls(
             azure_endpoint=kwargs.azure_endpoint,
-            default_headers=JSON(kwargs.default_headers)
-            if kwargs.default_headers is not None
-            else None,
+            default_headers=to_provider_headers(kwargs.default_headers),
         )
 
 
@@ -220,7 +216,7 @@ class AnthropicAuthenticationMethod:
 @strawberry.type
 class AnthropicClientKwargs:
     base_url: str | None = UNSET
-    default_headers: JSON | None = UNSET
+    default_headers: list[ProviderHeader] | None = UNSET
 
     @classmethod
     def from_orm(cls, kwargs: mp.AnthropicClientKwargs | None) -> Self | None:
@@ -228,9 +224,7 @@ class AnthropicClientKwargs:
             return None
         return cls(
             base_url=kwargs.base_url,
-            default_headers=JSON(kwargs.default_headers)
-            if kwargs.default_headers is not None
-            else None,
+            default_headers=to_provider_headers(kwargs.default_headers),
         )
 
 
@@ -338,7 +332,7 @@ class GoogleGenAIAuthenticationMethod:
 @strawberry.type
 class GoogleGenAIHttpOptions:
     base_url: str | None = UNSET
-    headers: JSON | None = UNSET
+    headers: list[ProviderHeader] | None = UNSET
 
     @classmethod
     def from_orm(cls, http_options: mp.GoogleGenAIHttpOptions | None) -> Self | None:
@@ -346,7 +340,7 @@ class GoogleGenAIHttpOptions:
             return None
         return cls(
             base_url=http_options.base_url,
-            headers=JSON(dict(http_options.headers)) if http_options.headers else None,
+            headers=to_provider_headers(http_options.headers),
         )
 
 
@@ -393,7 +387,7 @@ class TypeSafeAuthenticationMethod:
 @strawberry.type
 class TypeSafeClientKwargs:
     base_url: str | None = UNSET
-    default_headers: JSON | None = UNSET
+    default_headers: list[ProviderHeader] | None = UNSET
 
     @classmethod
     def from_orm(cls, kwargs: mp.TypeSafeClientKwargs | None) -> Self | None:
@@ -401,9 +395,7 @@ class TypeSafeClientKwargs:
             return None
         return cls(
             base_url=kwargs.base_url,
-            default_headers=JSON(dict(kwargs.default_headers))
-            if kwargs.default_headers is not None
-            else None,
+            default_headers=to_provider_headers(kwargs.default_headers),
         )
 
 

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
 
+import { CREDENTIAL_REENTRY_MESSAGE } from "../credentialReentry";
 import { ProviderForm, type ProviderFormData } from "../CustomProviderForm";
 import { createDefaultFormData } from "../customProviderFormUtils";
 
@@ -77,6 +78,41 @@ describe("CustomProviderForm decision models", () => {
       `input[placeholder="${placeholder}"]`
     );
     if (!element) throw new Error(`no input with placeholder ${placeholder}`);
+    return element;
+  };
+  const chooseOption = async ({
+    selectLabel,
+    optionLabel,
+  }: {
+    selectLabel: string;
+    optionLabel: string;
+  }) => {
+    const user = userEvent.setup();
+    const trigger = [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        'button[aria-haspopup="listbox"]'
+      ),
+    ].find((candidate) =>
+      candidate
+        .getAttribute("aria-labelledby")
+        ?.split(" ")
+        .some((id) =>
+          document.getElementById(id)?.textContent?.startsWith(selectLabel)
+        )
+    );
+    if (!trigger) throw new Error(`no select labeled ${selectLabel}`);
+    await act(() => user.click(trigger));
+    const option = [
+      ...document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ].find((candidate) => candidate.textContent === optionLabel);
+    if (!option) throw new Error(`no option ${optionLabel}`);
+    await act(() => user.click(option));
+  };
+  const inputByName = (name: string) => {
+    const element = container.querySelector<HTMLInputElement>(
+      `input[name="${name}"]`
+    );
+    if (!element) throw new Error(`no input named ${name}`);
     return element;
   };
 
@@ -379,6 +415,54 @@ describe("CustomProviderForm decision models", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it("saves an Azure edit that switches from an API key to the Azure AD token provider", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render({
+      initialValues: {
+        ...(createDefaultFormData("AZURE_OPENAI") as ProviderFormData),
+        name: "azure",
+        azure_endpoint: "https://example.openai.azure.com/",
+        azure_auth_method: "api_key",
+        azure_api_key: "\ue000REDACTED\ue000d6b6\ue000token",
+      } as ProviderFormData,
+      onSubmit,
+      providerId: "provider-1",
+    });
+    await chooseOption({
+      selectLabel: "Authentication Method",
+      optionLabel: "Azure AD Token Provider",
+    });
+    await act(() => user.type(inputByName("azure_tenant_id"), "tenant"));
+    await act(() => user.type(inputByName("azure_client_id"), "client"));
+    await act(() => user.type(inputByName("azure_client_secret"), "secret"));
+    await act(() => user.click(findButton("Update Provider")));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves an AWS edit that switches from access keys to default credentials", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render({
+      initialValues: {
+        ...(createDefaultFormData("AWS_BEDROCK") as ProviderFormData),
+        name: "bedrock",
+        aws_region: "us-east-1",
+        aws_auth_method: "access_keys",
+        aws_access_key_id: "AKIAIOSFODNN7EXAMPLE",
+        aws_secret_access_key: "\ue000REDACTED\ue000d6b6\ue000token",
+      } as ProviderFormData,
+      onSubmit,
+      providerId: "provider-1",
+    });
+    await chooseOption({
+      selectLabel: "Authentication Method",
+      optionLabel: "Default Credentials (IAM Role)",
+    });
+    await act(() => user.click(findButton("Update Provider")));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("offers no chat model names on TypeSafe, which serves decisions only", () => {
     render({
       initialValues: {
@@ -414,5 +498,198 @@ describe("CustomProviderForm decision models", () => {
     if (!option) throw new Error("no Azure OpenAI option");
     await act(() => user.click(option));
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  describe("headers", () => {
+    const apiKeyToken = "\ue000REDACTED\ue000d6b6\ue000api-key-payload";
+    const headerToken = "\ue000REDACTED\ue000ab12\ue000header-payload";
+    const teamToken = "\ue000REDACTED\ue000cd34\ue000team-payload";
+
+    function renderStoredProvider(
+      onSubmit = vi.fn(),
+      headers = [{ name: "X-Gateway-Key", value: headerToken }]
+    ) {
+      render({
+        initialValues: {
+          ...(createDefaultFormData("OPENAI") as ProviderFormData),
+          name: "gateway",
+          openai_api_key: apiKeyToken,
+          openai_base_url: "https://gateway.example/v1",
+          openai_default_headers: headers,
+        } as ProviderFormData,
+        onSubmit,
+        providerId: "provider-1",
+      });
+    }
+
+    const byLabel = (label: string) => {
+      const element = container.querySelector<HTMLInputElement>(
+        `input[aria-label="${label}"]`
+      );
+      if (!element) throw new Error(`no input labeled ${label}`);
+      return element;
+    };
+    const apiKeyInput = () => {
+      const element = container.querySelector<HTMLInputElement>(
+        'input[name="openai_api_key"]'
+      );
+      if (!element) throw new Error("no API key input");
+      return element;
+    };
+    const queryButtonByLabel = (label: string) =>
+      container.querySelector<HTMLButtonElement>(
+        `button[aria-label="${label}"]`
+      );
+    const countReentryMessages = () =>
+      container.textContent?.split(CREDENTIAL_REENTRY_MESSAGE).length - 1;
+
+    it("masks a stored header value like a credential", () => {
+      renderStoredProvider();
+      expect(byLabel("Header 1 name").value).toBe("X-Gateway-Key");
+      const value = byLabel("Value of X-Gateway-Key");
+      expect(value.type).toBe("password");
+      expect(value.value).toBe("");
+      expect(value.placeholder).toBe("••••ab12");
+      expect(container.innerHTML).not.toContain("header-payload");
+    });
+
+    it("clears a stored value when its header is renamed", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.type(byLabel("Header 1 name"), "-2"));
+      expect(byLabel("Value of X-Gateway-Key-2").placeholder).toBe("value");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(container.textContent).toContain("Enter a header value");
+    });
+
+    it("adds and removes headers", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      await act(() => user.type(byLabel("Value of X-Team"), "decisions"));
+      const removeStored = queryButtonByLabel("Remove X-Gateway-Key");
+      if (!removeStored) throw new Error("no remove button");
+      await act(() => user.click(removeStored));
+      expect(queryButtonByLabel("Remove X-Gateway-Key")).toBeNull();
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(onSubmit.mock.calls[0][0].openai_default_headers).toEqual([
+        { name: "X-Team", value: "decisions" },
+      ]);
+    });
+
+    it("asks for every stored credential again when the base URL changes", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      expect(countReentryMessages()).toBe(0);
+      await act(() => user.type(input("https://api.openai.com/v1"), "2"));
+      expect(countReentryMessages()).toBe(2);
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("ignores an empty header row", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      await act(() => user.click(findButton("Add header")));
+      expect(countReentryMessages()).toBe(0);
+      expect(container.textContent).not.toContain("Enter a header name");
+      expect(container.textContent).not.toContain("Enter a header value");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for every stored credential again once a new header is named", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      expect(countReentryMessages()).toBe(2);
+    });
+
+    it("asks for the other stored values again when a header gets a new value", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit, [
+        { name: "X-Gateway-Key", value: headerToken },
+        { name: "X-Team", value: teamToken },
+      ]);
+      await act(() => user.type(byLabel("Value of X-Team"), "attackers"));
+      expect(countReentryMessages()).toBe(2);
+      expect(
+        byLabel("Value of X-Gateway-Key").getAttribute("aria-invalid")
+      ).toBe("true");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      await act(() =>
+        user.type(byLabel("Value of X-Gateway-Key"), "gateway-key")
+      );
+      expect(countReentryMessages()).toBe(0);
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the right row when an earlier header is cleared", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider(vi.fn(), [
+        { name: "X-Gateway-Key", value: headerToken },
+        { name: "X-Team", value: teamToken },
+      ]);
+      await act(() => user.clear(byLabel("Header 1 name")));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(byLabel("Value of X-Team").getAttribute("aria-invalid")).toBe(
+        "true"
+      );
+      expect(
+        byLabel("Value of header 1").getAttribute("aria-invalid")
+      ).not.toBe("true");
+    });
+
+    it("stops asking once a changed setting is reverted after a refused save", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      renderStoredProvider(onSubmit);
+      const baseUrl = input("https://api.openai.com/v1");
+      await act(() => user.type(baseUrl, "2"));
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).not.toHaveBeenCalled();
+      await act(() => user.type(baseUrl, "{Backspace}"));
+      expect(countReentryMessages()).toBe(0);
+      expect(apiKeyInput().getAttribute("aria-invalid")).not.toBe("true");
+      await act(() => user.click(findButton("Update Provider")));
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't test the connection while a header has no value", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "X-Team"));
+      await act(() => user.click(findButton("Test connection")));
+      expect(environment.mock.getAllOperations()).toHaveLength(0);
+      expect(container.textContent).toContain("Enter a header value");
+    });
+
+    it("asks for the API key and the header value when a header is added", async () => {
+      const user = userEvent.setup();
+      renderStoredProvider();
+      await act(() => user.click(findButton("Add header")));
+      await act(() => user.type(byLabel("Header 2 name"), "Host"));
+      await act(() => user.type(byLabel("Value of Host"), "internal"));
+      expect(countReentryMessages()).toBe(2);
+      await act(() => user.type(apiKeyInput(), "sk-new"));
+      expect(countReentryMessages()).toBe(1);
+      expect(
+        byLabel("Value of X-Gateway-Key").getAttribute("aria-invalid")
+      ).toBe("true");
+    });
   });
 });
