@@ -8,7 +8,7 @@ import { createTestLlmEvaluatorDraftClientAction } from "@phoenix/agent/tools/ll
 import { registerUIOperations } from "@phoenix/agent/uiOperations/catalog";
 import { testCodeEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
 import { testLlmEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/llmEvaluatorDraft";
-import { IDBadge, Token } from "@phoenix/components";
+import { Flex, IDBadge, Token } from "@phoenix/components";
 import type { DatasetEvaluatorTestBench_examples$key } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBench_examples.graphql";
 import type { DatasetEvaluatorTestBenchExamplesQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchExamplesQuery.graphql";
 import type { DatasetEvaluatorTestBenchQuery } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBenchQuery.graphql";
@@ -426,7 +426,7 @@ function ExampleSourceEditor({
   }) => void;
 }) {
   return (
-    <section>
+    <Flex elementType="section" direction="column" gap="size-100">
       <EvaluatorRecordInspectorSectionTitle
         title="Example data"
         description="Every key is a path a variable can be mapped to. Edits apply only to these tests."
@@ -437,7 +437,7 @@ function ExampleSourceEditor({
         onFieldChange={(field, value) => onFieldChange({ field, value })}
         editorKeyPrefix={exampleKey}
       />
-    </section>
+    </Flex>
   );
 }
 
