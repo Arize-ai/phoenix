@@ -741,7 +741,12 @@ describe("prompt create", () => {
     expect(exitSpy).toHaveBeenCalledWith(ExitCode.NETWORK_ERROR);
   });
 
-  it("succeeds end-to-end against the generated OpenAPI handlers", async () => {
+  it("prints the version from the server's 201 Created response", async () => {
+    mock.server.use(
+      http.post("/v1/prompts", ({ response }) =>
+        response(201).json({ data: CREATED_VERSION })
+      )
+    );
     const io = captureCliOutput();
 
     await runCreate([
@@ -754,7 +759,7 @@ describe("prompt create", () => {
     ]);
 
     const parsed = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
-    expect(typeof parsed.id).toBe("string");
-    expect(typeof parsed.model_name).toBe("string");
+    expect(parsed.id).toBe(CREATED_VERSION.id);
+    expect(parsed.model_name).toBe(CREATED_VERSION.model_name);
   });
 });
