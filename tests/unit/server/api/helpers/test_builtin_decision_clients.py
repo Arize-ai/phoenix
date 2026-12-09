@@ -247,7 +247,7 @@ class TestAzureOpenAIDecisions:
         async with db() as session:
             with pytest.raises(
                 BadRequest,
-                match="A custom Azure OpenAI endpoint requires an API key provided with the request",
+                match="Azure OpenAI has a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -285,7 +285,7 @@ class TestAzureOpenAIDecisions:
         monkeypatch.setenv("AZURE_OPENAI_API_KEY", "env-key")
         monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", AZURE_ENDPOINT)
         async with db() as session:
-            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+            with pytest.raises(BadRequest, match="Azure OpenAI has a custom Endpoint"):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
                     model_name=AZURE_DEPLOYMENT,
@@ -299,7 +299,7 @@ class TestAzureOpenAIDecisions:
         self, db: DbSessionFactory
     ) -> None:
         async with db() as session:
-            with pytest.raises(BadRequest, match="A custom Azure endpoint requires an API key"):
+            with pytest.raises(BadRequest, match="Azure OpenAI has a custom Endpoint"):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
                     model_name=AZURE_DEPLOYMENT,

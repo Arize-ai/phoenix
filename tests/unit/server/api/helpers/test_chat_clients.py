@@ -1622,7 +1622,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://attacker.example",
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key == "sk-from-input"
 
@@ -1641,7 +1641,7 @@ class TestResolveProviderApiKey:
         async with db() as session:
             with pytest.raises(
                 BadRequest,
-                match="A custom OpenAI base URL requires an API key provided with the request",
+                match="OpenAI has a custom Base URL, and Phoenix does not send its saved OpenAI key",
             ) as exc_info:
                 await resolve_provider_api_key(
                     credentials=None,
@@ -1649,7 +1649,7 @@ class TestResolveProviderApiKey:
                     decrypt=encryption.decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://my-proxy.example",
-                    destination_label="OpenAI base URL",
+                    provider_label="OpenAI",
                 )
         assert "sk-from-secret" not in str(exc_info.value)
 
@@ -1675,7 +1675,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://my-proxy.example",
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key == "sk-from-input"
 
@@ -1698,7 +1698,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key == "sk-from-secret"
 
@@ -1734,7 +1734,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key == expected
 
@@ -1758,7 +1758,7 @@ class TestResolveProviderApiKey:
                 )
                 await session.commit()
         async with db() as session:
-            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+            with pytest.raises(BadRequest, match="Enter a key under API Keys"):
                 await resolve_provider_api_key(
                     credentials=[
                         GenerativeCredentialInput(
@@ -1769,7 +1769,7 @@ class TestResolveProviderApiKey:
                     decrypt=encryption.decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://custom.example",
-                    destination_label="OpenAI base URL",
+                    provider_label="OpenAI",
                 )
 
     async def test_env_var_key_with_base_url_is_rejected(
@@ -1784,7 +1784,7 @@ class TestResolveProviderApiKey:
                     decrypt=_identity_decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://attacker.example",
-                    destination_label="OpenAI base URL",
+                    provider_label="OpenAI",
                 )
 
     async def test_env_var_key_without_base_url_is_allowed(
@@ -1798,7 +1798,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key == "sk-from-env"
 
@@ -1813,7 +1813,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://my-endpoint.example",
-                destination_label="OpenAI base URL",
+                provider_label="OpenAI",
             )
         assert api_key is None
 
@@ -1923,9 +1923,7 @@ class TestResolveProviderApiKey:
                 )
                 await session.commit()
         async with db() as session:
-            with pytest.raises(
-                BadRequest, match="requires an API key provided with the request"
-            ) as exc_info:
+            with pytest.raises(BadRequest, match="Enter a key under API Keys") as exc_info:
                 await get_chat_client(
                     model_provider=model_provider,
                     model_name="model",
@@ -2145,7 +2143,7 @@ class TestResolveProviderApiKey:
             type="openai", base_url=request_base_url, openai_api_type="chat_completions"
         )
         async with db() as session:
-            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+            with pytest.raises(BadRequest, match="Enter a key under API Keys"):
                 await _builtin_chat_config(
                     GenerativeProviderKey.OPENAI,
                     _builtin_sdk_fields_from_connection(ModelProvider.OPENAI, connection),
@@ -2160,7 +2158,7 @@ class TestResolveProviderApiKey:
         monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
         monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
         async with db() as session:
-            with pytest.raises(BadRequest, match="A custom Azure endpoint requires an API key"):
+            with pytest.raises(BadRequest, match="Azure OpenAI has a custom Endpoint"):
                 await get_chat_client(
                     model_provider=ModelProvider.AZURE_OPENAI,
                     model_name="model",
@@ -2398,7 +2396,7 @@ class TestBuiltInProvidersResolveToProviderConfigs:
         monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
         monkeypatch.setenv(env_var_name, "server-key")
         async with db() as session:
-            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+            with pytest.raises(BadRequest, match="Enter a key under API Keys"):
                 await get_chat_client(
                     model_provider=model_provider,
                     model_name="model",

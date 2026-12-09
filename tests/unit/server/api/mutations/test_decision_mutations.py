@@ -513,7 +513,7 @@ async def test_custom_endpoint_cannot_exfiltrate_environment_key(
                 }
             },
         )
-    assert result.errors and "requires an API key provided with the request" in str(result.errors)
+    assert result.errors and "TypeSafe has a custom Base URL" in str(result.errors)
 
 
 async def test_catalog_keeps_same_name_types_distinct(gql_client: AsyncGraphQLClient) -> None:
@@ -1724,10 +1724,7 @@ async def test_the_server_key_never_goes_to_an_endpoint_the_call_names(
                 }
             },
         )
-    assert (
-        result.errors
-        and "requires an API key provided with the request" in result.errors[0].message
-    )
+    assert result.errors and "TypeSafe has a custom Base URL" in result.errors[0].message
     assert route.call_count == 0
 
 
@@ -1777,7 +1774,7 @@ async def test_a_stored_secret_never_goes_to_an_endpoint_the_call_names(
                 }
             },
         )
-    assert result.errors and "requires an API key provided with the request" in str(result.errors)
+    assert result.errors and "TypeSafe has a custom Base URL" in str(result.errors)
     assert "stored-key" not in str(result.errors)
     assert route.call_count == 0
 

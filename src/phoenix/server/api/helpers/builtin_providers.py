@@ -127,7 +127,7 @@ async def resolve_provider_api_key(
     decrypt: Callable[[bytes], bytes],
     env_var_names: Sequence[str],
     client_base_url: str | None,
-    destination_label: str,
+    provider_label: str,
 ) -> str | None:
     """Resolve a provider API key and enforce the custom-base-URL guard.
 
@@ -135,16 +135,15 @@ async def resolve_provider_api_key(
     credential -> DB-encrypted secret -> process environment variable, trying each
     name in ``env_var_names`` at each step.
 
-    Security: a client-supplied base URL or endpoint is controlled by the requester, so
-    the only credential ever sent to it is one supplied with that same request. Stored
-    secrets and environment variables belong to the server operator and are never
-    used there, otherwise any member could send them to a host they control. When a
-    destination is supplied and no request credential is present, the request is
-    rejected if a stored secret or environment variable exists; if none exists there
-    is nothing to leak and None is returned. A URL with the same origin as the server's
-    own destination is not client-supplied and is passed as None.
-    ``destination_label`` names the provider and its URL field in that rejection, such
-    as ``OpenAI base URL``.
+    Security: a client-supplied base URL is controlled by the requester, so the only
+    credential ever sent to it is one supplied with that same request. Stored secrets
+    and environment variables belong to the server operator and are never used there,
+    otherwise any member could send them to a host they control. When a base URL is
+    supplied and no request credential is present, the request is rejected if a stored
+    secret or environment variable exists; if none exists there is nothing to leak and
+    None is returned. A URL with the same origin as the server's own destination is not
+    client-supplied and is passed as None. ``provider_label`` names the provider in that
+    rejection, such as ``OpenAI``.
     """
     for name in env_var_names:
         if from_input := get_credential_from_input(credentials, name):
@@ -156,9 +155,9 @@ async def resolve_provider_api_key(
     ) or next((value for name in env_var_names if (value := getenv(name))), None)
     if from_server and client_base_url:
         raise BadRequest(
-            f"A custom {destination_label} requires an API key provided with the request; "
-            "stored secrets and server environment variables are not sent there. Provide "
-            "the key with the request, remove the custom URL, or use a custom provider."
+            f"{provider_label} has a custom Base URL, and Phoenix does not send its saved "
+            f"{provider_label} key to a custom URL. Enter a key under API Keys, clear the "
+            "Base URL, or ask an admin to add this URL as a custom AI provider in Settings."
         )
     return from_server
 
@@ -266,7 +265,7 @@ async def resolve_builtin_config(
             decrypt=decrypt,
             env_var_names=endpoint.api_key_env_vars,
             client_base_url=custom_base_url,
-            destination_label=f"{endpoint.label} base URL",
+            provider_label=endpoint.label,
         )
         if not api_key and _requires_key(endpoint, resolved):
             raise BadRequest(
@@ -340,28 +339,29 @@ async def resolve_azure_openai_config(
 
     Raises:
         BadRequest: No endpoint is configured, the endpoint is not a usable URL, or the
-            only available key is the server's and the request supplied a custom endpoint.
+            request supplied a custom endpoint without a key of its own.
     """
     endpoint_override = (endpoint or "").strip() or None
     server_endpoint = getenv("AZURE_OPENAI_ENDPOINT")
-    custom_endpoint = _get_custom_destination(
-        requested_url=endpoint_override, server_url=server_endpoint
-    )
-    api_key = await resolve_provider_api_key(
-        credentials=credentials,
-        session=session,
-        decrypt=decrypt,
-        env_var_names=("AZURE_OPENAI_API_KEY",),
-        client_base_url=custom_endpoint,
-        destination_label="Azure OpenAI endpoint",
-    )
-    if custom_endpoint and not api_key:
-        # Default Azure credentials are server-held identity; they must not reach a
-        # requester-chosen host either.
-        raise BadRequest(
-            "A custom Azure endpoint requires an API key provided with the request; "
-            "stored secrets, server environment variables and default credentials are "
-            "not sent to custom endpoints."
+    if _get_custom_destination(requested_url=endpoint_override, server_url=server_endpoint):
+        # Stored secrets, environment variables and default Azure credentials all belong
+        # to the server, so a requester-chosen host gets only a key from the request.
+        api_key = get_credential_from_input(credentials, "AZURE_OPENAI_API_KEY")
+        if not api_key:
+            raise BadRequest(
+                "Azure OpenAI has a custom Endpoint, and Phoenix does not use its saved "
+                "Azure credentials with a custom endpoint. Enter a key under API Keys, "
+                "clear the Endpoint, or ask an admin to add this endpoint as a custom AI "
+                "provider in Settings."
+            )
+    else:
+        api_key = await resolve_provider_api_key(
+            credentials=credentials,
+            session=session,
+            decrypt=decrypt,
+            env_var_names=("AZURE_OPENAI_API_KEY",),
+            client_base_url=None,
+            provider_label="Azure OpenAI",
         )
     azure_endpoint = endpoint_override or server_endpoint
     if not azure_endpoint:
