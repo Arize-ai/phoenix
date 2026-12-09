@@ -101,17 +101,23 @@ RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
 TRIAGE_OUTCOME = (
     "Triage the failed jobs of {workflow} run {run_id} in {repo}. The session was given "
     "exactly these jobs (job ID: name):\n{jobs}{tracked}\n\n"
-    "Every test failure in the listed jobs that no open issue already tracks has exactly one "
-    "open issue in {repo} labeled {ci_failure_label} and one of {classification_labels}: a "
-    "comment on the existing issue when one covers its cause, otherwise a new issue per cause "
-    "that names its tests and the listed cells they failed in, and gives the classification "
-    "with its evidence. Infrastructure failures have no issue; the final message names them.\n\n"
-    "Only the listed jobs are in scope. The run's other failed jobs were left out on purpose: "
-    "the nightly's `version-*` cells test other branches, which get a fix to `main` by merging "
-    "it, and Python CI runs only its integration tests after a merge. No issue lists those "
-    "jobs in its Cells, and no comment is posted about them, even when the same test failed "
-    "there."
+    "Every failing test or failed check in the listed jobs, other than an infrastructure "
+    "failure, is covered by exactly one open issue in {repo} labeled {ci_failure_label} and one "
+    "of {classification_labels}: an issue that already covered its cause, with a comment if the "
+    "session had something new for it, or else a new issue per cause that names its tests and "
+    "the listed cells they failed in, and gives the classification with its evidence. "
+    "Infrastructure failures have no issue; the final message names them.\n\n"
+    "Only the listed jobs are in scope. {scope} No issue lists the run's other failed jobs in "
+    "its Cells, and no comment is posted about them, even when the same test failed there."
 )
+# Why the run's other failed jobs aren't in the outcome's job list, by workflow.
+TRIAGE_SCOPE = {
+    ALL_PLATFORMS_WORKFLOW: "The nightly's `version-*` cells test release branches, not "
+    f"`{SCANNED_BRANCH}`, and were left out on purpose.",
+    PYTHON_CI_WORKFLOW: f"After a merge only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs run "
+    "tests, so its other failed jobs were left out on purpose.",
+}
+DEFAULT_TRIAGE_SCOPE = "The run's other failed jobs were left out on purpose."
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
 # which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
@@ -384,12 +390,7 @@ def format_kickoff(
             "",
             "These jobs also failed, but every failing test their logs name is already tracked "
             "by an open ci-failure issue, so leave them alone:",
-            *(
-                f"- {failed_job.job_id}: {failed_job.name} (tracked by "
-                + ", ".join(f"#{number}" for number in sorted(set(failed_job.tracked_by.values())))
-                + ")"
-                for failed_job in tracked
-            ),
+            *(format_job_line(failed_job) for failed_job in tracked),
         ]
     partly_tracked = [failed_job for failed_job in to_triage if failed_job.tracked_by]
     if partly_tracked:
@@ -417,6 +418,15 @@ def format_kickoff(
     return "\n".join(lines)
 
 
+def format_job_line(failed_job: FailedJob) -> str:
+    """`- 123: Unit Tests (main, ...)`, with the issues that track it when every test is."""
+    line = f"- {failed_job.job_id}: {failed_job.name}"
+    if failed_job.is_tracked:
+        numbers = sorted(set(failed_job.tracked_by.values()))
+        line += " (tracked by " + ", ".join(f"#{number}" for number in numbers) + ")"
+    return line
+
+
 def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[FailedJob]) -> str:
     """Write the outcome description: the task as the grader sees it, with the jobs to triage
     and the jobs to leave alone, since the grader doesn't see the kickoff."""
@@ -427,21 +437,17 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
         tracked_text = (
             "\n\nThese jobs also failed, but open issues already track every failing test in "
             "them, so the session was told to leave them alone:\n"
-            + "\n".join(
-                f"- {failed_job.job_id}: {failed_job.name} (tracked by "
-                + ", ".join(f"#{number}" for number in sorted(set(failed_job.tracked_by.values())))
-                + ")"
-                for failed_job in tracked
-            )
+            + "\n".join(format_job_line(failed_job) for failed_job in tracked)
         )
     return TRIAGE_OUTCOME.format(
         workflow=run["name"],
         run_id=run["id"],
         repo=repo,
-        jobs="\n".join(f"- {failed_job.job_id}: {failed_job.name}" for failed_job in to_triage),
+        jobs="\n".join(format_job_line(failed_job) for failed_job in to_triage),
         tracked=tracked_text,
         ci_failure_label=CI_FAILURE_LABEL,
         classification_labels=", ".join(CLASSIFICATION_LABELS),
+        scope=TRIAGE_SCOPE.get(run["name"], DEFAULT_TRIAGE_SCOPE),
     )
 
 
