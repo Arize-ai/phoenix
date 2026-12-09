@@ -16,6 +16,7 @@ import {
 import { HttpError } from "./errors";
 import type { SemanticVersion } from "./types/semver";
 import { parseSemanticVersion } from "./utils/semverUtils";
+import { toObjectHeaders } from "./utils/toObjectHeaders";
 
 /**
  * The HTTP response header that carries the Phoenix server version string.
@@ -156,7 +157,7 @@ export const createClient = (
       try {
         const baseUrl = mergedOptions.baseUrl ?? "";
         const headers = mergedOptions.headers
-          ? { ...(mergedOptions.headers as Record<string, string>) }
+          ? toObjectHeaders(mergedOptions.headers)
           : {};
         const fetchImpl = mergedOptions.fetch ?? globalThis.fetch;
         const resp = await fetchImpl(
