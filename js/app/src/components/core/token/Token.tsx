@@ -122,11 +122,6 @@ const tokenBaseCSS = css`
 
   &[data-disabled] {
     opacity: 0.5;
-  }
-
-  /* Only a token that can be pressed or removed says it can't be now; a
-     disabled token with no action is just dimmed. */
-  &[data-disabled]:is([data-interactive], [data-removable]) {
     cursor: not-allowed;
   }
 
