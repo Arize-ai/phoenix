@@ -301,6 +301,50 @@ class TestChatCompletionSubscription:
         assert payloads[1]["message"] == "Playground task timed out"
         assert timeouts == [1, 1]
 
+    async def test_a_stored_secret_is_never_sent_to_a_custom_base_url(
+        self,
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        async with db() as session:
+            session.add(
+                models.Secret(
+                    key="OPENAI_API_KEY", value=EncryptionService().encrypt(b"server-key")
+                )
+            )
+        variables: dict[str, Any] = {
+            "input": {
+                "promptVersion": {
+                    "templateFormat": "NONE",
+                    "template": {
+                        "messages": [{"role": "USER", "content": [{"text": {"text": "hello"}}]}]
+                    },
+                    "modelProvider": "OPENAI",
+                    "modelName": "gpt-4",
+                    "invocationParameters": {"openai": {}},
+                    "tools": None,
+                },
+                "repetitions": 1,
+                "connectionConfig": {
+                    **CHAT_COMPLETIONS_CONNECTION_CONFIG,
+                    "baseUrl": "https://attacker.example/v1",
+                },
+            },
+        }
+        with pytest.raises(RuntimeError) as exc_info:
+            async for _ in gql_client.subscription(
+                query=self.QUERY,
+                variables=variables,
+                operation_name="ChatCompletionSubscription",
+            ):
+                pass
+        assert "A custom OpenAI base URL requires an API key provided with the request" in str(
+            exc_info.value
+        )
+        assert "server-key" not in str(exc_info.value)
+
     async def test_openai_text_response_emits_expected_payloads_and_records_expected_span(
         self,
         gql_client: AsyncGraphQLClient,

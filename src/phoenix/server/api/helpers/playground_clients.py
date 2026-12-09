@@ -5,7 +5,12 @@ import re
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from contextlib import (
+    AbstractAsyncContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+    contextmanager,
+)
 from itertools import chain
 from secrets import token_hex
 from typing import (
@@ -23,6 +28,7 @@ from typing import (
     Union,
     cast,
 )
+from urllib.parse import urlsplit
 
 import openinference.instrumentation as oi
 import sqlalchemy as sa
@@ -100,6 +106,7 @@ from phoenix.server.api.types.GenerativeProvider import (
     MINIMAX_MODEL_NAMES,
     GenerativeProviderKey,
 )
+from phoenix.utilities.env_vars import without_env_vars
 from phoenix.utilities.json import jsonify
 
 if TYPE_CHECKING:
@@ -3264,32 +3271,99 @@ async def _resolve_provider_api_key(
     decrypt: Callable[[bytes], bytes],
     env_var_name: str,
     client_base_url: str | None,
-    provider_label: str,
+    destination_label: str,
 ) -> str | None:
     """Resolve a provider API key and enforce the custom-base-URL guard.
 
-    Resolution priority: client-supplied credential -> DB-encrypted secret ->
-    process environment variable.
+    Without a client-supplied destination, the resolution priority is: request
+    credential -> DB-encrypted secret -> process environment variable.
 
-    Security: a server-configured (environment variable) API key must never be
-    sent to a client-supplied base URL — doing so would leak that credential to
-    the client-controlled host (SSRF / credential exfiltration). When the key
-    would fall through to an environment variable and the caller also supplied a
-    custom ``base_url``, the request is rejected. A key from the request itself or
-    from a DB secret is allowed with a custom base URL.
+    Security: a client-supplied base URL or endpoint is controlled by the requester, so
+    the only credential ever sent to it is one supplied with that same request. Stored
+    secrets and environment variables belong to the server operator and are never
+    used there, otherwise any member could send them to a host they control. When a
+    destination is supplied and no request credential is present, the request is
+    rejected if a stored secret or environment variable exists; if none exists there
+    is nothing to leak and None is returned. A URL with the same origin as the server's
+    own destination is not client-supplied and is passed as None.
+    ``destination_label`` names the provider and its URL field in that rejection, such
+    as ``OpenAI base URL``.
     """
     if from_input := _get_credential_from_input(credentials, env_var_name):
         return from_input
-    if from_secret := (await _resolve_secrets(session, decrypt, env_var_name)).get(env_var_name):
-        return from_secret
-    from_env = getenv(env_var_name)
-    if from_env and client_base_url:
+    from_server = (await _resolve_secrets(session, decrypt, env_var_name)).get(
+        env_var_name
+    ) or getenv(env_var_name)
+    if from_server and client_base_url:
         raise BadRequest(
-            f"A custom base URL cannot be used with the server-configured "
-            f"{provider_label} API key. Provide an API key with the request, "
-            f"or store one as a Phoenix secret, to use a custom base URL."
+            f"A custom {destination_label} requires an API key provided with the request; "
+            "stored secrets and server environment variables are not sent there. Provide "
+            "the key with the request, remove the custom URL, or use a custom provider."
         )
-    return from_env
+    return from_server
+
+
+def _checked_base_url(base_url: str | None) -> str | None:
+    """Return a request-supplied base URL or endpoint, or None when it is blank.
+
+    Raises:
+        BadRequest: The URL is not HTTP(S), or has userinfo, a query, or a fragment.
+            Userinfo would be recorded on spans, and a query or fragment does not
+            survive the SDK appending its path.
+    """
+    import httpx2
+
+    stripped = (base_url or "").strip()
+    if not stripped:
+        return None
+    try:
+        url = httpx2.URL(stripped)
+    except httpx2.InvalidURL as error:
+        raise BadRequest("Base URL must be a valid HTTP(S) URL.") from error
+    if (
+        url.scheme not in ("http", "https")
+        or not url.host
+        or "@" in urlsplit(stripped).netloc
+        or "?" in stripped
+        or "#" in stripped
+    ):
+        raise BadRequest(
+            "Base URL must be an HTTP(S) URL without embedded credentials, a query, or a fragment."
+        )
+    return stripped
+
+
+def _get_custom_destination(*, requested_url: str | None, server_url: str | None) -> str | None:
+    """Return ``requested_url`` unless it has the same origin as ``server_url``.
+
+    The scheme, host and port decide who receives the key, so another path on the
+    server's own destination is not custom.
+    """
+    if requested_url is None or server_url is None:
+        return requested_url
+    try:
+        if _get_origin(requested_url) == _get_origin(server_url):
+            return None
+    except ValueError:
+        pass
+    return requested_url
+
+
+def _get_origin(url: str) -> tuple[str, str | None, int | None]:
+    parts = urlsplit(url.strip())
+    scheme = parts.scheme.lower()
+    return scheme, parts.hostname, parts.port or {"http": 80, "https": 443}.get(scheme)
+
+
+@contextmanager
+def _without_server_identity(custom_destination: str | None) -> Iterator[None]:
+    """Keep the server's OpenAI organization and project, which the OpenAI SDK reads from
+    the environment, out of a client built for a custom destination."""
+    if custom_destination is None:
+        yield
+        return
+    with without_env_vars("OPENAI_ORG_ID", "OPENAI_PROJECT_ID"):
+        yield
 
 
 def get_openai_client_class(
@@ -3396,16 +3470,20 @@ async def _get_builtin_provider_client(
     1. Explicitly provided credentials
     2. Encrypted secrets in the database
     3. Environment variables
+
+    A base URL or Azure endpoint from the connection gets only the first, unless it has
+    the same origin as the provider's own or the server-configured URL.
     """
     headers = dict(headers) if headers else None
     provider_key = GenerativeProviderKey.from_model_provider(model_provider)
     provider = GENERATIVE_PROVIDER_KEY_TO_PROVIDER_STRING[provider_key]
 
     sdk = _builtin_sdk_fields_from_connection(model_provider, connection)
-    base_url = sdk.base_url
     # The client-supplied base URL, captured before any environment-variable fallback.
-    # Used to reject pairing a server-owned env-var API key with a client-controlled URL.
-    client_base_url = sdk.base_url or None
+    # The Anthropic and Google clients below never send requests to it.
+    client_base_url = (
+        _checked_base_url(sdk.base_url) if provider_key in OPENAI_SDK_STYLE_PROVIDER_KEYS else None
+    )
     endpoint = sdk.endpoint
     region = sdk.region
     openai_api_type = sdk.openai_api_type
@@ -3416,15 +3494,20 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("OPENAI_BASE_URL")
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url,
+            server_url=server_base_url or "https://api.openai.com/v1",
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="OPENAI_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="OpenAI",
+            client_base_url=custom_base_url,
+            destination_label="OpenAI base URL",
         )
-        base_url = base_url or getenv("OPENAI_BASE_URL")
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if not base_url:
@@ -3436,12 +3519,13 @@ async def _get_builtin_provider_client(
 
         # Create factory that returns fresh OpenAI client (native async context manager)
         def create_openai_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-                timeout=30,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                    timeout=30,
+                )
 
         client_factory: ClientFactory[AsyncOpenAI] = LLMClientFactory(
             create_openai_client, openai_rate_limit_key(api_key, base_url)
@@ -3461,14 +3545,28 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
-        api_key = (
-            _get_credential_from_input(credentials, "AZURE_OPENAI_API_KEY")
-            or (await _resolve_secrets(session, decrypt, "AZURE_OPENAI_API_KEY")).get(
-                "AZURE_OPENAI_API_KEY"
-            )
-            or getenv("AZURE_OPENAI_API_KEY")
+        endpoint_override = _checked_base_url(endpoint)
+        server_endpoint = getenv("AZURE_OPENAI_ENDPOINT")
+        custom_endpoint = _get_custom_destination(
+            requested_url=endpoint_override, server_url=server_endpoint
         )
-        endpoint = endpoint or getenv("AZURE_OPENAI_ENDPOINT")
+        api_key = await _resolve_provider_api_key(
+            credentials=credentials,
+            session=session,
+            decrypt=decrypt,
+            env_var_name="AZURE_OPENAI_API_KEY",
+            client_base_url=custom_endpoint,
+            destination_label="Azure OpenAI endpoint",
+        )
+        if custom_endpoint and not api_key:
+            # Default Azure credentials are server-held identity; they must not reach a
+            # requester-chosen host either.
+            raise BadRequest(
+                "A custom Azure endpoint requires an API key provided with the request; "
+                "stored secrets, server environment variables and default credentials are "
+                "not sent to custom endpoints."
+            )
+        endpoint = endpoint_override or server_endpoint
 
         if not endpoint:
             raise BadRequest(
@@ -3486,11 +3584,12 @@ async def _get_builtin_provider_client(
         if api_key:
 
             def create_azure_client() -> AsyncOpenAI:
-                return AsyncOpenAI(
-                    api_key=api_key,
-                    base_url=base_url,
-                    default_headers=headers,
-                )
+                with _without_server_identity(custom_endpoint):
+                    return AsyncOpenAI(
+                        api_key=api_key,
+                        base_url=base_url,
+                        default_headers=headers,
+                    )
 
             client_factory = LLMClientFactory(create_azure_client, rate_limit_key)
         else:
@@ -3657,15 +3756,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="DEEPSEEK_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="DeepSeek",
+            client_base_url=custom_base_url,
+            destination_label="DeepSeek base URL",
         )
-        base_url = base_url or getenv("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.deepseek.com":
@@ -3677,11 +3780,12 @@ async def _get_builtin_provider_client(
 
         # Create factory that returns fresh OpenAI client (native async context manager)
         def create_deepseek_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_deepseek_client, openai_rate_limit_key(api_key, base_url)
@@ -3698,15 +3802,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("XAI_BASE_URL") or "https://api.x.ai/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="XAI_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="xAI",
+            client_base_url=custom_base_url,
+            destination_label="xAI base URL",
         )
-        base_url = base_url or getenv("XAI_BASE_URL") or "https://api.x.ai/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.x.ai/v1":
@@ -3718,11 +3826,12 @@ async def _get_builtin_provider_client(
 
         # Create factory that returns fresh OpenAI client (native async context manager)
         def create_xai_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_xai_client, openai_rate_limit_key(api_key, base_url)
@@ -3739,7 +3848,11 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
-        base_url = base_url or getenv("OLLAMA_BASE_URL")
+        server_base_url = getenv("OLLAMA_BASE_URL")
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
+        base_url = client_base_url or server_base_url
         if not base_url:
             raise BadRequest(
                 "A base URL is required for Ollama models. "
@@ -3749,11 +3862,12 @@ async def _get_builtin_provider_client(
 
         # Create factory that returns fresh OpenAI client (native async context manager)
         def create_ollama_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key="ollama",
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key="ollama",
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_ollama_client, openai_rate_limit_key(None, base_url)
@@ -3770,15 +3884,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("CEREBRAS_BASE_URL") or "https://api.cerebras.ai/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="CEREBRAS_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Cerebras",
+            client_base_url=custom_base_url,
+            destination_label="Cerebras base URL",
         )
-        base_url = base_url or getenv("CEREBRAS_BASE_URL") or "https://api.cerebras.ai/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.cerebras.ai/v1":
@@ -3789,11 +3907,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_cerebras_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_cerebras_client, openai_rate_limit_key(api_key, base_url)
@@ -3810,17 +3929,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("FIREWORKS_BASE_URL") or "https://api.fireworks.ai/inference/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="FIREWORKS_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Fireworks",
+            client_base_url=custom_base_url,
+            destination_label="Fireworks base URL",
         )
-        base_url = (
-            base_url or getenv("FIREWORKS_BASE_URL") or "https://api.fireworks.ai/inference/v1"
-        )
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.fireworks.ai/inference/v1":
@@ -3831,11 +3952,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_fireworks_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_fireworks_client, openai_rate_limit_key(api_key, base_url)
@@ -3852,15 +3974,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("GROQ_BASE_URL") or "https://api.groq.com/openai/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="GROQ_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Groq",
+            client_base_url=custom_base_url,
+            destination_label="Groq base URL",
         )
-        base_url = base_url or getenv("GROQ_BASE_URL") or "https://api.groq.com/openai/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.groq.com/openai/v1":
@@ -3871,11 +3997,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_groq_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_groq_client, openai_rate_limit_key(api_key, base_url)
@@ -3892,15 +4019,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("MOONSHOT_BASE_URL") or "https://api.moonshot.ai/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="MOONSHOT_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Moonshot",
+            client_base_url=custom_base_url,
+            destination_label="Moonshot base URL",
         )
-        base_url = base_url or getenv("MOONSHOT_BASE_URL") or "https://api.moonshot.ai/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.moonshot.ai/v1":
@@ -3911,11 +4042,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_moonshot_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_moonshot_client, openai_rate_limit_key(api_key, base_url)
@@ -3932,15 +4064,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("MINIMAX_BASE_URL") or "https://api.minimax.io/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="MINIMAX_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="MiniMax",
+            client_base_url=custom_base_url,
+            destination_label="MiniMax base URL",
         )
-        base_url = base_url or getenv("MINIMAX_BASE_URL") or "https://api.minimax.io/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.minimax.io/v1":
@@ -3951,11 +4087,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_minimax_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_minimax_client, openai_rate_limit_key(api_key, base_url)
@@ -3972,15 +4109,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("PERPLEXITY_BASE_URL") or "https://api.perplexity.ai"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="PERPLEXITY_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Perplexity",
+            client_base_url=custom_base_url,
+            destination_label="Perplexity base URL",
         )
-        base_url = base_url or getenv("PERPLEXITY_BASE_URL") or "https://api.perplexity.ai"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.perplexity.ai":
@@ -3991,11 +4132,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_perplexity_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_perplexity_client, openai_rate_limit_key(api_key, base_url)
@@ -4012,15 +4154,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("TOGETHER_BASE_URL") or "https://api.together.xyz/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="TOGETHER_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Together",
+            client_base_url=custom_base_url,
+            destination_label="Together base URL",
         )
-        base_url = base_url or getenv("TOGETHER_BASE_URL") or "https://api.together.xyz/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url == "https://api.together.xyz/v1":
@@ -4031,11 +4177,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_together_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_together_client, openai_rate_limit_key(api_key, base_url)
@@ -4052,15 +4199,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("ZAI_BASE_URL") or "https://api.z.ai/api/paas/v4"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="ZAI_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Z.ai",
+            client_base_url=custom_base_url,
+            destination_label="Z.ai base URL",
         )
-        base_url = base_url or getenv("ZAI_BASE_URL") or "https://api.z.ai/api/paas/v4"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url.startswith("https://api.z.ai/"):
@@ -4071,11 +4222,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_zai_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_zai_client, openai_rate_limit_key(api_key, base_url)
@@ -4092,15 +4244,19 @@ async def _get_builtin_provider_client(
         except ImportError:
             raise BadRequest("OpenAI package not installed. Run: pip install openai")
 
+        server_base_url = getenv("META_BASE_URL") or "https://api.meta.ai/v1"
+        custom_base_url = _get_custom_destination(
+            requested_url=client_base_url, server_url=server_base_url
+        )
         api_key = await _resolve_provider_api_key(
             credentials=credentials,
             session=session,
             decrypt=decrypt,
             env_var_name="META_API_KEY",
-            client_base_url=client_base_url,
-            provider_label="Meta",
+            client_base_url=custom_base_url,
+            destination_label="Meta base URL",
         )
-        base_url = base_url or getenv("META_BASE_URL") or "https://api.meta.ai/v1"
+        base_url = client_base_url or server_base_url
 
         if not api_key:
             if base_url.startswith("https://api.meta.ai/"):
@@ -4111,11 +4267,12 @@ async def _get_builtin_provider_client(
             api_key = "sk-placeholder"
 
         def create_meta_client() -> AsyncOpenAI:
-            return AsyncOpenAI(
-                api_key=api_key,
-                base_url=base_url,
-                default_headers=headers,
-            )
+            with _without_server_identity(custom_base_url):
+                return AsyncOpenAI(
+                    api_key=api_key,
+                    base_url=base_url,
+                    default_headers=headers,
+                )
 
         client_factory = LLMClientFactory(
             create_meta_client, openai_rate_limit_key(api_key, base_url)
