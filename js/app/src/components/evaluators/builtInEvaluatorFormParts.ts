@@ -5,7 +5,7 @@ import { ContainsEvaluatorArguments } from "@phoenix/components/evaluators/Conta
 import { ExactMatchEvaluatorCodeBlock } from "@phoenix/components/evaluators/ExactMatchEvaluatorCodeBlock";
 import { ExactMatchEvaluatorArguments } from "@phoenix/components/evaluators/ExactMatchEvaluatorForm";
 import {
-  JSONDistanceEvaluatorFormCodeBlock,
+  JSONDistanceEvaluatorArgumentsCodeBlock,
   JSONDistanceEvaluatorArguments,
 } from "@phoenix/components/evaluators/JSONDistanceEvaluatorForm";
 import { LevenshteinDistanceEvaluatorCodeBlock } from "@phoenix/components/evaluators/LevenshteinDistanceEvaluatorCodeBlock";
@@ -17,7 +17,7 @@ import { RegexEvaluatorArguments } from "@phoenix/components/evaluators/RegexEva
  * A built-in evaluator's form, in the pieces the dialog places. All render
  * under a `BuiltInEvaluatorFormProvider`.
  */
-export type BuiltInEvaluatorFormParts = {
+type BuiltInEvaluatorFormParts = {
   /** The arguments read from the example rather than set as options. */
   inputVariableNames: readonly string[];
   /** Every argument, in the order of the evaluator function's parameters. */
@@ -51,7 +51,7 @@ const BUILT_IN_EVALUATOR_FORM_PARTS: Partial<
   json_distance: {
     inputVariableNames: ["expected", "actual"],
     Arguments: JSONDistanceEvaluatorArguments,
-    CodeBlock: JSONDistanceEvaluatorFormCodeBlock,
+    CodeBlock: JSONDistanceEvaluatorArgumentsCodeBlock,
   },
 };
 

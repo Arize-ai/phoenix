@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 
-export type EvaluatorDialogKindLabel = "LLM" | "code" | "decision" | "built-in";
+type EvaluatorDialogKindLabel = "LLM" | "code" | "decision" | "built-in";
 
 export function getCreateEvaluatorTitle(
   kindLabel: EvaluatorDialogKindLabel

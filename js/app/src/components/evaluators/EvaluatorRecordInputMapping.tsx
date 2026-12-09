@@ -21,8 +21,9 @@ import type { EvaluatorRecordKind } from "@phoenix/types";
  *
  * `input`, `output`, `metadata`, and a dataset example's `reference` read
  * their matching context fields when left blank. A dataset evaluator's rows
- * also offer fixed text, the same for every example. Other variables need a path unless they are optional code
- * parameters or already have a saved text binding.
+ * also offer fixed text, the same for every example. On a project evaluator,
+ * other variables need a path unless they are optional code parameters or
+ * already have a saved text binding.
  */
 export const EvaluatorRecordInputMapping = ({
   recordKind,

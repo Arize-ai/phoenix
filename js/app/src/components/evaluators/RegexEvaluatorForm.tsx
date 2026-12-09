@@ -1,26 +1,13 @@
 import { useCallback, useRef } from "react";
 import { Controller } from "react-hook-form";
 
-import {
-  useBuiltInEvaluatorForm,
-  useBuiltInEvaluatorValidator,
-} from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
+import { useBuiltInEvaluatorForm } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
 import { BuiltInEvaluatorInputField } from "@phoenix/components/evaluators/BuiltInEvaluatorInputField";
 import { BuiltInEvaluatorSettingSwitch } from "@phoenix/components/evaluators/BuiltInEvaluatorSettingSwitch";
 import { RegexField } from "@phoenix/components/RegexField";
 
-const VALIDATED_FIELD_NAMES = [
-  "literalMapping.pattern",
-  "pathMapping.text",
-  "literalMapping.text",
-] as const;
-
 export const RegexEvaluatorArguments = () => {
   const { control, trigger } = useBuiltInEvaluatorForm();
-  useBuiltInEvaluatorValidator({
-    validatorKey: "regexFields",
-    fieldNames: VALIDATED_FIELD_NAMES,
-  });
 
   // Cache for the latest async regex validation result from RegexField.
   // Read by the validate rule so trigger() returns the correct validity.

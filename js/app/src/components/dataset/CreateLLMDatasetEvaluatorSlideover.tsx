@@ -12,6 +12,7 @@ import {
 } from "@phoenix/components/core/overlay";
 import type { CreateLLMDatasetEvaluatorSlideover_createLLMEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateLLMDatasetEvaluatorSlideover_createLLMEvaluatorMutation.graphql";
 import { EditLLMEvaluatorDialogContent } from "@phoenix/components/evaluators/EditLLMEvaluatorDialogContent";
+import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
   createLLMEvaluatorPayload,
@@ -65,7 +66,7 @@ export const CreateLLMDatasetEvaluatorSlideover = ({
   return (
     <ViewportModalOverlay {...props}>
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Create new LLM evaluator">
+        <Dialog aria-label={getCreateEvaluatorTitle("LLM")}>
           {({ close }) => (
             <Suspense fallback={<Loading />}>
               {datasetId && (

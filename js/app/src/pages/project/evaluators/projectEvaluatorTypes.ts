@@ -35,7 +35,6 @@ function sortedEntriesJson(mapping: Record<string, unknown> | undefined) {
   );
 }
 
-/** `metadata.turns` and `metadata.turns[0]` are rooted there; `metadata.turnsX` is not. */
 /**
  * The artifact types a project evaluator can run against. Values are the
  * GraphQL `EvaluationTarget` enum members; `satisfies` fails to compile if the

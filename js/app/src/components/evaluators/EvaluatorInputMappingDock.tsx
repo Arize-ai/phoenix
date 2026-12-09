@@ -33,10 +33,9 @@ import type { EvaluatorRecordKind } from "@phoenix/types";
  * dragged to a size. It is drawn as an accordion item, the design system's
  * pattern for a section that collapses.
  */
-export const EvaluatorInputMappingDock = ({
+const EvaluatorInputMappingDock = ({
   title,
   unboundCount = 0,
-  testId,
   children,
 }: {
   title: string;
@@ -45,7 +44,6 @@ export const EvaluatorInputMappingDock = ({
    * the title when above zero.
    */
   unboundCount?: number;
-  testId?: string;
   /** The description and the mapping rows. */
   children: ReactNode;
 }) => {
@@ -60,7 +58,7 @@ export const EvaluatorInputMappingDock = ({
     previousUnboundCount.current = unboundCount;
   }, [unboundCount]);
   return (
-    <div css={mappingDockCSS} data-testid={testId}>
+    <div css={mappingDockCSS}>
       {/* A one-item accordion, so the dock is drawn by the design system's
           own disclosure: its trigger bar, chevron, rule and hover. The group
           drops the rule a collapsed last item would draw against the footer. */}
@@ -112,13 +110,19 @@ const mappingDockCSS = css`
 
 type EvaluatorFormKind = "prompt" | "code" | "decision";
 
+const EMPTY_STATE_SUBJECTS: Record<EvaluatorFormKind, string> = {
+  prompt: "Variables in the prompt",
+  code: "Parameters of the evaluator's function",
+  decision: "Variables in the decision's state",
+};
+
+const slotNameList = new Intl.ListFormat("en", { type: "conjunction" });
+
 /**
  * Where each declared variable is read from on the record, in the form's
- * {@link EvaluatorInputMappingDock}. Review found the section hard to
- * discover at the end of the scroll, and the mapping is what most often
- * blocks a run, so the dock counts the variables that have nothing to read
- * and reopens when one appears. With no variables declared it says what the
- * section is for instead.
+ * {@link EvaluatorInputMappingDock}. The dock counts the variables that have
+ * nothing to read and reopens when one appears. With no variables declared it
+ * says what the section is for instead.
  */
 export const EvaluatorRecordInputMappingDock = ({
   recordKind,
@@ -148,13 +152,12 @@ export const EvaluatorRecordInputMappingDock = ({
         evaluatorKind === "prompt" ? "Map Prompt Variables" : "Input Mapping"
       }
       unboundCount={unboundVariables.length}
-      testId="evaluator-mapping-dock"
     >
       {/* With nothing to map, the empty state says what the section is for
           instead. */}
       {variables.length > 0 ? (
         <Text size="S" color="text-500">
-          {`Map evaluator variables to paths on the ${recordNoun}. Unmapped ${formatSlotNameList(getEvaluatorSlotNames(recordKind))} read the ${recordNoun} fields of the same name.`}
+          {`Map evaluator variables to paths on the ${recordNoun}. Unmapped ${slotNameList.format(getEvaluatorSlotNames(recordKind))} read the ${recordNoun} fields of the same name.`}
         </Text>
       ) : null}
       {/* Keyed so the rows rebuild against the new record kind rather than
@@ -168,20 +171,10 @@ export const EvaluatorRecordInputMappingDock = ({
         emptyState={
           <CompactEmptyState
             icon={<Icon svg={<Icons.Plus />} />}
-            description={
-              evaluatorKind === "prompt"
-                ? `Variables in the prompt appear here, each mapped to the ${recordNoun} data it reads.`
-                : evaluatorKind === "decision"
-                  ? `Variables in the decision's state appear here, each mapped to the ${recordNoun} data it reads.`
-                  : `Parameters of the evaluator's function appear here, each mapped to the ${recordNoun} data it reads.`
-            }
+            description={`${EMPTY_STATE_SUBJECTS[evaluatorKind]} appear here, each mapped to the ${recordNoun} data it reads.`}
           />
         }
       />
     </EvaluatorInputMappingDock>
   );
 };
-
-function formatSlotNameList(slotNames: readonly string[]): string {
-  return `${slotNames.slice(0, -1).join(", ")}, and ${slotNames[slotNames.length - 1]}`;
-}

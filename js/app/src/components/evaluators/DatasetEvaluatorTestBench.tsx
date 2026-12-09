@@ -253,7 +253,7 @@ function DatasetExamplesBench({
           ? "There is no example to test"
           : getRowTestBlocker({
               entry: focusedEntry,
-              recordNoun: "example",
+              recordKind: "dataset",
               isRunnable,
               runBlocker,
             });
@@ -352,7 +352,6 @@ function DatasetExamplesBench({
                 recordKind="dataset"
                 inputMapping={inputMapping}
                 requiredVariables={definition.requiredVariables}
-                isSampleContext={focusedEntry.row.isSample}
                 recordDataView={
                   <ExampleSourceEditor
                     exampleKey={focusedEntry.row.key}

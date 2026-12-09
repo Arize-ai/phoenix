@@ -141,7 +141,7 @@ export function getUnboundRequiredVariables({
 /**
  * One line naming what fails to bind and what that costs: an unresolved
  * required variable errors the evaluation of that record, so no annotation is
- * written. Shared by the collapsed-row error count and the inline preview rows.
+ * written.
  */
 export function formatMissingBindingMessage({
   diagnostic,

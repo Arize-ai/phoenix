@@ -94,6 +94,26 @@ export function dropPathsShadowedByLiterals(
 }
 
 /** Returns whether a mapping value survives persistence. */
+/**
+ * Reads a built-in evaluator's boolean argument. A saved literal may be the
+ * string "true" or "false" rather than a boolean.
+ */
+export function parseBooleanArgument({
+  value,
+  defaultValue,
+}: {
+  value: unknown;
+  defaultValue: boolean;
+}): boolean {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "string") {
+    return value.toLowerCase() === "true";
+  }
+  return defaultValue;
+}
+
 export function hasMappingValue(value: unknown): boolean {
   return value != null && value !== "";
 }

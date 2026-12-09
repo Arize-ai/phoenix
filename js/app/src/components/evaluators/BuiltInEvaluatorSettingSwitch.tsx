@@ -3,10 +3,10 @@ import { Controller } from "react-hook-form";
 
 import { Flex, Label, Switch, Text } from "@phoenix/components";
 import { useBuiltInEvaluatorForm } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
+import { parseBooleanArgument } from "@phoenix/components/evaluators/utils";
 
 /**
  * A boolean setting of a built-in evaluator, stored as a literal argument.
- * Saved values may be strings, so "true" and "false" read as booleans too.
  * The description sits under the switch, like a field's help text, because
  * a switch keeps its own content on one line.
  */
@@ -35,13 +35,10 @@ export function BuiltInEvaluatorSettingSwitch({
             aria-describedby={descriptionId}
             value={String(field.value ?? "")}
             onChange={(value) => field.onChange(value)}
-            isSelected={Boolean(
-              typeof field.value === "boolean"
-                ? field.value
-                : typeof field.value === "string"
-                  ? field.value.toLowerCase() === "true"
-                  : defaultValue
-            )}
+            isSelected={parseBooleanArgument({
+              value: field.value,
+              defaultValue,
+            })}
           >
             <Label>{label}</Label>
           </Switch>

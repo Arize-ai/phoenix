@@ -3,8 +3,9 @@ import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorRecordKind } from "@phoenix/types";
 
 /**
- * The declared variables that still need a path before the evaluator can be
- * saved. Must be called under an `EvaluatorStoreProvider`.
+ * The required variables with nothing to read: no path or text of their own,
+ * and no field of the same name to fall back to. Must be called under an
+ * `EvaluatorStoreProvider`.
  */
 export const useUnboundRequiredVariables = ({
   variables,

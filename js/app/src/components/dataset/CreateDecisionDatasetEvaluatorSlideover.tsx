@@ -7,6 +7,7 @@ import {
   ViewportModal,
   ViewportModalOverlay,
 } from "@phoenix/components/core/overlay";
+import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import {
   DEFAULT_DECISION_EVALUATOR_STORE_VALUES,
@@ -28,7 +29,7 @@ export const CreateDecisionDatasetEvaluatorSlideover = ({
   return (
     <ViewportModalOverlay {...props}>
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Create new decision evaluator">
+        <Dialog aria-label={getCreateEvaluatorTitle("decision")}>
           {({ close }) => (
             <Suspense fallback={<Loading />}>
               {datasetId && (

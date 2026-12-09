@@ -5,11 +5,9 @@ import { FormProvider, useForm, useFormContext } from "react-hook-form";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext/useEvaluatorStore";
 import type { EvaluatorInputMapping } from "@phoenix/types";
 
-export type BuiltInEvaluatorFormValues = EvaluatorInputMapping;
-
 /**
  * One form over a built-in evaluator's arguments, written back to the
- * evaluator store's input mapping on every change.
+ * evaluator store's input mapping on every change and validated on save.
  */
 export const BuiltInEvaluatorFormProvider = ({
   children,
@@ -20,14 +18,23 @@ export const BuiltInEvaluatorFormProvider = ({
   const [initialInputMapping] = useState(
     () => store.getState().evaluator.inputMapping
   );
-  const form = useForm<BuiltInEvaluatorFormValues>({
+  const form = useForm<EvaluatorInputMapping>({
     defaultValues: {
       pathMapping: initialInputMapping.pathMapping,
       literalMapping: initialInputMapping.literalMapping,
     },
     mode: "onChange",
   });
-  const subscribe = form.subscribe;
+  const { subscribe, trigger } = form;
+  // trigger() skips fields that aren't mounted, such as the inactive Path or
+  // Text field of each input.
+  useEffect(
+    () =>
+      store
+        .getState()
+        .registerValidator("builtInEvaluatorArguments", () => trigger()),
+    [store, trigger]
+  );
   useEffect(() => {
     return subscribe({
       formState: { values: true },
@@ -42,29 +49,4 @@ export const BuiltInEvaluatorFormProvider = ({
 };
 
 export const useBuiltInEvaluatorForm = () =>
-  useFormContext<BuiltInEvaluatorFormValues>();
-
-/**
- * Registers the evaluator's required fields with the store, so saving
- * validates them wherever they are rendered.
- */
-export const useBuiltInEvaluatorValidator = ({
-  validatorKey,
-  fieldNames,
-}: {
-  validatorKey: string;
-  /**
-   * Both the path and literal name of each input: only the mounted one is
-   * registered with the form, so triggering both is safe. Keep it a module
-   * constant so the validator isn't re-registered every render.
-   */
-  fieldNames: readonly `${"pathMapping" | "literalMapping"}.${string}`[];
-}) => {
-  const store = useEvaluatorStoreInstance();
-  const { trigger } = useBuiltInEvaluatorForm();
-  useEffect(() => {
-    return store
-      .getState()
-      .registerValidator(validatorKey, () => trigger([...fieldNames]));
-  }, [store, trigger, validatorKey, fieldNames]);
-};
+  useFormContext<EvaluatorInputMapping>();

@@ -23,7 +23,7 @@ import {
 } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
 import { resolveEvaluatorPath } from "@phoenix/components/evaluators/evaluatorPathCompletions";
 import {
-  type EvaluatorSlotName,
+  getEvaluatorSlotNames,
   isEvaluatorSlotName,
 } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import { unwrapSingleStringValue } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
@@ -47,7 +47,7 @@ export type EvaluatorRecordInputs = {
   diagnostics: EvaluatorMappingDiagnostic[];
 };
 
-const LEADING_SLOT_NAMES: readonly EvaluatorSlotName[] = ["input", "output"];
+const LEADING_SLOT_NAMES: readonly string[] = ["input", "output"];
 
 /**
  * Resolves the evaluator's inputs against one record the way a run would:
@@ -93,10 +93,13 @@ export function getEvaluatorRecordInputs({
   // The server wraps a plain-string input or output as `{ "input": "…" }`;
   // a row named `input.input` would send the author after a key that is
   // not theirs to map, so the two slots read as the text they hold.
-  for (const slot of LEADING_SLOT_NAMES) {
-    if (Object.hasOwn(slotValues, slot)) {
-      values[slot] = unwrapSingleStringValue(slotValues[slot]);
+  for (const slot of getEvaluatorSlotNames(recordKind)) {
+    if (slot === EVALUATOR_METADATA_SLOT || !Object.hasOwn(slotValues, slot)) {
+      continue;
     }
+    values[slot] = LEADING_SLOT_NAMES.includes(slot)
+      ? unwrapSingleStringValue(slotValues[slot])
+      : slotValues[slot];
   }
   for (const diagnostic of diagnostics) {
     if (
@@ -117,9 +120,7 @@ export function getEvaluatorRecordInputs({
       });
       const resolved =
         resolution.status === "resolved" ? resolution.value : undefined;
-      values[diagnostic.variable] = LEADING_SLOT_NAMES.includes(
-        diagnostic.path as EvaluatorSlotName
-      )
+      values[diagnostic.variable] = LEADING_SLOT_NAMES.includes(diagnostic.path)
         ? unwrapSingleStringValue(resolved)
         : resolved;
     }
@@ -265,7 +266,7 @@ export function EvaluatorInputsView({
   recordKind,
   inputMapping,
   requiredVariables,
-  isSampleContext,
+  isSampleContext = false,
   heading,
   contextHeading,
   recordDataView,
@@ -275,7 +276,11 @@ export function EvaluatorInputsView({
   recordKind: EvaluatorRecordKind;
   inputMapping: EvaluatorInputMapping;
   requiredVariables?: string[];
-  isSampleContext: boolean;
+  /**
+   * Whether the context is a placeholder because no record matches the
+   * project evaluator's scope.
+   */
+  isSampleContext?: boolean;
   /** The variables section's title. */
   heading?: ReactNode;
   /** The record data section's title, rendered on its toolbar's row. */
@@ -312,17 +317,14 @@ export function EvaluatorInputsView({
     () => toReadableContext(context, recordKind),
     [context, recordKind]
   );
+  const recordNoun = getEvaluatorRecordNoun(recordKind);
   return (
     <div css={inputsViewCSS} data-testid="evaluator-inputs-view">
       <section className="inputs-view__section" aria-label="Variables">
         {heading}
         {isSampleContext ? (
-          <Alert
-            variant="info"
-            title={`Standard ${getEvaluatorRecordNoun(recordKind)} fields`}
-          >
-            No matching {getEvaluatorRecordNoun(recordKind)} yet; values are
-            empty.
+          <Alert variant="info" title={`Standard ${recordNoun} fields`}>
+            No matching {recordNoun} yet; values are empty.
           </Alert>
         ) : null}
         {bindings.length > 0 ? (
@@ -342,8 +344,8 @@ export function EvaluatorInputsView({
               title="No variables"
               description={
                 isPromptEvaluator
-                  ? `Use a variable in the prompt to pass the evaluator data from this ${getEvaluatorRecordNoun(recordKind)}.`
-                  : `Add a parameter to the evaluator's function to pass it data from this ${getEvaluatorRecordNoun(recordKind)}.`
+                  ? `Use a variable in the prompt to pass the evaluator data from this ${recordNoun}.`
+                  : `Add a parameter to the evaluator's function to pass it data from this ${recordNoun}.`
               }
             />
           </div>
@@ -357,17 +359,17 @@ export function EvaluatorInputsView({
         >
           <section
             className="inputs-view__section"
-            aria-label={`${getEvaluatorRecordNoun(recordKind)} data`}
+            aria-label={`${recordNoun} data`}
           >
             <div className="inputs-view__context-header">
               {contextHeading}
               <JSONViewToolbar
-                searchPlaceholder={`Search ${getEvaluatorRecordNoun(recordKind)} data`}
+                searchPlaceholder={`Search ${recordNoun} data`}
               />
             </div>
             <div className="inputs-view__table">
               <JSONViewBody
-                emptyMessage={`Nothing recorded on this ${getEvaluatorRecordNoun(recordKind)}`}
+                emptyMessage={`Nothing recorded on this ${recordNoun}`}
                 noResultsMessage="No matching keys"
               />
             </div>

@@ -70,7 +70,7 @@ export function EvaluatorRecordInspector({
     run != null && (run.status !== "running" || run.previous != null);
   const testBlocker = getRowTestBlocker({
     entry,
-    recordNoun,
+    recordKind,
     isRunnable,
     runBlocker,
   });

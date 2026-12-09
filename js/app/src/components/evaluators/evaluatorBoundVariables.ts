@@ -9,7 +9,7 @@ import type {
  * mapping entry whose path is `metadata.<name>`. A dataset example's metadata
  * is whatever its author wrote, so it has none of these. Mirrors the server's
  * `phoenix.server.online_eval.bound_variables`, held in sync by
- * `tests/unit/server/online_eval/test_bound_variables.py`.
+ * `scripts/ci/check_evaluator_bound_variables.py`.
  */
 export type EvaluatorBoundVariable = {
   name: string;
@@ -136,7 +136,7 @@ const METADATA_FIELDS_BY_RECORD_KIND: Record<
   session: SESSION_METADATA_FIELDS,
 };
 
-export const EVALUATOR_RECORD_KINDS = Object.keys(
+const PROJECT_EVALUATOR_RECORD_KINDS = Object.keys(
   BOUND_VARIABLES_BY_RECORD_KIND
 ) as ProjectEvaluatorRecordKind[];
 
@@ -196,7 +196,7 @@ export function dropOtherRecordKindPathMappings({
   recordKind: ProjectEvaluatorRecordKind;
 }): EvaluatorInputMapping {
   const ownNames = getEvaluatorMetadataEntryNames(recordKind);
-  const staleNames = EVALUATOR_RECORD_KINDS.filter(
+  const staleNames = PROJECT_EVALUATOR_RECORD_KINDS.filter(
     (otherRecordKind) => otherRecordKind !== recordKind
   )
     .flatMap((otherRecordKind) => [
@@ -206,13 +206,22 @@ export function dropOtherRecordKindPathMappings({
   const pathMapping = Object.fromEntries(
     Object.entries(inputMapping.pathMapping).filter(
       ([, path]) =>
-        !staleNames.some((name) => isPathRootedAt(path, `metadata.${name}`))
+        !staleNames.some((name) =>
+          isPathRootedAt({ path, root: `metadata.${name}` })
+        )
     )
   );
   return { ...inputMapping, pathMapping };
 }
 
-function isPathRootedAt(path: string, root: string): boolean {
+/** `metadata.turns` and `metadata.turns[0]` are rooted there; `metadata.turnsX` is not. */
+function isPathRootedAt({
+  path,
+  root,
+}: {
+  path: string;
+  root: string;
+}): boolean {
   if (!path.startsWith(root)) {
     return false;
   }

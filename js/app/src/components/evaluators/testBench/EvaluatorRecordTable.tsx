@@ -261,12 +261,12 @@ export function getRecordNameColumn({
  */
 export function getRowTestBlocker({
   entry,
-  recordNoun,
+  recordKind,
   isRunnable,
   runBlocker,
 }: {
   entry: RecordedRunEntry;
-  recordNoun: string;
+  recordKind: EvaluatorRecordKind;
   isRunnable: boolean;
   runBlocker: string | null;
 }): string | null {
@@ -275,7 +275,7 @@ export function getRowTestBlocker({
     return row.unavailableReason ?? "No evaluation context";
   }
   if (resultState.kind === "missing") {
-    return `Map ${resultState.count === 1 ? "the missing input" : "the missing inputs"} before testing this ${recordNoun}`;
+    return `Map ${resultState.count === 1 ? "the missing input" : "the missing inputs"} before testing this ${getEvaluatorRecordNoun(recordKind)}`;
   }
   if (!isRunnable) {
     return runBlocker ?? "Fix the evaluator's annotation configuration to test";
@@ -309,7 +309,7 @@ function TestRowButton({
   }
   const blocker = getRowTestBlocker({
     entry,
-    recordNoun,
+    recordKind,
     isRunnable,
     runBlocker,
   });
