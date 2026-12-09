@@ -35,8 +35,9 @@ Other Phoenix skills cover the neighboring jobs:
 
 1. **Prefer one failure per evaluator.** "Cites a source that's in the retrieved
    documents" is checkable, and "good answer" isn't. A multi-score evaluator can
-   make sense when its scores share inputs or computation. If you don't know the
-   failures yet, start with error analysis.
+   make sense when its scores share inputs or computation, such as a
+   classification evaluator that judges several criteria in one model call. If
+   you don't know the failures yet, start with error analysis.
 2. **Use code when code can decide.** Format, JSON validity, a required field, a
    regex, an exact or set match against a reference, a tool that must or must not be
    called, or a number within tolerance. Code is usually cheaper, faster, and more

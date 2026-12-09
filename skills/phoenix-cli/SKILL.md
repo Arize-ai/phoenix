@@ -424,6 +424,7 @@ px dataset-labels replace --dataset <name-or-id> --label <label-id> --label <ano
 px dataset-labels replace --dataset <name-or-id> --clear
 px experiment list --dataset <name> --format raw --no-progress | jq '.[] | {id, name, failed_run_count}'
 px experiment get <id> --format raw --no-progress | jq '.[] | select(.error != null) | {input, error}'
+px experiment export <id> --format csv --output runs.csv   # the server's JSON or CSV export of the runs, written as is
 px prompt list --format raw --no-progress | jq '.[].name'
 px prompt get <name> --format text --no-progress   # plain text, ideal for piping to AI
 px prompt get <name> --format json --no-progress | jq '.invocation_parameters[.invocation_parameters.type].temperature = 0' | px prompt create --name <name> --file - --format raw --no-progress | jq -r .id   # edit a prompt and save it as a new version
