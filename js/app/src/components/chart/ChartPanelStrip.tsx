@@ -181,11 +181,12 @@ export const CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS = 230;
 /**
  * The horizontal strip of chart panels shown above a table (project spans,
  * traces and sessions, dataset experiments, or evaluators). Panels share the
- * available width evenly down to {@link CHART_MIN_WIDTH}, after which the
- * strip scrolls horizontally so every chart stays readable. While it scrolls,
- * the panels widen so the next one peeks into view by {@link CHART_PEEK_WIDTH}
- * at every width, and, for three or more panels, a row of marks above them,
- * one per panel, shows how many there are and which are in view; a mark scrolls its panel into view,
+ * available width evenly while each gets room for {@link CHART_MIN_WIDTH} and
+ * a peek, after which the strip scrolls horizontally so every chart stays
+ * readable. While it scrolls, the panels resize continuously with the strip so
+ * the next one peeks into view by about {@link CHART_PEEK_WIDTH}, and, for
+ * three or more panels, a row of marks above them, one per panel, shows how
+ * many there are and which are in view; a mark scrolls its panel into view,
  * and the scroller takes focus so arrow keys scroll it.
  * Fills its container; a strip placed edge to edge takes `hasPageGutters`
  * rather than padding its container, so scrolled panels reach the edge.

@@ -63,12 +63,20 @@ export function getVisiblePanelRange({
 }
 
 /**
- * The width of each panel in a strip too narrow to show them all at
- * `minPanelWidth`, or null when they all fit. The panels widen so a whole
- * number of them fills the strip after its leading `gutter` and the next one
- * shows `peekWidth` of itself past the gap, running into the strip's edge
- * rather than its trailing gutter, marking that the strip scrolls at every
- * width.
+ * How many strip widths, in pixels, the panels take to ease into the band
+ * where they shrink to keep the next one peeking, so their width never jumps.
+ */
+const PEEK_EASE_WIDTH = 32;
+
+/**
+ * The width of each panel in a strip too narrow to show them all at their
+ * resting width, or null when they all fit. Overflowing panels rest at
+ * `minPanelWidth + gap + peekWidth`, so the strip starts to scroll at the
+ * same panel width they had while fitting. Wherever resting panels would
+ * leave less than `peekWidth` of the next one in view past the leading
+ * `gutter`, they shrink, never below `minPanelWidth`, just enough to keep
+ * that much showing against the strip's edge, easing in over
+ * {@link PEEK_EASE_WIDTH} so the width changes continuously with the strip.
  */
 export function getOverflowingPanelWidth({
   stripWidth,
@@ -85,17 +93,35 @@ export function getOverflowingPanelWidth({
   peekWidth: number;
   gutter?: number;
 }): number | null {
+  const restingWidth = minPanelWidth + gap + peekWidth;
   const requiredWidth =
-    2 * gutter + panelCount * minPanelWidth + (panelCount - 1) * gap;
+    2 * gutter + panelCount * restingWidth + (panelCount - 1) * gap;
   if (stripWidth >= requiredWidth) {
     return null;
   }
-  const numFullyVisiblePanels = Math.max(
-    1,
-    Math.floor((stripWidth - gutter - peekWidth) / (minPanelWidth + gap))
+  const period = restingWidth + gap;
+  const availableWidth = stripWidth - gutter;
+  // The panels that stay fully in view while the next one peeks, at the
+  // widths around where that count changes
+  const numFullyVisiblePanels = Math.ceil(
+    (availableWidth - peekWidth) / period
   );
-  return Math.max(
-    minPanelWidth,
-    (stripWidth - gutter - peekWidth) / numFullyVisiblePanels - gap
-  );
+  if (numFullyVisiblePanels < 1 || numFullyVisiblePanels > panelCount - 1) {
+    return restingWidth;
+  }
+  // Resting panels fill the strip exactly here, with nothing past them
+  const flushWidth = numFullyVisiblePanels * period - gap;
+  const shrinkDepth = (gap + peekWidth) / numFullyVisiblePanels;
+  if (availableWidth >= flushWidth) {
+    return Math.max(
+      minPanelWidth,
+      (availableWidth - peekWidth) / numFullyVisiblePanels - gap
+    );
+  }
+  const easeStart = flushWidth - PEEK_EASE_WIDTH;
+  if (availableWidth <= easeStart) {
+    return restingWidth;
+  }
+  const easeProgress = (availableWidth - easeStart) / PEEK_EASE_WIDTH;
+  return Math.max(minPanelWidth, restingWidth - easeProgress * shrinkDepth);
 }

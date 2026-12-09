@@ -88,60 +88,85 @@ describe("getVisiblePanelRange", () => {
 });
 
 describe("getOverflowingPanelWidth", () => {
-  const getWidth = (stripWidth: number) =>
+  const PEEK = 16;
+  const GUTTER = 16;
+  const RESTING_WIDTH = PANEL_WIDTH + GAP + PEEK;
+
+  const getWidth = ({
+    stripWidth,
+    panelCount = 3,
+  }: {
+    stripWidth: number;
+    panelCount?: number;
+  }) =>
     getOverflowingPanelWidth({
       stripWidth,
-      panelCount: 3,
+      panelCount,
       minPanelWidth: PANEL_WIDTH,
       gap: GAP,
-      peekWidth: 16,
+      peekWidth: PEEK,
+      gutter: GUTTER,
     });
 
-  it("leaves the panels to share the strip when they all fit", () => {
-    expect(getWidth(THREE_PANEL_WIDTH)).toBeNull();
-  });
+  /** The width each panel takes at a strip width, fitting or not */
+  const getLaidOutWidth = (stripWidth: number) =>
+    getWidth({ stripWidth }) ?? (stripWidth - 2 * GUTTER - 2 * GAP) / 3;
 
-  it.each([1000, 1200, 900, 600])(
-    "widens the panels so the next one peeks 16px into a %ipx strip",
-    (stripWidth) => {
-      const panelWidth = getWidth(stripWidth) as number;
-      const numFullyVisiblePanels = Math.floor(
-        (stripWidth - 16) / (PANEL_WIDTH + GAP)
-      );
-      expect(panelWidth).toBeGreaterThanOrEqual(PANEL_WIDTH);
-      expect(numFullyVisiblePanels * (panelWidth + GAP) + 16).toBeCloseTo(
-        stripWidth
-      );
-    }
+  /** How much of the first panel not fully in view shows at scroll 0 */
+  const getPeekWidth = (stripWidth: number) => {
+    const panelWidth = getWidth({ stripWidth }) as number;
+    const availableWidth = stripWidth - GUTTER;
+    const numFullyVisiblePanels = Math.floor(
+      (availableWidth + GAP) / (panelWidth + GAP)
+    );
+    return availableWidth - numFullyVisiblePanels * (panelWidth + GAP);
+  };
+
+  const OVERFLOWING_STRIP_WIDTHS = Array.from(
+    { length: 3 * RESTING_WIDTH + 2 * GAP + 2 * GUTTER - 500 },
+    (_, offset) => 500 + offset
   );
 
-  it("runs the peek into the strip's edge past a leading gutter", () => {
-    const panelWidth = getOverflowingPanelWidth({
-      stripWidth: 1000,
-      panelCount: 3,
-      minPanelWidth: PANEL_WIDTH,
-      gap: GAP,
-      peekWidth: 16,
-      gutter: 16,
-    }) as number;
-    expect(16 + 2 * (panelWidth + GAP) + 16).toBeCloseTo(1000);
-  });
-
-  it("counts both gutters in the width the panels need to fit", () => {
+  it("leaves the panels to share the strip when they all fit at rest", () => {
     expect(
-      getOverflowingPanelWidth({
-        stripWidth: THREE_PANEL_WIDTH,
-        panelCount: 3,
-        minPanelWidth: PANEL_WIDTH,
-        gap: GAP,
-        peekWidth: 16,
-        gutter: 16,
-      })
-    ).not.toBeNull();
+      getWidth({ stripWidth: 3 * RESTING_WIDTH + 2 * GAP + 2 * GUTTER })
+    ).toBeNull();
   });
 
-  it("keeps the minimum width when the strip is narrower than one panel", () => {
-    expect(getWidth(300)).toBe(PANEL_WIDTH);
+  it("starts scrolling at the width the fitting panels last had", () => {
+    expect(
+      getWidth({ stripWidth: 3 * RESTING_WIDTH + 2 * GAP + 2 * GUTTER - 1 })
+    ).toBe(RESTING_WIDTH);
+  });
+
+  it("changes the panel width continuously with the strip width", () => {
+    const largestStep = Math.max(
+      ...OVERFLOWING_STRIP_WIDTHS.map((stripWidth) =>
+        Math.abs(getLaidOutWidth(stripWidth + 1) - getLaidOutWidth(stripWidth))
+      )
+    );
+    expect(largestStep).toBeLessThanOrEqual(1);
+  });
+
+  it("never shrinks a panel below its minimum width", () => {
+    for (const stripWidth of OVERFLOWING_STRIP_WIDTHS) {
+      expect(getWidth({ stripWidth })).toBeGreaterThanOrEqual(PANEL_WIDTH);
+    }
+  });
+
+  it("peeks the next panel at least 16px outside the brief easing bands", () => {
+    const numShortPeekWidths = OVERFLOWING_STRIP_WIDTHS.filter(
+      (stripWidth) => getPeekWidth(stripWidth) < PEEK - 1e-6
+    ).length;
+    // One easing band per change in how many panels fit, of two here
+    expect(numShortPeekWidths).toBeLessThanOrEqual(2 * 32);
+  });
+
+  it("shrinks the panels to hold the peek where resting ones would hide it", () => {
+    const stripWidth = GUTTER + 2 * (RESTING_WIDTH + GAP);
+    const panelWidth = getWidth({ stripWidth }) as number;
+    expect(panelWidth).toBeLessThan(RESTING_WIDTH);
+    expect(getPeekWidth(stripWidth)).toBeCloseTo(PEEK);
   });
 });
 
@@ -193,7 +218,7 @@ describe("ChartPanelStrip", () => {
     ).map((mark) => mark.getAttribute("data-in-view"));
 
   it("shows no position cue while every panel fits", () => {
-    viewportWidth = THREE_PANEL_WIDTH;
+    viewportWidth = 3 * (PANEL_WIDTH + GAP + 16) + 2 * GAP;
     renderStrip();
     expect(getScroller().getAttribute("data-overflowing")).toBe("false");
     expect(getScroller().getAttribute("role")).toBeNull();
@@ -202,19 +227,19 @@ describe("ChartPanelStrip", () => {
     expect(getMarksInView()).toEqual([]);
   });
 
-  it("sizes the panels to peek the next one and marks the panels in view", () => {
-    viewportWidth = 1000;
+  it("rests the scrolling panels past their minimum and marks the panels in view", () => {
+    viewportWidth = 900;
     renderStrip();
     const scroller = getScroller();
     expect(scroller.getAttribute("data-overflowing")).toBe("true");
-    expect(getGrid().style.gridAutoColumns).toBe("484px");
+    expect(getGrid().style.gridAutoColumns).toBe("424px");
     expect(scroller.getAttribute("role")).toBe("region");
     expect(scroller.getAttribute("tabindex")).toBe("0");
     expect(scroller.getAttribute("aria-label")).toBe("3 charts");
     expect(getMarksInView()).toEqual(["true", "true", "false"]);
 
     act(() => {
-      scroller.scrollLeft = 3 * 484 + 2 * GAP - viewportWidth;
+      scroller.scrollLeft = 3 * 424 + 2 * GAP - viewportWidth;
       scroller.dispatchEvent(new Event("scroll"));
     });
 
@@ -238,7 +263,7 @@ describe("ChartPanelStrip", () => {
   });
 
   it("insets the panels by the page gutter inside the scrolled content", () => {
-    viewportWidth = 1000;
+    viewportWidth = 886;
     act(() => {
       root.render(
         <ChartPanelStrip chartCount={3} hasPageGutters>
@@ -249,6 +274,6 @@ describe("ChartPanelStrip", () => {
       );
     });
     expect(getGrid().style.paddingInline).toBe("16px");
-    expect(getGrid().style.gridAutoColumns).toBe("476px");
+    expect(getGrid().style.gridAutoColumns).toBe("419px");
   });
 });
