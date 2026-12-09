@@ -118,8 +118,6 @@ import {
   DatasetMetricsPage,
   DatasetPage,
   DatasetsPage,
-  datasetVersionsLoader,
-  DatasetVersionsPage,
   EditProjectEvaluatorPage,
   ErrorElement,
   ExamplePage,
@@ -198,6 +196,7 @@ import { PromptVersionDetailsPage } from "./pages/prompt/PromptVersionDetailsPag
 import { promptVersionLoader } from "./pages/prompt/promptVersionLoader";
 import { promptVersionsLoader } from "./pages/prompt/promptVersionsLoader";
 import { PromptVersionsPage } from "./pages/prompt/PromptVersionsPage";
+import { datasetVersionsRedirectLoader } from "./pages/redirects/datasetVersionsRedirectLoader";
 import { exampleRedirectLoader } from "./pages/redirects/exampleRedirectLoader";
 import { projectRedirectLoader } from "./pages/redirects/projectRedirectLoader";
 import { promptTagRedirectLoader } from "./pages/redirects/promptTagRedirectLoader";
@@ -1050,24 +1049,13 @@ export const appRouteObjects = createRoutesFromElements(
                   agentRoute: {
                     label: "Dataset Examples",
                     description:
-                      "Browse and edit dataset examples, add or delete rows, and save changes as a new dataset version.",
+                      "Browse and edit dataset examples, add or delete rows, save changes as a new dataset version, and open the dataset's version history.",
                   },
                 }}
               >
                 <Route path=":exampleId" element={<ExamplePage />} />
               </Route>
-              <Route
-                path="versions"
-                element={<DatasetVersionsPage />}
-                loader={datasetVersionsLoader}
-                handle={{
-                  agentRoute: {
-                    label: "Dataset Versions",
-                    description:
-                      "View dataset versions, dataset history, and version records.",
-                  },
-                }}
-              />
+              <Route path="versions" loader={datasetVersionsRedirectLoader} />
               <Route
                 path="metrics"
                 element={<DatasetMetricsPage />}
