@@ -1839,7 +1839,7 @@ class TestResolveProviderApiKey:
         async with db() as session:
             with pytest.raises(
                 BadRequest,
-                match="OpenAI has a custom Base URL, and Phoenix does not send its saved OpenAI key",
+                match="The saved OpenAI key is not sent to a custom Base URL",
             ) as exc_info:
                 await resolve_provider_api_key(
                     credentials=None,
@@ -2356,7 +2356,9 @@ class TestResolveProviderApiKey:
         monkeypatch.delenv("AZURE_OPENAI_API_KEY", raising=False)
         monkeypatch.delenv("AZURE_OPENAI_ENDPOINT", raising=False)
         async with db() as session:
-            with pytest.raises(BadRequest, match="Azure OpenAI has a custom Endpoint"):
+            with pytest.raises(
+                BadRequest, match="Saved Azure credentials are not used with a custom Endpoint"
+            ):
                 await get_chat_client(
                     model_provider=ModelProvider.AZURE_OPENAI,
                     model_name="model",
