@@ -8,6 +8,18 @@ You can still open an issue or PR, but please do so knowing there is a good chan
 
 We appreciate the impulse to contribute. This project is used by many people and we are trying to keep scope, quality, and direction tightly controlled. Limiting what we accept is how we do that.
 
+## Get Vouched Before You Open A PR
+
+Only vouched contributors can open pull requests. We use [Vouch](https://github.com/mitchellh/vouch) to enforce this: a PR from an author who is not in [`.github/VOUCHED.td`](.github/VOUCHED.td) is closed automatically. Maintainers and bots are exempt. Anyone can open an issue.
+
+To get vouched:
+
+1. Open an issue that describes the change you want to make, or comment on an existing issue.
+2. Wait for a maintainer to agree to the change and add you to `.github/VOUCHED.td`.
+3. Open your PR. If we closed a PR of yours before you were vouched, ask a maintainer on the issue to reopen it.
+
+We vouch for people whose work we have reviewed and trust, such as past contributors with merged PRs. We may remove a person from the list, or denounce them, if their PRs repeatedly fall into [PRs We Close Without Comment](#prs-we-close-without-comment).
+
 ## What We Are Most Likely To Accept
 
 - Small, focused bug fixes.
@@ -51,7 +63,7 @@ If you are thinking about a non-trivial change, open an issue first.
 
 That does not guarantee we will want the PR, but it gives us a chance to align before you invest the effort.
 
-An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
+An open issue is not an invitation to submit a PR. Even if an issue is labeled or acknowledged, please wait for explicit confirmation from a maintainer before starting work on it. If you are not yet vouched, that confirmation is also when we vouch for you. See [Get Vouched Before You Open A PR](#get-vouched-before-you-open-a-pr). We track many issues we are not yet ready to address, and unsolicited PRs for them will likely be closed.
 
 ### Integration Documentation
 
