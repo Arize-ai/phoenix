@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T13:08:43Z",
-  "models_sha256": "a66b381354acafaa01807d0a3f180eceb36633c9cfc415adb61e780f1c5796e6",
+  "generated_at": "2026-12-09T13:08:52Z",
+  "models_sha256": "871813b9ca12ae6c980bd50a83060e151e1a77a4c5ab7e21a208426e6800b285",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -4275,6 +4275,33 @@
     {
       "name": "gemini-nano-banana-2.1",
       "name_pattern": "gemini-nano-banana-2\\.1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.5e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 0.00003,
+          "is_prompt": false,
+          "token_type": "image"
+        }
+      ]
+    },
+    {
+      "name": "gemini-nano-banana-3",
+      "name_pattern": "gemini-nano-banana-3",
       "source": "litellm",
       "token_prices": [
         {
@@ -13607,6 +13634,29 @@
             "threshold": 200000.0,
             "new_rate": 1.2e-8
           }
+        }
+      ]
+    },
+    {
+      "name": "meta/muse-ember-1.1",
+      "name_pattern": "muse-ember-1\\.1",
+      "source": "litellm",
+      "provider": "meta",
+      "token_prices": [
+        {
+          "base_rate": 0.0,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.0,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 0.0,
+          "is_prompt": true,
+          "token_type": "cache_read"
         }
       ]
     },
