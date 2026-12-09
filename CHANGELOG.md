@@ -1,5 +1,25 @@
 # Changelog
 
+## [22.3.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.2.0...arize-phoenix-v22.3.0) (2026-12-09)
+
+
+### Features
+
+* **cli:** add px experiment export command ([#17080](https://github.com/Arize-ai/phoenix/issues/17080)) ([89fd938](https://github.com/Arize-ai/phoenix/commit/89fd938d6222c86706e5df29d0572d256269dac2))
+* **experiments:** filter datasets with a route loader ([#18482](https://github.com/Arize-ai/phoenix/issues/18482)) ([dba010e](https://github.com/Arize-ai/phoenix/commit/dba010e3df7cfa6f714096ef7246b1c201d0037f))
+
+
+### Bug Fixes
+
+* **factory:** read UI evidence downloads with BinaryAPIResponse.read() ([#18605](https://github.com/Arize-ai/phoenix/issues/18605)) ([8945cae](https://github.com/Arize-ai/phoenix/commit/8945cae1fa19edf3fb164ee6ef3da67f421c1efd))
+* **playground:** sync built-in model prices and model lists ([#18587](https://github.com/Arize-ai/phoenix/issues/18587)) ([4a44f63](https://github.com/Arize-ai/phoenix/commit/4a44f639c98f30734b60ebac39d8f4e00d750972))
+
+
+### Documentation
+
+* add Phoenix release notes ([#18588](https://github.com/Arize-ai/phoenix/issues/18588)) ([a149d17](https://github.com/Arize-ai/phoenix/commit/a149d173a9de931dc84f2990b05a919fa9ae8451))
+* **skills:** weekly audit — 2026-12-09 ([#18598](https://github.com/Arize-ai/phoenix/issues/18598)) ([c59fa44](https://github.com/Arize-ai/phoenix/commit/c59fa44a5ae27d9d8c9c894e3f1cc61427e5d4bf))
+
 ## [22.2.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-v22.1.0...arize-phoenix-v22.2.0) (2026-12-08)
 
 
