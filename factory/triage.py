@@ -359,7 +359,11 @@ def normalize(*, repo: str, issue_number: int, snapshot: ThreadSnapshot) -> Opti
                 "system": NORMALIZE_PROMPT,
                 "mcp_servers": [{"type": "url", "name": "github", "url": GITHUB_MCP_SERVER_URL}],
                 "tools": [
-                    {"type": "agent_toolset_20260401", "default_config": {"enabled": False}},
+                    {
+                        "type": "agent_toolset_20260401",
+                        "default_config": {"enabled": False},
+                        "configs": [{"name": "read", "enabled": True}],
+                    },
                     {
                         "type": "mcp_toolset",
                         "mcp_server_name": "github",
