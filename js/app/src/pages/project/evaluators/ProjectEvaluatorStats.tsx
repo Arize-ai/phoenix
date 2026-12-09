@@ -22,7 +22,6 @@ import {
   ChartPanel,
   ChartPanelStrip,
 } from "@phoenix/components/chart";
-import { Badge } from "@phoenix/components/core/badge";
 import { useProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import type {
@@ -31,6 +30,7 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStats_projectEvaluator.graphql";
 import type { ProjectEvaluatorStatsDailyRatesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStatsDailyRatesQuery.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
+import { HealthStatusLabel } from "@phoenix/pages/project/evaluators/HealthStatusLabel";
 import {
   formatRecentEvaluationCounts,
   formatRelativeOrNever,
@@ -40,7 +40,6 @@ import {
   StatField,
   StatFieldList,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorStatFields";
-import type { ProjectEvaluatorStatus } from "@phoenix/pages/project/evaluators/projectEvaluatorStatus";
 import {
   getProjectEvaluatorStatus,
   isProjectEvaluatorSandboxUnavailable,
@@ -149,18 +148,6 @@ export function ProjectEvaluatorStats({
   );
 }
 
-function ProjectEvaluatorStatusLabel({
-  status,
-}: {
-  status: ProjectEvaluatorStatus;
-}) {
-  return status.isQuiet ? (
-    <Text size="S">{status.label}</Text>
-  ) : (
-    <Badge variant={status.variant}>{status.label}</Badge>
-  );
-}
-
 /** The evaluator's status, queue, load and daily rates, tiled like the metric panels. */
 function ProjectEvaluatorActivityPanel({
   projectEvaluator,
@@ -190,7 +177,7 @@ function ProjectEvaluatorActivityPanel({
             {status.explanation ? (
               <TooltipTrigger delay={0}>
                 <Focusable>
-                  <ProjectEvaluatorStatusLabel status={status} />
+                  <HealthStatusLabel status={status} />
                 </Focusable>
                 <Tooltip>
                   <TooltipArrow />
@@ -198,7 +185,7 @@ function ProjectEvaluatorActivityPanel({
                 </Tooltip>
               </TooltipTrigger>
             ) : (
-              <ProjectEvaluatorStatusLabel status={status} />
+              <HealthStatusLabel status={status} />
             )}
             {runSummary.status === "ERROR" &&
             isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (

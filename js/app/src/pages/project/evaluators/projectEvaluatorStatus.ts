@@ -6,6 +6,10 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
+  HEALTH_STATUS_PRESENTATION,
+  type StatusPresentation,
+} from "@phoenix/pages/project/evaluators/HealthStatusLabel";
+import {
   formatEvaluationDelay,
   formatEvaluationTargetPlural,
   formatSamplingRate,
@@ -51,17 +55,10 @@ export type ProjectEvaluatorStatusSource = {
   >;
 };
 
-export type ProjectEvaluatorStatus = {
-  label: string;
+export type ProjectEvaluatorStatus = StatusPresentation & {
   color: string;
-  variant: BadgeVariant;
   /** Why the evaluator is in this state, for states whose label doesn't say. */
   explanation: string | null;
-  /**
-   * Drawn with no fill or color. Only the states that need someone to act
-   * keep their color, as the trace tree marks only errors.
-   */
-  isQuiet: boolean;
 };
 
 /** `Badge` takes the variant; `Token` takes the color. One choice, two spellings. */
@@ -136,18 +133,11 @@ function describeProjectEvaluatorStatus({
           };
     case "DEGRADED":
       return {
-        label: "Degraded",
-        variant: "warning",
+        ...HEALTH_STATUS_PRESENTATION.DEGRADED,
         explanation: "Its next evaluation has waited more than 10 minutes",
-        isQuiet: false,
       };
     case "HEALTHY":
-      return {
-        label: "Healthy",
-        variant: "success",
-        explanation: null,
-        isQuiet: true,
-      };
+      return { ...HEALTH_STATUS_PRESENTATION.HEALTHY, explanation: null };
     case "STARTING": {
       const { oldestWaitingOrRetryingAt } = runSummary;
       return {
