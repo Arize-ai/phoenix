@@ -14,8 +14,8 @@ import type {
   ContentPartInput,
   EvaluatorPromptPreviewQuery,
   PromptChatTemplateInput,
-  PromptTemplateFormat,
 } from "@phoenix/components/evaluators/__generated__/EvaluatorPromptPreviewQuery.graphql";
+import { hasInvalidEvaluatorPath } from "@phoenix/components/evaluators/evaluatorJsonPath";
 import { ErrorBoundary } from "@phoenix/components/exception";
 import type { ErrorBoundaryFallbackProps } from "@phoenix/components/exception/types";
 import { chatMessageRoleToPromptMessageRole } from "@phoenix/components/playground/fetchPlaygroundPrompt";
@@ -187,39 +187,48 @@ export function EvaluatorPromptPreview() {
     [chatTemplate]
   );
 
-  const messageCount = gqlTemplate.messages.length;
-
-  return (
-    <ErrorBoundary fallback={EvaluatorPromptPreviewErrorFallback}>
-      <Suspense
-        fallback={
-          <EvaluatorPromptPreviewSkeleton messageCount={messageCount} />
-        }
-      >
-        <EvaluatorPromptPreviewContent
-          gqlTemplate={gqlTemplate}
-          templateFormat={templateFormat}
-        />
-      </Suspense>
-    </ErrorBoundary>
-  );
-}
-
-type EvaluatorPromptPreviewContentProps = {
-  gqlTemplate: PromptChatTemplateInput;
-  templateFormat: PromptTemplateFormat;
-};
-
-function EvaluatorPromptPreviewContent(
-  props: EvaluatorPromptPreviewContentProps
-) {
-  const { gqlTemplate, templateFormat } = props;
   const { inputMapping, evaluatorMappingSource } = useEvaluatorStore(
     useShallow((state) => ({
       inputMapping: state.evaluator.inputMapping,
       evaluatorMappingSource: state.evaluatorMappingSource.source,
     }))
   );
+
+  const skeleton = (
+    <EvaluatorPromptPreviewSkeleton
+      messageCount={gqlTemplate.messages.length}
+    />
+  );
+  // A path still being typed passes through forms the server rejects.
+  if (hasInvalidEvaluatorPath(inputMapping.pathMapping)) {
+    return skeleton;
+  }
+  const variables: EvaluatorPromptPreviewQuery["variables"] = {
+    template: gqlTemplate,
+    templateOptions: {
+      variables: evaluatorMappingSource ?? {},
+      format: templateFormat,
+    },
+    inputMapping,
+  };
+
+  return (
+    <ErrorBoundary
+      fallback={EvaluatorPromptPreviewErrorFallback}
+      resetKey={JSON.stringify(variables)}
+    >
+      <Suspense fallback={skeleton}>
+        <EvaluatorPromptPreviewContent variables={variables} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function EvaluatorPromptPreviewContent({
+  variables,
+}: {
+  variables: EvaluatorPromptPreviewQuery["variables"];
+}) {
   const data = useLazyLoadQuery<EvaluatorPromptPreviewQuery>(
     graphql`
       query EvaluatorPromptPreviewQuery(
@@ -246,14 +255,7 @@ function EvaluatorPromptPreviewContent(
         }
       }
     `,
-    {
-      template: gqlTemplate,
-      templateOptions: {
-        variables: evaluatorMappingSource ?? {},
-        format: templateFormat,
-      },
-      inputMapping,
-    }
+    variables
   );
 
   // Display the messages with applied template variables from the query result
