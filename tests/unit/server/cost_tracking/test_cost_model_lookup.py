@@ -1333,6 +1333,16 @@ class TestCostModelLookupByType:
                 id="llm_response_name_without_price_is_priced_by_request_name",
             ),
             pytest.param(
+                [_model(1, "EMBEDDING", name_pattern="^text-embedding-4$", provider=None)],
+                {
+                    "openinference": {"span": {"kind": "EMBEDDING"}},
+                    "embedding": {"model_name": "text-embedding-4-2026-12-01"},
+                    "llm": {"model_name": "text-embedding-4"},
+                },
+                1,
+                id="embedding_model_name_without_price_is_priced_by_llm_name",
+            ),
+            pytest.param(
                 [
                     _model(1, "DECISION", name_pattern="jev-1\\.14\\.0", provider="typesafe"),
                     _model(2, "DECISION", name_pattern="jev-latest", provider="typesafe"),
