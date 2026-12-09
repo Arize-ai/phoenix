@@ -449,6 +449,7 @@ def test_normalizer_reads_issues_with_the_review_vault_and_nothing_else(
     assert agent_toolset == {
         "type": "agent_toolset_20260401",
         "default_config": {"enabled": False},
+        "configs": [{"name": "read", "enabled": True}],
     }
     assert github_toolset["default_config"] == {"enabled": False}
     assert {tool["name"] for tool in github_toolset["configs"]} == {
