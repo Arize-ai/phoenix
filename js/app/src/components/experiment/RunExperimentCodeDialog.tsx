@@ -163,7 +163,7 @@ function RunExperimentPythonExample({
           >
             <Text>
               System API keys can be created and managed in{" "}
-              <ExternalLink href="/settings/general">Settings</ExternalLink>
+              <ExternalLink href="/settings/api-keys">Settings</ExternalLink>
             </Text>
           </IsAdmin>
         </View>

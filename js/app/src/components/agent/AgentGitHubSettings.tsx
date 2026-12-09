@@ -168,7 +168,11 @@ export function AgentGitHubSettings() {
         )}
       </div>
       {githubServerEnabled && !githubEnabled ? (
-        <SystemSettingsWarning isAdmin={isAdmin} isOnSettingsPage />
+        <SystemSettingsWarning
+          settingsTabId="tools"
+          isAdmin={isAdmin}
+          isOnSettingsPage
+        />
       ) : null}
     </li>
   );
