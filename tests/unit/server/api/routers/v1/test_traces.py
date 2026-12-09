@@ -298,6 +298,27 @@ async def test_traces_endpoint_otlp_compliance(
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/x-protobuf"
 
+
+async def test_traces_endpoint_case_insensitive_otlp_headers(
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    """Test that /v1/traces accepts case-insensitive Content-Type and Content-Encoding."""
+    import gzip
+
+    request = ExportTraceServiceRequest()
+    compressed = gzip.compress(request.SerializeToString())
+
+    response = await httpx_client.post(
+        "v1/traces",
+        content=compressed,
+        headers={
+            "Content-Type": "APPLICATION/X-PROTOBUF",
+            "Content-Encoding": "GZip",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/x-protobuf"
+
     response_message = ExportTraceServiceResponse()
     response_message.ParseFromString(response.content)
 
