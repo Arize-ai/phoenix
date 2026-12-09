@@ -77,6 +77,14 @@ export function parseEvaluatorPath(path: string): ParsedEvaluatorPath {
   }
 }
 
+export function hasInvalidEvaluatorPath(
+  pathMapping: Record<string, string>
+): boolean {
+  return Object.values(pathMapping).some(
+    (path) => !parseEvaluatorPath(path).isValid
+  );
+}
+
 function checkDotNotation(path: string) {
   if (Array.from(path).length > MAX_PATH_LENGTH) {
     throw new EvaluatorPathSyntaxError(0);

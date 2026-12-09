@@ -10,6 +10,7 @@ import type {
 } from "@phoenix/components/evaluators/__generated__/useEvaluatorPreviewSubscription.graphql";
 import { withoutOptimizationDirections } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { hasInvalidEvaluatorPath } from "@phoenix/components/evaluators/evaluatorJsonPath";
 import type {
   FinishedRecordedRun,
   RecordedRun,
@@ -237,7 +238,10 @@ export function useEvaluatorPreviewRuns({
   const evaluatorStore = useEvaluatorStoreInstance();
   const credentials = useCredentialsContext((state) => state);
   const [runs, setRuns] = useState<Record<string, RecordedRun>>({});
-  const [runError, setRunError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<{
+    message: string;
+    definitionFingerprint: string;
+  } | null>(null);
   const startPreview = useEvaluatorPreviewStream();
   // Open streams are disposed on unmount. Each cancel callback also resolves
   // its batch, since a disposed stream emits nothing and an awaiting caller
@@ -292,11 +296,19 @@ export function useEvaluatorPreviewRuns({
         );
   const decisionBlocker =
     decision != null && "blocker" in decision ? decision.blocker : null;
-  const isRunnable = outputConfigErrors.length === 0 && decisionBlocker == null;
+  const hasInvalidPath = hasInvalidEvaluatorPath(
+    definitionState.evaluator.inputMapping.pathMapping
+  );
+  const isRunnable =
+    outputConfigErrors.length === 0 &&
+    decisionBlocker == null &&
+    !hasInvalidPath;
   const runBlocker = isRunnable
     ? null
     : (decisionBlocker ??
-      "Fix the evaluator's annotation configuration to test");
+      (hasInvalidPath
+        ? "Fix the input mapping to test"
+        : "Fix the evaluator's annotation configuration to test"));
 
   /**
    * Tests one batch of rows in a single stream. Resolves with each row's
@@ -420,7 +432,10 @@ export function useEvaluatorPreviewRuns({
         }
         // The evaluator could not run at all, so show one error and restore
         // each row's previous result.
-        setRunError(message);
+        setRunError({
+          message,
+          definitionFingerprint: batchDefinitionFingerprint,
+        });
         setRuns((current) => {
           const next = { ...current };
           for (const rowKey of ownedKeys) {
@@ -491,7 +506,10 @@ export function useEvaluatorPreviewRuns({
   return {
     runs,
     runOnRows,
-    runError,
+    runError:
+      runError?.definitionFingerprint === definitionFingerprint
+        ? runError.message
+        : null,
     isRunnable,
     runBlocker,
     definitionFingerprint,
