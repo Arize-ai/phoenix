@@ -84,6 +84,7 @@ export type ViewportModalOverlayProps = Omit<
 > & {
   children: ReactNode;
   ref?: Ref<HTMLDivElement>;
+  shouldClose?: () => boolean;
 };
 
 /**
@@ -102,6 +103,7 @@ export function ViewportModalOverlay({
   isOpen,
   onOpenChange,
   ref,
+  shouldClose,
   shouldCloseOnInteractOutside,
   ...domProps
 }: ViewportModalOverlayProps) {
@@ -119,6 +121,7 @@ export function ViewportModalOverlay({
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       ref={ref}
+      shouldClose={shouldClose}
       shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
       state={state}
     >
@@ -133,6 +136,7 @@ function ViewportModalOverlayInner({
   isDismissable,
   isKeyboardDismissDisabled,
   ref,
+  shouldClose,
   shouldCloseOnInteractOutside,
   state,
   style,
@@ -142,6 +146,7 @@ function ViewportModalOverlayInner({
   isDismissable: boolean;
   isKeyboardDismissDisabled: boolean;
   ref?: Ref<HTMLDivElement>;
+  shouldClose?: () => boolean;
   shouldCloseOnInteractOutside?: (target: Element) => boolean;
   state: OverlayTriggerState;
   style?: AriaModalOverlayProps["style"];
@@ -183,16 +188,8 @@ function ViewportModalOverlayInner({
     };
   }, [registerViewportOverlay, unregisterViewportOverlay]);
 
-  // `close` releases the frame before the owner decides; an owner that keeps
-  // the overlay open (to confirm discarding edits) re-renders it, so block again.
-  useLayoutEffect(() => {
-    if (!registrationRef.current) {
-      registerViewportOverlay?.();
-      registrationRef.current = true;
-    }
-  });
-
   const close = () => {
+    if (shouldClose && !shouldClose()) return;
     // Release the frame's blocked state synchronously so the regions it
     // stamped `inert` are interactive again before focus restoration runs.
     if (registrationRef.current && unregisterViewportOverlay) {

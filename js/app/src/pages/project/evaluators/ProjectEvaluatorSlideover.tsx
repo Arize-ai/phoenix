@@ -28,7 +28,6 @@ import type { EvaluatorFormDirtyCheck } from "@phoenix/pages/project/evaluators/
 export function ProjectEvaluatorSlideover({
   title,
   children,
-  onOpenChange,
   ...props
 }: {
   title: string;
@@ -43,19 +42,19 @@ export function ProjectEvaluatorSlideover({
   const registerDirtyCheck = (check: EvaluatorFormDirtyCheck) => {
     dirtyCheckRef.current = check;
   };
-  const close = () => onOpenChange?.(false);
+  const close = () => props.onOpenChange?.(false);
   return (
     <>
       <ViewportModalOverlay
         {...props}
         isDismissable
         shouldCloseOnInteractOutside={isModalUnderlay}
-        onOpenChange={(isOpen) => {
-          if (!isOpen && dirtyCheckRef.current()) {
+        shouldClose={() => {
+          if (dirtyCheckRef.current()) {
             setIsDiscardConfirmOpen(true);
-            return;
+            return false;
           }
-          onOpenChange?.(isOpen);
+          return true;
         }}
       >
         <ViewportModal size="fullscreen">
