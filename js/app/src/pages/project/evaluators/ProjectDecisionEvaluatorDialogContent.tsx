@@ -5,7 +5,10 @@ import { useRevalidator } from "react-router";
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
 import type { AnnotationConfig } from "@phoenix/components/annotation/types";
 import { useTimeRange } from "@phoenix/components/datetime";
-import { DecisionEvaluatorDraftProvider } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
+import {
+  DECISION_EVALUATOR_DRAFT_INSTANCE_ID,
+  DecisionEvaluatorDraftProvider,
+} from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import {
   commitAsync,
   type DecisionEvaluatorData,
@@ -34,6 +37,7 @@ import {
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
+import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { ProjectDecisionEvaluatorDialogContentCreateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentCreateMutation.graphql";
 import type { ProjectDecisionEvaluatorDialogContentUpdateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentUpdateMutation.graphql";
@@ -59,6 +63,7 @@ import {
   useEvaluatorFormDirtyCheck,
 } from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectDecisionEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectDecisionEvaluatorDraftRegistration";
+import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playground/selectors";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 type ScopeProps = {
@@ -236,12 +241,10 @@ function CreateProjectDecisionEvaluatorForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string>();
   const [showValidationError, setShowValidationError] = useState(false);
-  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
-    registerDirtyCheck,
-    scope,
-    alwaysDirty: true,
-  });
-  trackStoreForDirtyCheck(store);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  if (!hasLoaded && draft.isVersionReady) {
+    setHasLoaded(true);
+  }
   const submitGate: ProjectEvaluatorSubmitGateInput = {
     targetType: scope.targetType,
     filterValidity,
@@ -312,30 +315,42 @@ function CreateProjectDecisionEvaluatorForm({
   });
 
   return (
-    <ProjectDecisionEvaluatorLayout
-      title={title}
-      submitLabel="create"
-      projectId={projectId}
-      scope={scope}
-      variables={draft.variables}
-      decision={toDecisionPreview(draft)}
-      outputConfigs={deriveDecisionOutputConfigs(draft.questions, draft.policy)}
-      isSubmitting={isSubmitting}
-      submitGate={submitGate}
-      error={submitError ?? draft.loadError}
-      showValidationError={showValidationError}
-      onSubmit={() => void onSubmit()}
-      definition={
-        <ProjectDecisionEvaluatorFormSections
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={onScopeChange}
-          onFilterValidityChange={filterValidity.onFilterValidityChange}
+    <>
+      {hasLoaded ? (
+        <DecisionDirtyCheck
           draft={draft}
-          isDisabled={isSubmitting}
+          scope={scope}
+          registerDirtyCheck={registerDirtyCheck}
         />
-      }
-    />
+      ) : null}
+      <ProjectDecisionEvaluatorLayout
+        title={title}
+        submitLabel="create"
+        projectId={projectId}
+        scope={scope}
+        variables={draft.variables}
+        decision={toDecisionPreview(draft)}
+        outputConfigs={deriveDecisionOutputConfigs(
+          draft.questions,
+          draft.policy
+        )}
+        isSubmitting={isSubmitting}
+        submitGate={submitGate}
+        error={submitError ?? draft.loadError}
+        showValidationError={showValidationError}
+        onSubmit={() => void onSubmit()}
+        definition={
+          <ProjectDecisionEvaluatorFormSections
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={onScopeChange}
+            onFilterValidityChange={filterValidity.onFilterValidityChange}
+            draft={draft}
+            isDisabled={isSubmitting}
+          />
+        }
+      />
+    </>
   );
 }
 
@@ -476,7 +491,7 @@ function EditProjectDecisionEvaluatorForm({
   return (
     <>
       {isDirtyCheckReady ? (
-        <EditDirtyCheck
+        <DecisionDirtyCheck
           draft={draft}
           scope={scope}
           registerDirtyCheck={registerDirtyCheck}
@@ -514,8 +529,8 @@ function EditProjectDecisionEvaluatorForm({
   );
 }
 
-/** Mounted once the saved version has loaded, so loading it is not an edit. */
-function EditDirtyCheck({
+/** Mounted once the starting version has loaded, so loading it is not an edit. */
+function DecisionDirtyCheck({
   draft,
   scope,
   registerDirtyCheck,
@@ -525,11 +540,18 @@ function EditDirtyCheck({
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
 }) {
   const store = useEvaluatorStoreInstance();
+  const model = usePlaygroundContext((state) => state.instances[0].model);
+  const decisionPrompt = usePlaygroundContext(
+    selectPlaygroundInstanceDecisionPrompt(DECISION_EVALUATOR_DRAFT_INSTANCE_ID)
+  );
+  const templateFormat = usePlaygroundContext((state) => state.templateFormat);
   const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
     registerDirtyCheck,
     scope,
     localState: {
-      hasDecisionChanges: draft.hasDecisionChanges,
+      model,
+      decisionPrompt,
+      templateFormat,
       versionId: draft.loadedVersionId,
       tag: draft.selectedTagName,
       policy: draft.policy,

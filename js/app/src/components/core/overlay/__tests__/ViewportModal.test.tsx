@@ -76,6 +76,42 @@ function TriggeredViewportModal({
   );
 }
 
+function ConfirmingViewportModal() {
+  const [isOpen, setIsOpen] = useState(true);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  return (
+    <ViewportModalOverlay
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}
+      shouldClose={() => {
+        setIsConfirmOpen(true);
+        return false;
+      }}
+    >
+      <ViewportModal>
+        <Dialog aria-label="Form">
+          <Button slot="close">Close form</Button>
+          {isConfirmOpen ? <p>Discard changes?</p> : null}
+        </Dialog>
+      </ViewportModal>
+    </ViewportModalOverlay>
+  );
+}
+
+function LateClosingViewportModal() {
+  const [isClosing, setIsClosing] = useState(false);
+  return (
+    <ViewportModalOverlay isOpen onOpenChange={() => setIsClosing(true)}>
+      <ViewportModal>
+        <Dialog aria-label="Form">
+          <Button slot="close">Close form</Button>
+          {isClosing ? <p>Closing</p> : null}
+        </Dialog>
+      </ViewportModal>
+    </ViewportModalOverlay>
+  );
+}
+
 function ControlledViewportModals() {
   const [isFirstOpen, setIsFirstOpen] = useState(true);
   const [isSecondOpen, setIsSecondOpen] = useState(true);
@@ -141,6 +177,52 @@ describe("ViewportModal", () => {
 
     act(() => buttons[1]?.click());
     expect(content?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("keeps the viewport blocked when its owner refuses a close", () => {
+    act(() =>
+      root.render(
+        <Frame>
+          <ConfirmingViewportModal />
+        </Frame>
+      )
+    );
+    const closeButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    ).find((button) => button.textContent === "Close form");
+    act(() => closeButton?.click());
+
+    expect(container.querySelector('[role="dialog"] p')?.textContent).toBe(
+      "Discard changes?"
+    );
+    expect(
+      container
+        .querySelector('[data-testid="viewport-content"]')
+        ?.hasAttribute("inert")
+    ).toBe(true);
+  });
+
+  it("releases the viewport on close even when the overlay renders again before it unmounts", () => {
+    act(() =>
+      root.render(
+        <Frame>
+          <LateClosingViewportModal />
+        </Frame>
+      )
+    );
+    const closeButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    ).find((button) => button.textContent === "Close form");
+    act(() => closeButton?.click());
+
+    expect(container.querySelector('[role="dialog"] p')?.textContent).toBe(
+      "Closing"
+    );
+    expect(
+      container
+        .querySelector('[data-testid="viewport-content"]')
+        ?.hasAttribute("inert")
+    ).toBe(false);
   });
 
   it("does not dismiss when the collaborative rail is pressed", () => {

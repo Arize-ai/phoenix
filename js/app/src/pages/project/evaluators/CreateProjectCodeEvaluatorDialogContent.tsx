@@ -46,6 +46,10 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
+import {
+  type EvaluatorFormDirtyCheck,
+  useEvaluatorFormDirtyCheck,
+} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectCodeEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectCodeEvaluatorDraftRegistration";
 import type { CodeEvaluatorLanguage } from "@phoenix/types";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
@@ -56,6 +60,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   scope,
   onScopeChange,
   onSuccess,
+  registerDirtyCheck,
   initialValues,
 }: {
   title: string;
@@ -63,6 +68,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   scope: ProjectEvaluatorScope;
   onScopeChange: (scope: ProjectEvaluatorScope) => void;
   onSuccess: () => void;
+  registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
   initialValues?: {
     language: CodeEvaluatorLanguage;
     sourceCode: string;
@@ -128,6 +134,12 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   const [sandboxConfigId, setSandboxConfigId] = useState<string | null>(
     initialValues?.sandboxConfigId ?? null
   );
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+    scope,
+    localState: { language, sourceCode, sandboxConfigId },
+  });
+  trackStoreForDirtyCheck(store);
   const [error, setError] = useState<string | undefined>();
   const [validationMessage, setValidationMessage] = useState<
     string | undefined

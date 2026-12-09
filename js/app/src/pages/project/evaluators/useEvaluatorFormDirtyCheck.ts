@@ -14,7 +14,6 @@ export function useEvaluatorFormDirtyCheck({
   scope,
   playgroundStore,
   localState,
-  alwaysDirty = false,
 }: {
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
   scope: unknown;
@@ -22,11 +21,6 @@ export function useEvaluatorFormDirtyCheck({
   playgroundStore?: PlaygroundStore;
   /** Additional form state held outside the evaluator and playground stores. */
   localState?: unknown;
-  /**
-   * For forms whose content lives in local state this hook cannot observe
-   * (e.g. the code source editor).
-   */
-  alwaysDirty?: boolean;
 }) {
   const storeRef = useRef<EvaluatorStoreInstance | null>(null);
   const scopeRef = useRef(scope);
@@ -41,19 +35,15 @@ export function useEvaluatorFormDirtyCheck({
         evaluator: storeState?.evaluator,
         outputConfigs: storeState?.outputConfigs,
         template: playgroundStore?.getState().instances[0]?.template,
+        messages: playgroundStore?.getState().allInstanceMessages,
         scope: scopeRef.current,
         localState: localStateRef.current,
       });
     };
     baselineRef.current = getSnapshot();
-    registerDirtyCheck(() => {
-      if (alwaysDirty) {
-        return true;
-      }
-      return baselineRef.current == null
-        ? true
-        : getSnapshot() !== baselineRef.current;
-    });
+    registerDirtyCheck(() =>
+      baselineRef.current == null ? true : getSnapshot() !== baselineRef.current
+    );
     // Mount-only: every input feeding the registered closure is read through a
     // ref or stable store handle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
