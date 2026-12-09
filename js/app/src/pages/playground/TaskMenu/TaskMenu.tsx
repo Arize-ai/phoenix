@@ -16,7 +16,10 @@ import {
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { DecisionVersionSelector } from "@phoenix/components/decision/DecisionVersionSelector";
 import type { PromptData } from "@phoenix/components/playground/PromptMenu";
-import { PromptVersionSelector } from "@phoenix/components/playground/PromptMenu";
+import {
+  DetachPromptButton,
+  PromptVersionSelector,
+} from "@phoenix/components/playground/PromptMenu";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import type {
   PlaygroundInstanceSource,
@@ -249,8 +252,9 @@ export function TaskMenu({ instanceId }: { instanceId: number }) {
 
 /**
  * The task menu, with the version and tag pickers of what it holds beside it:
- * a prompt's, or a decision's. A task without a saved prompt or decision has
- * none.
+ * a prompt's, or a decision's. A loaded prompt can also be detached, even when
+ * the capped prompt list does not include it. A task without a saved prompt or
+ * decision has none.
  */
 function TaskVersionPickers({
   instance,
@@ -269,6 +273,7 @@ function TaskVersionPickers({
   ) => void;
   children: ReactNode;
 }) {
+  const detachPrompt = usePlaygroundContext((state) => state.detachPrompt);
   const { decision, prompt } = instance;
 
   if (instance.task.type === "decision" && decision) {
@@ -298,43 +303,45 @@ function TaskVersionPickers({
     );
   }
 
-  const selectedPrompt =
-    instance.task.type === "prompt" && prompt
-      ? prompts.find((candidate) => candidate.id === prompt.id)
-      : undefined;
-
-  if (!selectedPrompt || !prompt) {
+  if (instance.task.type !== "prompt" || !prompt) {
     return children;
   }
+
+  const selectedPrompt = prompts.find(
+    (candidate) => candidate.id === prompt.id
+  );
 
   return (
     <CompositeField>
       {children}
-      <PromptVersionSelector
-        prompt={selectedPrompt}
-        selectedVersionInfo={
-          selectedPrompt.versions.find(
-            (version) => version.id === prompt.version
-          ) ?? null
-        }
-        selectedTagName={prompt.tag}
-        onSelectVersion={(promptVersionId) =>
-          loadPrompt({
-            type: "prompt",
-            promptId: selectedPrompt.id,
-            promptVersionId,
-            tagName: null,
-          })
-        }
-        onSelectTag={(tagName) =>
-          loadPrompt({
-            type: "prompt",
-            promptId: selectedPrompt.id,
-            promptVersionId: null,
-            tagName,
-          })
-        }
-      />
+      {selectedPrompt ? (
+        <PromptVersionSelector
+          prompt={selectedPrompt}
+          selectedVersionInfo={
+            selectedPrompt.versions.find(
+              (version) => version.id === prompt.version
+            ) ?? null
+          }
+          selectedTagName={prompt.tag}
+          onSelectVersion={(promptVersionId) =>
+            loadPrompt({
+              type: "prompt",
+              promptId: selectedPrompt.id,
+              promptVersionId,
+              tagName: null,
+            })
+          }
+          onSelectTag={(tagName) =>
+            loadPrompt({
+              type: "prompt",
+              promptId: selectedPrompt.id,
+              promptVersionId: null,
+              tagName,
+            })
+          }
+        />
+      ) : null}
+      <DetachPromptButton onPress={() => detachPrompt(instance.id)} />
     </CompositeField>
   );
 }
