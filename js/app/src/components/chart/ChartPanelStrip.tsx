@@ -229,8 +229,8 @@ export function ChartPanelStrip({
       <div css={chartPanelStripCSS}>
         {isOverflowing && chartCount >= MIN_PANELS_FOR_POSITION_MARKS ? (
           // Pointer-only shortcut: keyboard users scroll the focused strip
-          // with arrow keys, so the marks stay out of the tab order and the
-          // accessibility tree, and the strip's label carries the position.
+          // with arrow keys, and screen readers read every panel in order, so
+          // the marks stay out of the tab order and the accessibility tree.
           <div className="chart-panel-strip__position" aria-hidden>
             {Array.from({ length: chartCount }, (_, panelIndex) => (
               <button
@@ -254,11 +254,10 @@ export function ChartPanelStrip({
           {...(isOverflowing
             ? {
                 role: "region",
-                "aria-label": `Charts, ${firstVisibleIndex + 1}${
-                  lastVisibleIndex > firstVisibleIndex
-                    ? `–${lastVisibleIndex + 1}`
-                    : ""
-                } of ${chartCount} in view`,
+                // Fixed rather than tracking the scroll position, since some
+                // screen readers re-announce a focused element whose name
+                // changes, which would talk over arrow-key scrolling
+                "aria-label": `${chartCount} charts`,
                 tabIndex: 0,
               }
             : {})}

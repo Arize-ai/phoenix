@@ -210,9 +210,7 @@ describe("ChartPanelStrip", () => {
     expect(getGrid().style.gridAutoColumns).toBe("484px");
     expect(scroller.getAttribute("role")).toBe("region");
     expect(scroller.getAttribute("tabindex")).toBe("0");
-    expect(scroller.getAttribute("aria-label")).toBe(
-      "Charts, 1–2 of 3 in view"
-    );
+    expect(scroller.getAttribute("aria-label")).toBe("3 charts");
     expect(getMarksInView()).toEqual(["true", "true", "false"]);
 
     act(() => {
@@ -221,9 +219,7 @@ describe("ChartPanelStrip", () => {
     });
 
     expect(getMarksInView()).toEqual(["false", "true", "true"]);
-    expect(scroller.getAttribute("aria-label")).toBe(
-      "Charts, 2–3 of 3 in view"
-    );
+    expect(scroller.getAttribute("aria-label")).toBe("3 charts");
   });
 
   it("leaves out the position marks for two panels", () => {
