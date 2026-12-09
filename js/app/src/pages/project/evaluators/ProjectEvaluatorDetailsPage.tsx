@@ -253,6 +253,7 @@ function ProjectEvaluatorDetailsPageContent({
                 projectEvaluatorId={projectEvaluator.id}
                 name={projectEvaluator.name}
                 enabled={projectEvaluator.enabled}
+                updatedAt={projectEvaluator.updatedAt}
                 clearableCount={getClearableCount(projectEvaluator.runSummary)}
               />
             </Flex>
