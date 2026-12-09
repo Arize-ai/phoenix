@@ -37,6 +37,8 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
    A job that died before pytest ran (`Docker pull failed`, `setup-uv` or `uv sync` failing to download, `The runner has received a shutdown signal`, a cancelled step) is **infrastructure**. A job that ran pytest and failed a lint or type check step (`pyright`, `mypy` in the Phoenix Client, Evals and OTel jobs) is a deterministic break of that check, not a test failure: file it like one, naming the check and the first error.
 
+   Only the jobs the kickoff lists are in scope. The kickoff may also name jobs whose failures open issues already track; leave those alone. The run's other failed jobs, such as the nightly's `version-*` cells, test other branches and were left out on purpose: don't triage them, don't list them in an issue's Cells, and don't comment about them, even when the same test failed there. You may say in your final message that they failed too.
+
 2. **Look for what is already known.** For each failing test, search the issues, open and closed, beyond `ci-failure`: by test function name, by file, and by the error text. Someone may have filed it in their own words (#12746 and #17807 are examples), or a fix may be open or merged. If a fix merged after the run's commit, say so in a comment rather than filing. A `ci-failure` issue closed as not planned is one the `ci` lane found nothing to change for: if its test fails again, file a new issue that links it and says the failure came back, which is evidence the cause is in the code. An open issue that covers the cause gets a comment only if you have something new: another cell, another run, a different error, the culprit. Add `ci-failure` and the classification label to it if it lacks them.
 
 3. **Find when it started.** The kickoff has a table of how each failed job ended in the earlier runs of the same workflow on the same branch. Use it, then go further with `actions_list` (`list_workflow_runs` for the workflow file on that branch, `list_workflow_jobs` for a run) and `get_job_logs` on earlier runs of the same cell:
@@ -52,15 +54,25 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
    When the evidence is thin, say which way you lean and why, and what would settle it (for example, "a rerun of the failed jobs would tell a flake from a regression"). Don't rerun anything yourself.
 
-5. **File or update.** One issue per failing test. Tests that fail for one cause in one change (the four `test_vercel_backend.py` tests that all import `termios`) are one issue that lists every test ID. The same test failing in several cells is one issue that lists the cells.
-   - A **deterministic** or **intermittent** test failure: labels `ci-failure` and `ci-deterministic` or `ci-intermittent`. Don't add `bug`: Factory Triage investigates every new `bug` issue, and you have already done that work for this one.
+5. **File or update.** One issue per cause. Tests that fail for the same reason (the four `test_vercel_backend.py` tests that all import `termios`) are one issue that lists every test ID. Tests that fail for different reasons are separate issues, even when one PR broke them all: a test that calls `os.geteuid()` and tests that run `bash` on Windows came from the same PR and are two issues. The same test failing in several of the listed cells is one issue that lists those cells.
+   - A **deterministic** or **intermittent** test failure: labels `ci-failure` and `ci-deterministic` or `ci-intermittent`. Don't add `bug`: Factory Triage investigates every new `bug` issue, and you have already done that work for this one. Another workflow may add `bug` after you file; leave it, like any label you didn't add.
    - An **infrastructure** failure: no issue and no comment. In your final message, name each such job with the log line that shows the cause, say that rerunning the failed jobs is the remedy, and say so if the history shows the same cause in earlier runs.
    - Never add the `factory` label; a workflow decides which issues the factory works on.
+   - **Changing labels.** `issue_write` with `method: update` replaces the issue's whole label set with the `labels` you send, and other workflows add labels to a new issue in the minute or two after it is filed. Leave `labels` out of an update that doesn't change them, such as a title or body edit. To add or remove a label, read the issue's labels with `issue_read` (`method: get_labels`) immediately before the update, and send that list with only your change made, so no other workflow's label is lost.
    - When you name a culprit commit with a PR, mention its author in the issue (`cc @login`) so they hear about it. Mention nobody otherwise.
+
+   Get each issue right before you file it. You may not see how your work is graded until the issues are public, and every later edit or comment notifies the people watching the issue. Before each `issue_write` that creates an issue, check that:
+   - it covers one cause, and no other issue you are filing has the same cause;
+   - its title names a test function and where it fails;
+   - its body follows the template below: `Failure` lists every test ID with `/` separators, every listed cell it failed in, the run, and since when or how often it fails, followed by `Why this classification`, `Cause` and `Reproduce`;
+   - its labels are `ci-failure` and exactly one of `ci-deterministic` and `ci-intermittent`, and nothing else;
+   - it cc's the author of the culprit PR, if it names one, and mentions nobody else.
+
+   In your final message, account for every failing test or failed check in the listed jobs: the issue or comment that covers it, or why it needs neither.
 
 ## Issue template
 
-**Title:** `[ci] ` then the test and where it fails, in plain words. Name the test function, so a search by name finds it, and the platform, backend or Python version it fails on. Good: `[ci] test_model_params_and_agent_settings_are_json_friendly fails on Windows (Phoenix Client, Python 3.14)`.
+**Title:** `[ci] ` then the test and where it fails, in plain words. Name the test function, so a search by name finds it, and the platform, backend or Python version it fails on. When the issue covers several tests, name one, its file, and how many others. Good: `[ci] test_model_params_and_agent_settings_are_json_friendly fails on Windows (Phoenix Client, Python 3.14)`.
 
 **Body**, in this order:
 
@@ -68,7 +80,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 ## Failure
 
 - Tests: `<test ID>` (one per line, as pytest names it, with `/` path separators even when the log shows `\`)
-- Cells: <job names, e.g. Unit Tests (main, windows-latest, sqlite, 3.11)>
+- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11)>
 - Run: <run URL> at <short SHA>
 - Classification: deterministic | intermittent
 - Since: first failed in <run URL> at <short SHA>; last passed in <run URL> at <short SHA>  (or: failed in N of the last M runs of this cell)
