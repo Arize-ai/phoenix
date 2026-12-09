@@ -23,6 +23,7 @@ import {
   DialogTitle,
   DialogTitleExtra,
 } from "@phoenix/components/core/dialog";
+import type { TimeRangeISOStrings } from "@phoenix/components/datetime";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
 import { useNotifySuccess } from "@phoenix/contexts";
 
@@ -40,11 +41,13 @@ enum ProjectAction {
 export function ProjectActionMenu({
   projectId,
   projectName,
+  timeRange,
   onProjectDelete,
   onProjectClear,
   onProjectRemoveData,
 }: {
   projectId: string;
+  timeRange: TimeRangeISOStrings;
   projectName: string;
   onProjectClear: () => void;
   onProjectRemoveData: () => void;
@@ -63,9 +66,16 @@ export function ProjectActionMenu({
     }
   `);
   const [commitClear] = useMutation<ProjectActionMenuClearMutation>(graphql`
-    mutation ProjectActionMenuClearMutation($input: ClearProjectInput!) {
+    mutation ProjectActionMenuClearMutation(
+      $input: ClearProjectInput!
+      $projectId: ID!
+      $timeRange: TimeRange!
+    ) {
       clearProject(input: $input) {
-        __typename
+        node(id: $projectId) {
+          ...ProjectsPageProjectMetricsFragment
+            @arguments(timeRange: $timeRange)
+        }
       }
     }
   `);
@@ -86,6 +96,8 @@ export function ProjectActionMenu({
     startTransition(() => {
       commitClear({
         variables: {
+          projectId,
+          timeRange,
           input: {
             id: projectId,
           },
@@ -98,7 +110,7 @@ export function ProjectActionMenu({
         },
       });
     });
-  }, [commitClear, projectId, onProjectClear]);
+  }, [commitClear, projectId, timeRange, onProjectClear]);
 
   const onDelete = useCallback(() => {
     setShowDeleteDialog(true);
@@ -287,6 +299,7 @@ export function ProjectActionMenu({
               </DialogHeader>
               <RemoveProjectDataForm
                 projectId={projectId}
+                timeRange={timeRange}
                 onComplete={() => {
                   onProjectRemoveData();
                   setShowRemoveDataDialog(false);

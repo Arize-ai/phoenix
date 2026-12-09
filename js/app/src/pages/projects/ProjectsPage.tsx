@@ -3,24 +3,20 @@ import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { formatDistance } from "date-fns";
 import {
-  memo,
   startTransition,
   Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import {
-  fetchQuery,
   graphql,
+  useFragment,
   useLazyLoadQuery,
   usePaginationFragment,
-  useRelayEnvironment,
 } from "react-relay";
 import { useNavigate } from "react-router";
-import type { Subscription } from "relay-runtime";
 
 import type { FlexProps } from "@phoenix/components";
 import {
@@ -44,6 +40,7 @@ import {
   useTimeRange,
   useTimeRangeSearch,
 } from "@phoenix/components/datetime";
+import { ErrorBoundary } from "@phoenix/components/exception";
 import { TopNavActions } from "@phoenix/components/nav";
 import { GradientCircle } from "@phoenix/components/project/GradientCircle";
 import { TableSkeleton } from "@phoenix/components/table";
@@ -59,14 +56,12 @@ import {
   useViewerCanModify,
 } from "@phoenix/contexts";
 import { useInterval } from "@phoenix/hooks";
-import type {
-  ProjectsPageProjectMetricsQuery,
-  ProjectsPageProjectMetricsQuery$data,
-} from "@phoenix/pages/projects/__generated__/ProjectsPageProjectMetricsQuery.graphql";
 import { ProjectViewModeToggle } from "@phoenix/pages/projects/ProjectViewModeToggle";
 import type { ProjectSortOrder } from "@phoenix/store/preferencesStore";
 import { intFormatter } from "@phoenix/utils/numberFormatUtils";
 
+import type { ProjectsPageProjectMetricsFragment$key } from "./__generated__/ProjectsPageProjectMetricsFragment.graphql";
+import type { ProjectsPageProjectMetricsQuery } from "./__generated__/ProjectsPageProjectMetricsQuery.graphql";
 import type {
   ProjectsPageProjectsFragment$data,
   ProjectsPageProjectsFragment$key,
@@ -621,6 +616,7 @@ function ProjectItem({
           <ProjectActionMenu
             projectId={project.id}
             projectName={project.name}
+            timeRange={timeRange}
             onProjectDelete={onProjectDelete}
             onProjectClear={onProjectClear}
             onProjectRemoveData={onProjectRemoveData}
@@ -631,18 +627,6 @@ function ProjectItem({
     </div>
   );
 }
-
-const PROJECT_METRICS_QUERY = graphql`
-  query ProjectsPageProjectMetricsQuery($id: ID!, $timeRange: TimeRange!) {
-    project: node(id: $id) {
-      ... on Project {
-        traceCount(timeRange: $timeRange)
-        sessionCount(timeRange: $timeRange)
-        latencyMsP50: latencyMsQuantile(probability: 0.5, timeRange: $timeRange)
-      }
-    }
-  }
-`;
 
 function ProjectMetricsLoadingSkeleton() {
   return (
@@ -669,72 +653,69 @@ function ProjectMetricsLoadingSkeleton() {
   );
 }
 
-const ProjectMetrics = memo(function ProjectMetrics({
+type ProjectMetricsProps = {
+  projectId: string;
+  timeRange: TimeRangeISOStrings;
+  flexProps?: Partial<FlexProps>;
+};
+
+function ProjectMetrics(props: ProjectMetricsProps) {
+  const { projectId, timeRange } = props;
+  return (
+    <ErrorBoundary
+      fallback={ProjectMetricsLoadingSkeleton}
+      resetKey={JSON.stringify([projectId, timeRange.start, timeRange.end])}
+    >
+      <Suspense fallback={<ProjectMetricsLoadingSkeleton />}>
+        <ProjectMetricsQueryContent {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function ProjectMetricsQueryContent({
   projectId,
   timeRange,
   flexProps,
-}: {
-  projectId: string;
-  timeRange: {
-    start: string | undefined;
-    end: string | undefined;
-  };
-  flexProps?: Partial<FlexProps>;
-}) {
-  const environment = useRelayEnvironment();
-  // ref to the current running "subscription", a.k.a. the current running query request
-  const subscriptionRef = useRef<Subscription | null>(null);
-  // state to hold the result of the project metrics query
-  const [projectMetrics, setProjectMetrics] =
-    useState<ProjectsPageProjectMetricsQuery$data | null>(null);
-  /**
-   * fetchProject is a function that fetches the project metrics for the given project id and time range
-   * it returns a "subscription" object that can be used to unsubscribe from the query
-   * It is NOT websockets, polling, or streaming, it is a normal fetch wrapped in a relay subscription provided by the relay environment
-   * this works because the relay environment is configured to abort the underlying fetch if the subscription is unsubscribed from
-   */
-  const fetchProject = useCallback(() => {
-    const observable = fetchQuery<ProjectsPageProjectMetricsQuery>(
-      environment,
-      PROJECT_METRICS_QUERY,
-      { id: projectId, timeRange }
-    );
-    const subscription = observable.subscribe({
-      next: (data) => {
-        setProjectMetrics(data);
-      },
-      error: () => {
-        setProjectMetrics(null);
-      },
-    });
-    return subscription;
-  }, [projectId, timeRange, environment]);
-  // when the component mounts, or the time range changes, we fetch the project metrics
-  useEffect(() => {
-    subscriptionRef.current = fetchProject();
-    return () => {
-      subscriptionRef.current?.unsubscribe();
-      subscriptionRef.current = null;
-    };
-  }, [fetchProject]);
-  // if the project metrics are not loaded yet, we show a loading indicator
-  if (projectMetrics == null) {
-    return <ProjectMetricsLoadingSkeleton />;
-  }
-  // if the project metrics are loaded, we show the project metrics
-  return <ProjectMetricsRow project={projectMetrics} flexProps={flexProps} />;
-});
+}: ProjectMetricsProps) {
+  const { project } = useLazyLoadQuery<ProjectsPageProjectMetricsQuery>(
+    graphql`
+      query ProjectsPageProjectMetricsQuery($id: ID!, $timeRange: TimeRange!) {
+        project: node(id: $id) {
+          ...ProjectsPageProjectMetricsFragment
+            @arguments(timeRange: $timeRange)
+        }
+      }
+    `,
+    { id: projectId, timeRange },
+    { fetchPolicy: "store-and-network" }
+  );
+
+  return <ProjectMetricsRow project={project} flexProps={flexProps} />;
+}
 
 function ProjectMetricsRow({
   project,
   flexProps,
 }: {
-  project: ProjectsPageProjectMetricsQuery$data;
+  project: ProjectsPageProjectMetricsFragment$key;
   flexProps?: Partial<FlexProps>;
 }) {
-  const {
-    project: { traceCount, sessionCount, latencyMsP50 },
-  } = project;
+  const { traceCount, sessionCount, latencyMsP50 } =
+    useFragment<ProjectsPageProjectMetricsFragment$key>(
+      graphql`
+        fragment ProjectsPageProjectMetricsFragment on Project
+        @argumentDefinitions(timeRange: { type: "TimeRange!" }) {
+          traceCount(timeRange: $timeRange)
+          sessionCount(timeRange: $timeRange)
+          latencyMsP50: latencyMsQuantile(
+            probability: 0.5
+            timeRange: $timeRange
+          )
+        }
+      `,
+      project
+    );
   return (
     <Flex
       direction="row"
@@ -859,6 +840,7 @@ function ProjectsTable({
             <ProjectActionMenu
               projectId={row.original.id}
               projectName={row.original.name}
+              timeRange={timeRangeISOStrings}
               onProjectClear={() => onClear(row.original.name)}
               onProjectRemoveData={() => onRemove(row.original.name)}
               onProjectDelete={() => onDelete(row.original.name)}
