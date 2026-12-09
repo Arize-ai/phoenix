@@ -13,6 +13,8 @@ While pre-built evals offer convenience, the best evals are ones you custom buil
 
 The `ClassificationEvaluator` is a model-backed evaluator designed for classification (both binary and multi-class). It can be backed by a language model (`LLM`) or a decision model (`DecisionModel`). A language model uses structured-output or tool-calling to return one of the provided label choices and, optionally, an explanation for the judgement. A decision model answers through a typed choices API, returning one of the label choices with per-label probabilities (and a confidence when the provider reports one) but no explanation.
 
+To get separate judgments for the same input, [evaluate multiple criteria](/docs/phoenix/evaluation/how-to-evals/multiple-criteria).
+
 A classification prompt template looks like the following with instructions for the evaluation as well as placeholders for the evaluation input data:
 
 <Tabs>

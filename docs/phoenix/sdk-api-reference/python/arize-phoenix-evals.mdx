@@ -57,6 +57,8 @@ results_df = await async_evaluate_dataframe(
 | `ClassificationEvaluator(name, prompt_template, llm, choices)` | Custom classification evaluator for LLM-as-a-judge tasks |
 | `bind_evaluator(evaluator, input_mapping)` | Bind field mappings to an evaluator |
 
+To ask several classification questions about the same input, pass a list of `Criterion` definitions as `choices`. See [Evaluate multiple criteria](/docs/phoenix/evaluation/how-to-evals/multiple-criteria) for an example and result handling.
+
 ## Built-in evaluators
 
 Built-in evaluators live in `phoenix.evals.metrics`. Classification evaluators accept an `LLM` or `DecisionModel` as `llm`. Code-based evaluators run without a model.
