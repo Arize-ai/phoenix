@@ -53,6 +53,23 @@ To create a custom provider:
 
 Optional fields that you do not often change (for example, organization, project, and headers) are folded under a toggle. The toggle opens when one of these fields has a value.
 
+## Headers
+
+Phoenix sends the headers of a provider with each request to the provider.
+
+*   To add a header, click **Add header**, then enter a name and a value. To remove a header, click its delete button.
+*   Header names must be unique. Names are not case-sensitive, so `X-Key` and `x-key` are the same name.
+*   Phoenix keeps header values secret, the same as API keys. After you save the provider, the form shows a masked value. For a value of 32 characters or more, the form also shows the last 4 characters.
+
+A saved API key, secret, or header value works only with the connection settings that it was saved with. When you edit a provider and do one of these changes, enter all saved secrets and header values again:
+
+*   Change the base URL, endpoint, region, or identity (for example, the Azure tenant ID or the AWS access key ID).
+*   Add, remove, or rename a header, or enter a new value for a header. When you rename a header, the form clears its value.
+
+A header can change where a request goes. For example, a gateway can send a request to the host in a routing header. Thus a saved value is not sent with a changed header until you enter it again.
+
+The form shows which fields to enter again before you save.
+
 ## Chat Model Names
 
 Custom providers for the OpenAI, Azure OpenAI, Anthropic, AWS Bedrock, and Google GenAI SDKs have a **Chat models** section.

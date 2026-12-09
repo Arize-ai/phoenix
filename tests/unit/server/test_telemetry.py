@@ -436,7 +436,9 @@ def test_phoenix_schema_marks_user_and_credential_fields() -> None:
     for sdk in ("openai", "azureOpenai", "anthropic", "typesafe"):
         auth_field = f"{sdk}AuthenticationMethod"
         kwargs_field = f"{sdk}ClientKwargs"
-        kwargs: dict[str, Any] = {"defaultHeaders": {"Authorization": "Bearer header-secret"}}
+        kwargs: dict[str, Any] = {
+            "defaultHeaders": [{"name": "Authorization", "value": "Bearer header-secret"}]
+        }
         if sdk == "azureOpenai":
             kwargs["azureEndpoint"] = "https://resource.openai.azure.com"
         args = {
@@ -451,7 +453,9 @@ def test_phoenix_schema_marks_user_and_credential_fields() -> None:
         redacted = redact_arguments(args, info)  # type: ignore[arg-type]
         config = redacted["input"]["clientConfig"][sdk]
         assert config[auth_field]["apiKey"] == "[redacted]", sdk
-        assert config[kwargs_field]["defaultHeaders"] == "[redacted]", sdk
+        assert config[kwargs_field]["defaultHeaders"] == [
+            {"name": "Authorization", "value": "[redacted]"}
+        ], sdk
         assert redacted["input"]["name"] == "my-provider"
 
     info = SimpleNamespace(parent_type=mutation, field_name="createSpanNotes")

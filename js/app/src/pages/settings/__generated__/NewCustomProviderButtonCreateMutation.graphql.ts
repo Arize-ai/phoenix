@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<49daa9f3c1ad038d8400120e3a714f1f>>
+ * @generated SignedSource<<1321b99a00e4920bb819a3c8e8a1ff45>>
  * @lightSyntaxTransform
  */
 
@@ -71,9 +71,13 @@ export type OpenAIAuthenticationMethodInput = {
 };
 export type OpenAIClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
   organization?: string | null;
   project?: string | null;
+};
+export type ProviderHeaderInput = {
+  name: string;
+  value: string;
 };
 export type AzureOpenAICustomProviderConfigInput = {
   azureOpenaiAuthenticationMethod: AzureOpenAIAuthenticationMethodInput;
@@ -101,7 +105,7 @@ export type AzureOpenAIADTokenProviderInput = {
 };
 export type AzureOpenAIClientKwargsInput = {
   azureEndpoint: string;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AnthropicCustomProviderConfigInput = {
   anthropicAuthenticationMethod: AnthropicAuthenticationMethodInput;
@@ -112,7 +116,7 @@ export type AnthropicAuthenticationMethodInput = {
 };
 export type AnthropicClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AWSBedrockCustomProviderConfigInput = {
   awsBedrockAuthenticationMethod: AWSBedrockAuthenticationMethodInput;
@@ -146,7 +150,7 @@ export type GoogleGenAIClientKwargsInput = {
 };
 export type GoogleGenAIHttpOptionsInput = {
   baseUrl?: string | null;
-  headers?: any | null;
+  headers?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type TypeSafeCustomProviderConfigInput = {
   typesafeAuthenticationMethod: TypeSafeAuthenticationMethodInput;
@@ -157,7 +161,7 @@ export type TypeSafeAuthenticationMethodInput = {
 };
 export type TypeSafeClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type ProviderModelsInput = {
   chat?: ModelsOfTypeInput | null;

@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from secrets import token_hex
 from typing import Annotated, Any, Literal, Mapping, Sequence
@@ -55,7 +56,7 @@ from phoenix.server.api.types.GenerativeModelCustomProvider import (
 )
 from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.bearer_auth import PhoenixUser
-from phoenix.server.redaction import get_redactor
+from phoenix.server.redaction import MIN_LEN_FOR_PREVIEW, get_redactor
 
 
 @strawberry.type(description="The check of one model type a custom provider serves.")
@@ -91,13 +92,28 @@ def _redact_provider_error(
     without leaking the secret to the client.
     """
     message = str(error)
-    # Replace longer secrets first so a short secret that is a substring of a
-    # longer one doesn't shadow it.
-    secrets = set(list_config_secrets(config))
-    for secret in sorted(secrets, key=len, reverse=True):
-        if secret.strip():
-            message = message.replace(secret, "[REDACTED]")
-    return message
+    credentials = set(list_config_secrets(config, include_header_values=False))
+    secrets = sorted(
+        {secret for secret in list_config_secrets(config) if secret.strip()},
+        key=len,
+        reverse=True,
+    )
+    if not secrets:
+        return message
+    # One pass, longest first, so a short secret can't match inside a longer one or
+    # inside an earlier placeholder. A header value too short to preview only matches
+    # where it is not part of a longer word, so a value such as "1" leaves "HTTP 401"
+    # intact. Credentials and longer values match anywhere, since an upstream may run
+    # them into the text around them.
+    pattern = re.compile(
+        "|".join(
+            re.escape(secret)
+            if secret in credentials or len(secret) >= MIN_LEN_FOR_PREVIEW
+            else rf"(?<![\w-]){re.escape(secret)}(?![\w-])"
+            for secret in secrets
+        )
+    )
+    return pattern.sub("[REDACTED]", message)
 
 
 # openai and azure_openai use the same underlying SDK, so switching between them is safe.
@@ -780,8 +796,9 @@ class GenerativeModelCustomProviderMutationMixin:
                 description=(
                     "The existing provider whose redacted credentials the input may carry. "
                     "Redacted credentials are accepted only with this ID, only while the "
-                    "input's destination and identity (Azure AD tenant, client and scope; "
-                    "AWS access key ID) match that provider's, and only until the provider's "
+                    "input's destination, identity (Azure AD tenant, client and scope; "
+                    "AWS access key ID) and headers match that provider's, only when no "
+                    "header value is entered in plaintext, and only until the provider's "
                     "config is next saved; otherwise enter the credential in plaintext."
                 ),
             ),

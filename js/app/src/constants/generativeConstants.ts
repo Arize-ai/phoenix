@@ -122,6 +122,12 @@ export type AzureAuthMethod =
 export const DEFAULT_AZURE_AUTH_METHOD: AzureAuthMethod = "api_key";
 
 /**
+ * The scope the server uses for Azure AD when none is entered.
+ */
+export const AZURE_DEFAULT_SCOPE =
+  "https://cognitiveservices.azure.com/.default";
+
+/**
  * AWS Bedrock authentication method types.
  */
 export type AWSAuthMethod = "access_keys" | "default_credentials";
