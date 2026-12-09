@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Suspense, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
+import { createContext, Suspense, useRef, useState } from "react";
 
 import {
   Dialog,
@@ -14,6 +14,13 @@ import {
 } from "@phoenix/pages/project/evaluators/DiscardEvaluatorChangesDialog";
 import { ProjectEvaluatorPreviewProvider } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import type { EvaluatorFormDirtyCheck } from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
+
+/**
+ * Set by the filter field while its text differs from the condition it has
+ * committed to the scope, which a form's dirty check cannot see.
+ */
+export const UncommittedFilterContext =
+  createContext<RefObject<boolean> | null>(null);
 
 /**
  * The shell every project evaluator slideover renders into: the modal, the
@@ -31,27 +38,27 @@ export function ProjectEvaluatorSlideover({
   ...props
 }: {
   title: string;
-  /** Receives the dialog's own close, which the form calls when it is done. */
+  /** Receives a close that skips the unsaved-changes check, for after a save. */
   children: (
     close: () => void,
     registerDirtyCheck: RegisterDirtyCheck
   ) => ReactNode;
 } & Omit<ViewportModalOverlayProps, "children">) {
   const dirtyCheckRef = useRef<EvaluatorFormDirtyCheck>(() => false);
+  const hasUncommittedFilterRef = useRef(false);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const registerDirtyCheck = (check: EvaluatorFormDirtyCheck) => {
     dirtyCheckRef.current = check;
   };
+  const close = () => props.onOpenChange?.(false);
   return (
     <>
       <ViewportModalOverlay
         {...props}
         isDismissable
-        shouldCloseOnInteractOutside={(element) => {
-          if (!isModalUnderlay(element)) {
-            return false;
-          }
-          if (dirtyCheckRef.current()) {
+        shouldCloseOnInteractOutside={isModalUnderlay}
+        shouldClose={() => {
+          if (dirtyCheckRef.current() || hasUncommittedFilterRef.current) {
             setIsDiscardConfirmOpen(true);
             return false;
           }
@@ -60,12 +67,16 @@ export function ProjectEvaluatorSlideover({
       >
         <ViewportModal size="fullscreen">
           <Dialog aria-label={title}>
-            {({ close }) => (
-              <ProjectEvaluatorPreviewProvider>
-                <Suspense fallback={<Loading />}>
-                  {children(close, registerDirtyCheck)}
-                </Suspense>
-              </ProjectEvaluatorPreviewProvider>
+            {() => (
+              <UncommittedFilterContext.Provider
+                value={hasUncommittedFilterRef}
+              >
+                <ProjectEvaluatorPreviewProvider>
+                  <Suspense fallback={<Loading />}>
+                    {children(close, registerDirtyCheck)}
+                  </Suspense>
+                </ProjectEvaluatorPreviewProvider>
+              </UncommittedFilterContext.Provider>
             )}
           </Dialog>
         </ViewportModal>
@@ -75,7 +86,7 @@ export function ProjectEvaluatorSlideover({
         onKeepEditing={() => setIsDiscardConfirmOpen(false)}
         onDiscard={() => {
           setIsDiscardConfirmOpen(false);
-          props.onOpenChange?.(false);
+          close();
         }}
       />
     </>

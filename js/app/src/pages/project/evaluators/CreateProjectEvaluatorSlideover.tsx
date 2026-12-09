@@ -389,7 +389,7 @@ const CreateProjectEvaluatorDialog = ({
         />
       ) : creationMode.kind === "newCode" ||
         creationMode.kind === "copyCode" ? (
-        <CreateNewCodeProjectEvaluatorDialog
+        <CreateProjectCodeEvaluatorDialogContent
           title={title}
           projectId={projectId}
           scope={scope}
@@ -430,46 +430,6 @@ const CreateProjectEvaluatorDialog = ({
     </EvaluatorStoreProvider>
   );
 };
-
-function CreateNewCodeProjectEvaluatorDialog({
-  title,
-  projectId,
-  scope,
-  onScopeChange,
-  onSuccess,
-  registerDirtyCheck,
-  initialValues,
-}: {
-  title: string;
-  projectId: string;
-  scope: ProjectEvaluatorScope;
-  onScopeChange: (scope: ProjectEvaluatorScope) => void;
-  onSuccess: () => void;
-  registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
-  initialValues?: {
-    language: CodeEvaluatorLanguage;
-    sourceCode: string;
-    sandboxConfigId: string | null;
-  };
-}) {
-  const store = useEvaluatorStoreInstance();
-  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
-    registerDirtyCheck,
-    scope,
-    alwaysDirty: true,
-  });
-  trackStoreForDirtyCheck(store);
-  return (
-    <CreateProjectCodeEvaluatorDialogContent
-      title={title}
-      projectId={projectId}
-      scope={scope}
-      onScopeChange={onScopeChange}
-      onSuccess={onSuccess}
-      initialValues={initialValues}
-    />
-  );
-}
 
 function AttachCodeProjectEvaluatorDialog({
   title,

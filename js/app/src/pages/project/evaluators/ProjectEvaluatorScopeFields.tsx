@@ -1,5 +1,5 @@
 import { css } from "@emotion/react";
-import { Suspense, useState } from "react";
+import { Suspense, useContext, useEffect, useState } from "react";
 
 import {
   Flex,
@@ -13,6 +13,7 @@ import {
 } from "@phoenix/components";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { formatEvaluationTarget } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import { UncommittedFilterContext } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideover";
 import { useProjectEvaluatorPreview } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
   dropOtherRecordKindPathMappings,
@@ -344,6 +345,17 @@ const ProjectEvaluatorFilterField = ({
   const { language, label, placeholder, emptyHint } =
     FILTER_FIELDS_BY_TARGET[targetType];
   const [draft, setDraft] = useState(value);
+  const hasUncommittedFilterRef = useContext(UncommittedFilterContext);
+  const hasUncommittedFilter = draft !== value;
+  useEffect(() => {
+    if (hasUncommittedFilterRef == null) {
+      return undefined;
+    }
+    hasUncommittedFilterRef.current = hasUncommittedFilter;
+    return () => {
+      hasUncommittedFilterRef.current = false;
+    };
+  }, [hasUncommittedFilterRef, hasUncommittedFilter]);
   const applyValidCondition = (filterCondition: string) => {
     if (filterCondition === value) {
       return;
