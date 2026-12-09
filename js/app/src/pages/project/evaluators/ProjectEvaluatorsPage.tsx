@@ -199,6 +199,7 @@ function ProjectEvaluatorsPageContent({
                   void refetchProjectEvaluators({
                     environment,
                     projectId,
+                    filter,
                     timeRange,
                   });
                 }}
