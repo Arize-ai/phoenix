@@ -59,13 +59,23 @@ function ExampleChart() {
 
 function ExampleStrip({ chartCount }: { chartCount: number }) {
   return (
-    <ChartPanelStrip chartCount={chartCount}>
-      {CHART_TITLES.slice(0, chartCount).map((title) => (
-        <ChartPanel key={title} title={title} fillHeight>
-          <ExampleChart />
-        </ChartPanel>
-      ))}
-    </ChartPanelStrip>
+    <div
+      style={{
+        height: "100%",
+        paddingTop: "var(--global-dimension-size-100)",
+        border:
+          "var(--global-border-size-thin) solid var(--global-border-color-default)",
+        boxSizing: "border-box",
+      }}
+    >
+      <ChartPanelStrip chartCount={chartCount} hasPageGutters>
+        {CHART_TITLES.slice(0, chartCount).map((title) => (
+          <ChartPanel key={title} title={title} fillHeight>
+            <ExampleChart />
+          </ChartPanel>
+        ))}
+      </ChartPanelStrip>
+    </div>
   );
 }
 

@@ -49,6 +49,19 @@ describe("getVisiblePanelRange", () => {
     ).toEqual({ firstIndex: 1, lastIndex: 2 });
   });
 
+  it("offsets the panels by the gutter", () => {
+    expect(
+      getVisiblePanelRange({
+        scrollLeft: 0,
+        viewportWidth: 16 + PANEL_WIDTH + 100,
+        contentWidth: THREE_PANEL_WIDTH + 32,
+        panelCount: 3,
+        gap: GAP,
+        gutter: 16,
+      })
+    ).toEqual({ firstIndex: 0, lastIndex: 0 });
+  });
+
   it("keeps one panel in view when the viewport is narrower than a panel", () => {
     expect(
       getVisiblePanelRange({
@@ -89,6 +102,31 @@ describe("getOverflowingPanelWidth", () => {
       );
     }
   );
+
+  it("runs the peek into the strip's edge past a leading gutter", () => {
+    const panelWidth = getOverflowingPanelWidth({
+      stripWidth: 1000,
+      panelCount: 3,
+      minPanelWidth: PANEL_WIDTH,
+      gap: GAP,
+      peekWidth: 16,
+      gutter: 16,
+    }) as number;
+    expect(16 + 2 * (panelWidth + GAP) + 16).toBeCloseTo(1000);
+  });
+
+  it("counts both gutters in the width the panels need to fit", () => {
+    expect(
+      getOverflowingPanelWidth({
+        stripWidth: THREE_PANEL_WIDTH,
+        panelCount: 3,
+        minPanelWidth: PANEL_WIDTH,
+        gap: GAP,
+        peekWidth: 16,
+        gutter: 16,
+      })
+    ).not.toBeNull();
+  });
 
   it("keeps the minimum width when the strip is narrower than one panel", () => {
     expect(getWidth(300)).toBe(PANEL_WIDTH);
@@ -174,5 +212,20 @@ describe("ChartPanelStrip", () => {
     expect(scroller.getAttribute("aria-label")).toBe(
       "Charts, 2–3 of 3 in view"
     );
+  });
+
+  it("insets the panels by the page gutter inside the scrolled content", () => {
+    viewportWidth = 1000;
+    act(() => {
+      root.render(
+        <ChartPanelStrip chartCount={3} hasPageGutters>
+          <div>Throughput</div>
+          <div>Queue size</div>
+          <div>Lag</div>
+        </ChartPanelStrip>
+      );
+    });
+    expect(getGrid().style.paddingInline).toBe("16px");
+    expect(getGrid().style.gridAutoColumns).toBe("476px");
   });
 });

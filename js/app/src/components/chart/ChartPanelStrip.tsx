@@ -21,6 +21,9 @@ const CHART_GAP = 8;
 /** How much of the next panel shows past the gap while the strip scrolls */
 const CHART_PEEK_WIDTH = 16;
 
+/** The page gutter, in sync with `--global-dimension-size-200` */
+const PAGE_GUTTER = 16;
+
 const chartPanelStripCSS = css`
   display: flex;
   flex-direction: column;
@@ -33,7 +36,6 @@ const chartPanelStripCSS = css`
     /* Let hover UI (e.g. tall chart tooltips) escape the short strip instead
        of being clipped at its bottom edge */
     overflow: visible;
-    border-radius: var(--global-rounding-medium);
 
     &:focus-visible {
       outline: var(--focus-ring-thickness) solid var(--focus-ring-color);
@@ -102,9 +104,11 @@ type StripLayout = {
 function useStripLayout({
   scrollerRef,
   chartCount,
+  gutter,
 }: {
   scrollerRef: RefObject<HTMLDivElement | null>;
   chartCount: number;
+  gutter: number;
 }): StripLayout {
   const [layout, setLayout] = useState<StripLayout>({
     overflowingPanelWidth: null,
@@ -125,17 +129,21 @@ function useStripLayout({
       minPanelWidth: CHART_MIN_WIDTH,
       gap: CHART_GAP,
       peekWidth: CHART_PEEK_WIDTH,
+      gutter,
     });
     const contentWidth =
       overflowingPanelWidth == null
         ? clientWidth
-        : chartCount * overflowingPanelWidth + (chartCount - 1) * CHART_GAP;
+        : 2 * gutter +
+          chartCount * overflowingPanelWidth +
+          (chartCount - 1) * CHART_GAP;
     const { firstIndex, lastIndex } = getVisiblePanelRange({
       scrollLeft,
       viewportWidth: clientWidth,
       contentWidth,
       panelCount: chartCount,
       gap: CHART_GAP,
+      gutter,
     });
     setLayout((previous) =>
       previous.overflowingPanelWidth === overflowingPanelWidth &&
@@ -172,19 +180,28 @@ export const CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS = 230;
  * at every width, and a row of marks above them, one per panel, shows how
  * many there are and which are in view; a mark scrolls its panel into view,
  * and the scroller takes focus so arrow keys scroll it.
- * Fills its container; page gutters belong to the caller's layout.
+ * Fills its container; a strip placed edge to edge takes `hasPageGutters`
+ * rather than padding its container, so scrolled panels reach the edge.
  */
 export function ChartPanelStrip({
   chartCount,
+  hasPageGutters = false,
   children,
 }: {
   /** How many chart panels `children` renders */
   chartCount: number;
+  /**
+   * Inset the first and last panels by the page gutter inside the scrolled
+   * content, for a strip placed edge to edge, so scrolled panels run into the
+   * container's edge instead of being cut off at a gutter.
+   */
+  hasPageGutters?: boolean;
   children: ReactNode;
 }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const gutter = hasPageGutters ? PAGE_GUTTER : 0;
   const { overflowingPanelWidth, firstVisibleIndex, lastVisibleIndex } =
-    useStripLayout({ scrollerRef, chartCount });
+    useStripLayout({ scrollerRef, chartCount, gutter });
   const isOverflowing = overflowingPanelWidth != null;
 
   const scrollPanelIntoView = (panelIndex: number) => {
@@ -241,11 +258,12 @@ export function ChartPanelStrip({
         >
           <div
             className="chart-panel-strip__grid"
-            style={
-              isOverflowing
-                ? { gridAutoColumns: `${overflowingPanelWidth}px` }
-                : undefined
-            }
+            style={{
+              paddingInline: gutter,
+              gridAutoColumns: isOverflowing
+                ? `${overflowingPanelWidth}px`
+                : undefined,
+            }}
           >
             {children}
           </div>
