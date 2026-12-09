@@ -54,7 +54,9 @@ PHOENIX_API_KEY=your-api-key
 ```
 
 Explicit arguments and environment variables always win — the file never
-overrides anything already set. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
+overrides anything already set. An environment variable that is empty after
+trimming counts as unset, so `export PHOENIX_API_KEY=` doesn't hide the file's
+value. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
 discovery. Discovery is cached per working directory for the process lifetime;
 long-running processes (e.g. notebooks) can call
 `phoenix.otel.settings.clear_env_file_cache()` after creating or changing the

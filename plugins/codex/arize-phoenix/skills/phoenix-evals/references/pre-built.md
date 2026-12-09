@@ -10,7 +10,8 @@ care about, and check it against human labels like any other judge.
 
 The set of pre-built judges grows with each release, so list what your installed
 version has instead of relying on a fixed list. This prints each judge's inputs,
-labels with their scores, and direction:
+labels with their scores (or the bare labels when the judge has no scores), and
+direction:
 
 ```python
 import inspect
@@ -30,7 +31,9 @@ for name in metrics.__all__:
     if any(issubclass(warning.category, DeprecationWarning) for warning in caught):
         continue
     inputs = list(evaluator.input_schema.model_json_schema()["properties"])
-    print(name, inputs, evaluator.label_score_map, evaluator.direction)
+    criterion = evaluator.criteria[0]
+    labels = criterion.get("score_map") or list(criterion["labels"])
+    print(name, inputs, labels, evaluator.direction)
 ```
 
 In TypeScript, the judges are the `create<Name>Evaluator` exports of
@@ -145,6 +148,14 @@ print(iso_date.evaluate({"output": "Due 2026-11-18"})[0].score)  # 1.0
   flag placeholders and redactions, such as `[REDACTED]`, `555-01xx` numbers,
   `example.com` addresses, or anything marked as a sample, so don't build test
   cases out of dummy identifiers.
+- **Sentiment and language detection describe, they don't grade.** Both have
+  `direction="neutral"`, so don't average them into a quality score. Sentiment
+  labels the user's own affect, not the assistant's tone. Language detection
+  reads one `session` field, the user and assistant turns without tool results,
+  and returns the predominant language as a label (`english`, `spanish`, and so
+  on, plus `mixed` and `other`) with no score. Count labels instead of averaging
+  scores. It doesn't check whether the assistant replied in the right language;
+  compare its label with the language you expected in your own code.
 
 ## Retrieval relevance
 
