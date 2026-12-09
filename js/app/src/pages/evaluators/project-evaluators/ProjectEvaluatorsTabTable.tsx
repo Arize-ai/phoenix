@@ -240,7 +240,14 @@ export function ProjectEvaluatorsTabTable({
   // focus, a refresh that re-sorts them would move another evaluator under
   // the next click. Delete if the table stops sorting by values that change
   // on refresh.
-  const [heldRowIds, setHeldRowIds] = useState<string[] | null>(null);
+  const [heldRowOrder, setHeldRowOrder] = useState<{
+    rowIds: string[];
+    sorting: SortingState;
+  } | null>(null);
+  // A sort asked for while the order is held applies at once, and the hold
+  // continues from the new order.
+  const heldRowIds =
+    heldRowOrder?.sorting === sorting ? heldRowOrder.rowIds : null;
   const data = useLazyLoadQuery<ProjectEvaluatorsTabTableQuery>(
     graphql`
       query ProjectEvaluatorsTabTableQuery(
@@ -693,8 +700,14 @@ export function ProjectEvaluatorsTabTable({
     columnSizeVars[`--col-${header.column.id}-size`] = header.column.getSize();
   }
   const tableRows = table.getRowModel().rows;
+  if (heldRowOrder !== null && heldRowIds === null) {
+    setHeldRowOrder({ rowIds: tableRows.map((row) => row.id), sorting });
+  }
   const holdRowOrder = () =>
-    setHeldRowIds((rowIds) => rowIds ?? tableRows.map((row) => row.id));
+    setHeldRowOrder(
+      (rowOrder) =>
+        rowOrder ?? { rowIds: tableRows.map((row) => row.id), sorting }
+    );
   return (
     <>
       <ColumnOrderingProvider
@@ -843,7 +856,7 @@ export function ProjectEvaluatorsTabTable({
                   ) &&
                   !event.currentTarget.querySelector(":focus-visible")
                 ) {
-                  setHeldRowIds(null);
+                  setHeldRowOrder(null);
                 }
               }}
               onFocus={(event) => {
@@ -856,7 +869,7 @@ export function ProjectEvaluatorsTabTable({
                   !event.currentTarget.contains(event.relatedTarget) &&
                   !event.currentTarget.matches(":hover")
                 ) {
-                  setHeldRowIds(null);
+                  setHeldRowOrder(null);
                 }
               }}
             >

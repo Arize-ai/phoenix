@@ -222,6 +222,7 @@ type EvaluatorNodeFixtureOptions = {
   kind?: EvaluatorFixtureKind;
   tracingEnabled?: boolean;
   enabled?: boolean;
+  queuedCount?: number;
 };
 
 function makeEvaluatorNode({
@@ -229,6 +230,7 @@ function makeEvaluatorNode({
   kind = "CODE",
   tracingEnabled = true,
   enabled = true,
+  queuedCount = 0,
 }: { index: number } & EvaluatorNodeFixtureOptions) {
   return {
     __typename: "ProjectEvaluator",
@@ -244,7 +246,7 @@ function makeEvaluatorNode({
       status: enabled ? "HEALTHY" : "DISABLED",
       allArrivalsDeclined: false,
       lastRunAt: null,
-      queuedCount: 0,
+      queuedCount,
       runningCount: 0,
       evaluatedCount: 0,
       failedCount: 0,
@@ -1405,6 +1407,7 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
     );
     const load = createStreamingMultipartResponse();
     const streamRefetch = createStreamingMultipartResponse();
+    const refetchResponses = [streamRefetch.response];
     const disabledRows = { 1: { enabled: false }, 2: { enabled: false } };
     authFetchMock.mockImplementation(
       async (_url: string, init: RequestInit) => {
@@ -1439,7 +1442,7 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
         }
         return query.includes("query projectEvaluatorsLoaderQuery")
           ? load.response
-          : streamRefetch.response;
+          : (refetchResponses.shift() ?? new Promise<Response>(() => {}));
       }
     );
     const { rerender } = await renderTable();
@@ -1471,5 +1474,108 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
       "evaluator-1": false,
       "evaluator-2": true,
     });
+  });
+
+  it("shows the status and queue count the server last saved after an evaluator is turned off and on during a stream refetch", async () => {
+    localStorage.setItem(
+      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnVisibility: Object.fromEntries(
+            HIDDEN_COLUMN_IDS.filter(
+              (columnId) => !["enabled", "status", "queue"].includes(columnId)
+            ).map((columnId) => [columnId, false])
+          ),
+        },
+        version: 1,
+      })
+    );
+    const load = createStreamingMultipartResponse();
+    const staleRefetch = createStreamingMultipartResponse();
+    const nextRefetch = createStreamingMultipartResponse();
+    const refetchResponses = [staleRefetch.response, nextRefetch.response];
+    authFetchMock.mockImplementation(
+      async (_url: string, init: RequestInit) => {
+        const { query, variables } = JSON.parse(String(init.body)) as {
+          query: string;
+          variables: {
+            input?: { projectEvaluatorId: string; enabled: boolean };
+          };
+        };
+        if (query.includes("mutation ProjectEvaluatorEnabledSwitchMutation")) {
+          const { projectEvaluatorId, enabled } = variables.input!;
+          return new Response(
+            JSON.stringify({
+              data: {
+                setProjectEvaluatorEnabled: {
+                  evaluator: {
+                    id: projectEvaluatorId,
+                    enabled,
+                    runSummary: {
+                      status: enabled ? "HEALTHY" : "DISABLED",
+                      queuedCount: enabled ? 3 : 0,
+                      runningCount: 0,
+                      clearedCount: 0,
+                      oldestWaitingOrRetryingAt: null,
+                    },
+                  },
+                },
+              },
+            }),
+            { headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return query.includes("query projectEvaluatorsLoaderQuery")
+          ? load.response
+          : (refetchResponses.shift() ?? new Promise<Response>(() => {}));
+      }
+    );
+    const { rerender } = await renderTable();
+    load.sendPart(makeInitialPart({ root: "project", indexes: [1] }));
+    load.end();
+    await settle();
+
+    streamState.fetchKey++;
+    await rerender();
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(
+        container.querySelector<HTMLElement>(
+          'input[aria-label="Disable evaluator-1"]'
+        )!
+      )
+    );
+    await settle();
+    await act(async () =>
+      user.click(
+        container.querySelector<HTMLElement>(
+          'input[aria-label="Enable evaluator-1"]'
+        )!
+      )
+    );
+    await settle();
+    // The stream refetch started before both clicks.
+    staleRefetch.sendPart(makeInitialPart({ root: "node", indexes: [1] }));
+    staleRefetch.end();
+    await settle();
+    nextRefetch.sendPart(
+      makeInitialPart({
+        root: "node",
+        indexes: [1],
+        nodes: { 1: { queuedCount: 3 } },
+      })
+    );
+    nextRefetch.end();
+    await settle();
+
+    const headers = [...container.querySelectorAll("thead th")];
+    const [row] = container.querySelectorAll("tbody tr");
+    const cells = [...row.querySelectorAll("td")];
+    const readCell = (label: string) =>
+      cells[headers.findIndex((header) => header.textContent?.includes(label))]
+        ?.textContent;
+    expect(readSwitches()).toEqual({ "evaluator-1": true });
+    expect(readCell("status")).toBe("Healthy");
+    expect(readCell("queue")).toBe("3");
   });
 });

@@ -3,6 +3,7 @@ import type {
   FetchFunction,
   GraphQLResponse,
   GraphQLSingularResponse,
+  Subscription,
 } from "relay-runtime";
 import {
   Environment,
@@ -183,34 +184,78 @@ function fetchGraphQLObservable(
   });
 }
 
-const queryRequestsInFlight = new Set<Promise<void>>();
+/**
+ * The query requests in flight, each with the records changed since it was
+ * sent.
+ */
+const changedRecordIdsByQueryInFlight = new Set<Set<string>>();
 
 /**
- * Resolves once every query request in flight at the call has finished and
- * written what it read to the store.
+ * Marks the query requests in flight as stale for a record that was just
+ * changed: they may have read it before the change. An answer that carries
+ * the record is dropped, and its request is sent again.
  */
-export function waitForQueriesInFlight(): Promise<void> {
-  return Promise.all(queryRequestsInFlight).then(() => undefined);
+export function markQueriesInFlightStale(recordId: string): void {
+  for (const changedRecordIds of changedRecordIdsByQueryInFlight) {
+    changedRecordIds.add(recordId);
+  }
 }
 
-function trackQueryInFlight(
+function carriesRecord({
+  value,
+  recordIds,
+}: {
+  value: unknown;
+  recordIds: Set<string>;
+}): boolean {
+  if (Array.isArray(value)) {
+    return value.some((item) => carriesRecord({ value: item, recordIds }));
+  }
+  if (!isStringKeyedObject(value)) {
+    return false;
+  }
+  return (
+    (typeof value.id === "string" && recordIds.has(value.id)) ||
+    Object.values(value).some((item) =>
+      carriesRecord({ value: item, recordIds })
+    )
+  );
+}
+
+/**
+ * Sends a query request again when its answer carries a record changed since
+ * it was sent, so that answer never reaches the store. Relay shares one
+ * request among identical queries, so a refetch cannot replace it.
+ */
+function refetchStaleAnswers(
   request: Observable<GraphQLResponse>
 ): Observable<GraphQLResponse> {
   return Observable.create((sink) => {
-    let finish = () => {};
-    const requestInFlight = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
-    queryRequestsInFlight.add(requestInFlight);
-    const subscription = request.subscribe({
-      next: (response) => sink.next(response),
-      error: (error: Error) => sink.error(error),
-      complete: () => sink.complete(),
-    });
+    const changedRecordIds = new Set<string>();
+    changedRecordIdsByQueryInFlight.add(changedRecordIds);
+    let subscription: Subscription | null = null;
+    const send = () => {
+      subscription = request.subscribe({
+        next: (response) => {
+          if (
+            changedRecordIds.size > 0 &&
+            carriesRecord({ value: response, recordIds: changedRecordIds })
+          ) {
+            changedRecordIds.clear();
+            subscription?.unsubscribe();
+            send();
+            return;
+          }
+          sink.next(response);
+        },
+        error: (error: Error) => sink.error(error),
+        complete: () => sink.complete(),
+      });
+    };
+    send();
     return () => {
-      subscription.unsubscribe();
-      queryRequestsInFlight.delete(requestInFlight);
-      finish();
+      changedRecordIdsByQueryInFlight.delete(changedRecordIds);
+      subscription?.unsubscribe();
     };
   });
 }
@@ -254,7 +299,7 @@ export const fetchRelay: FetchFunction = (params, variables, _cacheConfig) => {
     }
   );
   return params.operationKind === "query"
-    ? trackQueryInFlight(request)
+    ? refetchStaleAnswers(request)
     : request;
 };
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { graphql, useMutation, useRelayEnvironment } from "react-relay";
-import { commitLocalUpdate, type RecordSourceProxy } from "relay-runtime";
+import { graphql, useMutation } from "react-relay";
+import type { RecordSourceProxy } from "relay-runtime";
 
 import { Switch, Text } from "@phoenix/components";
 import { useNotifyError } from "@phoenix/contexts";
@@ -8,7 +8,7 @@ import type { ProjectEvaluatorEnabledSwitchMutation } from "@phoenix/pages/proje
 import { ClearQueueConfirmDialog } from "@phoenix/pages/project/evaluators/ClearQueueConfirmDialog";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import { useRefreshQueueStats } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueStats";
-import { waitForQueriesInFlight } from "@phoenix/RelayEnvironment";
+import { markQueriesInFlightStale } from "@phoenix/RelayEnvironment";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
 export function ProjectEvaluatorEnabledSwitch({
@@ -26,7 +26,6 @@ export function ProjectEvaluatorEnabledSwitch({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const refreshQueueStats = useRefreshQueueStats();
   const notifyError = useNotifyError();
-  const environment = useRelayEnvironment();
   const [commit, isInFlight] =
     useMutation<ProjectEvaluatorEnabledSwitchMutation>(graphql`
       mutation ProjectEvaluatorEnabledSwitchMutation(
@@ -76,22 +75,15 @@ export function ProjectEvaluatorEnabledSwitch({
         input: { projectEvaluatorId, enabled: nextEnabled },
       },
       optimisticUpdater: markEnabled,
+      // Marked as the saved evaluator is written, so no answer read before
+      // the save can land after it.
+      updater: () => markQueriesInFlightStale(projectEvaluatorId),
       onCompleted: (_response, errors) => {
         if (errors?.length) {
           onUpdateFailed(errors.map(({ message }) => message).join("\n"));
           return;
         }
-        // A query already in flight may have read the evaluator before this
-        // write: it would undo the write when it lands, and a refresh started
-        // now would share its request instead of reading again.
-        const optimisticUpdate = environment.applyUpdate({
-          storeUpdater: markEnabled,
-        });
-        void waitForQueriesInFlight().then(() => {
-          commitLocalUpdate(environment, markEnabled);
-          optimisticUpdate.dispose();
-          refreshQueueStats();
-        });
+        refreshQueueStats();
       },
       onError: (error) => {
         onUpdateFailed(

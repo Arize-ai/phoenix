@@ -1,9 +1,15 @@
 import type { SortingState } from "@tanstack/react-table";
-import { act, Suspense } from "react";
+import { act, Suspense, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RelayEnvironmentProvider } from "react-relay";
 import { MemoryRouter } from "react-router";
-import { Environment, Network, RecordSource, Store } from "relay-runtime";
+import {
+  Environment,
+  fetchQuery,
+  Network,
+  RecordSource,
+  Store,
+} from "relay-runtime";
 import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,6 +51,7 @@ vi.mock("@phoenix/pages/project/metrics/useClosedTimeRange", () => ({
 }));
 
 import ProjectEvaluatorsTabTableQueryNode from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
+import ServerEvaluationQueueStripQueryNode from "@phoenix/pages/evaluators/project-evaluators/__generated__/ServerEvaluationQueueStripQuery.graphql";
 import { ProjectEvaluatorsTabTable } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
 import { ProjectEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
 import { useServerEvaluatorsRefreshKey } from "@phoenix/pages/evaluators/project-evaluators/useServerEvaluatorsRefreshKey";
@@ -183,11 +190,12 @@ async function settle() {
 
 /** The table as the page mounts it, refetching when the page refreshes. */
 function ProjectEvaluatorsTabTableWithRefresh({
-  sorting,
+  initialSorting,
 }: {
-  sorting: SortingState;
+  initialSorting: SortingState;
 }) {
   const { refreshKey, refresh } = useServerEvaluatorsRefreshKey();
+  const [sorting, setSorting] = useState(initialSorting);
   return (
     <QueueStatsRefreshContext.Provider value={refresh}>
       <button type="button" onClick={refresh}>
@@ -197,7 +205,7 @@ function ProjectEvaluatorsTabTableWithRefresh({
         filter=""
         fetchKey={refreshKey}
         sorting={sorting}
-        onSortingChange={() => {}}
+        onSortingChange={setSorting}
         onEvaluatorsDeleted={refresh}
       />
     </QueueStatsRefreshContext.Provider>
@@ -217,7 +225,9 @@ function renderTable({ sorting = [] }: { sorting?: SortingState } = {}) {
             <MemoryRouter>
               <ProjectEvaluatorsTabTableProvider>
                 <Suspense fallback={<div>loading rows</div>}>
-                  <ProjectEvaluatorsTabTableWithRefresh sorting={sorting} />
+                  <ProjectEvaluatorsTabTableWithRefresh
+                    initialSorting={sorting}
+                  />
                 </Suspense>
               </ProjectEvaluatorsTabTableProvider>
             </MemoryRouter>
@@ -226,6 +236,7 @@ function renderTable({ sorting = [] }: { sorting?: SortingState } = {}) {
       </ThemeProvider>
     );
   });
+  return environment;
 }
 
 /** What each row's server time share cell shows, by evaluator name. */
@@ -398,6 +409,25 @@ async function refreshPage() {
 }
 
 describe("ProjectEvaluatorsTabTable enabled switches", () => {
+  it("refreshes the table at once after a toggle while the queue strip's read is in flight", async () => {
+    const requests = routeRequests();
+    const environment = renderTable();
+    await requests.respondToTableQuery([{ index: 1, enabled: false }]);
+    await settle();
+    fetchQuery(environment, ServerEvaluationQueueStripQueryNode, {}).subscribe(
+      {}
+    );
+    await settle();
+    expect(requests.getPendingTableQueryCount()).toBe(1);
+
+    const user = userEvent.setup();
+    await act(async () => user.click(getSwitch("evaluator-1")));
+    await settle();
+
+    // The strip's read, and the table's refresh beside it.
+    expect(requests.getPendingTableQueryCount()).toBe(2);
+  });
+
   it("keeps a switch at its last click when a refetch read before the click lands after it", async () => {
     const requests = routeRequests();
     renderTable();
@@ -425,14 +455,8 @@ describe("ProjectEvaluatorsTabTable enabled switches", () => {
       "evaluator-1": true,
       "evaluator-2": true,
     });
-    // Turning on evaluator-2 refetches once that read has landed.
+    // That read is sent again, since it carried evaluator-2.
     expect(requests.getPendingTableQueryCount()).toBe(1);
-    // Left in flight, it would hold back the refresh after a toggle in the
-    // tests that follow.
-    await requests.respondToTableQuery([
-      { index: 1, enabled: true },
-      { index: 2, enabled: true },
-    ]);
   });
 });
 
@@ -467,6 +491,41 @@ describe("ProjectEvaluatorsTabTable row order", () => {
     ]);
 
     await act(async () => user.unhover(secondRow));
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "9"],
+      ["evaluator-1", "0"],
+    ]);
+  });
+
+  it("applies a sort asked for from the keyboard while the pointer is over the rows, and keeps the new order", async () => {
+    const requests = routeRequests();
+    renderTable({ sorting: SORTING });
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 5 },
+      { index: 2, queuedCount: 1 },
+    ]);
+    await settle();
+
+    const user = userEvent.setup();
+    const [, secondRow] = container.querySelectorAll("tbody tr");
+    await act(async () => user.hover(secondRow));
+    const queueSortControl = [
+      ...container.querySelectorAll<HTMLElement>("thead .sort"),
+    ].find((sortControl) => sortControl.textContent?.includes("in queue"));
+    act(() => queueSortControl!.focus());
+    await act(async () => user.keyboard("{Enter}"));
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "1"],
+      ["evaluator-1", "5"],
+    ]);
+
+    await refreshPage();
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 0 },
+      { index: 2, queuedCount: 9 },
+    ]);
     await settle();
     expect(readRows()).toEqual([
       ["evaluator-2", "9"],
