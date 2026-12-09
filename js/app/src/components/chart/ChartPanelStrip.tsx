@@ -73,18 +73,16 @@ const chartPanelStripCSS = css`
     all: unset;
     box-sizing: content-box;
     width: var(--global-dimension-size-300);
-    /* The bar height breakdown tables use, so the marks read as the same
-       family of thin bars */
-    height: 3px;
+    height: 2px;
     /* A taller hit area than the mark it draws */
-    padding-block: var(--global-dimension-size-50);
+    padding-block: 3px;
     background-clip: content-box;
     border-radius: var(--global-rounding-xsmall);
-    background-color: var(--global-color-gray-300);
+    background-color: var(--global-color-gray-200);
     cursor: pointer;
 
     &[data-in-view="true"] {
-      background-color: var(--global-color-gray-700);
+      background-color: var(--global-color-gray-400);
     }
   }
 `;
