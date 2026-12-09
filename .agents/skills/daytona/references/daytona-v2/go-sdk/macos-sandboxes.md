@@ -1,23 +1,12 @@
 # macOS Sandboxes (Go SDK)
 
-macOS virtual machine sandboxes, their capabilities, use cases, and architecture.
+Isolated macOS virtual machines for autonomous agents.
 
-macOS sandboxes are **macOS virtual machines (VMs)** that run on dedicated Apple silicon. They let an agent or a person use macOS and Apple developer tools without owning or managing a Mac.
+macOS sandboxes are **macOS virtual machines (VMs)** that each run their own macOS on dedicated Apple silicon, with their own files and a share of the hardware of their Mac. They let an agent or a person use macOS and Apple developer tools without owning or managing a Mac.
 
-Daytona runs each macOS sandbox on a Mac that only one organization reserves, and code inside it sees a full macOS with a desktop and a shell. The sandbox lives only while the reservation holds that Mac.
+Daytona runs each macOS sandbox as a virtual machine of Apple's Virtualization framework, on a Mac that only one organization reserves. Code inside it sees a full macOS with a desktop and a shell, and nothing of the Mac or other sandboxes. The sandbox lives only while the reservation holds that Mac.
 
-Use macOS sandboxes to build and test software that needs macOS or Apple developer tools. Hold a Mac reservation for your organization before you create one, or let the create buy one for you.
-
-| **Component**   | **Description**                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------ |
-| **Sandbox**     | An isolated macOS machine that runs code.                                                              |
-| **Host**        | The physical Mac that runs one or more sandboxes.                                                      |
-| **Guest**       | The macOS operating system that runs inside a sandbox, as opposed to the operating system of the host. |
-| **Reservation** | The exclusive use of one Mac by one organization for a fixed period.                                   |
-| **Model**       | The type of Mac, defined by its chip, memory, and disk.                                                |
-| **Resources**   | The cores, memory, and disk of one sandbox.                                                            |
-| **Image**       | A macOS disk that a sandbox starts from.                                                               |
-| **Desktop**     | The graphical interface of an operating system, operated with a mouse and keyboard.                    |
+Use macOS sandboxes to build and test software that needs macOS or Apple developer tools. For code that runs on Linux, use [Linux sandboxes](./linux-sandboxes.md) instead. Hold a Mac reservation for your organization before you create one, or let the create buy one for you.
 
 ## Contents
 
@@ -26,6 +15,8 @@ Use macOS sandboxes to build and test software that needs macOS or Apple develop
 - [Reserve a Mac](#reserve-a-mac)
 - [Hardware](#hardware)
 - [Resources](#resources)
+- [Volumes](#volumes)
+- [Images](#images)
 - [User and password](#user-and-password)
 - [Permissions](#permissions)
 
@@ -37,7 +28,7 @@ Sandboxes are used wherever code must run in a real environment, but you cannot 
 
 - **Computer-use agents on macOS.** An agent operates macOS applications through screenshots and mouse and keyboard input. Computer use also reads the accessibility tree, acts on controls, and records the screen. The desktop is 1280 by 800, and your own VNC client can connect to it over a WebSocket.
 
-- **Long-lived build machines.** A persistent sandbox keeps its disk across stop and start, so installed tools and build caches stay between sessions. To keep the disk after the reservation ends, take a filesystem snapshot. Automatic renewal stops when every sandbox on the Mac is stopped, and the reservation then ends with its period.
+- **Long-lived build machines.** Installed tools and build caches stay between sessions on a persistent sandbox. To keep the disk after the reservation ends, take a filesystem snapshot. Automatic renewal stops when every sandbox on the Mac is stopped, and the reservation then ends with its period.
 
 - **Remote access over SSH.** A developer or a script connects to the Mac over SSH to run commands and inspect builds. The CLI opens the connection itself, and other SSH clients sign in with a short-lived sandbox token in the user name. The token is limited to one sandbox and to SSH, so no project API key goes into the SSH command.
 
@@ -86,7 +77,7 @@ func main() {
 | `CreateTimeout` | Sets how long the sandbox has to reach running before it is deleted.<br />**Default:** `time.Hour`, or `24*time.Hour` for an image captured on an earlier version of macOS sandboxes<br />**Minimum:** `time.Second`<br />**Maximum:** `24*time.Hour`<br />**Format:** a pointer to a duration of whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Name` | Sets the display name.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_ |
 | `Persistent` | Keeps the disk across stop and start.<br />**Default:** `false` |
-| `Region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `Region` | Sets the region.<br />**Default:** the region of the named reservation, otherwise the only region with Macs, otherwise the project's or organization's default region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 | `Reservation` | Sets the [reservation](#reserve-a-mac) that the sandbox runs on. A reservation that the create buys stays bought, even when the sandbox fails to start in time.<br />**Default:** any reservation of the organization in the region with room, or one that auto-reserve buys<br />**Format:** a reservation ID<br />**Value:** `"new"` for a new reservation of the cheapest model that fits |
 | `Resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
 | `Resources.CPU` | Sets the number of CPU cores.<br />**Default:** the default resources of the Mac model<br />**Minimum:** `4`<br />**Maximum:** the cores of the [Mac model](./macos-sandboxes.md#mac-models) |
@@ -147,7 +138,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 | `AutoRenew` | Turns on [automatic renewal](#automatic-renewal).<br />**Default:** the organization's auto-reserve setting |
 | `IdempotencyKey` | Makes a retried purchase return the same reservation.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII without leading or trailing spaces |
 | `Model` | Sets the Mac [model](#mac-models) to reserve.<br />**Default:** the region's default model<br />**Value:** `m4-10c-16g`, `m4pro-12c-24g`, `m4pro-12c-48g`, or `m5pro-15c-24g` |
@@ -198,7 +189,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `region` | Sets the region whose Macs to reserve.<br />**Required**<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 | `count` | Sets how many Macs to reserve.<br />**Required**<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `IdempotencyKey` | Makes a retried purchase return the same reservations.<br />**Default:** a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII without leading or trailing spaces |
 | `MinCount` | Sets the fewest Macs to accept when fewer than the count are available.<br />**Default:** the count<br />**Minimum:** `1`<br />**Maximum:** the count |
@@ -617,7 +608,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `Region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `Region` | Limits the catalog to one region.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 
 ## Resources
 
@@ -776,6 +767,14 @@ func main() {
 | --- | --- |
 | `Resources` | Sets the [resources](#resources) of the sandbox.<br />**Default:** the default resources of the Mac model |
 | `Resources.DiskGiB` | Sets the whole guest disk in GiB, macOS included.<br />**Default:** the default resources of the Mac model, or the disk size of a captured image<br />**Minimum:** `80`<br />**Maximum:** the sandbox disk space of the [Mac model](./macos-sandboxes.md#mac-models)<br />**Format:** a value that converts to a whole number of MiB |
+
+## Volumes
+
+[Volumes](./volumes.md) are storage that exists independently of any one sandbox that uses it. A volume is mounted into a sandbox as a directory, and its data outlives the sandbox. A volume carries files between successive sandboxes and lets several sandboxes share it.
+
+## Images
+
+[Images](./images.md) are packaged filesystems that hold the operating system and files a sandbox starts with, together with the configuration that its first program needs. An image is built once and read many times, so every sandbox started from it begins in the same state.
 
 ## User and password
 

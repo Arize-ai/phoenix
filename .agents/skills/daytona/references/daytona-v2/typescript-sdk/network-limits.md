@@ -1,6 +1,6 @@
 # Network Limits (TypeScript SDK)
 
-Control network access to your sandboxes.
+Control which network destinations a sandbox can reach.
 
 Network limits are rules that decide which network destinations a sandbox can reach. They are enforced outside the sandbox, so untrusted code inside it cannot lift them.
 

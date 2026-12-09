@@ -1,6 +1,6 @@
 # OpenTelemetry (Python SDK)
 
-Export logs, traces, and metrics from sandboxes and from the Daytona SDKs over OpenTelemetry.
+Sandbox logs, traces, and metrics, sent to your observability tools.
 
 OpenTelemetry is an open standard for the telemetry that sandboxes and the programs in them produce, such as traces and metrics. It lets a team send that telemetry to the observability tools it already uses, and follow a request from an application into a sandbox.
 

@@ -1,6 +1,6 @@
 # Bring Your Own Compute (Go SDK)
 
-Regions whose sandboxes run on hosts in your own Kubernetes cluster.
+Run sandboxes on machines in your own cloud account or data center.
 
 Bring your own compute (BYOC) is the running of sandboxes on machines that an organization owns, in its own cloud account or data center. It keeps sandboxes, their data, and their network traffic on infrastructure that the organization controls.
 
@@ -133,7 +133,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/regions/{regionId}/registrati
 
 ## Region proxy
 
-A region proxy is a proxy server that receives requests addressed to the sandboxes of one region and forwards them to the hosts that run them.
+A region proxy is a proxy server that receives requests addressed to the sandboxes of one region and forwards them to the hosts that run them. It is the single entry point of the region, the one server that clients connect to in place of the hosts.
 
 ### Create a proxy token
 

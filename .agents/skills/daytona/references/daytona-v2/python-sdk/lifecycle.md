@@ -4,7 +4,7 @@ The states of a sandbox and the actions that move it between them.
 
 A sandbox lifecycle is the set of states that a sandbox moves through from creation to deletion. A sandbox changes state when a user acts on it, or on its own when a timeout elapses. The actions it accepts, and what it keeps across them, depend on its type.
 
-A persistent sandbox can leave the running state and return to it with its disk, and on some sandbox types with its memory. An ephemeral sandbox cannot be stopped or paused to be used later. Timeouts act on a sandbox without a request, so a sandbox that is no longer used does not hold resources.
+An ephemeral sandbox cannot be stopped or paused to be used later. Timeouts act on a sandbox without a request, and the action of each timeout decides whether the sandbox keeps its disk and memory.
 
 Use lifecycle actions to free the processor and memory of a sandbox between tasks and to continue its work later. To start new sandboxes from a sandbox that is already set up, capture an [image](./images.md#capture-images) of it instead.
 
@@ -73,7 +73,7 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 
 ## Wait for state
 
-Wait for a sandbox to reach a state before a step that needs that state. A wait is a call that blocks until a resource reaches a target state or a time limit passes, without polling.
+Wait for a sandbox to reach a state before a step that needs that state. A wait is a call that blocks until a resource reaches a target state or a time limit passes.
 
 ```python
 from daytona import Daytona
@@ -99,11 +99,11 @@ sandbox.wait(until=["starting", "started"], timeout=60)
 
 Stop a sandbox to shut down its operating system and free its processor and memory, and start it to boot again from the same disk. A stop is a clean shutdown that keeps the disk, unlike a delete.
 
-| **Sandbox type** | **Restart** | **Disk**             | **Start**                                                                                                                     | **Reservation**                                                                                                |
-| ---------------- | ----------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Linux**        | ✓           | Kept                 | Boots from the kept disk                                                                                                      | None                                                                                                           |
-| **Windows**      | ✓           | Kept                 | Boots from the kept disk                                                                                                      | None                                                                                                           |
-| **macOS** | ✗ | Kept on the same Mac, which keeps its disk room, while its cores, memory, and slot become available to other sandboxes | Boots on any Mac of the organization that has room, and iCloud asks the user to sign in again after a move to a different Mac | A start with no reservation in the region buys one if [auto-reserve](./macos-sandboxes.md#auto-reserve) is on. A stopped sandbox does not keep [automatic renewal](./macos-sandboxes.md#automatic-renewal) going |
+| **Sandbox type** | **Restart** | **Start**                                                                                                                     | **Reservation**                                                                                                |
+| ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Linux**        | ✓           | Boots from the kept disk, and discards the saved memory and processes of a paused sandbox                                     | None                                                                                                           |
+| **Windows**      | ✓           | Boots from the kept disk                                                                                                      | None                                                                                                           |
+| **macOS** | ✗ | Boots on any Mac of the organization that has room, discards the saved memory of a paused sandbox, and iCloud asks the user to sign in again after a move to a different Mac | A start with no reservation in the region buys one if [auto-reserve](./macos-sandboxes.md#auto-reserve) is on. A stopped sandbox does not keep [automatic renewal](./macos-sandboxes.md#automatic-renewal) going |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox

@@ -1,6 +1,6 @@
 # Snapshots (Go SDK)
 
-Captures of the memory and disk of a running sandbox that new sandboxes resume from.
+Captures of the sandbox's memory and disk that new sandboxes resume from.
 
 Snapshots are saved copies of a sandbox at one point in time. A new sandbox starts from a snapshot instead of a clean install, so the setup that many sandboxes share runs only once.
 
@@ -26,7 +26,7 @@ Use snapshots to start sandboxes with a slow-loading program already running, or
 
 Snapshots let a new sandbox resume a running state without booting and repeating its setup.
 
-- **Checkpoints of running work.** A full snapshot saves the memory and disk of a running sandbox. A restore resumes the captured processes instead of starting them again. The capture runs in the background, and the source sandbox keeps running if the capture fails.
+- **Checkpoints of running work.** A [full snapshot](#full-snapshot) saves running work, and a restore continues it. The capture runs in the background, and the source sandbox keeps running if the capture fails.
 
 - **Fast starts for slow-booting programs.** A full snapshot taken after a server, a kernel, or a model has loaded restores with that program already running. New sandboxes skip the load time. The program must run in a Linux sandbox that is persistent, restored from a memory snapshot, or created from an image that was not captured from a sandbox.
 
@@ -95,7 +95,7 @@ A checkpoint is a saved copy of a running GPU workload together with its GPU mem
 
 A checkpoint of a GPU sandbox is a capture that records the resources of its source, and a restore gets exactly those resources, never a resized set. The checkpoint belongs to the region of its source and restores only in a new GPU sandbox there, on a host whose GPUs and driver match it.
 
-Create a checkpoint during a long GPU job, then resume the job in a new [GPU sandbox](../platform/gpu-sandboxes.md) from that point, since deleting a GPU sandbox discards its filesystem. The request is the same as for a [full snapshot](#full-snapshot), sent for a GPU sandbox. A GPU sandbox with volumes attached cannot be checkpointed.
+Create a checkpoint during a long GPU job, then resume the job in a new [GPU sandbox](../platform/gpu-sandboxes.md) from that point. The request is the same as for a [full snapshot](#full-snapshot), sent for a GPU sandbox. A GPU sandbox with volumes attached cannot be checkpointed.
 
 ## Create sandboxes from snapshots
 
@@ -142,7 +142,7 @@ func main() {
 | `LifecyclePolicy` | Sets the timeouts of the sandbox.<br />**Format:** Timeout and OnTimeout, IdleExpiry and OnIdleTimeout, and WakeOnRequest |
 | `Name` | Sets the display name of the sandbox.<br />**Default:** a generated name, sandbox- followed by 8 hexadecimal characters<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix such as sbx_ or img_ |
 | `Ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping values with a Port from `1` to `65535` and a Protocol of `"tcp"` or `"udp"`, which defaults to `"tcp"` |
-| `Region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `Region` | Sets the region of the sandbox.<br />**Default:** the snapshot's home region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `Wait` | Sets how long the call waits for the sandbox to start.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 ## Operations

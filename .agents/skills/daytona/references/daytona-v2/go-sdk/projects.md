@@ -172,7 +172,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID' \
 
 ### Rename projects
 
-Rename a project to give it a name that matches its current use. A rename changes the name of a resource and keeps its identifier, so references by ID keep working.
+Rename a project to give it a name that matches its current use. A rename changes the name of a resource and keeps its ID, so references by ID keep working.
 
 1. Go to [Daytona Projects ↗](https://app.daytona.com/dashboard/projects)
 2. Open the actions of the project

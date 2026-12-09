@@ -4,7 +4,7 @@ Manage your organizations and their resources.
 
 Organizations are accounts that group the people who work together and the sandboxes and other resources they share. A user works alone in a personal organization, or shares sandboxes and API keys with a team in a collaborative organization.
 
-Daytona places every project, with the sandboxes and API keys in it, in exactly one organization. Every organization has a default project that cannot be renamed or deleted.
+Daytona places every project, with the sandboxes and API keys in it, in exactly one organization. The organization holds the members, their roles, and the billing of all its projects.
 
 Use organizations to share sandboxes and billing with a team. Bring people in by inviting their email addresses, and they join once they accept the invitation.
 
@@ -184,7 +184,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/api-keys/current' \
 
 ### Rename organization
 
-Rename an organization to change the name that its members see. A rename changes the display name of a resource and keeps its ID, so references by ID keep working.
+Rename an organization to change the name that its members see. A rename changes the name of a resource and keeps its ID, so references by ID keep working.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Enter the new name in **Organization Name**
@@ -244,7 +244,7 @@ curl 'https://api.daytona.com/orgs/ORGANIZATION_ID/members/USER_ID' \
 
 ### Delete organization
 
-Delete an organization to close an account that its team no longer uses. Deletion removes a resource permanently, with the data stored only in it.
+Delete an organization to close an account that its team no longer uses. Deletion removes a resource permanently, together with the data stored only in it.
 
 1. Go to [Daytona Settings ↗](https://app.daytona.com/dashboard/settings)
 2. Open the organization switcher in the header

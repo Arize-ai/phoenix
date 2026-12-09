@@ -127,7 +127,7 @@ Mintlify changes often, so don't rely on what you remember about it. When a deta
 
 Before substantial content work, read [Product context](https://raw.githubusercontent.com/mintlify/docs/main/agent-context/context/skills/mintlify/reference/product-context.md) and check for `.mintlify/product-brief.md`.
 
-Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration. Note `theme` and `themeVersion` before you choose components, page modes, or CSS selectors; see [Theme versions](#theme-versions).
+Read the project's `docs.json` file first. It defines the site's navigation, theme, colors, and configuration. Note `theme` and `version` before you choose components, page modes, or CSS selectors; see [Theme versions](#theme-versions).
 
 For appearance or browser behavior changes, read [Custom scripts](https://mintlify.com/docs/customize/custom-scripts.md).
 
@@ -137,7 +137,7 @@ Read 2-3 similar pages to match the site's voice, structure, and formatting.
 
 ## Theme versions
 
-The `mint`, `maple`, `luma`, `linden`, `almond`, `sequoia`, and `aspen` themes have a version 2, set with `"themeVersion": 2` next to `theme` in `docs.json`. New sites get version 2. If `themeVersion` is unset, the site renders version 1. Other themes (`palm`, `willow`) only have version 1, and a site that sets `themeVersion: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
+The `mint`, `maple`, `luma`, `linden`, `almond`, `sequoia`, and `aspen` themes have a version 2, set with `"version": 2` next to `theme` in `docs.json` (older sites may use the deprecated `"themeVersion": 2`, which works the same). New sites get version 2. If `version` is unset, the site renders version 1. Other themes (`palm`, `willow`) only have version 1, and a site that sets `version: 2` with one of them renders version 1. Version 1 keeps working; upgrading is optional.
 
 What differs on version 2:
 
@@ -166,8 +166,8 @@ When you don't know the version, write content that renders on both: `<Columns>`
 Only upgrade when the user asks. Run `mint instructions upgrade` for the current agent guide, then:
 
 1. Make sure the folder that contains `docs.json` is in a Git repository with no uncommitted changes. `mint upgrade` stops without editing anything otherwise.
-2. Run `mint update`, then `mint upgrade` in that folder. Don't set `themeVersion` by hand first: on a site that is already on version 2, `mint upgrade` only reports and applies no fixes. Don't run `mint upgrade --agent` yourself; it starts another coding agent.
-3. `mint upgrade` applies the fixes with one safe answer (such as `<Tip>` to `<Check>` and `<CardGroup>` to `<Columns>`), sets `themeVersion`, and prints what to fix by hand, including custom CSS and JS that use version 1 hooks. Work through that report.
+2. Run `mint update`, then `mint upgrade` in that folder. Don't set `version` by hand first: on a site that is already on version 2, `mint upgrade` only reports and applies no fixes. Don't run `mint upgrade --agent` yourself; it starts another coding agent.
+3. `mint upgrade` applies the fixes with one safe answer (such as `<Tip>` to `<Check>` and `<CardGroup>` to `<Columns>`), sets `version`, and prints what to fix by hand, including custom CSS and JS that use version 1 hooks. Work through that report.
 4. Run `mint validate`; on version 2 sites it runs component checks, and `mint validate --fix` applies the safe fixes. Preview with `mint dev`.
 
 Without a CLI (for example, through the Mintlify MCP server), follow `https://mintlify.com/docs/customize/upgrade-theme.md`.

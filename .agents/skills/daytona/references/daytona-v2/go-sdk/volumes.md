@@ -1,6 +1,6 @@
 # Volumes (Go SDK)
 
-Persistent storage that sandboxes attach at creation and that outlives any single sandbox.
+Persistent storage that exists independently of any sandbox.
 
 Volumes are storage that exists independently of any one sandbox that uses it. A volume is mounted into a sandbox as a directory, and its data outlives the sandbox. A volume carries files between successive sandboxes and lets several sandboxes share it.
 
@@ -354,7 +354,7 @@ Operations on volumes are the reads and deletes made on storage that already exi
 
 ### List volumes
 
-List volumes to see the volumes of a project and their state. A list returns the stored resources of one kind, one page at a time.
+List volumes to see the volumes of a project and their state. A list returns the stored records of one kind of resource, one page at a time.
 
 **main.go:**
 
@@ -401,7 +401,7 @@ func main() {
 
 ##### Iterate over all volumes
 
-Iterate over all volumes to read every volume of the project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
+Iterate over all volumes to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
 
 **main.go:**
 

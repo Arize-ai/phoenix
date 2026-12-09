@@ -27,9 +27,9 @@ SSH access is used when a local tool needs a shell or a TCP connection inside a 
 
 - **IDE remote development.** VS Code and JetBrains IDEs connect over SSH, then edit and run code in the sandbox. JetBrains Gateway installs the selected IDE in the sandbox. Each IDE takes the SSH command from the dashboard as its connection URL.
 
-- **Local terminals.** A developer opens a shell in the sandbox from their own terminal, with no software installed in the sandbox. Resizing the local window resizes the remote shell. The session has no idle timeout of its own and stays open while the sandbox runs.
+- **Local terminals.** A developer opens a shell in the sandbox from their own terminal, with no software installed in the sandbox. Resizing the local window resizes the remote shell.
 
-- **File transfer.** `scp` and `sftp` copy files between your computer and the sandbox with the standard OpenSSH clients. Relative paths resolve against the working directory, which is the image's `WORKDIR`, or the home directory when the image sets none or sets `/`. A sandbox created with a default user uses that user's home directory instead.
+- **File transfer.** `scp` and `sftp` copy files between your computer and the sandbox with the standard OpenSSH clients. Relative paths resolve against the [working directory](#session-environment) of the session.
 
 - **Scripts and pipelines.** A one-shot command returns the exit code of the remote command, with stdout and stderr on separate streams. Input piped into `ssh` reaches the remote command. Closing stdin on the client half-closes the remote stdin, so piped commands end once they consume the input.
 

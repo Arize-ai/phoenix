@@ -362,13 +362,32 @@ the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
 with no wait and no read when its response already reports the sandbox
 started, when `wait_seconds=0`, or when the server's hold
 (`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
-its wait reads as every wait does: a wait decided by a target event
-from the sandbox events stream makes no further request; a terminal
-event (`error`, `destroying`) gets one confirming read, except
-after a `destroyed` report or once the budget is spent, and when
-that read is skipped or fails the handle carries the reported state;
-a wait the stream leaves undecided reads the sandbox while it polls.
-So call `Sandbox.refresh_data` before reading them. The same holds
+it waits as every wait does (the README's "How waits work"): a target
+state the sandbox events stream reports ends it with no further
+request, except that a macOS sandbox seen reaching `started` is read
+once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
+budget remains (with the budget spent, or when that read fails, the
+reported state stands; a read that no longer finds the sandbox is not
+a failed read: it confirms a reported `destroyed`, and otherwise
+ends the wait as not found), and a report that read refutes is read again
+on a back-off while the stream keeps repeating it; a wait still
+undecided goes on through the stream (a bounded one with its final
+check) or, while no stream can decide, the batched reads (which make
+no final check), except after the stream refuses the credential (three
+`4401` closes in a row, or a stream ticket refused with 401 or 403):
+that ends the wait with `AuthenticationError` or the API's own
+error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
+fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries. Once the create
+request has been accepted, the call returns the handle whenever the
+wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not raised. The
+fallback batch rounds retry a transient failure within the budget;
+the confirming reads and the final check's read do not. Cancellation
+and an unexpected error that is not a `DaytonaError`
+propagate; otherwise only the create request's own failures raise. So call `Sandbox.refresh_data` before
+reading them. The same holds
 for `create_from_snapshot`, `create_from_build` and
 `create_macos`.
 
@@ -977,13 +996,32 @@ the region, an `img_` / `snap_` id you passed). The rest (`cpu`,
 with no wait and no read when its response already reports the sandbox
 started, when `wait_seconds=0`, or when the server's hold
 (`wait_cap_seconds`) used up a finite `wait_seconds`. Otherwise
-its wait reads as every wait does: a wait decided by a target event
-from the sandbox events stream makes no further request; a terminal
-event (`error`, `destroying`) gets one confirming read, except
-after a `destroyed` report or once the budget is spent, and when
-that read is skipped or fails the handle carries the reported state;
-a wait the stream leaves undecided reads the sandbox while it polls.
-So call `AsyncSandbox.refresh_data` before reading them. The same holds
+it waits as every wait does (the README's "How waits work"): a target
+state the sandbox events stream reports ends it with no further
+request, except that a macOS sandbox seen reaching `started` is read
+once more for its boot mode and reservation; a terminal report is confirmed by a first read only while
+budget remains (with the budget spent, or when that read fails, the
+reported state stands; a read that no longer finds the sandbox is not
+a failed read: it confirms a reported `destroyed`, and otherwise
+ends the wait as not found), and a report that read refutes is read again
+on a back-off while the stream keeps repeating it; a wait still
+undecided goes on through the stream (a bounded one with its final
+check) or, while no stream can decide, the batched reads (which make
+no final check), except after the stream refuses the credential (three
+`4401` closes in a row, or a stream ticket refused with 401 or 403):
+that ends the wait with `AuthenticationError` or the API's own
+error, with no batched reads; a plain read it makes (a confirming read made alone) fills these
+fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries. Once the create
+request has been accepted, the call returns the handle whenever the
+wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not raised. The
+fallback batch rounds retry a transient failure within the budget;
+the confirming reads and the final check's read do not. Cancellation
+and an unexpected error that is not a `DaytonaError`
+propagate; otherwise only the create request's own failures raise. So call `AsyncSandbox.refresh_data` before
+reading them. The same holds
 for `create_from_snapshot`, `create_from_build` and
 `create_macos`.
 

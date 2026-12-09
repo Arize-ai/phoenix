@@ -1,6 +1,6 @@
 # Computer Use (Python SDK)
 
-Programmatic control of desktop environments within Daytona sandboxes.
+Desktop control for agents, through screenshots, mouse, and keyboard.
 
 Computer use is the control of a graphical desktop in a sandbox by an AI agent or a program, through screenshots and mouse and keyboard input. The desktop runs inside the sandbox, so an agent operates desktop applications and websites built only for people, isolated from the computers and accounts of its users.
 
@@ -32,7 +32,7 @@ Use Computer Use to build agents that operate desktop applications, or to test t
 
 Computer Use is used when a task needs a graphical desktop instead of an API or a shell.
 
-- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
+- **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image, including custom images without desktop packages. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
 
 - **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image. The virtual display runs at 1280x720 unless start sets another resolution.
 

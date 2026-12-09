@@ -27,7 +27,7 @@ VNC access is used when a person needs to see or operate the desktop of a sandbo
 
 - **Takeover from an agent.** A person operates the desktop directly when an agent cannot continue, for example at a login screen. The **Desktop** tab in the dashboard gives mouse and keyboard control over the same desktop. Only members whose project API key has the sandbox write permission see that tab.
 
-- **GUI applications.** Desktop applications with no web or command-line interface run in the sandbox and are used from the browser. The desktop stack ships with the sandbox runtime, so it works on any Linux image, including custom images without desktop packages. The virtual display runs at 1280x720 unless you start or restart it at 1024x768 or 1920x1080.
+- **GUI applications.** Desktop applications with no web or command-line interface run in the sandbox and are used from the browser. The display resolution is set when Computer Use starts or restarts.
 
 - **Desktop test debugging.** A person watches GUI tests run and inspects the desktop after a failure. A desktop restart clears all application windows, so inspect the desktop before you restart it. When the desktop itself fails, its status carries a cause with a code and a message.
 
@@ -44,11 +44,11 @@ Start the desktop to give a sandbox a graphical session for viewers and agents. 
 
 ## Desktop operations
 
-Desktop operations are the actions that inspect or change a desktop after it starts. A desktop is the graphical interface of an operating system, drawn by a display server.
+Desktop operations are the actions that inspect or change a desktop after it starts. A desktop is the graphical interface of an operating system, operated with a mouse and keyboard.
 
 ### Get desktop status
 
-Get the desktop status to learn whether a desktop is running before a step that needs it. A status is a report of the state of a process or service at the moment of the request.
+Get the desktop status to learn whether a desktop is running before a step that needs it. A status is a report of the state of a service at the moment of the request.
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox
@@ -90,18 +90,7 @@ Desktop states are the stages of the lifecycle of a desktop, from the first star
 | `not_started`     | No desktop is running. Also the state after a sandbox stop or start. | [Start](#start-the-desktop) the desktop.           |
 | `starting`        | The desktop stack is coming up.                                      | Poll the status until `ready`.                     |
 | `ready`           | The desktop is running and the VNC server accepts connections.       | Connect a viewer or run Computer Use operations.   |
-| `failed`          | The desktop stopped working. `cause` carries `code` and `message`.   | [Restart](#restart-the-desktop) the desktop.       |
-
-| **`cause.code`**           | **Meaning**                                                                   |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| `desktop_exited`           | The X server (`xvfb`) exited. Windows live inside it, so the desktop is gone. |
-| `addon_crashed`            | The desktop supervisor died while a desktop existed.                          |
-| `start_failed`             | Starting the stack or probing its readiness failed.                           |
-| `start_interrupted`        | The supervisor died while the desktop was starting.                           |
-| `session_ended`            | The bound interactive session ended.                                          |
-| `session_replaced`         | The bound interactive session was replaced by another logon.                  |
-| `state_corrupt`            | The retained desktop state could not be read or validated.                    |
-| `state_persistence_failed` | A desktop state transition could not be persisted.                            |
+| `failed`          | The desktop stopped working. `cause` carries a [failure code](./computer-use.md#get-status) and a message. | [Restart](#restart-the-desktop) the desktop.       |
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
