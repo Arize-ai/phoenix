@@ -800,7 +800,7 @@ CREATE INDEX ix_decisions_decision_labels_decision_id ON public.decisions_decisi
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE public.document_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     span_rowid INTEGER NOT NULL,
     document_position INTEGER NOT NULL,
     name VARCHAR NOT NULL,
@@ -2312,7 +2312,7 @@ CREATE INDEX ix_secrets_user_id ON public.secrets
 -- Table: span_annotations
 -- -----------------------
 CREATE TABLE public.span_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     span_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
@@ -2378,7 +2378,7 @@ CREATE INDEX ix_system_settings_updated_at ON public.system_settings
 -- Table: trace_annotations
 -- ------------------------
 CREATE TABLE public.trace_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     trace_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
