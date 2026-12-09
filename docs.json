@@ -1618,6 +1618,12 @@
         "pages": [
           "docs/phoenix/release-notes",
           {
+            "group": "12.2026",
+            "pages": [
+              "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
+            ]
+          },
+          {
             "group": "11.2026",
             "pages": [
               "docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare",
