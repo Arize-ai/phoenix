@@ -615,29 +615,44 @@ class TestGetSpansDataframeRootSpansOnlyDeprecation:
 
 
 @pytest.fixture
-def pacific_time(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def local_time_zone(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
     if not hasattr(time, "tzset"):
         pytest.skip("time.tzset is not available on this platform")
-    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    monkeypatch.setenv("TZ", request.param)
     time.tzset()
     yield
     monkeypatch.undo()
     time.tzset()
 
 
-@pytest.mark.usefixtures("pacific_time")
 @pytest.mark.parametrize(
-    ("naive_time", "expected_utc_time"),
+    ("local_time_zone", "naive_time", "expected_utc_time"),
     [
-        pytest.param(datetime(2026, 1, 15, 12), "2026-01-15T20:00:00+00:00", id="standard-time"),
-        pytest.param(datetime(2026, 7, 15, 12), "2026-07-15T19:00:00+00:00", id="daylight-time"),
         pytest.param(
+            "America/Los_Angeles",
+            datetime(2026, 1, 15, 12),
+            "2026-01-15T20:00:00+00:00",
+            id="standard-time",
+        ),
+        pytest.param(
+            "America/Los_Angeles",
+            datetime(2026, 7, 15, 12),
+            "2026-07-15T19:00:00+00:00",
+            id="daylight-time",
+        ),
+        pytest.param(
+            "America/Los_Angeles",
             pd.Timestamp("2026-07-15 12:00"),
             "2026-07-15T19:00:00+00:00",
             id="daylight-time-pandas-timestamp",
         ),
+        pytest.param("UTC", datetime.min, "0001-01-01T00:00:00+00:00", id="datetime-min"),
     ],
+    indirect=["local_time_zone"],
 )
+@pytest.mark.usefixtures("local_time_zone")
 def test_get_spans_dataframe_reads_naive_times_with_the_local_offset_of_their_date(
     naive_time: datetime,
     expected_utc_time: str,

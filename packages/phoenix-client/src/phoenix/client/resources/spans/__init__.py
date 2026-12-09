@@ -2802,7 +2802,13 @@ def _normalize_datetime(
     if dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None:
         # The local UTC offset depends on the date (daylight saving time), so look it up for dt.
         # A plain datetime copy is used because a naive pandas Timestamp rejects astimezone().
-        local_tz = tz if tz else datetime.combine(dt.date(), dt.time()).astimezone().tzinfo
+        local_tz = tz
+        if not local_tz:
+            try:
+                local_tz = datetime.combine(dt.date(), dt.time()).astimezone().tzinfo
+            except (OverflowError, OSError, ValueError):
+                # The OS has no offset for some dates (datetime.min; pre-1970 on Windows).
+                local_tz = datetime.now(timezone.utc).astimezone().tzinfo
         dt = dt.replace(tzinfo=local_tz)
     return dt.astimezone(timezone.utc)
 
