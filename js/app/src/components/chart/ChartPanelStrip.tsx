@@ -1,32 +1,30 @@
 import { css } from "@emotion/react";
-import { useEvent, useResizeObserver } from "@react-aria/utils";
+import {
+  useEvent,
+  useLayoutEffect,
+  useResizeObserver,
+} from "@react-aria/utils";
 import type { ReactNode, RefObject } from "react";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Skeleton, View } from "@phoenix/components";
-import { useHorizontalOverflow } from "@phoenix/components/core/tabs/useHorizontalOverflow";
 
 import { CHART_MIN_WIDTH } from "./ChartPanel";
-import type { VisiblePanelRange } from "./chartPanelStripPosition";
-import { getVisiblePanelRange } from "./chartPanelStripPosition";
+import {
+  getOverflowingPanelWidth,
+  getVisiblePanelRange,
+} from "./chartPanelStripPosition";
 
 /** The gap between panels, in sync with `--global-dimension-size-100` */
 const CHART_GAP = 8;
 
-/** The width of the edge fades, in sync with `--global-dimension-size-300` */
-const FADE_WIDTH = "var(--global-dimension-size-300)";
+/** How much of the next panel shows past the gap while the strip scrolls */
+const CHART_PEEK_WIDTH = 16;
 
-/** The width the strip needs to show every panel at its minimum width */
-function getRequiredWidth(chartCount: number): number {
-  return chartCount * CHART_MIN_WIDTH + (chartCount - 1) * CHART_GAP;
-}
-
-const chartPanelStripCSS = (chartCount: number) => css`
+const chartPanelStripCSS = css`
   display: flex;
   flex-direction: column;
   height: 100%;
-  /* Sized so the scroller below can ask whether the panels still fit */
-  container-type: inline-size;
 
   .chart-panel-strip__scroller {
     display: flex;
@@ -41,10 +39,20 @@ const chartPanelStripCSS = (chartCount: number) => css`
       outline: var(--focus-ring-thickness) solid var(--focus-ring-color);
       outline-offset: var(--global-border-size-thin);
     }
+
+    /* Scrolling needs a clipping box, which costs tooltips their room to
+       escape — a trade only made once the panels no longer fit side by side
+       at a readable width. */
+    &[data-overflowing="true"] {
+      overflow-x: auto;
+      /* Clipped either way once scrolling; keeps a tall tooltip from also
+         adding a vertical scrollbar */
+      overflow-y: hidden;
+    }
   }
 
   .chart-panel-strip__grid {
-    /* Fills the strip when the panels fit and holds its minimum width — the
+    /* Fills the strip when the panels fit and holds its full width — the
        width the scroller then scrolls — when they do not */
     flex: 1 0 auto;
     display: grid;
@@ -54,77 +62,22 @@ const chartPanelStripCSS = (chartCount: number) => css`
     height: 100%;
   }
 
-  /* Fades pinned to the scroller's edges, marking the panels scrolled out of
-     view on that side. They take no layout width of their own (negative
-     margins) and never intercept a scroll or a hover. */
-  .chart-panel-strip__fade {
-    position: sticky;
-    flex: none;
-    width: ${FADE_WIDTH};
-    opacity: 0;
-    pointer-events: none;
-    z-index: 1;
-    transition: opacity 150ms ease-out;
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-    }
-  }
-
-  .chart-panel-strip__fade--start {
-    left: 0;
-    margin-right: calc(-1 * ${FADE_WIDTH});
-    background: linear-gradient(
-      to right,
-      var(--global-background-color-default),
-      transparent
-    );
-  }
-
-  .chart-panel-strip__fade--end {
-    right: 0;
-    margin-left: calc(-1 * ${FADE_WIDTH});
-    background: linear-gradient(
-      to left,
-      var(--global-background-color-default),
-      transparent
-    );
-  }
-
-  .chart-panel-strip__scroller[data-overflow-start="true"]
-    .chart-panel-strip__fade--start,
-  .chart-panel-strip__scroller[data-overflow-end="true"]
-    .chart-panel-strip__fade--end {
-    opacity: 1;
-  }
-
-  /* Past the point where the panels no longer fit side by side, the strip
-     scrolls rather than squeezing them below a readable width. Scrolling
-     needs a clipping box, which costs tooltips their room to escape — a
-     trade only made at widths where the charts would be unreadable anyway. */
-  @container (width < ${getRequiredWidth(chartCount)}px) {
-    .chart-panel-strip__scroller {
-      overflow-x: auto;
-      /* Clipped either way once scrolling; keeps a tall tooltip from also
-         adding a vertical scrollbar */
-      overflow-y: hidden;
-    }
-  }
-
   .chart-panel-strip__position {
     display: flex;
     flex: none;
     justify-content: center;
     gap: var(--global-dimension-size-50);
-    padding-top: var(--global-dimension-size-50);
   }
 
-  .chart-panel-strip__position-dot {
+  .chart-panel-strip__position-mark {
     all: unset;
-    box-sizing: border-box;
-    width: var(--global-dimension-size-75);
-    height: var(--global-dimension-size-75);
-    border-radius: 50%;
+    box-sizing: content-box;
+    width: var(--global-dimension-size-300);
+    height: var(--global-dimension-size-50);
+    /* A taller hit area than the mark it draws */
+    padding-block: var(--global-dimension-size-50);
+    background-clip: content-box;
+    border-radius: var(--global-rounding-xsmall);
     background-color: var(--global-color-gray-300);
     cursor: pointer;
 
@@ -134,51 +87,77 @@ const chartPanelStripCSS = (chartCount: number) => css`
   }
 `;
 
+type StripLayout = {
+  /** Each panel's width while the strip scrolls; null while they all fit */
+  overflowingPanelWidth: number | null;
+  firstVisibleIndex: number;
+  lastVisibleIndex: number;
+};
+
 /**
- * Tracks which panels of the strip's scroller are in view, re-measuring on
- * scroll, on resize, and after every commit (panels added or removed).
+ * Sizes the strip's panels for its width and tracks which of them are in
+ * view, re-measuring on scroll, on resize, and after every commit (panels
+ * added or removed).
  */
-function useVisiblePanelRange({
+function useStripLayout({
   scrollerRef,
   chartCount,
 }: {
   scrollerRef: RefObject<HTMLDivElement | null>;
   chartCount: number;
-}): VisiblePanelRange & { isOverflowing: boolean } {
-  const [position, setPosition] = useState<
-    VisiblePanelRange & { isOverflowing: boolean }
-  >({ firstIndex: 0, lastIndex: chartCount - 1, isOverflowing: false });
+}): StripLayout {
+  const [layout, setLayout] = useState<StripLayout>({
+    overflowingPanelWidth: null,
+    firstVisibleIndex: 0,
+    lastVisibleIndex: chartCount - 1,
+  });
 
   const update = () => {
     const scroller = scrollerRef.current;
-    if (!scroller) {
+    // A strip not laid out yet (or in a hidden tab) has no width to size for
+    if (!scroller || scroller.clientWidth === 0) {
       return;
     }
-    const { scrollLeft, scrollWidth, clientWidth } = scroller;
-    const range = getVisiblePanelRange({
+    const { scrollLeft, clientWidth } = scroller;
+    const overflowingPanelWidth = getOverflowingPanelWidth({
+      stripWidth: clientWidth,
+      panelCount: chartCount,
+      minPanelWidth: CHART_MIN_WIDTH,
+      gap: CHART_GAP,
+      peekWidth: CHART_PEEK_WIDTH,
+    });
+    const contentWidth =
+      overflowingPanelWidth == null
+        ? clientWidth
+        : chartCount * overflowingPanelWidth + (chartCount - 1) * CHART_GAP;
+    const { firstIndex, lastIndex } = getVisiblePanelRange({
       scrollLeft,
       viewportWidth: clientWidth,
-      contentWidth: scrollWidth,
+      contentWidth,
       panelCount: chartCount,
       gap: CHART_GAP,
     });
-    const isOverflowing = scrollWidth - clientWidth > 1;
-    setPosition((previous) =>
-      previous.firstIndex === range.firstIndex &&
-      previous.lastIndex === range.lastIndex &&
-      previous.isOverflowing === isOverflowing
+    setLayout((previous) =>
+      previous.overflowingPanelWidth === overflowingPanelWidth &&
+      previous.firstVisibleIndex === firstIndex &&
+      previous.lastVisibleIndex === lastIndex
         ? previous
-        : { ...range, isOverflowing }
+        : {
+            overflowingPanelWidth,
+            firstVisibleIndex: firstIndex,
+            lastVisibleIndex: lastIndex,
+          }
     );
   };
 
   useEvent(scrollerRef, "scroll", update);
   useResizeObserver({ ref: scrollerRef, onResize: update });
-  useEffect(() => {
+  // Before paint, so the first frame already has the peeking layout
+  useLayoutEffect(() => {
     update();
   });
 
-  return position;
+  return layout;
 }
 
 /** The height a chart panel strip reads well at, shared by every placement. */
@@ -189,9 +168,10 @@ export const CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS = 230;
  * traces and sessions, dataset experiments, or evaluators). Panels share the
  * available width evenly down to {@link CHART_MIN_WIDTH}, after which the
  * strip scrolls horizontally so every chart stays readable. While it scrolls,
- * it fades the edges that have panels past them and shows a row of dots, one
- * per panel, marking how many there are and which are in view; a dot scrolls
- * its panel into view, and the scroller takes focus so arrow keys scroll it.
+ * the panels widen so the next one peeks into view by {@link CHART_PEEK_WIDTH}
+ * at every width, and a row of marks above them, one per panel, shows how
+ * many there are and which are in view; a mark scrolls its panel into view,
+ * and the scroller takes focus so arrow keys scroll it.
  * Fills its container; page gutters belong to the caller's layout.
  */
 export function ChartPanelStrip({
@@ -202,15 +182,10 @@ export function ChartPanelStrip({
   chartCount: number;
   children: ReactNode;
 }) {
-  const {
-    ref: scrollerRef,
-    hasOverflowAtStart,
-    hasOverflowAtEnd,
-  } = useHorizontalOverflow();
-  const { firstIndex, lastIndex, isOverflowing } = useVisiblePanelRange({
-    scrollerRef,
-    chartCount,
-  });
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const { overflowingPanelWidth, firstVisibleIndex, lastVisibleIndex } =
+    useStripLayout({ scrollerRef, chartCount });
+  const isOverflowing = overflowingPanelWidth != null;
 
   const scrollPanelIntoView = (panelIndex: number) => {
     const panel = scrollerRef.current?.querySelector(".chart-panel-strip__grid")
@@ -227,37 +202,10 @@ export function ChartPanelStrip({
 
   return (
     <View height="100%" overflow="visible" position="relative" zIndex={2}>
-      <div css={chartPanelStripCSS(chartCount)}>
-        <div
-          ref={scrollerRef}
-          className="chart-panel-strip__scroller"
-          // useHorizontalOverflow only measures horizontal lists
-          data-orientation="horizontal"
-          data-overflow-start={hasOverflowAtStart}
-          data-overflow-end={hasOverflowAtEnd}
-          {...(isOverflowing
-            ? {
-                role: "region",
-                "aria-label": `Charts, ${firstIndex + 1}${
-                  lastIndex > firstIndex ? `–${lastIndex + 1}` : ""
-                } of ${chartCount} in view`,
-                tabIndex: 0,
-              }
-            : {})}
-        >
-          <div
-            className="chart-panel-strip__fade chart-panel-strip__fade--start"
-            aria-hidden
-          />
-          <div className="chart-panel-strip__grid">{children}</div>
-          <div
-            className="chart-panel-strip__fade chart-panel-strip__fade--end"
-            aria-hidden
-          />
-        </div>
+      <div css={chartPanelStripCSS}>
         {isOverflowing ? (
           // Pointer-only shortcut: keyboard users scroll the focused strip
-          // with arrow keys, so the dots stay out of the tab order and the
+          // with arrow keys, so the marks stay out of the tab order and the
           // accessibility tree, and the strip's label carries the position.
           <div className="chart-panel-strip__position" aria-hidden>
             {Array.from({ length: chartCount }, (_, panelIndex) => (
@@ -265,15 +213,43 @@ export function ChartPanelStrip({
                 key={panelIndex}
                 type="button"
                 tabIndex={-1}
-                className="chart-panel-strip__position-dot"
+                className="chart-panel-strip__position-mark"
                 data-in-view={
-                  panelIndex >= firstIndex && panelIndex <= lastIndex
+                  panelIndex >= firstVisibleIndex &&
+                  panelIndex <= lastVisibleIndex
                 }
                 onClick={() => scrollPanelIntoView(panelIndex)}
               />
             ))}
           </div>
         ) : null}
+        <div
+          ref={scrollerRef}
+          className="chart-panel-strip__scroller"
+          data-overflowing={isOverflowing}
+          {...(isOverflowing
+            ? {
+                role: "region",
+                "aria-label": `Charts, ${firstVisibleIndex + 1}${
+                  lastVisibleIndex > firstVisibleIndex
+                    ? `–${lastVisibleIndex + 1}`
+                    : ""
+                } of ${chartCount} in view`,
+                tabIndex: 0,
+              }
+            : {})}
+        >
+          <div
+            className="chart-panel-strip__grid"
+            style={
+              isOverflowing
+                ? { gridAutoColumns: `${overflowingPanelWidth}px` }
+                : undefined
+            }
+          >
+            {children}
+          </div>
+        </div>
       </div>
     </View>
   );

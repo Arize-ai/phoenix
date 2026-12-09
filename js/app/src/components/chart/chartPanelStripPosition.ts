@@ -51,3 +51,36 @@ export function getVisiblePanelRange({
   }
   return { firstIndex, lastIndex };
 }
+
+/**
+ * The width of each panel in a strip too narrow to show them all at
+ * `minPanelWidth`, or null when they all fit. The panels widen so a whole
+ * number of them fills the strip and the next one shows `peekWidth` of itself
+ * past the gap, marking that the strip scrolls at every width.
+ */
+export function getOverflowingPanelWidth({
+  stripWidth,
+  panelCount,
+  minPanelWidth,
+  gap,
+  peekWidth,
+}: {
+  stripWidth: number;
+  panelCount: number;
+  minPanelWidth: number;
+  gap: number;
+  peekWidth: number;
+}): number | null {
+  const requiredWidth = panelCount * minPanelWidth + (panelCount - 1) * gap;
+  if (stripWidth >= requiredWidth) {
+    return null;
+  }
+  const numFullyVisiblePanels = Math.max(
+    1,
+    Math.floor((stripWidth - peekWidth) / (minPanelWidth + gap))
+  );
+  return Math.max(
+    minPanelWidth,
+    (stripWidth - peekWidth) / numFullyVisiblePanels - gap
+  );
+}

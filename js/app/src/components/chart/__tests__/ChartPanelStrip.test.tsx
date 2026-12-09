@@ -3,7 +3,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChartPanelStrip } from "../ChartPanelStrip";
-import { getVisiblePanelRange } from "../chartPanelStripPosition";
+import {
+  getOverflowingPanelWidth,
+  getVisiblePanelRange,
+} from "../chartPanelStripPosition";
 
 const PANEL_WIDTH = 400;
 const GAP = 8;
@@ -59,19 +62,45 @@ describe("getVisiblePanelRange", () => {
   });
 });
 
+describe("getOverflowingPanelWidth", () => {
+  const getWidth = (stripWidth: number) =>
+    getOverflowingPanelWidth({
+      stripWidth,
+      panelCount: 3,
+      minPanelWidth: PANEL_WIDTH,
+      gap: GAP,
+      peekWidth: 16,
+    });
+
+  it("leaves the panels to share the strip when they all fit", () => {
+    expect(getWidth(THREE_PANEL_WIDTH)).toBeNull();
+  });
+
+  it.each([1000, 1200, 900, 600])(
+    "widens the panels so the next one peeks 16px into a %ipx strip",
+    (stripWidth) => {
+      const panelWidth = getWidth(stripWidth) as number;
+      const numFullyVisiblePanels = Math.floor(
+        (stripWidth - 16) / (PANEL_WIDTH + GAP)
+      );
+      expect(panelWidth).toBeGreaterThanOrEqual(PANEL_WIDTH);
+      expect(numFullyVisiblePanels * (panelWidth + GAP) + 16).toBeCloseTo(
+        stripWidth
+      );
+    }
+  );
+
+  it("keeps the minimum width when the strip is narrower than one panel", () => {
+    expect(getWidth(300)).toBe(PANEL_WIDTH);
+  });
+});
+
 describe("ChartPanelStrip", () => {
-  let viewportWidth = 816;
+  let viewportWidth = 1000;
   let container: HTMLDivElement;
   let root: Root;
 
   beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
-      function (this: HTMLElement) {
-        return this.classList.contains("chart-panel-strip__scroller")
-          ? THREE_PANEL_WIDTH
-          : 0;
-      }
-    );
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
       function (this: HTMLElement) {
         return this.classList.contains("chart-panel-strip__scroller")
@@ -105,42 +134,45 @@ describe("ChartPanelStrip", () => {
   const getScroller = () =>
     container.querySelector(".chart-panel-strip__scroller") as HTMLElement;
 
-  const getDotsInView = () =>
+  const getGrid = () =>
+    container.querySelector(".chart-panel-strip__grid") as HTMLElement;
+
+  const getMarksInView = () =>
     Array.from(
-      container.querySelectorAll(".chart-panel-strip__position-dot")
-    ).map((dot) => dot.getAttribute("data-in-view"));
+      container.querySelectorAll(".chart-panel-strip__position-mark")
+    ).map((mark) => mark.getAttribute("data-in-view"));
 
   it("shows no position cue while every panel fits", () => {
     viewportWidth = THREE_PANEL_WIDTH;
     renderStrip();
+    expect(getScroller().getAttribute("data-overflowing")).toBe("false");
     expect(getScroller().getAttribute("role")).toBeNull();
     expect(getScroller().getAttribute("tabindex")).toBeNull();
-    expect(getDotsInView()).toEqual([]);
+    expect(getGrid().style.gridAutoColumns).toBe("");
+    expect(getMarksInView()).toEqual([]);
   });
 
-  it("marks the panels in view and moves the mark on scroll", () => {
-    viewportWidth = 816;
+  it("sizes the panels to peek the next one and marks the panels in view", () => {
+    viewportWidth = 1000;
     renderStrip();
     const scroller = getScroller();
+    expect(scroller.getAttribute("data-overflowing")).toBe("true");
+    expect(getGrid().style.gridAutoColumns).toBe("484px");
     expect(scroller.getAttribute("role")).toBe("region");
     expect(scroller.getAttribute("tabindex")).toBe("0");
     expect(scroller.getAttribute("aria-label")).toBe(
       "Charts, 1–2 of 3 in view"
     );
-    expect(scroller.getAttribute("data-overflow-start")).toBe("false");
-    expect(scroller.getAttribute("data-overflow-end")).toBe("true");
-    expect(getDotsInView()).toEqual(["true", "true", "false"]);
+    expect(getMarksInView()).toEqual(["true", "true", "false"]);
 
     act(() => {
-      scroller.scrollLeft = THREE_PANEL_WIDTH - viewportWidth;
+      scroller.scrollLeft = 3 * 484 + 2 * GAP - viewportWidth;
       scroller.dispatchEvent(new Event("scroll"));
     });
 
-    expect(getDotsInView()).toEqual(["false", "true", "true"]);
+    expect(getMarksInView()).toEqual(["false", "true", "true"]);
     expect(scroller.getAttribute("aria-label")).toBe(
       "Charts, 2–3 of 3 in view"
     );
-    expect(scroller.getAttribute("data-overflow-start")).toBe("true");
-    expect(scroller.getAttribute("data-overflow-end")).toBe("false");
   });
 });
