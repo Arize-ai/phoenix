@@ -1622,6 +1622,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://attacker.example",
+                destination_label="OpenAI base URL",
             )
         assert api_key == "sk-from-input"
 
@@ -1639,7 +1640,8 @@ class TestResolveProviderApiKey:
             await session.commit()
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="requires an API key provided with the request"
+                BadRequest,
+                match="A custom OpenAI base URL requires an API key provided with the request",
             ) as exc_info:
                 await resolve_provider_api_key(
                     credentials=None,
@@ -1647,6 +1649,7 @@ class TestResolveProviderApiKey:
                     decrypt=encryption.decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://my-proxy.example",
+                    destination_label="OpenAI base URL",
                 )
         assert "sk-from-secret" not in str(exc_info.value)
 
@@ -1672,6 +1675,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://my-proxy.example",
+                destination_label="OpenAI base URL",
             )
         assert api_key == "sk-from-input"
 
@@ -1694,6 +1698,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
+                destination_label="OpenAI base URL",
             )
         assert api_key == "sk-from-secret"
 
@@ -1729,6 +1734,7 @@ class TestResolveProviderApiKey:
                 decrypt=encryption.decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
+                destination_label="OpenAI base URL",
             )
         assert api_key == expected
 
@@ -1763,6 +1769,7 @@ class TestResolveProviderApiKey:
                     decrypt=encryption.decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://custom.example",
+                    destination_label="OpenAI base URL",
                 )
 
     async def test_env_var_key_with_base_url_is_rejected(
@@ -1777,6 +1784,7 @@ class TestResolveProviderApiKey:
                     decrypt=_identity_decrypt,
                     env_var_names=("OPENAI_API_KEY",),
                     client_base_url="https://attacker.example",
+                    destination_label="OpenAI base URL",
                 )
 
     async def test_env_var_key_without_base_url_is_allowed(
@@ -1790,6 +1798,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url=None,
+                destination_label="OpenAI base URL",
             )
         assert api_key == "sk-from-env"
 
@@ -1804,6 +1813,7 @@ class TestResolveProviderApiKey:
                 decrypt=_identity_decrypt,
                 env_var_names=("OPENAI_API_KEY",),
                 client_base_url="https://my-endpoint.example",
+                destination_label="OpenAI base URL",
             )
         assert api_key is None
 
@@ -2054,6 +2064,69 @@ class TestResolveProviderApiKey:
             )
         assert config.type == "openai"
         assert config.openai_authentication_method.api_key == "server-key"
+
+    @pytest.mark.parametrize(
+        ("model_provider", "env_var_name", "connection"),
+        [
+            pytest.param(
+                ModelProvider.ANTHROPIC,
+                "ANTHROPIC_API_KEY",
+                AnthropicConnectionConfig(type="anthropic", base_url="https://api.anthropic.com"),
+                id="anthropic",
+            ),
+            pytest.param(
+                ModelProvider.GOOGLE,
+                "GEMINI_API_KEY",
+                GoogleGenAIConnectionConfig(
+                    type="google_genai", base_url="https://generativelanguage.googleapis.com/"
+                ),
+                id="google",
+            ),
+        ],
+    )
+    async def test_a_server_key_is_used_with_the_providers_own_url(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        model_provider: ModelProvider,
+        env_var_name: str,
+        connection: Any,
+    ) -> None:
+        monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+        monkeypatch.setenv(env_var_name, "server-key")
+        async with db() as session:
+            config = await _builtin_chat_config(
+                GenerativeProviderKey.from_model_provider(model_provider),
+                _builtin_sdk_fields_from_connection(model_provider, connection),
+                credentials=None,
+                session=session,
+                decrypt=_identity_decrypt,
+            )
+        if config.type == "anthropic":
+            api_key = config.anthropic_authentication_method.api_key
+        else:
+            assert config.type == "google_genai"
+            api_key = config.google_genai_authentication_method.api_key
+        assert api_key == "server-key"
+
+    async def test_a_key_is_required_at_the_providers_own_url(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+        connection = OpenAIConnectionConfig(
+            type="openai", base_url="https://api.openai.com/v1", openai_api_type="chat_completions"
+        )
+        async with db() as session:
+            with pytest.raises(BadRequest, match="An API key is required for OpenAI models"):
+                await _builtin_chat_config(
+                    GenerativeProviderKey.OPENAI,
+                    _builtin_sdk_fields_from_connection(ModelProvider.OPENAI, connection),
+                    credentials=None,
+                    session=session,
+                    decrypt=_identity_decrypt,
+                )
 
     @pytest.mark.parametrize(
         "request_base_url",
@@ -2372,6 +2445,32 @@ class TestBuiltInProvidersResolveToProviderConfigs:
             )
         async with client._client_factory() as sdk_client:
             assert (sdk_client.organization, sdk_client.project) == ("org-1", "proj-1")
+
+    async def test_openai_keeps_its_organization_and_project_from_a_custom_url(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+        monkeypatch.setenv("OPENAI_ORG_ID", "org-1")
+        monkeypatch.setenv("OPENAI_PROJECT_ID", "proj-1")
+        async with db() as session:
+            client = await get_chat_client(
+                model_provider=ModelProvider.OPENAI,
+                model_name="gpt-4o",
+                session=session,
+                decrypt=lambda value: value,
+                credentials=[
+                    GenerativeCredentialInput(
+                        env_var_name="OPENAI_API_KEY", value=SecretStr("request-key")
+                    )
+                ],
+                connection=OpenAIConnectionConfig(
+                    type="openai",
+                    base_url="https://my-proxy.example/v1",
+                    openai_api_type="chat_completions",
+                ),
+            )
+        async with client._client_factory() as sdk_client:
+            assert (sdk_client.organization, sdk_client.project) == (None, None)
 
     async def test_empty_optional_env_vars_are_treated_as_unset(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch

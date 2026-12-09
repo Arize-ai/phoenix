@@ -284,8 +284,9 @@ class DecisionClient(ModelClient[Any]):
     ) -> GenerativeModelCustomerProviderConfigType:
         """Resolve this provider's built-in config for one decision run.
 
-        ``base_url`` is the endpoint supplied with the request. A server-configured
-        API key is never sent there.
+        ``base_url`` is the endpoint supplied with the request. Unless it has the same
+        origin as the provider's own or the server-configured URL, only an API key
+        supplied with the request is sent there.
 
         Raises:
             BadRequest: The provider's URL or credentials can't be used.
@@ -417,6 +418,7 @@ class TypeSafeDecisionClient(DecisionClient):
         sdk="typesafe",
         api_key_env_vars=credential_env_vars(GenerativeProviderKey.TYPESAFE),
         base_url_env_var="TYPESAFE_BASE_URL",
+        sdk_base_url="https://api.typesafe.ai",
     )
 
     @classmethod

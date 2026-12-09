@@ -113,7 +113,7 @@ To use this fallback, **do not fill in the AWS credentials in the Playground set
 You can set the base URL of the OpenAI client. Thus you can use the prompt playground with OpenAI-client-compatible LLMs such as **Ollama** and **DeepSeek**.
 
 <Info>
-Enter the API key of that provider in the playground **API Keys** menu. Phoenix does not send stored secrets or server environment variables to a custom base URL. A base URL with the same scheme, host and port as the provider's own URL, or as the server's `OPENAI_BASE_URL`, is not custom.
+Enter the API key of that provider in the playground **API Keys** menu. Phoenix does not send stored secrets or server environment variables to a custom base URL. A base URL with the same scheme, host and port as the server's `OPENAI_BASE_URL` is not custom. If the server does not set `OPENAI_BASE_URL`, Phoenix compares the base URL with the provider's own URL.
 </Info>
 
 In the prompt playground, enter the base URL of the OpenAI-client-compatible LLM provider.

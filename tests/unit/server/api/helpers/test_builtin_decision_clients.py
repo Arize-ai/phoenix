@@ -245,7 +245,10 @@ class TestAzureOpenAIDecisions:
             )
             await session.commit()
         async with db() as session:
-            with pytest.raises(BadRequest, match="requires an API key provided with the request"):
+            with pytest.raises(
+                BadRequest,
+                match="A custom Azure OpenAI endpoint requires an API key provided with the request",
+            ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
                     model_name=AZURE_DEPLOYMENT,

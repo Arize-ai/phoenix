@@ -127,6 +127,7 @@ async def resolve_provider_api_key(
     decrypt: Callable[[bytes], bytes],
     env_var_names: Sequence[str],
     client_base_url: str | None,
+    destination_label: str,
 ) -> str | None:
     """Resolve a provider API key and enforce the custom-base-URL guard.
 
@@ -142,6 +143,8 @@ async def resolve_provider_api_key(
     rejected if a stored secret or environment variable exists; if none exists there
     is nothing to leak and None is returned. A URL with the same origin as the server's
     own destination is not client-supplied and is passed as None.
+    ``destination_label`` names the provider and its URL field in that rejection, such
+    as ``OpenAI base URL``.
     """
     for name in env_var_names:
         if from_input := get_credential_from_input(credentials, name):
@@ -153,8 +156,9 @@ async def resolve_provider_api_key(
     ) or next((value for name in env_var_names if (value := getenv(name))), None)
     if from_server and client_base_url:
         raise BadRequest(
-            "A custom base URL requires an API key provided with the request; stored "
-            "secrets and server environment variables are not sent to custom URLs."
+            f"A custom {destination_label} requires an API key provided with the request; "
+            "stored secrets and server environment variables are not sent there. Provide "
+            "the key with the request, remove the custom URL, or use a custom provider."
         )
     return from_server
 
@@ -218,9 +222,8 @@ def _requires_key(endpoint: BuiltInEndpoint, base_url: Optional[str]) -> bool:
     local base URLs may not need one."""
     if base_url is None:
         return True
-    return endpoint.default_base_url is not None and _host(base_url) == _host(
-        endpoint.default_base_url
-    )
+    provider_base_url = endpoint.default_base_url or endpoint.sdk_base_url
+    return provider_base_url is not None and _host(base_url) == _host(provider_base_url)
 
 
 async def resolve_builtin_config(
@@ -251,6 +254,10 @@ async def resolve_builtin_config(
         if endpoint.base_url_drops_v1:
             resolved = _strip_v1_path_suffix(resolved)
 
+    custom_base_url = _get_custom_destination(
+        requested_url=client_base_url,
+        server_url=server_base_url or endpoint.sdk_base_url,
+    )
     api_key: Optional[str] = None
     if endpoint.api_key_env_vars:
         api_key = await resolve_provider_api_key(
@@ -258,10 +265,8 @@ async def resolve_builtin_config(
             session=session,
             decrypt=decrypt,
             env_var_names=endpoint.api_key_env_vars,
-            client_base_url=_get_custom_destination(
-                requested_url=client_base_url,
-                server_url=server_base_url or endpoint.sdk_base_url,
-            ),
+            client_base_url=custom_base_url,
+            destination_label=f"{endpoint.label} base URL",
         )
         if not api_key and _requires_key(endpoint, resolved):
             raise BadRequest(
@@ -272,15 +277,18 @@ async def resolve_builtin_config(
     auth = AuthenticationMethodApiKey(api_key=api_key or PLACEHOLDER_API_KEY)
 
     if endpoint.sdk == "openai":
+        # The organization and project are server environment variables too, so a
+        # custom destination gets neither.
+        sends_server_identity = custom_base_url is None
         return OpenAICustomProviderConfig(
             openai_authentication_method=auth,
             openai_client_kwargs=OpenAIClientKwargs(
                 base_url=resolved,
                 organization=(getenv(endpoint.organization_env_var) or None)
-                if endpoint.organization_env_var
+                if endpoint.organization_env_var and sends_server_identity
                 else None,
                 project=(getenv(endpoint.project_env_var) or None)
-                if endpoint.project_env_var
+                if endpoint.project_env_var and sends_server_identity
                 else None,
             ),
             openai_api_type="chat_completions",
@@ -345,6 +353,7 @@ async def resolve_azure_openai_config(
         decrypt=decrypt,
         env_var_names=("AZURE_OPENAI_API_KEY",),
         client_base_url=custom_endpoint,
+        destination_label="Azure OpenAI endpoint",
     )
     if custom_endpoint and not api_key:
         # Default Azure credentials are server-held identity; they must not reach a
