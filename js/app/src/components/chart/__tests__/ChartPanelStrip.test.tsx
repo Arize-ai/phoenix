@@ -25,11 +25,11 @@ describe("getVisiblePanelRange", () => {
     ).toEqual({ firstIndex: 0, lastIndex: 2 });
   });
 
-  it("leaves out a panel less than 30% in view", () => {
+  it("leaves out a panel less than 20% in view", () => {
     expect(
       getVisiblePanelRange({
         scrollLeft: 0,
-        viewportWidth: 2 * (PANEL_WIDTH + GAP) + 0.25 * PANEL_WIDTH,
+        viewportWidth: 2 * (PANEL_WIDTH + GAP) + 0.15 * PANEL_WIDTH,
         contentWidth: THREE_PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
@@ -37,10 +37,10 @@ describe("getVisiblePanelRange", () => {
     ).toEqual({ firstIndex: 0, lastIndex: 1 });
   });
 
-  it("counts both edge panels while each shows at least 30%", () => {
+  it("counts both edge panels while each shows at least 20%", () => {
     expect(
       getVisiblePanelRange({
-        scrollLeft: 0.6 * PANEL_WIDTH,
+        scrollLeft: 0.75 * PANEL_WIDTH,
         viewportWidth: 1000,
         contentWidth: THREE_PANEL_WIDTH,
         panelCount: 3,
@@ -65,7 +65,7 @@ describe("getVisiblePanelRange", () => {
     expect(
       getVisiblePanelRange({
         scrollLeft: 0,
-        viewportWidth: 16 + PANEL_WIDTH + 100,
+        viewportWidth: 16 + PANEL_WIDTH + 60,
         contentWidth: THREE_PANEL_WIDTH + 32,
         panelCount: 3,
         gap: GAP,

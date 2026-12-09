@@ -3,7 +3,7 @@
  * panel a reader still sees as in frame while scrolling counts, high enough
  * that a peeking sliver does not.
  */
-const IN_VIEW_SHARE = 0.3;
+const IN_VIEW_SHARE = 0.2;
 
 /** The panels a horizontally scrolled strip of equal-width panels shows. */
 export type VisiblePanelRange = {
