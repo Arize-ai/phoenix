@@ -236,9 +236,10 @@ export function ProjectEvaluatorsTabTable({
   const navigate = useNavigate();
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  // While the pointer or focus is on the rows, a refresh that re-sorts them
-  // would move another evaluator under the next click. Delete if the table
-  // stops sorting by values that change on refresh.
+  // While the pointer is over the rows or a control in them has keyboard
+  // focus, a refresh that re-sorts them would move another evaluator under
+  // the next click. Delete if the table stops sorting by values that change
+  // on refresh.
   const [heldRowIds, setHeldRowIds] = useState<string[] | null>(null);
   const data = useLazyLoadQuery<ProjectEvaluatorsTabTableQuery>(
     graphql`
@@ -823,12 +824,31 @@ export function ProjectEvaluatorsTabTable({
               )}
             </TableEmptyWrap>
           ) : (
+            // Over and out rather than enter and leave: React's enter and
+            // leave count a menu or dialog opened from a row as part of it.
             <tbody
-              onPointerEnter={holdRowOrder}
-              onFocus={holdRowOrder}
-              onPointerLeave={(event) => {
-                if (!event.currentTarget.contains(document.activeElement)) {
+              onPointerOver={(event) => {
+                if (
+                  event.target instanceof Node &&
+                  event.currentTarget.contains(event.target)
+                ) {
+                  holdRowOrder();
+                }
+              }}
+              onPointerOut={(event) => {
+                if (
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  ) &&
+                  !event.currentTarget.querySelector(":focus-visible")
+                ) {
                   setHeldRowIds(null);
+                }
+              }}
+              onFocus={(event) => {
+                if (event.target.matches(":focus-visible")) {
+                  holdRowOrder();
                 }
               }}
               onBlur={(event) => {

@@ -427,6 +427,12 @@ describe("ProjectEvaluatorsTabTable enabled switches", () => {
     });
     // Turning on evaluator-2 refetches once that read has landed.
     expect(requests.getPendingTableQueryCount()).toBe(1);
+    // Left in flight, it would hold back the refresh after a toggle in the
+    // tests that follow.
+    await requests.respondToTableQuery([
+      { index: 1, enabled: true },
+      { index: 2, enabled: true },
+    ]);
   });
 });
 
@@ -468,7 +474,7 @@ describe("ProjectEvaluatorsTabTable row order", () => {
     ]);
   });
 
-  it("keeps the row order while focus is in the rows, and sorts once it leaves", async () => {
+  it("keeps the row order while a control in the rows has keyboard focus, and sorts once focus leaves", async () => {
     const requests = routeRequests();
     renderTable({ sorting: SORTING });
     await requests.respondToTableQuery([
@@ -477,8 +483,11 @@ describe("ProjectEvaluatorsTabTable row order", () => {
     ]);
     await settle();
 
+    const user = userEvent.setup();
     const switchInput = getSwitch("evaluator-2");
-    await act(async () => switchInput.focus());
+    while (document.activeElement !== switchInput) {
+      await act(async () => user.tab());
+    }
     await refreshPage();
     await requests.respondToTableQuery([
       { index: 1, queuedCount: 0 },
@@ -490,8 +499,75 @@ describe("ProjectEvaluatorsTabTable row order", () => {
       ["evaluator-2", "9"],
     ]);
 
-    await act(async () => switchInput.blur());
+    const tableBody = container.querySelector("tbody")!;
+    while (tableBody.contains(document.activeElement)) {
+      await act(async () => user.tab({ shift: true }));
+    }
     await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "9"],
+      ["evaluator-1", "0"],
+    ]);
+  });
+
+  it("sorts once the pointer leaves after a switch is clicked", async () => {
+    const requests = routeRequests();
+    renderTable({ sorting: SORTING });
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 5 },
+      { index: 2, queuedCount: 1, enabled: false },
+    ]);
+    await settle();
+
+    const user = userEvent.setup();
+    const [, secondRow] = container.querySelectorAll("tbody tr");
+    await act(async () => user.hover(secondRow));
+    await act(async () => user.click(getSwitch("evaluator-2")));
+    await settle();
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 0 },
+      { index: 2, queuedCount: 9 },
+    ]);
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-1", "0"],
+      ["evaluator-2", "9"],
+    ]);
+
+    await act(async () => user.unhover(secondRow));
+    await settle();
+    expect(readRows()).toEqual([
+      ["evaluator-2", "9"],
+      ["evaluator-1", "0"],
+    ]);
+  });
+
+  it("sorts after a dialog opened from a row is cancelled with the pointer", async () => {
+    const requests = routeRequests();
+    renderTable({ sorting: SORTING });
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 5 },
+      { index: 2, queuedCount: 1 },
+    ]);
+    await settle();
+
+    const user = userEvent.setup();
+    const [, secondRow] = container.querySelectorAll("tbody tr");
+    await act(async () => user.hover(secondRow));
+    await act(async () => user.click(getSwitch("evaluator-2")));
+    await settle();
+    const cancelButton = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Cancel"
+    );
+    await act(async () => user.click(cancelButton!));
+    await settle();
+    await refreshPage();
+    await requests.respondToTableQuery([
+      { index: 1, queuedCount: 0 },
+      { index: 2, queuedCount: 9 },
+    ]);
+    await settle();
+
     expect(readRows()).toEqual([
       ["evaluator-2", "9"],
       ["evaluator-1", "0"],
