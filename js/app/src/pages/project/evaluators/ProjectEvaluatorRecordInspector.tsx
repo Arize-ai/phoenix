@@ -66,7 +66,7 @@ export function ProjectEvaluatorRecordInspector({
   return (
     <EvaluatorRecordInspector
       entry={entry}
-      recordNoun={recordKind}
+      recordKind={recordKind}
       recordToken={
         // The pane's title already names the record kind; a span's own kind
         // token says more than repeating "span" beside it.

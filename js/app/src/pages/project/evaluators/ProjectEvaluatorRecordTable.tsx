@@ -65,7 +65,10 @@ export function ProjectEvaluatorRecordTable({
             cell: ({ row: { original } }) => (
               <IDBadge
                 id={original.row.recordId}
-                label={shortenRecordId(original.row.recordId)}
+                label={shortenRecordId({
+                  recordId: original.row.recordId,
+                  recordKind,
+                })}
                 variant="quiet"
                 tooltipText={`Copy ${recordNoun} ID`}
               />
@@ -104,7 +107,7 @@ export function ProjectEvaluatorRecordTable({
     <EvaluatorRecordTable
       {...tableProps}
       recordColumns={recordColumns}
-      recordNoun={recordKind}
+      recordKind={recordKind}
       aria-label={`Recent matching ${recordKind}s`}
     />
   );

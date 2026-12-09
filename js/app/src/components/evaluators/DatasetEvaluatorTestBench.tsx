@@ -276,7 +276,10 @@ function DatasetExamplesBench({
         original.row.isSample ? null : (
           <IDBadge
             id={original.row.recordId}
-            label={shortenRecordId(original.row.recordId)}
+            label={shortenRecordId({
+              recordId: original.row.recordId,
+              recordKind: "dataset",
+            })}
             variant="quiet"
             tooltipText="Copy Example ID"
           />
@@ -319,7 +322,7 @@ function DatasetExamplesBench({
         <EvaluatorRecordTable
           entries={entries}
           recordColumns={recordColumns}
-          recordNoun="example"
+          recordKind="dataset"
           aria-label={`Examples in ${datasetName}`}
           focusedRowKey={focusedEntry?.row.key ?? null}
           onFocusRow={setFocusedExampleKey}
@@ -335,7 +338,7 @@ function DatasetExamplesBench({
         focusedEntry ? (
           <EvaluatorRecordInspector
             entry={focusedEntry}
-            recordNoun="example"
+            recordKind="dataset"
             recordToken={<Token size="S">example</Token>}
             details={
               <EvaluatorInputsView
