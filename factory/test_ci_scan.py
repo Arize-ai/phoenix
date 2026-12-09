@@ -230,6 +230,7 @@ def test_the_triage_session_gets_only_its_own_vault(
         run={"id": 7, "name": "Python All Platforms"},
         github_token="test-token",
         kickoff_text="kickoff",
+        outcome_text="outcome",
         budget_cents=100,
     )
 
@@ -243,6 +244,36 @@ def test_the_triage_session_gets_only_its_own_vault(
         "lane": "ci-triage",
         "run": "7",
     }
+    assert request["initial_events"][1]["description"] == "outcome"
+    assert request["initial_events"][1]["rubric"]["content"] == ci_scan.RUBRIC_PATH.read_text()
+
+
+def test_the_outcome_lists_the_jobs_to_triage_and_the_tracked_ones() -> None:
+    run = {"id": 7, "name": "Python All Platforms"}
+    untracked = FailedJob(
+        job_id=11,
+        name="Unit Tests (main, windows-latest, sqlite, 3.11)",
+        test_ids=["tests/unit/test_a.py::test_a"],
+    )
+    tracked = FailedJob(
+        job_id=12,
+        name="Unit Tests (main, macos-latest, sqlite, 3.11)",
+        test_ids=["tests/unit/test_b.py::test_b"],
+        tracked_by={"tests/unit/test_b.py::test_b": 201},
+    )
+
+    text = ci_scan.format_triage_outcome(repo=REPO, run=run, failed_jobs=[untracked, tracked])
+
+    to_triage, _, rest = text.partition("These jobs also failed")
+    assert "- 11: Unit Tests (main, windows-latest, sqlite, 3.11)\n" in to_triage
+    assert "- 12:" not in to_triage
+    assert "- 12: Unit Tests (main, macos-latest, sqlite, 3.11) (tracked by #201)" in rest
+    assert "Python All Platforms run 7 in Arize-ai/phoenix" in text
+    assert "version-*" in text
+
+    text = ci_scan.format_triage_outcome(repo=REPO, run=run, failed_jobs=[untracked])
+    assert "These jobs also failed" not in text
+    assert "- 11: Unit Tests (main, windows-latest, sqlite, 3.11)\n" in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
