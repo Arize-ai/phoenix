@@ -1,6 +1,7 @@
 import { isTextUIPart } from "ai";
 import {
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -309,46 +310,63 @@ function PositiveFeedbackExplanationForm({
     }
   };
 
+  // Escape is handled here rather than by the popover so that it, like Skip
+  // and Send, returns focus to thumbs up
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape") {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isSubmitting) {
+      onClose();
+    }
+  };
+
   return (
-    <Dialog aria-label="Explain positive feedback">
-      <Form onSubmit={handleSubmit}>
-        <View padding="size-200">
-          <Flex direction="column" gap="size-100">
-            {error ? <Alert variant="danger">{error}</Alert> : null}
-            <TextField
-              value={explanation}
-              onChange={setExplanation}
-              isDisabled={isSubmitting}
-              autoFocus
-            >
-              <Label>What was good about this response?</Label>
-              <TextArea ref={textAreaRef} rows={3} />
-              <Text slot="description">
-                Optional. Your thumbs-up is already saved.
-              </Text>
-            </TextField>
-            <Flex direction="row" justifyContent="end" gap="size-100">
-              <Button
-                size="S"
-                variant="quiet"
-                onPress={onClose}
+    // Wraps the whole dialog so Escape also works when the dialog itself has
+    // focus, such as after a click on its padding
+    <div onKeyDown={handleKeyDown}>
+      <Dialog aria-label="Explain positive feedback">
+        <Form onSubmit={handleSubmit}>
+          <View padding="size-200">
+            <Flex direction="column" gap="size-100">
+              {error ? <Alert variant="danger">{error}</Alert> : null}
+              <TextField
+                value={explanation}
+                onChange={setExplanation}
                 isDisabled={isSubmitting}
+                autoFocus
               >
-                Skip
-              </Button>
-              <Button
-                size="S"
-                type="submit"
-                variant={hasExplanation ? "primary" : "default"}
-                isDisabled={!hasExplanation || isSubmitting}
-              >
-                Send
-              </Button>
+                <Label>What was good about this response?</Label>
+                <TextArea ref={textAreaRef} rows={3} />
+                <Text slot="description">
+                  Optional. Your thumbs-up is already saved.
+                </Text>
+              </TextField>
+              <Flex direction="row" justifyContent="end" gap="size-100">
+                <Button
+                  size="S"
+                  variant="quiet"
+                  onPress={onClose}
+                  isDisabled={isSubmitting}
+                >
+                  Skip
+                </Button>
+                <Button
+                  size="S"
+                  type="submit"
+                  variant={hasExplanation ? "primary" : "default"}
+                  isDisabled={!hasExplanation || isSubmitting}
+                >
+                  Send
+                </Button>
+              </Flex>
             </Flex>
-          </Flex>
-        </View>
-      </Form>
-    </Dialog>
+          </View>
+        </Form>
+      </Dialog>
+    </div>
   );
 }
 
@@ -391,17 +409,13 @@ export function AssistantMessageActions({
   const thumbsUpRef = useRef<HTMLButtonElement>(null);
   const explanationPopoverRef = useRef<HTMLDivElement | null>(null);
   const shouldRestoreFocusRef = useRef(false);
-  const closeExplanation = () => {
-    // Return focus to the trigger if it was in the popover or already lost,
-    // so keyboard users don't land on the page body. React Aria restores
-    // focus to wherever it was when the popover opened, which is the body
-    // because thumbs up is disabled while its rating saves, so focus is
-    // moved once the popover has unmounted.
-    const { activeElement } = document;
-    shouldRestoreFocusRef.current =
-      activeElement == null ||
-      activeElement === document.body ||
-      explanationPopoverRef.current?.contains(activeElement) === true;
+  // Skip, Escape and Send end the prompt from inside it, so focus returns to
+  // thumbs up. React Aria would restore it to the body, where it was when the
+  // popover opened because thumbs up is disabled while its rating saves, so
+  // focus is moved once the popover has unmounted. A press elsewhere or a
+  // blur closes without this and leaves focus where the user put it.
+  const finishExplanation = () => {
+    shouldRestoreFocusRef.current = true;
     setIsExplanationOpen(false);
   };
   const setExplanationPopoverRef = useCallback(
@@ -416,14 +430,10 @@ export function AssistantMessageActions({
   );
   const handleExplanationOpenChange = (isOpen: boolean) => {
     // Stay open while saving so a failed save can still show its error
-    if (!isOpen && isSubmittingFeedback) {
+    if (isOpen || isSubmittingFeedback) {
       return;
     }
-    if (isOpen) {
-      setIsExplanationOpen(true);
-    } else {
-      closeExplanation();
-    }
+    setIsExplanationOpen(false);
   };
   // The prompt is optional, so a press elsewhere closes it and still does
   // what it was aimed at, such as Copy or focusing the chat input
@@ -594,13 +604,14 @@ export function AssistantMessageActions({
         onOpenChange={handleExplanationOpenChange}
         // Non-modal so the rest of the page stays usable while it is open
         isNonModal
+        isKeyboardDismissDisabled
         placement="bottom start"
         style={{ width: "min(320px, calc(100vw - 32px))" }}
       >
         <PopoverArrow />
         <PositiveFeedbackExplanationForm
           onSubmitExplanation={handleSubmitExplanation}
-          onClose={closeExplanation}
+          onClose={finishExplanation}
         />
       </Popover>
     </MessageToolbar>

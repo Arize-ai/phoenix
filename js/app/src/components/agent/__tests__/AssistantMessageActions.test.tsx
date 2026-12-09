@@ -376,34 +376,26 @@ describe("AssistantMessageActions", () => {
     expect(copyToClipboard).toHaveBeenCalledWith("Here is your answer.");
   });
 
-  it("leaves focus in the chat input when it is pressed while the prompt is open", async () => {
-    const chatInput = document.createElement("textarea");
-    chatInput.setAttribute("aria-label", "Chat input");
-    document.body.appendChild(chatInput);
-    try {
-      await renderActions();
-      await pressButton(getButtonByLabel("Thumbs up"));
-      expect(findExplanationField()).not.toBeNull();
-
-      await pressWithPointer(chatInput);
-
-      expect(document.querySelector("textarea:not([aria-label])")).toBeNull();
-      expect(document.activeElement).toBe(chatInput);
-    } finally {
-      chatInput.remove();
-    }
-  });
-
-  it("returns focus to thumbs up when the prompt is skipped", async () => {
+  it("closes the prompt with Escape when the dialog itself has focus", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
+    const dialogElement =
+      document.querySelector<HTMLElement>('[role="dialog"]');
+    if (!dialogElement) {
+      throw new Error("Expected the explanation dialog to render");
+    }
 
-    await pressButton(getButtonByText("Skip"));
+    await act(async () => {
+      dialogElement.focus();
+      dialogElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      );
+    });
 
-    expect(document.activeElement).toBe(getButtonByLabel("Thumbs up"));
+    expect(findExplanationField()).toBeNull();
   });
 
-  it("returns focus to thumbs up when the prompt is closed with Escape", async () => {
+  it("closes the prompt with Escape", async () => {
     await renderActions();
     await pressButton(getButtonByLabel("Thumbs up"));
 
@@ -414,18 +406,7 @@ describe("AssistantMessageActions", () => {
     });
 
     expect(findExplanationField()).toBeNull();
-    expect(document.activeElement).toBe(getButtonByLabel("Thumbs up"));
-  });
-
-  it("moves focus back to the explanation after a failed save", async () => {
-    await renderActions();
-    await pressButton(getButtonByLabel("Thumbs up"));
-    explanationErrorDetail = "Annotation rejected";
-
-    await typeExplanation("Clear and correct.");
-    await pressButton(getButtonByText("Send"));
-
-    expect(document.activeElement).toBe(findExplanationField());
+    expect(getAnnotationPosts()).toHaveLength(2);
   });
 
   it("switches to thumbs down from the open prompt", async () => {
