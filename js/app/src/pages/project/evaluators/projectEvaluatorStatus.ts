@@ -118,7 +118,7 @@ function describeProjectEvaluatorStatus({
         label: "Disabled",
         variant: "default",
         explanation: null,
-        isQuiet: false,
+        isQuiet: true,
       };
     case "ERROR":
       return isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator)

@@ -46,7 +46,7 @@ describe("getProjectEvaluatorStatus", () => {
     ["STARTING", false, true],
     ["NEVER_RUN", false, true],
     ["NEVER_RUN", true, false],
-    ["DISABLED", false, false],
+    ["DISABLED", false, true],
     ["DEGRADED", false, false],
     ["ERROR", false, false],
   ] as const)(

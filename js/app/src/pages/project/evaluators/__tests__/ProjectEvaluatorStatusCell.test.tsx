@@ -59,7 +59,7 @@ describe("ProjectEvaluatorStatusCell", () => {
     expect(token?.getAttribute("role")).toBe("button");
   });
 
-  it.each(["ERROR", "DEGRADED", "DISABLED"] as const)(
+  it.each(["ERROR", "DEGRADED"] as const)(
     "draws %s as a colored token",
     (status) => {
       renderStatusCell(status);
