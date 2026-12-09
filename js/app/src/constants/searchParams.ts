@@ -80,6 +80,12 @@ export const CREATE_CODE_EVALUATOR_PARAM = "createCodeEvaluator";
 export const CREATE_LLM_EVALUATOR_PARAM = "createLlmEvaluator";
 
 /**
+ * Opens the versions aside on a dataset's examples tab when `true`. Closing
+ * the aside drops it, since the aside otherwise starts closed.
+ */
+export const OPEN_VERSIONS_PARAM = "openVersions";
+
+/**
  * The dataset example open in the experiment compare slideover. Absent means
  * the slideover is closed.
  */

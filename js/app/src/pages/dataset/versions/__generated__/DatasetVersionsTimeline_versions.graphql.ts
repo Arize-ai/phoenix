@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5415fc7e4ceadfe8d4030121ff2add2e>>
+ * @generated SignedSource<<4b8a2fca24d26ccf1552cd17f8ff3bac>>
  * @lightSyntaxTransform
  */
 
@@ -9,25 +9,25 @@
 
 import { ReaderFragment } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type DatasetHistoryTable_versions$data = {
+export type DatasetVersionsTimeline_versions$data = {
   readonly id: string;
   readonly versions: {
     readonly edges: ReadonlyArray<{
-      readonly node: {
+      readonly version: {
         readonly createdAt: string;
         readonly description: string | null;
         readonly id: string;
       };
     }>;
   };
-  readonly " $fragmentType": "DatasetHistoryTable_versions";
+  readonly " $fragmentType": "DatasetVersionsTimeline_versions";
 };
-export type DatasetHistoryTable_versions$key = {
-  readonly " $data"?: DatasetHistoryTable_versions$data;
-  readonly " $fragmentSpreads": FragmentRefs<"DatasetHistoryTable_versions">;
+export type DatasetVersionsTimeline_versions$key = {
+  readonly " $data"?: DatasetVersionsTimeline_versions$data;
+  readonly " $fragmentSpreads": FragmentRefs<"DatasetVersionsTimeline_versions">;
 };
 
-import DatasetHistoryTableVersionsQuery_graphql from './DatasetHistoryTableVersionsQuery.graphql';
+import DatasetVersionsTimelinePaginationQuery_graphql from './DatasetVersionsTimelinePaginationQuery.graphql';
 
 const node: ReaderFragment = (function(){
 var v0 = [
@@ -48,7 +48,7 @@ return {
       "name": "after"
     },
     {
-      "defaultValue": 100,
+      "defaultValue": 50,
       "kind": "LocalArgument",
       "name": "first"
     }
@@ -75,21 +75,21 @@ return {
       "fragmentPathInResult": [
         "node"
       ],
-      "operation": DatasetHistoryTableVersionsQuery_graphql,
+      "operation": DatasetVersionsTimelinePaginationQuery_graphql,
       "identifierInfo": {
         "identifierField": "id",
         "identifierQueryVariableName": "id"
       }
     }
   },
-  "name": "DatasetHistoryTable_versions",
+  "name": "DatasetVersionsTimeline_versions",
   "selections": [
     {
       "alias": "versions",
       "args": null,
       "concreteType": "DatasetVersionConnection",
       "kind": "LinkedField",
-      "name": "__DatasetHistoryTable_versions_connection",
+      "name": "__DatasetVersionsTimeline_versions_connection",
       "plural": false,
       "selections": [
         {
@@ -101,7 +101,7 @@ return {
           "plural": true,
           "selections": [
             {
-              "alias": null,
+              "alias": "version",
               "args": null,
               "concreteType": "DatasetVersion",
               "kind": "LinkedField",
@@ -122,13 +122,6 @@ return {
                   "kind": "ScalarField",
                   "name": "createdAt",
                   "storageKey": null
-                },
-                {
-                  "alias": null,
-                  "args": null,
-                  "kind": "ScalarField",
-                  "name": "__typename",
-                  "storageKey": null
                 }
               ],
               "storageKey": null
@@ -138,6 +131,24 @@ return {
               "args": null,
               "kind": "ScalarField",
               "name": "cursor",
+              "storageKey": null
+            },
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "DatasetVersion",
+              "kind": "LinkedField",
+              "name": "node",
+              "plural": false,
+              "selections": [
+                {
+                  "alias": null,
+                  "args": null,
+                  "kind": "ScalarField",
+                  "name": "__typename",
+                  "storageKey": null
+                }
+              ],
               "storageKey": null
             }
           ],
@@ -178,6 +189,6 @@ return {
 };
 })();
 
-(node as any).hash = "37e453bc58759a1e89bc5862c460de6b";
+(node as any).hash = "f91689498f96b97a3f711569f9e071d9";
 
 export default node;
