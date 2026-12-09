@@ -1,5 +1,4 @@
 import base64
-import json
 import logging
 import re
 from typing import Any, Dict, List, Type, cast
@@ -16,6 +15,11 @@ from ...prompts import (
 )
 from ...registries import register_adapter, register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
+from ..chat_completions import (
+    extract_structured_output,
+    extract_text_content,
+    extract_tool_call_arguments,
+)
 from ..json_schema import close_objects
 from .factories import OpenAIClientWrapper, create_azure_openai_client, create_openai_client
 
@@ -100,10 +104,9 @@ class OpenAIAdapter(BaseLLMAdapter):
             response = self.client.chat.completions.create(
                 model=self.model_name, messages=messages, **kwargs
             )
-            content = response.choices[0].message.content
-            if content is None:
-                raise ValueError("OpenAI returned None content")
-            return cast(str, content)
+            return extract_text_content(
+                response, "OpenAI", empty_message="OpenAI returned None content"
+            )
         except Exception as e:
             logger.error(f"OpenAI completion failed: {e}")
             raise
@@ -120,10 +123,9 @@ class OpenAIAdapter(BaseLLMAdapter):
             response = await self.client.chat.completions.create(
                 model=self.model_name, messages=messages, **kwargs
             )
-            content = response.choices[0].message.content
-            if content is None:
-                raise ValueError("OpenAI returned None content")
-            return cast(str, content)
+            return extract_text_content(
+                response, "OpenAI", empty_message="OpenAI returned None content"
+            )
         except Exception as e:
             logger.error(f"OpenAI async completion failed: {e}")
             raise
@@ -267,10 +269,9 @@ class OpenAIAdapter(BaseLLMAdapter):
             response_format=response_format,
             **kwargs,
         )
-        content = response.choices[0].message.content
-        if content is None:
-            raise ValueError("OpenAI returned no content")
-        return cast(Dict[str, Any], json.loads(content))
+        return extract_structured_output(
+            response, "OpenAI", empty_message="OpenAI returned no content"
+        )
 
     def _generate_with_tool_calling(
         self,
@@ -293,16 +294,7 @@ class OpenAIAdapter(BaseLLMAdapter):
             **kwargs,
         )
 
-        tool_calls = response.choices[0].message.tool_calls
-        if not tool_calls:
-            raise ValueError("No tool calls in response")
-
-        tool_call = tool_calls[0]
-        arguments = tool_call.function.arguments
-        if isinstance(arguments, str):
-            return cast(Dict[str, Any], json.loads(arguments))
-        else:
-            return cast(Dict[str, Any], arguments)
+        return extract_tool_call_arguments(response, "OpenAI")
 
     async def _async_generate_with_structured_output(
         self,
@@ -328,10 +320,9 @@ class OpenAIAdapter(BaseLLMAdapter):
             response_format=response_format,
             **kwargs,
         )
-        content = response.choices[0].message.content
-        if content is None:
-            raise ValueError("OpenAI returned no content")
-        return cast(Dict[str, Any], json.loads(content))
+        return extract_structured_output(
+            response, "OpenAI", empty_message="OpenAI returned no content"
+        )
 
     async def _async_generate_with_tool_calling(
         self,
@@ -354,16 +345,7 @@ class OpenAIAdapter(BaseLLMAdapter):
             **kwargs,
         )
 
-        tool_calls = response.choices[0].message.tool_calls
-        if not tool_calls:
-            raise ValueError("No tool calls in response")
-
-        tool_call = tool_calls[0]
-        arguments = tool_call.function.arguments
-        if isinstance(arguments, str):
-            return cast(Dict[str, Any], json.loads(arguments))
-        else:
-            return cast(Dict[str, Any], arguments)
+        return extract_tool_call_arguments(response, "OpenAI")
 
     @property
     def model_name(self) -> str:
