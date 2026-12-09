@@ -79,6 +79,7 @@ import { useTracingContext } from "@phoenix/contexts/TracingContext";
 import { TraceSpanAnnotationTooltipFilterActions } from "@phoenix/pages/project/AnnotationTooltipFilterActions";
 import { MetadataTableCell } from "@phoenix/pages/project/MetadataTableCell";
 import { useTracePagination } from "@phoenix/pages/trace/TracePaginationContext";
+import { withFilterConditionParam } from "@phoenix/utils/filterConditionUtils";
 import { getTraceDetailsPath } from "@phoenix/utils/urlUtils";
 
 import type {
@@ -88,7 +89,6 @@ import type {
 } from "./__generated__/TracesTable_spans.graphql";
 import type { TracesTableQuery } from "./__generated__/TracesTableQuery.graphql";
 import { DEFAULT_PAGE_SIZE } from "./constants";
-import { withFilterConditionParam } from "./filterConditionParam";
 import {
   SpanInputValueTooltipCell,
   SpanOutputValueTooltipCell,

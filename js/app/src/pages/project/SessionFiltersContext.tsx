@@ -9,9 +9,10 @@ import {
 import { useSearchParams } from "react-router";
 
 import { SESSION_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
-import { joinFilterConditions } from "@phoenix/utils/filterConditionUtils";
-
-import { readFilterConditionParam } from "./filterConditionParam";
+import {
+  joinFilterConditions,
+  readFilterConditionParam,
+} from "@phoenix/utils/filterConditionUtils";
 
 export type SessionFiltersContextType = {
   filterCondition: string;

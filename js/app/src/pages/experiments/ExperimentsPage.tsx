@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
-import { graphql, useLazyLoadQuery } from "react-relay";
+import { graphql } from "react-relay";
 import { Group, Panel } from "react-resizable-panels";
-import { Outlet, useParams } from "react-router";
-import invariant from "tiny-invariant";
+import { Outlet, useLoaderData } from "react-router";
 
 import {
   Button,
@@ -20,37 +19,39 @@ import {
   useMetricChartsLayout,
 } from "@phoenix/components/chart";
 import { TableSkeleton } from "@phoenix/components/table";
+import { useOwnedPreloadedQuery } from "@phoenix/hooks";
 
 import type { ExperimentsPageQuery } from "./__generated__/ExperimentsPageQuery.graphql";
 import { ExperimentsEmpty } from "./ExperimentsEmpty";
+import type { experimentsLoader } from "./experimentsLoader";
 import {
   ExperimentsMetricsCharts,
   useAreExperimentsMetricChartsShown,
 } from "./ExperimentsMetricsCharts";
 import { ExperimentsTable } from "./ExperimentsTable";
 
-export function ExperimentsPage() {
-  const { datasetId } = useParams();
-  invariant(datasetId, "datasetId is required to view experiments");
-  // We use a lazyLoadQuery here due to the fact that there is an issue with Relay connections
-  // @see https://github.com/facebook/relay/issues/4875#issuecomment-3138533719
-  const data = useLazyLoadQuery<ExperimentsPageQuery>(
-    graphql`
-      query ExperimentsPageQuery($datasetId: ID!) {
-        dataset: node(id: $datasetId) {
-          id
-          ... on Dataset {
-            experimentCount
-          }
-          ...ExperimentsTableFragment
-        }
+export const ExperimentsPageQueryNode = graphql`
+  query ExperimentsPageQuery(
+    $datasetId: ID!
+    $experimentFilterCondition: String
+  ) {
+    dataset: node(id: $datasetId) {
+      id
+      ... on Dataset {
+        experimentCount
       }
-    `,
-    {
-      datasetId,
-    },
-    { fetchPolicy: "store-and-network" }
-  );
+      ...ExperimentsTableFragment
+        @arguments(experimentFilterCondition: $experimentFilterCondition)
+    }
+  }
+`;
+
+export function ExperimentsPage() {
+  const { queryRef, urlFilter } = useLoaderData<typeof experimentsLoader>();
+  const data = useOwnedPreloadedQuery<ExperimentsPageQuery>({
+    query: ExperimentsPageQueryNode,
+    queryRef,
+  });
 
   if (!data.dataset?.experimentCount) {
     return <ExperimentsEmpty />;
@@ -60,7 +61,13 @@ export function ExperimentsPage() {
     <>
       <ExperimentsMetricChartsPanelGroup>
         <ErrorBoundary fallback={ErrorBoundaryFallback}>
-          <ExperimentsTable dataset={data.dataset} />
+          <ExperimentsTable
+            dataset={data.dataset}
+            appliedFilterCondition={
+              queryRef.variables.experimentFilterCondition ?? null
+            }
+            urlFilter={urlFilter}
+          />
         </ErrorBoundary>
       </ExperimentsMetricChartsPanelGroup>
       <Suspense>
