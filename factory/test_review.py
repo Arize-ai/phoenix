@@ -10,6 +10,7 @@ from unittest.mock import Mock, call
 import github_app
 import pytest
 import review
+from anthropic._response import BinaryAPIResponse
 
 HEAD_SHA = "1" * 40
 START_SESSION = review.start_session
@@ -243,7 +244,9 @@ def test_workflow_posts_a_comment_review_only_to_the_pinned_pr(
                 filename="../unsafe.mp4", id="unrelated-file", downloadable=True, size_bytes=12
             ),
         ]
-        files.files.download.return_value.content = b"\x00\x00\x00\x0cftypmp42"
+        download = Mock(spec=BinaryAPIResponse)
+        download.read.return_value = b"\x00\x00\x00\x0cftypmp42"
+        files.files.download.return_value = download
         monkeypatch.setenv("GITHUB_RUN_ID", "12345")
         monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "outputs"))
     if outcome == "untrusted-destination":
