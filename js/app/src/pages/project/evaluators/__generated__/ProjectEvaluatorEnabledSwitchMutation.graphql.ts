@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<9b929897815391fe356f99cda3ec1e2a>>
+ * @generated SignedSource<<c8380d9de5939bd189eb8b38685d6609>>
  * @lightSyntaxTransform
  */
 
@@ -28,6 +28,7 @@ export type ProjectEvaluatorEnabledSwitchMutation$data = {
         readonly runningCount: number;
         readonly status: ProjectEvaluatorRunStatus;
       };
+      readonly updatedAt: string;
     };
   };
 };
@@ -79,6 +80,13 @@ v1 = [
             "args": null,
             "kind": "ScalarField",
             "name": "enabled",
+            "storageKey": null
+          },
+          {
+            "alias": null,
+            "args": null,
+            "kind": "ScalarField",
+            "name": "updatedAt",
             "storageKey": null
           },
           {
@@ -152,16 +160,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "5aff32432fd054e5a2e1af57f45bdf61",
+    "cacheID": "9927f43342aef95b76b7da7825e11586",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorEnabledSwitchMutation",
     "operationKind": "mutation",
-    "text": "mutation ProjectEvaluatorEnabledSwitchMutation(\n  $input: SetProjectEvaluatorEnabledInput!\n) {\n  setProjectEvaluatorEnabled(input: $input) {\n    evaluator {\n      id\n      enabled\n      runSummary {\n        status\n        queuedCount\n        runningCount\n        clearedCount\n        oldestWaitingOrRetryingAt\n      }\n    }\n  }\n}\n"
+    "text": "mutation ProjectEvaluatorEnabledSwitchMutation(\n  $input: SetProjectEvaluatorEnabledInput!\n) {\n  setProjectEvaluatorEnabled(input: $input) {\n    evaluator {\n      id\n      enabled\n      updatedAt\n      runSummary {\n        status\n        queuedCount\n        runningCount\n        clearedCount\n        oldestWaitingOrRetryingAt\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "df8cc1b9d891644505ee5a4819603244";
+(node as any).hash = "64ae3ddd61eeed021c37671e2416b161";
 
 export default node;
