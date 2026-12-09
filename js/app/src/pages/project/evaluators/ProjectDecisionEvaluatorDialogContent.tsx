@@ -182,7 +182,6 @@ function ProjectDecisionEvaluatorLayout({
         error={error}
         errorTitle={ERROR_TITLES[submitLabel]}
         banner={showValidationError ? <EvaluatorValidationBanner /> : null}
-        contentGap="var(--global-dimension-size-100)"
         renderInputVariables={(form) => (
           <EvaluatorInputVariablesProvider variables={[...variables]}>
             {form}

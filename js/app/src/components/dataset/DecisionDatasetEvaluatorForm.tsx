@@ -14,6 +14,7 @@ import {
   DecisionEvaluatorValidationError,
   useDecisionEvaluatorSave,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorSave";
+import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
@@ -111,6 +112,11 @@ function DecisionDatasetEvaluatorFormContent({
       }
     `);
 
+  const title = useDatasetEvaluatorDialogTitle({
+    mode: isEditing ? "update" : "create",
+    kindLabel: "decision",
+  });
+
   const onSubmit = async () => {
     if (!isDraftReady) return;
     setSubmitError(undefined);
@@ -159,9 +165,7 @@ function DecisionDatasetEvaluatorFormContent({
       }}
     >
       <EvaluatorFormDialogContent
-        title={
-          isEditing ? "Edit Decision Evaluator" : "Create Decision Evaluator"
-        }
+        title={title}
         submitLabel={isEditing ? "Update" : "Create"}
         onSubmit={() => void onSubmit()}
         isSubmitting={isSubmitting}

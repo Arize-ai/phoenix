@@ -132,9 +132,9 @@ test.describe.serial("Server Evaluators", () => {
       .first()
       .click();
 
-    // Verify the Create LLM Evaluator dialog opens with prefilled template
+    // Verify the Create new LLM evaluator dialog opens with prefilled template
     await expect(
-      page.getByRole("heading", { name: "Create LLM Evaluator" })
+      page.getByRole("heading", { name: "Create new LLM evaluator" })
     ).toBeVisible();
 
     // Update the name to our unique test name
@@ -173,9 +173,9 @@ test.describe.serial("Server Evaluators", () => {
     // Wait for submenu to appear and click "exact_match"
     await page.getByRole("menuitem", { name: /exact_match/i }).click();
 
-    // Verify the Create Built-in Code Evaluator dialog opens
+    // Verify the Add built-in evaluator dialog opens
     await expect(
-      page.getByRole("heading", { name: "Create Built-in Code Evaluator" })
+      page.getByRole("heading", { name: /^Add built-in evaluator/ })
     ).toBeVisible();
 
     // Update the name to our unique test name
@@ -183,18 +183,17 @@ test.describe.serial("Server Evaluators", () => {
     await nameInput.clear();
     await nameInput.fill(prebuiltCodeEvaluatorName);
 
-    // Fill in the required Expected field (allowsCustomValue ComboBox)
-    await page
-      .getByRole("combobox", { name: "Expected path mapping" })
-      .fill("input.question");
+    // The path fields are CodeMirror editors, so a path is typed into them.
+    await page.getByRole("textbox", { name: "Expected path mapping" }).click();
+    await page.keyboard.insertText("input.question");
+    await page.getByRole("textbox", { name: "Actual path mapping" }).click();
+    await page.keyboard.insertText("input.context");
 
-    // Fill in the required Actual field (allowsCustomValue ComboBox)
+    // Click Add evaluator button
     await page
-      .getByRole("combobox", { name: "Actual path mapping" })
-      .fill("input.context");
-
-    // Click Create button
-    await page.getByRole("button", { name: "Create" }).click();
+      .getByRole("dialog")
+      .getByRole("button", { name: "Add evaluator" })
+      .click();
 
     // Wait for dialog to close
     await expect(page.getByTestId("dialog")).not.toBeVisible();
@@ -226,19 +225,18 @@ test.describe.serial("Server Evaluators", () => {
     // Click "Edit" from the menu
     await page.getByRole("menuitem", { name: "Edit" }).click();
 
-    // Verify the Edit Built-in Code Evaluator dialog opens
+    // Verify the Edit built-in evaluator dialog opens
     await expect(
-      page.getByRole("heading", { name: "Edit Built-in Code Evaluator" })
+      page.getByRole("heading", { name: /^Edit built-in evaluator/ })
     ).toBeVisible();
 
-    // Find the Expected field's input mode selector and verify it exists
-    // The SwitchableEvaluatorInput has a mode toggle (path vs literal)
-    const expectedLabel = page.getByText("Expected", { exact: true });
-    await expect(expectedLabel).toBeVisible();
-
-    // Find the Actual field and verify it exists
-    const actualLabel = page.getByText("Actual", { exact: true });
-    await expect(actualLabel).toBeVisible();
+    // The saved paths load back into their path fields.
+    await expect(
+      page.getByRole("textbox", { name: "Expected path mapping" })
+    ).toHaveText("input.question");
+    await expect(
+      page.getByRole("textbox", { name: "Actual path mapping" })
+    ).toHaveText("input.context");
 
     // Find and verify the case sensitive switch exists
     const caseSensitiveSwitch = page.getByRole("switch", {
@@ -277,14 +275,12 @@ test.describe.serial("Server Evaluators", () => {
     // Click Add evaluator button
     await page.getByRole("button", { name: "Add evaluator" }).click();
 
-    // Select "Create new LLM evaluator" from the dropdown
-    await page
-      .getByRole("menuitem", { name: "Create new LLM evaluator" })
-      .click();
+    // Select "New LLM evaluator" from the dropdown
+    await page.getByRole("menuitem", { name: "New LLM evaluator" }).click();
 
-    // Verify the Create LLM Evaluator dialog opens
+    // Verify the Create new LLM evaluator dialog opens
     await expect(
-      page.getByRole("heading", { name: "Create LLM Evaluator" })
+      page.getByRole("heading", { name: "Create new LLM evaluator" })
     ).toBeVisible();
 
     // Fill in the evaluator name
@@ -349,9 +345,9 @@ test.describe.serial("Server Evaluators", () => {
     // Click "Edit" from the menu
     await page.getByRole("menuitem", { name: "Edit" }).click();
 
-    // Verify the Edit LLM Evaluator dialog opens
+    // Verify the Edit LLM evaluator dialog opens
     await expect(
-      page.getByRole("heading", { name: "Edit LLM Evaluator" })
+      page.getByRole("heading", { name: /^Edit LLM evaluator/ })
     ).toBeVisible();
 
     // Update the description
@@ -397,9 +393,9 @@ test.describe.serial("Server Evaluators", () => {
     // Click "Edit" from the menu
     await page.getByRole("menuitem", { name: "Edit" }).click();
 
-    // Verify the Edit LLM Evaluator dialog opens
+    // Verify the Edit LLM evaluator dialog opens
     await expect(
-      page.getByRole("heading", { name: "Edit LLM Evaluator" })
+      page.getByRole("heading", { name: /^Edit LLM evaluator/ })
     ).toBeVisible();
 
     // Verify the updated description is present

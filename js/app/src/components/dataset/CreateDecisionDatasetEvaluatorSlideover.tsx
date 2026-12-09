@@ -28,7 +28,7 @@ export const CreateDecisionDatasetEvaluatorSlideover = ({
   return (
     <ViewportModalOverlay {...props}>
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Create decision evaluator">
+        <Dialog aria-label="Create new decision evaluator">
           {({ close }) => (
             <Suspense fallback={<Loading />}>
               {datasetId && (

@@ -31,7 +31,6 @@ export const EvaluatorFormDialogContent = ({
   right,
   renderInputVariables,
   submitButtonProps,
-  contentGap = "var(--global-dimension-size-200)",
 }: {
   title: string;
   submitLabel: string;
@@ -54,7 +53,6 @@ export const EvaluatorFormDialogContent = ({
   right: ReactNode;
   renderInputVariables: (form: ReactNode) => ReactNode;
   submitButtonProps?: { [key: `data-${string}`]: string };
-  contentGap?: string;
 }) => {
   return (
     <DialogContent>
@@ -76,7 +74,7 @@ export const EvaluatorFormDialogContent = ({
           flex-direction: column;
           flex: 1;
           min-height: 0;
-          gap: ${contentGap};
+          gap: var(--global-dimension-size-200);
           overflow: auto;
         `}
       >

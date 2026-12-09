@@ -16,6 +16,7 @@ import {
   commitAsync,
   readDecisionEvaluatorData,
 } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
+import { getEditEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
@@ -96,7 +97,7 @@ function getEditProjectEvaluatorTitle({
 }): string {
   const kindLabel =
     kind === "LLM" ? "LLM" : kind === "DECISION" ? "decision" : "code";
-  return `Edit ${kindLabel} evaluator “${name}”`;
+  return getEditEvaluatorTitle({ kindLabel, name });
 }
 
 export function EditProjectEvaluatorSlideover({

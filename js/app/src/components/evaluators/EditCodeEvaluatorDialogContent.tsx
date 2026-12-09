@@ -36,6 +36,7 @@ import {
   extractRequiredCodeEvaluatorVariables,
 } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
@@ -433,12 +434,11 @@ export const EditCodeEvaluatorDialogContent = ({
   };
   // eslint-disable-next-line react/refs
   handleSubmitRef.current = handleSubmit;
+  const title = useDatasetEvaluatorDialogTitle({ mode, kindLabel: "code" });
 
   return (
     <EvaluatorFormDialogContent
-      title={
-        mode === "create" ? "Create Code Evaluator" : "Edit Code Evaluator"
-      }
+      title={title}
       submitLabel={mode === "create" ? "Create" : "Update"}
       onCancel={onCancel ? handleCancel : undefined}
       onSubmit={() => void handleSubmit()}

@@ -82,7 +82,6 @@ export const ProjectCodeEvaluatorDialogContent = ({
           ? "Failed to add evaluator"
           : "Failed to update evaluator"
       }
-      contentGap="var(--global-dimension-size-100)"
       renderInputVariables={(form) => (
         <EvaluatorInputVariablesProvider variables={variables}>
           {form}

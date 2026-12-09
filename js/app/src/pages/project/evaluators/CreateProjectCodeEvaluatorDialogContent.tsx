@@ -298,7 +298,6 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       submitHint={gate.submitHint}
       error={error}
       errorTitle="Failed to create evaluator"
-      contentGap="var(--global-dimension-size-100)"
       banner={
         <>
           {hasNoSandboxConfigs ? (
@@ -311,8 +310,8 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
                 </LinkButton>
               }
             >
-              No sandboxes configured. Configure a sandbox before creating a
-              code evaluator.
+              No sandboxes configured. Configure a sandbox before creating,
+              testing, or executing a code evaluator.
             </Alert>
           ) : null}
           {isInitialSandboxUnavailable &&

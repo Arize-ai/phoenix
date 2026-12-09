@@ -52,7 +52,7 @@ describe("AddEvaluatorMenuContents", () => {
     });
     const item = Array.from(
       document.querySelectorAll('[role="menuitem"]')
-    ).find((el) => el.textContent?.includes("Create new decision evaluator"));
+    ).find((el) => el.textContent?.includes("New decision evaluator"));
     expect(item).toBeDefined();
     await act(async () => (item as HTMLElement).click());
     expect(handlers.onCreateDecisionEvaluator).toHaveBeenCalledOnce();

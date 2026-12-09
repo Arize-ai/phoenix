@@ -215,12 +215,12 @@ export const AddEvaluatorMenuContents = ({
       }}
     >
       <MenuSection>
-        <MenuSectionTitle title="New LLM evaluator" />
+        <MenuSectionTitle title="LLM" />
         <MenuItem
           leadingContent={<Icon svg={<Icons.Plus />} />}
           id="createEvaluator"
         >
-          Create new LLM evaluator
+          New LLM evaluator
         </MenuItem>
         <LLMEvaluatorTemplateSubmenu
           query={query}
@@ -232,21 +232,12 @@ export const AddEvaluatorMenuContents = ({
         </LLMEvaluatorTemplateSubmenu>
       </MenuSection>
       <MenuSection>
-        <MenuSectionTitle title="New decision evaluator" />
-        <MenuItem
-          leadingContent={<Icon svg={<Icons.Plus />} />}
-          id="createDecisionEvaluator"
-        >
-          Create new decision evaluator
-        </MenuItem>
-      </MenuSection>
-      <MenuSection>
-        <MenuSectionTitle title="New code evaluator" />
+        <MenuSectionTitle title="Code" />
         <MenuItem
           leadingContent={<Icon svg={<Icons.Plus />} />}
           id="createCodeEvaluator"
         >
-          Create new code evaluator
+          New code evaluator
         </MenuItem>
         <CodeEvaluatorTemplateSubmenu
           query={query}
@@ -256,6 +247,15 @@ export const AddEvaluatorMenuContents = ({
             Use built-in code evaluator
           </MenuItem>
         </CodeEvaluatorTemplateSubmenu>
+      </MenuSection>
+      <MenuSection>
+        <MenuSectionTitle title="Decision" />
+        <MenuItem
+          leadingContent={<Icon svg={<Icons.Plus />} />}
+          id="createDecisionEvaluator"
+        >
+          New decision evaluator
+        </MenuItem>
       </MenuSection>
     </Menu>
   );

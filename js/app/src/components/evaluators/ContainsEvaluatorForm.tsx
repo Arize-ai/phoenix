@@ -1,153 +1,51 @@
-import { useCallback, useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useBuiltInEvaluatorValidator } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
+import { BuiltInEvaluatorInputField } from "@phoenix/components/evaluators/BuiltInEvaluatorInputField";
+import { BuiltInEvaluatorSettingSwitch } from "@phoenix/components/evaluators/BuiltInEvaluatorSettingSwitch";
 
-import { Flex, Label, Switch, Text } from "@phoenix/components";
-import { BuiltInEvaluatorOutputConfig } from "@phoenix/components/evaluators/BuiltInEvaluatorOutputConfig";
-import { ContainsEvaluatorCodeBlock } from "@phoenix/components/evaluators/ContainsEvaluatorCodeBlock";
-import { useFlattenedEvaluatorInputKeys } from "@phoenix/components/evaluators/EvaluatorInputMapping";
-import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/SwitchableEvaluatorInput";
-import {
-  useEvaluatorStore,
-  useEvaluatorStoreInstance,
-} from "@phoenix/contexts/EvaluatorContext/useEvaluatorStore";
+const VALIDATED_FIELD_NAMES = [
+  "pathMapping.text",
+  "literalMapping.text",
+  "pathMapping.words",
+  "literalMapping.words",
+] as const;
 
-const useContainsEvaluatorForm = () => {
-  const store = useEvaluatorStoreInstance();
-  const { pathMapping, literalMapping } = useEvaluatorStore(
-    (state) => state.evaluator.inputMapping
-  );
-  const form = useForm({
-    defaultValues: { pathMapping, literalMapping },
-    mode: "onChange",
+export const ContainsEvaluatorInputs = () => (
+  <>
+    <BuiltInEvaluatorInputField
+      variableName="text"
+      label="Text"
+      literalPlaceholder="Enter literal text value"
+      isRequired
+    />
+    <BuiltInEvaluatorInputField
+      variableName="words"
+      label="Words"
+      defaultMode="literal"
+      literalPlaceholder="e.g. word1, word2, word3"
+      isRequired
+    />
+  </>
+);
+
+export const ContainsEvaluatorSettings = () => {
+  useBuiltInEvaluatorValidator({
+    validatorKey: "containsFields",
+    fieldNames: VALIDATED_FIELD_NAMES,
   });
-  const subscribe = form.subscribe;
-  useEffect(() => {
-    return subscribe({
-      formState: { isValid: true, values: true },
-      callback({ values: { pathMapping, literalMapping }, isValid }) {
-        if (!isValid) {
-          return;
-        }
-        const { setPathMapping, setLiteralMapping } = store.getState();
-        setPathMapping({ ...pathMapping });
-        setLiteralMapping({ ...literalMapping });
-      },
-    });
-  }, [subscribe, store]);
-  return form;
-};
-
-export const ContainsEvaluatorForm = () => {
-  const { control, getValues, setValue, trigger } = useContainsEvaluatorForm();
-  const store = useEvaluatorStoreInstance();
-  const [containsTextPath, setContainsTextPath] = useState<string>(
-    () => getValues("pathMapping.text") ?? ""
-  );
-  const evaluatorMappingSource = useEvaluatorStore(
-    (state) => state.evaluatorMappingSource
-  );
-  const allExampleKeys = useFlattenedEvaluatorInputKeys({
-    evaluatorMappingSource,
-  });
-
-  // Register validator for required SwitchableEvaluatorInput fields.
-  // Triggering both path and literal names is safe because only the
-  // mounted Controller is registered with RHF at any time.
-  const triggerValidation = useCallback(async () => {
-    return trigger([
-      "pathMapping.text",
-      "literalMapping.text",
-      "pathMapping.words",
-      "literalMapping.words",
-    ]);
-  }, [trigger]);
-  useEffect(() => {
-    const unregister = store
-      .getState()
-      .registerValidator("containsFields", triggerValidation);
-    return unregister;
-  }, [store, triggerValidation]);
-
   return (
-    <Flex direction="column" gap="size-200">
-      <Flex direction="column" gap="size-100">
-        <SwitchableEvaluatorInput
-          fieldName="text"
-          label="Text"
-          control={control}
-          getValues={getValues}
-          setValue={setValue}
-          pathOptions={allExampleKeys}
-          pathPlaceholder="Map an example field to Text"
-          literalPlaceholder="Enter literal text value"
-          pathInputValue={containsTextPath}
-          onPathInputChange={setContainsTextPath}
-          isRequired
-        />
-        <SwitchableEvaluatorInput
-          fieldName="words"
-          label="Words"
-          defaultMode="literal"
-          control={control}
-          getValues={getValues}
-          setValue={setValue}
-          pathOptions={allExampleKeys}
-          pathPlaceholder="Map an example field to Words"
-          literalPlaceholder="e.g. word1, word2, word3"
-          isRequired
-        />
-        <Controller
-          name="literalMapping.case_sensitive"
-          control={control}
-          defaultValue={false}
-          render={({ field }) => (
-            <Switch
-              {...field}
-              value={String(field.value ?? "")}
-              onChange={(value) => field.onChange(value)}
-              isSelected={Boolean(
-                typeof field.value === "boolean"
-                  ? field.value
-                  : typeof field.value === "string"
-                    ? field.value.toLowerCase() === "true"
-                    : false
-              )}
-            >
-              <Label>Case sensitive</Label>
-              <Text slot="description">
-                Whether to match the words case sensitive.
-              </Text>
-            </Switch>
-          )}
-        />
-        <Controller
-          name="literalMapping.require_all"
-          control={control}
-          defaultValue={false}
-          render={({ field }) => (
-            <Switch
-              {...field}
-              value={String(field.value ?? "")}
-              onChange={(value) => field.onChange(value)}
-              isSelected={Boolean(
-                typeof field.value === "boolean"
-                  ? field.value
-                  : typeof field.value === "string"
-                    ? field.value.toLowerCase() === "true"
-                    : false
-              )}
-            >
-              <Label>Require all</Label>
-              <Text slot="description">
-                Whether to require all words in the list to be present in the
-                text. If false, any word in the list can be present in the text.
-              </Text>
-            </Switch>
-          )}
-        />
-      </Flex>
-      <BuiltInEvaluatorOutputConfig />
-      <ContainsEvaluatorCodeBlock />
-    </Flex>
+    <>
+      <BuiltInEvaluatorSettingSwitch
+        argumentName="case_sensitive"
+        label="Case sensitive"
+        description="Whether to match the words case sensitive."
+        defaultValue={false}
+      />
+      <BuiltInEvaluatorSettingSwitch
+        argumentName="require_all"
+        label="Require all"
+        description="Whether to require all words in the list to be present in the text. If false, any word in the list can be present in the text."
+        defaultValue={false}
+      />
+    </>
   );
 };

@@ -80,7 +80,7 @@ export const CreateCodeDatasetEvaluatorSlideover = ({
       onOpenChange={handleOpenChange}
     >
       <ViewportModal size="fullscreen">
-        <Dialog>
+        <Dialog aria-label="Create new code evaluator">
           {({ close }) => (
             <Suspense fallback={<Loading />}>
               <CreateCodeEvaluatorDialog
@@ -269,7 +269,6 @@ const CreateCodeEvaluatorDialog = ({
           onEvaluatorCreated?.(createdId);
           notifySuccess({
             title: "Evaluator created",
-            message: "The code evaluator has been added to the dataset.",
           });
           onDirtyChange?.(false);
           onClose();

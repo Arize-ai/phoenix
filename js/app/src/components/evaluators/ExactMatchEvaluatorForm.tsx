@@ -1,131 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useBuiltInEvaluatorValidator } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
+import { BuiltInEvaluatorInputField } from "@phoenix/components/evaluators/BuiltInEvaluatorInputField";
+import { BuiltInEvaluatorSettingSwitch } from "@phoenix/components/evaluators/BuiltInEvaluatorSettingSwitch";
 
-import { Flex, Label, Switch, Text } from "@phoenix/components";
-import { BuiltInEvaluatorOutputConfig } from "@phoenix/components/evaluators/BuiltInEvaluatorOutputConfig";
-import { useFlattenedEvaluatorInputKeys } from "@phoenix/components/evaluators/EvaluatorInputMapping";
-import { ExactMatchEvaluatorCodeBlock } from "@phoenix/components/evaluators/ExactMatchEvaluatorCodeBlock";
-import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/SwitchableEvaluatorInput";
-import {
-  useEvaluatorStore,
-  useEvaluatorStoreInstance,
-} from "@phoenix/contexts/EvaluatorContext/useEvaluatorStore";
+const VALIDATED_FIELD_NAMES = [
+  "pathMapping.expected",
+  "literalMapping.expected",
+  "pathMapping.actual",
+  "literalMapping.actual",
+] as const;
 
-const useExactMatchEvaluatorForm = () => {
-  const store = useEvaluatorStoreInstance();
-  const { pathMapping, literalMapping } = useEvaluatorStore(
-    (state) => state.evaluator.inputMapping
-  );
-  const form = useForm({
-    defaultValues: { pathMapping, literalMapping },
-    mode: "onChange",
+export const ExactMatchEvaluatorInputs = () => (
+  <>
+    <BuiltInEvaluatorInputField
+      variableName="expected"
+      label="Expected"
+      literalPlaceholder="Enter expected value"
+      isRequired
+    />
+    <BuiltInEvaluatorInputField
+      variableName="actual"
+      label="Actual"
+      literalPlaceholder="Enter actual value"
+      isRequired
+    />
+  </>
+);
+
+export const ExactMatchEvaluatorSettings = () => {
+  useBuiltInEvaluatorValidator({
+    validatorKey: "exactMatchFields",
+    fieldNames: VALIDATED_FIELD_NAMES,
   });
-  const subscribe = form.subscribe;
-  useEffect(() => {
-    return subscribe({
-      formState: { isValid: true, values: true },
-      callback({ values: { pathMapping, literalMapping }, isValid }) {
-        if (!isValid) {
-          return;
-        }
-        const { setPathMapping, setLiteralMapping } = store.getState();
-        setPathMapping({ ...pathMapping });
-        setLiteralMapping({ ...literalMapping });
-      },
-    });
-  }, [subscribe, store]);
-  return form;
-};
-
-export const ExactMatchEvaluatorForm = () => {
-  const { control, getValues, setValue, trigger } =
-    useExactMatchEvaluatorForm();
-  const store = useEvaluatorStoreInstance();
-  const [expectedPath, setExpectedPath] = useState<string>(
-    () => getValues("pathMapping.expected") ?? ""
-  );
-  const [actualPath, setActualPath] = useState<string>(
-    () => getValues("pathMapping.actual") ?? ""
-  );
-  const evaluatorMappingSource = useEvaluatorStore(
-    (state) => state.evaluatorMappingSource
-  );
-  const allExampleKeys = useFlattenedEvaluatorInputKeys({
-    evaluatorMappingSource,
-  });
-
-  // Register validator for required SwitchableEvaluatorInput fields.
-  const triggerValidation = useCallback(async () => {
-    return trigger([
-      "pathMapping.expected",
-      "literalMapping.expected",
-      "pathMapping.actual",
-      "literalMapping.actual",
-    ]);
-  }, [trigger]);
-  useEffect(() => {
-    const unregister = store
-      .getState()
-      .registerValidator("exactMatchFields", triggerValidation);
-    return unregister;
-  }, [store, triggerValidation]);
-
   return (
-    <Flex direction="column" gap="size-200">
-      <Flex direction="column" gap="size-100">
-        <SwitchableEvaluatorInput
-          fieldName="expected"
-          label="Expected"
-          control={control}
-          getValues={getValues}
-          setValue={setValue}
-          pathOptions={allExampleKeys}
-          pathPlaceholder="Map an example field to Expected"
-          literalPlaceholder="Enter expected value"
-          pathInputValue={expectedPath}
-          onPathInputChange={setExpectedPath}
-          isRequired
-        />
-        <SwitchableEvaluatorInput
-          fieldName="actual"
-          label="Actual"
-          control={control}
-          getValues={getValues}
-          setValue={setValue}
-          pathOptions={allExampleKeys}
-          pathPlaceholder="Map an example field to Actual"
-          literalPlaceholder="Enter actual value"
-          pathInputValue={actualPath}
-          onPathInputChange={setActualPath}
-          isRequired
-        />
-        <Controller
-          name="literalMapping.case_sensitive"
-          control={control}
-          defaultValue={true}
-          render={({ field }) => (
-            <Switch
-              {...field}
-              value={String(field.value ?? "")}
-              onChange={(value) => field.onChange(value)}
-              isSelected={Boolean(
-                typeof field.value === "boolean"
-                  ? field.value
-                  : typeof field.value === "string"
-                    ? field.value.toLowerCase() === "true"
-                    : true
-              )}
-            >
-              <Label>Case sensitive</Label>
-              <Text slot="description">
-                Whether comparison is case-sensitive.
-              </Text>
-            </Switch>
-          )}
-        />
-      </Flex>
-      <BuiltInEvaluatorOutputConfig />
-      <ExactMatchEvaluatorCodeBlock />
-    </Flex>
+    <BuiltInEvaluatorSettingSwitch
+      argumentName="case_sensitive"
+      label="Case sensitive"
+      description="Whether comparison is case-sensitive."
+      defaultValue={true}
+    />
   );
 };

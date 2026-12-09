@@ -129,7 +129,7 @@ export const ProjectLlmEvaluatorFormSections = (
 ) => {
   return (
     <>
-      <EvaluatorNameAndDescriptionFields />
+      <EvaluatorNameAndDescriptionFields isNameRequired />
       <ProjectEvaluatorScopeSection {...scopeProps} />
       <LLMEvaluatorForm />
       <ProjectEvaluatorAdvancedSection {...scopeProps} />

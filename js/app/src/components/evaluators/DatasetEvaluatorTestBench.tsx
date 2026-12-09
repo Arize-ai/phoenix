@@ -299,7 +299,7 @@ function DatasetExamplesBench({
               ? formatRecordedRunSummary(summarizeRecordedRuns(entries))
               : null,
             "tested against a sample task output",
-            "previews are not saved",
+            "previews are not saved to the dataset",
           ]}
           blocker={runBlocker}
           runError={runError}
