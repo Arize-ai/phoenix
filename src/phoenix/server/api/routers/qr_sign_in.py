@@ -31,7 +31,11 @@ from phoenix.auth import (
     delete_qr_sign_in_claim_cookie,
     set_qr_sign_in_claim_cookie,
 )
-from phoenix.config import get_env_disable_qr_sign_in, get_env_disable_rate_limit
+from phoenix.config import (
+    get_env_disable_qr_sign_in,
+    get_env_disable_rate_limit,
+    get_env_oauth2_grant_expiry,
+)
 from phoenix.db import models
 from phoenix.server.api.routers.auth import create_auth_response
 from phoenix.server.bearer_auth import PhoenixUser
@@ -205,7 +209,17 @@ async def get_qr_sign_in_request(request: Request, request_id: int) -> JSONRespo
             "status": status,
             "claimant_user_agent": qr_sign_in_request.claimant_user_agent,
             "claimant_ip_address": qr_sign_in_request.claimant_ip_address,
-            "claimant_client_name": oauth2_client.name if oauth2_client is not None else None,
+            "claimant_client": (
+                {
+                    "name": oauth2_client.name,
+                    # Any application can register itself under any name. Only a client
+                    # that the deployment registers itself has a name to rely on.
+                    "is_first_party": oauth2_client.is_first_party,
+                    "grant_days": get_env_oauth2_grant_expiry().days,
+                }
+                if oauth2_client is not None
+                else None
+            ),
         },
         headers=_NO_STORE_HEADERS,
     )
@@ -389,7 +403,7 @@ async def _get_device_code_client_id(
     request: Request, *, session: AsyncSession, client_id: str
 ) -> int:
     """Return the id of the OAuth2 client that may redeem a QR code sign-in, or respond 400."""
-    if not getattr(request.app.state, "oauth2_authorization_server_enabled", True):
+    if not getattr(request.app.state, "oauth2_authorization_server_enabled", False):
         raise HTTPException(
             status_code=400,
             detail="Applications cannot sign in with a QR code on this deployment.",

@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { useInterval } from "@phoenix/hooks";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
+import type { QrSignInClaimantClient } from "./qrSignInApi";
 import {
   approveQrSignInRequest,
   createQrSignInRequest,
@@ -30,7 +31,7 @@ export type QrSignInRequestState =
       requestId: number;
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
-      claimantClientName: string | null;
+      claimantClient: QrSignInClaimantClient | null;
     }
   | { status: "approved" }
   | { status: "expired" }
@@ -56,7 +57,7 @@ type QrSignInRequestAction =
       requestId: number;
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
-      claimantClientName: string | null;
+      claimantClient: QrSignInClaimantClient | null;
     }
   | { type: "requestExpired"; requestId: number }
   | { type: "requestApproved"; requestId: number }
@@ -108,7 +109,7 @@ function reduceQrSignInRequestState(
             requestId: action.requestId,
             claimantUserAgent: action.claimantUserAgent,
             claimantIpAddress: action.claimantIpAddress,
-            claimantClientName: action.claimantClientName,
+            claimantClient: action.claimantClient,
           }
         : state;
     case "requestExpired":

@@ -15,14 +15,23 @@ export type ReplacedQrSignInCode = {
   displaySeconds: number;
 };
 
+export type QrSignInClaimantClient = {
+  /** The name that the application registered for itself */
+  name: string;
+  /** Whether the Phoenix deployment registered the application itself */
+  isFirstParty: boolean;
+  /** How long the application stays signed in after approval */
+  grantDays: number;
+};
+
 export type QrSignInRequestStatus =
   | { status: "pending" }
   | {
       status: "claimed";
       claimantUserAgent: string | null;
       claimantIpAddress: string | null;
-      /** The name of the application that scanned the code, or null for a browser */
-      claimantClientName: string | null;
+      /** The application that scanned the code, or null for a browser */
+      claimantClient: QrSignInClaimantClient | null;
     }
   | { status: "approved" }
   /** The request expired or was cancelled */
@@ -57,23 +66,30 @@ export async function fetchQrSignInRequestStatus(
   if (!response.ok) {
     throw new Error("Failed to fetch the sign-in request");
   }
-  const {
-    status,
-    claimant_user_agent,
-    claimant_ip_address,
-    claimant_client_name,
-  } = (await response.json()) as {
-    status: "pending" | "claimed" | "approved";
-    claimant_user_agent: string | null;
-    claimant_ip_address: string | null;
-    claimant_client_name: string | null;
-  };
+  const { status, claimant_user_agent, claimant_ip_address, claimant_client } =
+    (await response.json()) as {
+      status: "pending" | "claimed" | "approved";
+      claimant_user_agent: string | null;
+      claimant_ip_address: string | null;
+      claimant_client: {
+        name: string;
+        is_first_party: boolean;
+        grant_days: number;
+      } | null;
+    };
   return status === "claimed"
     ? {
         status,
         claimantUserAgent: claimant_user_agent,
         claimantIpAddress: claimant_ip_address,
-        claimantClientName: claimant_client_name,
+        claimantClient:
+          claimant_client != null
+            ? {
+                name: claimant_client.name,
+                isFirstParty: claimant_client.is_first_party,
+                grantDays: claimant_client.grant_days,
+              }
+            : null,
       }
     : { status };
 }

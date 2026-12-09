@@ -250,7 +250,7 @@ A signed-in user can sign in a second device, such as a phone or tablet, without
 
 Each code works one time. While the dialog is open, Phoenix replaces the code with a new one every 20 seconds; a ring next to the code shows the time that remains. A sign-in request is cancelled when the dialog is closed, when the user selects **Deny**, when the number is entered incorrectly, and when the user logs out or changes their password. Only a browser session can show a code and approve a sign-in; an API key or an OAuth2 client cannot.
 
-To turn this feature off for all users, set `PHOENIX_DISABLE_QR_SIGN_IN=true`. This can be helpful when every sign-in must go through your identity provider.
+To turn this feature off for all users, set `PHOENIX_DISABLE_QR_SIGN_IN=true`. This can be helpful when every sign-in must go through your identity provider: the feature stays on when `PHOENIX_DISABLE_BASIC_AUTH=true`, and it lets a signed-in user sign in another browser or [an application](#sign-in-an-application-with-a-qr-code) without a new sign-in at the identity provider.
 
 <Note>
 The other device must be able to reach Phoenix at the address shown in the browser of the signed-in device. An address such as `localhost` works on the same computer only.
@@ -280,7 +280,7 @@ The QR code carries a URL of the form `https://<phoenix-host>/qr-sign-in#<code>`
    }
    ```
 
-3. The user enters the number on the signed-in device, which shows the name of the application, and selects **Approve sign-in**.
+3. The user enters the number on the signed-in device and selects **Approve sign-in**. The dialog shows the name of the application and how long it stays signed in. An application that registered itself is marked as unverified, because Phoenix cannot confirm its name.
 4. Request the tokens at the token endpoint every `interval` seconds.
 
    ```bash
@@ -290,7 +290,7 @@ The QR code carries a URL of the form `https://<phoenix-host>/qr-sign-in#<code>`
      -d client_id=<client-id>
    ```
 
-   The response is `400` with `{"error": "authorization_pending"}` until the user approves the request. It is `400` with `{"error": "expired_token"}` when the user denied the request or the request expired. After approval, the response is the same token response as for an authorization code, and the device code cannot be used again.
+   The response is `400` with `{"error": "authorization_pending"}` until the user approves the request. It is `400` with `{"error": "expired_token"}` when the user denied the request or the request expired. After approval, the response is the same token response as for an authorization code, and the device code cannot be used again. The token endpoint limits requests by address and answers `429` when the limit is reached; it does not send the `slow_down` error. Wait longer between requests after a `429`. Applications that share one address, for example behind the same network gateway, share that limit.
 
 To find out whether a Phoenix server supports this sign-in before the claim, read `grant_types_supported` in `/.well-known/oauth-authorization-server`. The device code grant type is listed unless `PHOENIX_DISABLE_QR_SIGN_IN=true`. An application cannot sign in this way when the OAuth2 authorization server is turned off with `PHOENIX_ENABLE_OAUTH2_AUTHORIZATION_SERVER=false`.
 

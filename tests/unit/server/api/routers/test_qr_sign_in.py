@@ -586,7 +586,11 @@ async def test_approved_application_receives_an_oauth2_grant_once(
         )
         status = await signed_in_device.get(f"/auth/qr-sign-in/requests/{request_id}")
         assert status.json()["status"] == "claimed"
-        assert status.json()["claimant_client_name"] == _APPLICATION_NAME
+        assert status.json()["claimant_client"] == {
+            "name": _APPLICATION_NAME,
+            "is_first_party": False,
+            "grant_days": 90,
+        }
 
         awaiting_approval = await _redeem_device_code(
             application_device, device_code=device_code, client_id=client_id

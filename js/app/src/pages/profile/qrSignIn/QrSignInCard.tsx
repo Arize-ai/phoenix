@@ -127,7 +127,7 @@ function QrSignInRequest({
         <QrSignInApprovalForm
           claimantUserAgent={state.claimantUserAgent}
           claimantIpAddress={state.claimantIpAddress}
-          claimantClientName={state.claimantClientName}
+          claimantClient={state.claimantClient}
           onApprove={(confirmationCode) =>
             onApprove({ requestId: state.requestId, confirmationCode })
           }

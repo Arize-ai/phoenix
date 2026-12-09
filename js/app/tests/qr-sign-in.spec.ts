@@ -191,6 +191,10 @@ test.describe("QR code sign-in", () => {
       };
 
     await expect(page.getByText("Application: Phoenix Mobile")).toBeVisible();
+    // The application registered itself, so its name is shown as a claim.
+    await expect(
+      page.getByText("An unverified application asks for access")
+    ).toBeVisible();
     await page
       .getByLabel("Number shown on the other device")
       .fill(confirmationCode);

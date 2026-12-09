@@ -14,6 +14,8 @@ import {
 } from "@phoenix/components";
 import { DialogFooter } from "@phoenix/components/core/dialog";
 
+import type { QrSignInClaimantClient } from "./qrSignInApi";
+
 type ApprovalFormParams = {
   confirmationCode: string;
 };
@@ -25,14 +27,14 @@ type ApprovalFormParams = {
 export function QrSignInApprovalForm({
   claimantUserAgent,
   claimantIpAddress,
-  claimantClientName,
+  claimantClient,
   onApprove,
   onDeny,
 }: {
   claimantUserAgent: string | null;
   claimantIpAddress: string | null;
-  /** The name of the application that scanned the code, or null for a browser */
-  claimantClientName: string | null;
+  /** The application that scanned the code, or null for a browser */
+  claimantClient: QrSignInClaimantClient | null;
   onApprove: (confirmationCode: string) => Promise<void>;
   onDeny: () => void;
 }) {
@@ -53,18 +55,13 @@ export function QrSignInApprovalForm({
             A device scanned the code and now shows a two-digit number. Approve
             the sign-in only if that device is yours.
           </Text>
-          {claimantClientName != null && (
-            <Alert variant="info" title="An application asks for access">
-              The application reports its name as "{claimantClientName}". After
-              you approve it, it can use Phoenix with your account, and it stays
-              signed in after you log out of this browser. You can remove it on
-              the Apps tab of your profile.
-            </Alert>
+          {claimantClient != null && (
+            <ApplicationAccessNotice claimantClient={claimantClient} />
           )}
           <Flex direction="column" gap="size-50">
-            {claimantClientName != null && (
+            {claimantClient != null && (
               <Text color="text-700" size="S">
-                Application: {claimantClientName}
+                Application: {claimantClient.name}
               </Text>
             )}
             <Text color="text-700" size="S">
@@ -122,5 +119,32 @@ export function QrSignInApprovalForm({
         </Button>
       </DialogFooter>
     </Form>
+  );
+}
+
+/**
+ * Tells the user what an application receives when they approve it. Any
+ * application can register itself under any name, so the notice presents the
+ * name of an application that the deployment did not register as a claim.
+ */
+function ApplicationAccessNotice({
+  claimantClient,
+}: {
+  claimantClient: QrSignInClaimantClient;
+}) {
+  const { name, isFirstParty, grantDays } = claimantClient;
+  const accessDescription = `After you approve it, it can use Phoenix with your account for up to ${grantDays} days, and it stays signed in after you log out of this browser. You can remove it on the Apps tab of your profile.`;
+  if (isFirstParty) {
+    return (
+      <Alert variant="info" title="An application asks for access">
+        The application is "{name}". {accessDescription}
+      </Alert>
+    );
+  }
+  return (
+    <Alert variant="warning" title="An unverified application asks for access">
+      The application reports its name as "{name}". Phoenix cannot confirm that
+      name. {accessDescription}
+    </Alert>
   );
 }
