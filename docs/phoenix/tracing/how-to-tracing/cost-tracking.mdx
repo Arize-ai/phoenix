@@ -37,6 +37,8 @@ Phoenix uses the [OpenInference semantic conventions](https://openinf.dev/spec/a
 | `llm.model_name` | String | The language model that answered (`llm.response.model_name` takes precedence when set; falls back to `llm.request.model_name`) |
 | `llm.provider`   | String | The hosting provider of the llm (e.g., openai, anthropic, azure)                                                           |
 
+Phoenix prices a span by the first of its model names, in this order, that has a price. For example, if the provider reports a model version that has no price, Phoenix uses the price of the requested model. This applies to every span kind.
+
 ### Detailed token breakdown (optional)
 
 For more granular cost tracking, you can provide detailed token counts:

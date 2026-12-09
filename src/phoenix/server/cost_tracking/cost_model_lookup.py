@@ -7,7 +7,7 @@ from phoenix.datetime_utils import is_timezone_aware
 from phoenix.db import models
 from phoenix.server.cost_tracking import regex_specificity
 from phoenix.server.cost_tracking.helpers import (
-    get_model_name,
+    get_model_names,
     get_priced_model_type,
     get_provider,
 )
@@ -88,9 +88,9 @@ class CostModelLookup:
             attributes: A mapping containing span attributes. The span kind
                 (`openinference.span.kind`) picks the model type: DECISION spans match
                 only DECISION models, EMBEDDING spans only EMBEDDING models, and all
-                other spans only LLM models. The model name (see `get_model_name`) is
-                required. The provider (see `get_provider`) is optional; EMBEDDING spans
-                usually have none.
+                other spans only LLM models. The span is priced by the first of its
+                model names (see `get_model_names`) that a model matches. The provider
+                (see `get_provider`) is optional; EMBEDDING spans usually have none.
 
         Raises:
             TypeError: If start_time is not timezone-aware (tzinfo is None)
@@ -100,11 +100,12 @@ class CostModelLookup:
             suitable model is found.
 
         Model Selection Logic:
-            1. **Input Validation**: Returns None if model name is empty or whitespace-only
-            2. **Type, Time and Regex Filtering**: Only models that satisfy all conditions:
+            1. **Input Validation**: Returns None if the span has no model name
+            2. **Type, Time and Regex Filtering**: Only models that satisfy all conditions,
+               for the first of the span's model names that any model matches:
                - type matches the span kind (no fallback across types)
                - start_time <= start_time or start_time=None (active models)
-               - name_pattern regex matches the model name from attributes
+               - name_pattern regex matches that model name
             3. **Early Return Optimization**: If only one candidate remains, return it immediately
             4. **Two-Tier Priority System**: Models are processed in tiers:
                - User-defined models (is_built_in=False) are processed first
@@ -135,19 +136,20 @@ class CostModelLookup:
         if not is_timezone_aware(start_time):
             raise TypeError("start_time must be timezone-aware")
 
-        model_name = get_model_name(attributes)
-        if not model_name:
-            return None
         model_type = get_priced_model_type(attributes)
 
         # 2. only include models of the span's type that are active and match the regex pattern
-        candidates = [
-            model
-            for model in self._models_by_id.values()
-            if model.type == model_type
-            and (not model.start_time or model.start_time <= start_time)
-            and model.name_pattern.search(model_name)
-        ]
+        candidates: list[models.GenerativeModel] = []
+        for model_name in get_model_names(attributes):
+            candidates = [
+                model
+                for model in self._models_by_id.values()
+                if model.type == model_type
+                and (not model.start_time or model.start_time <= start_time)
+                and model.name_pattern.search(model_name)
+            ]
+            if candidates:
+                break
         if not candidates:
             return None
 
