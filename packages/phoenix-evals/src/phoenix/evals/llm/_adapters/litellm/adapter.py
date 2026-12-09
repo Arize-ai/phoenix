@@ -1,5 +1,4 @@
 import base64
-import json
 import logging
 from typing import Any, Dict, List, Type, cast
 from urllib.parse import urlparse
@@ -15,6 +14,11 @@ from ...prompts import (
 )
 from ...registries import register_provider
 from ...types import BaseLLMAdapter, ObjectGenerationMethod
+from .._chat_completions import (
+    extract_structured_output,
+    extract_text_content,
+    extract_tool_call_arguments,
+)
 from .._json_schema import close_objects
 from .._tool_calling import TOOL_INSTRUCTION, TOOL_NAME
 from ._factories import (
@@ -121,10 +125,9 @@ class LiteLLMAdapter(BaseLLMAdapter):
             response = self._litellm.completion(  # pyright: ignore
                 **self._completion_kwargs(messages=messages, **kwargs)
             )
-            content = response.choices[0].message.content  # pyright: ignore
-            if content is None:
-                raise ValueError("LiteLLM returned None content")
-            return cast(str, content)
+            return extract_text_content(
+                response, "LiteLLM", empty_message="LiteLLM returned None content"
+            )
         except Exception as e:
             logger.error(f"LiteLLM completion failed: {e}")
             raise
@@ -137,10 +140,9 @@ class LiteLLMAdapter(BaseLLMAdapter):
             response = await self._litellm.acompletion(  # pyright: ignore
                 **self._completion_kwargs(messages=messages, **kwargs)
             )
-            content = response.choices[0].message.content  # pyright: ignore
-            if content is None:
-                raise ValueError("LiteLLM returned None content")
-            return cast(str, content)
+            return extract_text_content(
+                response, "LiteLLM", empty_message="LiteLLM returned None content"
+            )
         except Exception as e:
             logger.error(f"LiteLLM async completion failed: {e}")
             raise
@@ -336,10 +338,9 @@ class LiteLLMAdapter(BaseLLMAdapter):
                 **kwargs,
             )
         )
-        content = response.choices[0].message.content  # pyright: ignore
-        if content is None:
-            raise ValueError("LiteLLM returned no content")
-        return cast(Dict[str, Any], json.loads(content))
+        return extract_structured_output(
+            response, "LiteLLM", empty_message="LiteLLM returned no content"
+        )
 
     def _generate_with_tool_calling(
         self,
@@ -360,16 +361,7 @@ class LiteLLMAdapter(BaseLLMAdapter):
             )
         )
 
-        tool_calls = response.choices[0].message.tool_calls
-        if not tool_calls:
-            raise ValueError("No tool calls in response")
-
-        tool_call = tool_calls[0]
-        arguments = tool_call.function.arguments
-        if isinstance(arguments, str):
-            return cast(Dict[str, Any], json.loads(arguments))
-        else:
-            return cast(Dict[str, Any], arguments)
+        return extract_tool_call_arguments(response, "LiteLLM")
 
     async def _async_generate_with_structured_output(
         self,
@@ -396,10 +388,9 @@ class LiteLLMAdapter(BaseLLMAdapter):
                 **kwargs,
             )
         )
-        content = response.choices[0].message.content  # pyright: ignore
-        if content is None:
-            raise ValueError("LiteLLM returned no content")
-        return cast(Dict[str, Any], json.loads(content))
+        return extract_structured_output(
+            response, "LiteLLM", empty_message="LiteLLM returned no content"
+        )
 
     async def _async_generate_with_tool_calling(
         self,
@@ -420,16 +411,7 @@ class LiteLLMAdapter(BaseLLMAdapter):
             )
         )
 
-        tool_calls = response.choices[0].message.tool_calls
-        if not tool_calls:
-            raise ValueError("No tool calls in response")
-
-        tool_call = tool_calls[0]
-        arguments = tool_call.function.arguments
-        if isinstance(arguments, str):
-            return cast(Dict[str, Any], json.loads(arguments))
-        else:
-            return cast(Dict[str, Any], arguments)
+        return extract_tool_call_arguments(response, "LiteLLM")
 
     @property
     def model_name(self) -> str:
