@@ -568,9 +568,12 @@ def post_to_slack(*, token: str, channel: str, run: dict[str, Any], lines: list[
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=30) as response:
-        # chat.postMessage answers 200 even on failure; the error is in the body.
-        if not (body := json.load(response)).get("ok"):
-            print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+        body = json.load(response)
+    # chat.postMessage answers 200 even on failure; the error is in the body.
+    if not body.get("ok"):
+        print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+        return
+    print(f"posted to Slack channel {channel}, message ts {body.get('ts')}")
 
 
 def main() -> None:

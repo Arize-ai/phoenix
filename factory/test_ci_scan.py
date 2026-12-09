@@ -1,5 +1,6 @@
 """Tests for ci_scan.py's pure functions and its session's credentials."""
 
+import io
 import json
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -343,6 +344,38 @@ def test_parse_infra_report_keeps_only_listed_jobs_and_one_short_line() -> None:
 )
 def test_parse_infra_report_ignores_a_missing_empty_or_malformed_line(text: str) -> None:
     assert parse_infra_report(text=text, job_ids={11}) == {}
+
+
+SLACK_RUN = {
+    "html_url": "https://github.com/Arize-ai/phoenix/actions/runs/7",
+    "name": "Python All Platforms",
+    "id": 7,
+}
+
+
+def test_post_to_slack_prints_the_message_it_posted(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    urlopen = Mock(return_value=io.BytesIO(b'{"ok": true, "ts": "1765300000.000100"}'))
+    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
+
+    ci_scan.post_to_slack(token="xoxb-test", channel="C123", run=SLACK_RUN, lines=["• passed."])
+
+    assert json.loads(urlopen.call_args.args[0].data)["channel"] == "C123"
+    assert "posted to Slack channel C123, message ts 1765300000.000100" in capsys.readouterr().out
+
+
+def test_post_to_slack_reports_a_failed_post_on_stderr(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    urlopen = Mock(return_value=io.BytesIO(b'{"ok": false, "error": "channel_not_found"}'))
+    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
+
+    ci_scan.post_to_slack(token="xoxb-test", channel="C123", run=SLACK_RUN, lines=["• passed."])
+
+    captured = capsys.readouterr()
+    assert "Slack chat.postMessage failed: channel_not_found" in captured.err
+    assert "posted to Slack" not in captured.out
 
 
 @pytest.mark.parametrize(
