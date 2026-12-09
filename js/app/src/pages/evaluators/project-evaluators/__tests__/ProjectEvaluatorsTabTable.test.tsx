@@ -676,3 +676,36 @@ describe("ProjectEvaluatorsTabTable row order", () => {
     ]);
   });
 });
+
+describe("ProjectEvaluatorsTabTable column order", () => {
+  it("leads with the name and status by default, as a project's evaluators table does", async () => {
+    const stream = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(stream.response);
+    renderTable();
+    stream.sendPart(makeRowsPart());
+    stream.sendPart(makeTimeSharesPart());
+    stream.end();
+    await settle();
+
+    expect(
+      [...container.querySelectorAll("thead th")].map(
+        (header) => header.textContent
+      )
+    ).toEqual([
+      "",
+      "enabled",
+      "name",
+      "status",
+      "project",
+      "in queue",
+      "share of server queue",
+      "server time share",
+      "lag p95",
+      "failure rate",
+      "kind",
+      "total cost",
+      "avg cost / evaluation",
+      "",
+    ]);
+  });
+});
