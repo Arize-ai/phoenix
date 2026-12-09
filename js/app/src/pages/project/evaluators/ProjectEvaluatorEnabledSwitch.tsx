@@ -8,18 +8,19 @@ import type { ProjectEvaluatorEnabledSwitchMutation } from "@phoenix/pages/proje
 import { ClearQueueConfirmDialog } from "@phoenix/pages/project/evaluators/ClearQueueConfirmDialog";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import { useRefreshQueueStats } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueStats";
-import { markQueriesInFlightStale } from "@phoenix/RelayEnvironment";
 import { getErrorMessagesFromRelayMutationError } from "@phoenix/utils/errorUtils";
 
 export function ProjectEvaluatorEnabledSwitch({
   projectEvaluatorId,
   name,
   enabled,
+  updatedAt,
   clearableCount,
 }: {
   projectEvaluatorId: string;
   name: string;
   enabled: boolean;
+  updatedAt: string;
   /** The evaluator's queued evaluations that turning it off clears: not the running ones. */
   clearableCount: number;
 }) {
@@ -35,6 +36,7 @@ export function ProjectEvaluatorEnabledSwitch({
           evaluator {
             id
             enabled
+            updatedAt
             runSummary {
               status
               queuedCount
@@ -47,7 +49,21 @@ export function ProjectEvaluatorEnabledSwitch({
       }
     `);
 
-  const label = `${enabled ? "Disable" : "Enable"} ${name}`;
+  // A read sent before the last save can land after it with the old value.
+  // Delete once such reads no longer reach the store.
+  const [lastSave, setLastSave] = useState<{
+    enabled: boolean;
+    updatedAt: string;
+  } | null>(null);
+  // SQLite stores updatedAt to the second, so on a tie this switch's save wins.
+  const isEnabled =
+    !isInFlight &&
+    lastSave != null &&
+    Date.parse(updatedAt) <= Date.parse(lastSave.updatedAt)
+      ? lastSave.enabled
+      : enabled;
+
+  const label = `${isEnabled ? "Disable" : "Enable"} ${name}`;
 
   const onUpdateFailed = (message: string) => {
     notifyError({ title: `Failed to update ${name}`, message });
@@ -75,14 +91,16 @@ export function ProjectEvaluatorEnabledSwitch({
         input: { projectEvaluatorId, enabled: nextEnabled },
       },
       optimisticUpdater: markEnabled,
-      // Marked as the saved evaluator is written, so no answer read before
-      // the save can land after it.
-      updater: () => markQueriesInFlightStale(projectEvaluatorId),
-      onCompleted: (_response, errors) => {
+      onCompleted: (response, errors) => {
         if (errors?.length) {
           onUpdateFailed(errors.map(({ message }) => message).join("\n"));
           return;
         }
+        const { evaluator } = response.setProjectEvaluatorEnabled;
+        setLastSave({
+          enabled: evaluator.enabled,
+          updatedAt: evaluator.updatedAt,
+        });
         refreshQueueStats();
       },
       onError: (error) => {
@@ -106,7 +124,7 @@ export function ProjectEvaluatorEnabledSwitch({
     <>
       <Switch
         aria-label={label}
-        isSelected={enabled}
+        isSelected={isEnabled}
         isDisabled={isInFlight}
         onChange={onChange}
       >

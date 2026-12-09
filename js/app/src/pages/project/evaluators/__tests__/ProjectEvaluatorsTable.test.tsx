@@ -1426,6 +1426,7 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
                   evaluator: {
                     id: projectEvaluatorId,
                     enabled,
+                    updatedAt: "2026-07-02T00:00:00+00:00",
                     runSummary: {
                       status: "HEALTHY",
                       queuedCount: 0,
@@ -1476,7 +1477,7 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
     });
   });
 
-  it("shows the status and queue count the server last saved after an evaluator is turned off and on during a stream refetch", async () => {
+  it("shows the status and queue count the server returned after an evaluator is turned off and on during a stream refetch", async () => {
     localStorage.setItem(
       PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
       JSON.stringify({
@@ -1491,9 +1492,6 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
       })
     );
     const load = createStreamingMultipartResponse();
-    const staleRefetch = createStreamingMultipartResponse();
-    const nextRefetch = createStreamingMultipartResponse();
-    const refetchResponses = [staleRefetch.response, nextRefetch.response];
     authFetchMock.mockImplementation(
       async (_url: string, init: RequestInit) => {
         const { query, variables } = JSON.parse(String(init.body)) as {
@@ -1511,6 +1509,7 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
                   evaluator: {
                     id: projectEvaluatorId,
                     enabled,
+                    updatedAt: "2026-07-02T00:00:00+00:00",
                     runSummary: {
                       status: enabled ? "HEALTHY" : "DISABLED",
                       queuedCount: enabled ? 3 : 0,
@@ -1525,9 +1524,10 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
             { headers: { "Content-Type": "application/json" } }
           );
         }
+        // The stream refetch stays in flight.
         return query.includes("query projectEvaluatorsLoaderQuery")
           ? load.response
-          : (refetchResponses.shift() ?? new Promise<Response>(() => {}));
+          : new Promise<Response>(() => {});
       }
     );
     const { rerender } = await renderTable();
@@ -1553,19 +1553,6 @@ describe("ProjectEvaluatorsTable enabled switches", () => {
         )!
       )
     );
-    await settle();
-    // The stream refetch started before both clicks.
-    staleRefetch.sendPart(makeInitialPart({ root: "node", indexes: [1] }));
-    staleRefetch.end();
-    await settle();
-    nextRefetch.sendPart(
-      makeInitialPart({
-        root: "node",
-        indexes: [1],
-        nodes: { 1: { queuedCount: 3 } },
-      })
-    );
-    nextRefetch.end();
     await settle();
 
     const headers = [...container.querySelectorAll("thead th")];

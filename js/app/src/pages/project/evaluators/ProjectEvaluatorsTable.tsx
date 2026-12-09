@@ -565,6 +565,7 @@ export function ProjectEvaluatorsTable({
               projectEvaluatorId={row.original.id}
               name={row.original.name}
               enabled={row.original.enabled}
+              updatedAt={row.original.updatedAt}
               clearableCount={getClearableCount(row.original.runSummary)}
             />
           </StopPropagation>

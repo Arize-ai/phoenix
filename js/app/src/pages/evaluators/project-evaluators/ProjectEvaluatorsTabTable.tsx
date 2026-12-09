@@ -269,6 +269,7 @@ export function ProjectEvaluatorsTabTable({
               id
               name
               enabled
+              updatedAt
               evaluationTarget
               filterCondition
               samplingRate
@@ -421,6 +422,7 @@ export function ProjectEvaluatorsTabTable({
             projectEvaluatorId={row.original.id}
             name={row.original.name}
             enabled={row.original.enabled}
+            updatedAt={row.original.updatedAt}
             clearableCount={getClearableCount(row.original.runSummary)}
           />
         </StopPropagation>

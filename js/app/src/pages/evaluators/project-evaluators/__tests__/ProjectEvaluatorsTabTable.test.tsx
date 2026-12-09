@@ -84,21 +84,29 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** A time on the test day, a number of seconds after its start. */
+function makeUpdatedAt(seconds: number) {
+  return new Date(Date.UTC(2026, 11, 8, 0, 0, seconds)).toISOString();
+}
+
 function makeEvaluatorNode({
   index,
   tracingEnabled,
   enabled = true,
+  updatedAt = makeUpdatedAt(0),
   queuedCount = 0,
 }: {
   index: number;
   tracingEnabled: boolean;
   enabled?: boolean;
+  updatedAt?: string;
   queuedCount?: number;
 }) {
   return {
     id: `ProjectEvaluator:${index}`,
     name: `evaluator-${index}`,
     enabled,
+    updatedAt,
     evaluationTarget: "SPAN",
     filterCondition: null,
     samplingRate: 1,
@@ -290,6 +298,7 @@ describe("ProjectEvaluatorsTabTable server time share", () => {
 type EvaluatorRowFixture = {
   index: number;
   enabled?: boolean;
+  updatedAt?: string;
   queuedCount?: number;
 };
 
@@ -318,10 +327,14 @@ function makeJSONResponse(body: unknown) {
 
 /**
  * Answers the enabled switch's mutation at once, and holds each table query
- * until the test answers it.
+ * until the test answers it. Each save is stamped one second after the last,
+ * unless `updatedAtBySave` gives its time.
  */
-function routeRequests() {
+function routeRequests({
+  updatedAtBySave = [],
+}: { updatedAtBySave?: string[] } = {}) {
   const pendingTableQueries: ((response: Response) => void)[] = [];
+  let saveCount = 0;
   authFetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
     const { query, variables } = JSON.parse(String(init.body)) as {
       query: string;
@@ -329,12 +342,15 @@ function routeRequests() {
     };
     if (query.includes("mutation ProjectEvaluatorEnabledSwitchMutation")) {
       const { projectEvaluatorId, enabled } = variables.input!;
+      saveCount++;
       return makeJSONResponse({
         data: {
           setProjectEvaluatorEnabled: {
             evaluator: {
               id: projectEvaluatorId,
               enabled,
+              updatedAt:
+                updatedAtBySave[saveCount - 1] ?? makeUpdatedAt(saveCount),
               runSummary: {
                 status: enabled ? "HEALTHY" : "DISABLED",
                 queuedCount: 0,
@@ -446,7 +462,7 @@ describe("ProjectEvaluatorsTabTable enabled switches", () => {
     // The refetch that turning on evaluator-1 started read evaluator-2 before
     // it was turned on.
     await requests.respondToTableQuery([
-      { index: 1, enabled: true },
+      { index: 1, enabled: true, updatedAt: makeUpdatedAt(1) },
       { index: 2, enabled: false },
     ]);
     await settle();
@@ -455,8 +471,35 @@ describe("ProjectEvaluatorsTabTable enabled switches", () => {
       "evaluator-1": true,
       "evaluator-2": true,
     });
-    // That read is sent again, since it carried evaluator-2.
-    expect(requests.getPendingTableQueryCount()).toBe(1);
+  });
+
+  it("keeps a switch at its last save when a read stamped in the same second lands after it, and shows a later save", async () => {
+    // SQLite stores updatedAt to the second.
+    const requests = routeRequests({
+      updatedAtBySave: [makeUpdatedAt(1), makeUpdatedAt(1)],
+    });
+    renderTable();
+    await requests.respondToTableQuery([{ index: 1 }]);
+    await settle();
+
+    const user = userEvent.setup();
+    await act(async () => user.click(getSwitch("evaluator-1")));
+    await settle();
+    await act(async () => user.click(getSwitch("evaluator-1")));
+    await settle();
+    // The refresh after turning it off read it between the two saves.
+    await requests.respondToTableQuery([
+      { index: 1, enabled: false, updatedAt: makeUpdatedAt(1) },
+    ]);
+    await settle();
+    expect(readSwitches()).toEqual({ "evaluator-1": true });
+
+    await refreshPage();
+    await requests.respondToTableQuery([
+      { index: 1, enabled: false, updatedAt: makeUpdatedAt(2) },
+    ]);
+    await settle();
+    expect(readSwitches()).toEqual({ "evaluator-1": false });
   });
 });
 
