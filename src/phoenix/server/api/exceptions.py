@@ -164,6 +164,11 @@ class PhoenixErrorMasker(SchemaExtension):
         yield
         result = self.execution_context.result
         if isinstance(result, ExperimentalIncrementalExecutionResults):
+            # Strawberry processes the errors of a plain result only.
+            if result.initial_result.errors:
+                self.execution_context.schema.process_errors(
+                    result.initial_result.errors, self.execution_context
+                )
             self._process_result(result.initial_result)
         elif result is not None:
             self._process_result(result)
