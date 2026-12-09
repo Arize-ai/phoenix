@@ -964,7 +964,7 @@ class TestAnthropicStreamingClient:
 
         @asynccontextmanager
         async def create_client() -> AsyncIterator[Any]:
-            yield SimpleNamespace(_client=None)
+            yield SimpleNamespace(_client=None, base_url="https://api.anthropic.com")
 
         client: Any = AnthropicClient(
             client_factory=LLMClientFactory(create_client, ("anthropic", "test")),
