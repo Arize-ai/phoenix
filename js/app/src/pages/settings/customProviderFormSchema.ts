@@ -1,34 +1,8 @@
 import { z } from "zod";
 
-import { stringToHttpHeadersSchema } from "@phoenix/schemas/httpHeadersSchema";
+import { httpHeaderRowsSchema } from "@phoenix/schemas/httpHeadersSchema";
 
-/**
- * HTTP headers field schema with RFC 7230 validation.
- * Validates:
- * - Valid JSON syntax
- * - Must be an object (not array)
- * - Header names follow RFC 7230 (no spaces, only allowed characters)
- * - Header values contain only visible ASCII characters
- * - No duplicate keys (case-insensitive, since HTTP headers are case-insensitive)
- */
-const httpHeadersFieldSchema = z
-  .string()
-  .optional()
-  .superRefine((val, ctx) => {
-    // Empty/undefined values are valid (field is optional)
-    if (!val || val.trim() === "" || val.trim() === "{}") {
-      return;
-    }
-
-    const result = stringToHttpHeadersSchema.safeParse(val);
-    if (!result.success) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message:
-          result.error.issues[0]?.message || "Invalid HTTP headers format",
-      });
-    }
-  });
+const httpHeadersFieldSchema = httpHeaderRowsSchema.optional();
 
 // URL field schema - validates URLs but allows empty strings (optional fields)
 const urlFieldSchema = z

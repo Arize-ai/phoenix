@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import type { PreloadedQuery } from "react-relay";
 import {
   graphql,
@@ -73,7 +73,10 @@ const ProviderQuery = graphql`
               baseUrl
               organization
               project
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AzureOpenAICustomProviderConfig {
@@ -90,7 +93,10 @@ const ProviderQuery = graphql`
             }
             azureOpenaiClientKwargs {
               azureEndpoint
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AnthropicCustomProviderConfig {
@@ -99,7 +105,10 @@ const ProviderQuery = graphql`
             }
             anthropicClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on TypeSafeCustomProviderConfig {
@@ -108,7 +117,10 @@ const ProviderQuery = graphql`
             }
             typesafeClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+                value
+              }
             }
           }
           ... on AWSBedrockCustomProviderConfig {
@@ -132,7 +144,10 @@ const ProviderQuery = graphql`
             googleGenaiClientKwargs {
               httpOptions {
                 baseUrl
-                headers
+                headers {
+                  name
+                  value
+                }
               }
             }
           }
@@ -242,13 +257,17 @@ function EditCustomProviderDialogContent({
     onClose();
   }, [shouldShowConfirmation, onClose]);
 
-  if (!providerData) {
+  const initialValues = useMemo(
+    () => (providerData ? transformConfigToFormValues(providerData) : null),
+    [providerData]
+  );
+
+  if (!providerData || !initialValues) {
     return <Alert variant="danger">Provider not found</Alert>;
   }
 
   // Check if config has a parse error (corrupted/invalid config)
   const hasParseError = Boolean(providerData.config?.parseError);
-  const initialValues = transformConfigToFormValues(providerData);
 
   return (
     <>

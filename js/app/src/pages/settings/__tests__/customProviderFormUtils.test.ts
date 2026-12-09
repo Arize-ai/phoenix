@@ -157,6 +157,20 @@ describe("provider models", () => {
     });
   });
 
+  it("leaves empty header rows out of the connection", () => {
+    const config = buildClientConfig(
+      openai({
+        openai_default_headers: [
+          { name: "", value: "" },
+          { name: " X-Team ", value: "decisions" },
+        ],
+      })
+    );
+    expect(config.openai?.openaiClientKwargs?.defaultHeaders).toEqual([
+      { name: "X-Team", value: "decisions" },
+    ]);
+  });
+
   it("stays out of the connection", () => {
     const config = buildClientConfig(
       openai({ decision_enabled: true, model_names: "qwen3-coder" })
