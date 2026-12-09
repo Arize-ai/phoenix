@@ -28,9 +28,9 @@ Docker is used when a sandbox already runs containers or builds container images
 
 - **Integration tests.** Tests start databases and other dependencies as containers and remove them after the run. Docker starts after the sandbox is running, so a test waits for Docker before it starts containers. The wait fails at once when Docker is failed, not present, disabled, unmanaged, or unsupported.
 
-- **Agents that run containers.** An agent pulls and runs containers inside the sandbox, with no access to a Docker daemon on your own servers. The sandbox image must ship Docker Engine, because Daytona does not install it. When the image has only the Docker CLI, the Docker status reports not present.
+- **Agents that run containers.** An agent pulls and runs containers inside the sandbox, with no access to a Docker daemon on your own servers. The sandbox image must ship Docker Engine, because Daytona does not install it.
 
-- **Prepared environments.** Images and containers pulled once are kept by a captured image or a snapshot. The next sandbox does not pull them again. Each sandbox created from the captured image or snapshot gets its own copy of the Docker images, containers, and volumes.
+- **Prepared environments.** Images and containers pulled once are kept by a captured image or a snapshot. The next sandbox does not pull them again.
 
 ## Start Docker
 

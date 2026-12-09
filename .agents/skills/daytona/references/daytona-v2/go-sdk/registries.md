@@ -1,6 +1,6 @@
 # Registries (Go SDK)
 
-Store credentials for private container registries and pull private images into sandboxes.
+Boot sandboxes from images in your private container registries.
 
 Registries are container registries that store the images sandboxes boot from, under a name and a tag. A private registry keeps its images out of public view, so a team can boot sandboxes from images that only clients with its credentials can pull.
 
@@ -24,7 +24,7 @@ Registry credentials are used when the images that sandboxes boot from are not p
 
 - **Images in a cloud provider's registry.** Images stored in Amazon ECR or Google Artifact Registry are pulled with that provider's access keys, such as an AWS access key or a service account JSON key. For Amazon ECR, Daytona checks the keys with AWS STS when you store them. It refuses keys that AWS rejects or that belong to another account.
 
-- **Self-hosted registries.** Any registry that accepts HTTP Basic authentication works with a `basic` credential for its host. The host is a bare `host[:port]`, with no scheme or path. Without a stored credential, the project can pull only public images from the host.
+- **Self-hosted registries.** Any registry that accepts HTTP Basic authentication works with a `basic` credential for its host. Without a stored credential, the project can pull only public images from the host.
 
 - **Credential rotation.** A leaked or expired token is replaced in place, and the next pull uses the new one with no change to images or sandboxes. To rotate, store a credential for the same host again with the new password or token. The API replaces the whole credential on each request, so an omitted kind resets to `basic`.
 
@@ -400,7 +400,7 @@ func main() {
 
 ##### Iterate over all registries
 
-Iterate over all registries to read every registry credential of a project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
+Iterate over all registries to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
 
 **main.go:**
 

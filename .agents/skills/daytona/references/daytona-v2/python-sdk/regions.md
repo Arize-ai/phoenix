@@ -15,7 +15,8 @@ Use a region to place sandboxes close to their users and data, and to set the pr
 | `   └─` **US East** | `us-east` | 1.75× |
 | `      ├─` **Ashburn** | `us-east-ash-1` | 2.0× |
 | `      ├─` **Boston** | `us-east-bos-1` | 2.0× |
-| `      └─` **N. Virginia** | `us-east-iad-1` | 2.0× |
+| `      ├─` **N. Virginia** | `us-east-iad-1` | 2.0× |
+| `      └─` **N. Virginia 2** | `us-east-iad-2` | 2.0× |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click **Create**
@@ -33,7 +34,7 @@ sandbox = daytona.v2.create(region="earth")
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ## Operations
 

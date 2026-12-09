@@ -1,6 +1,6 @@
 # Playground
 
-Write and run TypeScript against the Daytona SDK in your browser.
+A browser editor for sandbox code, with no local setup.
 
 A playground is a browser-based editor for code that creates and controls sandboxes, with no local setup. It lets a person try sandbox code in one place and see what it does before the code moves into an application.
 
@@ -20,7 +20,7 @@ The playground is used to run TypeScript SDK code without a local setup.
 
 - **Operation sequences.** A sequence of sandbox operations runs against the Daytona API and is checked before it goes into an application. A stopped run does not clean up the sandboxes it already created. Any sandbox created mid-run can still exist after the stop, and a delete removes it.
 
-- **Starting points.** A curated example runs as it is, then changes, then moves into your own application. The examples cover the sandbox lifecycle, commands, files, images, and snapshots. A Snapshots example creates a sandbox snapshot and launches a second sandbox from it.
+- **Starting points.** A curated example runs as it is, then changes, then moves into your own application. The examples cover the sandbox lifecycle, commands, files, images, and snapshots.
 
 ## Open the playground
 

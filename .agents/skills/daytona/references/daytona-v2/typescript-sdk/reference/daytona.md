@@ -178,13 +178,32 @@ an `img_` / `snap_` id you passed). The rest (`cpu`, `memory`, `disk` and their 
 `user`, ...) is `undefined` (unknown, not empty) until a detail read.
 A create returns with no wait and no read when its response already
 reports the sandbox started, when `waitSeconds` is 0, or when the server's
-hold (`wait_cap_seconds`) used up a finite `waitSeconds`. Otherwise its
-wait reads as every wait does: a wait decided by a target event from the
-sandbox events stream makes no further request; a terminal event
-(`error`, `destroying`) gets one confirming read, except after a
-`destroyed` report or once the budget is spent, and when that read is
-skipped or fails the handle carries the reported state; a wait the stream
-leaves undecided reads the sandbox while it polls. So call
+hold (`wait_cap_seconds`) used up a finite `waitSeconds`. Otherwise it
+waits as every wait does (the README's "How waits work"): a target state
+the events stream reports ends it with no further request, except that a
+macOS sandbox seen reaching `started` is read once more for its boot mode
+and reservation; a terminal
+report is confirmed by a first read only while budget remains (with the
+budget spent, or when that read fails, the reported state stands; a read
+that no longer finds the sandbox is not a failed read: it confirms a
+reported `destroyed`, and otherwise ends the wait as not found), and a
+report that read refutes is read again on a back-off while the stream
+keeps repeating it; a wait still undecided goes on through the stream (a
+bounded one with its final check) or, while no stream can decide, the
+batched reads (which make no final check), except after the stream
+refuses the credential (three `4401` closes in a row, or a stream ticket
+refused with 401 or 403): that ends the wait with `AuthenticationError`
+or the API's own error, with no batched reads; a plain read it makes (a confirming read made alone) fills
+these fields in, while a batched read (confirming reads made together
+included) updates only the fields its item carries.
+Once the create request has been accepted, the call returns the handle
+whenever the wait ends with an SDK error (a `DaytonaError`): a terminal
+state, a spent budget or a failed read (refused credentials, a closed
+client and a missing sandbox included); the error is not thrown. The
+fallback batch rounds retry a transient failure within the budget; the
+confirming reads and the final check's read do not. An unexpected error
+that is not a `DaytonaError` propagates; otherwise only the create
+request's own failures throw. So call
 `sandbox.refreshData()` before reading them. The
 same holds for `createFromSnapshot`, `createFromBuild` and
 `createMacos`.

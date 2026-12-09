@@ -1,6 +1,6 @@
 # Git Operations (Go SDK)
 
-Interact with Git repositories in your sandboxes.
+Git repository management for agents and programs.
 
 Git operations are the version control actions that an AI agent or a program runs on a Git repository inside a sandbox. They let an agent work on code from a remote repository and share it as a branch for review. Each change is recorded as a commit, so the work of an agent can be reviewed and reverted.
 

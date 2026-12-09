@@ -1,6 +1,6 @@
 # Operations (Python SDK)
 
-List, search, read, and label the sandboxes of a project.
+Work with sandboxes after they are created, without changing their state.
 
 Operations are the reads and changes made on sandboxes that already exist, after they are created. They let a program keep track of the sandboxes it runs, including the ones that another program created.
 
@@ -39,7 +39,7 @@ for sandbox in page.items:
 
 ### Iterate over all sandboxes
 
-Iterate over all sandboxes to read every sandbox of the project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
+Iterate over all sandboxes to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
 
 ```python
 from daytona import Daytona
@@ -76,7 +76,7 @@ for sandbox in page.items:
 
 ### Iterate over search results
 
-Iterate over search results to read every sandbox that a search matches without handling page cursors. Iteration over a paginated search reads one page after another until no page remains.
+Iterate over search results to read every page of the results in one pass. Iteration over a paginated search reads one page after another until no page remains.
 
 ```python
 from daytona import Daytona
@@ -154,7 +154,7 @@ sandbox = found[0] if found else daytona.v2.create(name="my-sandbox")
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Matches the sandbox name exactly.<br />**Required** |
-| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `"local"` for every region |
+| `region` | Limits the lookup to the sandboxes in this region or a region inside it.<br />**Default:** every region<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `"local"` for every region |
 
 ## Create an access token
 

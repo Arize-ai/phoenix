@@ -1,12 +1,12 @@
 # Preemption (Go SDK)
 
-Discounted spot sandboxes that Daytona can reclaim when it needs capacity.
+Sandbox spot capacity, reclaim detection, and recovery.
 
 Preemption is the reclaiming of the resources of a running sandbox so that another sandbox can use them. A preemptible sandbox runs on capacity that can be reclaimed, known as spot capacity, and gives up continuous running for a lower price. It suits work that can stop and start again.
 
 Daytona places every sandbox on one of two capacity tiers, on-demand or spot, when the sandbox is created, and the tier never changes. An on-demand sandbox keeps its resources until it is deleted, while a spot sandbox is reclaimed at any time to free capacity for on-demand sandboxes.
 
-Use spot sandboxes for work that tolerates an interruption in exchange for a lower price. Keep results in storage outside the sandbox, such as your own object storage. A reclaimed ephemeral sandbox is deleted with its filesystem, while a reclaimed persistent sandbox keeps its disk.
+Use spot sandboxes for work that tolerates an interruption in exchange for a lower price. For work that must run without interruption, create on-demand sandboxes instead. A reclaimed ephemeral sandbox is deleted with its filesystem, while a reclaimed persistent sandbox keeps its disk.
 
 | **Concept**    | **Description**                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------- |
@@ -39,7 +39,7 @@ Spot sandboxes are used for work that tolerates an interruption in exchange for 
 
 - **Results outside the sandbox.** A spot sandbox writes its output to storage outside the sandbox, such as your own object storage, so a reclaim loses only the work in progress. A replacement sandbox continues from the last checkpoint in that storage. The reclaim time on the old sandbox tells a reclaim apart from a delete you requested.
 
-- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price. A reclaim comes with no warning, and an ephemeral sandbox loses its filesystem.
+- **Development and experiments.** Sandboxes whose loss costs only a restart run at the spot price. A reclaim comes with no warning.
 
 ## Spot sandboxes
 

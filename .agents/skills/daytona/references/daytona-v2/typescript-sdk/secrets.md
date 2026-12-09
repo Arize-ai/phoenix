@@ -1,6 +1,6 @@
 # Secrets (TypeScript SDK)
 
-Inject project secrets into sandbox network traffic without exposing the plaintext to sandbox code.
+Sensitive values stored apart from the sandboxes that use them.
 
 Secrets are sensitive values, such as API keys and passwords, that are stored apart from the sandboxes whose code uses them. They let code in a sandbox authenticate to external services without writing a credential into its source, its image, or its environment.
 

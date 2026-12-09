@@ -8,10 +8,10 @@ Daytona provides **computers for agents** — [sandboxes](../platform/sandboxes.
 
 Sandboxes are the core component of the Daytona platform and provide compute for agents. A sandbox is a virtual machine that an agent uses to run code, edit files, and use its tools. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable runtimes for AI, autonomous agents, and reinforcement learning.
 
-- [Linux](./linux-sandboxes.md): Run code from AI agents, coding agents, reinforcement learning environments, and users in Firecracker microVMs.
-- [Windows](../platform/windows-sandboxes.md): Run Windows virtual machines from a prepared base image or from an image of another Windows sandbox.
-- [macOS](./macos-sandboxes.md): Build, test, and automate software that needs macOS, Xcode, or the iPhone simulator on dedicated Apple silicon.
-- [GPU](../platform/gpu-sandboxes.md): Run model inference, training, fine-tuning, and reinforcement learning on Linux sandboxes with dedicated GPUs.
+- [Linux](./linux-sandboxes.md)
+- [Windows](../platform/windows-sandboxes.md)
+- [macOS](./macos-sandboxes.md)
+- [GPU](../platform/gpu-sandboxes.md)
 
 ## Get started
 

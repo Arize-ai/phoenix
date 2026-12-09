@@ -1,6 +1,6 @@
 # Webhooks
 
-Signed HTTP requests that notify your endpoints when sandboxes and other resources change.
+Notifications of changes to sandboxes and other resources, sent as HTTP requests to your endpoints.
 
 Webhooks are HTTP requests that a platform sends to a registered address when a sandbox or a related resource changes. They let a program react to a change as it happens, instead of polling for the state of each sandbox.
 

@@ -25,7 +25,7 @@ Audit logs are used when you must know who did what, when, and with which creden
 
 - **Debugging.** Sandbox lifecycle problems, such as a failed start, are traced to the request that caused them. Each entry carries the HTTP status code and the error message. Entries for a failed action show the Error outcome, which covers 4xx and 5xx codes.
 
-- **Compliance reviews.** Actions across the organization stay on record for 365 days. Management-plane actions, such as changes to members and credentials, are always recorded and cannot be turned off. Earlier entries stay readable until retention ends, even after workload-plane capture is turned off.
+- **Compliance reviews.** Actions across the organization stay on record for 365 days. Earlier entries stay readable until retention ends, even after workload-plane capture is turned off.
 
 - **Access reviews.** Member role changes and removals, invitations, and the creation and role updates of service accounts are recorded with the previous and the new roles. A review shows who granted which access and when. Previewing a role change does not create an entry.
 

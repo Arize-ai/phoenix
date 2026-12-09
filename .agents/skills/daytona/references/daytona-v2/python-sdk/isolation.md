@@ -44,7 +44,7 @@ Network isolation is the control of the traffic that leaves a sandbox, called eg
 
 | **Direction**           | **Default**                                | **Controls**                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox to internet** | Open egress                                | [**Network policy**](./network-limits.md): default-deny with an allow list of IPs, CIDRs, and domains                                                                |
+| **Sandbox to internet** | Open egress                                | [**Network policy**](./network-limits.md)                                                                |
 | **Internet to sandbox** | Closed until a port is exposed             | [**Preview URLs**](./preview.md) (token-authenticated unless an endpoint is made public) and [**SSH**](./ssh-access.md)                                             |
 | **Sandbox to sandbox**  | No shared network                          | None. Sandboxes reach each other only through exposed endpoints.                                                                                                                          |
 
@@ -109,10 +109,10 @@ sandbox.ports.expose(8080, public=True)
 
 Project isolation is the separation of tenants that share one platform, so that each tenant reaches only its own resources and credentials. Access control enforces the boundary.
 
-| **Mechanism**                                                | **What it scopes**            | **How it works**                                                                                                                                                                                                                                                 |
+| **Mechanism**                                                | **What it scopes**            | **Limits**                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**Scoped API keys**](./api-keys.md#scopes) | What a key can do             | Each key carries an explicit `verb:resource` scope list chosen at creation, and every request is confined to those scopes. `write:` and `delete:` imply `read:` on the same resource. Keys can carry an expiry. Revocation takes effect immediately on the API, and toolbox and SSH access through the proxy can continue for up to 30 seconds after revocation. |
-| [**Secrets**](./secrets.md)                              | Credentials used in a sandbox | A sandbox holds an opaque placeholder, and an outbound proxy substitutes the real value only for requests to the secret's allowed domains. Responses are not rewritten, so a destination that echoes the credential back returns the real value into the sandbox. |
+| [**Scoped API keys**](./api-keys.md#scopes) | What a key can do             | `write:` and `delete:` imply `read:` on the same resource. Revocation takes effect immediately on the API, and toolbox and SSH access through the proxy can continue for up to 30 seconds after revocation. |
+| [**Secrets**](./secrets.md)                              | Credentials used in a sandbox | Only requests in the [substitution scope](./secrets.md#substitution-scope) carry the real value. |
 
 **Scoped API keys:**
 

@@ -1,12 +1,12 @@
 # Preview URLs (TypeScript SDK)
 
-Access services running in your sandboxes through preview URLs.
+Access services running in a sandbox from a browser or another service.
 
 Preview URLs are addresses that route HTTP requests from outside a sandbox to a service that listens on a port inside it. A preview URL makes a web server or an API in the sandbox reachable from a browser or another service.
 
 Daytona assigns a preview URL to each exposed port of a sandbox, under the preview domain of the sandbox's region. The process that listens for HTTP traffic on that port answers requests to the URL. The URL stays the same across stops and starts of the sandbox, until the port is unexposed or the sandbox is deleted.
 
-Use preview URLs to open a web application that an agent or a developer starts in a sandbox, or to share a link with people who have no account. To serve previews on your own domain, with your own authentication and error pages, place your own proxy in front of preview URLs.
+Use preview URLs to open a web application that an agent or a developer starts in a sandbox, or to share a link with people who have no account. To serve previews on your own domain, with your own authentication and error pages, place [your own proxy](#use-your-own-proxy) in front of preview URLs.
 
 ## Contents
 
@@ -31,7 +31,7 @@ Preview URLs make a service in a sandbox reachable over HTTP from outside the sa
 
 - **Real-time applications.** WebSocket connections and streaming responses pass through preview URLs. Authenticated streams count as activity and reset the idle timeout. A browser WebSocket client cannot set headers, so it passes a sandbox access token as the daytona_token query parameter.
 
-- **Custom domains.** A proxy you run in front of preview URLs serves them on your own domain, with your own authentication and error pages. The proxy forwards each request to the standard preview URL with a credential, even for public ports, so the traffic counts as activity. Daytona strips the credential headers before the request reaches the sandbox.
+- **Custom domains.** A [proxy you run](#use-your-own-proxy) in front of preview URLs serves them on your own domain, with your own authentication and error pages. The proxy forwards each request to the standard preview URL with a credential, even for public ports, so the traffic counts as activity.
 
 ## Expose ports
 

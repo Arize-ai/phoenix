@@ -1,6 +1,6 @@
 # File System Operations (Go SDK)
 
-Interact with the file system in your sandboxes.
+File and directory management for agents and programs.
 
 File system operations are the actions that read and change files and directories in a sandbox. An application or an agent uses them to put inputs into a sandbox and take results out.
 

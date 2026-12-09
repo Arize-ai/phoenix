@@ -1,6 +1,6 @@
 # Code Execution (TypeScript SDK)
 
-Run Python, TypeScript, and JavaScript code in your sandboxes through language kernels.
+Code execution for agents, through Python, TypeScript, and JavaScript kernels.
 
 Code execution is the running of untrusted or AI-generated code in an isolated sandbox, which returns its output and errors to the application that sent it. The code runs outside the application, so a failure or a malicious instruction cannot read or change the memory or the files of the application.
 
@@ -20,7 +20,7 @@ Use code execution to run code that an agent writes and to feed its output and e
 
 Code execution is used when an application runs Python, TypeScript, or JavaScript code that it did not write or does not trust, as in the following cases:
 
-- **AI-generated code.** An agent writes code, runs it in the sandbox, and reads the output and errors to correct its next attempt. The code runs isolated from the application. The response also holds the exit code of the process when the sandbox reports it.
+- **AI-generated code.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The code runs isolated from the application. The response also holds the exit code of the process when the sandbox reports it.
 
 - **Data analysis.** The kernel keeps data, imports, and functions in memory between runs, so each step builds on the previous one, as in a notebook. Runs without a context share one kernel per language, so later runs in that language see the same data. The first run in a language installs the kernel, so that run can take longer than later ones.
 

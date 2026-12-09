@@ -1,6 +1,6 @@
 # Linux Sandboxes (Python SDK)
 
-Linux virtual machine sandboxes, their capabilities, use cases, and architecture.
+Isolated Linux virtual machines for autonomous agents.
 
 Linux sandboxes are **Linux virtual machines (VMs)** that each run their own Linux kernel, with their own files and a fixed share of the hardware of their host. They let an agent or a program run untrusted Linux code isolated from the host and from other sandboxes.
 
@@ -8,22 +8,15 @@ Daytona runs each Linux sandbox as a Firecracker microVM on a host that it share
 
 Use Linux sandboxes to run code from agents and users in isolation from your infrastructure and from each other, or as development environments. For software that needs macOS or Xcode, use [macOS sandboxes](./macos-sandboxes.md) instead.
 
-| **Component**  | **Description**                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Sandbox**    | An isolated Linux machine that runs code.                                                                      |
-| **Host**       | The physical server that runs many sandboxes at once.                                                          |
-| **Guest**      | The operating system that runs inside a sandbox, as opposed to the operating system of the host.               |
-| **Kernel**     | The core of an operating system, which manages memory, processes, files, and devices.                          |
-| **Hypervisor** | Software on the host that creates virtual machines and keeps them separated from each other and from the host. |
-| **Image**      | A packaged filesystem that defines what software a sandbox starts with.                                        |
-| **Snapshot**   | A saved copy of the memory and disk of a sandbox at one point in time.                                         |
-
 ## Contents
 
 - [Use cases](#use-cases)
 - [Create a Linux sandbox](#create-a-linux-sandbox)
 - [Hardware](#hardware)
 - [Resources](#resources)
+- [Snapshots](#snapshots)
+- [Volumes](#volumes)
+- [Images](#images)
 - [Ports](#ports)
 - [Names](#names)
 - [Labels](#labels)
@@ -34,13 +27,13 @@ Use Linux sandboxes to run code from agents and users in isolation from your inf
 
 Sandboxes are used wherever code must run in a real environment, but you cannot trust the code or you cannot afford for it to affect anything else.
 
-- **Code execution for AI agents.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The sandbox gives the agent a real shell and filesystem while keeping its actions away from your infrastructure. Once the agent is done, a delete discards the sandbox's filesystem and memory.
+- **Code execution for AI agents.** An agent writes code, runs it in a sandbox, reads the output, and decides what to do next. The sandbox gives the agent a real shell and filesystem while keeping its actions away from your infrastructure.
 
-- **Coding agents.** An agent clones a repository, installs dependencies, edits files, runs the test suite, and opens a pull request, all inside one sandbox. The sandbox keeps its filesystem on its host until it is deleted. A filesystem snapshot saves that filesystem as an image, and new sandboxes boot from it with the captured files.
+- **Coding agents.** An agent clones a repository, installs dependencies, edits files, runs the test suite, and opens a pull request, all inside one sandbox. A filesystem snapshot saves that filesystem as an image, and new sandboxes boot from it with the captured files.
 
 - **Reinforcement learning (RL).** Training runs create very large numbers of identical environments, run one episode in each, score the result, and discard the environment. Fast creation from a shared snapshot keeps the cost of each environment low. A restored sandbox resumes the captured processes and memory instead of booting.
 
-- **Untrusted user code.** Online coding platforms, grading systems, and plugin hosts run code submitted by users without exposing other users or the service. Each sandbox is a microVM with its own Linux kernel. The hardware enforces the boundary between sandboxes.
+- **Untrusted user code.** Online coding platforms, grading systems, and plugin hosts run code submitted by users without exposing other users or the service. The hardware enforces the boundary between sandboxes.
 
 - **Development environments.** A developer gets a preconfigured machine from an image, connects over SSH or from an editor, and previews web applications through a URL. Requests through SSH, VNC, and preview URLs count as activity for the idle timeout. A reset of the idle timer keeps the sandbox alive during work that Daytona does not count as activity.
 
@@ -81,7 +74,7 @@ sandbox = daytona.v2.create()
 | `network_policy.allow_cidrs` | Allows egress to IPv4 addresses or CIDR blocks, on any port.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** public IPv4 addresses or CIDR blocks |
 | `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `False` |
 | `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** PortMapping objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
 | `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
 | `resources.memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
@@ -171,7 +164,7 @@ daytona cpu-type list --region us-east-ash-1
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 
 **API:**
 
@@ -187,7 +180,7 @@ curl 'https://api.daytona.com/cpu-catalog?region_ids=us-east-ash-1' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
 
 ## Resources
 
@@ -271,6 +264,18 @@ sandbox = daytona.v2.create(resources=Resources(disk=20, disk_max=40))
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
 | `resources.disk` | Sets the guaranteed writable disk in GiB.<br />**Default:** `0.5`, or `10` when the CPU or memory guarantee is set<br />**Minimum:** `10`<br />**Maximum:** the disk limit |
 | `resources.disk_max` | Sets the writable disk limit in GiB.<br />**Default:** `256`, or the disk guarantee when that is larger<br />**Minimum:** `0.5`<br />**Maximum:** the [sandbox limit](./limits.md#sandbox-limits) |
+
+## Snapshots
+
+[Snapshots](./snapshots.md) are saved copies of a sandbox at one point in time. A new sandbox starts from a snapshot instead of a clean install, so the setup that many sandboxes share runs only once.
+
+## Volumes
+
+[Volumes](./volumes.md) are storage that exists independently of any one sandbox that uses it. A volume is mounted into a sandbox as a directory, and its data outlives the sandbox. A volume carries files between successive sandboxes and lets several sandboxes share it.
+
+## Images
+
+[Images](./images.md) are packaged filesystems that hold the operating system and files a sandbox starts with, together with the configuration that its first program needs. An image is built once and read many times, so every sandbox started from it begins in the same state.
 
 ## Ports
 

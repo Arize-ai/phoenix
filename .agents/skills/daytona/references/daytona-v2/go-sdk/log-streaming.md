@@ -29,7 +29,7 @@ Log streaming gives an application the output of a process while it still runs.
 
 - **Server logs.** The output of a background web server or worker is followed for as long as the process runs. When the server writes nothing, the daemon sends a keepalive every 15 seconds. The CLI follows the logs until the process exits, then exits with the exit code of the process. If the CLI timeout passes first, the CLI stops following and the process keeps running.
 
-- **Error handling.** Stdout and stderr arrive on separate channels, so an application handles errors apart from regular output. Order is kept within a channel, not across channels. With table output, the CLI writes stderr and error frames to its standard error and the other frames to its standard output.
+- **Error handling.** Stdout and stderr arrive on separate channels, so an application handles errors apart from regular output. With table output, the CLI writes stderr and error frames to its standard error and the other frames to its standard output.
 
 ## Stream logs
 

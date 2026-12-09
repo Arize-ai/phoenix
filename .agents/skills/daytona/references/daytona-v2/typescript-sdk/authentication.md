@@ -19,20 +19,19 @@ Use authentication to give each program the access of one project and no more. T
 
 ## Get an API key
 
-Get an API key to authenticate the requests of a program to a project. An API key is a secret token that a program sends with its requests, so a service can identify the caller.
+Get an [API key](./api-keys.md#create-an-api-key) to authenticate the requests of a program to a project. An API key is a secret token that a program sends with its requests, so a service can identify the caller.
 
 1. Go to [Daytona API Keys ↗](https://app.daytona.com/dashboard/keys)
 2. Select the project in the header switcher
 3. Click **Create API Key**
 4. Enter the name
-5. Select **Restricted**
-6. Select **Write** in the **Sandboxes** row
-7. Click **Create**
-8. Copy the API key
+5. Select **Sandboxes**
+6. Click **Create**
+7. Copy the API key
 
 ## Environment variables
 
-Environment variables are named text values that a process inherits from the process that started it. A program can read its configuration from them without changes to its source code.
+Environment variables are named values that a process inherits from the process that starts it, and programs read them for settings such as paths and log levels. A program can read its configuration from them without changes to its source code.
 
 | **Variable**              | **Description**                                                                                |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |
@@ -95,7 +94,7 @@ const sandbox = await daytonaWithConfig.v2.create({ region: 'earth' })
 | `apiKey` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `jwtToken` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `projectId` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `requestTimeoutSeconds` | Sets the time limit of one request in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 
 ### Close the client

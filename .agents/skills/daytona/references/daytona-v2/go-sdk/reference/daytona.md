@@ -123,12 +123,26 @@ reservation and, when reported, the lifecycle policy) plus what the request
 fixed (class, region, an img_ ID you passed) until something reads the
 sandbox. A create returns with no wait and no read when the response already
 reports the sandbox started, with NoWait, or when the server's hold
-(wait_cap_seconds) used up a finite wait. Otherwise its wait reads as every
-wait does: a wait decided by a target event from the sandbox events stream
-makes no further request; a terminal event (error, destroying) gets one
-confirming read, except after a destroyed report or once the budget is
-spent, and when that read is skipped or fails the handle carries the reported
-state; a wait the stream leaves undecided reads the sandbox while it polls.
+(wait_cap_seconds) used up a finite wait. Otherwise it waits as every wait
+does (the README's "How waits work"): a target state the events stream
+reports ends it with no further request, except that a macOS sandbox seen
+reaching started is read once more for its boot mode and reservation; a
+terminal report gets a first
+confirming read while budget remains (none with the budget spent, and a
+failed read keeps the reported state; a read that no longer finds the
+sandbox is not a failed read: it confirms a reported destroyed, and
+otherwise ends the wait as not found), and a report that read refutes is
+read again on a back-off while the stream repeats it; the final check of a
+bounded wait the stream decides may read once; and the batched reads poll
+while no socket can decide (a wait read in batches has no final check).
+A plain read it makes (a confirming read made alone) refreshes every detail
+field; a batched read (confirming reads made together included) updates
+only the fields its item carries, so detail fields it omits stay
+unknown. A wait that ends with an SDK error (a terminal state, a spent
+budget or a failed read) returns the handle rather than the error. The
+fallback batch rounds retry a transient failure within the budget; the
+confirming reads and the final check's read do not. The caller's
+cancellation or context deadline is returned.
 Call Refresh before reading Info().Resources, Info().Labels or other detail
 fields. Inside the sandbox, nproc reports the CPU limit
 (Resources.CPUMax * 2 vCPUs), while memory can start near
