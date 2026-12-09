@@ -7,6 +7,7 @@ import {
   CodeEvaluatorSandboxField,
   type SandboxConfigOption,
 } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
+import { CodeEvaluatorSandboxSummary } from "@phoenix/components/evaluators/CodeEvaluatorSandboxSummary";
 import { CodeEvaluatorSourceEditor } from "@phoenix/components/evaluators/CodeEvaluatorSourceEditor";
 import {
   type CodeEvaluatorResetSource,
@@ -18,8 +19,8 @@ import type { CodeEvaluatorLanguage } from "@phoenix/types";
 
 /**
  * The "Evaluator Code" section of a code evaluator form: the section header
- * hosting the compact language and sandbox pickers, the source editor, and
- * the output annotation config. Switching language swaps in that language's
+ * hosting the compact language and sandbox pickers, the source editor, the
+ * output annotation config, and the selected sandbox's settings. Switching language swaps in that language's
  * default source, unless the user has already edited it.
  */
 export const CodeAuthoringFields = ({
@@ -101,6 +102,13 @@ export const CodeAuthoringFields = ({
         }}
       />
       <CodeEvaluatorAnnotationSection onChange={onFieldChange} />
+      <CodeEvaluatorSandboxSummary
+        selectedSandboxConfig={
+          sandboxConfigs.find(
+            (sandboxConfig) => sandboxConfig.id === selectedSandboxConfigId
+          ) ?? null
+        }
+      />
     </Flex>
   );
 };

@@ -28,15 +28,7 @@ import {
   readCodeEvaluatorDraftOperation,
   submitCodeEvaluatorDraftOperation,
 } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
-import {
-  Alert,
-  Flex,
-  LinkButton,
-  List,
-  ListItem,
-  Text,
-  View,
-} from "@phoenix/components";
+import { Alert, LinkButton } from "@phoenix/components";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
 import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import {
@@ -48,7 +40,6 @@ import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/Evalu
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
-import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
@@ -406,10 +397,6 @@ export const EditCodeEvaluatorDialogContent = ({
     ? "The previously selected sandbox is no longer available. Save to keep the existing sandbox, or choose a new one to update it."
     : undefined;
   const hasNoSandboxConfigs = sandboxConfigs.length === 0;
-  const selectedSandboxConfig =
-    sandboxConfigs.find(
-      (sandboxConfig) => sandboxConfig.id === selectedSandboxConfigId
-    ) ?? null;
 
   const handleSubmit = async (): Promise<EvaluatorSubmitResult> => {
     const isValid = await store.getState().validateAll();
@@ -525,7 +512,6 @@ export const EditCodeEvaluatorDialogContent = ({
                 : null
             }
           />
-          <SandboxConfigSection selectedSandboxConfig={selectedSandboxConfig} />
         </>
       }
       leftDock={
@@ -550,107 +536,6 @@ export const EditCodeEvaluatorDialogContent = ({
     />
   );
 };
-
-/** The selected sandbox's execution settings, to review before saving. */
-const SandboxConfigSection = ({
-  selectedSandboxConfig,
-}: {
-  selectedSandboxConfig: SandboxConfigOption | null;
-}) => (
-  <View marginTop="size-200" flex="none">
-    <Flex direction="column" gap="size-100">
-      <EvaluatorSectionHeader
-        title="Sandbox Config"
-        description="How the selected sandbox runs this evaluator."
-      />
-      <SandboxConfigSummary selectedSandboxConfig={selectedSandboxConfig} />
-    </Flex>
-  </View>
-);
-
-const SandboxConfigSummary = ({
-  selectedSandboxConfig,
-}: {
-  selectedSandboxConfig: SandboxConfigOption | null;
-}) => {
-  if (selectedSandboxConfig == null) {
-    return (
-      <View padding="size-200">
-        <Text color="text-500" size="XS">
-          Choose a sandbox to review its configured execution settings.
-        </Text>
-      </View>
-    );
-  }
-  return (
-    <List size="M">
-      <SandboxConfigRow label="Name" value={selectedSandboxConfig.name} />
-      {selectedSandboxConfig.timeout != null ? (
-        <SandboxConfigRow
-          label="Timeout"
-          value={`${selectedSandboxConfig.timeout} seconds`}
-        />
-      ) : null}
-      <SandboxConfigRow
-        label="Environment variables"
-        value={getSandboxEnvVarsLabel(selectedSandboxConfig.config)}
-      />
-      <SandboxConfigRow
-        label="Internet access"
-        value={getSandboxInternetAccessConfigLabel(
-          selectedSandboxConfig.config
-        )}
-      />
-      <SandboxConfigRow
-        label="Dependencies"
-        value={getSandboxDependenciesConfigLabel(selectedSandboxConfig.config)}
-      />
-    </List>
-  );
-};
-
-const SandboxConfigRow = ({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) => {
-  return (
-    <ListItem>
-      <View paddingStart="size-100" paddingEnd="size-100">
-        <Flex direction="row" justifyContent="space-between" gap="size-200">
-          <Text size="S" color="text-700">
-            {label}
-          </Text>
-          <Text size="S">{value}</Text>
-        </Flex>
-      </View>
-    </ListItem>
-  );
-};
-
-type SandboxConfigForLabels = {
-  readonly envVars: ReadonlyArray<{ readonly name: string }>;
-  readonly internetAccess: { readonly mode: "ALLOW" | "DENY" } | null;
-  readonly dependencies: { readonly packages: ReadonlyArray<string> } | null;
-};
-
-function getSandboxEnvVarsLabel(config: SandboxConfigForLabels) {
-  const names = config.envVars.map((ev) => ev.name);
-  return names.length > 0 ? names.join(", ") : "none";
-}
-
-function getSandboxInternetAccessConfigLabel(config: SandboxConfigForLabels) {
-  if (config.internetAccess == null) return "not configured";
-  return config.internetAccess.mode === "ALLOW" ? "allow" : "deny";
-}
-
-function getSandboxDependenciesConfigLabel(config: SandboxConfigForLabels) {
-  if (config.dependencies == null) return "none";
-  const packages = config.dependencies.packages;
-  return packages.length > 0 ? packages.join(", ") : "none";
-}
 
 // Validation helper
 const getCodeEvaluatorValidationError = ({
