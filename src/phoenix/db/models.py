@@ -1483,6 +1483,7 @@ async def init_models(engine: AsyncEngine) -> None:
 
 class SpanAnnotation(HasId):
     __tablename__ = "span_annotations"
+    id: Mapped[int] = mapped_column(_Integer, primary_key=True)
     span_rowid: Mapped[int] = mapped_column(
         ForeignKey("spans.id", ondelete="CASCADE"),
         index=True,
@@ -1529,6 +1530,7 @@ class SpanAnnotation(HasId):
 
 class TraceAnnotation(HasId):
     __tablename__ = "trace_annotations"
+    id: Mapped[int] = mapped_column(_Integer, primary_key=True)
     trace_rowid: Mapped[int] = mapped_column(
         ForeignKey("traces.id", ondelete="CASCADE"),
         index=True,
@@ -1572,6 +1574,7 @@ class TraceAnnotation(HasId):
 
 class DocumentAnnotation(HasId):
     __tablename__ = "document_annotations"
+    id: Mapped[int] = mapped_column(_Integer, primary_key=True)
     span_rowid: Mapped[int] = mapped_column(
         ForeignKey("spans.id", ondelete="CASCADE"),
         index=True,
