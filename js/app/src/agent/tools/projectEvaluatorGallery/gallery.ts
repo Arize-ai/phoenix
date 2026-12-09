@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { ClassificationChoice } from "@phoenix/types";
+
 /** One of a gallery template's inputs, as its details list them. */
 export type ProjectEvaluatorGalleryTemplateInput = {
   name: string;
@@ -20,7 +22,7 @@ export type ProjectEvaluatorGalleryTemplate = {
   /** The filter the form opens with. */
   filterCondition: string;
   inputs: ProjectEvaluatorGalleryTemplateInput[];
-  labels: { label: string; score: number }[];
+  labels: ClassificationChoice[];
   optimizationDirection: string;
 };
 
