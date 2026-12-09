@@ -1,5 +1,40 @@
 # Changelog
 
+## [4.0.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v3.10.0...arize-phoenix-evals-v4.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947))
+
+### Features
+
+* **evals:** deprecate gpt 4o mini and add decision models in docs ([#17718](https://github.com/Arize-ai/phoenix/issues/17718)) ([ecfe6f5](https://github.com/Arize-ai/phoenix/commit/ecfe6f505e413e721a858c3c682695f0596d4988))
+* **evals:** language detection ([#15023](https://github.com/Arize-ai/phoenix/issues/15023)) ([c55e498](https://github.com/Arize-ai/phoenix/commit/c55e49871da72703ea0b15067b7b553fa68d0aad))
+* **evals:** multiple choices in evaluators ([#17947](https://github.com/Arize-ai/phoenix/issues/17947)) ([57913c1](https://github.com/Arize-ai/phoenix/commit/57913c1b7a8df8b5e281939771900f3adeaab220))
+* **evals:** Sentiment Evaluator ([#17034](https://github.com/Arize-ai/phoenix/issues/17034)) ([0ff4e70](https://github.com/Arize-ai/phoenix/commit/0ff4e708153d1d88fb457dbbb96469d49bc0f202))
+
+
+### Bug Fixes
+
+* **evals,client:** settle owned tasks and restore the signal handler when AsyncExecutor.execute is cancelled ([#17623](https://github.com/Arize-ai/phoenix/issues/17623)) ([5ae5d11](https://github.com/Arize-ai/phoenix/commit/5ae5d11141b2571eec0ca6754baeab08b1aff4c7))
+* **evals:** accept NumPy scalar return values in create_evaluator ([#18147](https://github.com/Arize-ai/phoenix/issues/18147)) ([bef750a](https://github.com/Arize-ai/phoenix/commit/bef750a2ff6b6ffdd3e425f44e115c6233b4a7b7))
+* **evals:** clear old scores when every row fails on re-evaluation ([#17661](https://github.com/Arize-ai/phoenix/issues/17661)) ([a1f7ded](https://github.com/Arize-ai/phoenix/commit/a1f7ded260ae789698daaab357b2d9b66233f7b3))
+* **evals:** do not downgrade AUTO object generation on a rate limit ([#16605](https://github.com/Arize-ai/phoenix/issues/16605)) ([050a1f0](https://github.com/Arize-ai/phoenix/commit/050a1f0f338132af569d201264010e7fdf019cc4))
+* **evals:** forward LiteLLM client configuration to every completion ([#18290](https://github.com/Arize-ai/phoenix/issues/18290)) ([e65008c](https://github.com/Arize-ai/phoenix/commit/e65008cf438fb52c7847e3deb9824fa9e533bbec))
+* **evals:** merge DecisionModel client kwargs instead of raising on overlap ([#18224](https://github.com/Arize-ai/phoenix/issues/18224)) ([53cd4d6](https://github.com/Arize-ai/phoenix/commit/53cd4d6f08111b92d1c7d573a6766bd7c04c3c10))
+* **evals:** preserve contextvars in to_thread for async evaluators ([#18529](https://github.com/Arize-ai/phoenix/issues/18529)) ([4a08148](https://github.com/Arize-ai/phoenix/commit/4a08148b8081b8a190d59f219939a5fcd56e4784))
+* **evals:** reject empty ClassificationEvaluator choices at construction ([#16952](https://github.com/Arize-ai/phoenix/issues/16952)) ([bc538e2](https://github.com/Arize-ai/phoenix/commit/bc538e267faed3c59e745d9c96af82fcb356f7de))
+* **evals:** reject nonpositive executor concurrency ([#18508](https://github.com/Arize-ai/phoenix/issues/18508)) ([e3fcc8e](https://github.com/Arize-ai/phoenix/commit/e3fcc8e6a8afa135ff03c6846947b11e07281d0e))
+* **evals:** skip non-string column names in annotation export ([#17743](https://github.com/Arize-ai/phoenix/issues/17743)) ([7ae7d1a](https://github.com/Arize-ai/phoenix/commit/7ae7d1a8674564717192286d1554c778fc026152))
+
+
+### Documentation
+
+* **evals:** add decision models how-to for Python and TypeScript ([#16973](https://github.com/Arize-ai/phoenix/issues/16973)) ([b5c6c92](https://github.com/Arize-ai/phoenix/commit/b5c6c921b51e7e040884fd8572ccd4d58943cb66))
+* **evals:** fix the exact_match examples and the input_mapping name ([#17558](https://github.com/Arize-ai/phoenix/issues/17558)) ([16c7817](https://github.com/Arize-ai/phoenix/commit/16c7817a0b742357d87f44bdce4c42d9fd4d46ef))
+* remove Slack community links from READMEs ([#18109](https://github.com/Arize-ai/phoenix/issues/18109)) ([02ed180](https://github.com/Arize-ai/phoenix/commit/02ed1808d9fb82263e85479e6ae80310883fcc2b))
+
 ## [3.10.0](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-evals-v3.9.5...arize-phoenix-evals-v3.10.0) (2026-11-10)
 
 
