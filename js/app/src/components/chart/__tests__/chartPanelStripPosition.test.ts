@@ -16,7 +16,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: 0,
         viewportWidth: THREE_PANEL_WIDTH,
-        contentWidth: THREE_PANEL_WIDTH,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
       })
@@ -28,7 +28,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: 0,
         viewportWidth: 2 * (PANEL_WIDTH + GAP) + 0.15 * PANEL_WIDTH,
-        contentWidth: THREE_PANEL_WIDTH,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
       })
@@ -40,7 +40,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: 0.75 * PANEL_WIDTH,
         viewportWidth: 1000,
-        contentWidth: THREE_PANEL_WIDTH,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
       })
@@ -52,7 +52,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: THREE_PANEL_WIDTH - 816,
         viewportWidth: 816,
-        contentWidth: THREE_PANEL_WIDTH,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
       })
@@ -66,7 +66,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: 0,
         viewportWidth: PANEL_WIDTH + GAP + 90,
-        contentWidth: THREE_PANEL_WIDTH + 2 * gutter,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
         gutter,
@@ -80,7 +80,7 @@ describe("getVisiblePanelRange", () => {
       getVisiblePanelRange({
         scrollLeft: 408,
         viewportWidth: 300,
-        contentWidth: THREE_PANEL_WIDTH,
+        panelWidth: PANEL_WIDTH,
         panelCount: 3,
         gap: GAP,
       })
@@ -226,16 +226,16 @@ describe("getStripLayout", () => {
   });
 
   it("sizes and counts the panels inside the page gutter", () => {
-    const stripWidth = 886;
-    const panelWidth = 419;
-    const maxScrollLeft = 2 * 16 + 3 * panelWidth + 2 * GAP - stripWidth;
-    expect(
-      getLayout({ stripWidth, gutter: 16, scrollLeft: maxScrollLeft })
-    ).toMatchObject({
-      overflowingPanelWidth: panelWidth,
-      firstVisibleIndex: 1,
-      lastVisibleIndex: 2,
-    });
+    // The first 419px panel starts 16px in, so 87px of it shows at this
+    // offset, past its 84px threshold; without the gutter only 71px would
+    expect(getLayout({ stripWidth: 886, gutter: 16, scrollLeft: 348 })).toEqual(
+      {
+        overflowingPanelWidth: 419,
+        firstVisibleIndex: 0,
+        lastVisibleIndex: 2,
+        hasPositionMarks: true,
+      }
+    );
   });
 
   it("leaves out the marks for two scrolling panels", () => {

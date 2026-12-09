@@ -12,21 +12,22 @@ export type VisiblePanelRange = {
 };
 
 /**
- * Which panels of a strip of equal-width columns, inset by `gutter` on both
- * sides of the scrolled content, are in view at a scroll offset. A panel counts once {@link IN_VIEW_SHARE} of it shows, or of the
- * viewport when the viewport is narrower than a panel.
+ * Which panels of a strip of equal-width columns, inset by `gutter` at the
+ * start of the scrolled content, are in view at a scroll offset. A panel
+ * counts once {@link IN_VIEW_SHARE} of it shows, or of the viewport when the
+ * viewport is narrower than a panel.
  */
 export function getVisiblePanelRange({
   scrollLeft,
   viewportWidth,
-  contentWidth,
+  panelWidth,
   panelCount,
   gap,
   gutter = 0,
 }: {
   scrollLeft: number;
   viewportWidth: number;
-  contentWidth: number;
+  panelWidth: number;
   panelCount: number;
   gap: number;
   gutter?: number;
@@ -34,8 +35,6 @@ export function getVisiblePanelRange({
   if (panelCount <= 0) {
     return { firstIndex: 0, lastIndex: -1 };
   }
-  const panelWidth =
-    (contentWidth - 2 * gutter - gap * (panelCount - 1)) / panelCount;
   const viewportEnd = scrollLeft + viewportWidth;
   const minVisibleWidth = Math.min(panelWidth, viewportWidth) * IN_VIEW_SHARE;
   let firstIndex = -1;
@@ -145,8 +144,8 @@ export type StripLayout = {
 /**
  * Sizes a strip's panels for its width with {@link getOverflowingPanelWidth}
  * and finds the panels in view at its scroll offset with
- * {@link getVisiblePanelRange}. A scrolling strip of three or more panels
- * shows position marks.
+ * {@link getVisiblePanelRange}. Every panel of a strip that fits is in view,
+ * and a scrolling strip of three or more panels shows position marks.
  */
 export function getStripLayout({
   stripWidth,
@@ -173,16 +172,18 @@ export function getStripLayout({
     peekWidth,
     gutter,
   });
-  const contentWidth =
-    overflowingPanelWidth == null
-      ? stripWidth
-      : 2 * gutter +
-        panelCount * overflowingPanelWidth +
-        (panelCount - 1) * gap;
+  if (overflowingPanelWidth == null) {
+    return {
+      overflowingPanelWidth,
+      firstVisibleIndex: 0,
+      lastVisibleIndex: panelCount - 1,
+      hasPositionMarks: false,
+    };
+  }
   const { firstIndex, lastIndex } = getVisiblePanelRange({
     scrollLeft,
     viewportWidth: stripWidth,
-    contentWidth,
+    panelWidth: overflowingPanelWidth,
     panelCount,
     gap,
     gutter,
@@ -191,8 +192,6 @@ export function getStripLayout({
     overflowingPanelWidth,
     firstVisibleIndex: firstIndex,
     lastVisibleIndex: lastIndex,
-    hasPositionMarks:
-      overflowingPanelWidth != null &&
-      panelCount >= MIN_PANELS_FOR_POSITION_MARKS,
+    hasPositionMarks: panelCount >= MIN_PANELS_FOR_POSITION_MARKS,
   };
 }
