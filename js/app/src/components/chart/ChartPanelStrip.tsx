@@ -72,6 +72,10 @@ const chartPanelStripCSS = css`
     flex: none;
     justify-content: center;
     gap: var(--global-dimension-size-50);
+    /* The marks' hit area reaches up into the space above the strip, so the
+       bars sit where the panels' top edge would be without them */
+    margin-top: -3px;
+    padding-bottom: 3px;
   }
 
   .chart-panel-strip__position-mark {
