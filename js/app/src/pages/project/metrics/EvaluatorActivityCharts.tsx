@@ -347,7 +347,7 @@ function EvaluatorTimeSeriesChart({
     : undefined;
   const timeTickFormatter = useBinTimeTickFormatter({ scale });
   const getColor = useEvaluatorSeriesColor();
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   const costAxisProps =
     metric === "cost"
@@ -451,6 +451,7 @@ function EvaluatorTimeSeriesChart({
                 iconType={shape}
                 iconSize={8}
                 onToggleDataKey={toggleDataKey}
+                onShowAll={showAll}
                 onMouseEnter={(entry) =>
                   setHighlightedKey(
                     typeof entry.dataKey === "string" ? entry.dataKey : null

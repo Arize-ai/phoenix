@@ -553,7 +553,7 @@ function LagByProjectChart({
     series.flatMap(({ key }) => (datum[key] != null ? [datum[key]] : []))
   );
   const ticks = getDurationTicks(Math.max(0, ...lags));
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   // Hovering a project in the legend brings its line forward.
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
@@ -603,6 +603,7 @@ function LagByProjectChart({
             iconSize={8}
             itemSorter={null}
             onToggleDataKey={toggleDataKey}
+            onShowAll={showAll}
             onMouseEnter={(entry) => setHighlightedKey(getLegendDataKey(entry))}
             onMouseLeave={() => setHighlightedKey(null)}
           />
