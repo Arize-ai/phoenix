@@ -73,6 +73,7 @@ import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/pro
 import { getEvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { projectEvaluatorsLoaderGQL } from "@phoenix/pages/project/evaluators/projectEvaluatorsLoader";
 import { ProjectEvaluatorsTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsTable";
+import { ProjectEvaluatorsColumnSelector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsToolbar";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { fetchRelay } from "@phoenix/RelayEnvironment";
 
@@ -1105,6 +1106,43 @@ describe("ProjectEvaluatorsTable column order", () => {
       "results",
       "in queue",
       "kind",
+      "last updated",
+    ]);
+  });
+
+  it("lists the columns in the Columns menu in the table's default order", async () => {
+    act(() => {
+      root.render(
+        <ThemeProvider themeMode="light">
+          <ProjectEvaluatorsTableProvider>
+            <ProjectEvaluatorsColumnSelector />
+          </ProjectEvaluatorsTableProvider>
+        </ThemeProvider>
+      );
+    });
+    await userEvent
+      .setup()
+      .click(container.querySelector("button") as HTMLButtonElement);
+    expect(
+      [...document.body.querySelectorAll("li")].map((row) => row.textContent)
+    ).toEqual([
+      "name",
+      "status",
+      "results",
+      "in queue",
+      "eval time share",
+      "lag p95",
+      "failure rate",
+      "kind",
+      "prompt / decision",
+      "model",
+      "total cost",
+      "avg cost / evaluation",
+      "language",
+      "sandbox",
+      "target",
+      "filter",
+      "sampling",
       "last updated",
     ]);
   });

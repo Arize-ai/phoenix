@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { createStreamingMultipartResponse } from "@phoenix/__tests__/multipartResponse";
 import type * as DateTimeModule from "@phoenix/components/datetime";
+import { EVALUATORS_PAGE_PROJECT_EVALUATORS_TABLE_STORAGE_KEY } from "@phoenix/constants/storageConstants";
 import { PreferencesProvider, ThemeProvider } from "@phoenix/contexts";
 
 installTestMatchMedia();
@@ -52,7 +53,10 @@ vi.mock("@phoenix/pages/project/metrics/useClosedTimeRange", () => ({
 
 import ProjectEvaluatorsTabTableQueryNode from "@phoenix/pages/evaluators/project-evaluators/__generated__/ProjectEvaluatorsTabTableQuery.graphql";
 import ServerEvaluationQueueStripQueryNode from "@phoenix/pages/evaluators/project-evaluators/__generated__/ServerEvaluationQueueStripQuery.graphql";
-import { ProjectEvaluatorsTabTable } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
+import {
+  ProjectEvaluatorsTabColumnSelector,
+  ProjectEvaluatorsTabTable,
+} from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTable";
 import { ProjectEvaluatorsTabTableProvider } from "@phoenix/pages/evaluators/project-evaluators/ProjectEvaluatorsTabTableContext";
 import { useServerEvaluatorsRefreshKey } from "@phoenix/pages/evaluators/project-evaluators/useServerEvaluatorsRefreshKey";
 import { QueueStatsRefreshContext } from "@phoenix/pages/project/evaluators/ProjectEvaluatorQueueStats";
@@ -706,6 +710,88 @@ describe("ProjectEvaluatorsTabTable column order", () => {
       "total cost",
       "avg cost / evaluation",
       "",
+    ]);
+  });
+
+  it("keeps an order the user saved before the default changed", async () => {
+    localStorage.setItem(
+      EVALUATORS_PAGE_PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnOrder: [
+            "kind",
+            "name",
+            "project",
+            "status",
+            "queue",
+            "share",
+            "lag",
+            "load",
+            "failures",
+            "cost",
+            "averageCost",
+          ],
+        },
+        version: 1,
+      })
+    );
+    const stream = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(stream.response);
+    renderTable();
+    stream.sendPart(makeRowsPart());
+    stream.sendPart(makeTimeSharesPart());
+    stream.end();
+    await settle();
+
+    expect(
+      [...container.querySelectorAll("thead th")].map(
+        (header) => header.textContent
+      )
+    ).toEqual([
+      "",
+      "enabled",
+      "kind",
+      "name",
+      "project",
+      "status",
+      "in queue",
+      "share of server queue",
+      "lag p95",
+      "server time share",
+      "failure rate",
+      "total cost",
+      "avg cost / evaluation",
+      "",
+    ]);
+  });
+
+  it("lists the columns in the Columns menu in the table's default order", async () => {
+    act(() => {
+      root.render(
+        <ThemeProvider themeMode="light">
+          <ProjectEvaluatorsTabTableProvider>
+            <ProjectEvaluatorsTabColumnSelector />
+          </ProjectEvaluatorsTabTableProvider>
+        </ThemeProvider>
+      );
+    });
+    await userEvent
+      .setup()
+      .click(container.querySelector("button") as HTMLButtonElement);
+    expect(
+      [...document.body.querySelectorAll("li")].map((row) => row.textContent)
+    ).toEqual([
+      "name",
+      "status",
+      "project",
+      "in queue",
+      "share of server queue",
+      "eval time share",
+      "lag p95",
+      "failure rate",
+      "kind",
+      "total cost",
+      "avg cost / evaluation",
     ]);
   });
 });
