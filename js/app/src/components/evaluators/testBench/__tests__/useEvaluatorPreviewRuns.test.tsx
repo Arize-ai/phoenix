@@ -5,8 +5,14 @@ import type * as RelayRuntime from "relay-runtime";
 
 import type { RecordedRunRow } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { useEvaluatorPreviewRuns } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
-import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { DEFAULT_CODE_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
+import {
+  EvaluatorStoreProvider,
+  useEvaluatorStoreInstance,
+} from "@phoenix/contexts/EvaluatorContext";
+import {
+  DEFAULT_CODE_EVALUATOR_STORE_VALUES,
+  type EvaluatorStoreInstance,
+} from "@phoenix/store/evaluatorStore";
 
 const { subscribe, dispose } = vi.hoisted(() => ({
   subscribe: vi.fn(),
@@ -239,5 +245,83 @@ describe("useEvaluatorPreviewRuns with overlapping runs on one row", () => {
     expect(previewRuns.runError).toBe(
       "Unknown decision version\nMissing credentials"
     );
+  });
+});
+
+describe("useEvaluatorPreviewRuns with the input mapping being edited", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let previewRuns: PreviewRuns;
+  let evaluatorStore: EvaluatorStoreInstance;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+  });
+  function CaptureRuns({
+    onCapture,
+  }: {
+    onCapture: (store: EvaluatorStoreInstance, current: PreviewRuns) => void;
+  }) {
+    onCapture(
+      useEvaluatorStoreInstance(),
+      useEvaluatorPreviewRuns({ codeEvaluatorId: "code-1" })
+    );
+    return null;
+  }
+  const renderRuns = async (pathMapping: Record<string, string>) => {
+    await act(async () =>
+      root.render(
+        <EvaluatorStoreProvider
+          initialState={{
+            ...DEFAULT_CODE_EVALUATOR_STORE_VALUES,
+            evaluator: {
+              ...DEFAULT_CODE_EVALUATOR_STORE_VALUES.evaluator,
+              inputMapping: { pathMapping, literalMapping: {} },
+            },
+          }}
+        >
+          <CaptureRuns
+            onCapture={(store, current) => {
+              evaluatorStore = store;
+              previewRuns = current;
+            }}
+          />
+        </EvaluatorStoreProvider>
+      )
+    );
+  };
+
+  it.each([
+    { shape: "a trailing dot", path: "output.tools." },
+    { shape: "an opened subscript", path: "output.tools[" },
+    { shape: "an unclosed index", path: "output.tools[0" },
+    { shape: "an unclosed quoted key", path: "metadata['llm.tools" },
+  ])("blocks testing while a path has $shape", async ({ path }) => {
+    await renderRuns({ output: path });
+
+    expect(previewRuns.isRunnable).toBe(false);
+    expect(previewRuns.runBlocker).toBe("Fix the input mapping to test");
+  });
+
+  it("drops a failed test's error once the mapping changes", async () => {
+    await renderRuns({ output: "output.tool" });
+    await act(async () => {
+      void previewRuns.runOnRows([row("x")]);
+    });
+    const [stream] = subscribe.mock.calls[0] as [SubscriptionConfig];
+    await act(async () => stream.onError(new Error("connection lost")));
+    expect(previewRuns.runError).toBe("connection lost");
+
+    await act(async () =>
+      evaluatorStore.getState().setPathMapping({ output: "output.tools" })
+    );
+
+    expect(previewRuns.runError).toBeNull();
   });
 });
