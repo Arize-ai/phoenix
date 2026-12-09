@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<15311e8169dd780425b9b9d063bf3034>>
+ * @generated SignedSource<<6bb5c360462a1d932c58dad11eae6f17>>
  * @lightSyntaxTransform
  */
 
@@ -262,6 +262,11 @@ return {
       "name": "after"
     },
     {
+      "defaultValue": null,
+      "kind": "LocalArgument",
+      "name": "experimentFilterCondition"
+    },
+    {
       "defaultValue": 100,
       "kind": "LocalArgument",
       "name": "first"
@@ -482,7 +487,13 @@ return {
     },
     {
       "alias": "experiments",
-      "args": null,
+      "args": [
+        {
+          "kind": "Variable",
+          "name": "experimentFilterCondition",
+          "variableName": "experimentFilterCondition"
+        }
+      ],
       "concreteType": "ExperimentConnection",
       "kind": "LinkedField",
       "name": "__ExperimentsTable_experiments_connection",
@@ -795,6 +806,6 @@ return {
 };
 })();
 
-(node as any).hash = "84b7af5cdcea5ae4d0af355e310ed08f";
+(node as any).hash = "aadfef5f43f7b1cd4947b1bc85769cc8";
 
 export default node;
