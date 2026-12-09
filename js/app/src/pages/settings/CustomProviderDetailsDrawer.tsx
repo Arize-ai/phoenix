@@ -149,7 +149,9 @@ function CustomProviderDetails({
               baseUrl
               organization
               project
-              defaultHeaders
+              defaultHeaders {
+                name
+              }
             }
           }
           ... on AzureOpenAICustomProviderConfig {
@@ -166,7 +168,9 @@ function CustomProviderDetails({
             }
             azureOpenaiClientKwargs {
               azureEndpoint
-              defaultHeaders
+              defaultHeaders {
+                name
+              }
             }
           }
           ... on AnthropicCustomProviderConfig {
@@ -175,7 +179,9 @@ function CustomProviderDetails({
             }
             anthropicClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+              }
             }
           }
           ... on AWSBedrockCustomProviderConfig {
@@ -199,7 +205,9 @@ function CustomProviderDetails({
             googleGenaiClientKwargs {
               httpOptions {
                 baseUrl
-                headers
+                headers {
+                  name
+                }
               }
             }
           }
@@ -209,7 +217,9 @@ function CustomProviderDetails({
             }
             typesafeClientKwargs {
               baseUrl
-              defaultHeaders
+              defaultHeaders {
+                name
+              }
             }
           }
         }

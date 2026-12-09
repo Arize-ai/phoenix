@@ -2,7 +2,6 @@ from typing import Optional
 
 import strawberry
 from strawberry import UNSET
-from strawberry.scalars import JSON
 
 from phoenix.db.types.model_provider import (
     AnthropicClientKwargs,
@@ -24,10 +23,26 @@ from phoenix.db.types.model_provider import (
     TypeSafeClientKwargs,
     TypeSafeCustomProviderConfig,
 )
-from phoenix.server.api.helpers.headers import clean_headers
+from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers.headers import InvalidHeaderError, build_headers
 from phoenix.server.api.input_types.ModelClientOptionsInput import OpenAIApiType
 from phoenix.server.api.redaction import Redacted
 from phoenix.server.api.types.SealedString import SealedString
+
+
+@strawberry.input(description="An HTTP header a custom provider sends with each request.")
+class ProviderHeaderInput:
+    name: str
+    value: Redacted[SealedString] = strawberry.field(
+        description="The header's value, or the token the server returned for it."
+    )
+
+
+def _to_headers(headers: Optional[list[ProviderHeaderInput]]) -> Optional[dict[str, str]]:
+    try:
+        return build_headers((header.name, header.value) for header in headers or ())
+    except InvalidHeaderError as error:
+        raise BadRequest(str(error)) from error
 
 
 @strawberry.input
@@ -43,14 +58,14 @@ class OpenAIClientKwargsInput:
     base_url: str | None = UNSET
     organization: str | None = UNSET
     project: str | None = UNSET
-    default_headers: Redacted[JSON | None] = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> OpenAIClientKwargs:
         return OpenAIClientKwargs(
             base_url=self.base_url or None,
             organization=self.organization or None,
             project=self.project or None,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -120,12 +135,12 @@ class AzureOpenAIAuthenticationMethodInput:
 @strawberry.input
 class AzureOpenAIClientKwargsInput:
     azure_endpoint: str
-    default_headers: Redacted[JSON | None] = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> AzureOpenAIClientKwargs:
         return AzureOpenAIClientKwargs(
             azure_endpoint=self.azure_endpoint,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -158,12 +173,12 @@ class AnthropicAuthenticationMethodInput:
 @strawberry.input
 class AnthropicClientKwargsInput:
     base_url: str | None = UNSET
-    default_headers: Redacted[JSON | None] = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> AnthropicClientKwargs:
         return AnthropicClientKwargs(
             base_url=self.base_url or None,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 
@@ -190,13 +205,13 @@ class GoogleGenAIHttpOptionsInput:
     base_url: str | None = UNSET
     """The base URL for the AI platform service endpoint."""
 
-    headers: Redacted[JSON | None] = UNSET
+    headers: Optional[list[ProviderHeaderInput]] = UNSET
     """Additional HTTP headers to be sent with the request."""
 
     def to_orm(self) -> GoogleGenAIHttpOptions:
         return GoogleGenAIHttpOptions(
             base_url=self.base_url or None,
-            headers=clean_headers(self.headers),
+            headers=_to_headers(self.headers),
         )
 
 
@@ -309,12 +324,12 @@ class TypeSafeAuthenticationMethodInput:
 @strawberry.input
 class TypeSafeClientKwargsInput:
     base_url: str | None = UNSET
-    default_headers: Redacted[JSON | None] = UNSET
+    default_headers: Optional[list[ProviderHeaderInput]] = UNSET
 
     def to_orm(self) -> TypeSafeClientKwargs:
         return TypeSafeClientKwargs(
             base_url=self.base_url or None,
-            default_headers=clean_headers(self.default_headers),
+            default_headers=_to_headers(self.default_headers),
         )
 
 

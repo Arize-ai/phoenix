@@ -35,7 +35,7 @@ _MARKER = "REDACTED"
 _PREVIEW_TAIL = 4
 # Don't include a preview unless the plaintext is at least this long. At 32
 # chars the 4-char tail preview leaks 12.5% of the string.
-_MIN_LEN_FOR_PREVIEW = 32
+MIN_LEN_FOR_PREVIEW = 32
 _WIRE_PREFIX = f"{_DELIM}{_MARKER}{_DELIM}"
 
 # Distinct HKDF label so bound tokens never share a key with plain Fernet tokens.
@@ -74,7 +74,7 @@ class Redactor:
 
         Presentation (ellipsis, dots, mask glyphs) is the frontend's responsibility.
         """
-        if len(data) < _MIN_LEN_FOR_PREVIEW:
+        if len(data) < MIN_LEN_FOR_PREVIEW:
             return ""
         tail = data[-_PREVIEW_TAIL:]
         # The only character that would break the wire-format parser is the
