@@ -2872,6 +2872,26 @@ class TestStartExperimentWithoutAClient:
             await runner._resume_orphaned()
         start_experiment.assert_not_called()
 
+    async def test_a_run_this_replica_still_holds_is_not_restarted_when_its_claim_goes_stale(
+        self, db: DbSessionFactory
+    ) -> None:
+        experiment_id = await _orphaned_decision_experiment(
+            db, base_url=None, custom_provider_name=None
+        )
+        runner = ExperimentRunner(
+            db,
+            decrypt=lambda b: b,
+            tracer_factory=lambda: Tracer(span_cost_calculator=_no_cost_calculator()),
+            sandbox_session_manager=cast(Any, MagicMock(replica_id="replica-1")),
+            sandbox_runtime=cast(Any, MagicMock()),
+        )
+        runner._experiments[experiment_id] = cast(Any, MagicMock())
+
+        with patch.object(runner, "start_experiment") as start_experiment:
+            await runner._resume_orphaned()
+
+        start_experiment.assert_not_called()
+
 
 async def test_runner_skips_dispatch_and_orphan_claim_when_storage_locked_out(
     db: DbSessionFactory,
