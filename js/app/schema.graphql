@@ -919,6 +919,11 @@ input CreateDatasetInput {
   metadata: JSON
 }
 
+input CreateDatasetLLMEvaluatorFromExistingInput {
+  sourceDatasetEvaluatorId: ID!
+  name: Identifier!
+}
+
 input CreateDatasetLLMEvaluatorInput {
   datasetId: ID!
   name: Identifier!
@@ -2753,6 +2758,7 @@ type Mutation {
   patchDocumentAnnotations(input: [PatchAnnotationInput!]!): DocumentAnnotationMutationPayload!
   deleteDocumentAnnotations(input: DeleteAnnotationsInput!): DocumentAnnotationMutationPayload!
   createDatasetLlmEvaluator(input: CreateDatasetLLMEvaluatorInput!): DatasetEvaluatorMutationPayload!
+  createDatasetLlmEvaluatorFromExisting(input: CreateDatasetLLMEvaluatorFromExistingInput!): DatasetEvaluatorMutationPayload!
   updateDatasetLlmEvaluator(input: UpdateDatasetLLMEvaluatorInput!): DatasetEvaluatorMutationPayload!
   deleteDatasetEvaluators(input: DeleteDatasetEvaluatorsInput!): DeleteDatasetEvaluatorsPayload!
   createDatasetBuiltinEvaluator(input: CreateDatasetBuiltinEvaluatorInput!): DatasetEvaluatorMutationPayload!

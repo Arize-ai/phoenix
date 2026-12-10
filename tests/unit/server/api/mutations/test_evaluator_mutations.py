@@ -2970,6 +2970,139 @@ async def llm_evaluator(
         await session.execute(sa.delete(models.Prompt).where(models.Prompt.id == prompt.id))
 
 
+class TestCloneDatasetLLMEvaluator:
+    _MUTATION = """
+      mutation($input: CreateDatasetLLMEvaluatorFromExistingInput!) {
+        createDatasetLlmEvaluatorFromExisting(input: $input) {
+          evaluator {
+            id
+            name
+          }
+        }
+      }
+    """
+
+    @pytest.mark.parametrize("use_tag", [True, False], ids=["tagged", "untagged"])
+    async def test_clones_the_active_prompt_version(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        llm_evaluator: models.LLMEvaluator,
+        use_tag: bool,
+    ) -> None:
+        source_link = llm_evaluator.dataset_evaluators[0]
+        async with db() as session:
+            source_tag = await session.get(
+                models.PromptVersionTag, llm_evaluator.prompt_version_tag_id
+            )
+            assert source_tag is not None
+            tagged_version = await session.get(models.PromptVersion, source_tag.prompt_version_id)
+            assert tagged_version is not None
+            latest_version = models.PromptVersion(
+                prompt_id=tagged_version.prompt_id,
+                template_type=tagged_version.template_type,
+                template_format=tagged_version.template_format,
+                template=tagged_version.template,
+                invocation_parameters=tagged_version.invocation_parameters,
+                tools=tagged_version.tools,
+                model_provider=tagged_version.model_provider,
+                model_name="gpt-4o",
+            )
+            session.add(latest_version)
+            if not use_tag:
+                source_evaluator = await session.get(models.LLMEvaluator, llm_evaluator.id)
+                assert source_evaluator is not None
+                source_evaluator.prompt_version_tag_id = None
+            await session.flush()
+            expected_version_id = tagged_version.id if use_tag else latest_version.id
+
+        result = await gql_client.execute(
+            self._MUTATION,
+            {
+                "input": {
+                    "sourceDatasetEvaluatorId": str(
+                        GlobalID("DatasetEvaluator", str(source_link.id))
+                    ),
+                    "name": "evaluator-copy",
+                }
+            },
+        )
+        assert not result.errors
+        assert result.data is not None
+        payload = result.data["createDatasetLlmEvaluatorFromExisting"]["evaluator"]
+        assert payload["name"] == "evaluator-copy"
+        cloned_link_id = int(GlobalID.from_id(payload["id"]).node_id)
+        assert cloned_link_id != source_link.id
+
+        async with db() as session:
+            cloned_link = await session.get(models.DatasetEvaluators, cloned_link_id)
+            assert cloned_link is not None
+            assert cloned_link.dataset_id == source_link.dataset_id
+            assert cloned_link.input_mapping == source_link.input_mapping
+            assert cloned_link.output_configs == source_link.output_configs
+            assert cloned_link.project_id != source_link.project_id
+            assert cloned_link.evaluator_id != source_link.evaluator_id
+            cloned_evaluator = await session.get(models.LLMEvaluator, cloned_link.evaluator_id)
+            assert cloned_evaluator is not None
+            assert cloned_evaluator.output_configs == llm_evaluator.output_configs
+            assert cloned_evaluator.prompt_id != llm_evaluator.prompt_id
+            cloned_prompt = await session.get(models.Prompt, cloned_evaluator.prompt_id)
+            assert cloned_prompt is not None
+            assert cloned_prompt.source_prompt_id == llm_evaluator.prompt_id
+            assert cloned_evaluator.prompt_version_tag_id != llm_evaluator.prompt_version_tag_id
+            cloned_tag = await session.get(
+                models.PromptVersionTag, cloned_evaluator.prompt_version_tag_id
+            )
+            assert cloned_tag is not None
+            assert cloned_tag.prompt_id == cloned_prompt.id
+            assert cloned_tag.prompt_version_id != expected_version_id
+            cloned_version = await session.get(models.PromptVersion, cloned_tag.prompt_version_id)
+            assert cloned_version is not None
+            assert cloned_version.prompt_id == cloned_prompt.id
+            expected_version = await session.get(models.PromptVersion, expected_version_id)
+            assert expected_version is not None
+            assert cloned_version.has_identical_content(expected_version)
+            source_model_name = expected_version.model_name
+            cloned_version.model_name = "gpt-4.1"
+            cloned_version_id = cloned_version.id
+
+        async with db() as session:
+            edited_clone = await session.get(models.PromptVersion, cloned_version_id)
+            original_version = await session.get(models.PromptVersion, expected_version_id)
+            assert edited_clone is not None and edited_clone.model_name == "gpt-4.1"
+            assert original_version is not None and original_version.model_name == source_model_name
+
+    async def test_duplicate_name_rolls_back_the_copy(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        llm_evaluator: models.LLMEvaluator,
+    ) -> None:
+        source_link = llm_evaluator.dataset_evaluators[0]
+        result = await gql_client.execute(
+            self._MUTATION,
+            {
+                "input": {
+                    "sourceDatasetEvaluatorId": str(
+                        GlobalID("DatasetEvaluator", str(source_link.id))
+                    ),
+                    "name": str(source_link.name),
+                }
+            },
+        )
+        assert result.errors
+        assert "already exists for this dataset" in result.errors[0].message
+        async with db() as session:
+            assert (
+                await session.scalar(
+                    select(models.Prompt.id).where(
+                        models.Prompt.source_prompt_id == llm_evaluator.prompt_id
+                    )
+                )
+                is None
+            )
+
+
 class TestDeleteDatasetEvaluators:
     """Tests for the delete_dataset_evaluators mutation."""
 
