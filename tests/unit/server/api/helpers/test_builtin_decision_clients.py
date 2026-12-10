@@ -247,7 +247,7 @@ class TestAzureOpenAIDecisions:
         async with db() as session:
             with pytest.raises(
                 BadRequest,
-                match="Saved Azure credentials are not used with a custom Endpoint",
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -286,7 +286,8 @@ class TestAzureOpenAIDecisions:
         monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", AZURE_ENDPOINT)
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="Saved Azure credentials are not used with a custom Endpoint"
+                BadRequest,
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -302,7 +303,8 @@ class TestAzureOpenAIDecisions:
     ) -> None:
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="Saved Azure credentials are not used with a custom Endpoint"
+                BadRequest,
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,

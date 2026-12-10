@@ -589,7 +589,7 @@ async def test_custom_endpoint_cannot_exfiltrate_environment_key(
                 }
             },
         )
-    assert result.errors and "The saved TypeSafe key is not sent to a custom Base URL" in str(
+    assert result.errors and "The server's TypeSafe key is not sent to a custom Base URL" in str(
         result.errors
     )
 
@@ -1804,7 +1804,7 @@ async def test_the_server_key_never_goes_to_an_endpoint_the_call_names(
         )
     assert (
         result.errors
-        and "The saved TypeSafe key is not sent to a custom Base URL" in result.errors[0].message
+        and "The server's TypeSafe key is not sent to a custom Base URL" in result.errors[0].message
     )
     assert route.call_count == 0
 
@@ -1855,7 +1855,7 @@ async def test_a_stored_secret_never_goes_to_an_endpoint_the_call_names(
                 }
             },
         )
-    assert result.errors and "The saved TypeSafe key is not sent to a custom Base URL" in str(
+    assert result.errors and "The server's TypeSafe key is not sent to a custom Base URL" in str(
         result.errors
     )
     assert "stored-key" not in str(result.errors)

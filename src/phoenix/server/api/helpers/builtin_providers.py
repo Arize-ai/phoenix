@@ -176,7 +176,7 @@ async def resolve_provider_api_key(
     ) or next((value for name in env_var_names if (value := getenv(name))), None)
     if from_server and client_base_url:
         raise BadRequest(
-            f"The saved {provider_label} key is not sent to a custom Base URL. Enter a key "
+            f"The server's {provider_label} key is not sent to a custom Base URL. Enter a key "
             "under API Keys, clear the Base URL, or ask an admin to add a custom AI provider."
         )
     return from_server
@@ -365,7 +365,7 @@ async def resolve_azure_openai_config(
         api_key = get_credential_from_input(credentials, "AZURE_OPENAI_API_KEY")
         if not api_key:
             raise BadRequest(
-                "Saved Azure credentials are not used with a custom Endpoint. Enter a key "
+                "The server's Azure credentials are not used with a custom Endpoint. Enter a key "
                 "under API Keys, clear the Endpoint, or ask an admin to add a custom AI "
                 "provider."
             )
