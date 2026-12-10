@@ -102,7 +102,8 @@ function getModelParameterVisibility({
   isUsingCustomProvider: boolean;
   isEphemeralRoutingDisabled: boolean;
 }) {
-  const canConfigureBaseUrl = provider === "OPENAI" || provider === "OLLAMA";
+  const canConfigureBaseUrl =
+    provider != null && provider !== "AZURE_OPENAI" && provider !== "AWS";
   const canConfigureAzureFields = provider === "AZURE_OPENAI";
   const canConfigureRegion = provider === "AWS";
   const canConfigureRouting =

@@ -112,3 +112,93 @@ describe("ExperimentActionMenu edits", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });
+
+describe("ExperimentActionMenu resume", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+    );
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  async function listMenuItems({
+    jobStatus,
+    hasIncompleteRuns,
+  }: {
+    jobStatus: "COMPLETED" | "STOPPED";
+    hasIncompleteRuns: boolean;
+  }): Promise<string[]> {
+    await act(async () => {
+      root.render(
+        <ThemeProvider themeMode="light" disableBodyTheme>
+          <RelayEnvironmentProvider environment={createMockEnvironment()}>
+            <ToastQueueProvider queue={createToastQueue()}>
+              <CredentialsProvider>
+                <MemoryRouter>
+                  <ExperimentActionMenu
+                    experimentId="experiment-1"
+                    metadata={{}}
+                    jobStatus={jobStatus}
+                    hasIncompleteRuns={hasIncompleteRuns}
+                    canDeleteExperiment={false}
+                  />
+                </MemoryRouter>
+              </CredentialsProvider>
+            </ToastQueueProvider>
+          </RelayEnvironmentProvider>
+        </ThemeProvider>
+      );
+    });
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>(
+          '[aria-label="Experiment action menu"]'
+        )!
+        .click();
+    });
+    return Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitem"]')
+    ).map((item) => item.textContent?.trim() ?? "");
+  }
+
+  it("does not offer Resume on a completed experiment with nothing to retry", async () => {
+    const items = await listMenuItems({
+      jobStatus: "COMPLETED",
+      hasIncompleteRuns: false,
+    });
+    expect(items).toContain("View details");
+    expect(items).not.toContain("Resume");
+  });
+
+  it("offers Resume on a completed experiment with failed runs", async () => {
+    const items = await listMenuItems({
+      jobStatus: "COMPLETED",
+      hasIncompleteRuns: true,
+    });
+    expect(items).toContain("Resume");
+  });
+
+  it("offers Resume on a stopped experiment", async () => {
+    const items = await listMenuItems({
+      jobStatus: "STOPPED",
+      hasIncompleteRuns: false,
+    });
+    expect(items).toContain("Resume");
+  });
+});

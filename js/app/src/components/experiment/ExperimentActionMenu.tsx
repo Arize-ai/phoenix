@@ -63,6 +63,11 @@ type ExperimentActionMenuBaseProps = {
   experimentId: string;
   metadata: unknown;
   jobStatus?: ExperimentJobStatus | null;
+  /**
+   * Whether some runs or evaluations failed or never ran. Resume retries them,
+   * so a completed experiment offers Resume only when this is true.
+   */
+  hasIncompleteRuns?: boolean;
   canOpenInPlayground?: boolean;
   size?: ButtonProps["size"];
   /**
@@ -141,6 +146,10 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
     }
   `);
   const { projectId, jobStatus, canOpenInPlayground } = props;
+  const canResume =
+    jobStatus === "STOPPED" ||
+    jobStatus === "ERROR" ||
+    (jobStatus === "COMPLETED" && props.hasIncompleteRuns === true);
   const { datasetId } = useParams();
   const credentials = useCredentialsContext((state) => state);
   const navigate = useNavigate();
@@ -289,7 +298,7 @@ export function ExperimentActionMenu(props: ExperimentActionMenuProps) {
         </Flex>
       </MenuItem>
     );
-  } else if (jobStatus != null) {
+  } else if (canResume) {
     menuItems.push(
       <MenuItem
         key={ExperimentAction.RESUME_EXPERIMENT}
