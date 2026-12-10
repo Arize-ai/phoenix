@@ -53,311 +53,279 @@
       {
         "tab": "Documentation",
         "pages": [
-          "docs/phoenix",
           {
-            "group": "Quickstart",
-            "root": "docs/phoenix/get-started",
+            "group": "Start",
             "pages": [
-              "docs/phoenix/get-started",
-              "docs/phoenix/get-started/get-started-tracing",
-              "docs/phoenix/get-started/get-started-evaluations"
-            ]
-          },
-          {
-            "group": "Coding Agents",
-            "root": "docs/phoenix/integrations/developer-tools/coding-agents",
-            "pages": [
-              "docs/phoenix/integrations/developer-tools/coding-agents",
-              "docs/phoenix/integrations/developer-tools/cli",
-              "docs/phoenix/integrations/mcp",
-              "docs/phoenix/integrations/developer-tools/skills"
-            ]
-          },
-          {
-            "group": "PXI Agent",
-            "tag": "BETA",
-            "root": "docs/phoenix/pxi",
-            "pages": [
-              "docs/phoenix/pxi",
-              "docs/phoenix/pxi-advanced"
-            ]
-          },
-          {
-            "group": "Tracing",
-            "pages": [
+              "docs/phoenix",
               {
-                "group": "Tutorial",
+                "group": "Quickstart",
+                "root": "docs/phoenix/get-started",
                 "pages": [
-                  "docs/phoenix/tracing/tutorial",
-                  "docs/phoenix/tracing/tutorial/your-first-traces",
-                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
-                  "docs/phoenix/tracing/tutorial/sessions"
+                  "docs/phoenix/get-started",
+                  "docs/phoenix/get-started/get-started-tracing",
+                  "docs/phoenix/get-started/get-started-experiments"
                 ]
               },
               {
-                "group": "Overview: Tracing",
+                "group": "Connect your coding agent",
+                "root": "docs/phoenix/integrations/developer-tools/coding-agents",
                 "pages": [
-                  "docs/phoenix/tracing/llm-traces",
-                  "docs/phoenix/tracing/llm-traces/projects",
-                  "docs/phoenix/tracing/llm-traces/sessions",
-                  "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
-                  "docs/phoenix/tracing/llm-traces/metrics"
+                  "docs/phoenix/integrations/developer-tools/coding-agents",
+                  "docs/phoenix/integrations/developer-tools/cli",
+                  "docs/phoenix/integrations/mcp",
+                  "docs/phoenix/integrations/developer-tools/skills"
                 ]
               },
               {
-                "group": "How-to: Tracing",
+                "group": "PXI agent",
+                "root": "docs/phoenix/pxi",
                 "pages": [
-                  "docs/phoenix/tracing/how-to-tracing",
-                  {
-                    "group": "Setup Tracing",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects",
-                      "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions"
-                    ]
-                  },
-                  {
-                    "group": "Add Metadata",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata",
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans",
-                      "docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables"
-                    ]
-                  },
-                  {
-                    "group": "Annotate Traces",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces",
-                      "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/llm-evaluations"
-                    ]
-                  },
-                  {
-                    "group": "Importing & Exporting Traces",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/exporting-annotated-spans",
-                      "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli"
-                    ]
-                  },
-                  "docs/phoenix/tracing/how-to-tracing/cost-tracking",
-                  "docs/phoenix/tracing/how-to-tracing/filter-expressions",
-                  {
-                    "group": "Advanced",
-                    "pages": [
-                      "docs/phoenix/tracing/how-to-tracing/advanced",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/masking-span-attributes",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/suppress-tracing",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/modifying-spans",
-                      "docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing"
-                    ]
-                  }
+                  "docs/phoenix/pxi",
+                  "docs/phoenix/pxi-advanced"
                 ]
               }
             ]
           },
           {
-            "group": "Evaluation",
+            "group": "Instrument",
             "pages": [
+              "docs/phoenix/tracing/how-to-tracing/setup-tracing",
               {
-                "group": "Tutorial",
+                "group": "Tracing",
                 "pages": [
-                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
-                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
-                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel",
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions",
+                  "docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument",
+                  "docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
                 ]
               },
+              "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback",
+              {
+                "group": "Advanced",
+                "root": "docs/phoenix/tracing/how-to-tracing/advanced",
+                "pages": [
+                  "docs/phoenix/tracing/how-to-tracing/advanced",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/masking-span-attributes",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/suppress-tracing",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/modifying-spans",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/tracing/concepts-tracing/how-tracing-works",
+                  "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds",
+                  "docs/phoenix/tracing/concepts-tracing/faqs-tracing"
+                ]
+              }
+            ],
+            "icon": "telescope"
+          },
+          {
+            "group": "Observe",
+            "pages": [
+              "docs/phoenix/tracing/llm-traces",
+              {
+                "group": "Traces",
+                "pages": [
+                  "docs/phoenix/tracing/llm-traces/projects",
+                  "docs/phoenix/tracing/llm-traces/sessions",
+                  "docs/phoenix/tracing/how-to-tracing/filter-expressions"
+                ]
+              },
+              {
+                "group": "Annotations",
+                "root": "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
+                "pages": [
+                  "docs/phoenix/tracing/llm-traces/how-to-annotate-traces",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans"
+                ]
+              },
+              "docs/phoenix/tracing/llm-traces/metrics",
+              "docs/phoenix/tracing/how-to-tracing/cost-tracking",
+              {
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans",
+                  "docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/exporting-annotated-spans",
+                  "docs/phoenix/tracing/how-to-tracing/advanced/constructing-urls"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/tracing/concepts-tracing/what-are-traces",
+                  "docs/phoenix/tracing/concepts-tracing/annotations-concepts"
+                ]
+              }
+            ],
+            "icon": "wave-pulse"
+          },
+          {
+            "group": "Evaluate",
+            "pages": [
               "docs/phoenix/evaluation/llm-evals",
-              "docs/phoenix/evaluation/concepts-evals/llm-as-a-judge",
-              "docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge",
               {
-                "group": "Client-Side Evals (SDK)",
-                "pages": [
-                  "docs/phoenix/evaluation/how-to-evals",
-                  {
-                    "group": "LLM Evaluators",
-                    "pages": [
-                      "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
-                      "docs/phoenix/evaluation/how-to-evals/multiple-criteria",
-                      "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
-                      "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
-                      "docs/phoenix/evaluation/how-to-evals/prompt-formats"
-                    ]
-                  },
-                  "docs/phoenix/evaluation/how-to-evals/code-evaluators",
-                  "docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes",
-                  "docs/phoenix/evaluation/how-to-evals/batch-evaluations",
-                  "docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix",
-                  {
-                    "group": "Pre-Built Metrics",
-                    "pages": [
-                      "docs/phoenix/evaluation/pre-built-metrics",
-                      "docs/phoenix/evaluation/pre-built-metrics/faithfulness",
-                      "docs/phoenix/evaluation/pre-built-metrics/hallucination",
-                      "docs/phoenix/evaluation/pre-built-metrics/completeness",
-                      "docs/phoenix/evaluation/pre-built-metrics/conciseness",
-                      "docs/phoenix/evaluation/pre-built-metrics/correctness",
-                      "docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-selection",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-invocation",
-                      "docs/phoenix/evaluation/pre-built-metrics/tool-response-handling",
-                      "docs/phoenix/evaluation/pre-built-metrics/refusal",
-                      "docs/phoenix/evaluation/pre-built-metrics/toxicity",
-                      "docs/phoenix/evaluation/pre-built-metrics/user-friction",
-                      "docs/phoenix/evaluation/pre-built-metrics/language-detection",
-                      "docs/phoenix/evaluation/pre-built-metrics/sentiment",
-                      "docs/phoenix/evaluation/pre-built-metrics/pii-detection",
-                      "docs/phoenix/evaluation/pre-built-metrics/exact-match",
-                      "docs/phoenix/evaluation/pre-built-metrics/matches-regex",
-                      "docs/phoenix/evaluation/pre-built-metrics/precision-recall-fscore"
-                    ]
-                  }
-                ]
-              },
-              {
-                "group": "Server-Side Evals (UI)",
+                "group": "Evaluate in the UI",
                 "pages": [
                   "docs/phoenix/evaluation/server-evals/overview",
                   "docs/phoenix/evaluation/server-evals/llm-evaluators",
-                  {
-                    "group": "Code Evaluators",
-                    "pages": [
-                      "docs/phoenix/evaluation/server-evals/code-evaluators",
-                      {
-                        "group": "Examples",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/json-distance",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/regex-match",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/pairwise",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/composite",
-                          "docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury"
-                        ]
-                      }
-                    ]
-                  },
+                  "docs/phoenix/evaluation/server-evals/code-evaluators",
                   "docs/phoenix/evaluation/server-evals/input-mapping",
-                  {
-                    "group": "Pre-Built Metrics",
-                    "pages": [
-                      "docs/phoenix/evaluation/server-evals/pre-built-metrics",
-                      {
-                        "group": "Pre-built Code Evaluators",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/contains",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/exact-match",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/regex",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/levenshtein-distance",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance"
-                        ]
-                      },
-                      {
-                        "group": "LLM Evaluators",
-                        "pages": [
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/correctness",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-selection",
-                          "docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-invocation"
-                        ]
-                      }
-                    ]
-                  }
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators"
                 ]
               },
               {
-                "group": "Integrations",
+                "group": "Evaluate with the SDK & API",
                 "pages": [
-                  "docs/phoenix/integrations/evaluation-integrations/harbor",
+                  "docs/phoenix/evaluation/how-to-evals",
+                  "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
+                  "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
+                  "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
+                  "docs/phoenix/evaluation/how-to-evals/code-evaluators",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces",
+                  "docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/llm-evaluations",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators",
+                  "docs/phoenix/evaluation/how-to-evals/batch-evaluations"
+                ],
+                "root": "docs/phoenix/evaluation/how-to-evals"
+              },
+              {
+                "group": "Evaluate in CI",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
                   "docs/phoenix/evaluation/integrations/pytest",
                   "docs/phoenix/evaluation/integrations/vitest-jest"
                 ]
-              }
-            ]
-          },
-          {
-            "group": "Datasets & Experiments",
-            "pages": [
+              },
               {
-                "group": "Tutorial",
+                "group": "Pre-built evaluators",
+                "root": "docs/phoenix/evaluation/pre-built-metrics",
                 "pages": [
-                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
-                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
+                  "docs/phoenix/evaluation/pre-built-metrics",
+                  "docs/phoenix/evaluation/pre-built-metrics/faithfulness",
+                  "docs/phoenix/evaluation/pre-built-metrics/hallucination",
+                  "docs/phoenix/evaluation/pre-built-metrics/completeness",
+                  "docs/phoenix/evaluation/pre-built-metrics/conciseness",
+                  "docs/phoenix/evaluation/pre-built-metrics/correctness",
+                  "docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-selection",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-invocation",
+                  "docs/phoenix/evaluation/pre-built-metrics/tool-response-handling",
+                  "docs/phoenix/evaluation/pre-built-metrics/refusal",
+                  "docs/phoenix/evaluation/pre-built-metrics/toxicity",
+                  "docs/phoenix/evaluation/pre-built-metrics/user-friction",
+                  "docs/phoenix/evaluation/pre-built-metrics/language-detection",
+                  "docs/phoenix/evaluation/pre-built-metrics/sentiment",
+                  "docs/phoenix/evaluation/pre-built-metrics/pii-detection",
+                  "docs/phoenix/evaluation/pre-built-metrics/exact-match",
+                  "docs/phoenix/evaluation/pre-built-metrics/matches-regex",
+                  "docs/phoenix/evaluation/pre-built-metrics/precision-recall-fscore"
                 ]
               },
-              "docs/phoenix/datasets-and-experiments/overview-datasets",
               {
-                "group": "How-to: Datasets",
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/evaluation/how-to-evals/multiple-criteria",
+                  "docs/phoenix/evaluation/how-to-evals/prompt-formats",
+                  "docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes"
+                ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/evaluation/concepts-evals/evaluators",
+                  "docs/phoenix/evaluation/concepts-evals/llm-as-a-judge",
+                  "docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge",
+                  {
+                    "group": "Code evaluators",
+                    "root": "docs/phoenix/evaluation/concepts-evals/code-evaluators",
+                    "pages": [
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/json-distance",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/regex-match",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/pairwise",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/composite",
+                      "docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "icon": "scale-balanced"
+          },
+          {
+            "group": "Experiment",
+            "pages": [
+              "docs/phoenix/datasets-and-experiments/overview-datasets",
+              "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui",
+              "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments",
+              "docs/phoenix/integrations/evaluation-integrations/harbor",
+              {
+                "group": "Datasets",
+                "root": "docs/phoenix/datasets-and-experiments/how-to-datasets",
                 "pages": [
                   "docs/phoenix/datasets-and-experiments/how-to-datasets",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/creating-datasets",
-                  "docs/phoenix/datasets-and-experiments/how-to-datasets/updating-datasets",
+                  "docs/phoenix/datasets-and-experiments/how-to-datasets/updating-datasets"
+                ]
+              },
+              {
+                "group": "Advanced",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/splits",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/exporting-datasets",
                   "docs/phoenix/datasets-and-experiments/how-to-datasets/linking-examples-to-spans"
                 ]
               },
               {
-                "group": "How-to: Experiments",
+                "group": "Concepts",
                 "pages": [
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/splits",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest"
+                  "docs/phoenix/datasets-and-experiments/concepts-datasets"
                 ]
               }
-            ]
+            ],
+            "icon": "vial"
           },
           {
             "group": "Prompts",
             "pages": [
+              "docs/phoenix/prompt-engineering/overview-prompts",
+              "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
+              "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
+              "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code",
+              "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
               {
-                "group": "Tutorial",
+                "group": "Playground",
+                "root": "docs/phoenix/prompt-engineering/overview-prompts/prompt-playground",
                 "pages": [
-                  "docs/phoenix/prompt-engineering/tutorial",
-                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
-                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
-                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
-                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
-                ]
-              },
-              {
-                "group": "Overview: Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/overview-prompts",
-                  "docs/phoenix/prompt-engineering/overview-prompts/prompt-management",
                   "docs/phoenix/prompt-engineering/overview-prompts/prompt-playground",
-                  "docs/phoenix/prompt-engineering/overview-prompts/span-replay",
-                  "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code"
-                ]
-              },
-              {
-                "group": "How to: Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/how-to-prompts",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers",
                   "docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
                   "docs/phoenix/prompt-engineering/how-to-prompts/test-a-prompt",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
-                  "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
+                  "docs/phoenix/prompt-engineering/overview-prompts/span-replay",
+                  "docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers",
                   "docs/phoenix/prompt-engineering/how-to-prompts/use-provider-tools"
                 ]
+              },
+              {
+                "group": "Concepts",
+                "pages": [
+                  "docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts",
+                  "docs/phoenix/prompt-engineering/overview-prompts/prompt-management",
+                  "docs/phoenix/prompt-engineering/concepts-prompts/context-engineering-basics"
+                ]
               }
-            ]
+            ],
+            "icon": "pen-to-square"
           },
           {
             "group": "Settings",
@@ -369,6 +337,7 @@
               "docs/phoenix/settings/custom-ai-providers",
               {
                 "group": "Sandboxes",
+                "root": "docs/phoenix/settings/sandboxes",
                 "pages": [
                   "docs/phoenix/settings/sandboxes",
                   "docs/phoenix/settings/sandboxes/wasm",
@@ -379,55 +348,8 @@
                   "docs/phoenix/settings/sandboxes/modal"
                 ]
               }
-            ]
-          },
-          {
-            "group": "Concepts",
-            "pages": [
-              "docs/phoenix/production-guide",
-              {
-                "group": "Tracing",
-                "pages": [
-                  "docs/phoenix/tracing/concepts-tracing/what-are-traces",
-                  "docs/phoenix/tracing/concepts-tracing/how-tracing-works",
-                  "docs/phoenix/tracing/concepts-tracing/annotations-concepts",
-                  "docs/phoenix/tracing/concepts-tracing/translating-conventions",
-                  {
-                    "group": "OpenTelemetry and OpenInference",
-                    "pages": [
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/overview",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/signals",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/resource",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling",
-                      "docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector"
-                    ]
-                  },
-                  "docs/phoenix/tracing/concepts-tracing/faqs-tracing"
-                ]
-              },
-              {
-                "group": "Prompts",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts",
-                  "docs/phoenix/prompt-engineering/concepts-prompts/context-engineering-basics"
-                ]
-              },
-              {
-                "group": "Datasets & Experiments",
-                "pages": [
-                  "docs/phoenix/datasets-and-experiments/concepts-datasets"
-                ]
-              }
-            ]
+            ],
+            "icon": "gear"
           },
           {
             "group": "Resources",
@@ -453,7 +375,8 @@
               "docs/phoenix/resources/python-api",
               "docs/phoenix/resources/github",
               "docs/phoenix/resources/openinference"
-            ]
+            ],
+            "icon": "book"
           }
         ]
       },
@@ -506,6 +429,50 @@
               "docs/phoenix/learn/ship-decision",
               "docs/phoenix/learn/ci-checks",
               "docs/phoenix/learn/production-evals"
+            ]
+          },
+          {
+            "group": "Tutorials",
+            "pages": [
+              {
+                "group": "Tracing",
+                "root": "docs/phoenix/tracing/tutorial",
+                "pages": [
+                  "docs/phoenix/tracing/tutorial",
+                  "docs/phoenix/tracing/tutorial/your-first-traces",
+                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
+                  "docs/phoenix/tracing/tutorial/sessions"
+                ]
+              },
+              {
+                "group": "Evaluation",
+                "pages": [
+                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
+                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
+                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
+                ]
+              },
+              {
+                "group": "Experiments",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
+                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
+                ]
+              },
+              {
+                "group": "Prompts",
+                "root": "docs/phoenix/prompt-engineering/tutorial",
+                "pages": [
+                  "docs/phoenix/prompt-engineering/tutorial",
+                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
+                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
+                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
+                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+                ]
+              }
             ]
           }
         ]
@@ -1462,6 +1429,7 @@
         "pages": [
           "docs/phoenix/self-hosting",
           "docs/phoenix/self-hosting/architecture",
+          "docs/phoenix/production-guide",
           "docs/phoenix/self-hosting/license",
           {
             "group": "Configuration",
@@ -1581,7 +1549,7 @@
             ]
           },
           {
-            "group": "Datasets & Experiments",
+            "group": "Experiments",
             "pages": [
               "docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent",
               "docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator",
@@ -1953,6 +1921,138 @@
   },
   "redirects": [
     {
+      "source": "/docs/phoenix/tracing/how-to-tracing",
+      "destination": "/docs/phoenix/tracing/llm-traces"
+    },
+    {
+      "source": "/docs/phoenix/prompt-engineering/how-to-prompts",
+      "destination": "/docs/phoenix/prompt-engineering/overview-prompts"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix",
+      "destination": "/docs/phoenix/evaluation/how-to-evals"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli",
+      "destination": "/docs/phoenix/integrations/developer-tools/cli"
+    },
+    {
+      "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments",
+      "destination": "/docs/phoenix/datasets-and-experiments/overview-datasets"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics",
+      "destination": "/docs/phoenix/evaluation/server-evals/overview"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/contains",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/exact-match",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/regex",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/levenshtein-distance",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance",
+      "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/correctness",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-selection",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-invocation",
+      "destination": "/docs/phoenix/evaluation/server-evals/llm-evaluators"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#send-traces-to-a-project"
+    },
+    {
+      "source": "/docs/phoenix/get-started/get-started-evaluations",
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/how-to-tracing/add-metadata",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/translating-conventions",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/overview",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/signals",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/what-are-traces"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/resource",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions",
+      "destination": "/docs/phoenix/integrations"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/setup-tracing"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers",
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
+      "source": "/docs/phoenix/tracing/concepts-tracing/otel-openinference",
+      "destination": "/docs/phoenix/tracing/concepts-tracing/how-tracing-works"
+    },
+    {
       "source": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
       "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
@@ -2046,15 +2146,15 @@
     },
     {
       "source": "/docs/phoenix/get-started/get-started-improve-your-agent",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/get-started-prompt-playground",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/get-started-datasets-and-experiments",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-tracing",
@@ -2062,15 +2162,15 @@
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-evaluations",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-prompt-playground",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/get-started/ts-get-started-datasets-and-experiments",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/release-notes/06-2025/06-25-2025-new-phoenix-cloud",
@@ -2182,7 +2282,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/customize-traces",
-      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata"
+      "destination": "/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing-python",
@@ -2202,7 +2302,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-interact-with-traces",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/save-and-load-traces",
@@ -2210,7 +2310,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/instrumentation",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/customize-spans/filtering-spans",
@@ -2386,7 +2486,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/manual-instrumentation",
-      "destination": "/docs/phoenix/tracing/how-to-tracing"
+      "destination": "/docs/phoenix/tracing/llm-traces"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/openai-agents-sdk",
@@ -2614,7 +2714,7 @@
     },
     {
       "source": "/docs/phoenix/datasets-and-experiments/quickstart-datasets",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/evaluation/evals",
@@ -2622,7 +2722,7 @@
     },
     {
       "source": "/docs/phoenix/prompt-engineering/quickstart-prompts",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/tracing/llm-traces-1/quickstart-tracing-python",
@@ -2638,7 +2738,7 @@
     },
     {
       "source": "/docs/phoenix/prompt-engineering/quickstart-prompts/quickstart-prompts-ui",
-      "destination": "/docs/phoenix/get-started/get-started-evaluations"
+      "destination": "/docs/phoenix/get-started/get-started-experiments"
     },
     {
       "source": "/docs/phoenix/deployment",
@@ -2753,10 +2853,6 @@
       "destination": "/docs/phoenix/evaluation/llm-evals"
     },
     {
-      "source": "/docs/phoenix/evaluation/concepts-evals/evaluators",
-      "destination": "/docs/phoenix/evaluation/how-to-evals"
-    },
-    {
       "source": "/docs/phoenix/evaluation/concepts-evals/input-mapping",
       "destination": "/docs/phoenix/evaluation/how-to-evals"
     },
@@ -2766,7 +2862,7 @@
     },
     {
       "source": "/docs/phoenix/evaluation/server-evals/builtin-evaluators",
-      "destination": "/docs/phoenix/evaluation/server-evals/pre-built-metrics"
+      "destination": "/docs/phoenix/evaluation/server-evals/overview"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/google-gen-ai",

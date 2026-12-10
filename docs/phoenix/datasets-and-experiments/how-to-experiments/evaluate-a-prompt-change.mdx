@@ -5,7 +5,7 @@ description: >-
   a baseline prompt against an edited one.
 ---
 
-[Evaluate](/docs/phoenix/get-started/get-started-evaluations) scores two prompts with an LLM judge in one short script. This page is the longer code walkthrough: a deterministic code evaluator instead of a judge, examples with ids and metadata, and a dataset you built from traces in the UI. The examples are billing-support replies. It needs a running Phoenix and no model key.
+[Run experiments](/docs/phoenix/get-started/get-started-experiments) scores two prompts with an LLM judge in one short script. This page is the longer code walkthrough: a deterministic code evaluator instead of a judge, examples with ids and metadata, and a dataset you built from traces in the UI. The examples are billing-support replies. It needs a running Phoenix and no model key.
 
 You define two tasks, a baseline and an edited prompt, score both with one deterministic evaluator, and read the difference. The code lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
 
@@ -245,4 +245,4 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
 
 ## Mark a persistent baseline
 
-The comparison above is transient. To pin one experiment as the reference point that later comparisons measure against, see [Set a Baseline Experiment](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments#set-a-baseline-experiment).
+The comparison above is transient. To pin one experiment as the reference point that later comparisons measure against, see [Set a baseline experiment](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui#set-a-baseline-experiment).

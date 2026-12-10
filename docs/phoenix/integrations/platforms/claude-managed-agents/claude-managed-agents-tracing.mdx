@@ -7,7 +7,7 @@ keywords: ['claude managed agents', 'claude platform', 'anthropic', 'claude', 'o
 import StartPhoenix from "../../../../snippets/start-phoenix.mdx";
 import PhoenixAuthNote from "../../../../snippets/phoenix-auth-note.mdx";
 
-[Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) runs your agent loop on Anthropic's servers and executes its tools in a sandbox that Anthropic hosts. The Claude Platform can [export OpenTelemetry traces](https://platform.claude.com/docs/en/manage-claude/opentelemetry) of each session, using the [OpenTelemetry GenAI semantic conventions](/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions). Phoenix converts those spans to OpenInference when they arrive. You can then inspect every agent turn, model request, and tool use in a session, with prompts, responses, and token usage.
+[Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) runs your agent loop on Anthropic's servers and executes its tools in a sandbox that Anthropic hosts. The Claude Platform can [export OpenTelemetry traces](https://platform.claude.com/docs/en/manage-claude/opentelemetry) of each session, using the [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Phoenix converts those spans to OpenInference when they arrive. You can then inspect every agent turn, model request, and tool use in a session, with prompts, responses, and token usage.
 
 OpenTelemetry export from the Claude API is now in public beta. Span names and attributes can change during the beta.
 
@@ -752,7 +752,7 @@ The Console's **Delivery** column for your destination also shows **Healthy** on
 
 ## What Phoenix captures
 
-The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix converts them to OpenInference attributes on ingestion. See [Translating semantic conventions](/docs/phoenix/tracing/concepts-tracing/translating-conventions).
+The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix converts them to OpenInference attributes on ingestion.
 
 | Span | From | What it shows in Phoenix |
 |---|---|---|
@@ -810,11 +810,5 @@ Phoenix groups a session's spans into a [session](/docs/phoenix/tracing/how-to-t
     icon="graduation-cap"
     href="/docs/phoenix/cookbook/tracing/claude-managed-agents-guide"
     title="Trace and Evaluate Claude Managed Agents"
-  />
-  <Card
-    horizontal
-    icon="arrows-rotate"
-    href="/docs/phoenix/tracing/concepts-tracing/translating-conventions"
-    title="Translating semantic conventions"
   />
 </CardGroup>

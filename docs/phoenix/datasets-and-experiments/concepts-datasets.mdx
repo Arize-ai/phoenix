@@ -1,8 +1,7 @@
 ---
-title: "Concepts: Datasets"
----
+title: "Datasets"
 
-## Datasets
+---
 
 Datasets are integral to evaluation and experimentation. They are collections of examples that provide the `inputs` and, optionally, expected `reference` outputs for assessing your application. Each example within a dataset represents a single data point, consisting of an `inputs` dictionary, an optional `output` dictionary, and an optional `metadata` dictionary. The `optional` output dictionary often contains the the expected LLM application output for the given input.
 
@@ -104,3 +103,13 @@ A dataset that contains the **inputs** and the ideal "golden" **output** is ofte
 | Paris is the capital of France          | True   |
 | Canada borders the United States        | True   |
 | The native language of Japan is English | False  |
+
+## Dataset evaluators
+
+A dataset can have evaluators attached to it. They act like a unit test suite for the dataset: each one checks task outputs against the dataset's examples. For a Q&A dataset, they might check:
+
+* Does the output match the reference output?
+* Does the output call the correct tool?
+* Does the output follow the expected format?
+
+Attached evaluators run automatically on experiments that you run from the Phoenix UI, so every iteration uses the same criteria. For experiments that you run with the SDK, pass evaluators to `run_experiment`. To attach evaluators, see [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).

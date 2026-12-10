@@ -1,5 +1,6 @@
 ---
 title: "Annotating via the Client"
+sidebarTitle: "User feedback"
 description: Use the phoenix client to capture end-user feedback
 ---
 
@@ -8,9 +9,27 @@ This assumes annotations as of `arize-phoenix>=9.0.0`.
 
 </Info>
 
-<Frame caption="">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/3e4a596d-image.jpeg" alt="Application, backend, and Phoenix sequence for capturing feedback on a span" />
-</Frame>
+```mermaid
+sequenceDiagram
+    participant Frontend
+    participant Backend
+    participant Phoenix
+
+    Frontend->>Backend: input
+    activate Backend
+    Note right of Backend: chain span starts
+    Backend->>Phoenix: retriever span
+    Backend->>Phoenix: LLM span
+    Note right of Backend: get the active span ID
+    Backend->>Phoenix: chain span
+    Backend-->>Frontend: output + span_id
+    deactivate Backend
+
+    Frontend->>Backend: feedback (👎) + span_id
+    Backend->>Phoenix: span annotation
+```
+
+The backend returns the ID of the active span with its output. When the user gives feedback, the frontend sends that span ID back, and the backend records the feedback in Phoenix as an annotation on the span.
 
 When building LLM applications, it is important to collect feedback to understand how your app is performing in production. Phoenix lets you attach feedback to spans and traces in the form of annotations.
 

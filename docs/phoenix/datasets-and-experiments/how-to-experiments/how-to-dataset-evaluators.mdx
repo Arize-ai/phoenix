@@ -1,5 +1,6 @@
 ---
 title: "Dataset Evaluators"
+sidebarTitle: "Attach evaluators to a dataset"
 description: Attach evaluators to datasets for automatic scoring during experiments.
 ---
 
@@ -35,7 +36,7 @@ Dataset evaluators use the same input mapping concepts as the evals library, but
 - `reference`: the expected output value
 - `metadata`: example metadata for filtering, grouping, or scoring context
 
-If your dataset fields are nested, use dot notation (for example `input.query`, `output.response`, `metadata.intent`). For additional mapping patterns and transformation examples, see [Input Mapping](/docs/phoenix/evaluation/concepts-evals/input-mapping).
+If your dataset fields are nested, use dot notation (for example `input.query`, `output.response`, `metadata.intent`). For additional mapping patterns and transformation examples, see [Map evaluator inputs](/docs/phoenix/evaluation/server-evals/input-mapping).
 
 ## Built-In Code Evaluators
 
@@ -43,13 +44,13 @@ Built-in evaluators are designed for fast, deterministic checks and are configur
 
 | Evaluator | What it checks | Key settings |
 | --- | --- | --- |
-| [`contains`](/docs/phoenix/evaluation/server-evals/builtin-evaluators#contains) | Whether a text contains one or more words | Case sensitivity, require all words |
-| [`exact_match`](/docs/phoenix/evaluation/server-evals/builtin-evaluators#exact_match) | Whether two values match exactly | Case sensitivity |
-| [`regex`](/docs/phoenix/evaluation/server-evals/builtin-evaluators#regex) | Whether a text matches a regex pattern | Pattern validation, full match vs. partial |
-| [`levenshtein_distance`](/docs/phoenix/evaluation/server-evals/builtin-evaluators#levenshtein_distance) | Edit distance between expected and actual text | Case sensitivity |
-| [`json_distance`](/docs/phoenix/evaluation/server-evals/builtin-evaluators#json_distance) | Structural differences between two JSON values | Parse strings as JSON toggle |
+| `contains` | Whether a text contains one or more words | Case sensitivity, require all words |
+| `exact_match` | Whether two values match exactly | Case sensitivity |
+| `regex` | Whether a text matches a regex pattern | Pattern validation, full match vs. partial |
+| `levenshtein_distance` | Edit distance between expected and actual text | Case sensitivity |
+| `json_distance` | Structural differences between two JSON values | Parse strings as JSON toggle |
 
-You can map evaluator inputs from dataset fields or supply literal values (for example, a fixed regex pattern). For full parameter details, defaults, and behavior notes, see [Built-in Evaluators](/docs/phoenix/evaluation/server-evals/builtin-evaluators).
+You can map evaluator inputs from dataset fields or supply literal values (for example, a fixed regex pattern).
 
 ## Evaluator Traces
 

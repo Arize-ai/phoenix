@@ -1,0 +1,64 @@
+---
+title: "Code evaluators"
+description: "A code evaluator scores an output with deterministic logic instead of a judge model."
+---
+
+<Note>
+  Code evaluators are the third way to evaluate in Phoenix, next to [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge) and [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge). You can run them in the Phoenix UI or with the SDK.
+</Note>
+
+A judge model is the right tool when "correct" is a matter of judgment: is the answer faithful, helpful, or polite? Many checks are not like that. Either the output is valid JSON or it is not. Either it matches the expected answer or it does not. For these checks, a **code evaluator** is a function that computes the result directly. Most code evaluators do not call a model.
+
+Phoenix marks the scores from these evaluators with `kind="code"`, so you can tell them apart from scores that a model or a human produced.
+
+## When to Use a Code Evaluator
+
+Use a code evaluator when the criterion is objective and you can write it as logic:
+
+- **Exact and fuzzy matching**: exact match against a reference, or edit distance such as Levenshtein.
+- **Format checks**: a regular expression, a JSON schema, or a required prefix or field.
+- **Structural comparison**: the distance between two JSON values.
+- **Retrieval and classification metrics**: precision, recall, and F-score.
+
+Deterministic code evaluators are fast and cheap. The same input always gives the same score, and each run has no model cost. That makes them a good fit for every example in a large dataset and for checks in CI.
+
+They cannot judge subjective qualities such as tone or faithfulness. For those, use an LLM or decision-model judge. Many evaluation suites combine the two: code evaluators catch hard failures, and judges score quality.
+
+## How It Works
+
+A code evaluator receives the same inputs as any other evaluator, such as the input, the output, and the reference answer. Then it returns a score. The score can have a numeric value, a label, an explanation, or several of these.
+
+You can write code evaluators in two places:
+
+- **In the Phoenix UI**: write the function in Python or TypeScript and attach it to a dataset. Phoenix runs it in a [sandbox](/docs/phoenix/settings/sandboxes) on every experiment and records the results as annotations. See [Create a code evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators).
+- **With the SDK**: write the function in your own code and run it with `arize-phoenix-evals` or `@arizeai/phoenix-evals`. See [Write a code evaluator](/docs/phoenix/evaluation/how-to-evals/code-evaluators).
+
+Phoenix also ships pre-built code evaluators, such as exact match and regex match. See [Pre-built evaluators](/docs/phoenix/evaluation/pre-built-metrics).
+
+## Examples
+
+These code evaluators run in the Phoenix UI. Copy one as a starting point for your own. JSON distance, regex match, and scikit-learn similarity are deterministic. Embedding distance calls an embeddings API. Pairwise, composite, and LLM jury call judge models from code.
+
+<CardGroup cols={2}>
+  <Card title="JSON distance evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/json-distance">
+    Count the structural differences between an output JSON and a reference from a golden dataset.
+  </Card>
+  <Card title="Regex match evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/regex-match">
+    Pass when the output matches a regular expression pattern.
+  </Card>
+  <Card title="Embedding distance evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/embedding-distance">
+    Score semantic similarity between two strings using an embeddings API.
+  </Card>
+  <Card title="Scikit-learn similarity evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn">
+    Score text similarity offline with scikit-learn's HashingVectorizer and cosine similarity — no API calls.
+  </Card>
+  <Card title="Pairwise evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/pairwise">
+    Blind LLM-judge head-to-head comparison of the model output against a reference answer.
+  </Card>
+  <Card title="Composite evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/composite">
+    Blend multiple sub-scores into a single weighted-average score with a per-axis breakdown.
+  </Card>
+  <Card title="LLM jury evaluator" href="/docs/phoenix/evaluation/server-evals/code-evaluators/llm-jury">
+    Poll multiple LLMs as judges and combine their verdicts with a weighted average to reduce single-model bias.
+  </Card>
+</CardGroup>
