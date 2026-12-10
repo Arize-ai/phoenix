@@ -185,6 +185,7 @@
                     "root": "docs/phoenix/evaluation/project-evaluators/overview",
                     "pages": [
                       "docs/phoenix/evaluation/project-evaluators/overview",
+                      "docs/phoenix/evaluation/project-evaluators/evaluation-targets",
                       "docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator",
                       "docs/phoenix/evaluation/project-evaluators/decision-evaluators",
                       "docs/phoenix/evaluation/project-evaluators/test-an-evaluator",
