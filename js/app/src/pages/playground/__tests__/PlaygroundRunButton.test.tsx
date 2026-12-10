@@ -17,8 +17,9 @@ import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playgroun
 import { PlaygroundExampleEditingProvider } from "../examplesEditing";
 import { PlaygroundRunButton } from "../PlaygroundRunButton";
 
+const cancelPlaygroundRun = vi.hoisted(() => vi.fn());
 vi.mock("../useCancelPlaygroundRun", () => ({
-  useCancelPlaygroundRun: () => vi.fn(),
+  useCancelPlaygroundRun: () => cancelPlaygroundRun,
 }));
 
 installTestStorage();
@@ -27,6 +28,7 @@ describe("PlaygroundRunButton with decision instances", () => {
   let container: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
+    cancelPlaygroundRun.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -72,7 +74,11 @@ describe("PlaygroundRunButton with decision instances", () => {
             setThemeMode: vi.fn(),
           }}
         >
-          <MemoryRouter>
+          <MemoryRouter
+            initialEntries={[
+              datasetId ? `/playground?datasetId=${datasetId}` : "/playground",
+            ]}
+          >
             <PlaygroundContext.Provider value={store}>
               <PlaygroundExampleEditingProvider>
                 <PlaygroundRunButton />
@@ -186,5 +192,42 @@ describe("PlaygroundRunButton with decision instances", () => {
         "Instance A: The state is not valid JSON"
       );
     });
+  });
+
+  function startRunWithoutExperiment(store: ReturnType<typeof mount>["store"]) {
+    act(() =>
+      store.setState({
+        instances: store
+          .getState()
+          .instances.map((instance) => ({ ...instance, activeRunId: 1 })),
+      })
+    );
+  }
+
+  it("offers Stop on a dataset run only once its experiment is known", () => {
+    const { store } = mount("RGF0YXNldDox");
+    const instance = store.getState().instances[0];
+    startRunWithoutExperiment(store);
+    expect(runButton()?.textContent).toContain("Stop");
+    expect(runButton()?.disabled).toBe(true);
+    act(() => runButton()?.click());
+    expect(cancelPlaygroundRun).not.toHaveBeenCalled();
+    act(() =>
+      store.getState().setInstanceExperiment(instance.id, {
+        id: "RXhwZXJpbWVudDox",
+        isEphemeral: false,
+      })
+    );
+    expect(runButton()?.disabled).toBe(false);
+    act(() => runButton()?.click());
+    expect(cancelPlaygroundRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a run on manual input right away", () => {
+    const { store } = mount(null);
+    startRunWithoutExperiment(store);
+    expect(runButton()?.disabled).toBe(false);
+    act(() => runButton()?.click());
+    expect(cancelPlaygroundRun).toHaveBeenCalledTimes(1);
   });
 });
