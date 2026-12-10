@@ -1134,6 +1134,8 @@ async def test_dataset_delete_keeps_project_of_experiment_a_user_deleted_first(
 async def test_delete_dataset_locks_experiment_projects_before_evaluators_and_emits_events(
     postgresql_engine: AsyncEngine,
 ) -> None:
+    from unittest.mock import AsyncMock
+
     from phoenix.server.api.input_types.DeleteDatasetInput import DeleteDatasetInput
     from phoenix.server.api.mutations.dataset_mutations import DatasetMutationMixin
     from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
@@ -1191,6 +1193,7 @@ async def test_delete_dataset_locks_experiment_projects_before_evaluators_and_em
         context=SimpleNamespace(
             db=db,
             event_queue=event_queue,
+            experiment_runner=SimpleNamespace(stop_experiment=AsyncMock()),
         )
     )
     mixin = DatasetMutationMixin()
