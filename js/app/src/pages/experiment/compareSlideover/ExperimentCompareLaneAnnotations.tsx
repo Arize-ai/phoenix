@@ -28,6 +28,7 @@ import {
 import type { ExperimentCompareAnnotationsTableRow } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareAnnotationsTable } from "./ExperimentCompareAnnotationsTable";
 import { ExperimentCompareLaneEmpty } from "./ExperimentCompareLaneEmpty";
+import { getMissingRunMessage, hasShownRun } from "./experimentCompareLaneRuns";
 import type {
   AnnotationConfigsByName,
   CompareLane,
@@ -159,9 +160,12 @@ export function ExperimentCompareLaneAnnotations({
     exampleId,
     lane: baseLane ?? lane,
   });
-  if (runState.type === "no-runs") {
-    return <ExperimentCompareLaneEmpty message="No run for this example" />;
-  }
+  /** The lane has no run to list annotations for, so one message stands in for the stats and the table */
+  const missingRunMessage =
+    runState.type === "no-runs" ||
+    (runState.type === "pending" && runGroup.runs.length === 0)
+      ? getMissingRunMessage(runState.type)
+      : null;
   /** The base lane's shown run when both lanes have one to compare */
   const deltaBaseRun =
     baseLane != null && shownRun != null ? baseShownRun : null;
@@ -201,7 +205,7 @@ export function ExperimentCompareLaneAnnotations({
   );
 
   return (
-    <Flex direction="column" gap="size-100">
+    <Flex direction="column" gap="size-100" flex="1 1 auto">
       <Flex
         direction="row"
         alignItems="center"
@@ -209,11 +213,11 @@ export function ExperimentCompareLaneAnnotations({
         gap="size-200"
         css={statsRowCSS}
       >
-        {shownRun != null ? (
-          <LaneRunStats run={shownRun} baseRun={deltaBaseRun} />
+        {missingRunMessage != null ? null : hasShownRun(runState) ? (
+          <LaneRunStats run={runState.run} baseRun={deltaBaseRun} />
         ) : (
           <Text color="text-500" size="S">
-            No run for this repetition
+            {getMissingRunMessage(runState.type)}
           </Text>
         )}
         {runGroup.runs.length > 1 ? (
@@ -225,7 +229,9 @@ export function ExperimentCompareLaneAnnotations({
           </span>
         ) : null}
       </Flex>
-      {rows.length > 0 ? (
+      {missingRunMessage != null ? (
+        <ExperimentCompareLaneEmpty message={missingRunMessage} />
+      ) : rows.length > 0 ? (
         <ExperimentCompareAnnotationsTable
           rows={rows}
           hasRepetitions={lane.experiment.repetitions > 1}

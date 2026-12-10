@@ -3,7 +3,19 @@ description: >-
   Detect the primary natural language used throughout a conversation session.
   This eval is purely descriptive — it does not judge whether the language
   used was correct, expected, or consistent with anything else.
+scope: session
+category: user_experience
 labels: []
+recommended: false
+details: >-
+  Identifies the language that carries the most substantive content across the user
+  and assistant turns of a conversation, or mixed or other. It describes the language
+  only and does not judge whether it was expected.
+inputs:
+  session:
+    description: "The conversation to classify: the input and output of each turn in the session."
+default_path_mapping:
+  session: "metadata.turns"
 optimization_direction: neutral
 messages:
   - role: user

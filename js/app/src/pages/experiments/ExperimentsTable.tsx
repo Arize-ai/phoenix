@@ -10,7 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { graphql, usePaginationFragment } from "react-relay";
+import {
+  commitLocalUpdate,
+  graphql,
+  usePaginationFragment,
+  useRelayEnvironment,
+} from "react-relay";
 import {
   useHref,
   useLocation,
@@ -312,6 +317,7 @@ export function ExperimentsTable({
           experimentFilterCondition: { type: "String", defaultValue: null }
         ) {
           id
+          experimentCount
           experimentAnnotationSummaries {
             annotationName
             minScore
@@ -421,6 +427,15 @@ export function ExperimentsTable({
                 }
                 job {
                   status
+                  taskConfig {
+                    __typename
+                    ... on DecisionTaskConfig {
+                      id
+                    }
+                    ... on PromptTaskConfig {
+                      id
+                    }
+                  }
                 }
               }
             }
@@ -484,6 +499,16 @@ export function ExperimentsTable({
     startTransition(() => {
       refetch({}, { fetchPolicy });
     });
+  };
+
+  const environment = useRelayEnvironment();
+  const refetchAfterDelete = () => {
+    // Marks every query on this dataset stale, so the metric charts refetch
+    // once the page remounts them for the new experiment count.
+    commitLocalUpdate(environment, (store) => {
+      store.get(data.id)?.invalidateRecord();
+    });
+    refetchExperiments({ fetchPolicy: "network-only" });
   };
 
   const onValidFilterCondition = (condition: string) => {
@@ -912,6 +937,10 @@ export function ExperimentsTable({
       cell: ({ row }) => {
         const project = row.original.project;
         const metadata = row.original.metadata;
+        const taskConfig = row.original.job?.taskConfig;
+        const canOpenInPlayground =
+          taskConfig?.__typename === "PromptTaskConfig" ||
+          taskConfig?.__typename === "DecisionTaskConfig";
         return (
           <StopPropagation>
             <Flex direction="row" gap="size-100">
@@ -935,6 +964,14 @@ export function ExperimentsTable({
                 isBaseline={row.original.isBaseline}
                 metadata={metadata}
                 jobStatus={row.original.job?.status ?? null}
+                hasIncompleteRuns={
+                  row.original.runCount < row.original.expectedRunCount ||
+                  (row.original.errorRate ?? 0) > 0 ||
+                  row.original.annotationSummaries.some(
+                    (summary) => summary.errorCount > 0
+                  )
+                }
+                canOpenInPlayground={canOpenInPlayground}
                 size="S"
                 experimentDetailsSearch={search}
                 canEditExperiment
@@ -944,9 +981,7 @@ export function ExperimentsTable({
                   refetchExperiments({ fetchPolicy: "network-only" });
                 }}
                 canDeleteExperiment={true}
-                onExperimentDeleted={() => {
-                  refetchExperiments({ fetchPolicy: "network-only" });
-                }}
+                onExperimentDeleted={refetchAfterDelete}
               />
             </Flex>
           </StopPropagation>
@@ -1198,9 +1233,7 @@ export function ExperimentsTable({
             datasetId={data.id}
             selectedExperiments={selectedExperiments}
             onClearSelection={clearSelection}
-            onExperimentsDeleted={() => {
-              refetchExperiments({ fetchPolicy: "network-only" });
-            }}
+            onExperimentsDeleted={refetchAfterDelete}
           />
         ) : null}
       </div>

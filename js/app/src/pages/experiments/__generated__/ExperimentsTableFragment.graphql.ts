@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<970327b867a47c217a6685235d980e10>>
+ * @generated SignedSource<<671a656b91112834d21527ed856c64ae>>
  * @lightSyntaxTransform
  */
 
@@ -66,6 +66,7 @@ export type ExperimentsTableFragment$data = {
     readonly maxScore: number | null;
     readonly minScore: number | null;
   }>;
+  readonly experimentCount: number;
   readonly experiments: {
     readonly edges: ReadonlyArray<{
       readonly experiment: {
@@ -107,6 +108,17 @@ export type ExperimentsTableFragment$data = {
         readonly isBaseline: boolean;
         readonly job: {
           readonly status: ExperimentJobStatus;
+          readonly taskConfig: {
+            readonly __typename: "DecisionTaskConfig";
+            readonly id: string;
+          } | {
+            readonly __typename: "PromptTaskConfig";
+            readonly id: string;
+          } | {
+            // This will never be '%other', but we need some
+            // value in case none of the concrete values match.
+            readonly __typename: "%other";
+          } | null;
         } | null;
         readonly metadata: any;
         readonly name: string;
@@ -239,7 +251,10 @@ v13 = {
   "kind": "ScalarField",
   "name": "upperBound",
   "storageKey": null
-};
+},
+v14 = [
+  (v1/*:: as any*/)
+];
 return {
   "argumentDefinitions": [
     {
@@ -290,6 +305,13 @@ return {
   "name": "ExperimentsTableFragment",
   "selections": [
     (v1/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "experimentCount",
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -562,9 +584,7 @@ return {
                   "kind": "LinkedField",
                   "name": "project",
                   "plural": false,
-                  "selections": [
-                    (v1/*:: as any*/)
-                  ],
+                  "selections": (v14/*:: as any*/),
                   "storageKey": null
                 },
                 {
@@ -707,6 +727,30 @@ return {
                       "kind": "ScalarField",
                       "name": "status",
                       "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "concreteType": null,
+                      "kind": "LinkedField",
+                      "name": "taskConfig",
+                      "plural": false,
+                      "selections": [
+                        (v10/*:: as any*/),
+                        {
+                          "kind": "InlineFragment",
+                          "selections": (v14/*:: as any*/),
+                          "type": "DecisionTaskConfig",
+                          "abstractKey": null
+                        },
+                        {
+                          "kind": "InlineFragment",
+                          "selections": (v14/*:: as any*/),
+                          "type": "PromptTaskConfig",
+                          "abstractKey": null
+                        }
+                      ],
+                      "storageKey": null
                     }
                   ],
                   "storageKey": null
@@ -770,6 +814,6 @@ return {
 };
 })();
 
-(node as any).hash = "63b7465b1f83de03c150933a9fb275c3";
+(node as any).hash = "5f94a1d828f4d0f13931f906b88a5a0b";
 
 export default node;

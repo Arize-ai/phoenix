@@ -1,7 +1,13 @@
 # This file is generated. Do not edit by hand.
 # ruff: noqa: E501
 
-from ._models import ClassificationEvaluatorConfig, PromptMessage
+from ._models import (
+    ClassificationEvaluatorConfig,
+    EvaluatorCategory,
+    EvaluatorInput,
+    EvaluatorScope,
+    PromptMessage,
+)
 
 SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     name="sentiment",
@@ -16,4 +22,18 @@ SENTIMENT_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     choices={"positive": 1.0, "neutral": 0.0, "negative": -1.0},
     substitutions=None,
     labels=[],
+    scope=EvaluatorScope.SESSION,
+    category=EvaluatorCategory.USER_EXPERIENCE,
+    details="Classifies the feeling the latest user message expresses as positive, neutral, or negative. It judges the user's own affect, not the assistant's tone or the topic, and chooses neutral when the evidence is weak.",
+    inputs={
+        "conversation": EvaluatorInput(
+            description="The conversation before the latest user message: the input and output of each earlier turn in the session."
+        ),
+        "user_message": EvaluatorInput(description="The latest user message to classify."),
+    },
+    default_filter_condition="num_traces > 1",
+    default_path_mapping={
+        "conversation": "metadata.turns[:-1]",
+        "user_message": "metadata.turns[-1].input",
+    },
 )

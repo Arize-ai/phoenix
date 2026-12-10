@@ -1,7 +1,13 @@
 # This file is generated. Do not edit by hand.
 # ruff: noqa: E501
 
-from ._models import ClassificationEvaluatorConfig, PromptMessage
+from ._models import (
+    ClassificationEvaluatorConfig,
+    EvaluatorCategory,
+    EvaluatorInput,
+    EvaluatorScope,
+    PromptMessage,
+)
 
 LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     name="language_detection",
@@ -34,4 +40,13 @@ LANGUAGE_DETECTION_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConf
     ],
     substitutions=None,
     labels=[],
+    scope=EvaluatorScope.SESSION,
+    category=EvaluatorCategory.USER_EXPERIENCE,
+    details="Identifies the language that carries the most substantive content across the user and assistant turns of a conversation, or mixed or other. It describes the language only and does not judge whether it was expected.",
+    inputs={
+        "session": EvaluatorInput(
+            description="The conversation to classify: the input and output of each turn in the session."
+        )
+    },
+    default_path_mapping={"session": "metadata.turns"},
 )

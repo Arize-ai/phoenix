@@ -11,9 +11,11 @@ import {
   compactLegendProps,
   defaultXAxisProps,
   defaultYAxisProps,
+  getCostAxisProps,
   truncateModelName,
   useCategoryChartColors,
   useInteractiveLegend,
+  stackedBarSeparatorProps,
 } from "@phoenix/components/chart";
 import type { ProjectMetricViewProps } from "@phoenix/pages/project/metrics/types";
 import { useMetricQueryFetchOptions } from "@phoenix/pages/project/metrics/types";
@@ -101,6 +103,11 @@ export function TopModelsByCost({
     modelCount: models.length,
     tokenCount: data.project.costSummary?.total?.tokens ?? 0,
   });
+  const costAxisProps = getCostAxisProps({
+    rows: chartData,
+    dataKeys: series.map(({ dataKey }) => dataKey),
+    isDataKeyHidden,
+  });
 
   return (
     <ChartEmptyStateOverlay
@@ -129,7 +136,7 @@ export function TopModelsByCost({
             {...defaultXAxisProps}
             type="number"
             tickLine={false}
-            tickFormatter={costFormatter}
+            {...costAxisProps}
           />
           <YAxis
             {...defaultYAxisProps}
@@ -159,6 +166,7 @@ export function TopModelsByCost({
                 />
               }
               stackId="a"
+              {...stackedBarSeparatorProps}
             />
           ))}
           <InteractiveLegend

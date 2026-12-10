@@ -16,9 +16,11 @@ import {
   defaultCartesianGridProps,
   defaultTooltipProps,
   compactLegendProps,
+  getCostAxisProps,
   useBinTimeTickFormatter,
   useCategoryChartColors,
   useInteractiveLegend,
+  stackedBarSeparatorProps,
 } from "@phoenix/components/chart";
 import { useTimeBinScale } from "@phoenix/hooks/useTimeBin";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
@@ -28,10 +30,7 @@ import {
   PROJECT_METRICS_CHART_SYNC_ID,
   useMetricQueryFetchOptions,
 } from "@phoenix/pages/project/metrics/types";
-import {
-  costFormatter,
-  floatShortFormatter,
-} from "@phoenix/utils/numberFormatUtils";
+import { costFormatter } from "@phoenix/utils/numberFormatUtils";
 
 import type { TraceTokenCostTimeSeriesQuery } from "./__generated__/TraceTokenCostTimeSeriesQuery.graphql";
 
@@ -130,6 +129,11 @@ export function TraceTokenCostTimeSeries({
   const colors = useCategoryChartColors();
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
+  const costAxisProps = getCostAxisProps({
+    rows: chartData,
+    dataKeys: ["prompt", "completion"],
+    isDataKeyHidden,
+  });
   return (
     <TimeRangeChartBrush
       onTimeRangeSelected={onTimeRangeSelected}
@@ -155,10 +159,7 @@ export function TraceTokenCostTimeSeries({
                 domain={[timeRange.start.getTime(), timeRange.end.getTime()]}
                 tickFormatter={(x) => timeTickFormatter(new Date(x))}
               />
-              <YAxis
-                {...compactYAxisProps}
-                tickFormatter={(x) => `$${floatShortFormatter(x)}`}
-              />
+              <YAxis {...compactYAxisProps} {...costAxisProps} />
               <Tooltip
                 content={TooltipContent}
                 // TODO formalize this
@@ -167,12 +168,14 @@ export function TraceTokenCostTimeSeries({
               <Bar
                 dataKey="prompt"
                 stackId="a"
+                {...stackedBarSeparatorProps}
                 fill={colors.category1}
                 hide={isDataKeyHidden("prompt")}
               />
               <Bar
                 dataKey="completion"
                 stackId="a"
+                {...stackedBarSeparatorProps}
                 fill={colors.category2}
                 hide={isDataKeyHidden("completion")}
                 radius={[2, 2, 0, 0]}

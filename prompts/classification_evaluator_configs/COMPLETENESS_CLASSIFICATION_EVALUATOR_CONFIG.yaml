@@ -4,7 +4,19 @@ description: >-
   completed. Enumerates every user-expressed request, classifies each as
   fulfilled, withdrawn, or unfulfilled, and labels the conversation complete
   only when every non-withdrawn request is fulfilled.
+scope: session
+category: response_quality
 labels: [promoted_dataset_evaluator]
+recommended: false
+details: >-
+  Determines whether the assistant completed every request the user made over a
+  conversation. It lists each request, marks it fulfilled, withdrawn, or unfulfilled
+  with a reason, and labels the conversation complete only when no active request remains unfulfilled.
+inputs:
+  conversation:
+    description: "The complete conversation: the input and output of each turn in the session."
+default_path_mapping:
+  conversation: "metadata.turns"
 optimization_direction: maximize
 messages:
   - role: user

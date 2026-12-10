@@ -11,10 +11,12 @@ from strawberry.relay import GlobalID
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.model_provider import ModelProvider
 from phoenix.server.api.types.node import from_global_id
 from phoenix.server.api.types.ProjectSession import ProjectSession
 from phoenix.server.api.types.Span import Span
+from phoenix.server.dml_event import DmlEvent
 
 _MESSAGE_ID_NAMESPACE = UUID("6f1a7f5e-3f4d-4a5b-8c9d-0e1f2a3b4c5d")
 
@@ -106,6 +108,39 @@ async def _add_project(
     await session.flush()
     assert isinstance(await _get_record_by_id(session, models.Project, project.id), models.Project)
     return project
+
+
+async def _bind_evaluator_trace_project(
+    session: AsyncSession,
+    trace_project: models.Project,
+    *,
+    host_project: Optional[models.Project] = None,
+    evaluation_target: models.EvaluationTarget = "SPAN",
+) -> models.ProjectEvaluator:
+    """Make ``trace_project`` an evaluator trace project by binding a project evaluator to it."""
+    if host_project is None:
+        host_project = models.Project(name=f"eval-host-{token_hex(4)}")
+        session.add(host_project)
+    evaluator = models.BuiltinEvaluator(
+        name=Identifier(root=f"builtin-{token_hex(4)}"),
+        kind="BUILTIN",
+        key=token_hex(8),
+        input_schema={},
+        output_configs=[],
+    )
+    session.add(evaluator)
+    await session.flush()
+    binding = models.ProjectEvaluator(
+        project_id=host_project.id,
+        evaluator_id=evaluator.id,
+        trace_project_id=trace_project.id,
+        name=Identifier(root=f"binding-{token_hex(4)}"),
+        sampling_rate=1.0,
+        evaluation_target=evaluation_target,
+    )
+    session.add(binding)
+    await session.flush()
+    return binding
 
 
 async def _add_trace(
@@ -201,6 +236,47 @@ async def _add_project_session(
         models.ProjectSession,
     )
     return project_session
+
+
+async def _add_live_session_work_unit(
+    session: AsyncSession,
+    project_session: models.ProjectSession,
+) -> models.EvalSessionWorkUnit:
+    """Seed a claimed session evaluation."""
+    from phoenix.db.types.identifier import Identifier
+
+    now = datetime.now(timezone.utc)
+    evaluator = models.BuiltinEvaluator(
+        name=Identifier(root=f"eval-{token_hex(4)}"),
+        kind="BUILTIN",
+        key=token_hex(8),
+        input_schema={},
+        output_configs=[],
+    )
+    session.add(evaluator)
+    await session.flush()
+    project_evaluator = models.ProjectEvaluator(
+        trace_project=models.Project(name=f"project-evaluator-{token_hex(12)}"),
+        project_id=project_session.project_id,
+        evaluator_id=evaluator.id,
+        name=Identifier(root=f"project-evaluator-name-{token_hex(4)}"),
+        filter_condition="",
+        sampling_rate=1.0,
+        evaluation_target="SESSION",
+    )
+    session.add(project_evaluator)
+    await session.flush()
+    work_unit = models.EvalSessionWorkUnit(
+        project_session_rowid=project_session.id,
+        project_evaluator_id=project_evaluator.id,
+        decided_through=now,
+        status="RUNNING",
+        claimed_at=now,
+        claimed_by="consumer",
+    )
+    session.add(work_unit)
+    await session.flush()
+    return work_unit
 
 
 _ExperimentGlobalId: TypeAlias = str
@@ -376,3 +452,13 @@ async def _user_role_id(session: AsyncSession, name: str) -> int:
     role_id = await session.scalar(select(models.UserRole.id).where(models.UserRole.name == name))
     assert role_id is not None, f"user role {name!r} is not seeded"
     return int(role_id)
+
+
+class _RecordingQueue:
+    """An event queue that keeps every ``DmlEvent`` put on it."""
+
+    def __init__(self) -> None:
+        self.events: list[DmlEvent] = []
+
+    def put(self, item: DmlEvent) -> None:
+        self.events.append(item)
