@@ -46,7 +46,7 @@ Do not re-render or re-push cards to refresh them. Do not edit `scripts/card_des
 
 A banner is the image that opens a page, right after the frontmatter. Give one to an overview page that opens with a decorative image, such as a brand logo or a section intro. Never replace a screenshot or a diagram: those are content.
 
-1. Add `[banners.<page>]` to `cards.toml` with a `title` and exactly one kind of art: `motif`, `logo` or `marks` (two to six logo stems). The title is the page name as the brand writes it. List the page's old opening image in `replaces`.
+1. Add `[banners.<page>]` to `cards.toml` with a `title` and exactly one kind of art: `motif`, `logo` or `marks` (two to six logo stems). The title is the page name as the brand writes it. It becomes the image's alt text and is never drawn: the page heading already shows it. List the page's old opening image in `replaces`.
 2. Run `cards.py render banners/<page> --sheet`. Check the banner at 689 px and 350 px in both docs themes.
 3. Run `cards.py push banners/<page>`.
 4. Run `cards.py relink`. It swaps the opening image for `![<title>](<url>)` and drops the old sizing and `<Frame>`. A page with no opening image gets that line by hand.
