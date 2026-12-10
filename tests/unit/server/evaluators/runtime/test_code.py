@@ -24,6 +24,7 @@ from phoenix.server.evaluators.runtime.code import (
     SandboxBackendExecutionError,
 )
 from phoenix.server.monty_runtime import MontyBusy, MontyRuntime
+from phoenix.server.online_eval.failure_policy import classify
 from phoenix.server.sandbox.monty_backend import MontySandboxBackend
 from phoenix.server.sandbox.redaction import SandboxSecretMasker
 from phoenix.server.sandbox.result_protocol import (
@@ -532,7 +533,9 @@ class TestEvaluateErrorPaths:
             output_configs=[_categorical_config()],
         )
         assert results[0]["error"] == "SyntaxError: invalid syntax"
-        assert isinstance(results[0].get("error_exc"), SandboxBackendExecutionError)
+        error_exc = results[0].get("error_exc")
+        assert isinstance(error_exc, SandboxBackendExecutionError)
+        assert classify(error_exc).error == "SyntaxError: invalid syntax"
 
 
 class TestBackendConfiguration:

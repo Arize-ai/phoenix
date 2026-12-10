@@ -313,7 +313,10 @@ class LLMEvaluator(BaseEvaluator):
                     },
                 ) as chain_span:
                     if not tool_call_by_id:
-                        raise ValueError("No tool calls received from LLM")
+                        raise ValueError(
+                            "The model replied without picking one of the choices. "
+                            "If this keeps happening, try another model."
+                        )
 
                     tool_call_by_name: dict[str, ToolCall] = {}
                     for call in tool_call_by_id.values():
