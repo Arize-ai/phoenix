@@ -122,5 +122,11 @@ def test_gallery_offers_supported_built_in_evaluators() -> None:
         config.name for config in get_classification_evaluator_configs(gallery_ready=True)
     }
 
-    assert {"completeness", "pii_detection", "retrieval_relevance"} <= gallery_names
+    assert {
+        "completeness",
+        "language_detection",
+        "pii_detection",
+        "retrieval_relevance",
+        "sentiment",
+    } <= gallery_names
     assert {"document_relevance", "tool_response_handling"}.isdisjoint(gallery_names)

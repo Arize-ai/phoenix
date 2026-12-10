@@ -2,6 +2,7 @@ import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilter
 
 import {
   buildTemplateCreationMode,
+  getProjectEvaluatorTemplateChoices,
   getProjectEvaluatorTemplateDefaults,
   getProjectEvaluatorTemplatePathMapping,
   type ProjectEvaluatorTemplate,
@@ -28,6 +29,14 @@ describe("getProjectEvaluatorTemplatePathMapping", () => {
       ).toEqual({});
     }
   );
+});
+
+describe("getProjectEvaluatorTemplateChoices", () => {
+  it("reads a list of labels as choices without scores", () => {
+    expect(
+      getProjectEvaluatorTemplateChoices({ choices: ["english", "mixed"] })
+    ).toEqual([{ label: "english" }, { label: "mixed" }]);
+  });
 });
 
 describe("getProjectEvaluatorTemplateDefaults", () => {
