@@ -10,7 +10,12 @@ import {
   useRef,
   useState,
 } from "react";
-import { graphql, usePaginationFragment } from "react-relay";
+import {
+  commitLocalUpdate,
+  graphql,
+  usePaginationFragment,
+  useRelayEnvironment,
+} from "react-relay";
 import {
   useHref,
   useLocation,
@@ -312,6 +317,7 @@ export function ExperimentsTable({
           experimentFilterCondition: { type: "String", defaultValue: null }
         ) {
           id
+          experimentCount
           experimentAnnotationSummaries {
             annotationName
             minScore
@@ -493,6 +499,16 @@ export function ExperimentsTable({
     startTransition(() => {
       refetch({}, { fetchPolicy });
     });
+  };
+
+  const environment = useRelayEnvironment();
+  const refetchAfterDelete = () => {
+    // Marks every query on this dataset stale, so the metric charts refetch
+    // once the page remounts them for the new experiment count.
+    commitLocalUpdate(environment, (store) => {
+      store.get(data.id)?.invalidateRecord();
+    });
+    refetchExperiments({ fetchPolicy: "network-only" });
   };
 
   const onValidFilterCondition = (condition: string) => {
@@ -958,9 +974,7 @@ export function ExperimentsTable({
                   refetchExperiments({ fetchPolicy: "network-only" });
                 }}
                 canDeleteExperiment={true}
-                onExperimentDeleted={() => {
-                  refetchExperiments({ fetchPolicy: "network-only" });
-                }}
+                onExperimentDeleted={refetchAfterDelete}
               />
             </Flex>
           </StopPropagation>
@@ -1212,9 +1226,7 @@ export function ExperimentsTable({
             datasetId={data.id}
             selectedExperiments={selectedExperiments}
             onClearSelection={clearSelection}
-            onExperimentsDeleted={() => {
-              refetchExperiments({ fetchPolicy: "network-only" });
-            }}
+            onExperimentsDeleted={refetchAfterDelete}
           />
         ) : null}
       </div>
