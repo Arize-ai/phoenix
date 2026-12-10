@@ -89,6 +89,7 @@
 - [ComputerUseProcessStatus](#computeruseprocessstatus)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseDesktopFailure](#computerusedesktopfailure)
 - [DockerOwner](#dockerowner)
@@ -475,6 +476,7 @@ The optional body of `POST /computeruse/start` and `/restart`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `environment` | null \| [ComputerUseDesktopEnvironment](#computerusedesktopenvironment) | No |  |
 | `resolution` | null \| [ComputerUseResolution](#computeruseresolution) | No |  |
 
 ## ComputerUseStatusResponse
@@ -485,6 +487,8 @@ The public desktop status surface.
 |-------|------|----------|-------------|
 | `cause` | null \| [ComputerUseDesktopFailure](#computerusedesktopfailure) | No |  |
 | `desktop` | [ComputerUseDesktopState](#computerusedesktopstate) | Yes | The current desktop state. |
+| `environment` | null \| [ComputerUseDesktopEnvironment](#computerusedesktopenvironment) | No |  |
+| `resolution` | null \| [ComputerUseResolution](#computeruseresolution) | No |  |
 | `status` | [ComputerUseActivityStatus](#computeruseactivitystatus) | Yes | Activity status corresponding to `desktop`. |
 
 ## CreateProcessRequest
@@ -967,6 +971,12 @@ Type: string: `active`, `inactive`
 The current desktop state.
 
 Type: string: `not_started`, `starting`, `ready`, `failed`
+
+## ComputerUseDesktopEnvironment
+
+The Linux desktop environment.
+
+Type: string: `xfce`, `gnome`
 
 ## ComputerUseResolution
 

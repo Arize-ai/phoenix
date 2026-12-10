@@ -1,5 +1,37 @@
 # @arizeai/phoenix-cli
 
+## 1.27.0
+
+### Minor Changes
+
+- 89fd938: feat(cli): add `px experiment export` to export an experiment's runs as CSV or JSON
+
+### Patch Changes
+
+- a5aa850: Accept base64 GlobalIDs (e.g. `RGF0YXNldDox`) as dataset identifiers in every command that takes a dataset name or ID: `px dataset get`, `px dataset delete`, `px dataset-versions list`, and `px experiment list --dataset`. The server returns dataset IDs as Relay GlobalIDs, but the CLI previously only recognized hex strings as IDs, so every real dataset ID fell through to name resolution and failed. Hex identifiers remain supported.
+
+## 1.26.0
+
+### Minor Changes
+
+- 7f907c2: Add `px dataset upload <file>` to create a dataset from a CSV, JSONL, JSON, or Arrow file, or to add examples to one with `--append`. The format is detected from the file extension and can be overridden with `--file-format`. A file with no rows is refused instead of creating an empty dataset, an append that matches only existing examples says so, and progress output shows the row count, file size, and elapsed time.
+- bac887a: feat(cli): add `px prompt create`, which creates a prompt version from a `PromptVersionData` file (such as `px prompt get --format json` output) or from message, invocation-parameter, tools and response-format flags, with `--if-not-exists`
+- 1c9f6f0: Add `--error` and `--no-error` flags to `px trace list` to fetch only traces that contain an ERROR span, or only traces with none. Filtering runs on the server, so `--limit` counts matching traces. The flags are mutually exclusive and require Phoenix server >= 20.12.0. `px trace list --format json` and `raw` now print `[]` when no traces match, instead of nothing, so `| jq length` prints 0.
+
+### Patch Changes
+
+- Updated dependencies [78526fd]
+- Updated dependencies [d4c40ea]
+- Updated dependencies [c55e498]
+- Updated dependencies [97b94d2]
+- Updated dependencies [d8b20d4]
+- Updated dependencies [88ad514]
+- Updated dependencies [da8995e]
+- Updated dependencies [2639a86]
+- Updated dependencies [83af35d]
+- Updated dependencies [1757995]
+  - @arizeai/phoenix-client@8.1.0
+
 ## 1.25.0
 
 ### Minor Changes

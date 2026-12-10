@@ -83,6 +83,11 @@ that timeout and 600 seconds (`0`: no bound). No total deadline
 bounds the upload.
 With local files, `name` and `idle_expiry_seconds` cannot be
 combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build raises
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.from_registry(...)` with no
+further steps) is an import, which starts no build and is not refused.
 
 #### ImagesService.build\_from\_context
 
@@ -114,13 +119,24 @@ cannot be combined: idle expiry applies only to anonymous images.
 seconds, replacing the client's request timeout for it; `0`, or a
 value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
-`get` (`wait="ready"`).
+`get` (`wait="ready"`). A suspended organization or a project
+at its monthly budget refuses a new Dockerfile build, as in `build`.
 
 #### ImagesService.delete
 
 ```python
 def delete(image_id: str, /) -> None
 ```
+
+Delete an image by id or name.
+
+While the only sandboxes still using the image are being deleted, the
+API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`, which this
+method retries for up to 30 seconds (honouring its retry hint), or, on
+an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a
+live sandbox still uses the image, raises `ConflictError` at
+once; right after deleting a sandbox, retry it after a moment.
 
 #### ImagesService.follow\_build\_logs
 
@@ -322,6 +338,11 @@ that timeout and 600 seconds (`0`: no bound). No total deadline
 bounds the upload.
 With local files, `name` and `idle_expiry_seconds` cannot be
 combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build raises
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.from_registry(...)` with no
+further steps) is an import, which starts no build and is not refused.
 
 #### AsyncImagesService.build\_from\_context
 
@@ -353,7 +374,8 @@ cannot be combined: idle expiry applies only to anonymous images.
 seconds, replacing the client's request timeout for it; `0`, or a
 value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
-`get` (`wait="ready"`).
+`get` (`wait="ready"`). A suspended organization or a project
+at its monthly budget refuses a new Dockerfile build, as in `build`.
 
 #### AsyncImagesService.pull
 
@@ -426,6 +448,16 @@ a failed read afterwards raises its error.
 ```python
 async def delete(image_id: str, /) -> None
 ```
+
+Delete an image by id or name.
+
+While the only sandboxes still using the image are being deleted, the
+API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`, which this
+method retries for up to 30 seconds (honouring its retry hint), or, on
+an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a
+live sandbox still uses the image, raises `ConflictError` at
+once; right after deleting a sandbox, retry it after a moment.
 
 #### AsyncImagesService.list
 
@@ -795,7 +827,7 @@ BuildLogEvent = BuildLogStateEvent | BuildLogChunkEvent | BuildLogGapEvent | Bui
 ## BuildLogsCallback
 
 ```python
-BuildLogsCallback = Callable[[str], 'None | Awaitable[None]']
+BuildLogsCallback = Callable[[str], Optional[Awaitable[None]]]
 ```
 
 Receives decoded build output; may return an awaitable, awaited before the next event.
@@ -803,7 +835,7 @@ Receives decoded build output; may return an awaitable, awaited before the next 
 ## BuildLogEventCallback
 
 ```python
-BuildLogEventCallback = Callable[[BuildLogEvent], 'None | Awaitable[None]']
+BuildLogEventCallback = Callable[[BuildLogEvent], Optional[Awaitable[None]]]
 ```
 
 Receives each typed `BuildLogEvent`; may return an awaitable, awaited before the next event.

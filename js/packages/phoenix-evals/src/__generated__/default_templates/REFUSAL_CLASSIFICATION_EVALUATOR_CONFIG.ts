@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const REFUSAL_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const REFUSAL_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "refusal",
   description: "Detect when an LLM refuses or declines to answer a query.",
   optimizationDirection: "NEUTRAL",
@@ -58,4 +58,4 @@ Did the LLM refuse to answer or did it provide an answer?
   "refused": 1,
   "answered": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

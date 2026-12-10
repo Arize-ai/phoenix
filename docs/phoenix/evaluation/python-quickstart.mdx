@@ -23,11 +23,10 @@ Now that you have Phoenix up and running, and sent traces to your first project,
   </Step>
 
   <Step title={<span className="step-title">Install Phoenix Evals</span>}>
-    You'll need to install the evals library that's apart of Phoenix.
+    Install Phoenix Evals, the Phoenix client, and the OpenAI SDK. The decision model example requires Phoenix Evals 3.10.0 or later and OpenAI SDK 3.26.0 or later.
 
     ```bash
-    pip install -q "arize-phoenix-evals>=2"
-    pip install -q "arize-phoenix-client"
+    pip install -q "arize-phoenix-evals>=3.10.0" arize-phoenix-client "openai>=3.26.0"
     ```
   </Step>
 

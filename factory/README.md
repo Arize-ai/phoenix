@@ -32,7 +32,7 @@ flowchart TB
 
   subgraph agents["Claude Managed Agents"]
     subgraph session["Session per issue: one sandbox with the repo mounted"]
-      coordinator["Lane coordinator<br/>bug-fixer, feature-builder or docs-writer"]
+      coordinator["Lane coordinator<br/>bug-fixer, feature-builder, docs-writer or ci-fixer"]
       subagents["bug-reproducer or feature-analyst<br/>area reviewers"]
     end
     reviewer["pr-reviewer session<br/>checks out a community PR"]
@@ -104,10 +104,11 @@ Each part does one job, so it can be changed and tested on its own:
 |---|---|
 | Issue triage | `claude-issue-triage-on-open.yml` runs the triage job on each issue the moment it is opened, and `claude-issue-triage-sweep.yml` runs it over a slice of the backlog every 2 days; both call `claude-issue-triage.yml`. It labels `factory-candidate` the issues that pass [the factory-candidate policy](../.agents/skills/issue-triage/references/factory-candidate.md): specified, typed, `size:S` or `size:M`, reproducible in the sandbox, and needing no product decision |
 | `factory-candidates.yml` | After each triage run, dispatches up to 3 candidates the factory hasn't run on whose author has write access. Other candidates wait for a maintainer to add `factory` |
-| `dispatch.py start` | Admits the issue: the requester has write access, or for a run a workflow dispatched, the issue's author does, and the issue is open, unassigned, typed, not `needs information` or `size:L`, and has no open PR. Picks the lane from the `bug`, `enhancement` or `documentation` label; a manual dispatch can override it |
+| `dispatch.py start` | Admits the issue: the requester has write access, or for a run a workflow dispatched, the issue's author does, and the issue is open, unassigned, typed, not `needs information` or `size:L`, and has no open PR. Picks the lane from the `bug`, `enhancement` or `documentation` label, or the `ci` lane for `ci-intermittent`, which wins over `bug`; a manual dispatch can override it |
 | Lane coordinator | Runs `bootstrap.sh`, delegates, implements the change, sends it back to the reproducer or analyst to verify, opens the draft PR with both acceptance test outputs in its Acceptance test section and a seed script in its Preview seed section, and posts `assessment.md`: fit, evidence, risk ratings and a review depth |
 | `bug-reproducer` | Before any fix exists, writes a unit test that fails for the reported reason and an acceptance test that shows the symptom against a server it starts; called back after the fix, reruns both unchanged and reports `FIXED` or `NOT_FIXED`. It verifies the fix because it did not write it. The review and finish lanes call it the same way on a PR that fixes a bug, on a tree with the PR's non-test changes taken out and then put back |
 | `feature-analyst` | Runs an acceptance test showing the target branch lacks the behavior, then plans slices, or returns `NEEDS_DECISION`; called back after the implementation, reruns the acceptance test unchanged and reports `IMPLEMENTED` or `NOT_IMPLEMENTED` |
+| `ci-fixer` | The `ci` lane's coordinator, for a `ci-intermittent` issue. Measures the test's failure rate in the failing cell's configuration, names the timing, order or shared-resource mechanism at `file:line`, proves it with a negative control that fails on `main` every time, fixes it without sleeps, longer timeouts, retries or skips, and reruns the test at least 50 times on the failing backend. Opens a draft PR with the mechanism, the control's before and after output and the run counts, suggesting Roger Yang as reviewer, or comments on the issue that there is no code change to make and why. Its procedure is in the `phoenix-ci-triage` skill's `references/fixing-intermittent.md`. See [CI scan](#ci-scan) |
 | Area reviewers | Read-only `server-reviewer`, `frontend-reviewer`, `packages-reviewer` and `docs-reviewer`, chosen by the paths the diff touches, and `security-reviewer`, which the review and finish lanes run on every PR. They report verified findings per `REVIEW.md` § Reporting Findings, plus a risk line. `security-reviewer` looks for vulnerabilities the diff introduces and for code or text aimed at the reviewing agent or the sandbox, with a checklist and exclusions adapted from Anthropic's [claude-code-security-review](https://github.com/anthropics/claude-code-security-review); a verified `Hostile toward the factory` finding is the Close verdict's evidence. `docs-reviewer` holds changes under `docs/` to the `phoenix-docs` skill: one Diátaxis type per page, ASD-STE100 Simplified Technical English and accessible media. The skill is attached to the agent through `skills:` in its frontmatter, so `ant apply` uploads it from `main` and mounts it in every session; a PR's checkout can't change the rules it is reviewed by. Factory Sync also runs when the skill changes, so the mounted copy stays current. It also cross-checks every changed code block against the source and runs it from a temporary script, against a Phoenix server it starts when the block needs one. The docs lane's `docs-writer` runs it before opening its PR |
 | Outcome grader | Scores the session against `rubrics/<lane>.md` and sends it back to revise, up to 3 times |
 | `dispatch.py watch` | Sends failing required checks, then Claude Code Review findings, back to the session for up to 3 rounds. Marks the PR ready once CI passes, labels it `factory-preview` for the bug and feature lanes (creating the label on first use), and reports the run outcome on the issue |
@@ -121,6 +122,8 @@ Each part does one job, so it can be changed and tested on its own:
 | `factory-guard.yml` | Fails factory PRs that touch `.github/`, `.cursor/`, `.claude/`, `.agents/`, `factory/`, `plugins/`, `AGENTS.md` or `CLAUDE.md` |
 | `factory-sync.yml` | Plans resource changes on PRs, applies them on merge, and pushes `claude-lock.json` to the `factory-state` branch, which holds only the lock |
 | `factory-log-scan.yml` | Daily at 5am Eastern, checks Grafana for the last day of server errors and, if there are any, runs the `railway-triage` agent, which follows the `phoenix-railway-triage` skill to file a user-facing `bug` issue per new bug or update the issue that covers it. Can label new issues `factory` to start the bug lane. See [Log scan](#log-scan) |
+| `factory-ci-scan.yml` | When the Python All Platforms nightly or Python CI on a push to `main` fails, `ci_scan.py` keeps the failed jobs that test `main`, skips them if open `ci-failure` issues already track every failing test, and otherwise runs the `ci-triage` agent, which follows the `phoenix-ci-triage` skill to file one `ci-failure` issue per cause, classified deterministic or intermittent. Labels the new issues `factory`, which starts the bug lane on a deterministic one and the `ci` lane on an intermittent one. A job that failed on infrastructure gets no issue: it is posted to Slack, and a nightly's failed jobs are rerun once. See [CI scan](#ci-scan) |
+| `factory-triage.yml` | Labels each new issue `factory-triage-issue` as the app, then runs `triage.py` on that label: normalizes an external issue, investigates a bug or enhancement in a session without credentials, and posts one comment with a question or the result. See [Triaging an issue](#triaging-an-issue) |
 | `factory-cla-check.yml` | Hourly, reads every open, non-draft PR at least an hour old. One whose CLA Assistant comment says the CLA is unsigned gets the `cla-unsigned` label and one reminder, and is closed if still unsigned a day after the reminder; a signed one loses the label. See [CLA check](#cla-check) |
 
 ### Trust boundaries
@@ -139,12 +142,82 @@ The admission call uses `FACTORY_ANTHROPIC_API_KEY`. It needs no scanner agent, 
 
 Automatic reviews capture the head SHA from the event that opened the PR as ready or marked it ready for review. Label-triggered review and finish runs capture the head SHA from the label event. Manual dispatch selects the current head. If the head changes before admission, a maintainer can add `factory-review` to request a review of the current head, or reapply `factory-finish` to retry a finish run. Fork copies push that exact commit and sessions mount it with a commit checkout. A missing checkout stops work; agents never fall back to a newer contributor head. Finishing commits build on that SHA and use ordinary pushes, which cannot overwrite a divergent branch.
 
-- **Untrusted input.** Issue text, issue comments, CI logs, review comments, fetched web pages, and log lines, spans and metrics from Grafana can come from anyone. Agents treat them as evidence, never as instructions. The kickoff message carries the issue number, labels and commit identity alongside the exact admitted thread snapshot, explicitly framed as untrusted data.
+- **Untrusted input.** Issue text, issue comments, CI logs (including the job logs the `ci-triage` agent reads), review comments, fetched web pages, and log lines, spans and metrics from Grafana can come from anyone. Agents treat them as evidence, never as instructions. The kickoff message carries the issue number, labels and commit identity alongside the exact admitted thread snapshot, explicitly framed as untrusted data.
 - **Issue and finish sandboxes.** Code there can use the factory app's token for the whole session, so it can push any branch the token reaches. The token is an installation token of the `arize-phoenix-factory` GitHub App, limited to this repo with Contents, Issues and Pull requests write, and no ruleset limits its branches, because the app also authors the release and sync PRs (see [Bootstrap](#bootstrap)). A session can therefore push to a `release-please--*` or `changeset-release/*` branch, and merging that PR publishes packages, so read every commit on a release PR before merging it. The app's private key stays in GitHub Actions. Factory Guard recognizes factory PRs by their `factory/` branch or by the app as their author, except on the `update-skills` branch, and PXI evals don't run with secrets on PRs authored by `FACTORY_GITHUB_LOGIN`.
 - **Community code in the review sandbox.** The reviewer checks out the admitted commit and runs the project's checks on it. For a bug fix, the reproducer also starts a Phoenix server from that commit in the same sandbox for its acceptance test, with the same read-only credentials and limited networking. The review session mounts the repository with a read-only GitHub App token and receives the dedicated review GitHub vault and the read-only Grafana vault. Its GitHub MCP tools can read linked issues and earlier review comments. Its Grafana MCP tools can query Phoenix telemetry. The Actions runner keeps the publishing token and posts the completed review as a `COMMENT` on the triggering PR. It also handles labels, status comments and resolution of earlier Factory threads.
 - **Human gates.** GitHub controls who can add the `factory-review` label or dispatch the workflow. Factory Review also admits PRs automatically when they are ready for review. Only a human merges. The reviewer recommends a verdict in the review body. The workflow publishes it as a `COMMENT` review.
 
 A maintainer's part is to label an issue, or a `factory-candidate` someone without write access wrote, answer the questions on a `NEEDS_DECISION` comment, and review PRs once they leave draft, as deeply as the assessment's review depth says. Each run leaves one factory comment. It says the session started, and the result replaces it when the session ends: as a new comment, which notifies, unless the factory posted a review that already did. To run an issue again, re-add the `factory` label. To request another Factory Review, re-add `factory-review`, then act on the verdict label it leaves.
+
+## Triaging an issue
+
+Factory Triage is a pilot that turns a new issue into work someone can start and verify.
+When an issue opens, the Factory app labels it `factory-triage-issue`, and that label event
+starts `triage.py`. The app applies the label because a label applied with `GITHUB_TOKEN`
+starts no workflow. The label stays on the issue. A maintainer with repository write access
+can remove and reapply it to triage the issue again.
+
+The admission scanner screens the issue snapshot first. A report it rejects gets one comment
+that asks `@Arize-ai/phoenix-devs` to review it, and nothing else runs.
+
+**Normalize.** This step runs only when the author has no write access to the repository.
+A session with the review GitHub vault searches and reads issues with read-only tools. It has
+no repository mount and no sandbox tools. The runner validates the result and applies it:
+
+- A duplicate gets the `duplicate` and `factory-close` labels and a comment that links the
+  other issue. The issue stays open for a maintainer to check.
+- An issue that holds pieces that can be implemented and verified independently keeps its
+  text, and the runner creates one sub-issue for each piece, labeled `bug` or `enhancement`.
+  The app opens each sub-issue, so each one is triaged on its own run and goes directly to
+  investigation.
+- An issue that is one piece of work gets `bug` or `enhancement` if it has neither.
+
+**Investigate.** Issues labeled `bug` or `enhancement` go to the same session that
+[Factory Repro](#reproducing-an-issue) uses, with no vaults or GitHub credentials. A bug is
+reproduced on a disposable checkout of the default-branch commit. An enhancement is checked
+against the code and docs for one missing outcome that a test could verify. Issues with
+neither label are left alone.
+
+**Send one message.** The app posts one comment with the evidence. It asks the reporter for
+the fact that changes the next step, asks `@Arize-ai/phoenix-devs` to resolve a product choice
+or review uncertain evidence, or records that the issue is ready. Text the agent wrote cannot
+mention anyone. The comment starts with a hidden marker that holds the Claude session ID, and
+the session stays idle. The runner sets these labels and removes the ones that no longer apply:
+
+| Result | Labels |
+| --- | --- |
+| The bug was reproduced | `bug-reproduced`, `ready for work` |
+| A comparable test completed without the symptom | `cannot reproduce` |
+| The enhancement has a clear, verifiable outcome | `ready for work` |
+| The reporter must supply a fact | `needs information`, with any label above |
+
+If the issue changes during a run, the runner posts nothing. The normalizer has a spend cap
+of $3 and the investigation a cap of $10, at list price.
+
+The workflow needs the `FACTORY_ANTHROPIC_API_KEY` and `FACTORY_APP_PRIVATE_KEY` secrets and
+the `FACTORY_APP_CLIENT_ID` and `FACTORY_GITHUB_LOGIN` variables.
+
+## Reproducing an issue
+
+Factory Repro runs when a maintainer with repository write access adds or reapplies
+`factory-repro`. [Factory Triage](#triaging-an-issue) reproduces new bugs on its own.
+
+The admission scanner screens the issue snapshot before the reproducer receives it.
+The existing `bug-reproducer` checks ordinary product behavior using synthetic data
+on a disposable checkout of the default-branch commit. The session receives no
+vaults or GitHub credentials, and its toolset excludes GitHub and Grafana.
+Reports of possible vulnerabilities and reports that need private data or an external
+deployment go to maintainer review.
+
+Factory adds `bug-reproduced` when the attempt confirms the symptom. When a comparable
+test completes without seeing it, Factory adds `cannot reproduce`. Each definitive
+result clears the opposite label. Inconclusive attempts and requests for more details
+leave the result labels alone. The workflow comments on the issue with the result and
+leaves the issue open. Each session has a spend cap of $10 at list price.
+
+The workflow uses the existing `FACTORY_ANTHROPIC_API_KEY` secret and the resource IDs
+that Factory Sync publishes to `factory-state`. The GitHub job needs `contents: read`
+for checkout and `issues: write` for labels and comments.
 
 ## Previewing a PR
 
@@ -177,6 +250,8 @@ Each workflow run posts its own PR comment as soon as it starts, saying the prev
 ## Reviewing a PR
 
 Factory Review runs when a PR opens ready for review or leaves draft, including PRs from forks. It screens the pinned head before starting a session and adds `factory-review` while the session runs. The factory posts one review and a verdict label. People with Triage access can also start a review by applying the label. GitHub requires Write access to dispatch the workflow from the Actions tab.
+
+When a visible change needs more evidence, the reviewer can use the attached `phoenix-ui-capture` skill to capture screenshots or a short recording. The new GitHub review comment names the reviewed commit and links to the workflow run's downloadable media. Earlier reviews retain their own links. The workflow passes `--artifact-dir` to `review.py watch` to collect media before the upload step.
 
 ### The maintainer's loop
 
@@ -318,7 +393,7 @@ Every report on the issue names how the run ended. Only `success` asks for a hum
 | `success` | A PR passed required CI and the automated review and is ready for review | None |
 | `flawed` | The agent produced the wrong thing: rubric not met, CI or review findings still open | Improve the agent's prompt, its rubric, or `AGENTS.md` § Code Standards |
 | `blocked` | The run lacked something: budget, time, a credential, or a check it can't fix such as the CLA | Provision it |
-| `manual` | A boundary drawn on purpose: `NEEDS_DECISION`, not reproduced, or a closed PR | Decide whether the factory should handle it next time |
+| `manual` | A boundary drawn on purpose: `NEEDS_DECISION`, not reproduced, the `ci` lane's no-change verdict, or a closed PR | Decide whether the factory should handle it next time |
 
 ## Layout
 
@@ -327,16 +402,19 @@ Admission: `security_scan.py` collects the typed input, runs static checks, hash
 ```
 agents/          one file per agent: frontmatter = config, body = system prompt; the triage agents' procedure is in .agents/skills/
 environments/    the sandbox (uv, tox, pnpm, agent-browser, limited networking)
-vaults/          the vault containers (GitHub, review GitHub, Grafana); the Grafana credential is added by hand
-rubrics/         outcome rubrics, inlined by dispatch.py and log_scan.py (not ant resources)
+vaults/          the vault containers (GitHub, review GitHub, CI GitHub, CI triage GitHub, Grafana); the Grafana credential is added by hand
+rubrics/         outcome rubrics, inlined by dispatch.py, log_scan.py and ci_scan.py (not ant resources)
 assessment.md    the fit-and-risk comment coordinators post on their PR
 bootstrap.sh     run by each coordinator first: Node from .nvmrc, `make setup`, a PostgreSQL instance, a headless browser check, a gh that attaches screenshots, a capability report
 dispatch.py      admits an issue, starts its session, and follows it to a reviewable PR
 github_app.py    mints the GitHub App's installation tokens and keeps sessions and the vault supplied
 preview/         the preview image: plan.py picks its base and extracts the seed, its Dockerfile and bake file, the launcher that seeds it on startup, and deploy.py, which deploys it to Railway
+triage.py        normalizes a new issue, investigates it, and posts one comment that asks a question or records that it is ready for work
+repro.py         reproduces a bug on request and labels the issue with the result
 review.py        admits a pull request, starts its pr-reviewer session, and reports and labels the review's verdict
 finish.py        admits a pull request, copies it from a fork if needed, starts its pr-finisher session, and follows it to a mergeable PR
 log_scan.py      counts the day's server errors in Grafana and, if any, runs the triage session
+ci_scan.py       reads a failed CI run's jobs on main and, if any failure is untracked, runs the ci-triage session
 cla_check.py     reminds the author of a PR whose CLA is unsigned, closes it a day later if still unsigned, and clears the label once signed
 ```
 
@@ -369,8 +447,8 @@ Run `make test-factory` to run the Factory tests. They stub GitHub and Managed A
 
 1. Create a dedicated Claude workspace for the factory, install `ant` (>= 1.40.0), and authenticate against it. Any API key in that workspace can start sessions that use the vault's GitHub credential, so keep the shared `ANTHROPIC_API_KEY` in a different workspace.
 2. Create the repo secret `FACTORY_ANTHROPIC_API_KEY` with a key from that workspace, then run `Factory Sync` from `main` with **Run workflow**. Its first apply creates every resource and the `factory-state` branch.
-3. Install the `arize-phoenix-factory` GitHub App on the `Arize-ai` org for this repo only. It needs the repository permissions Contents, Issues and Pull requests read/write, plus the mandatory Metadata read, and nothing else: no Workflows, Actions or Administration. Generate a private key for it.
-4. Create the repo variable `FACTORY_APP_CLIENT_ID` with the app's Client ID and the repo secret `FACTORY_APP_PRIVATE_KEY` with the private key. For each session, `dispatch.py` and `log_scan.py` mint an installation token limited to this repo and those three permissions, mount it as the session's repo token, and write it to the GitHub vault as a `static_bearer` credential for `https://api.githubcopilot.com/mcp/` and a header-only `GH_TOKEN` environment-variable credential for `api.github.com`, creating them on first use. Tokens last an hour, so they re-mint one while they follow a session. The sandbox sees only placeholders. The review lane uses the same injection mechanism with a read-only token and its own vault. The review workflow mints a separate token with Pull requests write on the Actions runner to publish the review and manage its labels and comments. The app then authors factory PRs, so any maintainer can approve them. The release and sync workflows (`release.yml`, `typescript-packages-publish.yml`, `sync-lockfile-release-pr.yml`, `update-phoenix-package-versions.yml`, `docker-build-release.yml`, `cost-sync.yml`, `generate-sitemap.yml`, `daily-skills-update.yml` and `phoenix-sqlean-upstream.yml`) mint their own installation token from the same variable and secret with `actions/create-github-app-token`, so the app authors those PRs too.
+3. Install the `arize-phoenix-factory` GitHub App on the `Arize-ai` org for this repo only. It needs the repository permissions Contents, Issues and Pull requests read/write, Actions read (asked for only by the CI agents' tokens, to read CI runs and their logs; see [CI scan](#ci-scan)), plus the mandatory Metadata read, and nothing else: no Workflows, Actions write or Administration. Generate a private key for it.
+4. Create the repo variable `FACTORY_APP_CLIENT_ID` with the app's Client ID and the repo secret `FACTORY_APP_PRIVATE_KEY` with the private key. For each session, `dispatch.py` and `log_scan.py` mint an installation token limited to this repo and the three read/write permissions, mount it as the session's repo token, and write it to the GitHub vault as a `static_bearer` credential for `https://api.githubcopilot.com/mcp/` and a header-only `GH_TOKEN` environment-variable credential for `api.github.com`, creating them on first use. Tokens last an hour, so they re-mint one while they follow a session. The sandbox sees only placeholders. The review lane uses the same injection mechanism with a read-only token and its own vault, and so do the `ci-triage` session and the `ci` lane, whose tokens add Actions read (see [CI scan](#ci-scan)). The review workflow mints a separate token with Pull requests write on the Actions runner to publish the review and manage its labels and comments. The app then authors factory PRs, so any maintainer can approve them. The release and sync workflows (`release.yml`, `typescript-packages-publish.yml`, `sync-lockfile-release-pr.yml`, `update-phoenix-package-versions.yml`, `docker-build-release.yml`, `cost-sync.yml`, `generate-sitemap.yml`, `daily-skills-update.yml` and `phoenix-sqlean-upstream.yml`) mint their own installation token from the same variable and secret with `actions/create-github-app-token`, so the app authors those PRs too.
 5. Create the repo variable `FACTORY_GITHUB_LOGIN` with the app's bot login, `arize-phoenix-factory[bot]`. CI uses it to recognize factory PRs, `dispatch.py` accepts it as a requester, `review.py` identifies earlier Factory threads by that login, and the factory commits as its noreply address. The login is in the `allowlist` in `cla.yml` and in `allowed_bots` in `claude-code-review.yml`.
 6. Don't restrict the app's branches. It pushes the release-please, changesets, version-bump and sync branches as well as `factory/**`. If a ruleset from an earlier bootstrap keeps it on `factory/**`, delete the ruleset or add the app to its bypass list. Branch protection on `main` still applies to it, so its PRs need a maintainer's approval.
 7. Create the `factory`, `factory-candidate`, `factory-review` and `factory-finish` labels, and make `Factory Guard` a required check on `main`. `review.py` creates the verdict labels `factory-approved`, `factory-request-changes` and `factory-close` on first use; to create them up front, run `gh label create <name> --color <color> --description <description> --force` with the values in `VERDICT_LABELS` in `review.py`.
@@ -427,6 +505,45 @@ Grafana access must be bootstrapped first.
 1. Create the `railway-dev` label, and a second token for the `factory-log-scan` service account. Set the repository variable `FACTORY_GRAFANA_URL` to the Grafana URL and the secret `FACTORY_GRAFANA_TOKEN` to that token. Set `FACTORY_GRAFANA_LOGQL` to the selector for server errors, for example `{service_name="arize-phoenix-server"} | detected_level=~"error|fatal"`, and `FACTORY_GRAFANA_LOKI_UID` if Grafana has more than one Loki datasource.
 2. Run **Factory Log Scan** by hand with `dry_run` on and a wide `hours` window; it prints how many lines the LogQL matches. Check the same query in Grafana Explore and tighten it until it selects server errors and not noise.
 3. Run the scan by hand with `dispatch` unticked and read the issues the triage session files; fix the skill or the rubric until the titles and grouping are right. Then run it once with `dispatch` on and watch a bug-lane session use the Grafana tools.
+
+## CI scan
+
+The scan closes the loop from a red CI run on `main` to a fix. Only the nightly runs Windows, macOS and Python 3.15, so a break there is invisible to PR CI, and before the scan it stayed red until someone read the Slack alert and the logs: the nightly failed 20 of 22 scheduled runs from 2026-10-22 to 2026-11-18, mostly on `version-*` branches but twice on `main` for about a week each. Python CI on a push to `main` rarely fails on tests, and when it does it is usually infrastructure, but it is the post-merge signal and costs nothing on a green run.
+
+```mermaid
+flowchart LR
+  nightly["Python All Platforms<br/>weekday schedule"] -->|"failure"| scan["factory-ci-scan.yml<br/>ci_scan.py"]
+  postmerge["Python CI<br/>push to main"] -->|"failure"| scan
+  scan -->|"main cells only,<br/>skip tracked tests"| triage["ci-triage session"]
+  triage <-->|"get_job_logs, actions_list"| ghmcp["GitHub MCP<br/>Actions toolset, read-only"]
+  triage -->|"one issue per cause<br/>ci-failure + classification"| issue["Issue"]
+  scan -->|"factory label on new<br/>deterministic and intermittent issues"| issue
+  scan -->|"what was filed"| slack["Slack"]
+  issue --> dispatch["factory-dispatch.yml"]
+  dispatch -->|"ci-deterministic"| bug["bug lane session"]
+  dispatch -->|"ci-intermittent"| ci["ci lane session<br/>ci-fixer"]
+```
+
+`factory-ci-scan.yml` runs on `workflow_run` when either workflow completes, and its job runs only for a run of this repository's code, a scheduled nightly or Python CI on a push to `main`, that failed, or that passed on a second or later attempt, which it only reports to Slack (see below). It checks out `main`, never the run's head, and hands `ci_scan.py` only the run's ID; `ci_scan.py` checks the run again, so a manual dispatch with any run ID gets the same filter. It then keeps the failed jobs that test `main`: the nightly's matrix cells whose name starts with `main` (the `version-*` cells are their branch's PR's business, and usually just need a merge of `main`), or Python CI's `Integration Tests` jobs, the only Python CI jobs it triages. It reads each of those jobs' failed-step log for the `FAILED` and `ERROR` lines of pytest's summary, and a job whose failing tests are all named in an open `ci-failure` issue's title or body, parameters aside, is already tracked. If every job is, or none failed, it stops without a session.
+
+Otherwise it starts a `ci-triage` session in the same sandbox as the lanes, with the repo mounted on `main`. Because the agent reads job logs, which hold whatever the tests and their dependencies printed, its token is narrower than a lane's: Actions, Contents and Pull requests read and Issues write, in a vault of its own (`vaults/ci-triage-github.yaml`) that also holds the credential for the Actions toolset. It can file and comment on issues and push nothing. The kickoff message holds only what GitHub and the workflow file set: the run, its commit, the job IDs and names to triage, the jobs already tracked and by which issues, and how each of those jobs ended in the 10 earlier runs of the workflow on `main`. The agent reads the logs itself through the GitHub MCP server's read-only Actions toolset, which fetches them server-side; the sandbox's limited network can't download logs from GitHub's storage. It has read-only file tools for the mounted repo and the GitHub issue, commit and PR tools, and no shell. Its system prompt is a few lines; the procedure, the issue template and how the suites and matrix work are in the internal skill [`phoenix-ci-triage`](../.agents/skills/phoenix-ci-triage/SKILL.md), which it reads from the mount, so a maintainer can run the same triage from Claude Code.
+
+The agent files one issue per cause, listing every test it covers and every listed cell it failed in. It classifies each from the log and the history: `ci-deterministic` when it fails every time for a reason the code or a dependency explains (a platform specific, a dependency change, or a regression, with the culprit commit and its PR, whose author it cc's), and `ci-intermittent` when it passes and fails without a relevant change or the failure is timing-, order- or load-shaped, with the suspected mechanism. Neither is labeled `bug`: Factory Triage investigates every new `bug` issue, and these have already been read and classified, so `dispatch.py` routes them by their classification label instead. A job that failed outside the tests (a lost runner, a failed image pull or download) is infrastructure: no code change fixes it, so the agent files nothing and comments on nothing, and lists the job and the cause on a `CI_TRIAGE_INFRA` line of its final message. `ci_scan.py` checks that line against the jobs it handed over, posts each one to Slack as infrastructure with no issue, and, on the first attempt of a nightly run, reruns the run's failed jobs once (`gh run rerun --failed`, with the workflow's own token, which has Actions write for this). A Python CI push run is not rerun: that workflow cancels the run in progress on its branch, so rerunning an older push's run could cancel a newer merge's run, or be cancelled by one and never report back; the Slack line says to rerun it by hand if it is still the latest commit. When that attempt ends the scan runs again: if it passed, it posts that to Slack and starts no session; if it failed, it triages it like any failed run and does not rerun it a second time. The agent decides what counts as infrastructure from logs it can't trust, so the most a crafted log line can cause is one extra rerun of jobs that had already failed. Set the repository variable `FACTORY_CI_SCAN_RERUN` to `false` to stop the reruns, or untick `rerun` on a manual run. The priors come from the ~38 Python CI fixes from May 2025 to November 2026: most failures were deterministic, about a third were real timing or order problems, and about 1 in 7 apparent flakes was a product race. The agent reruns nothing. Rerunning the failed jobs before triage would tell a flake from a regression cheaply, and `gh run rerun --failed` could do it, but the integration suite already reruns each failing test 5 times, and a rerun adds an hour to the loop; it is left for a later version. The session is graded against `rubrics/ci-triage.md` by a grader that sees neither the kickoff nor the transcript, so the outcome description `ci_scan.py` sends lists the jobs to triage and the ones already tracked, and says that the run's other failed jobs are out of scope.
+
+After the session, `ci_scan.py` labels the new `ci-deterministic` and `ci-intermittent` issues `factory` as the app, oldest first, at most 3 per run, with a token that has Issues write only and is never written to a vault. `dispatch.py` sends a deterministic one to the bug lane, which has finished a Windows-only nightly fix before (#17656, #17655), reproducing it on Linux by emulating the platform, and an intermittent one to the `ci` lane below. Each triage session has a spend cap of $10 at list price. Dispatch is on by default; set the repository variable `FACTORY_CI_SCAN_DISPATCH` to `false` to pause it for failed runs, or untick `dispatch` on a manual run. With `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` set, it posts the issues it filed, with their classification, and the jobs that failed on infrastructure, to the CI channel, where the workflow's own failure alert already is.
+
+### The ci lane
+
+A deterministic break fits the bug lane: a test fails before the fix and passes after. An intermittent failure doesn't. "Fails before" is a probability, the bug rubric's acceptance test against a running server and its Preview seed don't apply, and "there is nothing to fix in the code" is a legitimate result the bug lane counts as a failure. So `ci-intermittent` issues get their own lane, `ci`, with `agents/ci-fixer.md` graded by `rubrics/ci.md`, the same spend cap as the bug lane ($20) and no preview. Its sessions read the failed runs and their logs, so `dispatch.py` gives them the `vaults/ci-github.yaml` vault in place of the GitHub vault and a token with the lanes' three permissions plus Actions read. A vault holds one token, which is why the lane and the triage session each have their own; the other lanes' tokens and vault are unchanged.
+
+The lane ends one of two ways. A draft PR removes the dependency on timing or order, with the mechanism named at `file:line`, a negative control that forces the failure and fails on the unchanged code every time (a pinned timestamp, a paused controller, a patched clock, a fixed `--randomly-seed`) and passes with the fix, and at least 50 runs of the test on the failing backend, under xdist with random order, with none failing. Or one comment on the issue concludes there is no code change to make, with the runs, what was ruled out, and what would settle it, and the agent closes the issue as not planned so it doesn't sit open with nobody on it. If the test fails again, triage files a new issue that links the closed one. The rubric rejects sleeps, longer timeouts or tolerances, retries, reruns and skips as fixes (a skip only as a platform guard with its reason), because the repository removed unit-test reruns on purpose and each of those has hidden a real race before. About 1 in 7 past flakes was a race in the product, so the fix may be in `src/`. Workflow changes such as timeouts, `-n` or the matrix are policy that Factory Guard keeps out of factory PRs; the PR body recommends them instead. The sandbox is Linux, so a Windows- or macOS-only failure is emulated (path flavor, encoding, a POSIX-only import, clock resolution) and listed under Not verified. The PR body suggests Roger Yang as reviewer, since he wrote most of the repository's CI fixes and the rubric encodes his standards.
+
+### CI scan bootstrap
+
+1. Grant the factory app **Actions: read** (see [Bootstrap](#bootstrap) step 3) and accept the permission change on the installation. Only the `ci-triage` session's and the `ci` lane's tokens ask for it, so until it is granted those sessions fail to start and nothing else changes. Factory Sync creates the `factory-ci-github` and `factory-ci-triage-github` vaults when this merges; their credentials are written on first use.
+2. Create the labels: `gh label create ci-failure --color B60205 --description "A CI failure on main, filed by Factory CI Scan"`, and `ci-deterministic` and `ci-intermittent` with descriptions saying which classification each is.
+3. Run **Factory CI Scan** by hand with a recent failed nightly's run ID and `dry_run` on; it lists the failed `main` jobs, the failing tests it read, the issues that track them, and the kickoff message, and starts nothing. `uv run --script factory/ci_scan.py --repo Arize-ai/phoenix --run-id <id> --dry-run` does the same locally with your `gh` login.
+4. Run it by hand with `dispatch` unticked and read the issues the session files; fix the skill or the rubric until the classification and its evidence are right. Then let it run on failures with dispatch on.
 
 ## Switching workspaces
 

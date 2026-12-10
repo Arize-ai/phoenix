@@ -9,7 +9,7 @@ This page covers how to configure a decision model. For language-model judges, s
 
 ## Python Configuration
 
-The Phoenix evals Python package wraps decision-provider SDKs with a `DecisionModel` adapter that mirrors the `LLM` interface. You pass a `DecisionModel` wherever an evaluator accepts a judge (the `llm` argument).
+The Phoenix evals Python package wraps decision-provider SDKs with a `DecisionModel` adapter that mirrors the `LLM` interface. Pass a `DecisionModel` as `llm` to `ClassificationEvaluator`, `create_classifier`, or a built-in classification evaluator.
 
 Client configuration parameters (e.g., `api_key`, `base_url`) are passed as `**kwargs` when creating the `DecisionModel`. These configure the client itself.
 
@@ -55,48 +55,33 @@ Decision models answer through a typed choices API, so language-model generation
 **Docs**: [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions)
 
 ```python
-from phoenix.evals import ClassificationEvaluator, DecisionModel
+from phoenix.evals import DecisionModel
 
-# Client config → DecisionModel creation
 decision_model = DecisionModel(
     provider="openai",
     model="gpt-6-luna",
     api_key="your-api-key",  # Client config param (or set OPENAI_API_KEY)
-)
-
-evaluator = ClassificationEvaluator(
-    name="example",
-    prompt_template="Classify: {input}",
-    choices={"positive": 1, "negative": 0},
-    llm=decision_model,
 )
 ```
 
 ### TypeSafe Decision Adapter
 
 **Client**: `typesafe_sdk.TypeSafeClient()` or `typesafe_sdk.AsyncTypeSafeClient()`
-**Requirements**: `typesafe-sdk`
+Install `typesafe-sdk` and set `TYPESAFE_API_KEY` or pass `api_key` explicitly.
 
 ```python
-from phoenix.evals import ClassificationEvaluator, DecisionModel
+from phoenix.evals import DecisionModel
 
 decision_model = DecisionModel(
     provider="typesafe",
     model="jev-latest",
     api_key="your-api-key",
 )
-
-evaluator = ClassificationEvaluator(
-    name="example",
-    prompt_template="Classify: {input}",
-    choices={"positive": 1, "negative": 0},
-    llm=decision_model,
-)
 ```
 
 ### Separate Sync/Async Client Configuration
 
-As with `LLM`, decision providers create separate sync and async SDK clients internally. Use `sync_client_kwargs` and `async_client_kwargs` to pass configuration that applies only to one client type (for example, a longer timeout for async batch operations).
+As with `LLM`, decision providers create separate sync and async SDK clients internally. Use `sync_client_kwargs` and `async_client_kwargs` to configure each client. If both a shared option and a client-specific option set the same key, the client-specific value takes precedence.
 
 ```python
 from phoenix.evals import DecisionModel
@@ -112,9 +97,11 @@ decision_model = DecisionModel(
 
 ## TypeScript Configuration
 
-The TypeScript library uses the [AI SDK's](https://sdk.vercel.ai/docs) decision-model type. Create a decision model with a provider's `decisionModel()` function and pass it to an evaluator exactly like a language model.
+The TypeScript library uses the [AI SDK's](https://sdk.vercel.ai/docs) decision-model type. Pass a provider decision-model object as `model`. A string model ID selects a language model.
 
-### Configuring the Decision Model
+### OpenAI
+
+Install `@ai-sdk/openai` 4.0.89 or later.
 
 ```typescript
 import { openai } from "@ai-sdk/openai";
@@ -135,18 +122,100 @@ const openai = createOpenAI({
 const decisionModel = openai.decisionModel("gpt-6-luna");
 ```
 
-### Using with Evaluators
+### Google Gemini
+
+Install `@ai-sdk/google` 4.0.118 or later and set `GOOGLE_GENERATIVE_AI_API_KEY` to a key with access to the Gemini Decisions API.
 
 ```typescript
-import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
-import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
 
-const evaluator = createClassificationEvaluator({
-  name: "factual_check",
-  model: openai.decisionModel("gpt-6-luna"),
-  choices: { factual: 1, hallucinated: 0 },
-  promptTemplate: "Your evaluation prompt here: {{input}}",
-});
+const decisionModel = google.decisionModel("gemini-decision-1");
 ```
 
-The evaluator returns a label and per-label probabilities in its result metadata. It does not return an explanation. For more provider settings, refer to the [AI SDK documentation](https://sdk.vercel.ai/providers/ai-sdk-providers).
+### TypeSafe AI
+
+Install `@ai-sdk/typesafe-ai` and set `TYPESAFE_AI_API_KEY`.
+
+```typescript
+import { typeSafeAi } from "@ai-sdk/typesafe-ai";
+
+const decisionModel = typeSafeAi.evaluationModel("jev-latest");
+```
+
+## Use a decision model with an evaluator
+
+Pass the decision model to a classification evaluator and define the labels it can choose from.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    from phoenix.evals import ClassificationEvaluator, DecisionModel
+
+    evaluator = ClassificationEvaluator(
+        name="sentiment",
+        llm=DecisionModel(provider="openai", model="gpt-6-luna"),
+        prompt_template="Classify the sentiment of this review: {review}",
+        choices={"positive": 1, "negative": 0},
+    )
+
+    [score] = evaluator.evaluate({"review": "The battery died in a day."})
+    print(score.label)
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    import { openai } from "@ai-sdk/openai";
+    import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createClassificationEvaluator({
+      name: "sentiment",
+      model: openai.decisionModel("gpt-6-luna"),
+      promptTemplate: "Classify the sentiment of this review: {{review}}",
+      choices: { positive: 1, negative: 0 },
+    });
+
+    const result = await evaluator.evaluate({ review: "The battery died in a day." });
+    console.log(result.label);
+    ```
+  </Tab>
+</Tabs>
+
+## How classification requests work
+
+The evaluator renders your prompt and asks a choice question using the labels you define as possible answers. Put the task and any context in the prompt. The decision API handles label selection, so language-model options for tool calling, structured output, or explanations do not apply.
+
+| SDK and provider | Prompt sent to the provider |
+| --- | --- |
+| Python, OpenAI | A string passes through unchanged. A message list keeps message roles and text parts. |
+| Python, TypeSafe AI | One plain-text string. Message roles are dropped. |
+| TypeScript | One plain-text string. Message roles are dropped. |
+
+These evaluator paths forward text only. Image and file parts are discarded. Providers set their own input and choice limits. Put label definitions in your prompt or supply them as choice descriptions where supported. Python supports descriptions in `{label: (score, description)}` and in named criteria. TypeScript supports descriptions in named criteria.
+
+## Results and refusals
+
+A successful classification returns the selected label and its mapped score, if you configured one. It does not include a written explanation.
+
+| Metadata | Python | TypeScript |
+| --- | --- | --- |
+| Label probabilities | `score.metadata["probabilities"]` | `result.metadata.probabilities` |
+| Resolved model ID | `score.metadata["model_id"]` | `result.metadata.modelId` |
+| Confidence, when reported | `score.metadata["confidence"]` | `result.metadata.confidence` |
+
+Use the selected label's probability to flag results for review. Choose the threshold using labeled examples from your own task.
+
+Python represents an OpenAI refusal as a score with no label or numeric score, a reason in `explanation`, and `metadata["failure_kind"]` set to `"refusal"`. TypeScript throws the AI SDK's `Experimental_DecisionRefusalError` when you use the single-result classifier. With [multiple criteria](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria), a refused criterion has a failure result, and the evaluator can still classify the other criteria.
+
+## Tracing and cost
+
+Python creates a [DECISION span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision) for the decision model call when tracing is configured. The span records the provider, model, request, and result. When the provider reports token usage, Python adds it to the span. If you also enable [TypeSafe AI instrumentation](/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python), you can see a separate span for the underlying SDK call.
+
+TypeScript passes telemetry to the AI SDK and enables it by default. Configure [AI SDK tracing](/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js) to export spans to Phoenix, or pass `telemetry: { isEnabled: false }` to disable telemetry for an evaluator.
+
+Phoenix prices DECISION spans using Decision model prices. In **Settings > Models**, choose **Decision** for prices you want to apply to these spans. See [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans) for the token and model attributes Phoenix uses.
+
+## SDK references
+
+- [Python evals package](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals)
+- [TypeScript classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#decision-models)

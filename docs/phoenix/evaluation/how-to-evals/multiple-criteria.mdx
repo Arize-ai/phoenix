@@ -1,0 +1,131 @@
+---
+title: "Evaluate multiple criteria"
+description: "Use one classification evaluator to score several criteria for the same input in Python or TypeScript."
+---
+
+Use a classification evaluator with multiple criteria when you want to check several dimensions of the same input. For example, check whether a support reply is helpful and whether it exposes personal information. Sharing the transcript across those checks can save input tokens, especially when the context is long.
+
+With a language-model judge, combining many criteria in one generation can reduce agreement with human labels compared with evaluating each criterion separately. Compare both setups on the same labeled examples before grouping more criteria. [Study on interference between judge instructions](https://arxiv.org/abs/2605.26046)
+
+This guide uses the Phoenix evals SDK. You can use either a language model or a decision model as the judge.
+
+## Define and run the evaluator
+
+Pass a list of named criteria as `choices`. Put shared context in the prompt template and ask each criterion's question in its `instruction`.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    from phoenix.evals import ClassificationEvaluator, Criterion, LLM
+
+    evaluator = ClassificationEvaluator(
+        name="support_reply_quality",
+        llm=LLM(provider="openai", model="gpt-6-luna"),
+        prompt_template="Request: {request}\nReply: {reply}",
+        choices=[
+            Criterion(
+                name="helpfulness",
+                instruction="Does the reply address the customer's request?",
+                labels={"helpful": None, "unhelpful": None},
+                score_map={"helpful": 1, "unhelpful": 0},
+            ),
+            Criterion(
+                name="actionability",
+                instruction="Does the reply give a concrete next step?",
+                labels={"actionable": None, "vague": None},
+                score_map={"actionable": 1, "vague": 0},
+            ),
+        ],
+    )
+
+    scores = evaluator.evaluate(
+        {
+            "request": "How do I reset my password?",
+            "reply": "Select Reset password on the sign-in page.",
+        }
+    )
+
+    for score in scores:
+        print(score.name, score.label, score.score)
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    import { openai } from "@ai-sdk/openai";
+    import { createClassificationEvaluator } from "@arizeai/phoenix-evals";
+
+    const evaluator = createClassificationEvaluator({
+      name: "support_reply_quality",
+      model: openai("gpt-6-luna"),
+      promptTemplate: "Request: {{request}}\nReply: {{reply}}",
+      choices: [
+        {
+          name: "helpfulness",
+          instruction: "Does the reply address the customer's request?",
+          labels: { helpful: null, unhelpful: null },
+          scoreMap: { helpful: 1, unhelpful: 0 },
+        },
+        {
+          name: "actionability",
+          instruction: "Does the reply give a concrete next step?",
+          labels: { actionable: null, vague: null },
+          scoreMap: { actionable: 1, vague: 0 },
+        },
+      ],
+    });
+
+    const results = await evaluator.evaluate({
+      request: "How do I reset my password?",
+      reply: "Select Reset password on the sign-in page.",
+    });
+
+    for (const result of results) {
+      console.log(result.name, result.label, result.score);
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Each criterion requires a unique `name`, a non-empty `instruction`, and a map of `labels` to descriptions. Use `None` in Python or `null` in TypeScript for labels without descriptions. Add `score_map` in Python or `scoreMap` in TypeScript to map labels to numbers. Without a mapping for the selected label, the result has a label and no numeric score.
+
+## Choose the judge
+
+- **Language model.** Phoenix sends the rendered prompt once and asks the model to generate one structured object with a label for each criterion and explanations where supported. The provider can return this object through tool calling or native structured output. The model sees the full set of criteria in one generation, so another criterion can influence a label.
+- **Decision model.** Phoenix sends the rendered prompt once as shared input, alongside a separate choice question for each criterion. Each question has its own instruction and labels. The OpenAI and Gemini Decisions APIs support independent questions over shared input. If a question needs an earlier answer, run it separately and include that answer in its input. Successful decision results include label probabilities when the provider reports them and omit a written explanation. [OpenAI Decisions API](https://developers.openai.com/api/docs/guides/decisions#ask-multiple-questions) · [Gemini Decisions API](https://aistudio.google.com/docs/decisions-api#request)
+
+To use a decision model with the same criteria, replace the judge in the example.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    from phoenix.evals import DecisionModel
+
+    judge = DecisionModel(provider="openai", model="gpt-6-luna")
+    # Pass llm=judge when you create the evaluator.
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    import { openai } from "@ai-sdk/openai";
+
+    const judge = openai.decisionModel("gpt-6-luna");
+    // Pass model: judge when you create the evaluator.
+    ```
+  </Tab>
+</Tabs>
+
+See [Configuring the Decision Model](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model) for installation, credentials, and supported providers.
+
+## Read and store results
+
+Both SDKs return one result per criterion in the order you define them. Python returns a list of `Score` objects. TypeScript returns a list of criterion results. The result name is the criterion name.
+
+If a criterion fails, for example because the model returns an invalid label, the evaluator can retain successful results for the other criteria. The failed result has no label or numeric score. Its explanation gives the failure reason, and its metadata includes `failure_kind`. A request-level error can still fail the evaluator call.
+
+When you pass the Python evaluator to `evaluate_dataframe`, the returned dataframe includes one score column per criterion, such as `helpfulness_score` and `actionability_score`. Each cell stores a score dictionary. In Phoenix experiments, both SDKs record the criteria as separate evaluations named after the criteria.
+
+- [Python evals package](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals)
+- [TypeScript classification reference](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria)
+- [TypeScript experiment result handling](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments#criteria-classification-evaluators)

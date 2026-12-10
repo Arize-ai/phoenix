@@ -56,7 +56,7 @@ const detailsSectionsCSS = css`
   }
 
   .experiment-compare-details__section {
-    &:focus-visible {
+    &[data-focus-visible="true"]:focus {
       outline-offset: calc(-1 * var(--focus-ring-thickness));
       border-radius: 0;
     }

@@ -13,8 +13,10 @@ import {
 } from "@phoenix/components";
 import { EditBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditBuiltInDatasetEvaluatorSlideover";
 import { EditCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditCodeDatasetEvaluatorSlideover";
+import { EditDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditDecisionDatasetEvaluatorSlideover";
 import { EditLLMDatasetEvaluatorSlideover } from "@phoenix/components/dataset/EditLLMDatasetEvaluatorSlideover";
 import { StopPropagation } from "@phoenix/components/StopPropagation";
+import type { EvaluatorKind } from "@phoenix/types";
 
 import { DeleteDatasetEvaluatorDialog } from "./DeleteDatasetEvaluatorDialog";
 
@@ -29,12 +31,15 @@ export function DatasetEvaluatorActionMenu({
   evaluatorKind,
   evaluatorName,
   updateConnectionIds,
+  onDeleted,
 }: {
   datasetId: string;
   datasetEvaluatorId: string;
-  evaluatorKind: "LLM" | "CODE" | "BUILTIN";
+  evaluatorKind: EvaluatorKind;
   evaluatorName: string;
   updateConnectionIds?: string[];
+  /** For a list outside the given connections, which must be refetched. */
+  onDeleted?: () => void;
 }) {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -101,7 +106,7 @@ export function DatasetEvaluatorActionMenu({
           onOpenChange={setIsEditDialogOpen}
           updateConnectionIds={updateConnectionIds}
         />
-      ) : (
+      ) : evaluatorKind === "LLM" ? (
         <EditLLMDatasetEvaluatorSlideover
           datasetEvaluatorId={datasetEvaluatorId}
           datasetId={datasetId}
@@ -109,13 +114,23 @@ export function DatasetEvaluatorActionMenu({
           onOpenChange={setIsEditDialogOpen}
           updateConnectionIds={updateConnectionIds}
         />
-      )}
+      ) : evaluatorKind === "DECISION" ? (
+        <EditDecisionDatasetEvaluatorSlideover
+          datasetEvaluatorId={datasetEvaluatorId}
+          datasetId={datasetId}
+          isOpen={isEditDialogOpen}
+          onOpenChange={setIsEditDialogOpen}
+          updateConnectionIds={updateConnectionIds}
+        />
+      ) : null}
       <DeleteDatasetEvaluatorDialog
-        datasetEvaluatorId={datasetEvaluatorId}
-        evaluatorName={evaluatorName}
-        evaluatorKind={evaluatorKind}
+        datasetEvaluators={[
+          { id: datasetEvaluatorId, name: evaluatorName, kind: evaluatorKind },
+        ]}
+        datasetId={datasetId}
         isOpen={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
+        onDeleted={onDeleted}
         updateConnectionIds={updateConnectionIds}
       />
     </StopPropagation>

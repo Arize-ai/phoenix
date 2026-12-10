@@ -6,6 +6,7 @@
 - [DaytonaError](#daytonaerror)
 - [ClientClosedError](#clientclosederror)
 - [BadRequestError](#badrequesterror)
+- [TextDecodeError](#textdecodeerror)
 - [AuthenticationError](#authenticationerror)
 - [ForbiddenError](#forbiddenerror)
 - [NotFoundError](#notfounderror)
@@ -95,6 +96,8 @@
 - [SearchNotConfiguredError](#searchnotconfigurederror)
 - [SearchUnavailableError](#searchunavailableerror)
 - [SandboxNotRunningError](#sandboxnotrunningerror)
+- [SandboxWakingError](#sandboxwakingerror)
+- [SandboxStartFailedError](#sandboxstartfailederror)
 - [ImageNotFoundError](#imagenotfounderror)
 - [ImageNotReadyError](#imagenotreadyerror)
 - [ImageFormatOutdatedError](#imageformatoutdatederror)
@@ -213,6 +216,38 @@ class BadRequestError(DaytonaError, _shared.DaytonaBadRequestError)
 
 HTTP 400.
 
+## TextDecodeError
+
+```python
+class TextDecodeError(BadRequestError, _UnicodeDecodeErrorBase)
+```
+
+Content read as text is not valid in its encoding (400, `BAD_REQUEST`, source `SDK`).
+
+Raised by `fs.read_text()` for a file that is not valid UTF-8. It is a
+`BadRequestError` and also a `UnicodeDecodeError` (so a
+`UnicodeError` and a `ValueError`), so `except UnicodeDecodeError`
+and `except ValueError` catch it as they caught the decoder's own
+error. `encoding`, `object`, `start`, `end` and `reason` are the
+decoder's; its `UnicodeDecodeError` is also the `__cause__`. The
+message is the SDK's (`str()` names the path, not the byte offset).
+
+#### TextDecodeError.\_\_init\_\_
+
+```python
+def __init__(message: str,
+             *,
+             encoding: str = 'utf-8',
+             object: bytes = b'',
+             start: int = 0,
+             end: int = 0,
+             reason: str = '',
+             status_code: Optional[int] = None,
+             code: Optional[str] = None,
+             source: Optional[str] = None,
+             **fields: Unpack[_ErrorFields]) -> None
+```
+
 ## AuthenticationError
 
 ```python
@@ -304,6 +339,11 @@ can be a state the operation fell back to rather than its target: a
 `pause()` that fails reports `started`, and a `resume()` that
 cannot finish reports `stopped`. Either way, the operation did not
 complete.
+`operation` names the call whose wait ended (`"start"`, `"stop"`,
+`"pause"`, `"resume"`, `"restart"`, `"delete"` or `"wait"`),
+and the message reads `pause did not complete: sandbox <id> is
+started`; it is `None` on an error built without one, whose message
+reads `sandbox <id> reached terminal state <state>`.
 `reason` is the server's explanation of that state, when it gave one
 (for example why a deletion did not finish); the message ends with it.
 
@@ -314,7 +354,8 @@ def __init__(sandbox_id: str,
              state: SandboxState,
              *,
              raw_state: Optional[str] = None,
-             reason: Optional[str] = None) -> None
+             reason: Optional[str] = None,
+             operation: Optional[str] = None) -> None
 ```
 
 ## PreconditionFailedError
@@ -996,6 +1037,24 @@ class SandboxNotRunningError(ConflictError)
 (process, files, git, …) or a preview URL request reached a sandbox that
 is not running, such as a stopped one. Start the sandbox and retry. Not a
 `NotFoundError`: the sandbox exists.
+
+## SandboxWakingError
+
+```python
+class SandboxWakingError(ServiceUnavailableError)
+```
+
+`SANDBOX_WAKING` (503, `DAYTONA_PROXY`): the sandbox is waking.
+
+Retry the same request. Ordinary toolbox calls are not automatically retried.
+
+## SandboxStartFailedError
+
+```python
+class SandboxStartFailedError(ConflictError)
+```
+
+`SANDBOX_START_FAILED` (409, `DAYTONA_PROXY`): waking the sandbox failed.
 
 ## ImageNotFoundError
 

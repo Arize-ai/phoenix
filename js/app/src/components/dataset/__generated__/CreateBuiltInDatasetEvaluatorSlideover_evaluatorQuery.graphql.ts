@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6d59f9ef7f9873fb7aebb0417430530d>>
+ * @generated SignedSource<<9d1ecd6a0789fb81a00453688a7bfd7d>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 export type AnnotationType = "CATEGORICAL" | "CONTINUOUS" | "FREEFORM";
-export type EvaluatorKind = "BUILTIN" | "CODE" | "LLM";
+export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 export type CreateBuiltInDatasetEvaluatorSlideover_evaluatorQuery$variables = {
   evaluatorId: string;

@@ -1,25 +1,25 @@
 # Windows Sandboxes
 
-Windows virtual machine sandboxes and their capabilities.
+Isolated Windows virtual machines for autonomous agents.
 
 > **Note:**
 >
 > Windows sandboxes for Daytona v2 are coming soon.
 
-Windows sandboxes are **Windows virtual machines (VMs)**. Each sandbox runs its own Windows operating system on shared physical hardware and has its own files, network connection, and a fixed amount of processor, memory, and disk. The hypervisor enforces the boundary and the isolation between sandboxes and the host machine.
+Windows sandboxes are **Windows virtual machines (VMs)** that each run their own Windows operating system, with their own files and a fixed share of the hardware of their host. They let an agent or a program run Windows software and desktop apps isolated from the host and from other sandboxes.
 
-A Windows sandbox starts from a prepared Windows base image or from an image captured from another Windows sandbox. The base image stays read-only, and each sandbox writes its changes to its own disk. A persistent Windows sandbox keeps its disk across stop and start.
+Daytona runs each Windows sandbox as a QEMU virtual machine on a Linux host. Code inside it sees a full Windows with a desktop, and nothing of the host or other sandboxes. It writes its changes to a disk of its own over a read-only Windows image, and a persistent sandbox keeps that disk across stop and start.
 
-While the sandbox is running, it exposes a toolbox for command and process execution, sessions, filesystem and git operations, and computer use. Commands run in PowerShell, and the desktop is reached over the remote desktop protocol. The features and limits of Windows sandboxes can differ from those of Linux sandboxes and may change over time.
+Use Windows sandboxes to run software that needs Windows, or to automate desktop apps through [computer use](../python-sdk/computer-use.md). For code that runs on Linux, use [Linux sandboxes](../python-sdk/linux-sandboxes.md) instead. They do not pause, and they fork only when persistent, running, and without attached volumes.
 
-| **Component**      | **Description**                                                                                                |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| **Sandbox**        | An isolated Windows machine created on demand to run code.                                                     |
-| **Host**           | The physical server that runs many sandboxes at once.                                                          |
-| **Guest**          | The Windows operating system running inside a sandbox, as opposed to the operating system of the host.         |
-| **Hypervisor**     | Software on the host that creates virtual machines and keeps them separated from each other and from the host. |
-| **Base image**     | A prepared Windows disk that a sandbox starts from. Sandboxes do not write to it.                              |
-| **Captured image** | A saved copy of a Windows sandbox's disk that new sandboxes start from.                                        |
-| **Persistent**     | A sandbox that keeps its disk across stop and start.                                                           |
-| **PowerShell**     | The Windows shell that runs commands and sessions inside the sandbox.                                          |
-| **Remote desktop** | Access to the Windows desktop of the sandbox over the remote desktop protocol (RDP).                           |
+## Use cases
+
+Sandboxes are used wherever code must run in a real environment, but you cannot trust the code or you cannot afford for it to affect anything else. Use Windows sandboxes when the software, build, or task requires Windows.
+
+- **Computer-use agents on Windows.** An agent operates Windows apps through screenshots and mouse and keyboard input. Computer use also reads the accessibility tree and records the screen. A desktop session must be open, and the desktop fails with a cause that names the reason when that session ends.
+
+- **Windows-only software.** An agent runs applications that have no API and no Linux build, such as record systems on Windows servers. Each sandbox runs Windows Server 2022 with its own disk, network, and desktop.
+
+- **Clean builds and tests.** Every build, test run, or evaluation starts from the same Windows image, with nothing left over from the last run. An image captured from another Windows sandbox carries its installed tools and files to each new sandbox. The image stays read-only, and each sandbox writes its changes to a disk of its own.
+
+- **PowerShell automation.** An agent or a script runs commands and long-lived sessions in PowerShell. The web terminal opens PowerShell, and PowerShell 7 when the sandbox has it. A persistent sandbox keeps its disk across stop and start, so installed modules and files stay.

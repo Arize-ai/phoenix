@@ -22,6 +22,7 @@ import {
 } from "../exitCodes";
 import { writeError, writeOutput, writeProgress } from "../io";
 import { collectString } from "../optionParsers";
+import { createDatasetEvaluatorCommand } from "./datasetEvaluator";
 import {
   countArrowStreamRows,
   countCsvDataRows,
@@ -933,5 +934,6 @@ export function createDatasetCommand(): Command {
   command.addCommand(createDatasetGetCommand());
   command.addCommand(createDatasetUploadCommand());
   command.addCommand(createDatasetDeleteCommand());
+  command.addCommand(createDatasetEvaluatorCommand());
   return command;
 }

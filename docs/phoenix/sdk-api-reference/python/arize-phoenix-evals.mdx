@@ -50,15 +50,18 @@ results_df = await async_evaluate_dataframe(
 | Symbol | Description |
 | :----- | :---------- |
 | `LLM(provider=..., model=...)` | Unified LLM wrapper for all supported providers |
+| `DecisionModel(provider=..., model=...)` | OpenAI or TypeSafe AI decision model for classification. See [provider setup](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#python-configuration). |
 | `evaluate_dataframe(dataframe, evaluators)` | Run evaluators over a DataFrame (sync) |
 | `async_evaluate_dataframe(dataframe, evaluators)` | Async variant with concurrency control |
 | `create_evaluator(name, kind=...)` | Decorator to turn a function into an `Evaluator` |
 | `ClassificationEvaluator(name, prompt_template, llm, choices)` | Custom classification evaluator for LLM-as-a-judge tasks |
 | `bind_evaluator(evaluator, input_mapping)` | Bind field mappings to an evaluator |
 
+To ask several classification questions about the same input, pass a list of `Criterion` definitions as `choices`. See [Evaluate multiple criteria](/docs/phoenix/evaluation/how-to-evals/multiple-criteria) for an example and result handling.
+
 ## Built-in evaluators
 
-All built-in evaluators live in `phoenix.evals.metrics` and accept `llm: LLM` as their first argument:
+Built-in evaluators live in `phoenix.evals.metrics`. Classification evaluators accept an `LLM` or `DecisionModel` as `llm`. Code-based evaluators run without a model.
 
 | Evaluator | Input fields | Labels |
 | :-------- | :----------- | :----- |

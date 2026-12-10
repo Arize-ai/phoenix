@@ -71,9 +71,11 @@ F-String variables use single `{`s:
 {question}
 ```
 
-<Info>
-  To escape a `{` in F-String format, add a second `{` in front of it, e.g., \{\{escaped\}\} \{not-escaped\}. Escaped variables are removed from the inputs in the Playground.
-</Info>
+Use named fields such as `{question}`. Positional fields such as `{}` and `{0}` are unsupported.
+In dataset runs and SDK or API calls, use dot notation for nested fields such as `{user.name}` and integer indices for list items such as `{items[0]}`.
+For manual Playground inputs, use flat names such as `{user_name}`.
+
+Double each brace to render it literally. For example, `{{example}}` renders as `{example}` without adding a Playground input.
 
 Mustache variables use double `{{`s:
 

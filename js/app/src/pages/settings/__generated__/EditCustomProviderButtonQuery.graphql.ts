@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0f92a34b63999093bbb206a3ce603216>>
+ * @generated SignedSource<<0e1646413165a32fbaba225659a1693b>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type GenerativeModelSDK = "ANTHROPIC" | "AWS_BEDROCK" | "AZURE_OPENAI" | "GOOGLE_GENAI" | "OPENAI";
+export type GenerativeModelSDK = "ANTHROPIC" | "AWS_BEDROCK" | "AZURE_OPENAI" | "GOOGLE_GENAI" | "OPENAI" | "TYPESAFE";
 export type OpenAIApiType = "CHAT_COMPLETIONS" | "RESPONSES";
 export type EditCustomProviderButtonQuery$variables = {
   id: string;
@@ -22,7 +22,10 @@ export type EditCustomProviderButtonQuery$data = {
       };
       readonly anthropicClientKwargs?: {
         readonly baseUrl: string | null;
-        readonly defaultHeaders: any | null;
+        readonly defaultHeaders: ReadonlyArray<{
+          readonly name: string;
+          readonly value: string;
+        }> | null;
       } | null;
       readonly awsBedrockAuthenticationMethod?: {
         readonly accessKeys: {
@@ -48,7 +51,10 @@ export type EditCustomProviderButtonQuery$data = {
       };
       readonly azureOpenaiClientKwargs?: {
         readonly azureEndpoint: string;
-        readonly defaultHeaders: any | null;
+        readonly defaultHeaders: ReadonlyArray<{
+          readonly name: string;
+          readonly value: string;
+        }> | null;
       };
       readonly googleGenaiAuthenticationMethod?: {
         readonly apiKey: string | null;
@@ -56,7 +62,10 @@ export type EditCustomProviderButtonQuery$data = {
       readonly googleGenaiClientKwargs?: {
         readonly httpOptions: {
           readonly baseUrl: string | null;
-          readonly headers: any | null;
+          readonly headers: ReadonlyArray<{
+            readonly name: string;
+            readonly value: string;
+          }> | null;
         } | null;
       } | null;
       readonly openaiApiType?: OpenAIApiType;
@@ -65,15 +74,36 @@ export type EditCustomProviderButtonQuery$data = {
       };
       readonly openaiClientKwargs?: {
         readonly baseUrl: string | null;
-        readonly defaultHeaders: any | null;
+        readonly defaultHeaders: ReadonlyArray<{
+          readonly name: string;
+          readonly value: string;
+        }> | null;
         readonly organization: string | null;
         readonly project: string | null;
       } | null;
       readonly parseError?: string;
+      readonly typesafeAuthenticationMethod?: {
+        readonly apiKey: string | null;
+      };
+      readonly typesafeClientKwargs?: {
+        readonly baseUrl: string | null;
+        readonly defaultHeaders: ReadonlyArray<{
+          readonly name: string;
+          readonly value: string;
+        }> | null;
+      } | null;
     };
     readonly createdAt: string;
     readonly description: string | null;
     readonly id: string;
+    readonly models: {
+      readonly chat: {
+        readonly names: ReadonlyArray<string>;
+      } | null;
+      readonly decision: {
+        readonly names: ReadonlyArray<string>;
+      } | null;
+    };
     readonly name: string;
     readonly provider: string;
     readonly sdk: GenerativeModelSDK;
@@ -191,7 +221,47 @@ v10 = {
   ],
   "storageKey": null
 },
-v11 = {
+v11 = [
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "names",
+    "storageKey": null
+  }
+],
+v12 = {
+  "alias": null,
+  "args": null,
+  "concreteType": "ProviderModels",
+  "kind": "LinkedField",
+  "name": "models",
+  "plural": false,
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "ModelsOfType",
+      "kind": "LinkedField",
+      "name": "chat",
+      "plural": false,
+      "selections": (v11/*:: as any*/),
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "ModelsOfType",
+      "kind": "LinkedField",
+      "name": "decision",
+      "plural": false,
+      "selections": (v11/*:: as any*/),
+      "storageKey": null
+    }
+  ],
+  "storageKey": null
+},
+v13 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -205,41 +275,54 @@ v11 = {
   "type": "UnparsableConfig",
   "abstractKey": null
 },
-v12 = {
+v14 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "openaiApiType",
   "storageKey": null
 },
-v13 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "apiKey",
   "storageKey": null
 },
-v14 = [
-  (v13/*:: as any*/)
+v16 = [
+  (v15/*:: as any*/)
 ],
-v15 = {
+v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "baseUrl",
   "storageKey": null
 },
-v16 = {
+v18 = [
+  (v4/*:: as any*/),
+  {
+    "alias": null,
+    "args": null,
+    "kind": "ScalarField",
+    "name": "value",
+    "storageKey": null
+  }
+],
+v19 = {
   "alias": null,
   "args": null,
-  "kind": "ScalarField",
+  "concreteType": "ProviderHeader",
+  "kind": "LinkedField",
   "name": "defaultHeaders",
+  "plural": true,
+  "selections": (v18/*:: as any*/),
   "storageKey": null
 },
-v17 = {
+v20 = {
   "kind": "InlineFragment",
   "selections": [
-    (v12/*:: as any*/),
+    (v14/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -247,7 +330,7 @@ v17 = {
       "kind": "LinkedField",
       "name": "openaiAuthenticationMethod",
       "plural": false,
-      "selections": (v14/*:: as any*/),
+      "selections": (v16/*:: as any*/),
       "storageKey": null
     },
     {
@@ -258,7 +341,7 @@ v17 = {
       "name": "openaiClientKwargs",
       "plural": false,
       "selections": [
-        (v15/*:: as any*/),
+        (v17/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -273,7 +356,7 @@ v17 = {
           "name": "project",
           "storageKey": null
         },
-        (v16/*:: as any*/)
+        (v19/*:: as any*/)
       ],
       "storageKey": null
     }
@@ -281,17 +364,17 @@ v17 = {
   "type": "OpenAICustomProviderConfig",
   "abstractKey": null
 },
-v18 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "defaultCredentials",
   "storageKey": null
 },
-v19 = {
+v22 = {
   "kind": "InlineFragment",
   "selections": [
-    (v12/*:: as any*/),
+    (v14/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -300,7 +383,7 @@ v19 = {
       "name": "azureOpenaiAuthenticationMethod",
       "plural": false,
       "selections": [
-        (v13/*:: as any*/),
+        (v15/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -340,7 +423,7 @@ v19 = {
           ],
           "storageKey": null
         },
-        (v18/*:: as any*/)
+        (v21/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -359,7 +442,7 @@ v19 = {
           "name": "azureEndpoint",
           "storageKey": null
         },
-        (v16/*:: as any*/)
+        (v19/*:: as any*/)
       ],
       "storageKey": null
     }
@@ -367,7 +450,11 @@ v19 = {
   "type": "AzureOpenAICustomProviderConfig",
   "abstractKey": null
 },
-v20 = {
+v23 = [
+  (v17/*:: as any*/),
+  (v19/*:: as any*/)
+],
+v24 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -377,7 +464,7 @@ v20 = {
       "kind": "LinkedField",
       "name": "anthropicAuthenticationMethod",
       "plural": false,
-      "selections": (v14/*:: as any*/),
+      "selections": (v16/*:: as any*/),
       "storageKey": null
     },
     {
@@ -387,17 +474,41 @@ v20 = {
       "kind": "LinkedField",
       "name": "anthropicClientKwargs",
       "plural": false,
-      "selections": [
-        (v15/*:: as any*/),
-        (v16/*:: as any*/)
-      ],
+      "selections": (v23/*:: as any*/),
       "storageKey": null
     }
   ],
   "type": "AnthropicCustomProviderConfig",
   "abstractKey": null
 },
-v21 = {
+v25 = {
+  "kind": "InlineFragment",
+  "selections": [
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TypeSafeAuthenticationMethod",
+      "kind": "LinkedField",
+      "name": "typesafeAuthenticationMethod",
+      "plural": false,
+      "selections": (v16/*:: as any*/),
+      "storageKey": null
+    },
+    {
+      "alias": null,
+      "args": null,
+      "concreteType": "TypeSafeClientKwargs",
+      "kind": "LinkedField",
+      "name": "typesafeClientKwargs",
+      "plural": false,
+      "selections": (v23/*:: as any*/),
+      "storageKey": null
+    }
+  ],
+  "type": "TypeSafeCustomProviderConfig",
+  "abstractKey": null
+},
+v26 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -440,7 +551,7 @@ v21 = {
           ],
           "storageKey": null
         },
-        (v18/*:: as any*/)
+        (v21/*:: as any*/)
       ],
       "storageKey": null
     },
@@ -473,7 +584,7 @@ v21 = {
   "type": "AWSBedrockCustomProviderConfig",
   "abstractKey": null
 },
-v22 = {
+v27 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -483,7 +594,7 @@ v22 = {
       "kind": "LinkedField",
       "name": "googleGenaiAuthenticationMethod",
       "plural": false,
-      "selections": (v14/*:: as any*/),
+      "selections": (v16/*:: as any*/),
       "storageKey": null
     },
     {
@@ -502,12 +613,15 @@ v22 = {
           "name": "httpOptions",
           "plural": false,
           "selections": [
-            (v15/*:: as any*/),
+            (v17/*:: as any*/),
             {
               "alias": null,
               "args": null,
-              "kind": "ScalarField",
+              "concreteType": "ProviderHeader",
+              "kind": "LinkedField",
               "name": "headers",
+              "plural": true,
+              "selections": (v18/*:: as any*/),
               "storageKey": null
             }
           ],
@@ -547,6 +661,7 @@ return {
               (v8/*:: as any*/),
               (v9/*:: as any*/),
               (v10/*:: as any*/),
+              (v12/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -555,12 +670,13 @@ return {
                 "name": "config",
                 "plural": false,
                 "selections": [
-                  (v11/*:: as any*/),
-                  (v17/*:: as any*/),
-                  (v19/*:: as any*/),
+                  (v13/*:: as any*/),
                   (v20/*:: as any*/),
-                  (v21/*:: as any*/),
-                  (v22/*:: as any*/)
+                  (v22/*:: as any*/),
+                  (v24/*:: as any*/),
+                  (v25/*:: as any*/),
+                  (v26/*:: as any*/),
+                  (v27/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -601,6 +717,7 @@ return {
               (v8/*:: as any*/),
               (v9/*:: as any*/),
               (v10/*:: as any*/),
+              (v12/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -610,12 +727,13 @@ return {
                 "plural": false,
                 "selections": [
                   (v2/*:: as any*/),
-                  (v11/*:: as any*/),
-                  (v17/*:: as any*/),
-                  (v19/*:: as any*/),
+                  (v13/*:: as any*/),
                   (v20/*:: as any*/),
-                  (v21/*:: as any*/),
-                  (v22/*:: as any*/)
+                  (v22/*:: as any*/),
+                  (v24/*:: as any*/),
+                  (v25/*:: as any*/),
+                  (v26/*:: as any*/),
+                  (v27/*:: as any*/)
                 ],
                 "storageKey": null
               }
@@ -629,16 +747,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "fc778aac4efa16fa707ce67335c87dde",
+    "cacheID": "c435e61dec2eee75c37101863ca0db71",
     "id": null,
     "metadata": {},
     "name": "EditCustomProviderButtonQuery",
     "operationKind": "query",
-    "text": "query EditCustomProviderButtonQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on GenerativeModelCustomProvider {\n      id\n      name\n      description\n      sdk\n      provider\n      createdAt\n      updatedAt\n      user {\n        id\n        username\n        profilePictureUrl\n      }\n      config {\n        __typename\n        ... on UnparsableConfig {\n          parseError\n        }\n        ... on OpenAICustomProviderConfig {\n          openaiApiType\n          openaiAuthenticationMethod {\n            apiKey\n          }\n          openaiClientKwargs {\n            baseUrl\n            organization\n            project\n            defaultHeaders\n          }\n        }\n        ... on AzureOpenAICustomProviderConfig {\n          openaiApiType\n          azureOpenaiAuthenticationMethod {\n            apiKey\n            azureAdTokenProvider {\n              azureTenantId\n              azureClientId\n              azureClientSecret\n              scope\n            }\n            defaultCredentials\n          }\n          azureOpenaiClientKwargs {\n            azureEndpoint\n            defaultHeaders\n          }\n        }\n        ... on AnthropicCustomProviderConfig {\n          anthropicAuthenticationMethod {\n            apiKey\n          }\n          anthropicClientKwargs {\n            baseUrl\n            defaultHeaders\n          }\n        }\n        ... on AWSBedrockCustomProviderConfig {\n          awsBedrockAuthenticationMethod {\n            accessKeys {\n              awsAccessKeyId\n              awsSecretAccessKey\n              awsSessionToken\n            }\n            defaultCredentials\n          }\n          awsBedrockClientKwargs {\n            regionName\n            endpointUrl\n          }\n        }\n        ... on GoogleGenAICustomProviderConfig {\n          googleGenaiAuthenticationMethod {\n            apiKey\n          }\n          googleGenaiClientKwargs {\n            httpOptions {\n              baseUrl\n              headers\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query EditCustomProviderButtonQuery(\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ... on GenerativeModelCustomProvider {\n      id\n      name\n      description\n      sdk\n      provider\n      createdAt\n      updatedAt\n      user {\n        id\n        username\n        profilePictureUrl\n      }\n      models {\n        chat {\n          names\n        }\n        decision {\n          names\n        }\n      }\n      config {\n        __typename\n        ... on UnparsableConfig {\n          parseError\n        }\n        ... on OpenAICustomProviderConfig {\n          openaiApiType\n          openaiAuthenticationMethod {\n            apiKey\n          }\n          openaiClientKwargs {\n            baseUrl\n            organization\n            project\n            defaultHeaders {\n              name\n              value\n            }\n          }\n        }\n        ... on AzureOpenAICustomProviderConfig {\n          openaiApiType\n          azureOpenaiAuthenticationMethod {\n            apiKey\n            azureAdTokenProvider {\n              azureTenantId\n              azureClientId\n              azureClientSecret\n              scope\n            }\n            defaultCredentials\n          }\n          azureOpenaiClientKwargs {\n            azureEndpoint\n            defaultHeaders {\n              name\n              value\n            }\n          }\n        }\n        ... on AnthropicCustomProviderConfig {\n          anthropicAuthenticationMethod {\n            apiKey\n          }\n          anthropicClientKwargs {\n            baseUrl\n            defaultHeaders {\n              name\n              value\n            }\n          }\n        }\n        ... on TypeSafeCustomProviderConfig {\n          typesafeAuthenticationMethod {\n            apiKey\n          }\n          typesafeClientKwargs {\n            baseUrl\n            defaultHeaders {\n              name\n              value\n            }\n          }\n        }\n        ... on AWSBedrockCustomProviderConfig {\n          awsBedrockAuthenticationMethod {\n            accessKeys {\n              awsAccessKeyId\n              awsSecretAccessKey\n              awsSessionToken\n            }\n            defaultCredentials\n          }\n          awsBedrockClientKwargs {\n            regionName\n            endpointUrl\n          }\n        }\n        ... on GoogleGenAICustomProviderConfig {\n          googleGenaiAuthenticationMethod {\n            apiKey\n          }\n          googleGenaiClientKwargs {\n            httpOptions {\n              baseUrl\n              headers {\n                name\n                value\n              }\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "271d8936806cb9556ecb690e0d82df19";
+(node as any).hash = "fe64c6a65e6279d2b678d7553741fae8";
 
 export default node;

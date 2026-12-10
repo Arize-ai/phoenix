@@ -208,6 +208,7 @@ All pre-built evaluators are available from the `@arizeai/phoenix-evals/llm` mod
 | Tool Selection         | `createToolSelectionEvaluator`        | Checks whether the right tool was selected for the task                           |
 | Tool Response Handling | `createToolResponseHandlingEvaluator` | Evaluates how well the model uses a tool's response                               |
 | PII Detection          | `createPiiDetectionEvaluator`         | Screens a conversation record for personally identifiable information             |
+| Sentiment              | `createSentimentEvaluator`            | Labels the latest user message's sentiment as positive, neutral, or negative      |
 
 ```typescript
 import {

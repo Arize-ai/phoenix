@@ -78,6 +78,13 @@ export interface ClassificationChoice {
 export type ClassificationChoicesMap = Record<string, number>;
 
 /**
+ * Classification choices: a label-to-score map, or a list of labels with no scores.
+ */
+export type ClassificationChoices =
+  | ClassificationChoicesMap
+  | readonly string[];
+
+/**
  * One named classification question asked by a criteria classification
  * evaluator. Every criterion is answered in the same backend request and
  * produces one {@link CriterionResult}.
@@ -210,16 +217,19 @@ export type CriterionResult = ClassifiedCriterionResult | FailedCriterionResult;
 /**
  * The arguments for creating a classification-based evaluator
  */
-export interface CreateClassifierArgs extends WithTelemetry {
+export interface CreateClassifierArgs<
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
+> extends WithTelemetry {
   /*
    * The model to use for classification / evaluation
    */
   model: LanguageModel | DecisionModel;
   /**
    * The choices to classify the example into.
-   * e.g. { "correct": 1, "incorrect": 0 }
+   * A map attaches a score to each label, e.g. { "correct": 1, "incorrect": 0 }.
+   * A list of labels returns the label and no score.
    */
-  choices: ClassificationChoicesMap;
+  choices: ChoicesType;
   /**
    * The prompt template to use for classification
    */
@@ -254,8 +264,11 @@ export type CreateLLMEvaluatorArgs<RecordType extends Record<string, unknown>> =
 
 export interface CreateClassificationEvaluatorArgs<
   RecordType extends Record<string, unknown>,
+  ChoicesType extends ClassificationChoices = ClassificationChoicesMap,
 >
-  extends CreateClassifierArgs, CreateLLMEvaluatorArgs<RecordType> {
+  extends
+    CreateClassifierArgs<ChoicesType>,
+    CreateLLMEvaluatorArgs<RecordType> {
   /**
    * The prompt template to use for classification
    */
