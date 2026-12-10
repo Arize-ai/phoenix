@@ -47,6 +47,7 @@ from phoenix.db.types.model_provider import ModelProvider
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound
+from phoenix.server.api.helpers.builtin_providers import MissingProviderKeyError
 from phoenix.server.api.helpers.chat_clients import (
     ChatClient,
     get_chat_client,
@@ -87,7 +88,7 @@ from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Span import Span
 from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
 from phoenix.server.dml_event import SpanInsertEvent
-from phoenix.server.evaluators.resolution import build_evaluator_from_definition
+from phoenix.server.evaluators.resolution import build_evaluator_from_definition, get_evaluators
 from phoenix.server.evaluators.runtime.base import BaseEvaluator
 from phoenix.server.evaluators.snapshots import pin_evaluator_definition
 from phoenix.server.experiments.utils import generate_experiment_project_name
@@ -243,15 +244,18 @@ class Subscription:
         )
         headers = cast(dict[str, str], input.headers) if input.headers else None
         async with info.context.db() as session:
-            llm_client = await get_chat_client(
-                model_provider=model_provider,
-                model_name=input.prompt_version.model_name,
-                session=session,
-                decrypt=info.context.decrypt,
-                credentials=input.credentials,
-                connection=connection,
-                headers=headers,
-            )
+            try:
+                llm_client = await get_chat_client(
+                    model_provider=model_provider,
+                    model_name=input.prompt_version.model_name,
+                    session=session,
+                    decrypt=info.context.decrypt,
+                    credentials=input.credentials,
+                    connection=connection,
+                    headers=headers,
+                )
+            except MissingProviderKeyError as error:
+                raise error.to_playground_error() from error
             await get_or_create_playground_project_id(session)
 
         not_started: deque[tuple[RepetitionNumber, ChatStream]] = deque(
@@ -409,13 +413,16 @@ async def _resolve_decision_task(
         )
         if await session.get(models.DecisionVersion, decision_version_id) is None:
             raise NotFound(f"Decision version not found: {task.decision_version_id}")
-    client = await task.connection.resolve_client(
-        model_name=task.model_name,
-        session=session,
-        decrypt=info.context.decrypt,
-        allowed_provider_names=info.context.allowed_provider_names,
-        credentials=credentials,
-    )
+    try:
+        client = await task.connection.resolve_client(
+            model_name=task.model_name,
+            session=session,
+            decrypt=info.context.decrypt,
+            allowed_provider_names=info.context.allowed_provider_names,
+            credentials=credentials,
+        )
+    except MissingProviderKeyError as error:
+        raise error.to_playground_error() from error
     failures: list[str] = []
     for revision in revisions:
         try:
@@ -505,6 +512,15 @@ async def _stream_experiments_over_dataset(
             else None
             for task in input.tasks
         ]
+        for task in input.tasks:
+            if task.prompt:
+                await _check_dataset_evaluators(
+                    task.prompt.evaluators, info=info, session=session, credentials=credentials
+                )
+            elif task.decision:
+                await _check_dataset_evaluators(
+                    task.decision.evaluators, info=info, session=session, credentials=credentials
+                )
 
     async with info.context.db() as session:
         experiments: list[models.Experiment] = []
@@ -592,12 +608,16 @@ async def _stream_experiments_over_dataset(
                     subscribe=True,
                 )
                 streams.append((experiment_id, experiment_stream))
-        except BaseException:
+        except BaseException as error:
             # The run is all-or-nothing from the user's side: if a later task fails to
             # start, stop the ones already running rather than leave a partial run
             # going in the background that nothing is streaming.
             for experiment in experiments:
                 await runner.stop_experiment(experiment.id)
+            # Dataset evaluators were built before the experiments were created, so a
+            # missing key here is the task's own model.
+            if isinstance(error, MissingProviderKeyError):
+                raise error.to_playground_error() from error
             raise
         merge_task = asyncio.create_task(_merge_experiment_streams(streams, send_stream))
         # Stream results until every experiment closes its stream (completion or stop)
@@ -888,6 +908,38 @@ async def _add_prompt_task(
         )
     )
     await _attach_dataset_evaluators(session, experiment, task.evaluators)
+
+
+async def _check_dataset_evaluators(
+    evaluators: Sequence[PlaygroundEvaluatorInput],
+    *,
+    info: Info[Context, None],
+    session: AsyncSession,
+    credentials: Sequence[GenerativeCredentialInput],
+) -> None:
+    """Build each dataset evaluator a task attaches, so one that can't run is refused, by
+    name, before any experiment row exists. The runner builds them again when it starts.
+
+    Raises:
+        BadRequest: An evaluator can't be built; the message starts with its name.
+        NotFound: An evaluator doesn't exist.
+    """
+    for evaluator_input in evaluators:
+        dataset_evaluator_id = from_global_id_with_expected_type(
+            evaluator_input.id, "DatasetEvaluator"
+        )
+        try:
+            await get_evaluators(
+                dataset_evaluator_ids=[dataset_evaluator_id],
+                session=session,
+                decrypt=info.context.decrypt,
+                credentials=credentials,
+                sandbox_runtime=info.context.sandbox_runtime,
+            )
+        except BadRequest as error:
+            binding = await session.get(models.DatasetEvaluators, dataset_evaluator_id)
+            assert binding is not None
+            raise BadRequest(f'Evaluator "{binding.name.root}": {error}') from error
 
 
 async def _attach_dataset_evaluators(

@@ -27,8 +27,9 @@ class FailureDisposition:
 
     ``count_attempt`` walks the unit toward the max-attempts bar; ``terminal`` gives up
     now, recording EXPIRED rather than a retryable ERROR. ``code`` is the stable,
-    machine-readable reason, and ``error`` is what lands on the row — filled in from the
-    raised exception by ``describing``, so classes can declare the policy alone.
+    machine-readable reason, kept for logs. ``error`` is what lands on the row and what the
+    user reads as the evaluator's last error: the raised exception's text, filled in by
+    ``describing``, so classes can declare the policy alone.
     """
 
     count_attempt: bool
@@ -37,10 +38,7 @@ class FailureDisposition:
     error: str = ""
 
     def describing(self, exc: BaseException) -> FailureDisposition:
-        detail = str(exc)
-        if self.code and not detail.startswith(f"{self.code}:"):
-            detail = f"{self.code}: {detail}"
-        return replace(self, error=detail)
+        return replace(self, error=str(exc))
 
 
 def classify(

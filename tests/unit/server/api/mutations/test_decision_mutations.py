@@ -589,7 +589,7 @@ async def test_custom_endpoint_cannot_exfiltrate_environment_key(
                 }
             },
         )
-    assert result.errors and "The saved TypeSafe key is not sent to a custom Base URL" in str(
+    assert result.errors and "The server's TypeSafe key is not sent to a custom Base URL" in str(
         result.errors
     )
 
@@ -1774,7 +1774,7 @@ async def test_a_saved_version_runs_at_the_endpoint_the_call_names(
     version_id = await save_version(gql_client, modelProvider="OLLAMA", modelName="nimble")
     run = {"decisionVersionId": version_id, "variables": {"ticket": "hi"}}
     result = await gql_client.execute(RUN_VERSION, variables={"input": run})
-    assert result.errors and "base URL is required" in result.errors[0].message
+    assert result.errors and "The server has no Ollama base URL" in result.errors[0].message
     with respx.mock:
         route = respx.post("http://gpu-box:11434/v1/systemone").respond(200, json=OLLAMA_RESPONSE)
         result = await gql_client.execute(
@@ -1804,7 +1804,7 @@ async def test_the_server_key_never_goes_to_an_endpoint_the_call_names(
         )
     assert (
         result.errors
-        and "The saved TypeSafe key is not sent to a custom Base URL" in result.errors[0].message
+        and "The server's TypeSafe key is not sent to a custom Base URL" in result.errors[0].message
     )
     assert route.call_count == 0
 
@@ -1855,11 +1855,32 @@ async def test_a_stored_secret_never_goes_to_an_endpoint_the_call_names(
                 }
             },
         )
-    assert result.errors and "The saved TypeSafe key is not sent to a custom Base URL" in str(
+    assert result.errors and "The server's TypeSafe key is not sent to a custom Base URL" in str(
         result.errors
     )
     assert "stored-key" not in str(result.errors)
     assert route.call_count == 0
+
+
+async def test_a_playground_run_without_a_key_points_to_the_api_keys_menu(
+    gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    result = await gql_client.execute(
+        MUTATION,
+        variables={
+            "input": {
+                "connection": {"builtIn": {"providerKey": "TYPESAFE"}},
+                "modelName": TYPESAFE_DECISION_MODELS[0],
+                **OBJECT_STATE,
+                "questions": QUESTIONS,
+            }
+        },
+    )
+    assert result.errors
+    assert result.errors[0].message == (
+        "TypeSafe needs an API key. Add one under API Keys, or choose another model."
+    )
 
 
 async def test_a_custom_provider_version_takes_no_endpoint(gql_client: AsyncGraphQLClient) -> None:

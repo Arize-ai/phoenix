@@ -526,7 +526,7 @@ class TestPreviewEvaluatorMutation:
         )
 
         assert response.errors
-        assert "No sandbox configuration selected" in response.errors[0].message
+        assert response.errors[0].message == "Select a sandbox before running this code evaluator."
 
     @pytest.mark.parametrize(
         "count,accepted",
@@ -671,7 +671,7 @@ class TestInlineCodeEvaluatorPreview:
         self,
         gql_client: AsyncGraphQLClient,
     ) -> None:
-        with pytest.raises(RuntimeError, match="No sandbox configuration selected"):
+        with pytest.raises(RuntimeError, match="Select a sandbox before running"):
             await self._preview_inline_code_evaluator(gql_client, sandbox_config_id=None)
 
     async def test_rejects_wrong_global_id_type(

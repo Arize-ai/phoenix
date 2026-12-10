@@ -324,7 +324,6 @@ class DecisionClient(ModelClient[ClientT]):
             credentials=credentials,
             session=session,
             decrypt=decrypt,
-            models_label="decision models",
         )
 
     @override
@@ -742,7 +741,6 @@ class AzureOpenAIDecisionClient(_OpenAIDecisionsAPIClient):
             credentials=credentials,
             session=session,
             decrypt=decrypt,
-            models_label="decision models",
         )
 
 
@@ -977,7 +975,6 @@ class OllamaDecisionClient(TypeSafeDecisionClient):
         api_key_env_vars=(),
         base_url_env_var="OLLAMA_BASE_URL",
         base_url_required=True,
-        base_url_example="http://localhost:11434/v1",
         base_url_drops_v1=True,
     )
 
