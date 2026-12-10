@@ -512,7 +512,10 @@ async def reset_session_evaluations_step(
     ready_trace_cond: ColumnElement[bool],
     batch_limit: int,
 ) -> PrimitiveResult:
-    """Reset final session evaluation decisions for span-drained traces about to be cleared."""
+    """Reset final session evaluation decisions for span-drained traces about to be cleared.
+
+    Each keeps its ``updated_at``, so evaluation activity still places it when it finished
+    instead of counting it as leaving the queue at the clear."""
     condition = _resettable_session_evaluations_condition(ready_trace_cond)
     return await _claim_and_mutate(
         session,
@@ -524,6 +527,6 @@ async def reset_session_evaluations_step(
                 models.EvalSessionWorkUnit.id.in_(ids),
                 models.EvalSessionWorkUnit.status.in_(_RESETTABLE_SESSION_EVAL_STATUSES),
             )
-            .values(status="DROPPED")
+            .values(status="DROPPED", updated_at=models.EvalSessionWorkUnit.updated_at)
         ),
     )
