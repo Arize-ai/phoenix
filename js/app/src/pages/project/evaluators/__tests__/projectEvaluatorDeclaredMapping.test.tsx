@@ -266,11 +266,12 @@ describe("a project evaluator's mapping as its variables change", () => {
     expect(
       container.querySelector(
         'button[aria-label="Edit description for question"]'
-      )
-    ).not.toBeNull();
+      )?.textContent
+    ).toBe("edit description");
     const editRubric = container.querySelector(
       'button[aria-label="Add description for rubric"]'
     );
+    expect(editRubric?.textContent).toBe("add description");
     const user = userEvent.setup();
     await act(async () => {
       await user.click(editRubric!);
