@@ -34,6 +34,10 @@ Use for how-to guides and reference.
 - Write warnings before the step they apply to.
 - No idioms, no "please", no "simply/just/easily".
 
+## Terminology
+
+Use the product terms in [references/terminology.md](references/terminology.md). For example, write "project evaluator", not "online eval".
+
 ## Accessible images and videos
 
 - Give informative images meaningful alt text that describes their purpose in the surrounding content. Inspect the image before describing it.

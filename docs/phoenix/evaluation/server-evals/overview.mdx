@@ -1,11 +1,11 @@
 ---
-title: "Server Evals"
+title: "Server Evaluators"
 sidebarTitle: "Overview"
 description: "Attach evaluators directly to a dataset and run them automatically on every experiment."
 ---
 
 <Danger>
-**TODO [PHX-2185](https://linear.app/arize/issue/PHX-2185):** narrow this page to dataset evaluators and link to Evaluate live traffic.
+**TODO [PHX-2185](https://linear.app/arize/issue/PHX-2185):** make this the server evaluators overview: evaluators managed in Phoenix, and how project evaluators and dataset evaluators differ.
 </Danger>
 
 Dataset evaluators let you attach an evaluation suite directly to a dataset. Evaluators run server-side whenever you execute experiments via the Playground — define them once on the dataset and they run every time, with no local code or reconfiguration required.
@@ -27,7 +27,7 @@ Dataset evaluators let you attach an evaluation suite directly to a dataset. Eva
   </Card>
 </CardGroup>
 
-## Why Use Server Evals
+## Why Use Server Evaluators
 
 - **Attach once, evaluate everywhere** — Evaluators are defined on the dataset, not the experiment. Every Playground run against that dataset automatically records scores.
 - **No local setup required** — Built-in evaluators run entirely server-side. LLM evaluators use the model configuration already set up on your Phoenix instance — no SDK, API keys, or local dependencies needed.

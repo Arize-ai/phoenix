@@ -106,15 +106,15 @@ The following environment variables will control how your phoenix server runs.
 
 * **PHOENIX\_ALLOWED\_SANDBOX\_PROVIDERS:** A comma-separated, case-insensitive list of code-execution sandbox providers that Phoenix is permitted to use. When unset, all providers are allowed. Set to `NONE` to disable every sandbox provider. Unrecognized provider names will cause a startup error. Supported values: `WASM`, `DENO`, `MONTY`, `E2B`, `DAYTONA`, `VERCEL`, `MODAL`, `DOCKER`. Example: `PHOENIX_ALLOWED_SANDBOX_PROVIDERS=WASM,DENO`. See [Sandbox Backends](/docs/phoenix/self-hosting/features/sandbox-runtimes#restricting-which-providers-are-allowed) for details.
 
-### Online Evaluation
+### Project Evaluators
 
 | Environment variable | Default | Effect |
 | --- | ---: | --- |
-| `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of online evaluations one replica runs at the same time. |
+| `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of project evaluator runs one replica runs at the same time. |
 | `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS` | `604800` | How long, in seconds, Phoenix keeps the records of finished span evaluations. |
 
 <Danger>
-**TODO [PHX-2195](https://linear.app/arize/issue/PHX-2195):** link the online evaluation settings above to Monitor project evaluators, and document the renamed Prometheus series.
+**TODO [PHX-2195](https://linear.app/arize/issue/PHX-2195):** link the project evaluator settings above to Monitor project evaluators, and document the renamed Prometheus series.
 </Danger>
 
 ### Logging
