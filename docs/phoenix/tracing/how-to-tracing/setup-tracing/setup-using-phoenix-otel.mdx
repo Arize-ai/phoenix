@@ -1,5 +1,5 @@
 ---
-title: "Setup OTEL"
+title: "Configure telemetry"
 description: "Configure OpenTelemetry tracing with Phoenix-aware defaults"
 ---
 
@@ -33,7 +33,7 @@ The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with se
 </Tabs>
 
 <Note>
-**Do I need to match the SDK version to my Phoenix server version?** No. `arize-phoenix-otel` (and `@arizeai/phoenix-otel`) are versioned independently of the Phoenix server. Any recent SDK version works with any Phoenix server version — you don't need to upgrade the server when you upgrade the SDK, or vice versa. The SDK sends traces over OTLP using [OpenInference semantic conventions](/docs/phoenix/tracing/concepts-tracing/otel-openinference), both of which are backward compatible, so there is no version pairing to track. See [The phoenix.otel helpers](/docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers#version-compatibility) for why.
+**Do I need to match the SDK version to my Phoenix server version?** No. `arize-phoenix-otel` (and `@arizeai/phoenix-otel`) are versioned independently of the Phoenix server. Any recent SDK version works with any Phoenix server version — you don't need to upgrade the server when you upgrade the SDK, or vice versa. The SDK sends traces over OTLP using [OpenInference semantic conventions](https://github.com/Arize-ai/openinference/tree/main/spec), both of which are backward compatible, so there is no version pairing to track.
 </Note>
 
 ## Configure
@@ -111,6 +111,62 @@ For manual instrumentation, `arize-phoenix-otel` (>=0.16.0) and `@arizeai/phoeni
     </Accordion>
   </Tab>
 </Tabs>
+
+## Send traces to a project
+
+Phoenix groups traces into projects. If you do not set a project, Phoenix puts traces in the `default` project.
+
+Set the project in one of these ways:
+
+- Pass `project_name` (Python) or `projectName` (TypeScript) to `register()`, as shown in [Register](#register).
+- Set the `PHOENIX_PROJECT` environment variable before you call `register()`. The SDKs also read `PHOENIX_PROJECT_NAME`.
+- If you configure OpenTelemetry without `register()`, set the `openinference.project.name` resource attribute on the tracer provider.
+- If you cannot set resource attributes in code, set the `x-project-name` header on OTLP HTTP exports. Use this for an OpenTelemetry Collector or other configuration-based tools. The header overrides the resource attribute.
+
+<Tabs>
+  <Tab title="Resource attribute">
+    ```python
+    from openinference.semconv.resource import ResourceAttributes
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+
+    tracer_provider = TracerProvider(
+        resource=Resource(attributes={ResourceAttributes.PROJECT_NAME: "my-llm-app"})
+    )
+    ```
+  </Tab>
+  <Tab title="HTTP header">
+    ```bash
+    export OTEL_EXPORTER_OTLP_HEADERS="x-project-name=my-llm-app"
+    ```
+
+    In an OpenTelemetry Collector, set the header on the `otlphttp` exporter:
+
+    ```yaml
+    exporters:
+      otlphttp:
+        endpoint: "http://phoenix:6006"
+        headers:
+          x-project-name: "my-llm-app"
+    ```
+  </Tab>
+</Tabs>
+
+<Note>
+The OTLP gRPC endpoint does not read the `x-project-name` header. If you export over gRPC, set the resource attribute.
+</Note>
+
+### Switch projects in a notebook
+
+To send some spans to a different project, for example evaluation runs, use `dangerously_using_project`:
+
+```python
+from openinference.instrumentation import dangerously_using_project
+
+with dangerously_using_project("my-eval-project"):
+    # Spans created in this block go to "my-eval-project".
+    ...
+```
 
 ## Instrument
 

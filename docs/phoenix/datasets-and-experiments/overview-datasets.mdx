@@ -1,5 +1,6 @@
 ---
-title: "Overview: Datasets & Experiments"
+title: "Experiments"
+sidebarTitle: "Overview"
 ---
 
 ```mermaid
@@ -45,34 +46,20 @@ The velocity of AI application development is bottlenecked by quality evaluation
 
 ## Datasets
 
-Datasets are integral to evaluation. They are collections of examples that provide the `inputs` and, optionally, expected `reference` outputs for assessing your application. Datasets allow you to collect data from production, staging, evaluations, and even manually. The examples collected are used to run experiments and evaluations to track improvements to your prompt, LLM, or other parts of your LLM application.
+A dataset is a versioned collection of examples. Each example has `inputs` and, optionally, a reference `output`. You run experiments against a dataset to track how changes to your prompt, model, or application affect quality. To learn what a dataset can contain and how to build one, see [Datasets](/docs/phoenix/datasets-and-experiments/concepts-datasets).
 
 ## Experiments
 
-In AI development, it's hard to understand how a change will affect performance. This breaks the dev flow, making iteration more guesswork than engineering.
+An experiment runs one version of your application on every example in a dataset and records its outputs and evaluation scores. Run the same dataset after you change a prompt, model, or agent, then compare the experiments to see whether the change helped.
 
-Experiments and evaluations solve this, helping distill the indeterminism of LLMs into tangible feedback that helps you ship more reliable product.
-
-Specifically, good evals help you:
-
-* Understand whether an update is an improvement or a regression
-
-* Drill down into good / bad examples
-
-* Compare specific examples vs. prior runs
-
-* Avoid guesswork
-
-## Dataset Evaluators
-
-When working with a dataset, you often want to curate a set of evaluators that validate task outputs against that dataset's examples. Dataset Evaluators serve as **test cases** that automatically score outputs when running experiments—forming an evaluation harness similar to a unit test suite.
-
-For example, if your dataset contains examples for a Q&A task, you might attach evaluators that check:
-
-- Does the output match the expected reference (exact match or similarity)?
-- Does the output call the correct tool?
-- Is the response free of hallucinations?
-- Does the output follow the expected format?
-
-When you run an experiment against a dataset, its associated evaluators run automatically, providing consistent and repeatable quality assessments. This allows you to iterate on prompts, models, or application logic with confidence—knowing that the same evaluation criteria are applied each time.
-
+<CardGroup cols={3}>
+  <Card title="Run experiments in the UI" icon="flask" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui">
+    Run a prompt against a dataset from the Playground, then compare and review the results.
+  </Card>
+  <Card title="Run experiments via the SDK" icon="code" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments">
+    Run a task and evaluators in code with the Phoenix client.
+  </Card>
+  <Card title="Run experiments via Harbor" icon="robot" href="/docs/phoenix/integrations/evaluation-integrations/harbor">
+    Record Harbor agent evaluations as Phoenix experiments.
+  </Card>
+</CardGroup>

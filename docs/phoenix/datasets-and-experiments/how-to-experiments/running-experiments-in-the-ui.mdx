@@ -1,0 +1,102 @@
+---
+title: "Run experiments in the UI"
+description: "Run a prompt against a dataset from the Playground, then filter, compare, and review the experiments on the dataset page."
+---
+
+Phoenix lets you run experiments directly from the UI using a dataset and prompt(s) in the Playground. The results are tracked as experiments attached to the dataset so you can compare runs over time.
+
+## Load a Dataset
+
+1. Open **Datasets** and select the dataset you want to use.
+2. Open the Playground and choose your dataset from the dataset selector.
+
+## Configure a Prompt
+
+1. Define your prompt template and model settings.
+2. If your dataset inputs are nested, set the **Prompt variable path** in the dataset settings (gear icon).
+
+## Run an Experiment
+
+Click **Run** in the Playground. Phoenix runs your prompt across every dataset example and records results as an experiment. If your dataset has evaluators attached, Phoenix also scores each run and records the results as annotations.
+
+To keep an experiment running after you close the browser, see [Run experiments in the background](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background).
+
+## Filter experiments
+
+Open a dataset's **Experiments** tab and enter an expression in **Filter experiments**. Phoenix saves the applied expression in the URL so you can share the filtered view.
+
+| To match experiments by | Enter |
+| --- | --- |
+| Text in their name or description | `"baseline" in name or "baseline" in description` |
+| A metadata value | `metadata["model"] == "gpt-5"` |
+| A nested metadata value | `metadata["config"]["temperature"] < 0.5` |
+| A Boolean metadata value | `metadata["streaming"] == True` |
+| A calculation on a metadata value | `float(metadata["score"]) * 100 > 80` |
+
+Use `and`, `or`, and parentheses to combine expressions. Text containment with `in` ignores case. Equality with `==` is case-sensitive.
+
+`metadata["model"] != "gpt-5"` excludes experiments with a missing or null `model`. To include those experiments, enter `metadata["model"] is None or metadata["model"] != "gpt-5"`.
+
+## Set a Baseline Experiment
+
+You can mark one experiment on a dataset as the **baseline** — a persistent reference point that comparisons are measured against. Unlike selecting a baseline transiently in the compare view, this choice is saved with the dataset and survives navigation until you change or remove it.
+
+To set or remove a baseline from the experiments table:
+
+1. Open a dataset and go to its **Experiments** tab.
+2. Select a single experiment (baseline actions are only available when exactly one experiment is selected).
+3. Open the experiment's action menu (or use the selection toolbar) and choose **Mark as baseline**. To clear it, open the menu again and choose **Remove baseline**.
+
+The current baseline is indicated by a **baseline** badge next to the experiment in the table. Setting a new baseline replaces any existing one — a dataset has at most one baseline at a time.
+
+## View Dataset Metrics
+
+The dataset page has a **Metrics** tab that charts how your experiments trend over time, so you can spot regressions without opening each experiment. Open a dataset and select the **Metrics** tab (next to **Experiments** and **Versions**) to see bar charts across the dataset's most recent experiments for:
+
+- **Run latency** — how long runs take
+- **Error rate** — the share of failed runs
+- **Cost** — token spend per experiment
+- **Token usage** — prompt and completion tokens
+
+Use it to confirm a new prompt or model isn't quietly getting slower, more expensive, or more error-prone than earlier experiments on the same dataset.
+
+## Review Failure Modes
+
+After the run completes, open the experiment to understand where the prompt or model is underperforming.
+
+1. Use the results table to sort and filter by evaluator scores (if you have evaluators attached).
+2. Open examples with low scores (or incorrect categorical labels) to see the full input, output, and reference data.
+3. If an issue is unclear, open the associated traces to inspect tool calls, model parameters, and intermediate steps.
+
+If you do not have evaluators attached yet, start by scanning outputs and references for patterns, then add evaluators to encode those failure modes.
+
+This workflow helps you identify recurring failure patterns before you change your prompt or model.
+
+## Define Evaluators for the Issues You See
+
+Once you identify a failure mode, encode it as an evaluator so Phoenix can track it across future experiments.
+
+1. In the Playground experiment toolbar, open **Evaluators**.
+2. Add an evaluator (LLM evaluator or built-in code evaluator).
+3. Map its inputs from dataset fields, test it on a few examples, and save it.
+4. Make sure the evaluator is selected, then re-run your experiment so it produces annotation columns in the results table.
+
+Evaluator input mappings can reference `input`, `output`, `reference`, and `metadata` fields from your dataset examples.
+
+Use **LLM evaluators** for judgment-heavy issues like relevance, tone, or correctness. Use **built-in code evaluators** for deterministic checks like regex matching, exact match, or distance metrics.
+
+For more detail on evaluator configuration, see [Dataset Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) and [Using Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators).
+
+## Experiment Annotations and Optimization Direction
+
+Evaluators configured in the UI produce annotations that are attached to experiment runs. These annotations power the experiment results table, comparison views, and summaries. In addition to the score itself, annotations carry metadata that helps Phoenix interpret the result.
+
+One of the most important metadata fields is **optimization direction**, which tells Phoenix whether **higher is better**, **lower is better**, or if there is **no ordering**. Phoenix uses this to visually indicate which runs are better or worse when comparing experiments.
+
+![Experiment annotations with optimization direction](https://storage.googleapis.com/arize-phoenix-assets/assets/images/experiments_with_optimization_direction.png)
+
+Optimization direction is set by the evaluator output configuration:
+
+- **Maximize**: higher scores indicate better outcomes (for example, faithfulness or correctness).
+- **Minimize**: lower scores indicate better outcomes (for example, distance or error rate).
+- **None**: no ordering (for example, categorical labels or freeform notes).

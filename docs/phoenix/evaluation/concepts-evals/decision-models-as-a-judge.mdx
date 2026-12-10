@@ -1,10 +1,10 @@
 ---
-title: "Decision Models as a Judge"
+title: "Decision as a judge"
 description: "A decision model is a judge that answers a typed classification question directly, returning a label with per-label probabilities instead of free-form text."
 ---
 
 <Note>
-  Decision models are an alternative to language-model judges for classification-style evaluations. Both are used the same way in the Phoenix SDK: you pass either one as an evaluator's judge. See [LLM as a Judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge) for the language-model approach.
+  Decision models are an alternative to language-model judges for classification-style evaluations. Both are used the same way in the Phoenix SDK: you pass either one as an evaluator's judge. See [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge) for the language-model approach.
 </Note>
 
 A language-model judge reads a prompt and generates text, then Phoenix parses a label and an explanation from that text. A **decision model** works differently: it is constrained to answer one typed question; here, which label applies; and returns the chosen label together with a probability for each option (and a confidence when the provider reports one). Because it does not generate free-form text, it returns **no explanation**.

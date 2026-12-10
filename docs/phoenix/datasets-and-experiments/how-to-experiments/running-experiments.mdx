@@ -1,22 +1,11 @@
 ---
-title: "Run Experiments"
-description: Run experiments from the Playground or programmatically with the SDK.
+title: "Run experiments via the SDK"
+description: "Run a task and evaluators against a dataset in code with the Phoenix client, in Python or TypeScript."
 ---
 
-Phoenix supports two workflows for experiments. Use the Playground UI to iterate quickly, or the SDK to run experiments in code.
+Run an experiment in code: load a dataset, define a task and evaluators, and run the task on every example. Phoenix records the outputs and scores as an experiment on the dataset.
 
-<CardGroup cols={2}>
-  <Card title="Run Experiments with the SDK" icon="code" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments#run-experiments-with-the-sdk">
-    Run experiments programmatically with tasks and evaluators in code.
-  </Card>
-  <Card title="Run Experiments in the UI" icon="flask" href="/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments#run-experiments-in-the-ui">
-    Configure prompts and evaluators in the Playground and compare results.
-  </Card>
-</CardGroup>
-
-## Run Experiments with the SDK
-
-### Setup
+## Setup
 
 Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. For this example we will use the OpenAI instrumentor to trace the LLM calls.
 
@@ -65,7 +54,7 @@ client = Client()
 </Step>
 </Steps>
 
-### Load a Dataset
+## Load a Dataset
 
 A dataset can be as simple as a list of strings inside a dataframe. More sophisticated datasets can be also extracted from traces based on actual production data. Here we just have a small list of questions that we want to ask an LLM about the NBA games:
 
@@ -100,7 +89,7 @@ dataset = client.datasets.create_dataset(
 
 Each row of the dataset is called an `Example`.
 
-### Create a Task
+## Create a Task
 
 A task is any function/process that returns a JSON serializable output. Task can also be an `async` function, but we used sync function here for simplicity. If the task is a function of one argument, then that argument will be bound to the `input` field of the dataset example.
 
@@ -192,7 +181,7 @@ More complex tasks can use additional information. These values can be accessed 
 
 A `task` can be defined as a sync or async function that takes any number of the above argument names in any order!
 
-### Define Evaluators
+## Define Evaluators
 
 An evaluator is any function that takes the task output and return an assessment. Here we'll simply check if the queries succeeded in obtaining any result from the database:
 
@@ -205,7 +194,7 @@ def has_results(output) -> bool:
     return bool(output.get("results"))
 ```
 
-### Run an Experiment
+## Run an Experiment
 
 **Instrument OpenAI**
 
@@ -289,9 +278,9 @@ const experiment = await runExperiment({
 </Tab>
 </Tabs>
 
-### Add More Evaluations
+## Add More Evaluations
 
-#### If you want to attach more evaluations to the same experiment after the fact, you can do so with `evaluate_experiment`.
+To attach more evaluations to an experiment after it runs, use `evaluate_experiment`.
 
 ```python
 evaluators = [
@@ -317,11 +306,11 @@ experiment = client.experiments.evaluate_experiment(
 )
 ```
 
-#### Dry Run
+### Dry Run
 
 Sometimes we may want to do a quick sanity check on the task function or the evaluators before unleashing them on the full dataset. `run_experiment()` and `evaluate_experiment()` both are equipped with a `dry_run=` parameter for this purpose: it executes the task and evaluators on a small subset without sending data to the Phoenix server. Setting `dry_run=True` selects one sample from the dataset, and setting it to a number, e.g. `dry_run=3`, selects multiple. The sampling is also deterministic, so you can keep re-running it for debugging purposes.
 
-### Resume an Experiment
+## Resume an Experiment
 
 Long experiments do not always finish in one go. A notebook crashes, a provider has an outage, or you hit Ctrl+C partway through, and you are left with an experiment where some runs are missing or errored. Rather than starting over, call `resume_experiment`: it finds the (example, repetition) pairs that have no successful run, executes the task for just those, and then applies any evaluators you pass to the runs that are still missing that evaluation. Runs that already succeeded are left exactly as they are.
 
@@ -381,100 +370,6 @@ await resumeEvaluation({
 Evaluators that return a list of results are not supported by `resume_experiment` or `resume_evaluation`. Resume cannot tell that such an evaluator has already run, so it would run again on every call. Each evaluator should return a single result whose name matches its key.
 </Note>
 
-## Run Experiments in the UI
+## Review results
 
-Phoenix lets you run experiments directly from the UI using a dataset and prompt(s) in the Playground. The results are tracked as experiments attached to the dataset so you can compare runs over time.
-
-### Load a Dataset
-
-1. Open **Datasets** and select the dataset you want to use.
-2. Open the Playground and choose your dataset from the dataset selector.
-
-### Configure a Prompt
-
-1. Define your prompt template and model settings.
-2. If your dataset inputs are nested, set the **Prompt variable path** in the dataset settings (gear icon).
-
-### Run an Experiment
-
-Click **Run** in the Playground. Phoenix runs your prompt across every dataset example and records results as an experiment. If your dataset has evaluators attached, Phoenix also scores each run and records the results as annotations.
-
-## Filter experiments
-
-Open a dataset's **Experiments** tab and enter an expression in **Filter experiments**. Phoenix saves the applied expression in the URL so you can share the filtered view.
-
-| To match experiments by | Enter |
-| --- | --- |
-| Text in their name or description | `"baseline" in name or "baseline" in description` |
-| A metadata value | `metadata["model"] == "gpt-5"` |
-| A nested metadata value | `metadata["config"]["temperature"] < 0.5` |
-| A Boolean metadata value | `metadata["streaming"] == True` |
-| A calculation on a metadata value | `float(metadata["score"]) * 100 > 80` |
-
-Use `and`, `or`, and parentheses to combine expressions. Text containment with `in` ignores case. Equality with `==` is case-sensitive.
-
-`metadata["model"] != "gpt-5"` excludes experiments with a missing or null `model`. To include those experiments, enter `metadata["model"] is None or metadata["model"] != "gpt-5"`.
-
-## Set a Baseline Experiment
-
-You can mark one experiment on a dataset as the **baseline** — a persistent reference point that comparisons are measured against. Unlike selecting a baseline transiently in the compare view, this choice is saved with the dataset and survives navigation until you change or remove it.
-
-To set or remove a baseline from the experiments table:
-
-1. Open a dataset and go to its **Experiments** tab.
-2. Select a single experiment (baseline actions are only available when exactly one experiment is selected).
-3. Open the experiment's action menu (or use the selection toolbar) and choose **Mark as baseline**. To clear it, open the menu again and choose **Remove baseline**.
-
-The current baseline is indicated by a **baseline** badge next to the experiment in the table. Setting a new baseline replaces any existing one — a dataset has at most one baseline at a time.
-
-## View Dataset Metrics
-
-The dataset page has a **Metrics** tab that charts how your experiments trend over time, so you can spot regressions without opening each experiment. Open a dataset and select the **Metrics** tab (next to **Experiments** and **Versions**) to see bar charts across the dataset's most recent experiments for:
-
-- **Run latency** — how long runs take
-- **Error rate** — the share of failed runs
-- **Cost** — token spend per experiment
-- **Token usage** — prompt and completion tokens
-
-Use it to confirm a new prompt or model isn't quietly getting slower, more expensive, or more error-prone than earlier experiments on the same dataset.
-
-## Review Failure Modes
-
-After the run completes, open the experiment to understand where the prompt or model is underperforming.
-
-1. Use the results table to sort and filter by evaluator scores (if you have evaluators attached).
-2. Open examples with low scores (or incorrect categorical labels) to see the full input, output, and reference data.
-3. If an issue is unclear, open the associated traces to inspect tool calls, model parameters, and intermediate steps.
-
-If you do not have evaluators attached yet, start by scanning outputs and references for patterns, then add evaluators to encode those failure modes.
-
-This workflow helps you identify recurring failure patterns before you change your prompt or model.
-
-## Define Evaluators for the Issues You See
-
-Once you identify a failure mode, encode it as an evaluator so Phoenix can track it across future experiments.
-
-1. In the Playground experiment toolbar, open **Evaluators**.
-2. Add an evaluator (LLM evaluator or built-in code evaluator).
-3. Map its inputs from dataset fields, test it on a few examples, and save it.
-4. Make sure the evaluator is selected, then re-run your experiment so it produces annotation columns in the results table.
-
-Evaluator input mappings can reference `input`, `output`, `reference`, and `metadata` fields from your dataset examples.
-
-Use **LLM evaluators** for judgment-heavy issues like relevance, tone, or correctness. Use **built-in code evaluators** for deterministic checks like regex matching, exact match, or distance metrics.
-
-For more detail on evaluator configuration, see [Dataset Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) and [Using Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators).
-
-## Experiment Annotations and Optimization Direction
-
-Evaluators configured in the UI produce annotations that are attached to experiment runs. These annotations power the experiment results table, comparison views, and summaries. In addition to the score itself, annotations carry metadata that helps Phoenix interpret the result.
-
-One of the most important metadata fields is **optimization direction**, which tells Phoenix whether **higher is better**, **lower is better**, or if there is **no ordering**. Phoenix uses this to visually indicate which runs are better or worse when comparing experiments.
-
-![Experiment annotations with optimization direction](https://storage.googleapis.com/arize-phoenix-assets/assets/images/experiments_with_optimization_direction.png)
-
-Optimization direction is set by the evaluator output configuration:
-
-- **Maximize**: higher scores indicate better outcomes (for example, faithfulness or correctness).
-- **Minimize**: lower scores indicate better outcomes (for example, distance or error rate).
-- **None**: no ordering (for example, categorical labels or freeform notes).
+Experiments you run with the SDK appear on the dataset page in Phoenix. To filter, compare, and review them there, see [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui#filter-experiments). For a full code walkthrough that compares two prompts, see [Evaluate a prompt change in code](/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change).
