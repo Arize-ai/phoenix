@@ -553,6 +553,15 @@ function LagByProjectChart({
     series.flatMap(({ key }) => (datum[key] != null ? [datum[key]] : []))
   );
   const ticks = getDurationTicks(Math.max(0, ...lags));
+  // A line needs two points, so a series with one gets a dot there instead.
+  const singlePointKeys = new Set(
+    series
+      .filter(
+        ({ key }) =>
+          chartData.filter((datum) => datum[key] != null).length === 1
+      )
+      .map(({ key }) => key)
+  );
   const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   // Hovering a project in the legend brings its line forward.
@@ -572,6 +581,9 @@ function LagByProjectChart({
             tickFormatter={formatLag}
             ticks={ticks}
             domain={[0, ticks[ticks.length - 1]]}
+            // Keeps the range, and its labels, when the legend hides every
+            // series with data.
+            allowDataOverflow
           />
           <Tooltip content={LagTooltipContent} {...defaultTooltipProps} />
           {series.map((entry) => {
@@ -589,7 +601,7 @@ function LagByProjectChart({
                 // A bin where nothing finished has no lag; bridge it so each
                 // project reads as one line.
                 connectNulls
-                dot={false}
+                dot={singlePointKeys.has(key) ? { r: 2 } : false}
                 activeDot={{ r: 4 }}
                 hide={isDataKeyHidden(key)}
                 isAnimationActive={false}

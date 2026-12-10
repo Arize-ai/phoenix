@@ -400,6 +400,9 @@ function EvaluatorTimeSeriesChart({
                     ? [0, lagTicks[lagTicks.length - 1]]
                     : costAxisProps?.domain
                 }
+                // Keeps the lag range, and its labels, when the legend hides
+                // every series with data.
+                allowDataOverflow={isLag}
               />
               <Tooltip
                 content={
