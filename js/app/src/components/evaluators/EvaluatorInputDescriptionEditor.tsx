@@ -35,9 +35,10 @@ const triggerCSS = css`
 `;
 
 /**
- * An "edit" link that opens a popover for writing what an evaluator input
- * should hold. Keeps the mapping form compact: the description is edited on
- * demand rather than in a field of its own on every row.
+ * An "edit description" link that opens a popover for writing what an
+ * evaluator input should hold. Keeps the mapping form compact: the
+ * description is edited on demand rather than in a field of its own on every
+ * row.
  */
 export function EvaluatorInputDescriptionEditor({
   inputName,
@@ -57,7 +58,7 @@ export function EvaluatorInputDescriptionEditor({
         css={triggerCSS}
         aria-label={`${description ? "Edit" : "Add"} description for ${inputName}`}
       >
-        edit
+        {description ? "edit description" : "add description"}
       </AriaButton>
       <Popover placement="bottom end">
         <PopoverArrow />
