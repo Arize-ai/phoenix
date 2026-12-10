@@ -1,7 +1,7 @@
 import { formatRelative } from "date-fns/formatRelative";
 import type { ReactNode } from "react";
 
-import { Flex, Text, Token, View } from "@phoenix/components";
+import { Flex, Text, View } from "@phoenix/components";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
 import { useCurrentTime } from "@phoenix/hooks";
@@ -41,9 +41,20 @@ export function VersionSummary({
           alignItems="center"
           width="100%"
         >
-          <Flex direction="row" gap="size-100" alignItems="center">
-            <Token color="var(--global-color-blue-900)">{sequenceNumber}</Token>
-            <span>{id}</span>
+          <Flex
+            direction="row"
+            gap="size-100"
+            alignItems="baseline"
+            minWidth={0}
+          >
+            <Text fontFamily="mono" size="XS">
+              {`v${sequenceNumber}`}
+            </Text>
+            <Truncate maxWidth="100%" title={id}>
+              <Text color="text-500" size="XS">
+                {id}
+              </Text>
+            </Truncate>
           </Flex>
         </Flex>
       </View>
