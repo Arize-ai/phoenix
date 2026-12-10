@@ -1,4 +1,5 @@
 import json
+import logging
 from random import getrandbits
 from typing import Any, Optional
 
@@ -7,6 +8,7 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 from pydantic import Field, model_validator
 from sqlalchemy import and_, case, func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 from starlette.requests import Request
@@ -51,6 +53,8 @@ from .utils import (
     add_errors_to_responses,
     add_text_csv_content_to_responses,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["experiments"], include_in_schema=True)
 
@@ -651,11 +655,14 @@ async def delete_experiment(
         request.state.event_queue.put(SpanDeleteEvent(tombstoned_ids))
         request.state.event_queue.put(ProjectDeleteEvent(tombstoned_ids))
     if eval_trace_ids:
-        await delete_traces(
-            db,
-            *eval_trace_ids,
-            event_queue=request.state.event_queue,
-        )
+        try:
+            await delete_traces(
+                db,
+                *eval_trace_ids,
+                event_queue=request.state.event_queue,
+            )
+        except SQLAlchemyError:
+            logger.exception("Failed to clean up eval traces for experiment %s", experiment_rowid)
 
 
 class ListExperimentsResponseBody(PaginatedResponseBody[Experiment]):

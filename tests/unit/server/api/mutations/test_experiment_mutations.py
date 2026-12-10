@@ -1,8 +1,10 @@
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
 import pytest
 from sqlalchemy import func, insert, select, update
+from sqlalchemy.exc import OperationalError
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -196,12 +198,13 @@ class TestDeleteExperiment:
         assert SpanDeleteEvent((experiment_project_id,)) in recorded_dml_events
         assert ProjectDeleteEvent((experiment_project_id,)) in recorded_dml_events
 
-    async def test_emits_experiment_delete_event_when_the_trace_drain_fails(
+    async def test_reports_success_and_logs_when_the_trace_drain_fails(
         self,
         db: DbSessionFactory,
         gql_client: AsyncGraphQLClient,
         recorded_dml_events: list[DmlEvent],
         monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         from secrets import token_hex
 
@@ -259,15 +262,29 @@ class TestDeleteExperiment:
             experiment_id = experiment.id
 
         async def _failing_drain(*args: Any, **kwargs: Any) -> None:
-            raise RuntimeError("drain failed")
+            raise OperationalError("DELETE FROM traces", {}, Exception("drain failed"))
 
         monkeypatch.setattr(experiment_mutations, "delete_traces", _failing_drain)
 
-        response = await gql_client.execute(
-            query=self.MUTATION,
-            variables={"experimentIds": [str(GlobalID("Experiment", str(experiment_id)))]},
+        experiment_gid = str(GlobalID("Experiment", str(experiment_id)))
+        with caplog.at_level(logging.ERROR, logger=experiment_mutations.__name__):
+            response = await gql_client.execute(
+                query=self.MUTATION,
+                variables={"experimentIds": [experiment_gid]},
+            )
+        assert not response.errors
+        assert response.data is not None
+        assert [
+            experiment["id"] for experiment in response.data["deleteExperiments"]["experiments"]
+        ] == [experiment_gid]
+        [log_record] = [
+            record for record in caplog.records if record.name == experiment_mutations.__name__
+        ]
+        assert log_record.getMessage() == (
+            f"Failed to clean up eval traces for experiments [{experiment_id}]"
         )
-        assert response.errors
+        assert log_record.exc_info is not None
+        assert "drain failed" in str(log_record.exc_info[1])
 
         async with db() as session:
             assert await session.get(models.Experiment, experiment_id) is None

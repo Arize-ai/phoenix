@@ -123,6 +123,7 @@ from phoenix.db.types.experiment_log import (
     RetriesExhaustedDetail,
 )
 from phoenix.db.types.prompts import PromptChatTemplate, PromptInvocationParameters
+from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.helpers.chat_clients import get_chat_client
 from phoenix.server.api.helpers.dataset_helpers import dataset_example_eval_context
 from phoenix.server.api.helpers.decision_clients import (
@@ -173,6 +174,7 @@ from phoenix.utilities.template_formatters import TemplateFormatterError
 
 if TYPE_CHECKING:
     from opentelemetry.context import Context
+    from sqlalchemy import ColumnElement
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from phoenix.db.types.prompts import PromptResponseFormat, PromptTools
@@ -3251,6 +3253,14 @@ class ExperimentRunner(DaemonTask):
 
     # === Internal helpers for start_experiment ===
 
+    def _claimable(self, now: datetime) -> ColumnElement[bool]:
+        """Unclaimed, already ours, or a stale claim from a crashed replica."""
+        return or_(
+            models.ExperimentJob.claimed_by.is_(None),
+            models.ExperimentJob.claimed_by == self._replica_id,
+            models.ExperimentJob.claimed_at < now - self.STALE_CLAIM_TIMEOUT,
+        )
+
     async def _claim_experiment(
         self,
         session: AsyncSession,
@@ -3267,17 +3277,10 @@ class ExperimentRunner(DaemonTask):
         Raises ValueError if the experiment is owned by another active replica or missing.
         """
         now = datetime.now(timezone.utc)
-        stale_cutoff = now - self.STALE_CLAIM_TIMEOUT
         stmt = (
             update(models.ExperimentJob)
             .where(models.ExperimentJob.id == experiment_id)
-            .where(
-                or_(
-                    models.ExperimentJob.claimed_by.is_(None),
-                    models.ExperimentJob.claimed_by == self._replica_id,
-                    models.ExperimentJob.claimed_at < stale_cutoff,
-                )
-            )
+            .where(self._claimable(now))
             .values(
                 claimed_at=now,
                 claimed_by=self._replica_id,
@@ -3340,9 +3343,9 @@ class ExperimentRunner(DaemonTask):
             ):
                 # The provider was deleted; falling back to a built-in provider would
                 # silently change the host and key the task runs against.
-                raise ValueError(
+                raise BadRequest(
                     f"The custom provider '{experiment_job.config.custom_provider_name}' "
-                    "this decision task ran on has been deleted"
+                    "was deleted. Choose another provider and run a new experiment."
                 )
             decision_client = await resolve_decision_client(
                 model_provider=experiment_job.model_provider,
@@ -3475,17 +3478,36 @@ class ExperimentRunner(DaemonTask):
             f"subscribe={subscribe}, has_credentials={credentials is not None}"
         )
 
-        async with self._db() as session:
-            experiment = await self._claim_experiment(session, experiment_id)
-            (
-                experiment_job,
-                llm_client,
-                evaluator_run_specs,
-                task_evaluator,
-                decision_client,
-            ) = await self._load_experiment_config(session, experiment_id, credentials)
-            session.expunge(experiment)
-            session.expunge(experiment_job)
+        try:
+            async with self._db() as session:
+                experiment = await self._claim_experiment(session, experiment_id)
+                (
+                    experiment_job,
+                    llm_client,
+                    evaluator_run_specs,
+                    task_evaluator,
+                    decision_client,
+                ) = await self._load_experiment_config(session, experiment_id, credentials)
+                session.expunge(experiment)
+                session.expunge(experiment_job)
+        except (BadRequest, NotFound) as error:
+            # The claim rolled back with the load. Left as it was, a resumed or orphaned
+            # job would stay RUNNING and every orphan scan would try it again.
+            async with self._db() as session:
+                ended = await session.scalar(
+                    update(models.ExperimentJob)
+                    .where(models.ExperimentJob.id == experiment_id)
+                    .where(self._claimable(datetime.now(timezone.utc)))
+                    .values(claimed_at=None, claimed_by=None, status="ERROR")
+                    .returning(models.ExperimentJob.id)
+                )
+                if ended is not None:
+                    session.add(
+                        models.ExperimentJobLog(
+                            experiment_id=experiment_id, level="ERROR", message=str(error)
+                        )
+                    )
+            raise
 
         exp = RunningExperiment(
             experiment=experiment,
