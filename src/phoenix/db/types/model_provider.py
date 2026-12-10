@@ -779,12 +779,13 @@ class GoogleGenAICustomProviderConfig(BaseModel):
         _no_http_retries = HttpRetryOptions(attempts=1)
         if base_url or headers:
             http_options = HttpOptions(
+                api_version="v1beta",
                 base_url=base_url,
                 headers=headers or None,
                 retry_options=_no_http_retries,
             )
         else:
-            http_options = HttpOptions(retry_options=_no_http_retries)
+            http_options = HttpOptions(api_version="v1beta", retry_options=_no_http_retries)
 
         # Wrapped with @asynccontextmanager because Google's AsyncClient has
         # a non-standard __aexit__ signature that doesn't conform to

@@ -1722,6 +1722,24 @@ def _identity_decrypt(value: bytes) -> bytes:
     return value
 
 
+async def test_builtin_google_playground_client_pins_v1beta(
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    async with db() as session:
+        client = await _get_builtin_provider_client(
+            ModelProvider.GOOGLE,
+            "gemini-2.5-flash",
+            None,
+            None,
+            session,
+            _identity_decrypt,
+        )
+    async with client._client_factory() as genai_client:
+        assert genai_client._api_client._http_options.api_version == "v1beta"
+
+
 class TestMiniMaxProvider:
     def test_registry_includes_target_models(self) -> None:
         assert PLAYGROUND_CLIENT_REGISTRY.list_models(GenerativeProviderKey.MINIMAX) == [
