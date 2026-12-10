@@ -1576,14 +1576,12 @@
               "docs/phoenix/cookbook/evaluation/evaluate-an-agent",
               "docs/phoenix/cookbook/evaluation/trace-level-evaluation",
               "docs/phoenix/cookbook/evaluation/session-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/evaluate-rag",
               "docs/phoenix/cookbook/evaluation/code-readability-evaluation"
             ]
           },
           {
             "group": "Datasets & Experiments",
             "pages": [
-              "docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
               "docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent",
               "docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator",
               "docs/phoenix/cookbook/datasets-and-experiments/summarization",
@@ -1999,7 +1997,7 @@
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/relevance-classification-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/using-ragas-to-evaluate-a-math-problem-solving-agent",
@@ -2222,6 +2220,18 @@
       "destination": "/docs/phoenix/cookbook"
     },
     {
+      "source": "/docs/phoenix/cookbook/evaluation/evaluate-rag",
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
+      "destination": "/docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/ai-engineering-workflows/aligning-evals-with-human-feedback",
+      "destination": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
+    },
+    {
       "source": "/docs/phoenix/tracing/use-cases-tracing/structured-extraction",
       "destination": "/docs/phoenix/cookbook/tracing/structured-data-extraction"
     },
@@ -2243,7 +2253,7 @@
     },
     {
       "source": "/docs/phoenix/use-cases-evals/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/use-cases-inferences/embeddings-analysis",
@@ -2927,7 +2937,7 @@
     },
     {
       "source": "/docs/phoenix/learn/retrieval-and-infrences/benchmarking-retrieval",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/phoenix-inferences",
@@ -2943,7 +2953,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/use-cases-tracing/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/dspy",
@@ -3091,7 +3101,7 @@
     },
     {
       "source": "/docs/phoenix/evaluation/evaluating-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/online-evals",
@@ -3115,7 +3125,7 @@
     },
     {
       "source": "/docs/phoenix/llm-evals/benchmarking-retrieval-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/llm-evals/building-your-own-evals",
