@@ -1,0 +1,64 @@
+name: Factory CI Scan Slack
+
+# Keeps each Factory CI Scan Slack message current with the factory's work on the issues it
+# lists: each issue's line shows its PR and whether a session is running, it is ready for
+# review, left draft for a human, or merged. ci_scan.py --update-slack redraws every message
+# the scan saved (see factory-ci-scan.yml) from GitHub and edits it in place with chat.update.
+# It runs when something it shows changes:
+# - the factory label leaves a ci-failure issue, which dispatch.py does as the app when its
+#   session and the watch on the PR end, or when it turns the issue away;
+# - a PR on a factory/issue-<N> branch opens or closes (a merge is a close).
+on:
+  issues:
+    types: [unlabeled]
+  # zizmor: ignore[dangerous-triggers] The job checks out main, never the PR's code, and runs
+  # no PR input: ci_scan.py reads the PRs' state from the API on its own.
+  pull_request_target:
+    types: [opened, closed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  update:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' &&
+       github.event.label.name == 'factory' &&
+       contains(github.event.issue.labels.*.name, 'ci-failure')) ||
+      (github.event_name == 'pull_request_target' &&
+       startsWith(github.event.pull_request.head.ref, 'factory/issue-') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    # One update at a time. Each redraws every message from GitHub's state when it runs, so a
+    # pending update that a newer one replaces loses nothing. On the job, not the workflow, so
+    # the events the `if` skips don't join the group.
+    concurrency:
+      group: factory-ci-scan-slack
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # list and download the scan's saved-message artifacts
+      issues: read # the issues' labels and closing PRs
+      pull-requests: read # the factory PRs and their state
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+
+      - name: Update the Slack messages
+        run: uv run --script factory/ci_scan.py --repo "$GH_REPO" --update-slack

@@ -106,4 +106,21 @@ jobs:
           [ "$DISPATCH" = "true" ] || ARGS+=(--no-dispatch)
           [ "$RERUN" = "true" ] || ARGS+=(--no-rerun)
           [ "$DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          ARGS+=(--save-slack-message "$RUNNER_TEMP/factory-ci-scan-slack/slack-message.json")
           uv run --script factory/ci_scan.py "${ARGS[@]}"
+
+      # Factory CI Scan Slack finds the posted message by this artifact's name and edits it as
+      # the factory opens and merges PRs for the issues it lists, until the artifact expires.
+      # A message with no filed issues is not saved, so there is often nothing to upload.
+      - name: Save the Slack message for updates
+        if: always()
+        # Losing the updates is not worth failing the scan over.
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: factory-ci-scan-slack-message
+          path: ${{ runner.temp }}/factory-ci-scan-slack/
+          if-no-files-found: ignore
+          retention-days: 14
+          # A rerun of this scan that posts again replaces the earlier attempt's saved message.
+          overwrite: true
