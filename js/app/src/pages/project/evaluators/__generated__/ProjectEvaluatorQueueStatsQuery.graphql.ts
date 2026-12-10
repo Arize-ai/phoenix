@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c4a2aef87e8bdd429a3c0db6d0187863>>
+ * @generated SignedSource<<275ea1a143c69c00d5ce9cd5e4deadb6>>
  * @lightSyntaxTransform
  */
 
@@ -35,6 +35,7 @@ export type ProjectEvaluatorQueueStatsQuery$data = {
       readonly completedPerMinute: number;
       readonly oldestWaitingAt: string | null;
       readonly queuedCount: number;
+      readonly removedPerMinute: number;
       readonly runningCount: number;
       readonly targets: ReadonlyArray<{
         readonly evaluationTarget: EvaluationTarget;
@@ -198,6 +199,13 @@ v10 = {
         {
           "alias": null,
           "args": null,
+          "kind": "ScalarField",
+          "name": "removedPerMinute",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
           "concreteType": "ProjectEvaluationQueueTarget",
           "kind": "LinkedField",
           "name": "targets",
@@ -343,16 +351,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "33bd13a4ae3d821c106209ac6c891dab",
+    "cacheID": "0221b5b064430605d996e0d438f24be5",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorQueueStatsQuery",
     "operationKind": "query",
-    "text": "query ProjectEvaluatorQueueStatsQuery(\n  $projectId: ID!\n) {\n  evaluationQueue {\n    status\n    queuedCount\n    oldestWaitingAt\n    addedPerMinute\n    completedPerMinute\n    projects(first: 5) {\n      project {\n        id\n        name\n      }\n      queuedCount\n    }\n  }\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationQueue {\n        queuedCount\n        runningCount\n        oldestWaitingAt\n        addedPerMinute\n        completedPerMinute\n        targets {\n          evaluationTarget\n          queuedCount\n        }\n      }\n      evaluators(first: 100) {\n        edges {\n          node {\n            id\n            runSummary {\n              status\n              lastRunAt\n              queuedCount\n              runningCount\n              oldestWaitingOrRetryingAt\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ProjectEvaluatorQueueStatsQuery(\n  $projectId: ID!\n) {\n  evaluationQueue {\n    status\n    queuedCount\n    oldestWaitingAt\n    addedPerMinute\n    completedPerMinute\n    projects(first: 5) {\n      project {\n        id\n        name\n      }\n      queuedCount\n    }\n  }\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      evaluationQueue {\n        queuedCount\n        runningCount\n        oldestWaitingAt\n        addedPerMinute\n        completedPerMinute\n        removedPerMinute\n        targets {\n          evaluationTarget\n          queuedCount\n        }\n      }\n      evaluators(first: 100) {\n        edges {\n          node {\n            id\n            runSummary {\n              status\n              lastRunAt\n              queuedCount\n              runningCount\n              oldestWaitingOrRetryingAt\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "fd457b714d8b48231a84f0b969901f90";
+(node as any).hash = "91f14d7dd4814aeae01f21e49106b9c1";
 
 export default node;

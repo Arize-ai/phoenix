@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<86bdb05f8861c4b2ba56d1e7083529d8>>
+ * @generated SignedSource<<1c74f21cfaeb694db644174b100fdf93>>
  * @lightSyntaxTransform
  */
 
@@ -12,6 +12,7 @@ export type EvaluationTarget = "SESSION" | "SPAN" | "TRACE";
 import { FragmentRefs } from "relay-runtime";
 export type ProjectEvaluatorMetrics_projectEvaluator$data = {
   readonly evaluationTarget: EvaluationTarget;
+  readonly id: string;
   readonly project: {
     readonly id: string;
   };
@@ -28,14 +29,15 @@ export type ProjectEvaluatorMetrics_projectEvaluator$key = {
 };
 
 const node: ReaderFragment = (function(){
-var v0 = [
-  {
-    "alias": null,
-    "args": null,
-    "kind": "ScalarField",
-    "name": "id",
-    "storageKey": null
-  }
+var v0 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "id",
+  "storageKey": null
+},
+v1 = [
+  (v0/*:: as any*/)
 ];
 return {
   "argumentDefinitions": [],
@@ -43,6 +45,7 @@ return {
   "metadata": null,
   "name": "ProjectEvaluatorMetrics_projectEvaluator",
   "selections": [
+    (v0/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -64,7 +67,7 @@ return {
       "kind": "LinkedField",
       "name": "project",
       "plural": false,
-      "selections": (v0/*:: as any*/),
+      "selections": (v1/*:: as any*/),
       "storageKey": null
     },
     {
@@ -74,7 +77,7 @@ return {
       "kind": "LinkedField",
       "name": "traceProject",
       "plural": false,
-      "selections": (v0/*:: as any*/),
+      "selections": (v1/*:: as any*/),
       "storageKey": null
     },
     {
@@ -88,6 +91,6 @@ return {
 };
 })();
 
-(node as any).hash = "62ca0524e332fdbd188bb019b28cafa0";
+(node as any).hash = "19546ca91ce93532dd9bded6f4afaa43";
 
 export default node;
