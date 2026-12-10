@@ -52,6 +52,7 @@ import {
   ValidationTooltip,
 } from "@phoenix/components/core/alert";
 import type { SeverityLevel } from "@phoenix/components/core/types";
+import { closeCompletionOnEscape } from "@phoenix/components/evaluators/completionKeys";
 import { useTheme } from "@phoenix/contexts";
 import { classNames } from "@phoenix/utils/classNames";
 
@@ -680,6 +681,7 @@ export function DSLFilterConditionField<
       }),
       contentAttributes,
       typeaheadTooltips(),
+      closeCompletionOnEscape,
       autocompletion({
         override: [
           ...completionSources,
