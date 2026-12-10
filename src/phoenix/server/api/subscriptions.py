@@ -87,7 +87,7 @@ from phoenix.server.api.types.node import from_global_id_with_expected_type
 from phoenix.server.api.types.Span import Span
 from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
 from phoenix.server.dml_event import SpanInsertEvent
-from phoenix.server.evaluators.resolution import build_evaluator_from_definition
+from phoenix.server.evaluators.resolution import build_evaluator_from_definition, get_evaluators
 from phoenix.server.evaluators.runtime.base import BaseEvaluator
 from phoenix.server.evaluators.snapshots import pin_evaluator_definition
 from phoenix.server.experiments.utils import generate_experiment_project_name
@@ -505,6 +505,15 @@ async def _stream_experiments_over_dataset(
             else None
             for task in input.tasks
         ]
+        for task in input.tasks:
+            if task.prompt:
+                await _check_dataset_evaluators(
+                    task.prompt.evaluators, info=info, session=session, credentials=credentials
+                )
+            elif task.decision:
+                await _check_dataset_evaluators(
+                    task.decision.evaluators, info=info, session=session, credentials=credentials
+                )
 
     async with info.context.db() as session:
         experiments: list[models.Experiment] = []
@@ -888,6 +897,38 @@ async def _add_prompt_task(
         )
     )
     await _attach_dataset_evaluators(session, experiment, task.evaluators)
+
+
+async def _check_dataset_evaluators(
+    evaluators: Sequence[PlaygroundEvaluatorInput],
+    *,
+    info: Info[Context, None],
+    session: AsyncSession,
+    credentials: Sequence[GenerativeCredentialInput],
+) -> None:
+    """Build each dataset evaluator a task attaches, so one that can't run is refused, by
+    name, before any experiment row exists. The runner builds them again when it starts.
+
+    Raises:
+        BadRequest: An evaluator can't be built; the message starts with its name.
+        NotFound: An evaluator doesn't exist.
+    """
+    for evaluator_input in evaluators:
+        dataset_evaluator_id = from_global_id_with_expected_type(
+            evaluator_input.id, "DatasetEvaluator"
+        )
+        try:
+            await get_evaluators(
+                dataset_evaluator_ids=[dataset_evaluator_id],
+                session=session,
+                decrypt=info.context.decrypt,
+                credentials=credentials,
+                sandbox_runtime=info.context.sandbox_runtime,
+            )
+        except BadRequest as error:
+            binding = await session.get(models.DatasetEvaluators, dataset_evaluator_id)
+            assert binding is not None
+            raise BadRequest(f'Evaluator "{binding.name.root}": {error}') from error
 
 
 async def _attach_dataset_evaluators(

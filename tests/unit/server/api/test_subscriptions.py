@@ -43,6 +43,7 @@ from phoenix.db.types.model_provider import (
 )
 from phoenix.db.types.prompts import PromptMessageRole, PromptTemplateFormat
 from phoenix.server.api import subscriptions
+from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.api.helpers.decision_clients import (
     DecisionResponse,
     PredicateAnswer,
@@ -2966,6 +2967,80 @@ class TestExperimentsOverDatasetPromptTaskSubscription:
             result = await session.execute(select(models.ExperimentRunAnnotation))
             annotations = result.scalars().all()
             assert len(annotations) == 0
+
+    async def test_a_dataset_evaluator_that_cannot_run_is_refused_by_name_before_any_experiment(
+        self,
+        gql_client: AsyncGraphQLClient,
+        single_example_dataset: models.Dataset,
+        assign_correctness_llm_evaluator_to_dataset: Callable[
+            [int], Awaitable[models.DatasetEvaluators]
+        ],
+        db: DbSessionFactory,
+    ) -> None:
+        dataset_evaluator = await assign_correctness_llm_evaluator_to_dataset(
+            single_example_dataset.id
+        )
+        variables: dict[str, Any] = {
+            "input": {
+                "datasetId": str(GlobalID(Dataset.__name__, str(single_example_dataset.id))),
+                "datasetVersionId": str(GlobalID(DatasetVersion.__name__, "1")),
+                "tasks": [
+                    {
+                        "prompt": {
+                            "promptVersion": {
+                                "templateFormat": "F_STRING",
+                                "template": {
+                                    "messages": [
+                                        {
+                                            "role": "USER",
+                                            "content": [{"text": {"text": "Where is {city}?"}}],
+                                        }
+                                    ]
+                                },
+                                "modelProvider": "OPENAI",
+                                "modelName": "gpt-4",
+                                "invocationParameters": {"openai": {}},
+                                "tools": None,
+                            },
+                            "evaluators": [
+                                {
+                                    "id": str(
+                                        GlobalID(
+                                            DatasetEvaluator.__name__, str(dataset_evaluator.id)
+                                        )
+                                    ),
+                                    "name": "correctness",
+                                    "inputMapping": {"literalMapping": {}, "pathMapping": {}},
+                                }
+                            ],
+                        },
+                    },
+                ],
+                "repetitions": 1,
+            }
+        }
+
+        with (
+            patch(
+                "phoenix.server.evaluators.resolution.get_chat_client",
+                AsyncMock(side_effect=BadRequest("The server has no OpenAI API key.")),
+            ),
+            pytest.raises(
+                RuntimeError,
+                match=re.escape(
+                    f'Evaluator "{dataset_evaluator.name.root}": The server has no OpenAI API key.'
+                ),
+            ),
+        ):
+            async for _ in gql_client.subscription(
+                query=self.QUERY,
+                variables=variables,
+                operation_name="ExperimentsOverDatasetSubscription",
+            ):
+                pass
+
+        async with db() as session:
+            assert (await session.scalars(select(models.Experiment.id))).all() == []
 
     async def test_single_output_annotation_is_named_after_the_binding(
         self,
