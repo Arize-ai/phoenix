@@ -3236,7 +3236,7 @@ class ExperimentRunner(DaemonTask):
                 .where(models.ExperimentJob.claimed_at < cutoff)
             )
             result = await session.execute(stmt)
-            orphan_ids = [row[0] for row in result]
+            orphan_ids = [row[0] for row in result if row[0] not in self._experiments]
 
         if not orphan_ids:
             logger.debug("No orphaned experiments found")
