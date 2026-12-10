@@ -1493,75 +1493,6 @@
         ]
       },
       {
-        "tab": "Cookbooks",
-        "pages": [
-          "docs/phoenix/cookbook",
-          {
-            "group": "Agent Workflow Patterns",
-            "pages": [
-              "docs/phoenix/cookbook/agent-workflow-patterns",
-              "docs/phoenix/cookbook/agent-workflow-patterns/autogen",
-              "docs/phoenix/cookbook/agent-workflow-patterns/crewai",
-              "docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration",
-              "docs/phoenix/cookbook/agent-workflow-patterns/openai-agents",
-              "docs/phoenix/cookbook/agent-workflow-patterns/langgraph",
-              "docs/phoenix/cookbook/agent-workflow-patterns/smolagents"
-            ]
-          },
-          {
-            "group": "AI Engineering Workflows",
-            "pages": [
-              "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-python",
-              "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-typescript",
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript",
-              "docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
-            ]
-          },
-          {
-            "group": "Tracing",
-            "pages": [
-              "docs/phoenix/cookbook/tracing/identify-high-signal-traces",
-              "docs/phoenix/cookbook/tracing/agentic-rag-tracing",
-              "docs/phoenix/cookbook/tracing/claude-managed-agents-guide",
-              "docs/phoenix/cookbook/tracing/generating-synthetic-datasets-for-llm-evaluators-and-agents",
-              "docs/phoenix/cookbook/tracing/structured-data-extraction",
-              "docs/phoenix/cookbook/tracing/product-recommendation-agent-google-agent-engine-and-langgraph",
-              "docs/phoenix/cookbook/tracing/openinference-best-practices",
-              "docs/phoenix/cookbook/tracing/cookbooks"
-            ]
-          },
-          {
-            "group": "Human-in-the-Loop Workflows (Annotations)",
-            "pages": [
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/using-human-annotations-for-eval-driven-development",
-              "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
-            ]
-          },
-          {
-            "group": "Evaluation",
-            "pages": [
-              "docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset",
-              "docs/phoenix/cookbook/evaluation/openai-agents-sdk-cookbook",
-              "docs/phoenix/cookbook/evaluation/evaluate-an-agent",
-              "docs/phoenix/cookbook/evaluation/trace-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/session-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/code-readability-evaluation"
-            ]
-          },
-          {
-            "group": "Experiments",
-            "pages": [
-              "docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent",
-              "docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator",
-              "docs/phoenix/cookbook/datasets-and-experiments/summarization",
-              "docs/phoenix/cookbook/datasets-and-experiments/text2sql",
-              "docs/phoenix/cookbook/datasets-and-experiments/building-your-own-eval-harness",
-              "docs/phoenix/cookbook/datasets-and-experiments/cookbooks"
-            ]
-          }
-        ]
-      },
-      {
         "tab": "Release Notes",
         "pages": [
           "docs/phoenix/release-notes",
@@ -2093,10 +2024,6 @@
       "destination": "/docs/phoenix/get-started"
     },
     {
-      "source": "/docs/phoenix/cookbook/evaluation/cookbooks",
-      "destination": "/docs/phoenix/cookbook"
-    },
-    {
       "source": "/docs/phoenix/cookbook/evaluation/relevance-classification-evaluation",
       "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
@@ -2126,7 +2053,7 @@
     },
     {
       "source": "/docs/phoenix/end-to-end-features-notebook",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/integrations/remote-mcp",
@@ -2195,10 +2122,6 @@
     {
       "source": "/docs/phoenix/phoenix-cloud",
       "destination": "/docs/phoenix/self-hosting"
-    },
-    {
-      "source": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/creating-a-custom-llm-evaluator-with-a-benchmark-dataset",
-      "destination": "/docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset"
     },
     {
       "source": "/docs/phoenix/phoenix-deployment-options",
@@ -2318,23 +2241,15 @@
     },
     {
       "source": "/docs/phoenix/notebooks",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/evaluate-rag",
       "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
-      "source": "/docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
-      "destination": "/docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
-    },
-    {
-      "source": "/docs/phoenix/cookbook/ai-engineering-workflows/aligning-evals-with-human-feedback",
-      "destination": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
-    },
-    {
       "source": "/docs/phoenix/tracing/use-cases-tracing/structured-extraction",
-      "destination": "/docs/phoenix/cookbook/tracing/structured-data-extraction"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/prompt-optimization",
@@ -2358,7 +2273,7 @@
     },
     {
       "source": "/docs/phoenix/inferences/use-cases-inferences/embeddings-analysis",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/self-hosting/environments",
@@ -2514,27 +2429,27 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/autogen",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen"
+      "destination": "/docs/phoenix/integrations/python/autogen"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/crewai",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/crewai"
+      "destination": "/docs/phoenix/integrations/python/crewai"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/google-genai-sdk",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration"
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/openai-agents",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents"
+      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/langgraph",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/langgraph"
+      "destination": "/docs/phoenix/integrations/python/langgraph"
     },
     {
       "source": "/docs/phoenix/learn/agents/readme/smolagents",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/smolagents"
+      "destination": "/docs/phoenix/integrations/python/hugging-face-smolagents"
     },
     {
       "source": "/docs/phoenix/learn/prompt-engineering/prompts-concepts",
@@ -2986,15 +2901,15 @@
     },
     {
       "source": "/docs/phoenix/retrieval/overview-retrieval",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/retrieval/quickstart-retrieval",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/evaluation/concepts-evals/drift",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/llm-evals/running-pre-tested-evals/q-and-a-on-retrieved-data",
@@ -3002,7 +2917,7 @@
     },
     {
       "source": "/docs/phoenix/learn/agents/agent-workflow-patterns/autogen",
-      "destination": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen"
+      "destination": "/docs/phoenix/integrations/python/autogen"
     },
     {
       "source": "/docs/phoenix/evaluation/legacy/archived-evals/agent-path-convergence",
@@ -3038,7 +2953,7 @@
     },
     {
       "source": "/docs/phoenix/inferences/phoenix-inferences",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/evaluation/concepts-evals/evals-with-explanations",
@@ -3093,10 +3008,6 @@
       "destination": "/docs/phoenix/integrations/python/langchain/langchain-tracing"
     },
     {
-      "source": "/docs/phoenix/cookbook/retrieval-and-inferences/embeddings-analysis",
-      "destination": "/docs/phoenix/cookbook"
-    },
-    {
       "source": "/docs/phoenix/deploying-phoenix",
       "destination": "/docs/phoenix/self-hosting"
     },
@@ -3133,10 +3044,6 @@
       "destination": "/docs/phoenix/integrations/typescript/vercel/vercel-ai-sdk-tracing-js"
     },
     {
-      "source": "/docs/phoenix/cookbook/ai-engineering-workflows/aligning-llm-evals-with-human-annotations-typescript",
-      "destination": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
-    },
-    {
       "source": "/docs/phoenix/experiments",
       "destination": "/docs/phoenix/datasets-and-experiments/overview-datasets"
     },
@@ -3166,7 +3073,7 @@
     },
     {
       "source": "/docs/phoenix/umap-visualizations",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument-python",
@@ -3210,11 +3117,11 @@
     },
     {
       "source": "/docs/phoenix/inferences/how-to-inferences",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/learn/retrieval-and-infrences/retrieval-with-embeddings",
-      "destination": "/docs/phoenix/cookbook"
+      "destination": "/docs/phoenix"
     },
     {
       "source": "/docs/phoenix/learn/tracing",
@@ -3237,12 +3144,40 @@
       "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background"
     },
     {
-      "source": "/docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
-      "destination": "/docs/phoenix/cookbook"
+      "source": "/docs/phoenix/cookbook/tracing/claude-managed-agents-guide",
+      "destination": "/docs/phoenix/integrations/platforms/claude-managed-agents/claude-managed-agents-tracing"
     },
     {
-      "source": "/docs/phoenix/cookbook/guardrails/designing-realtime-guardrails",
-      "destination": "/docs/phoenix/cookbook"
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/autogen",
+      "destination": "/docs/phoenix/integrations/python/autogen"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/crewai",
+      "destination": "/docs/phoenix/integrations/python/crewai"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/langgraph",
+      "destination": "/docs/phoenix/integrations/python/langgraph"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/smolagents",
+      "destination": "/docs/phoenix/integrations/python/hugging-face-smolagents"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents",
+      "destination": "/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration",
+      "destination": "/docs/phoenix/integrations/llm-providers/google-gen-ai"
+    },
+    {
+      "source": "/docs/phoenix/cookbook",
+      "destination": "/docs/phoenix"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/:slug*",
+      "destination": "/docs/phoenix"
     }
   ]
 }
