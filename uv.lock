@@ -866,7 +866,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-client"
-version = "3.8.0"
+version = "4.0.0"
 source = { editable = "packages/phoenix-client" }
 dependencies = [
     { name = "certifi" },
@@ -950,7 +950,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "3.10.0"
+version = "4.0.0"
 source = { editable = "packages/phoenix-evals" }
 dependencies = [
     { name = "jsonpath-ng" },
