@@ -1,0 +1,109 @@
+name: Factory CI Scan
+
+# When the Python All Platforms nightly, or Python CI on a push to main, fails, run the
+# ci-triage agent on the failed jobs that test main. It files or updates one ci-failure issue
+# per failing test, and ci_scan.py labels the new deterministic and intermittent ones
+# `factory` as the factory's GitHub App, since a label applied by GITHUB_TOKEN would not start
+# factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
+# jobs once, and this workflow runs again when that attempt ends: on a pass it only posts the
+# result to Slack.
+on:
+  # Safe as a workflow_run trigger: the job checks out this repo's main, never the run's head,
+  # and passes the agent only the run's ID; the job's `if` and ci_scan.py both drop runs that
+  # aren't a schedule, dispatch or push on main of this repository.
+  # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [Python All Platforms, Python CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of the failed Python All Platforms or Python CI run to triage
+        required: true
+      dispatch:
+        description: Add the factory label to the issues the session files
+        type: boolean
+        default: true
+      rerun:
+        description: Rerun the run's failed jobs once when one failed on infrastructure
+        type: boolean
+        default: true
+      dry_run:
+        description: List the failed jobs and the kickoff message without starting a session
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      ((github.event.workflow_run.conclusion == 'failure' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.run_attempt > 1)) &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       ((github.event.workflow_run.name == 'Python All Platforms' &&
+         github.event.workflow_run.event == 'schedule') ||
+        (github.event.workflow_run.name == 'Python CI' &&
+         github.event.workflow_run.event == 'push')))
+    # One triage at a time, so two scans never file the same failure twice. Set on the job, not
+    # the workflow, so the completed runs the `if` skips don't join the group and replace a
+    # scan that is waiting its turn. A passed rerun only posts to Slack, so it gets a group of
+    # its own.
+    concurrency:
+      group: >-
+        factory-ci-scan${{ github.event.workflow_run.conclusion == 'success' &&
+        format('-passed-{0}', github.event.workflow_run.id) || '' }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: write # the run's jobs, their history and their logs; rerunning its failed jobs
+      issues: read # open ci-failure issues; the app files and labels them
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      FACTORY_APP_CLIENT_ID: ${{ vars.FACTORY_APP_CLIENT_ID }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version-file: "pyproject.toml"
+          resolution-strategy: "lowest"
+          python-version: "3.12"
+
+      # Factory Sync keeps the agent, environment and vault IDs on the factory-state branch.
+      - name: Pull claude-lock.json
+        run: |
+          git fetch --quiet --depth=1 origin factory-state
+          git show FETCH_HEAD:claude-lock.json > factory/claude-lock.json
+
+      - name: Triage
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          # Set the FACTORY_CI_SCAN_DISPATCH repository variable to 'false' to pause dispatch
+          # from failed runs; a manual run follows its own input.
+          DISPATCH: ${{ github.event_name == 'workflow_run' && vars.FACTORY_CI_SCAN_DISPATCH != 'false' || inputs.dispatch == true }}
+          # Set the FACTORY_CI_SCAN_RERUN repository variable to 'false' to stop the scan
+          # rerunning failed jobs; a manual run follows its own input.
+          RERUN: ${{ github.event_name == 'workflow_run' && vars.FACTORY_CI_SCAN_RERUN != 'false' || inputs.rerun == true }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          ARGS=(--repo "$GH_REPO" --run-id "$RUN_ID")
+          [ "$DISPATCH" = "true" ] || ARGS+=(--no-dispatch)
+          [ "$RERUN" = "true" ] || ARGS+=(--no-rerun)
+          [ "$DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          uv run --script factory/ci_scan.py "${ARGS[@]}"

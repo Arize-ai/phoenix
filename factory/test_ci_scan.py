@@ -1,0 +1,371 @@
+"""Tests for ci_scan.py's pure functions and its session's credentials."""
+
+import json
+import subprocess
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from unittest.mock import Mock
+
+import ci_scan
+import dispatch
+import github_app
+import pytest
+from ci_scan import (
+    FailedJob,
+    find_run_problem,
+    find_tracking_issue,
+    is_passed_rerun,
+    mark_tracked_tests,
+    parse_failed_test_ids,
+    parse_infra_report,
+    read_matrix_branch,
+    select_dispatches,
+    select_failed_jobs,
+)
+
+REPO = "Arize-ai/phoenix"
+
+
+def make_run(**overrides: Any) -> dict[str, Any]:
+    run = {
+        "name": "Python All Platforms",
+        "event": "schedule",
+        "head_branch": "main",
+        "conclusion": "failure",
+        "head_repository": {"full_name": REPO},
+    }
+    return {**run, **overrides}
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        make_run(),
+        make_run(event="workflow_dispatch"),
+        make_run(name="Python CI", event="push"),
+    ],
+)
+def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> None:
+    assert find_run_problem(run=run, repo=REPO) is None
+
+
+@pytest.mark.parametrize(
+    ("run", "reason"),
+    [
+        (make_run(name="Playwright Tests"), "not"),
+        (make_run(name="Python CI", event="pull_request"), "pull_request"),
+        (make_run(name="Python CI", event="schedule"), "schedule"),
+        (make_run(head_branch="version-21"), "version-21"),
+        (make_run(head_repository={"full_name": "someone/phoenix"}), "fork"),
+        (make_run(conclusion="success"), "success"),
+        (make_run(conclusion=None), "pending"),
+    ],
+)
+def test_find_run_problem_rejects_other_runs(run: dict[str, Any], reason: str) -> None:
+    problem = find_run_problem(run=run, repo=REPO)
+    assert problem is not None and reason in problem
+
+
+@pytest.mark.parametrize(
+    ("job_name", "branch"),
+    [
+        ("Unit Tests (main, windows-latest, sqlite, 3.11)", "main"),
+        ("Phoenix Client (version-cost-tracking, windows-latest, 3.14)", "version-cost-tracking"),
+        ("Integration Tests (main, ubuntu-latest, postgresql, 3.15)", "main"),
+        ("Discover Branches", None),
+        ("Slack Notification", None),
+    ],
+)
+def test_read_matrix_branch(job_name: str, branch: str | None) -> None:
+    assert read_matrix_branch(job_name) == branch
+
+
+def test_select_failed_jobs_keeps_the_nightlys_failed_main_cells() -> None:
+    jobs = [
+        {"name": "Discover Branches", "conclusion": "failure"},
+        {"name": "Unit Tests (main, windows-latest, sqlite, 3.11)", "conclusion": "failure"},
+        {"name": "Unit Tests (main, macos-latest, sqlite, 3.11)", "conclusion": "success"},
+        {"name": "Phoenix Client (main, windows-latest, 3.14)", "conclusion": "timed_out"},
+        {"name": "Phoenix Client (version-21, windows-latest, 3.14)", "conclusion": "failure"},
+        {"name": "Unit Tests (main, ubuntu-latest, sqlite, 3.15)", "conclusion": "cancelled"},
+        {"name": "Slack Notification", "conclusion": "failure"},
+    ]
+    selected = select_failed_jobs(workflow_name="Python All Platforms", jobs=jobs)
+    assert [job["name"] for job in selected] == [
+        "Unit Tests (main, windows-latest, sqlite, 3.11)",
+        "Phoenix Client (main, windows-latest, 3.14)",
+    ]
+
+
+def test_select_failed_jobs_keeps_only_python_cis_integration_tests() -> None:
+    jobs = [
+        {
+            "name": "Integration Tests (3.11, postgresql, oss-4-core-runner)",
+            "conclusion": "failure",
+        },
+        {"name": "Integration Tests (3.11, sqlite, oss-4-core-runner)", "conclusion": "success"},
+        {"name": "Python CI Required", "conclusion": "failure"},
+        {"name": "Type Check", "conclusion": "failure"},
+    ]
+    selected = select_failed_jobs(workflow_name="Python CI", jobs=jobs)
+    assert [job["name"] for job in selected] == [
+        "Integration Tests (3.11, postgresql, oss-4-core-runner)"
+    ]
+
+
+def test_parse_failed_test_ids_reads_the_short_summary() -> None:
+    log_text = "\n".join(
+        [
+            # `gh run view --log-failed` prefixes each line with the job, step and timestamp.
+            "Unit Tests (main, windows-latest, sqlite, 3.15)\tRun SQLite tests\t"
+            "2026-11-05T19:10:26.1Z FAILED unit\\server\\sandbox\\test_vercel_backend.py"
+            "::test_run_command_has_no_timeout_kwarg - ModuleNotFoundError: No module named "
+            "'termios'",
+            "x\ty\t2026-11-05T19:10:26.2Z FAILED unit/server/test_retention.py"
+            "::test_max_count_rule[postgresql-True] - assert 6 == 0",
+            "x\ty\t2026-11-05T19:10:26.3Z ERROR unit/server/api/test_x.py::TestA::test_b",
+            # The same test again, and lines that only look similar.
+            "x\ty\t2026-11-05T19:10:26.4Z FAILED unit/server/test_retention.py"
+            "::test_max_count_rule[postgresql-True] - assert 6 == 0",
+            "x\ty\t2026-11-05T19:10:26.5Z RERUN server/test_flaky.py::test_flaky",
+            "x\ty\t2026-11-05T19:10:26.6Z ##[error]Process completed with exit code 1.",
+            "x\ty\t2026-11-05T19:10:26.7Z == 3 failed, 10263 passed in 225.97s ==",
+        ]
+    )
+    assert parse_failed_test_ids(log_text) == [
+        "unit/server/sandbox/test_vercel_backend.py::test_run_command_has_no_timeout_kwarg",
+        "unit/server/test_retention.py::test_max_count_rule[postgresql-True]",
+        "unit/server/api/test_x.py::TestA::test_b",
+    ]
+
+
+def test_parse_failed_test_ids_finds_nothing_in_an_infra_failure() -> None:
+    log_text = "x\ty\t2026-10-09T00:00:00Z ##[error]Docker pull failed with exit code 1"
+    assert parse_failed_test_ids(log_text) == []
+
+
+ISSUES = [
+    {
+        "number": 101,
+        "title": "[ci] test_max_count_rule fails on PostgreSQL",
+        "body": "- Tests: `unit/server/test_retention.py::test_max_count_rule[postgresql-False]`",
+    },
+    {"number": 102, "title": "[ci] something else", "body": None},
+]
+
+
+def test_find_tracking_issue_ignores_parameters() -> None:
+    test_id = "unit/server/test_retention.py::test_max_count_rule[postgresql-True]"
+    assert find_tracking_issue(test_id=test_id, issues=ISSUES) == 101
+
+
+def test_find_tracking_issue_needs_the_file_and_function() -> None:
+    # The title names the function, but only the body's full ID counts as tracking it.
+    assert (
+        find_tracking_issue(test_id="other/test_file.py::test_max_count_rule", issues=ISSUES)
+        is None
+    )
+
+
+def test_mark_tracked_tests_splits_tracked_and_untracked_jobs() -> None:
+    tracked = FailedJob(
+        job_id=1,
+        name="Unit Tests (main, ubuntu-latest, postgresql, 3.15)",
+        test_ids=["unit/server/test_retention.py::test_max_count_rule[postgresql-True]"],
+    )
+    partly = FailedJob(
+        job_id=2,
+        name="Unit Tests (main, macos-latest, sqlite, 3.15)",
+        test_ids=["unit/server/test_retention.py::test_max_count_rule", "unit/test_new.py::test_y"],
+    )
+    no_tests = FailedJob(job_id=3, name="Integration Tests (main, ubuntu-latest, sqlite, 3.15)")
+    mark_tracked_tests(failed_jobs=[tracked, partly, no_tests], issues=ISSUES)
+    assert tracked.is_tracked
+    assert not partly.is_tracked and partly.untracked_test_ids == ["unit/test_new.py::test_y"]
+    # A job whose log names no test (infrastructure, a type check) is always triaged.
+    assert not no_tests.is_tracked
+
+
+SESSION_START = datetime(2026, 11, 18, 20, 0, tzinfo=timezone.utc)
+
+
+def make_issue(number: int, created_at: str, *labels: str) -> dict[str, Any]:
+    return {
+        "number": number,
+        "createdAt": created_at,
+        "labels": [{"name": label} for label in ("ci-failure", *labels)],
+    }
+
+
+def test_select_dispatches_takes_new_test_failures_oldest_first_up_to_the_limit() -> None:
+    issues = [
+        make_issue(5, "2026-11-18T20:05:00Z", "ci-deterministic"),
+        make_issue(1, "2026-11-01T00:00:00Z", "ci-deterministic"),  # filed before the session
+        make_issue(2, "2026-11-18T20:01:00Z", "ci-deterministic"),
+        make_issue(3, "2026-11-18T20:02:00Z", "ci-intermittent"),
+        make_issue(4, "2026-11-18T20:03:00Z"),
+        make_issue(6, "2026-11-18T20:04:00Z", "ci-deterministic", "factory"),
+        make_issue(7, "2026-11-18T20:06:00Z", "ci-deterministic"),
+        make_issue(8, "2026-11-18T20:07:00Z", "ci-deterministic"),
+    ]
+    selected = select_dispatches(issues=issues, session_start=SESSION_START, limit=3)
+    # An unclassified issue (4) and one already labeled factory (6) are never dispatched.
+    assert [issue["number"] for issue in selected] == [2, 3, 5]
+
+
+def test_the_triage_session_gets_only_its_own_vault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_path = tmp_path / "claude-lock.json"
+    lock_keys = [ci_scan.AGENT_LOCK_KEY, dispatch.ENVIRONMENT_LOCK_KEY, ci_scan.VAULT_LOCK_KEY]
+    lock_path.write_text(json.dumps({"resources": {key: {"id": key} for key in lock_keys}}))
+    monkeypatch.setattr(ci_scan, "LOCK_FILE_PATH", lock_path)
+    client = Mock()
+    client.beta.sessions.create.return_value.id = "session-test"
+
+    session_id = ci_scan.start_triage_session(
+        client=client,
+        repo=REPO,
+        run={"id": 7, "name": "Python All Platforms"},
+        github_token="test-token",
+        kickoff_text="kickoff",
+        budget_cents=100,
+    )
+
+    assert session_id == "session-test"
+    request = client.beta.sessions.create.call_args.kwargs
+    assert request["vault_ids"] == [ci_scan.VAULT_LOCK_KEY]
+    assert request["metadata"] == {
+        "repo": REPO,
+        "issues": "[]",
+        "prs": "[]",
+        "lane": "ci-triage",
+        "run": "7",
+    }
+
+
+def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    expires = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+    request = Mock(side_effect=[{"id": 42}, {"token": "triage-token", "expires_at": expires}])
+    monkeypatch.setattr(github_app, "request_github", request)
+    monkeypatch.setattr(github_app.jwt, "encode", Mock(return_value="signed-app-jwt"))
+    client = Mock()
+    client.beta.vaults.credentials.list.return_value = []
+    token = github_app.GitHubAppToken(
+        client=client,
+        repo=REPO,
+        vault_id="triage-vault",
+        app_client_id="factory",
+        app_private_key="placeholder",
+        permissions=ci_scan.SESSION_PERMISSIONS,
+        mcp_server_urls=dispatch.CI_MCP_SERVER_URLS,
+    )
+
+    assert token.refresh() == "triage-token"
+
+    assert request.call_args_list[1].kwargs["body"]["permissions"] == {
+        "actions": "read",
+        "contents": "read",
+        "issues": "write",
+        "pull_requests": "read",
+    }
+    created = client.beta.vaults.credentials.create.call_args_list
+    assert [call.args[0] for call in created] == ["triage-vault"] * 3
+    assert [call.kwargs["display_name"] for call in created] == [
+        "GitHub MCP",
+        "GitHub Actions MCP",
+        "gh CLI",
+    ]
+    assert [call.kwargs["auth"].get("mcp_server_url") for call in created[:2]] == [
+        "https://api.githubcopilot.com/mcp/",
+        "https://api.githubcopilot.com/mcp/x/actions/readonly",
+    ]
+
+
+def test_parse_infra_report_keeps_only_listed_jobs_and_one_short_line() -> None:
+    text = (
+        "Filed two issues.\n"
+        'CI_TRIAGE_INFRA=[{"job_id": 11, "cause": "Docker pull of\\npostgres:14   failed"},'
+        ' {"job_id": 99, "cause": "not a job the kickoff listed"},'
+        ' {"job_id": "12", "cause": "job ID is not a number"},'
+        ' {"job_id": 12, "cause": "' + "x" * 300 + '"}]\n'
+        'FACTORY_ARTIFACTS={"issues":[1,2],"prs":[]}'
+    )
+    causes = parse_infra_report(text=text, job_ids={11, 12})
+    assert causes[11] == "Docker pull of postgres:14 failed"
+    assert causes[12] == "x" * 200
+    assert set(causes) == {11, 12}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No report line at all.",
+        "CI_TRIAGE_INFRA=[]",
+        "CI_TRIAGE_INFRA=not json",
+        'CI_TRIAGE_INFRA={"job_id": 11, "cause": "an object, not a list"}',
+        'CI_TRIAGE_INFRA=["11"]',
+    ],
+)
+def test_parse_infra_report_ignores_a_missing_empty_or_malformed_line(text: str) -> None:
+    assert parse_infra_report(text=text, job_ids={11}) == {}
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"conclusion": "success", "run_attempt": 2}, True),
+        ({"conclusion": "success", "run_attempt": 1}, False),
+        ({"conclusion": "success"}, False),
+        ({"conclusion": "failure", "run_attempt": 2}, False),
+        ({"conclusion": "success", "run_attempt": 2, "event": "pull_request"}, False),
+        ({"conclusion": "success", "run_attempt": 2, "head_branch": "version-17"}, False),
+    ],
+)
+def test_is_passed_rerun(overrides: dict[str, Any], expected: bool) -> None:
+    assert is_passed_rerun(run=make_run(**overrides), repo=REPO) is expected
+
+
+def test_rerun_failed_jobs_reports_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
+    github = Mock(return_value="")
+    monkeypatch.setattr(ci_scan, "run_gh", github)
+    assert ci_scan.rerun_failed_jobs(repo=REPO, run_id="7") is True
+    assert github.call_args.args == ("run", "rerun", "7", "--repo", REPO, "--failed")
+    github.side_effect = subprocess.CalledProcessError(1, "gh", stderr="run is still in progress")
+    assert ci_scan.rerun_failed_jobs(repo=REPO, run_id="7") is False
+
+
+@pytest.fixture
+def rerun(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    rerun = Mock(return_value=True)
+    monkeypatch.setattr(ci_scan, "rerun_failed_jobs", rerun)
+    return rerun
+
+
+def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock) -> None:
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, run_attempt=1), enabled=True)
+    rerun.assert_called_once_with(repo=REPO, run_id="7")
+    assert note.startswith("rerunning the failed jobs once")
+    rerun.return_value = False
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7), enabled=True)
+    assert note.startswith("the rerun could not be started")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "enabled", "note_start"),
+    [
+        ({"run_attempt": 2}, True, "this was attempt 2"),
+        ({"run_attempt": 3}, True, "this was attempt 3"),
+        ({"name": "Python CI", "event": "push"}, True, "Python CI runs are not rerun"),
+        ({}, False, "rerun the failed jobs to clear it"),
+    ],
+)
+def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
+    rerun: Mock, overrides: dict[str, Any], enabled: bool, note_start: str
+) -> None:
+    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, **overrides), enabled=enabled)
+    rerun.assert_not_called()
+    assert note.startswith(note_start)

@@ -20,6 +20,20 @@ CREATE TABLE public.annotation_configs (
 );
 
 
+-- Table: decision_labels
+-- ----------------------
+CREATE TABLE public.decision_labels (
+    id bigserial NOT NULL,
+    name VARCHAR NOT NULL,
+    description VARCHAR,
+    color VARCHAR,
+    CONSTRAINT pk_decision_labels PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX ix_decision_labels_name ON public.decision_labels
+    USING btree (name);
+
+
 -- Table: deployment_secret
 -- ------------------------
 CREATE TABLE public.deployment_secret (
@@ -27,6 +41,33 @@ CREATE TABLE public.deployment_secret (
     seed BYTEA NOT NULL,
     CONSTRAINT pk_deployment_secret PRIMARY KEY (id),
     CONSTRAINT "ck_deployment_secret_`singleton`" CHECK ((id = 1))
+);
+
+
+-- Table: eval_span_cursors
+-- ------------------------
+CREATE TABLE public.eval_span_cursors (
+    id BIGINT NOT NULL,
+    produced_through_id BIGINT NOT NULL DEFAULT '0'::bigint,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_eval_span_cursors PRIMARY KEY (id),
+    CONSTRAINT "ck_eval_span_cursors_`single_row`" CHECK ((id = 1))
+);
+
+
+-- Table: eval_work_leases
+-- -----------------------
+CREATE TABLE public.eval_work_leases (
+    id bigserial NOT NULL,
+    name VARCHAR NOT NULL,
+    holder VARCHAR,
+    heartbeat_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_eval_work_leases PRIMARY KEY (id),
+    CONSTRAINT uq_eval_work_leases_name
+        UNIQUE (name)
 );
 
 
@@ -42,13 +83,20 @@ CREATE TABLE public.generative_models (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     deleted_at TIMESTAMP WITH TIME ZONE,
-    CONSTRAINT pk_generative_models PRIMARY KEY (id)
+    type VARCHAR NOT NULL DEFAULT 'LLM'::character varying,
+    CONSTRAINT pk_generative_models PRIMARY KEY (id),
+    CONSTRAINT "ck_generative_models_`valid_type`"
+        CHECK (((type)::text = ANY ((ARRAY[
+            'LLM'::character varying,
+            'DECISION'::character varying,
+            'EMBEDDING'::character varying
+        ])::text[])))
 );
 
 CREATE UNIQUE INDEX ix_generative_models_match_criteria ON public.generative_models
-    USING btree (name_pattern, provider, is_built_in) WHERE (deleted_at IS NULL);
+    USING btree (type, name_pattern, provider, is_built_in) WHERE (deleted_at IS NULL);
 CREATE UNIQUE INDEX ix_generative_models_name_is_built_in ON public.generative_models
-    USING btree (name, is_built_in) WHERE (deleted_at IS NULL);
+    USING btree (name, is_built_in, type) WHERE (deleted_at IS NULL);
 CREATE INDEX ix_generative_models_updated_at ON public.generative_models
     USING btree (updated_at);
 
@@ -58,6 +106,24 @@ CREATE INDEX ix_generative_models_updated_at ON public.generative_models
 CREATE TABLE public.languages (
     name VARCHAR NOT NULL,
     CONSTRAINT pk_languages PRIMARY KEY (name)
+);
+
+
+-- Table: model_profiles
+-- ---------------------
+CREATE TABLE public.model_profiles (
+    id bigserial NOT NULL,
+    model_type VARCHAR NOT NULL,
+    name VARCHAR NOT NULL,
+    CONSTRAINT pk_model_profiles PRIMARY KEY (id),
+    CONSTRAINT uq_model_profiles_id_model_type
+        UNIQUE (id, model_type),
+    CONSTRAINT "ck_model_profiles_`valid_model_type`"
+        CHECK (((model_type)::text = ANY ((ARRAY[
+            'CHAT'::character varying,
+            'DECISION'::character varying
+        ])::text[]))),
+    CONSTRAINT "ck_model_profiles_`valid_name`" CHECK ((((name)::text <> ''::text) AND ((name)::text = TRIM(BOTH FROM name))))
 );
 
 
@@ -107,15 +173,19 @@ CREATE TABLE public.projects (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     trace_retention_policy_id INTEGER,
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_projects PRIMARY KEY (id),
-    CONSTRAINT uq_projects_name
-        UNIQUE (name),
     CONSTRAINT fk_projects_trace_retention_policy_id_project_trace_ret_aa47
         FOREIGN KEY (trace_retention_policy_id)
         REFERENCES public.project_trace_retention_policies (id)
         ON DELETE SET NULL
 );
 
+CREATE UNIQUE INDEX ix_projects_live_name ON public.projects
+    USING btree (name) WHERE (deleted_at IS NULL);
+CREATE INDEX ix_projects_tombstoned ON public.projects
+    USING btree (deleted_at, id) WHERE (deleted_at IS NOT NULL);
 CREATE INDEX ix_projects_trace_retention_policy_id ON public.projects
     USING btree (trace_retention_policy_id);
 
@@ -151,6 +221,7 @@ CREATE TABLE public.project_sessions (
     project_id INTEGER NOT NULL,
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE NOT NULL,
+    last_span_ingested_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_project_sessions PRIMARY KEY (id),
     CONSTRAINT uq_project_sessions_session_id
         UNIQUE (session_id),
@@ -162,6 +233,8 @@ CREATE TABLE public.project_sessions (
 
 CREATE INDEX ix_project_sessions_project_id_end_time ON public.project_sessions
     USING btree (project_id, end_time DESC);
+CREATE INDEX ix_project_sessions_project_id_last_span_ingested_at ON public.project_sessions
+    USING btree (project_id, last_span_ingested_at) WHERE (last_span_ingested_at IS NOT NULL);
 CREATE INDEX ix_project_sessions_project_id_start_time ON public.project_sessions
     USING btree (project_id, start_time DESC);
 
@@ -263,6 +336,7 @@ CREATE TABLE public.traces (
     start_time TIMESTAMP WITH TIME ZONE NOT NULL,
     end_time TIMESTAMP WITH TIME ZONE NOT NULL,
     project_session_rowid INTEGER,
+    last_span_ingested_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_traces PRIMARY KEY (id),
     CONSTRAINT uq_traces_trace_id
         UNIQUE (trace_id),
@@ -276,6 +350,8 @@ CREATE TABLE public.traces (
         ON DELETE CASCADE
 );
 
+CREATE INDEX ix_traces_project_rowid_last_span_ingested_at ON public.traces
+    USING btree (project_rowid, last_span_ingested_at) WHERE (last_span_ingested_at IS NOT NULL);
 CREATE INDEX ix_traces_project_rowid_start_time ON public.traces
     USING btree (project_rowid, start_time DESC);
 CREATE INDEX ix_traces_project_session_rowid ON public.traces
@@ -317,8 +393,6 @@ CREATE TABLE public.spans (
         ON DELETE CASCADE
 );
 
-CREATE INDEX ix_cumulative_llm_token_count_total ON public.spans
-    USING btree (((cumulative_llm_token_count_prompt + cumulative_llm_token_count_completion)));
 CREATE INDEX ix_spans_parent_id ON public.spans
     USING btree (parent_id);
 CREATE INDEX ix_spans_session_id ON public.spans
@@ -673,10 +747,60 @@ CREATE INDEX ix_datasets_dataset_labels_dataset_label_id ON public.datasets_data
     USING btree (dataset_label_id);
 
 
+-- Table: decisions
+-- ----------------
+CREATE TABLE public.decisions (
+    id bigserial NOT NULL,
+    source_decision_id BIGINT,
+    name VARCHAR NOT NULL,
+    description VARCHAR,
+    metadata JSONB NOT NULL,
+    user_id BIGINT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_decisions PRIMARY KEY (id),
+    CONSTRAINT fk_decisions_source_decision_id_decisions
+        FOREIGN KEY (source_decision_id)
+        REFERENCES public.decisions (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_decisions_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE SET NULL
+);
+
+CREATE UNIQUE INDEX ix_decisions_name ON public.decisions
+    USING btree (name);
+CREATE INDEX ix_decisions_source_decision_id ON public.decisions
+    USING btree (source_decision_id);
+CREATE INDEX ix_decisions_user_id ON public.decisions
+    USING btree (user_id);
+
+
+-- Table: decisions_decision_labels
+-- --------------------------------
+CREATE TABLE public.decisions_decision_labels (
+    decision_label_id BIGINT NOT NULL,
+    decision_id BIGINT NOT NULL,
+    CONSTRAINT pk_decisions_decision_labels PRIMARY KEY (decision_label_id, decision_id),
+    CONSTRAINT fk_decisions_decision_labels_decision_id_decisions
+        FOREIGN KEY (decision_id)
+        REFERENCES public.decisions (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_decisions_decision_labels_decision_label_id_decision_labels
+        FOREIGN KEY (decision_label_id)
+        REFERENCES public.decision_labels (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_decisions_decision_labels_decision_id ON public.decisions_decision_labels
+    USING btree (decision_id);
+
+
 -- Table: document_annotations
 -- ---------------------------
 CREATE TABLE public.document_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     span_rowid INTEGER NOT NULL,
     document_position INTEGER NOT NULL,
     name VARCHAR NOT NULL,
@@ -741,7 +865,8 @@ CREATE TABLE public.evaluators (
         CHECK (((kind)::text = ANY ((ARRAY[
             'LLM'::character varying,
             'CODE'::character varying,
-            'BUILTIN'::character varying
+            'BUILTIN'::character varying,
+            'DECISION'::character varying
         ])::text[]))),
     CONSTRAINT fk_evaluators_user_id_users
         FOREIGN KEY (user_id)
@@ -777,27 +902,28 @@ CREATE TABLE public.builtin_evaluators (
 -- -------------------------
 CREATE TABLE public.dataset_evaluators (
     id bigserial NOT NULL,
-    dataset_id BIGINT NOT NULL,
-    evaluator_id BIGINT NOT NULL,
+    dataset_id BIGINT,
+    evaluator_id BIGINT,
     name VARCHAR NOT NULL,
     description VARCHAR,
-    output_configs JSONB NOT NULL,
+    output_configs JSONB,
     input_mapping JSONB NOT NULL,
     user_id BIGINT,
     project_id BIGINT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
     CONSTRAINT pk_dataset_evaluators PRIMARY KEY (id),
-    CONSTRAINT uq_dataset_evaluators_dataset_id_name
-        UNIQUE (dataset_id, name),
+    CONSTRAINT "ck_dataset_evaluators_`valid_lifecycle`" CHECK ((((deleted_at IS NULL) AND (dataset_id IS NOT NULL) AND (evaluator_id IS NOT NULL)) OR ((deleted_at IS NOT NULL) AND (evaluator_id IS NULL)))),
     CONSTRAINT fk_dataset_evaluators_dataset_id_datasets
         FOREIGN KEY (dataset_id)
         REFERENCES public.datasets (id)
-        ON DELETE CASCADE,
+        ON DELETE SET NULL,
     CONSTRAINT fk_dataset_evaluators_evaluator_id_evaluators
         FOREIGN KEY (evaluator_id)
         REFERENCES public.evaluators (id)
-        ON DELETE CASCADE,
+        ON DELETE RESTRICT,
     CONSTRAINT fk_dataset_evaluators_project_id_projects
         FOREIGN KEY (project_id)
         REFERENCES public.projects (id)
@@ -808,10 +934,16 @@ CREATE TABLE public.dataset_evaluators (
         ON DELETE SET NULL
 );
 
+CREATE INDEX ix_dataset_evaluators_dataset_id ON public.dataset_evaluators
+    USING btree (dataset_id);
 CREATE INDEX ix_dataset_evaluators_evaluator_id ON public.dataset_evaluators
     USING btree (evaluator_id);
+CREATE UNIQUE INDEX ix_dataset_evaluators_live_name ON public.dataset_evaluators
+    USING btree (dataset_id, name) WHERE (deleted_at IS NULL);
 CREATE INDEX ix_dataset_evaluators_project_id ON public.dataset_evaluators
     USING btree (project_id);
+CREATE INDEX ix_dataset_evaluators_tombstoned ON public.dataset_evaluators
+    USING btree (deleted_at, id) WHERE (deleted_at IS NOT NULL);
 CREATE INDEX ix_dataset_evaluators_user_id ON public.dataset_evaluators
     USING btree (user_id);
 
@@ -882,7 +1014,9 @@ CREATE TABLE public.experiment_jobs (
     CONSTRAINT "ck_experiment_jobs_`valid_type`"
         CHECK (((type)::text = ANY ((ARRAY[
             'PROMPT'::character varying,
-            'EVAL_ONLY'::character varying
+            'EVAL_ONLY'::character varying,
+            'EVALUATOR'::character varying,
+            'DECISION'::character varying
         ])::text[]))),
     CONSTRAINT fk_experiment_jobs_id_experiments
         FOREIGN KEY (id)
@@ -909,6 +1043,32 @@ CREATE TABLE public.experiment_dataset_evaluators (
 
 CREATE INDEX ix_experiment_dataset_evaluators_dataset_evaluator_id ON public.experiment_dataset_evaluators
     USING btree (dataset_evaluator_id);
+
+
+-- Table: experiment_evaluator_tasks
+-- ---------------------------------
+CREATE TABLE public.experiment_evaluator_tasks (
+    id BIGINT NOT NULL,
+    type VARCHAR NOT NULL DEFAULT 'EVALUATOR'::character varying,
+    name VARCHAR NOT NULL,
+    evaluator_kind VARCHAR NOT NULL,
+    definition JSONB NOT NULL,
+    input_mapping JSONB NOT NULL,
+    output_configs JSONB NOT NULL,
+    CONSTRAINT pk_experiment_evaluator_tasks PRIMARY KEY (id),
+    CONSTRAINT "ck_experiment_evaluator_tasks_`valid_evaluator_kind`"
+        CHECK (((evaluator_kind)::text = ANY ((ARRAY[
+            'LLM'::character varying,
+            'CODE'::character varying,
+            'BUILTIN'::character varying,
+            'DECISION'::character varying
+        ])::text[]))),
+    CONSTRAINT "ck_experiment_evaluator_tasks_`valid_type`" CHECK (((type)::text = 'EVALUATOR'::text)),
+    CONSTRAINT fk_experiment_evaluator_tasks_type_experiment_jobs
+        FOREIGN KEY (type, id)
+        REFERENCES public.experiment_jobs (type, id)
+        ON DELETE CASCADE
+);
 
 
 -- Table: experiment_logs
@@ -1247,6 +1407,190 @@ CREATE TABLE public.agent_session_snapshots (
 );
 
 
+-- Table: custom_provider_model_types
+-- ----------------------------------
+CREATE TABLE public.custom_provider_model_types (
+    provider_id BIGINT NOT NULL,
+    model_type VARCHAR NOT NULL,
+    CONSTRAINT pk_custom_provider_model_types PRIMARY KEY (provider_id, model_type),
+    CONSTRAINT "ck_custom_provider_model_types_`valid_model_type`"
+        CHECK (((model_type)::text = ANY ((ARRAY[
+            'CHAT'::character varying,
+            'DECISION'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_custom_provider_model_types_provider_id_generative_m_5bba
+        FOREIGN KEY (provider_id)
+        REFERENCES public.generative_model_custom_providers (id)
+        ON DELETE CASCADE
+);
+
+
+-- Table: custom_provider_model_profiles
+-- -------------------------------------
+CREATE TABLE public.custom_provider_model_profiles (
+    provider_id BIGINT NOT NULL,
+    model_type VARCHAR NOT NULL,
+    model_profile_id BIGINT NOT NULL,
+    position INTEGER NOT NULL,
+    CONSTRAINT pk_custom_provider_model_profiles PRIMARY KEY (provider_id, model_type, position),
+    CONSTRAINT uq_custom_provider_model_profiles_model_profile_id
+        UNIQUE (model_profile_id),
+    CONSTRAINT fk_custom_provider_model_profiles_model_profile_id_mode_7839
+        FOREIGN KEY (model_profile_id, model_type)
+        REFERENCES public.model_profiles (id, model_type)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_custom_provider_model_profiles_provider_id_custom_pr_3993
+        FOREIGN KEY (provider_id, model_type)
+        REFERENCES public.custom_provider_model_types (provider_id, model_type)
+        ON DELETE CASCADE
+);
+
+
+-- Table: decision_versions
+-- ------------------------
+CREATE TABLE public.decision_versions (
+    id bigserial NOT NULL,
+    decision_id BIGINT NOT NULL,
+    description VARCHAR,
+    user_id BIGINT,
+    template_format VARCHAR NOT NULL,
+    state JSON NOT NULL,
+    questions JSONB NOT NULL,
+    model_provider VARCHAR NOT NULL,
+    model_name VARCHAR NOT NULL,
+    custom_provider_id BIGINT,
+    metadata JSONB NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_decision_versions PRIMARY KEY (id),
+    CONSTRAINT uq_decision_versions_decision_id_id
+        UNIQUE (decision_id, id),
+    CONSTRAINT "ck_decision_versions_`template_format`"
+        CHECK (((template_format)::text = ANY ((ARRAY[
+            'F_STRING'::character varying,
+            'MUSTACHE'::character varying,
+            'NONE'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_decision_versions_custom_provider_id_generative_mode_905d
+        FOREIGN KEY (custom_provider_id)
+        REFERENCES public.generative_model_custom_providers (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_decision_versions_decision_id_decisions
+        FOREIGN KEY (decision_id)
+        REFERENCES public.decisions (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_decision_versions_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX ix_decision_versions_custom_provider_id ON public.decision_versions
+    USING btree (custom_provider_id);
+CREATE INDEX ix_decision_versions_decision_id ON public.decision_versions
+    USING btree (decision_id);
+CREATE INDEX ix_decision_versions_user_id ON public.decision_versions
+    USING btree (user_id);
+
+
+-- Table: decision_version_tags
+-- ----------------------------
+CREATE TABLE public.decision_version_tags (
+    id bigserial NOT NULL,
+    name VARCHAR NOT NULL,
+    description VARCHAR,
+    decision_id BIGINT NOT NULL,
+    decision_version_id BIGINT NOT NULL,
+    user_id BIGINT,
+    CONSTRAINT pk_decision_version_tags PRIMARY KEY (id),
+    CONSTRAINT uq_decision_version_tags_name_decision_id
+        UNIQUE (name, decision_id),
+    CONSTRAINT fk_decision_version_tags_decision_id_decision_versions
+        FOREIGN KEY (decision_id, decision_version_id)
+        REFERENCES public.decision_versions (decision_id, id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_decision_version_tags_decision_id_decisions
+        FOREIGN KEY (decision_id)
+        REFERENCES public.decisions (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_decision_version_tags_user_id_users
+        FOREIGN KEY (user_id)
+        REFERENCES public.users (id)
+        ON DELETE SET NULL
+);
+
+CREATE INDEX ix_decision_version_tags_decision_id ON public.decision_version_tags
+    USING btree (decision_id);
+CREATE INDEX ix_decision_version_tags_decision_version_id ON public.decision_version_tags
+    USING btree (decision_version_id);
+CREATE INDEX ix_decision_version_tags_user_id ON public.decision_version_tags
+    USING btree (user_id);
+
+
+-- Table: decision_evaluators
+-- --------------------------
+CREATE TABLE public.decision_evaluators (
+    id BIGINT NOT NULL,
+    kind VARCHAR NOT NULL DEFAULT 'DECISION'::character varying,
+    decision_id BIGINT NOT NULL,
+    decision_version_tag_id BIGINT,
+    scoring_config JSONB NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_decision_evaluators PRIMARY KEY (id),
+    CONSTRAINT "ck_decision_evaluators_`valid_evaluator_kind`" CHECK (((kind)::text = 'DECISION'::text)),
+    CONSTRAINT fk_decision_evaluators_decision_id_decisions
+        FOREIGN KEY (decision_id)
+        REFERENCES public.decisions (id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_decision_evaluators_decision_version_tag_id_decision_f23e
+        FOREIGN KEY (decision_version_tag_id)
+        REFERENCES public.decision_version_tags (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_decision_evaluators_kind_evaluators
+        FOREIGN KEY (kind, id)
+        REFERENCES public.evaluators (kind, id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_decision_evaluators_decision_id ON public.decision_evaluators
+    USING btree (decision_id);
+CREATE INDEX ix_decision_evaluators_decision_version_tag_id ON public.decision_evaluators
+    USING btree (decision_version_tag_id);
+
+
+-- Table: experiment_decision_tasks
+-- --------------------------------
+CREATE TABLE public.experiment_decision_tasks (
+    id BIGINT NOT NULL,
+    type VARCHAR NOT NULL DEFAULT 'DECISION'::character varying,
+    model_provider VARCHAR NOT NULL,
+    model_name VARCHAR NOT NULL,
+    custom_provider_id BIGINT,
+    base_url VARCHAR,
+    config JSON NOT NULL,
+    decision_version_id BIGINT,
+    CONSTRAINT pk_experiment_decision_tasks PRIMARY KEY (id),
+    CONSTRAINT "ck_experiment_decision_tasks_`custom_provider_or_base_url`" CHECK ((NOT ((custom_provider_id IS NOT NULL) AND (base_url IS NOT NULL)))),
+    CONSTRAINT "ck_experiment_decision_tasks_`valid_type`" CHECK (((type)::text = 'DECISION'::text)),
+    CONSTRAINT fk_experiment_decision_tasks_custom_provider_id_generat_4f71
+        FOREIGN KEY (custom_provider_id)
+        REFERENCES public.generative_model_custom_providers (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_experiment_decision_tasks_decision_version_id_decisi_686f
+        FOREIGN KEY (decision_version_id)
+        REFERENCES public.decision_versions (id)
+        ON DELETE SET NULL,
+    CONSTRAINT fk_experiment_decision_tasks_type_experiment_jobs
+        FOREIGN KEY (type, id)
+        REFERENCES public.experiment_jobs (type, id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_experiment_decision_tasks_custom_provider_id ON public.experiment_decision_tasks
+    USING btree (custom_provider_id);
+CREATE INDEX ix_experiment_decision_tasks_decision_version_id ON public.experiment_decision_tasks
+    USING btree (decision_version_id);
+
+
 -- Table: oauth2_authorization_codes
 -- ---------------------------------
 CREATE TABLE public.oauth2_authorization_codes (
@@ -1327,6 +1671,239 @@ CREATE INDEX ix_password_reset_tokens_expires_at ON public.password_reset_tokens
     USING btree (expires_at);
 CREATE UNIQUE INDEX ix_password_reset_tokens_user_id ON public.password_reset_tokens
     USING btree (user_id);
+
+
+-- Table: project_evaluators
+-- -------------------------
+CREATE TABLE public.project_evaluators (
+    id bigserial NOT NULL,
+    project_id BIGINT NOT NULL,
+    evaluator_id BIGINT,
+    trace_project_id BIGINT NOT NULL,
+    name VARCHAR NOT NULL,
+    filter_condition VARCHAR NOT NULL DEFAULT ''::character varying,
+    sampling_rate DOUBLE PRECISION NOT NULL,
+    evaluation_target VARCHAR NOT NULL,
+    evaluation_delay_seconds INTEGER NOT NULL,
+    input_mapping JSONB,
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    tracing_enabled BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMP WITH TIME ZONE,
+    cleanup_retry_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_project_evaluators PRIMARY KEY (id),
+    CONSTRAINT "ck_project_evaluators_`valid_evaluation_delay_seconds`" CHECK (((((evaluation_target)::text = 'SPAN'::text) AND (evaluation_delay_seconds = 0)) OR (((evaluation_target)::text <> 'SPAN'::text) AND (evaluation_delay_seconds >= 10)))),
+    CONSTRAINT "ck_project_evaluators_`valid_evaluation_target`"
+        CHECK (((evaluation_target)::text = ANY ((ARRAY[
+            'SPAN'::character varying,
+            'TRACE'::character varying,
+            'SESSION'::character varying
+        ])::text[]))),
+    CONSTRAINT "ck_project_evaluators_`valid_lifecycle`" CHECK ((((deleted_at IS NULL) AND (evaluator_id IS NOT NULL)) OR ((deleted_at IS NOT NULL) AND (evaluator_id IS NULL)))),
+    CONSTRAINT "ck_project_evaluators_`valid_sampling_rate`" CHECK ((((0.0)::double precision <= sampling_rate) AND (sampling_rate <= (1.0)::double precision))),
+    CONSTRAINT fk_project_evaluators_evaluator_id_evaluators
+        FOREIGN KEY (evaluator_id)
+        REFERENCES public.evaluators (id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_project_evaluators_project_id_projects
+        FOREIGN KEY (project_id)
+        REFERENCES public.projects (id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_project_evaluators_trace_project_id_projects
+        FOREIGN KEY (trace_project_id)
+        REFERENCES public.projects (id)
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX ix_project_evaluators_evaluator_id ON public.project_evaluators
+    USING btree (evaluator_id);
+CREATE UNIQUE INDEX ix_project_evaluators_live_name ON public.project_evaluators
+    USING btree (project_id, name) WHERE (deleted_at IS NULL);
+CREATE INDEX ix_project_evaluators_project_id ON public.project_evaluators
+    USING btree (project_id);
+CREATE INDEX ix_project_evaluators_tombstoned ON public.project_evaluators
+    USING btree (deleted_at, id) WHERE (deleted_at IS NOT NULL);
+CREATE INDEX ix_project_evaluators_trace_project_id ON public.project_evaluators
+    USING btree (trace_project_id);
+
+
+-- Table: eval_session_work_units
+-- ------------------------------
+CREATE TABLE public.eval_session_work_units (
+    id bigserial NOT NULL,
+    project_session_rowid BIGINT NOT NULL,
+    project_evaluator_id BIGINT NOT NULL,
+    decided_through TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR NOT NULL DEFAULT 'PENDING'::character varying,
+    claimed_at TIMESTAMP WITH TIME ZONE,
+    claimed_by VARCHAR,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    error VARCHAR,
+    cooldown_until TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_eval_session_work_units PRIMARY KEY (id),
+    CONSTRAINT uq_eval_session_work_units_project_session_rowid_projec_ac67
+        UNIQUE (project_session_rowid, project_evaluator_id),
+    CONSTRAINT "ck_eval_session_work_units_`valid_eval_work_status`"
+        CHECK (((status)::text = ANY ((ARRAY[
+            'PENDING'::character varying,
+            'RUNNING'::character varying,
+            'ERROR'::character varying,
+            'DONE'::character varying,
+            'FAILED'::character varying,
+            'EXPIRED'::character varying,
+            'DROPPED'::character varying,
+            'CONTENT_LOST'::character varying,
+            'FILTERED_OUT'::character varying,
+            'SAMPLED_OUT'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_eval_session_work_units_project_evaluator_id_project_4b8e
+        FOREIGN KEY (project_evaluator_id)
+        REFERENCES public.project_evaluators (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_eval_session_work_units_project_session_rowid_projec_ed73
+        FOREIGN KEY (project_session_rowid)
+        REFERENCES public.project_sessions (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_eval_session_work_units_claimable ON public.eval_session_work_units
+    USING btree (status, id, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_session_work_units_project_evaluator_done ON public.eval_session_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = 'DONE'::text);
+CREATE INDEX ix_eval_session_work_units_project_evaluator_failed ON public.eval_session_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = ANY ((ARRAY['FAILED'::character varying, 'EXPIRED'::character varying])::text[]));
+CREATE INDEX ix_eval_session_work_units_project_evaluator_id ON public.eval_session_work_units
+    USING btree (project_evaluator_id);
+CREATE INDEX ix_eval_session_work_units_project_evaluator_live ON public.eval_session_work_units
+    USING btree (project_evaluator_id, status, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_session_work_units_terminal ON public.eval_session_work_units
+    USING btree (updated_at) WHERE ((status)::text = ANY ((ARRAY['DONE'::character varying, 'FAILED'::character varying, 'EXPIRED'::character varying, 'DROPPED'::character varying, 'CONTENT_LOST'::character varying])::text[]));
+
+
+-- Table: eval_trace_work_units
+-- ----------------------------
+CREATE TABLE public.eval_trace_work_units (
+    id bigserial NOT NULL,
+    trace_rowid BIGINT NOT NULL,
+    project_evaluator_id BIGINT NOT NULL,
+    decided_through TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR NOT NULL DEFAULT 'PENDING'::character varying,
+    claimed_at TIMESTAMP WITH TIME ZONE,
+    claimed_by VARCHAR,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    error VARCHAR,
+    cooldown_until TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_eval_trace_work_units PRIMARY KEY (id),
+    CONSTRAINT uq_eval_trace_work_units_trace_rowid_project_evaluator_id
+        UNIQUE (trace_rowid, project_evaluator_id),
+    CONSTRAINT "ck_eval_trace_work_units_`valid_eval_work_status`"
+        CHECK (((status)::text = ANY ((ARRAY[
+            'PENDING'::character varying,
+            'RUNNING'::character varying,
+            'ERROR'::character varying,
+            'DONE'::character varying,
+            'FAILED'::character varying,
+            'EXPIRED'::character varying,
+            'DROPPED'::character varying,
+            'CONTENT_LOST'::character varying,
+            'FILTERED_OUT'::character varying,
+            'SAMPLED_OUT'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_eval_trace_work_units_project_evaluator_id_project_e_3bcd
+        FOREIGN KEY (project_evaluator_id)
+        REFERENCES public.project_evaluators (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_eval_trace_work_units_trace_rowid_traces
+        FOREIGN KEY (trace_rowid)
+        REFERENCES public.traces (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_eval_trace_work_units_claimable ON public.eval_trace_work_units
+    USING btree (status, id, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_trace_work_units_project_evaluator_done ON public.eval_trace_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = 'DONE'::text);
+CREATE INDEX ix_eval_trace_work_units_project_evaluator_failed ON public.eval_trace_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = ANY ((ARRAY['FAILED'::character varying, 'EXPIRED'::character varying])::text[]));
+CREATE INDEX ix_eval_trace_work_units_project_evaluator_id ON public.eval_trace_work_units
+    USING btree (project_evaluator_id);
+CREATE INDEX ix_eval_trace_work_units_project_evaluator_live ON public.eval_trace_work_units
+    USING btree (project_evaluator_id, status, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_trace_work_units_terminal ON public.eval_trace_work_units
+    USING btree (updated_at) WHERE ((status)::text = ANY ((ARRAY['DONE'::character varying, 'FAILED'::character varying, 'EXPIRED'::character varying, 'DROPPED'::character varying, 'CONTENT_LOST'::character varying])::text[]));
+
+
+-- Table: eval_work_units
+-- ----------------------
+CREATE TABLE public.eval_work_units (
+    id bigserial NOT NULL,
+    span_rowid BIGINT NOT NULL,
+    project_evaluator_id BIGINT NOT NULL,
+    status VARCHAR NOT NULL DEFAULT 'PENDING'::character varying,
+    claimed_at TIMESTAMP WITH TIME ZONE,
+    claimed_by VARCHAR,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    error VARCHAR,
+    cooldown_until TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_eval_work_units PRIMARY KEY (id),
+    CONSTRAINT uq_eval_work_units_span_rowid_project_evaluator_id
+        UNIQUE (span_rowid, project_evaluator_id),
+    CONSTRAINT "ck_eval_work_units_`valid_eval_work_status`"
+        CHECK (((status)::text = ANY ((ARRAY[
+            'PENDING'::character varying,
+            'RUNNING'::character varying,
+            'ERROR'::character varying,
+            'DONE'::character varying,
+            'FAILED'::character varying,
+            'EXPIRED'::character varying,
+            'DROPPED'::character varying,
+            'CONTENT_LOST'::character varying,
+            'FILTERED_OUT'::character varying,
+            'SAMPLED_OUT'::character varying
+        ])::text[]))),
+    CONSTRAINT fk_eval_work_units_project_evaluator_id_project_evaluators
+        FOREIGN KEY (project_evaluator_id)
+        REFERENCES public.project_evaluators (id)
+        ON DELETE CASCADE,
+    CONSTRAINT fk_eval_work_units_span_rowid_spans
+        FOREIGN KEY (span_rowid)
+        REFERENCES public.spans (id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX ix_eval_work_units_claimable ON public.eval_work_units
+    USING btree (status, id, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_work_units_project_evaluator_done ON public.eval_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = 'DONE'::text);
+CREATE INDEX ix_eval_work_units_project_evaluator_failed ON public.eval_work_units
+    USING btree (project_evaluator_id, updated_at) WHERE ((status)::text = ANY ((ARRAY['FAILED'::character varying, 'EXPIRED'::character varying])::text[]));
+CREATE INDEX ix_eval_work_units_project_evaluator_id ON public.eval_work_units
+    USING btree (project_evaluator_id);
+CREATE INDEX ix_eval_work_units_project_evaluator_live ON public.eval_work_units
+    USING btree (project_evaluator_id, status, created_at) WHERE ((status)::text = ANY ((ARRAY['PENDING'::character varying, 'RUNNING'::character varying, 'ERROR'::character varying])::text[]));
+CREATE INDEX ix_eval_work_units_terminal ON public.eval_work_units
+    USING btree (updated_at) WHERE ((status)::text = ANY ((ARRAY['DONE'::character varying, 'FAILED'::character varying, 'EXPIRED'::character varying, 'DROPPED'::character varying, 'CONTENT_LOST'::character varying])::text[]));
+
+
+-- Table: project_evaluator_state
+-- ------------------------------
+CREATE TABLE public.project_evaluator_state (
+    project_evaluator_id BIGINT NOT NULL,
+    span_start_rowid BIGINT,
+    swept_through_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_project_evaluator_state PRIMARY KEY (project_evaluator_id),
+    CONSTRAINT fk_project_evaluator_state_project_evaluator_id_project_8f39
+        FOREIGN KEY (project_evaluator_id)
+        REFERENCES public.project_evaluators (id)
+        ON DELETE CASCADE
+);
 
 
 -- Table: project_session_annotations
@@ -1513,6 +2090,7 @@ CREATE TABLE public.llm_evaluators (
     prompt_version_tag_id BIGINT,
     output_configs JSONB NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    input_schema JSONB,
     CONSTRAINT pk_llm_evaluators PRIMARY KEY (id),
     CONSTRAINT "ck_llm_evaluators_`valid_evaluator_kind`" CHECK (((kind)::text = 'LLM'::text)),
     CONSTRAINT fk_llm_evaluators_kind_evaluators
@@ -1662,6 +2240,7 @@ CREATE TABLE public.code_evaluators (
     input_mapping JSONB NOT NULL DEFAULT '{"path_mapping": {}, "literal_mapping": {}}',
     output_configs JSONB NOT NULL DEFAULT '[]'::jsonb,
     sandbox_config_id BIGINT,
+    input_schema JSONB,
     CONSTRAINT pk_code_evaluators PRIMARY KEY (id),
     CONSTRAINT "ck_code_evaluators_`valid_evaluator_kind`" CHECK (((kind)::text = 'CODE'::text)),
     CONSTRAINT fk_code_evaluators_kind_evaluators
@@ -1733,7 +2312,7 @@ CREATE INDEX ix_secrets_user_id ON public.secrets
 -- Table: span_annotations
 -- -----------------------
 CREATE TABLE public.span_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     span_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,
@@ -1799,7 +2378,7 @@ CREATE INDEX ix_system_settings_updated_at ON public.system_settings
 -- Table: trace_annotations
 -- ------------------------
 CREATE TABLE public.trace_annotations (
-    id serial NOT NULL,
+    id bigserial NOT NULL,
     trace_rowid INTEGER NOT NULL,
     name VARCHAR NOT NULL,
     label VARCHAR,

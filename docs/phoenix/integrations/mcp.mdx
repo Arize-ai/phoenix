@@ -141,13 +141,13 @@ Which experiments ran on my agent-inputs dataset this week, and how did their sc
 
 On a fresh Phoenix, ask it to list your projects; it returns one, `default`.
 
-The server also serves four Phoenix [skills](/docs/phoenix/integrations/developer-tools/skills): `phoenix-error-analysis`, `phoenix-evals`, `phoenix-harbor`, and `phoenix-tracing`. Your agent loads one with `load_skill` when a task needs it. The skills ship with Phoenix, so they match the version of the server you connect to.
+The server also serves the Phoenix [skills](/docs/phoenix/integrations/developer-tools/skills), every public skill except `phoenix-cli`. The skills ship with Phoenix, so they match the version of the server you connect to. If your agent supports [MCP skills](#skills), it lists and loads them itself. Otherwise it loads one with `load_skill` when a task needs it.
 
 ## Learn more
 
 - [Connect Your Coding Agent](/docs/phoenix/integrations/developer-tools/coding-agents): the install for each agent, and the [plugins](/docs/phoenix/integrations/developer-tools/coding-agents#plugins) that register this server.
 - [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli): optional, for running `px` commands in a terminal, in scripts, or in CI.
-- [Skills](/docs/phoenix/integrations/developer-tools/skills): what `load_skill` serves.
+- [Skills](/docs/phoenix/integrations/developer-tools/skills): the skills this server serves.
 - [API Keys](/docs/phoenix/settings/api-keys): for clients that cannot log in through a browser.
 
 ## Reference
@@ -191,6 +191,13 @@ By default the server exposes seven **code-mode** tools for discovering and comp
 | `load_skill_reference` | Load a reference file from a skill already loaded with `load_skill` |
 
 The catalog is generated from the [Phoenix REST API](/docs/phoenix/sdk-api-reference/rest-api/overview), so it always matches your Phoenix version. Alongside those operations it carries two query surfaces: `describeSqlSchema` and `executeSql` run read-only analytics SQL over telemetry, datasets, and experiments, and `describeGraphqlSchema` and `executeGraphqlQuery` run read-only queries against Phoenix's GraphQL schema, reaching data the REST API does not cover. On a deployment that can write, `executeGraphqlMutation` runs GraphQL mutations too; see [Security](#security-and-troubleshooting). `execute` runs Python in [Monty](https://github.com/pydantic/monty), Pydantic's sandboxed interpreter; see [Security](#security-and-troubleshooting) for its limits. `PHOENIX_ENABLE_MCP_CODE_MODE=false` turns code mode off and exposes each operation as its own tool.
+
+### Skills
+
+The server serves its skills in two ways:
+
+- **MCP Skills extension.** On the 2026-07-28 protocol, the server declares the [`io.modelcontextprotocol/skills`](https://modelcontextprotocol.io/extensions/skills/overview) extension. Each skill serves its `SKILL.md` and the files under `references/`. `skills/list` and `skills/get` list each of these files with its SHA-256 digest and size, and each file is a `skill://<name>/...` resource. Agents that support the extension, such as [VS Code](https://code.visualstudio.com/updates/v1_147) and [Claude Code](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers), list and load these skills themselves. See their docs for the versions, settings, and plan requirements.
+- **`load_skill` tools.** For other agents, `load_skill` returns the same `SKILL.md`, and `load_skill_reference` returns the same files under `references/`. The server instructions list each skill with its description, give its `skill://` location, and tell the agent to use its own skill support first.
 
 ### Server configuration
 

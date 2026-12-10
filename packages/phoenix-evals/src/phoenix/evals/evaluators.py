@@ -25,14 +25,21 @@ from typing import (
 import pandas as pd
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from pydantic import BaseModel, BeforeValidator, ValidationError, create_model
-from typing_extensions import Annotated, Mapping, TypeVar
+from typing_extensions import Annotated, Mapping, NotRequired, TypedDict, TypeVar
 
 from phoenix.evals.executors import AsyncExecutor, ExecutionDetails, SyncExecutor
 
+from ._criteria import (
+    ClassificationCriterion,
+    ClassificationFailure,
+    ClassificationResponse,
+    Description,
+    Label,
+    Name,
+)
 from .decision import DecisionModel
 from .llm import LLM, PromptLike
 from .llm.prompts import PromptTemplate, Template
-from .llm.types import ObjectGenerationMethod
 from .tracing import trace
 from .utils import (
     _deprecate_positional_args,
@@ -54,6 +61,13 @@ def _coerce_to_str(value: Any) -> str:
 
 
 EnforcedString = Annotated[str, BeforeValidator(_coerce_to_str)]
+
+
+def _convert_numpy_scalar(value: Any) -> Any:
+    """Convert a NumPy scalar (np.int64, np.float32, np.bool_, ...) to its Python type."""
+    if type(value).__module__ == "numpy" and hasattr(value, "item"):
+        return value.item()
+    return value
 
 
 def _smart_string_coerce(value: Any) -> str:
@@ -272,6 +286,108 @@ class Score:
         print(json.dumps(score_dict, indent=indent))
 
 
+class Criterion(TypedDict):
+    """A single classification question within a (possibly multi-criterion) evaluator.
+
+    Each criterion produces one :class:`Score`. Use the ``_criterion_*`` helpers in this module
+    to read derived values (label list, backend labels) and :func:`_validate_criterion` to
+    validate one.
+
+    Keys:
+        name: The criterion name; used as the resulting ``Score.name``.
+        instruction: Instructions for this criterion as a whole (the question). May be empty.
+        labels: Each label mapped to its description, or ``None`` when the label has none.
+        score_map: Each label mapped to its numeric score, or ``None`` when the criterion has no
+            scores (a bare label list). When present, its keys match ``labels``.
+        direction: Optional per-criterion score direction. When absent or ``None``, the
+            evaluator's direction is used.
+    """
+
+    name: str
+    instruction: str
+    labels: Dict[Label, Description]
+    score_map: NotRequired[Dict[Label, Union[float, int]]]
+    direction: NotRequired[DirectionType]
+
+
+def _validate_criterion(criterion: Criterion) -> None:
+    """Validate a criterion's labels and score map"""
+    name = criterion["name"]
+    labels = criterion["labels"]
+    if not isinstance(labels, dict):
+        raise ValueError(
+            f"Criterion '{name}' labels must be a label->description dict, "
+            f"got {type(labels).__name__}."
+        )
+    if not labels:
+        raise ValueError(f"Criterion '{name}' must define at least one label.")
+    if not all(isinstance(label, str) for label in labels):
+        raise ValueError(f"Criterion '{name}' labels must be strings.")
+    score_map = criterion.get("score_map")
+    if score_map is not None:
+        unknown = set(score_map) - set(labels)
+        if unknown:
+            raise ValueError(
+                f"Criterion '{name}' score_map has labels not in labels: {sorted(unknown)}."
+            )
+
+
+def _criterion_labels(criterion: Criterion) -> List[str]:
+    """The label strings for this criterion."""
+    return list(criterion["labels"].keys())
+
+
+def _criterion_label_score_map(criterion: Criterion) -> Optional[Dict[str, Union[float, int]]]:
+    """Mapping of label to score, or ``None`` when the criterion has no scores."""
+    return criterion.get("score_map")
+
+
+class EvaluatorDescription(TypedDict):
+    """The JSON-serializable description returned by :meth:`Evaluator.describe`.
+
+    Keys:
+        name: The evaluator's name.
+        kind: The evaluator's kind (human/llm/heuristic/code), or ``None``.
+        direction: The evaluator's default score direction.
+        input_schema: A JSON Schema of the fields the evaluator consumes (the prompt-template
+            variables), or a placeholder when none could be inferred. Typed ``Any`` for now.
+        criteria: The classification criteria this evaluator scores (empty for
+            non-classification evaluators).
+    """
+
+    name: str
+    kind: Optional[KindType]
+    direction: DirectionType
+    input_schema: Any
+    criteria: List[Criterion]
+
+
+def _choices_to_labels_and_score_map(
+    choices: Union[List[str], Dict[str, Union[float, int, Tuple[Union[float, int], str]]]],
+) -> Tuple[Dict[Label, Description], Optional[Dict[Label, Union[float, int]]]]:
+    """Turn the ergonomic ``choices`` input (a label list, a ``label -> score`` dict, or a
+    ``label -> (score, description)`` dict) into a criterion's ``labels`` and ``score_map``."""
+    if isinstance(choices, list):
+        return {label: None for label in choices}, None
+    labels: Dict[Label, Description] = {}
+    score_map: Dict[Label, Union[float, int]] = {}
+    for label, value in choices.items():
+        if isinstance(value, tuple):
+            score_map[label], labels[label] = value[0], value[1]
+        else:
+            score_map[label], labels[label] = value, None
+    return labels, score_map
+
+
+def _is_criteria_list(choices: Any) -> bool:
+    """True when ``choices`` is the multi-criterion format (a list of criterion dicts)."""
+    return (
+        isinstance(choices, list)
+        and len(choices) > 0
+        and all(isinstance(choice, dict) and "labels" in choice for choice in choices)
+    )
+
+
 def _add_trace_id_to_scores(scores: List[Score], trace_id: Optional[str]) -> List[Score]:
     """Add trace_id to Score metadata."""
     if not trace_id:
@@ -295,8 +411,7 @@ def _add_trace_id_to_scores(scores: List[Score], trace_id: Optional[str]) -> Lis
 
 def to_thread(fn: Callable[..., Any]) -> Callable[..., Any]:
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, lambda: fn(*args, **kwargs))
+        return await asyncio.to_thread(fn, *args, **kwargs)
 
     return wrapper
 
@@ -307,7 +422,7 @@ class Evaluator(ABC):
     Core abstraction for evaluators.
 
     Supports single-record synchronous (`evaluate`) and asynchronous (`async_evaluate`) modes with
-    optional per-call field_mapping.
+    optional per-call input_mapping.
 
     Note: Subclasses must implement either the `_evaluate` or `_async_evaluate` method.
     Implementing both methods is recommended.
@@ -488,15 +603,20 @@ class Evaluator(ABC):
 
     # --- Introspection helpers ---
 
-    def describe(self) -> Dict[str, Any]:
+    def _describe_criteria(self) -> List[Criterion]:
+        """The classification criteria this evaluator scores, one per produced Score. Only
+        classification evaluators have criteria; the default is empty."""
+        return []
+
+    def describe(self) -> "EvaluatorDescription":
         """
-        Return a JSON-serializable description of the evaluator, including
-        its name, kind, direction, and input fields derived from the
-        Pydantic input schema when available.
+        Return a JSON-serializable description of the evaluator: its name, kind, direction,
+        the input fields derived from the Pydantic input schema when available, and the
+        ``criteria`` it classifies (empty for non-classification evaluators).
         """
         # TODO add other serializable properties from subclasses
         if self.input_schema is not None:
-            schema = self.input_schema.model_json_schema()
+            schema: Any = self.input_schema.model_json_schema()
         else:
             schema = {"unspecified": {"type": "any", "required": False}}
         return {
@@ -504,6 +624,7 @@ class Evaluator(ABC):
             "kind": self.kind,
             "direction": self.direction,
             "input_schema": schema,
+            "criteria": self._describe_criteria(),
         }
 
 
@@ -517,21 +638,26 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
     Base LLM evaluator that infers required input fields from its prompt template and
     constructs a default Pydantic input schema when none is supplied.
 
+    Generic over the judge type ``_ModelT`` — an `LLM` or a `DecisionModel` (defaults to
+    `LLM`) — which subclasses fix to the judge type they accept.
+
     Note: Subclasses must implement either the `_evaluate` or `_async_evaluate` method.
     Implementing both methods is recommended.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation.
+        llm: The judge used for evaluation — the generic type parameter ``_ModelT``
+            (defaults to `LLM`); subclasses may specialize it to an `LLM`, a `DecisionModel`,
+            or a union of both.
         prompt_template: The prompt template with placeholders for required fields; used to infer
             required variables. Can be either a string template or a list of message dictionaries
             (for chat-based models).
-        schema: Optional tool/JSON schema for structured output when supported by the LLM.
+        schema: Optional tool/JSON schema for structured output when supported by the judge.
         input_schema: Optional Pydantic model describing/validating inputs. If not provided,
             a model is dynamically created from the prompt variables (all str, required).
         direction: The score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".
-        **kwargs: Invocation parameters forwarded to the LLM client
+        **kwargs: Invocation parameters forwarded to the underlying model client
     """
 
     def __init__(
@@ -606,15 +732,18 @@ class LLMEvaluator(Evaluator, Generic[_ModelT]):
 # --- LLM ClassificationEvaluator ---
 class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
     """
-    LLM-based evaluator for classification-style judgements.
+    Evaluator for classification-style judgements, backed by an `LLM` or a `DecisionModel`.
 
-    Supports label-only or label+score mappings, and returns explanations by default.
-    Note: Requires the LLM to have tool calling or structured output capabilities.
+    Supports label-only or label+score mappings. When backed by an `LLM`, returns an
+    explanation by default and requires a model with tool calling or structured output
+    capabilities; a `DecisionModel` answers through a typed choices API and returns a label
+    with probabilities, and sometimes confidence, but no explanation.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation. Must support tool calling or
-            structured output for reliable classification.
+        llm: The `LLM` or `DecisionModel` used for evaluation. An `LLM` judge must support
+            tool calling or structured output for reliable classification; a `DecisionModel`
+            answers through a typed choices API, so this does not apply.
         prompt_template: The prompt template with placeholders for required input fields.
             Can be either a string template or a list of message dictionaries (for chat-based
             models). Template variables are inferred automatically.
@@ -628,12 +757,13 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
                 "negative": (0.0, "Negative sentiment")}). Not recommended as LLMs do not
                 reliably follow this schema.
         include_explanation: Whether to request explanations for classification decisions.
-            Defaults to True in accordance with best practices.
+            Defaults to True in accordance with best practices. Ignored by decision models,
+            which never return an explanation.
         input_schema: Optional Pydantic model for input validation. If not provided,
             a model is automatically created from prompt template variables.
         direction: Score optimization direction ("maximize" or "minimize"). Defaults to
             "maximize".
-        **kwargs: Invocation parameters forwarded to the LLM client
+        **kwargs: Invocation parameters forwarded to the model client
 
     Returns:
         List[Score]: A list containing a single Score object with the classification
@@ -707,7 +837,10 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
         llm: Union[LLM, DecisionModel],
         prompt_template: Union[PromptLike, PromptTemplate, Template],
         choices: Union[
-            List[str], Dict[str, Union[float, int]], Dict[str, Tuple[Union[float, int], str]]
+            List[str],
+            Dict[str, Union[float, int]],
+            Dict[str, Tuple[Union[float, int], str]],
+            List[Criterion],
         ],
         include_explanation: bool = True,
         input_schema: Optional[type[BaseModel]] = None,
@@ -723,112 +856,166 @@ class ClassificationEvaluator(LLMEvaluator[Union[LLM, DecisionModel]]):
             **kwargs,
         )
 
-        self.include_explanation = include_explanation
-        score_map: Optional[Dict[str, Union[float, int]]] = None
-        labels: Union[List[str], Dict[str, str]]
-        if isinstance(choices, list):
-            # Case 1: List[str]
-            score_map = None
-            labels = choices
-        else:
-            first_value = next(iter(choices.values()))
-            # Case 2: Score and description provided
-            if isinstance(first_value, tuple):
-                # Extract score and description from tuple
-                score_map = {key: value[0] for key, value in choices.items()}  # type: ignore
-                labels = {key: value[1] for key, value in choices.items()}  # type: ignore
-            # Case 3: Only score provided
-            else:
-                # Extract score and labels from dictionary
-                score_map = dict(choices)  # type: ignore
-                labels = list(choices.keys())
+        if not choices:
+            raise ValueError("Labels must be a non-empty list or dictionary.")
 
-        self.label_score_map = score_map
-        self.labels = labels
+        self.include_explanation = include_explanation
+        # Every choices format normalizes to a list of criteria and is classified through the
+        # plural backend path; a single-criterion format is just the one-criterion case.
+        self._criteria: List[Criterion] = self._normalize_choices(choices, direction)
+
+    @property
+    def criteria(self) -> List[Criterion]:
+        """The normalised list of criteria this evaluator classifies (one Score each)."""
+        return self._criteria
+
+    def _describe_criteria(self) -> List[Criterion]:
+        return list(self._criteria)
+
+    def _normalize_choices(
+        self,
+        choices: Union[
+            List[str],
+            Dict[str, Union[float, int]],
+            Dict[str, Tuple[Union[float, int], str]],
+            List[Criterion],
+        ],
+        direction: DirectionType,
+    ) -> List[Criterion]:
+        """Convert any supported `choices` format into a canonical list of Criterion."""
+        # Case 4: a list of criterion dicts.
+        if _is_criteria_list(choices):
+            criteria: List[Criterion] = []
+            for choice in cast("List[Dict[str, Any]]", choices):
+                criterion = cast(Criterion, dict(choice))  # copy so we can fill in direction
+                if not criterion.get("name") or not isinstance(criterion["name"], str):
+                    raise ValueError("Criterion name must be a non-empty string.")
+                if not criterion.get("instruction"):
+                    raise ValueError(
+                        f"Criterion '{criterion['name']}' must have a non-empty instruction; it "
+                        f"becomes the question asked about this criterion."
+                    )
+                _validate_criterion(criterion)
+                if criterion.get("direction") is None:
+                    criterion["direction"] = direction
+                criteria.append(criterion)
+            seen = [c["name"] for c in criteria]
+            duplicates = sorted({name for name in seen if seen.count(name) > 1})
+            if duplicates:
+                raise ValueError(
+                    f"Criterion names must be unique; duplicated: {duplicates}. Each criterion's "
+                    f"name keys its question and resulting Score."
+                )
+            return criteria
+
+        # Cases 1-3: a single-criterion classification named after the evaluator. The ergonomic
+        # `choices` input is normalized into the criterion's labels and score_map.
+        if isinstance(choices, list) and not all(isinstance(label, str) for label in choices):
+            raise ValueError(
+                "`choices` given as a list must be either all label strings or all "
+                "Criterion (or criterion dicts); mixing them is not supported."
+            )
+        labels, score_map = _choices_to_labels_and_score_map(
+            cast(
+                "Union[List[str], Dict[str, Union[float, int, Tuple[Union[float, int], str]]]]",
+                choices,
+            )
+        )
+        criterion = Criterion(
+            name=self.name,
+            instruction="",
+            labels=labels,
+            direction=direction,
+        )
+        if score_map is not None:
+            criterion["score_map"] = score_map
+        _validate_criterion(criterion)
+        return [criterion]
+
+    def _criteria_payload(self) -> Dict[Name, ClassificationCriterion]:
+        """The criteria as the backend-level questions sent to ``generate_classifications``,
+        keyed by criterion name."""
+        payload: Dict[Name, ClassificationCriterion] = {}
+        for criterion in self._criteria:
+            item: ClassificationCriterion = {"labels": criterion["labels"]}
+            # An empty question-level instruction is omitted so the backend uses its default.
+            if criterion["instruction"]:
+                item["instruction"] = criterion["instruction"]
+            payload[criterion["name"]] = item
+        return payload
+
+    def _failure_score(self, criterion: Criterion, failure: ClassificationFailure) -> Score:
+        """A Score for a criterion that could not be classified: no score and no label, with the
+        failure recorded in the explanation and metadata. The score stays ``None`` so that a
+        failure is never aggregated as a zero."""
+        return Score(
+            score=None,
+            name=criterion["name"],
+            label=None,
+            explanation=failure.reason,
+            metadata={"model": self.llm.model, "failure_kind": failure.kind, **failure.metadata},
+            kind=self.kind,
+            direction=criterion.get("direction"),
+        )
+
+    def _scores_from_results(self, response: ClassificationResponse) -> List[Score]:
+        """Turn one backend outcome per criterion into one Score per criterion. A criterion that
+        failed -- a ``ClassificationFailure``, or a result whose label is not one of the
+        criterion's labels -- yields a failure Score, so the other criteria's Scores are kept."""
+        scores: List[Score] = []
+        for criterion in self._criteria:
+            name = criterion["name"]
+            outcome = response.results[name]
+            if isinstance(outcome, ClassificationFailure):
+                scores.append(self._failure_score(criterion, outcome))
+                continue
+            labels = _criterion_labels(criterion)
+            label = outcome.label
+            if label not in labels:
+                invalid = ClassificationFailure(
+                    kind="invalid_label",
+                    reason=(
+                        f"ClassificationEvaluator '{name}' received invalid label "
+                        f"'{label}'. Valid labels are: {labels}."
+                    ),
+                    metadata=outcome.metadata,
+                )
+                scores.append(self._failure_score(criterion, invalid))
+                continue
+            score_map = _criterion_label_score_map(criterion)
+            score = score_map.get(label) if score_map else None
+            scores.append(
+                Score(
+                    score=score,
+                    name=name,
+                    label=label,
+                    explanation=outcome.explanation,
+                    metadata={"model": self.llm.model, **outcome.metadata},
+                    kind=self.kind,
+                    direction=criterion.get("direction"),
+                )
+            )
+        return scores
 
     def _evaluate(self, eval_input: EvalInput) -> List[Score]:
-        # Render template using PromptTemplate
         prompt_filled = self._prompt_template.render(variables=eval_input)
-
-        method = (
-            ObjectGenerationMethod.TOOL_CALLING
-            if isinstance(self.labels, dict)
-            else ObjectGenerationMethod.AUTO
-        )
-        response = self.llm.generate_classification(
+        results = self.llm.generate_classifications(
             prompt=prompt_filled,
-            labels=self.labels,
+            criteria=self._criteria_payload(),
             include_explanation=self.include_explanation,
-            method=method,
             **self.invocation_parameters,
         )
-        label = response["label"]
-        explanation = response.get("explanation", None)
-
-        # Validate that the returned label is one of the valid choices
-        valid_labels = (
-            list(self.labels) if isinstance(self.labels, list) else list(self.labels.keys())
-        )
-        if label not in valid_labels:
-            raise ValueError(
-                f"ClassificationEvaluator '{self.name}' received invalid label '{label}'. "
-                f"Valid labels are: {valid_labels}. "
-            )
-
-        score = self.label_score_map.get(label) if self.label_score_map else None
-        return [
-            Score(
-                score=score,
-                name=self.name,
-                label=label,
-                explanation=explanation,
-                metadata={"model": self.llm.model, **response.get("metadata", {})},
-                kind=self.kind,
-                direction=self.direction,
-            )
-        ]
+        return self._scores_from_results(results)
 
     async def _async_evaluate(self, eval_input: EvalInput) -> List[Score]:
-        # Render template using PromptTemplate
         prompt_filled = self._prompt_template.render(variables=eval_input)
-
-        method = (
-            ObjectGenerationMethod.TOOL_CALLING
-            if isinstance(self.labels, dict)
-            else ObjectGenerationMethod.AUTO
-        )
-        response = await self.llm.async_generate_classification(
+        results = await self.llm.async_generate_classifications(
             prompt=prompt_filled,
-            labels=self.labels,
+            criteria=self._criteria_payload(),
             include_explanation=self.include_explanation,
-            method=method,
             **self.invocation_parameters,
         )
-        label = response["label"]
-        explanation = response.get("explanation", None)
-
-        # Validate that the returned label is one of the valid choices
-        valid_labels = (
-            list(self.labels) if isinstance(self.labels, list) else list(self.labels.keys())
-        )
-        if label not in valid_labels:
-            raise ValueError(
-                f"ClassificationEvaluator '{self.name}' received invalid label '{label}'. "
-                f"Valid labels are: {valid_labels}. "
-            )
-
-        score = self.label_score_map.get(label) if self.label_score_map else None
-        return [
-            Score(
-                score=score,
-                name=self.name,
-                label=label,
-                explanation=explanation,
-                metadata={"model": self.llm.model, **response.get("metadata", {})},
-                kind=self.kind,
-                direction=self.direction,
-            )
-        ]
+        return self._scores_from_results(results)
 
 
 def create_evaluator(
@@ -966,11 +1153,17 @@ def create_evaluator(
             f"tuples of numbers, booleans, and strings. "
             f"Got: {repr(result)}"
         )
+        # NumPy scalars (e.g. np.int64, np.float32, np.bool_) are not int/float/bool instances
+        result = _convert_numpy_scalar(result)
+        if isinstance(result, tuple):
+            result = tuple(_convert_numpy_scalar(item) for item in result)
+        elif isinstance(result, dict) and "score" in result:
+            result = {**result, "score": _convert_numpy_scalar(result["score"])}
         # If already a Score object, ensure name, kind, and direction are set correctly
         if isinstance(result, Score):
             # Create a new Score with the correct name, kind, and direction
             return Score(
-                score=result.score,
+                score=_convert_numpy_scalar(result.score),
                 name=name,
                 label=result.label,
                 explanation=result.explanation,
@@ -979,14 +1172,22 @@ def create_evaluator(
                 direction=direction,
             )
 
-        # Handle tuples by processing each element
+        # Handle tuples by processing each element.
+        # bool is a subclass of int, so it must be classified before numbers.
+        # A number is the score and a bool is the label, in either order.
+        # A bool supplies the score only when the tuple has no number.
         if isinstance(result, tuple):
             tuple_score_data: Dict[str, Any] = {}
+            saw_number = False
             for item in result:
-                if isinstance(item, (int, float, bool)):
-                    tuple_score_data["score"] = float(item) if isinstance(item, bool) else item
-                    if "label" not in tuple_score_data and isinstance(item, bool):
-                        tuple_score_data["label"] = str(item)  # may get overwritten
+                if isinstance(item, bool):
+                    if "label" not in tuple_score_data:
+                        tuple_score_data["label"] = str(item)
+                    if not saw_number:
+                        tuple_score_data["score"] = float(item)
+                elif isinstance(item, (int, float)):
+                    tuple_score_data["score"] = item
+                    saw_number = True
                 elif isinstance(item, str):
                     if item.count(" ") <= LABEL_WORD_COUNT_THRESHOLD - 1:
                         tuple_score_data["label"] = item
@@ -1141,18 +1342,23 @@ def create_classifier(
     prompt_template: str,
     llm: Union[LLM, DecisionModel],
     choices: Union[
-        List[str], Dict[str, Union[float, int]], Dict[str, Tuple[Union[float, int], str]]
+        List[str],
+        Dict[str, Union[float, int]],
+        Dict[str, Tuple[Union[float, int], str]],
+        List[Criterion],
     ],
     direction: DirectionType = "maximize",
 ) -> ClassificationEvaluator:
     """
     Factory to create a `ClassificationEvaluator`.
 
-    Note: The evaluator requires the LLM to have tool calling or structured output capabilities.
+    Note: When backed by an `LLM`, the evaluator requires a model with tool calling or
+    structured output capabilities; a `DecisionModel` answers through a typed choices API,
+    so this does not apply.
 
     Args:
         name: Identifier for this evaluator and the name used in produced Scores.
-        llm: The LLM instance to use for evaluation.
+        llm: The `LLM` or `DecisionModel` used for evaluation.
         prompt_template: Prompt template string with placeholders for inputs.
         choices: One of List[str], Dict[str, number], or Dict[str, Tuple[number, str]] describing
             classification labels (and optional scores/descriptions).
@@ -1352,6 +1558,11 @@ def _prepare_dataframe_evaluation(
         evaluator_name = evaluator.name
         execution_details_col = f"{evaluator_name}_execution_details"
         result_df[execution_details_col] = [None] * len(dataframe)
+        # Re-running an evaluator replaces its previous scores; if every row fails, no new
+        # score is written, so an old column would otherwise survive next to FAILED details.
+        score_col = f"{evaluator_name}_score"
+        if score_col in result_df.columns:
+            result_df[score_col] = [None] * len(dataframe)
 
     return result_df, eval_inputs, task_inputs
 
@@ -1444,7 +1655,7 @@ def evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic dataframe evaluation::
@@ -1507,10 +1718,9 @@ def evaluate_dataframe(
             )
 
             # Check for evaluation errors
-            import json
             for idx, row in results_df.iterrows():
-                details = json.loads(row['word_count_execution_details'])
-                if details['status'] != 'success':
+                details = row['word_count_execution_details']
+                if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                     print(f"Row {idx} failed: {details['exceptions']}")
 
     Notes:
@@ -1581,8 +1791,8 @@ async def async_evaluate_dataframe(
             and passed to each evaluator.
         evaluators: List of evaluators to apply to each row. Input mapping should be
             already bound via `bind_evaluator` or column names should match evaluator input fields.
-        concurrency: Optional number of concurrent consumers. If None, uses AsyncExecutor's default
-            (3).
+        concurrency: Optional positive number of concurrent consumers. If None, uses
+            AsyncExecutor's default (3).
         tqdm_bar_format: Optional format string for the progress bar. If None, use the default
             formatter.
         hide_tqdm_bar: Optional flag to control whether to hide the progress bar. If None, the
@@ -1598,7 +1808,7 @@ async def async_evaluate_dataframe(
         For each evaluator, columns are added for:
         - "{evaluator.name}_execution_details": Details about any exceptions encountered, execution
             time, and status.
-        - "{score.name}_score": JSON-serialized Score objects for each score returned
+        - "{score.name}_score": Score objects as dictionaries for each score returned
 
     Examples:
         Basic async evaluation::
@@ -1626,7 +1836,7 @@ async def async_evaluate_dataframe(
                 results_df = await async_evaluate_dataframe(
                     dataframe=df,
                     evaluators=[text_analysis],
-                    concurrency=5  # Process up to 5 rows concurrently
+                    concurrency=5,  # Process up to 5 rows concurrently
                     hide_tqdm_bar=True,
                 )
                 return results_df
@@ -1679,11 +1889,10 @@ async def async_evaluate_dataframe(
                 )
 
                 # Check for failures
-                import json
                 failed_rows = []
                 for idx, row in results_df.iterrows():
-                    details = json.loads(row['sentiment_execution_details'])
-                    if details['status'] != 'success':
+                    details = row['sentiment_execution_details']
+                    if details['status'] not in ('COMPLETED', 'COMPLETED WITH RETRIES'):
                         failed_rows.append(idx)
 
                 print(f"Failed evaluations: {len(failed_rows)} out of {len(results_df)}")
@@ -1744,6 +1953,7 @@ __all__ = [
     "EnforcedString",
     "SmartString",
     "Score",
+    "Criterion",
     "Evaluator",
     "LLMEvaluator",
     "ClassificationEvaluator",

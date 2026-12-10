@@ -8,6 +8,8 @@ Welcome to the Phoenix Client documentation. This lightweight Python client prov
 - **[Spans](api/spans)** - Access and analyze traces, spans, and annotations
 - **[Sessions](api/sessions)** - Retrieve sessions, list sessions for a project, and annotate multi-turn conversations
 - **[Projects](api/projects)** - Organize your work with project management
+- **[Secrets](api/secrets)** - Create, rotate, and delete encrypted provider credentials
+- **[Evaluators](api/evaluators)** - Manage evaluator definitions and bind them to datasets and projects (requires Phoenix server >= 23.0.0)
 
 ## Installation
 
@@ -89,7 +91,7 @@ in a few concise bullet points that are easy for beginners to understand.
 prompt = client.prompts.create(
     name="article-bullet-summarizer",
     version=PromptVersion(
-        messages=[{"role": "user", "content": content}],
+        [{"role": "user", "content": content}],
         model_name="gpt-4o-mini",
     ),
     prompt_description="Summarize an article in a few bullet points",
@@ -431,7 +433,7 @@ updated_dataset = client.datasets.add_examples_to_dataset(
     inputs=[{"question": "How do I cancel my subscription?"}],
     outputs=[{"answer": "You can cancel your subscription in your account settings."}],
     metadata=[{"category": "subscription", "difficulty": "medium"}],
-    version_description="Add subscription questions",  # optional, Phoenix >= 21.1.0
+    version_description="Add subscription questions",  # optional, Phoenix >= 23.0.0
 )
 
 # Add examples from DataFrame
@@ -678,6 +680,8 @@ api/prompts
 api/spans
 api/sessions
 api/projects
+api/secrets
+api/evaluators
 api/helpers
 api/utils
 api/types

@@ -1001,7 +1001,7 @@ class Datasets:
                 this append creates. The dataset's own description is not changed. If the
                 dataset already has a version and the append changes no examples, no new
                 version is created and the description is ignored. Requires Phoenix
-                server >= 21.1.0.
+                server >= 23.0.0.
             timeout: Optional request timeout in seconds.
 
         Returns:
@@ -1915,7 +1915,7 @@ class AsyncDatasets:
                 this append creates. The dataset's own description is not changed. If the
                 dataset already has a version and the append changes no examples, no new
                 version is created and the description is ignored. Requires Phoenix
-                server >= 21.1.0.
+                server >= 23.0.0.
             timeout: Optional request timeout in seconds.
 
         Returns:

@@ -30,6 +30,9 @@ const modalZoom = keyframes`
   `;
 export const centeredModalCSS = css`
   --modal-width: var(--global-modal-width-M);
+  // Minimum gap kept above and below the dialog when its content would
+  // otherwise run into the edges of the screen.
+  --modal-block-margin: var(--global-dimension-size-400);
 
   &[data-size="S"] {
     --modal-width: var(--global-modal-width-S);
@@ -45,7 +48,7 @@ export const centeredModalCSS = css`
 
   &[data-size="fullscreen"] {
     --modal-width: var(--global-modal-width-FULLSCREEN);
-    --modal-fullscreen-block-margin: var(--global-dimension-size-600);
+    --modal-block-margin: var(--global-dimension-size-600);
 
     .react-aria-Dialog {
       // Fullscreen dialogs get a definite height instead of sizing to their
@@ -53,12 +56,7 @@ export const centeredModalCSS = css`
       // margins keep the top navigation and its PXI control unobstructed while
       // DialogContent pins the header and footer around its scrolling region.
       height: calc(
-        100% - var(--modal-fullscreen-block-margin) -
-          var(--modal-fullscreen-block-margin)
-      );
-      max-height: calc(
-        100% - var(--modal-fullscreen-block-margin) -
-          var(--modal-fullscreen-block-margin)
+        100% - var(--modal-block-margin) - var(--modal-block-margin)
       );
     }
   }
@@ -78,9 +76,9 @@ export const centeredModalCSS = css`
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: ${APP_MODAL_Z_INDEX};
-    // 90% gives a decent amount of padding around the dialog when it would
-    // otherwise be cut off by the edges of the screen
-    max-height: calc(100% - var(--global-dimension-size-800));
+    max-height: calc(
+      100% - var(--modal-block-margin) - var(--modal-block-margin)
+    );
     overflow: auto;
     // prevent bounce in safari when scrolling
     overscroll-behavior: contain;

@@ -31,6 +31,31 @@ await createPrompt({
 });
 ```
 
+## Target A Custom Provider
+
+Pass `customProviderId` to send a version to a custom model provider configured in Phoenix.
+
+```ts
+import {
+  createPrompt,
+  promptVersion,
+} from "@arizeai/phoenix-client/prompts";
+
+await createPrompt({
+  name: "support-response",
+  version: promptVersion({
+    modelProvider: "OPENAI",
+    modelName: "gpt-4o-mini",
+    customProviderId: "R2VuZXJhdGl2ZU1vZGVsQ3VzdG9tUHJvdmlkZXI6MQ==",
+    template: [{ role: "user", content: "Reply to {{question}}" }],
+  }),
+});
+```
+
+`modelProvider` still selects the invocation parameter format, so the provider's SDK must be able to serve it, for example an OpenAI-compatible provider for an `OPENAI` version. Phoenix refuses an incompatible provider with `422` and an unknown one with `404`. Versions read back carry the value as `custom_provider_id`.
+
+Creating a version with `customProviderId` requires a Phoenix server on 23.0.0 or later. `createPrompt` checks the server version first and throws against an older server, which would ignore the field and silently store the version with the built-in provider. Versions without `customProviderId` are not checked.
+
 ## Fetch By Selector
 
 ```ts
@@ -98,7 +123,7 @@ await deletePrompt({ prompt: { promptId: "UHJvbXB0OjE=" } });
 
 `prompt` takes the same selector style as `getPrompt`, narrowed to the two selectors that identify a prompt rather than one of its versions: `{ name }` and `{ promptId }`. Passing a version selector — `{ versionId }`, or `{ name, tag }` — rejects instead of falling back to the whole prompt, so a variable holding a version never deletes more than you named.
 
-Deletion cascades: every version of the prompt, along with its version tags and labels, is removed with it, and the deletion cannot be undone. A prompt that does not exist rejects with `Prompt not found: <identifier>`.
+Deletion cascades: every version of the prompt, along with its version tags and labels, is removed with it, and the deletion cannot be undone. A prompt that does not exist rejects with `Prompt not found: <identifier>`. A prompt that an LLM evaluator uses cannot be deleted: the server returns `409 Conflict` with the names of those evaluators, and nothing is deleted. Delete or change those evaluators first.
 
 Requires a Phoenix server on 13.20.0 or later.
 

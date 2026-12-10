@@ -281,7 +281,7 @@ export function DatasetSelectWithSplits(props: DatasetSelectWithSplitsProps) {
                         `}
                       >
                         <Text>{name}</Text>
-                        <Text color="text-700" size="XS">
+                        <Text color="text-700" size="XS" flexShrink={0}>
                           {exampleCount}{" "}
                           {exampleCount === 1 ? "example" : "examples"}
                         </Text>
@@ -330,7 +330,7 @@ export function DatasetSelectWithSplits(props: DatasetSelectWithSplitsProps) {
                         `}
                       >
                         <Text>{name}</Text>
-                        <Text color="text-700" size="XS">
+                        <Text color="text-700" size="XS" flexShrink={0}>
                           {exampleCount}{" "}
                           {exampleCount === 1 ? "example" : "examples"}
                         </Text>

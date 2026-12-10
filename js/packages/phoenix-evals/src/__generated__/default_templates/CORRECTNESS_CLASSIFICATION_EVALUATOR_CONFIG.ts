@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const CORRECTNESS_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const CORRECTNESS_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "correctness",
   description: "Assess general correctness and completeness of model outputs.",
   optimizationDirection: "MAXIMIZE",
@@ -56,4 +56,4 @@ Is the output correct or incorrect?
   "correct": 1,
   "incorrect": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

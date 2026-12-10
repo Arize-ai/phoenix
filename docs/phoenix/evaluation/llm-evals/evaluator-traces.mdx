@@ -31,13 +31,15 @@ Every evaluation execution captures:
 
 - **Input Data**: The original content being evaluated
 - **Evaluation Prompts**: The exact prompts sent to evaluator LLMs
-- **Model Responses**: Full reasoning and decision-making process
+- **Model Responses**: Generated output or the selected label and probabilities from a decision model
 - **Final Scores**: Structured evaluation results and metadata
 - **Execution Details**: Timing, retries, and performance metrics
 
-## Transparency by Design
+Decision model calls use [DECISION spans](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision). You can inspect the input, choices, and result. See [decision model tracing and cost](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#tracing-and-cost).
 
-Phoenix Evals follows the **Transparency** pillar - nothing is abstracted away. You can inspect every aspect of the evaluation process, from the raw prompts to the model's step-by-step reasoning. This transparency enables you to:
+## Inspect evaluator traces
+
+Use the recorded prompts and results to:
 
 - Tune evaluation prompts for better human alignment
 - Identify systematic biases or errors in evaluation logic

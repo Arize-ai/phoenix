@@ -8,6 +8,8 @@ on:
 
 jobs:
   changes:
+    # Fork PRs get a read-only token, so pkg-pr-new could not comment on them anyway.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       pull-requests: read
@@ -19,17 +21,20 @@ jobs:
         id: filter
         with:
           # Every publishable package is released together (see the Publish step),
-          # so a change to any one of them - or to this workflow - triggers the run.
+          # so a change to any one of them, to a StackBlitz template, or to this
+          # workflow triggers the run.
           filters: |
             packages:
               - 'js/packages/**'
+              - 'js/examples/apps/ai-sdk-agent/**'
+              - 'js/examples/apps/experiments-quickstart/**'
               - 'js/pnpm-lock.yaml'
               - 'js/pnpm-workspace.yaml'
               - '.github/workflows/typescript-packages-publish-experimental.yml'
 
   publish-experimental-packages:
     needs: changes
-    if: ${{ needs.changes.outputs.packages == 'true' }}
+    if: ${{ needs.changes.outputs.packages == 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -67,6 +72,13 @@ jobs:
       # a literal `workspace:*` in its package.json, which npm/npx reject with
       # `Unsupported URL Type "workspace:"`. Publishing the whole glob keeps every internal
       # dependency resolvable; pkg-pr-new skips any package marked private.
+      #
+      # Each --template directory becomes a StackBlitz project linked from the PR comment,
+      # with its dependencies on the packages above rewritten to the preview URLs. Keep
+      # templates small and self-contained (no workspace:* deps outside ./packages, no
+      # tsconfig that extends a repo file): StackBlitz gets only the template directory.
       - name: Publish
         working-directory: ./js
-        run: pnpx pkg-pr-new publish --pnpm ./packages/*
+        run: >-
+          pnpx pkg-pr-new publish --pnpm ./packages/*
+          --template './examples/apps/{ai-sdk-agent,experiments-quickstart}'

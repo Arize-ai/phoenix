@@ -90,7 +90,7 @@ The choice between diff-and-replace and append is determined by which method you
 
 Each call to `add_examples_to_dataset` that changes the dataset creates a new dataset version. Pass `version_description` to record why you made the change. The description goes on the new dataset version only. The dataset's own description does not change.
 
-This feature requires Phoenix `>= 21.1.0`. See [Compatibility With Older Servers](#compatibility-with-older-servers).
+This feature requires Phoenix `>= 23.0.0`. See [Compatibility With Older Servers](#compatibility-with-older-servers).
 
 ```python
 from phoenix.client import Client
@@ -118,7 +118,7 @@ for version in client.datasets.get_dataset_versions(dataset="my-eval-dataset"):
 
 Diffing requires Phoenix `>= 15.0.0`. Against older servers the client falls back to a plain create and emits a `UserWarning`. The fallback succeeds when the dataset does not yet exist, but if a dataset with that name is already on the server, the create is rejected with a name conflict. For the diff-and-update workflow you must be running Phoenix `>= 15.0.0`.
 
-`version_description` requires Phoenix `>= 21.1.0`. If the server is older than 21.1.0, the client raises a `PhoenixException` before it uploads anything.
+`version_description` requires Phoenix `>= 23.0.0`. If the server is older than 23.0.0, the client raises a `PhoenixException` before it uploads anything.
 
 ## Return Value
 

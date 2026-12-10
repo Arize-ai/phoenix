@@ -399,6 +399,22 @@ Phoenix lets you run experiments directly from the UI using a dataset and prompt
 
 Click **Run** in the Playground. Phoenix runs your prompt across every dataset example and records results as an experiment. If your dataset has evaluators attached, Phoenix also scores each run and records the results as annotations.
 
+## Filter experiments
+
+Open a dataset's **Experiments** tab and enter an expression in **Filter experiments**. Phoenix saves the applied expression in the URL so you can share the filtered view.
+
+| To match experiments by | Enter |
+| --- | --- |
+| Text in their name or description | `"baseline" in name or "baseline" in description` |
+| A metadata value | `metadata["model"] == "gpt-5"` |
+| A nested metadata value | `metadata["config"]["temperature"] < 0.5` |
+| A Boolean metadata value | `metadata["streaming"] == True` |
+| A calculation on a metadata value | `float(metadata["score"]) * 100 > 80` |
+
+Use `and`, `or`, and parentheses to combine expressions. Text containment with `in` ignores case. Equality with `==` is case-sensitive.
+
+`metadata["model"] != "gpt-5"` excludes experiments with a missing or null `model`. To include those experiments, enter `metadata["model"] is None or metadata["model"] != "gpt-5"`.
+
 ## Set a Baseline Experiment
 
 You can mark one experiment on a dataset as the **baseline** — a persistent reference point that comparisons are measured against. Unlike selecting a baseline transiently in the compare view, this choice is saved with the dataset and survives navigation until you change or remove it.

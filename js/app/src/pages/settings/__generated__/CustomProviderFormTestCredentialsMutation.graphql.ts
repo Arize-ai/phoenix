@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<46a0a98928e05ca00500b5ccffacbb05>>
+ * @generated SignedSource<<587654b824aaff5821b99cf01187c0ed>>
  * @lightSyntaxTransform
  */
 
@@ -15,30 +15,42 @@ export type GenerativeModelCustomerProviderConfigInput = {
   azureOpenai?: never;
   googleGenai?: never;
   openai: OpenAICustomProviderConfigInput;
+  typesafe?: never;
 } | {
   anthropic?: never;
   awsBedrock?: never;
   azureOpenai: AzureOpenAICustomProviderConfigInput;
   googleGenai?: never;
   openai?: never;
+  typesafe?: never;
 } | {
   anthropic: AnthropicCustomProviderConfigInput;
   awsBedrock?: never;
   azureOpenai?: never;
   googleGenai?: never;
   openai?: never;
+  typesafe?: never;
 } | {
   anthropic?: never;
   awsBedrock: AWSBedrockCustomProviderConfigInput;
   azureOpenai?: never;
   googleGenai?: never;
   openai?: never;
+  typesafe?: never;
 } | {
   anthropic?: never;
   awsBedrock?: never;
   azureOpenai?: never;
   googleGenai: GoogleGenAICustomProviderConfigInput;
   openai?: never;
+  typesafe?: never;
+} | {
+  anthropic?: never;
+  awsBedrock?: never;
+  azureOpenai?: never;
+  googleGenai?: never;
+  openai?: never;
+  typesafe: TypeSafeCustomProviderConfigInput;
 };
 export type OpenAICustomProviderConfigInput = {
   openaiApiType?: OpenAIApiType | null;
@@ -50,9 +62,13 @@ export type OpenAIAuthenticationMethodInput = {
 };
 export type OpenAIClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
   organization?: string | null;
   project?: string | null;
+};
+export type ProviderHeaderInput = {
+  name: string;
+  value: string;
 };
 export type AzureOpenAICustomProviderConfigInput = {
   azureOpenaiAuthenticationMethod: AzureOpenAIAuthenticationMethodInput;
@@ -80,7 +96,7 @@ export type AzureOpenAIADTokenProviderInput = {
 };
 export type AzureOpenAIClientKwargsInput = {
   azureEndpoint: string;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AnthropicCustomProviderConfigInput = {
   anthropicAuthenticationMethod: AnthropicAuthenticationMethodInput;
@@ -91,7 +107,7 @@ export type AnthropicAuthenticationMethodInput = {
 };
 export type AnthropicClientKwargsInput = {
   baseUrl?: string | null;
-  defaultHeaders?: any | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
 };
 export type AWSBedrockCustomProviderConfigInput = {
   awsBedrockAuthenticationMethod: AWSBedrockAuthenticationMethodInput;
@@ -125,13 +141,39 @@ export type GoogleGenAIClientKwargsInput = {
 };
 export type GoogleGenAIHttpOptionsInput = {
   baseUrl?: string | null;
-  headers?: any | null;
+  headers?: ReadonlyArray<ProviderHeaderInput> | null;
+};
+export type TypeSafeCustomProviderConfigInput = {
+  typesafeAuthenticationMethod: TypeSafeAuthenticationMethodInput;
+  typesafeClientKwargs?: TypeSafeClientKwargsInput | null;
+};
+export type TypeSafeAuthenticationMethodInput = {
+  apiKey: string;
+};
+export type TypeSafeClientKwargsInput = {
+  baseUrl?: string | null;
+  defaultHeaders?: ReadonlyArray<ProviderHeaderInput> | null;
+};
+export type ProviderModelsInput = {
+  chat?: ModelsOfTypeInput | null;
+  decision?: ModelsOfTypeInput | null;
+};
+export type ModelsOfTypeInput = {
+  names?: ReadonlyArray<string>;
 };
 export type CustomProviderFormTestCredentialsMutation$variables = {
   input: GenerativeModelCustomerProviderConfigInput;
+  models?: ProviderModelsInput | null;
+  providerId?: string | null;
 };
 export type CustomProviderFormTestCredentialsMutation$data = {
   readonly testGenerativeModelCustomProviderCredentials: {
+    readonly chat: {
+      readonly error: string | null;
+    } | null;
+    readonly decision: {
+      readonly error: string | null;
+    } | null;
     readonly error: string | null;
   };
 };
@@ -146,9 +188,29 @@ var v0 = [
     "defaultValue": null,
     "kind": "LocalArgument",
     "name": "input"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "models"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "providerId"
   }
 ],
-v1 = [
+v1 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "error",
+  "storageKey": null
+},
+v2 = [
+  (v1/*:: as any*/)
+],
+v3 = [
   {
     "alias": null,
     "args": [
@@ -156,6 +218,16 @@ v1 = [
         "kind": "Variable",
         "name": "input",
         "variableName": "input"
+      },
+      {
+        "kind": "Variable",
+        "name": "models",
+        "variableName": "models"
+      },
+      {
+        "kind": "Variable",
+        "name": "providerId",
+        "variableName": "providerId"
       }
     ],
     "concreteType": "TestGenerativeModelCustomProviderCredentialsResult",
@@ -163,11 +235,25 @@ v1 = [
     "name": "testGenerativeModelCustomProviderCredentials",
     "plural": false,
     "selections": [
+      (v1/*:: as any*/),
       {
         "alias": null,
         "args": null,
-        "kind": "ScalarField",
-        "name": "error",
+        "concreteType": "CustomProviderModelTypeCheck",
+        "kind": "LinkedField",
+        "name": "chat",
+        "plural": false,
+        "selections": (v2/*:: as any*/),
+        "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": null,
+        "concreteType": "CustomProviderModelTypeCheck",
+        "kind": "LinkedField",
+        "name": "decision",
+        "plural": false,
+        "selections": (v2/*:: as any*/),
         "storageKey": null
       }
     ],
@@ -180,7 +266,7 @@ return {
     "kind": "Fragment",
     "metadata": null,
     "name": "CustomProviderFormTestCredentialsMutation",
-    "selections": (v1/*:: as any*/),
+    "selections": (v3/*:: as any*/),
     "type": "Mutation",
     "abstractKey": null
   },
@@ -189,19 +275,19 @@ return {
     "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
     "name": "CustomProviderFormTestCredentialsMutation",
-    "selections": (v1/*:: as any*/)
+    "selections": (v3/*:: as any*/)
   },
   "params": {
-    "cacheID": "7680aac239abb387cb84f787e2b9c2dc",
+    "cacheID": "67bc08f2c9e9f4afe20de63e4d71905b",
     "id": null,
     "metadata": {},
     "name": "CustomProviderFormTestCredentialsMutation",
     "operationKind": "mutation",
-    "text": "mutation CustomProviderFormTestCredentialsMutation(\n  $input: GenerativeModelCustomerProviderConfigInput!\n) {\n  testGenerativeModelCustomProviderCredentials(input: $input) {\n    error\n  }\n}\n"
+    "text": "mutation CustomProviderFormTestCredentialsMutation(\n  $input: GenerativeModelCustomerProviderConfigInput!\n  $models: ProviderModelsInput\n  $providerId: ID\n) {\n  testGenerativeModelCustomProviderCredentials(input: $input, models: $models, providerId: $providerId) {\n    error\n    chat {\n      error\n    }\n    decision {\n      error\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "dff7b8eedafccb0a37f2748ccb1a7be6";
+(node as any).hash = "5aa5a8d69fe69b859b2ef399819babf3";
 
 export default node;

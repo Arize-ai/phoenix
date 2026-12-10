@@ -1,19 +1,16 @@
-import { css } from "@emotion/react";
 import { useState } from "react";
 
-import { Alert } from "@phoenix/components/core/alert";
-import { Button } from "@phoenix/components/core/button";
-import {
-  DialogCloseButton,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTitleExtra,
-} from "@phoenix/components/core/dialog";
-import { EvaluatorForm } from "@phoenix/components/evaluators/EvaluatorForm";
+import { CodeEvaluatorForm } from "@phoenix/components/evaluators/CodeEvaluatorForm";
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
-import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
+import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
+import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
+import {
+  useEvaluatorStore,
+  useEvaluatorStoreInstance,
+} from "@phoenix/contexts/EvaluatorContext";
+import { jsonSchemaZodSchema } from "@phoenix/schemas";
 
 export const EditBuiltInEvaluatorDialogContent = ({
   onSubmit,
@@ -30,6 +27,9 @@ export const EditBuiltInEvaluatorDialogContent = ({
   evaluatorInputSchema: unknown;
 }) => {
   const store = useEvaluatorStoreInstance();
+  const builtInEvaluatorId = useEvaluatorStore((state) => state.evaluator.id);
+  const requiredVariables =
+    jsonSchemaZodSchema.safeParse(evaluatorInputSchema).data?.required ?? [];
   const [showValidationError, setShowValidationError] = useState(false);
   const handleSubmit = async () => {
     const isValid = await store.getState().validateAll();
@@ -41,71 +41,45 @@ export const EditBuiltInEvaluatorDialogContent = ({
     onSubmit();
   };
   return (
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>
-          {mode === "create"
-            ? "Create Built-in Code Evaluator"
-            : "Edit Built-in Code Evaluator"}
-        </DialogTitle>
-        <DialogTitleExtra>
-          <DialogCloseButton />
-        </DialogTitleExtra>
-      </DialogHeader>
-      <fieldset
-        disabled={isSubmitting}
-        css={css`
-          all: unset;
-          display: flex;
-          flex-direction: column;
-          flex: 1;
-          min-height: 0;
-          gap: var(--global-dimension-size-200);
-          overflow: auto;
-          // keep trackpad overscroll from chaining to the dialog and
-          // dragging the header/footer with it
-          overscroll-behavior: contain;
-        `}
-      >
-        {showValidationError && (
-          <Alert
-            variant="danger"
-            title="Please fix the highlighted errors before submitting."
-          />
-        )}
-        {error && (
-          <Alert
-            variant="danger"
-            title={
-              mode === "create"
-                ? "Failed to create evaluator"
-                : "Failed to update evaluator"
-            }
-          >
-            {error}
-          </Alert>
-        )}
+    <EvaluatorFormDialogContent
+      title={
+        mode === "create"
+          ? "Create Built-in Code Evaluator"
+          : "Edit Built-in Code Evaluator"
+      }
+      submitLabel={mode === "create" ? "Create" : "Update"}
+      onSubmit={() => void handleSubmit()}
+      isSubmitting={isSubmitting}
+      error={error}
+      errorTitle={
+        mode === "create"
+          ? "Failed to create evaluator"
+          : "Failed to update evaluator"
+      }
+      banner={showValidationError ? <EvaluatorValidationBanner /> : null}
+      submitButtonProps={{
+        "data-testid": "builtin-evaluator-form-submit-button",
+        "data-mode": mode,
+      }}
+      renderInputVariables={(form) => (
         <CodeEvaluatorInputVariablesProvider
           evaluatorInputSchema={evaluatorInputSchema}
         >
-          <EvaluatorForm />
+          {form}
         </CodeEvaluatorInputVariablesProvider>
-      </fieldset>
-      <DialogFooter>
-        <Button slot="close" isDisabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button
-          data-testid="builtin-evaluator-form-submit-button"
-          data-mode={mode}
-          variant="primary"
-          isDisabled={isSubmitting}
-          isPending={isSubmitting}
-          onPress={handleSubmit}
-        >
-          {mode === "create" ? "Create" : "Update"}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
+      )}
+      left={
+        <>
+          <EvaluatorNameAndDescriptionFields />
+          <CodeEvaluatorForm />
+        </>
+      }
+      right={
+        <DatasetEvaluatorTestBench
+          builtInEvaluatorId={builtInEvaluatorId}
+          requiredVariables={requiredVariables}
+        />
+      }
+    />
   );
 };

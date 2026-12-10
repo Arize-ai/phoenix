@@ -651,7 +651,7 @@ def _read_document(
 ) -> MutableMapping[str, Any] | None:
     """Parse a file with Harbor's ATIF model, or warn and return None."""
     try:
-        validated = Trajectory.model_validate_json(canonical_path.read_text())
+        validated = Trajectory.model_validate_json(canonical_path.read_text(encoding="utf-8"))
         return cast(
             MutableMapping[str, Any],
             validated.model_dump(mode="json", exclude_none=True),

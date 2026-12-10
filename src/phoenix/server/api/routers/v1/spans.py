@@ -19,7 +19,11 @@ from strawberry.relay import GlobalID
 from phoenix.config import DEFAULT_PROJECT_NAME
 from phoenix.datetime_utils import is_timezone_aware, normalize_datetime
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, get_ancestor_span_rowids
+from phoenix.db.helpers import (
+    SupportedSQLDialect,
+    delete_spans,
+    get_ancestor_span_rowids,
+)
 from phoenix.db.insertion.helpers import as_kv, insert_on_conflict
 from phoenix.server.api.helpers.annotations import get_note_identifier
 from phoenix.server.api.routers.utils import df_to_bytes
@@ -31,6 +35,7 @@ from phoenix.server.api.types.pagination import (
     Cursor,
     CursorSortColumn,
     CursorSortColumnDataType,
+    CursorSortColumnValue,
 )
 from phoenix.server.authorization import (
     is_not_locked,
@@ -610,6 +615,96 @@ class SpansResponseBody(PaginatedResponseBody[Span]):
     pass
 
 
+class GetSpanResponseBody(ResponseBody[Span]):
+    pass
+
+
+def _span_identifier_predicate(span_identifier: str) -> tuple[sa.ColumnElement[bool], str]:
+    """
+    Build the SQLAlchemy predicate that resolves a span from a path identifier.
+
+    ``span_id`` has a global ``UniqueConstraint``, so matching a raw OpenTelemetry
+    id yields at most one row across all projects.
+    """
+    try:
+        span_rowid = from_global_id_with_expected_type(
+            GlobalID.from_id(span_identifier),
+            "Span",
+        )
+        predicate = models.Span.id == span_rowid
+        error_detail = f"Span with Global ID '{span_identifier}' not found"
+    except Exception:
+        predicate = models.Span.span_id == span_identifier
+        error_detail = f"Span with span_id '{span_identifier}' not found"
+    return predicate, error_detail
+
+
+def _span_orm_to_pydantic(span_orm: models.Span, trace_id: str) -> Span:
+    """
+    Convert a ``models.Span`` ORM row into the REST ``Span`` response model.
+    """
+    # Convert events to Phoenix Event list
+    events: list[SpanEvent] = []
+    for event in span_orm.events:
+        event_time = event.get("timestamp")
+        parsed_time = None
+
+        if event_time:
+            if isinstance(event_time, datetime):
+                parsed_time = normalize_datetime(event_time, timezone.utc)
+            elif isinstance(event_time, str):
+                try:
+                    naive_time = datetime.fromisoformat(event_time)
+                    parsed_time = normalize_datetime(naive_time, timezone.utc)
+                except ValueError:
+                    # If ISO format fails, try to parse as timestamp
+                    try:
+                        parsed_time = datetime.fromtimestamp(float(event_time), tz=timezone.utc)
+                    except (ValueError, TypeError):
+                        parsed_time = datetime.now(timezone.utc)  # fallback
+            elif isinstance(event_time, (int, float)):
+                try:
+                    # Assume nanoseconds if very large, otherwise seconds
+                    if event_time > 1e12:  # nanoseconds
+                        parsed_time = datetime.fromtimestamp(
+                            event_time / 1_000_000_000, tz=timezone.utc
+                        )
+                    else:  # seconds
+                        parsed_time = datetime.fromtimestamp(event_time, tz=timezone.utc)
+                except (ValueError, OSError):
+                    parsed_time = datetime.now(timezone.utc)  # fallback
+        else:
+            parsed_time = datetime.now(timezone.utc)  # fallback
+
+        events.append(
+            SpanEvent(
+                name=event.get("name", ""),
+                timestamp=parsed_time,
+                attributes=event.get("attributes", {}),
+            )
+        )
+
+    attributes = dict(flatten(span_orm.attributes or dict(), recurse_on_sequence=True))
+    openinference_span_kind = attributes.pop("openinference.span.kind", "UNKNOWN")
+
+    return Span(
+        id=str(GlobalID("Span", str(span_orm.id))),
+        name=span_orm.name or "",
+        context=SpanContext(
+            trace_id=trace_id,
+            span_id=span_orm.span_id or "",
+        ),
+        span_kind=openinference_span_kind,
+        parent_id=span_orm.parent_id,
+        start_time=span_orm.start_time,
+        end_time=span_orm.end_time,
+        status_code=span_orm.status_code,
+        status_message=span_orm.status_message or "",
+        attributes=attributes,
+        events=events,
+    )
+
+
 # TODO: Add property details to SpanQuery schema
 @router.post(
     "/spans",
@@ -743,6 +838,22 @@ def _to_any_value(value: Any) -> OtlpAnyValue:
         return OtlpAnyValue(string_value=str(value))
 
 
+SpanSort = Literal[
+    "id",
+    "start_time",
+    "end_time",
+    "latency_ms",
+    "name",
+    "cumulative_llm_token_count_total",
+    "status_code",
+]
+SortOrder = Literal["asc", "desc"]
+
+_SORT_PARAM_DESCRIPTION = (
+    "Sort field. 'id' orders by insertion; every other field breaks ties by id."
+)
+
+
 @router.get(
     "/projects/{project_identifier}/spans/otlpv1",
     operation_id="spanSearch",
@@ -759,8 +870,13 @@ async def span_search_otlpv1(
             "it cannot contain slash (/), question mark (?), or pound sign (#) characters."
         )
     ),
-    cursor: Optional[str] = Query(default=None, description="Pagination cursor (Span Global ID)"),
+    cursor: Optional[str] = Query(
+        default=None,
+        description="Pagination cursor: the next_cursor of a previous response with the same sort",
+    ),
     limit: int = Query(default=100, gt=0, le=1000, description="Maximum number of spans to return"),
+    sort: SpanSort = Query(default="id", description=_SORT_PARAM_DESCRIPTION),
+    order: SortOrder = Query(default="desc", description="Sort direction"),
     start_time: Optional[datetime] = Query(default=None, description="Inclusive lower bound time"),
     end_time: Optional[datetime] = Query(default=None, description="Exclusive upper bound time"),
     trace_id: Optional[list[str]] = Query(
@@ -794,12 +910,14 @@ async def span_search_otlpv1(
         project = await get_project_by_identifier(session, project_identifier)
 
     project_id: int = project.id
-    order_by = [models.Span.id.desc()]
+    order_by = _span_sort_order(sort, order)
 
-    stmt = (
+    stmt: sa.Select[models.Span, str, CursorSortColumnValue] = (
         select(
             models.Span,
             models.Trace.trace_id,
+            # Cursors carry the database value: Python can round latency_ms differently than SQL.
+            _span_sort_columns(sort)[0].label("sort_value"),
         )
         .join(models.Trace, onclause=models.Trace.id == models.Span.trace_rowid)
         .where(models.Trace.project_rowid == project_id)
@@ -835,15 +953,16 @@ async def span_search_otlpv1(
 
     if cursor:
         try:
-            cursor_rowid = int(GlobalID.from_id(cursor).node_id)
-            stmt = stmt.where(models.Span.id <= cursor_rowid)
+            stmt = stmt.where(_span_page_boundary(cursor, sort, order))
         except Exception:
             raise HTTPException(status_code=422, detail="Invalid cursor")
 
     stmt = stmt.limit(limit + 1)
 
     async with request.app.state.db.read() as session:
-        rows: list[tuple[models.Span, str]] = [r async for r in await session.stream(stmt)]
+        rows: list[tuple[models.Span, str, CursorSortColumnValue]] = [
+            r async for r in await session.stream(stmt)
+        ]
 
     if not rows:
         return OtlpSpansResponseBody(next_cursor=None, data=[])
@@ -851,12 +970,12 @@ async def span_search_otlpv1(
     next_cursor: Optional[str] = None
     if len(rows) == limit + 1:
         *rows, extra = rows  # extra is first item of next page
-        span_extra, _ = extra
-        next_cursor = str(GlobalID("Span", str(span_extra.id)))
+        span_extra, _, sort_value_extra = extra
+        next_cursor = _span_next_cursor(span_extra.id, sort_value_extra, sort)
 
     # Convert ORM rows -> OTLP-style spans
     result_spans: list[OtlpSpan] = []
-    for span_orm, span_trace_id in rows:
+    for span_orm, span_trace_id, _ in rows:
         try:
             status_code_enum = StatusCode(span_orm.status_code or "UNSET")
         except ValueError:
@@ -926,15 +1045,26 @@ async def span_search_otlpv1(
     return OtlpSpansResponseBody(next_cursor=next_cursor, data=result_spans)
 
 
-SpanSort = Literal["id", "start_time"]
-SortOrder = Literal["asc", "desc"]
+# ``id`` is absent because it sorts alone and its cursor is a plain Span GlobalID.
+_SPAN_SORT_KEYS: dict[SpanSort, tuple[sa.SQLColumnExpression[Any], CursorSortColumnDataType]] = {
+    "start_time": (models.Span.start_time, CursorSortColumnDataType.DATETIME),
+    "end_time": (models.Span.end_time, CursorSortColumnDataType.DATETIME),
+    "latency_ms": (models.Span.latency_ms, CursorSortColumnDataType.FLOAT),
+    "name": (models.Span.name, CursorSortColumnDataType.STRING),
+    "cumulative_llm_token_count_total": (
+        models.Span.cumulative_llm_token_count_total,
+        CursorSortColumnDataType.INT,
+    ),
+    "status_code": (models.Span.status_code, CursorSortColumnDataType.STRING),
+}
 
 
-def _span_sort_columns(sort: SpanSort) -> list[sa.orm.InstrumentedAttribute[Any]]:
-    """Columns that order a span page; ``id`` breaks ties on ``start_time``."""
-    if sort == "start_time":
-        return [models.Span.start_time, models.Span.id]
-    return [models.Span.id]
+def _span_sort_columns(sort: SpanSort) -> list[sa.SQLColumnExpression[Any]]:
+    """Columns that order a span page; ``id`` breaks ties on every other sort."""
+    if sort == "id":
+        return [models.Span.id]
+    sort_column, _ = _SPAN_SORT_KEYS[sort]
+    return [sort_column, models.Span.id]
 
 
 def _span_sort_order(sort: SpanSort, order: SortOrder) -> list[sa.ColumnElement[Any]]:
@@ -949,16 +1079,16 @@ def _span_sort_order(sort: SpanSort, order: SortOrder) -> list[sa.ColumnElement[
 
 def _span_cursor_position(cursor: str, sort: SpanSort) -> tuple[Any, ...]:
     """Decode a page cursor into the sort-key values of the span it points at."""
-    if sort == "start_time":
-        position = Cursor.from_string(cursor)
-        if (
-            position.sort_column is None
-            or position.sort_column.type is not CursorSortColumnDataType.DATETIME
-            or not isinstance(position.sort_column.value, datetime)
-        ):
-            raise ValueError("cursor carries no start_time")
-        return (normalize_datetime(position.sort_column.value, timezone.utc), position.rowid)
-    return (int(GlobalID.from_id(cursor).node_id),)
+    if sort == "id":
+        return (int(GlobalID.from_id(cursor).node_id),)
+    position = Cursor.from_string(cursor)
+    _, cursor_type = _SPAN_SORT_KEYS[sort]
+    if position.sort_column is None or position.sort_column.type is not cursor_type:
+        raise ValueError(f"cursor carries no {sort}")
+    value = position.sort_column.value
+    if isinstance(value, datetime):
+        value = normalize_datetime(value, timezone.utc)
+    return (value, position.rowid)
 
 
 def _span_page_boundary(cursor: str, sort: SpanSort, order: SortOrder) -> sa.ColumnElement[bool]:
@@ -968,18 +1098,14 @@ def _span_page_boundary(cursor: str, sort: SpanSort, order: SortOrder) -> sa.Col
     return key >= bound if order == "asc" else key <= bound
 
 
-def _span_next_cursor(span: models.Span, sort: SpanSort) -> str:
-    """Encode ``span`` as the cursor a client sends to fetch the following page."""
-    if sort == "start_time":
-        return str(
-            Cursor(
-                rowid=span.id,
-                sort_column=CursorSortColumn(
-                    type=CursorSortColumnDataType.DATETIME, value=span.start_time
-                ),
-            )
-        )
-    return str(GlobalID("Span", str(span.id)))
+def _span_next_cursor(span_rowid: int, sort_value: CursorSortColumnValue, sort: SpanSort) -> str:
+    """Encode a span as the cursor a client sends to fetch the following page."""
+    if sort == "id":
+        return str(GlobalID("Span", str(span_rowid)))
+    _, cursor_type = _SPAN_SORT_KEYS[sort]
+    return str(
+        Cursor(rowid=span_rowid, sort_column=CursorSortColumn(type=cursor_type, value=sort_value))
+    )
 
 
 @router.get(
@@ -1003,13 +1129,7 @@ async def span_search(
         description="Pagination cursor: the next_cursor of a previous response with the same sort",
     ),
     limit: int = Query(default=100, gt=0, le=1000, description="Maximum number of spans to return"),
-    sort: SpanSort = Query(
-        default="id",
-        description=(
-            "Sort field. 'id' orders by insertion; 'start_time' orders by when the span "
-            "started, breaking ties by id."
-        ),
-    ),
+    sort: SpanSort = Query(default="id", description=_SORT_PARAM_DESCRIPTION),
     order: SortOrder = Query(default="desc", description="Sort direction"),
     start_time: Optional[datetime] = Query(default=None, description="Inclusive lower bound time"),
     end_time: Optional[datetime] = Query(default=None, description="Exclusive upper bound time"),
@@ -1051,10 +1171,12 @@ async def span_search(
     project_id: int = project.id
     order_by = _span_sort_order(sort, order)
 
-    stmt = (
+    stmt: sa.Select[models.Span, str, CursorSortColumnValue] = (
         select(
             models.Span,
             models.Trace.trace_id,
+            # Cursors carry the database value: Python can round latency_ms differently than SQL.
+            _span_sort_columns(sort)[0].label("sort_value"),
         )
         .join(models.Trace, onclause=models.Trace.id == models.Span.trace_rowid)
         .where(models.Trace.project_rowid == project_id)
@@ -1105,7 +1227,9 @@ async def span_search(
     stmt = stmt.limit(limit + 1)
 
     async with request.app.state.db.read() as session:
-        rows: list[tuple[models.Span, str]] = [r async for r in await session.stream(stmt)]
+        rows: list[tuple[models.Span, str, CursorSortColumnValue]] = [
+            r async for r in await session.stream(stmt)
+        ]
 
     if not rows:
         return SpansResponseBody(next_cursor=None, data=[])
@@ -1113,76 +1237,13 @@ async def span_search(
     next_cursor: Optional[str] = None
     if len(rows) == limit + 1:
         *rows, extra = rows  # extra is first item of next page
-        span_extra, _ = extra
-        next_cursor = _span_next_cursor(span_extra, sort)
+        span_extra, _, sort_value_extra = extra
+        next_cursor = _span_next_cursor(span_extra.id, sort_value_extra, sort)
 
     # Convert ORM rows -> Phoenix spans
-    result_spans: list[Span] = []
-    for span_orm, span_trace_id in rows:
-        # Convert events to Phoenix Event list
-        events: list[SpanEvent] = []
-        for event in span_orm.events:
-            event_time = event.get("timestamp")
-            parsed_time = None
-
-            if event_time:
-                if isinstance(event_time, datetime):
-                    parsed_time = normalize_datetime(event_time, timezone.utc)
-                elif isinstance(event_time, str):
-                    try:
-                        naive_time = datetime.fromisoformat(event_time)
-                        parsed_time = normalize_datetime(naive_time, timezone.utc)
-                    except ValueError:
-                        # If ISO format fails, try to parse as timestamp
-                        try:
-                            parsed_time = datetime.fromtimestamp(float(event_time), tz=timezone.utc)
-                        except (ValueError, TypeError):
-                            parsed_time = datetime.now(timezone.utc)  # fallback
-                elif isinstance(event_time, (int, float)):
-                    try:
-                        # Assume nanoseconds if very large, otherwise seconds
-                        if event_time > 1e12:  # nanoseconds
-                            parsed_time = datetime.fromtimestamp(
-                                event_time / 1_000_000_000, tz=timezone.utc
-                            )
-                        else:  # seconds
-                            parsed_time = datetime.fromtimestamp(event_time, tz=timezone.utc)
-                    except (ValueError, OSError):
-                        parsed_time = datetime.now(timezone.utc)  # fallback
-            else:
-                parsed_time = datetime.now(timezone.utc)  # fallback
-
-            events.append(
-                SpanEvent(
-                    name=event.get("name", ""),
-                    timestamp=parsed_time,
-                    attributes=event.get("attributes", {}),
-                )
-            )
-
-        attributes = {
-            k: v for k, v in flatten(span_orm.attributes or dict(), recurse_on_sequence=True)
-        }
-        openinference_span_kind = attributes.pop("openinference.span.kind", "UNKNOWN")
-
-        result_spans.append(
-            Span(
-                id=str(GlobalID("Span", str(span_orm.id))),
-                name=span_orm.name or "",
-                context=SpanContext(
-                    trace_id=span_trace_id,
-                    span_id=span_orm.span_id or "",
-                ),
-                span_kind=openinference_span_kind,
-                parent_id=span_orm.parent_id,
-                start_time=span_orm.start_time,
-                end_time=span_orm.end_time,
-                status_code=span_orm.status_code,
-                status_message=span_orm.status_message or "",
-                attributes=attributes,
-                events=events,
-            )
-        )
+    result_spans: list[Span] = [
+        _span_orm_to_pydantic(span_orm, span_trace_id) for span_orm, span_trace_id, _ in rows
+    ]
 
     return SpansResponseBody(next_cursor=next_cursor, data=result_spans)
 
@@ -1496,7 +1557,7 @@ async def create_spans(
     except Exception:
         project_name = project_identifier
     else:
-        stmt = select(models.Project).filter_by(id=id_)
+        stmt = select(models.Project).filter_by(id=id_).where(models.Project.deleted_at.is_(None))
         async with request.app.state.db() as session:
             project = await session.scalar(stmt)
         if project is None:
@@ -1568,9 +1629,43 @@ async def create_spans(
     )
 
 
+@router.get(
+    "/spans/{span_identifier}",
+    operation_id="getSpan",
+    summary="Get a single span by span_identifier",
+    description=(
+        "Fetch a single span by identifier. The identifier may be either a Global ID "
+        "or an OpenTelemetry span_id. Returns the span in the same shape as "
+        "the elements of the list-spans endpoint."
+    ),
+    responses=add_errors_to_responses([404]),
+)
+async def get_span(
+    request: Request,
+    span_identifier: str = Path(
+        description="The span identifier: either a Global ID or OpenTelemetry span_id"
+    ),
+) -> GetSpanResponseBody:
+    predicate, error_detail = _span_identifier_predicate(span_identifier)
+
+    stmt = (
+        select(models.Span, models.Trace.trace_id)
+        .join(models.Trace, onclause=models.Trace.id == models.Span.trace_rowid)
+        .where(predicate)
+    )
+
+    async with request.app.state.db.read() as session:
+        row = (await session.execute(stmt)).first()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail=error_detail)
+
+    span_orm, span_trace_id = row
+    return GetSpanResponseBody(data=_span_orm_to_pydantic(span_orm, span_trace_id))
+
+
 @router.delete(
     "/spans/{span_identifier}",
-    dependencies=[Depends(is_not_locked)],
     operation_id="deleteSpan",
     summary="Delete a span by span_identifier",
     description=(
@@ -1596,7 +1691,7 @@ async def create_spans(
 async def delete_span(
     request: Request,
     span_identifier: str = Path(
-        description="The span identifier: either a relay GlobalID or OpenTelemetry span_id"
+        description="The span identifier: either a Global ID or OpenTelemetry span_id"
     ),
 ) -> None:
     """
@@ -1614,7 +1709,7 @@ async def delete_span(
 
     Args:
         request: FastAPI request object
-        span_identifier: Either relay GlobalID or OpenTelemetry span_id
+        span_identifier: Either Global ID or OpenTelemetry span_id
 
     Raises:
         HTTPException(404): If span not found
@@ -1623,21 +1718,13 @@ async def delete_span(
         None (204 No Content status)
     """
     async with request.app.state.db() as session:
-        # Determine the predicate for deletion based on identifier type
-        try:
-            span_rowid = from_global_id_with_expected_type(
-                GlobalID.from_id(span_identifier),
-                "Span",
-            )
-            predicate = models.Span.id == span_rowid
-            error_detail = f"Span with relay ID '{span_identifier}' not found"
-        except Exception:
-            predicate = models.Span.span_id == span_identifier
-            error_detail = f"Span with span_id '{span_identifier}' not found"
+        predicate, error_detail = _span_identifier_predicate(span_identifier)
 
-        # Delete the span and return its data in one operation
         target_span = await session.scalar(
-            sa.delete(models.Span).where(predicate).returning(models.Span)
+            select(models.Span)
+            .join(models.Trace, models.Span.trace_rowid == models.Trace.id)
+            .join(models.Project, models.Trace.project_rowid == models.Project.id)
+            .where(predicate, models.Project.deleted_at.is_(None))
         )
 
         if target_span is None:
@@ -1646,8 +1733,23 @@ async def delete_span(
                 detail=error_detail,
             )
 
+        await delete_spans(
+            session,
+            sa.and_(
+                models.Span.id == target_span.id,
+                exists().where(
+                    models.Trace.id == models.Span.trace_rowid,
+                    models.Project.id == models.Trace.project_rowid,
+                    models.Project.deleted_at.is_(None),
+                ),
+            ),
+        )
+
         # Store values needed for later operations
         trace_rowid = target_span.trace_rowid
+        project_rowid = await session.scalar(
+            select(models.Trace.project_rowid).where(models.Trace.id == trace_rowid)
+        )
         parent_id = target_span.parent_id
         cumulative_error_count = target_span.cumulative_error_count
         cumulative_llm_token_count_prompt = target_span.cumulative_llm_token_count_prompt
@@ -1686,6 +1788,6 @@ async def delete_span(
                 )
             )
     # Trigger cache invalidation event
-    request.state.event_queue.put(SpanDeleteEvent((trace_rowid,)))
+    request.state.event_queue.put(SpanDeleteEvent((project_rowid,)))
 
     return None

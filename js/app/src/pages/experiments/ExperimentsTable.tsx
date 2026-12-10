@@ -10,8 +10,20 @@ import {
   useRef,
   useState,
 } from "react";
-import { graphql, usePaginationFragment } from "react-relay";
-import { useNavigate } from "react-router";
+import {
+  commitLocalUpdate,
+  graphql,
+  usePaginationFragment,
+  useRelayEnvironment,
+} from "react-relay";
+import {
+  useHref,
+  useLocation,
+  useNavigate,
+  useNavigation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router";
 import { Cell, Pie, PieChart } from "recharts";
 
 import {
@@ -33,13 +45,7 @@ import {
 import type { AnnotationConfig } from "@phoenix/components/annotation";
 import { AnnotationColorSwatch } from "@phoenix/components/annotation";
 import { CopyToClipboardButton } from "@phoenix/components/core/copy/CopyToClipboardButton";
-import { DebouncedSearch } from "@phoenix/components/core/field/DebouncedSearch";
-import { ProgressCircle } from "@phoenix/components/core/progress";
-import {
-  RichTooltipActions,
-  RichTooltipDescription,
-  RichTooltipTitle,
-} from "@phoenix/components/core/tooltip";
+import { CompactEmptyState } from "@phoenix/components/core/empty";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
 import {
   BaselineExperimentBadge,
@@ -68,6 +74,7 @@ import {
   IntCell,
   LoadMoreRow,
   RowExpandToggleButton,
+  TableEmptyWrap,
   TableViewSettingsButton,
   useColumnOrder,
   useTableRowsExpanded,
@@ -89,12 +96,17 @@ import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import { useShiftClickRowSelection } from "@phoenix/components/table/useShiftClickRowSelection";
 import { LatencyText } from "@phoenix/components/trace/LatencyText";
 import { UserPicture } from "@phoenix/components/user/UserPicture";
+import { EXPERIMENT_FILTER_CONDITION_PARAM } from "@phoenix/constants/searchParams";
 import { EXPERIMENTS_TABLE_STORAGE_KEY_PREFIX } from "@phoenix/constants/storageConstants";
 import { usePersistedState } from "@phoenix/hooks";
 import { useInterval } from "@phoenix/hooks/useInterval";
 import { useWordColor } from "@phoenix/hooks/useWordColor";
 import { calculateAnnotationScorePercentile } from "@phoenix/pages/experiment/utils";
 import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
+import {
+  readFilterConditionParam,
+  withFilterConditionParam,
+} from "@phoenix/utils/filterConditionUtils";
 import {
   floatFormatter,
   formatPercent,
@@ -111,12 +123,19 @@ import { ACTIONS_COLUMN_ID, ANNOTATION_COLUMN_PREFIX } from "./constants";
 import { DownloadExperimentActionMenu } from "./DownloadExperimentActionMenu";
 import { ErrorRateText } from "./ErrorRateText";
 import { ExperimentColumnSelector } from "./ExperimentColumnSelector";
+import { ExperimentFilterConditionField } from "./ExperimentFilterConditionField";
 import { useExperimentsDeltasViewSetting } from "./experimentsDeltasViewSetting";
 import { ExperimentSelectionToolbar } from "./ExperimentSelectionToolbar";
+import type { ExperimentUrlFilter } from "./experimentsLoader";
 import { useExperimentsMetricChartsViewSetting } from "./ExperimentsMetricsCharts";
 import { ExperimentsMetricsChartSelector } from "./ExperimentsMetricsChartSelector";
 
 const PAGE_SIZE = 100;
+
+const toolbarFilterFieldCSS = css`
+  flex: 2 1 420px;
+  min-width: min(100%, 320px);
+`;
 
 /**
  * Poll interval for refetching experiment data when experiments are running
@@ -165,14 +184,31 @@ const TableBody = <T extends { id: string }>({
   onLoadNext,
   isLoadingNext,
   dataset,
+  isFiltered,
 }: {
   table: Table<T>;
   hasNext: boolean;
   onLoadNext: () => void;
   isLoadingNext: boolean;
   dataset: ExperimentsTableFragment$data;
+  /**
+   * Whether a filter condition is active, so an empty table reads
+   * "No results" instead of "No experiments".
+   */
+  isFiltered: boolean;
 }) => {
   const navigate = useNavigate();
+  if (!table.getRowModel().rows.length && !hasNext) {
+    return (
+      <TableEmptyWrap>
+        <CompactEmptyState
+          icon={<Icon svg={<Icons.Experiment />} />}
+          description="No experiments"
+          isFiltered={isFiltered}
+        />
+      </TableEmptyWrap>
+    );
+  }
   return (
     <tbody>
       {table.getRowModel().rows.map((row) => {
@@ -228,12 +264,41 @@ export const MemoizedTableBody = memo(
 
 export function ExperimentsTable({
   dataset,
+  appliedFilterCondition,
+  urlFilter,
 }: {
   dataset: ExperimentsTableFragment$key;
+  appliedFilterCondition: string | null;
+  urlFilter: ExperimentUrlFilter;
 }) {
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const [rowSelection, setRowSelection] = useState({});
-  const [, setSearchText] = useState("");
+  const [, setSearchParams] = useSearchParams();
+  const { pathname, search } = useLocation();
+  const currentPath = useHref({ pathname });
+  const { location: pendingLocation } = useNavigation();
+  const navigationType = useNavigationType();
+  const [draft, setDraft] = useState<{
+    urlCondition: string;
+    value: string;
+    submittedCondition?: string;
+  } | null>(null);
+  const isPreviousDraft =
+    draft !== null && draft.urlCondition !== urlFilter.condition;
+  if (isPreviousDraft) {
+    const shouldKeepDraft =
+      navigationType === "REPLACE" &&
+      draft.submittedCondition === urlFilter.condition &&
+      draft.value !== urlFilter.condition;
+    setDraft(
+      shouldKeepDraft
+        ? { urlCondition: urlFilter.condition, value: draft.value }
+        : null
+    );
+  }
+  const draftValue = isPreviousDraft ? null : (draft?.value ?? null);
+  const filterFieldValue = draftValue ?? urlFilter.condition;
+  const isFiltered = Boolean(appliedFilterCondition);
   const {
     isExpanded: areRowsExpanded,
     setIsExpanded: setAreRowsExpanded,
@@ -249,8 +314,10 @@ export function ExperimentsTable({
         @argumentDefinitions(
           after: { type: "String", defaultValue: null }
           first: { type: "Int", defaultValue: 100 }
+          experimentFilterCondition: { type: "String", defaultValue: null }
         ) {
           id
+          experimentCount
           experimentAnnotationSummaries {
             annotationName
             minScore
@@ -303,8 +370,11 @@ export function ExperimentsTable({
               }
             }
           }
-          experiments(first: $first, after: $after)
-            @connection(key: "ExperimentsTable_experiments") {
+          experiments(
+            first: $first
+            after: $after
+            experimentFilterCondition: $experimentFilterCondition
+          ) @connection(key: "ExperimentsTable_experiments") {
             edges {
               experiment: node {
                 id
@@ -357,6 +427,15 @@ export function ExperimentsTable({
                 }
                 job {
                   status
+                  taskConfig {
+                    __typename
+                    ... on DecisionTaskConfig {
+                      id
+                    }
+                    ... on PromptTaskConfig {
+                      id
+                    }
+                  }
                 }
               }
             }
@@ -412,6 +491,49 @@ export function ExperimentsTable({
     [data.experiments.edges]
   );
 
+  const refetchExperiments = ({
+    fetchPolicy,
+  }: {
+    fetchPolicy: "network-only" | "store-and-network";
+  }) => {
+    startTransition(() => {
+      refetch({}, { fetchPolicy });
+    });
+  };
+
+  const environment = useRelayEnvironment();
+  const refetchAfterDelete = () => {
+    // Marks every query on this dataset stale, so the metric charts refetch
+    // once the page remounts them for the new experiment count.
+    commitLocalUpdate(environment, (store) => {
+      store.get(data.id)?.invalidateRecord();
+    });
+    refetchExperiments({ fetchPolicy: "network-only" });
+  };
+
+  const onValidFilterCondition = (condition: string) => {
+    const destinationCondition =
+      pendingLocation?.pathname === currentPath
+        ? readFilterConditionParam(
+            new URLSearchParams(pendingLocation.search),
+            EXPERIMENT_FILTER_CONDITION_PARAM
+          )
+        : urlFilter.condition;
+    if (!draft || destinationCondition === condition) {
+      return;
+    }
+    setDraft({ ...draft, submittedCondition: condition });
+    setSearchParams(
+      (prev) =>
+        withFilterConditionParam(
+          prev,
+          EXPERIMENT_FILTER_CONDITION_PARAM,
+          condition
+        ),
+      { replace: true }
+    );
+  };
+
   const hasRunningExperiments = useMemo(
     () => tableData.some((row) => row.job?.status === "RUNNING"),
     [tableData]
@@ -419,9 +541,7 @@ export function ExperimentsTable({
 
   useInterval(
     () => {
-      startTransition(() => {
-        refetch({}, { fetchPolicy: "store-and-network" });
-      });
+      refetchExperiments({ fetchPolicy: "store-and-network" });
     },
     hasRunningExperiments ? RUNNING_EXPERIMENTS_POLL_INTERVAL_MS : null
   );
@@ -543,7 +663,7 @@ export function ExperimentsTable({
             >
               <Truncate maxWidth="100%">{getValue() as string}</Truncate>
             </Link>
-            <ExperimentJobStatusIcon
+            <ExperimentJobStatusMarker
               status={jobStatus}
               experimentId={experimentId}
               datasetId={data.id}
@@ -817,6 +937,10 @@ export function ExperimentsTable({
       cell: ({ row }) => {
         const project = row.original.project;
         const metadata = row.original.metadata;
+        const taskConfig = row.original.job?.taskConfig;
+        const canOpenInPlayground =
+          taskConfig?.__typename === "PromptTaskConfig" ||
+          taskConfig?.__typename === "DecisionTaskConfig";
         return (
           <StopPropagation>
             <Flex direction="row" gap="size-100">
@@ -840,14 +964,24 @@ export function ExperimentsTable({
                 isBaseline={row.original.isBaseline}
                 metadata={metadata}
                 jobStatus={row.original.job?.status ?? null}
+                hasIncompleteRuns={
+                  row.original.runCount < row.original.expectedRunCount ||
+                  (row.original.errorRate ?? 0) > 0 ||
+                  row.original.annotationSummaries.some(
+                    (summary) => summary.errorCount > 0
+                  )
+                }
+                canOpenInPlayground={canOpenInPlayground}
                 size="S"
+                experimentDetailsSearch={search}
                 canEditExperiment
                 experimentName={row.original.name}
                 experimentDescription={row.original.description ?? null}
-                canDeleteExperiment={true}
-                onExperimentDeleted={() => {
-                  refetch({}, { fetchPolicy: "network-only" });
+                onExperimentEdited={() => {
+                  refetchExperiments({ fetchPolicy: "network-only" });
                 }}
+                canDeleteExperiment={true}
+                onExperimentDeleted={refetchAfterDelete}
               />
             </Flex>
           </StopPropagation>
@@ -954,14 +1088,29 @@ export function ExperimentsTable({
         borderBottomWidth="thin"
         flex="none"
       >
-        <Flex direction="row" gap="size-100" width="100%" alignItems="center">
-          <View flex="1 1 auto">
-            <DebouncedSearch
-              placeholder="Search experiments"
-              aria-label="Search experiments"
-              onChange={setSearchText}
+        <Flex
+          direction="row"
+          gap="size-100"
+          width="100%"
+          alignItems="center"
+          wrap="wrap"
+        >
+          <div css={toolbarFilterFieldCSS}>
+            <ExperimentFilterConditionField
+              datasetId={data.id}
+              value={filterFieldValue}
+              urlFilter={urlFilter}
+              isUserDraft={draftValue !== null}
+              onChange={(value) =>
+                setDraft((previous) => ({
+                  ...previous,
+                  urlCondition: urlFilter.condition,
+                  value,
+                }))
+              }
+              onValidCondition={onValidFilterCondition}
             />
-          </View>
+          </div>
           <ExperimentsMetricsChartSelector />
           <ExperimentColumnSelector
             columns={selectorColumns}
@@ -1065,6 +1214,7 @@ export function ExperimentsTable({
                 onLoadNext={() => loadNext(PAGE_SIZE)}
                 isLoadingNext={isLoadingNext}
                 dataset={data}
+                isFiltered={isFiltered}
               />
             ) : (
               <TableBody
@@ -1073,6 +1223,7 @@ export function ExperimentsTable({
                 onLoadNext={() => loadNext(PAGE_SIZE)}
                 isLoadingNext={isLoadingNext}
                 dataset={data}
+                isFiltered={isFiltered}
               />
             )}
           </table>
@@ -1082,9 +1233,7 @@ export function ExperimentsTable({
             datasetId={data.id}
             selectedExperiments={selectedExperiments}
             onClearSelection={clearSelection}
-            onExperimentsDeleted={() => {
-              refetch({}, { fetchPolicy: "network-only" });
-            }}
+            onExperimentsDeleted={refetchAfterDelete}
           />
         ) : null}
       </div>
@@ -1092,7 +1241,7 @@ export function ExperimentsTable({
   );
 }
 
-function ExperimentJobStatusIcon({
+function ExperimentJobStatusMarker({
   status,
   experimentId,
   datasetId,
@@ -1101,39 +1250,18 @@ function ExperimentJobStatusIcon({
   experimentId: string;
   datasetId: string;
 }) {
-  if (status === "RUNNING") {
-    return (
-      <TooltipTrigger>
-        <TriggerWrap>
-          <ProgressCircle isIndeterminate size="S" aria-label="running" />
-        </TriggerWrap>
-        <RichTooltip>
-          <RichTooltipTitle>Experiment In Progress</RichTooltipTitle>
-          <RichTooltipDescription>
-            This experiment is currently running. The results may be incomplete
-          </RichTooltipDescription>
-        </RichTooltip>
-      </TooltipTrigger>
-    );
+  // Keep the table's filters in the URL for when the dialog closes.
+  const { search } = useLocation();
+  if (status === "RUNNING" || status === "STOPPED") {
+    return <ExperimentStatus status={status} isLabelHidden />;
   }
   if (status === "ERROR") {
     return (
-      <TooltipTrigger>
-        <TriggerWrap>
-          <Icon svg={<Icons.CloseCircle />} color="danger" aria-label="error" />
-        </TriggerWrap>
-        <RichTooltip>
-          <RichTooltipTitle>Experiment Error</RichTooltipTitle>
-          <RichTooltipDescription>
-            This experiment encountered an error during execution.
-          </RichTooltipDescription>
-          <RichTooltipActions>
-            <Link to={`/datasets/${datasetId}/experiments/${experimentId}`}>
-              View details
-            </Link>
-          </RichTooltipActions>
-        </RichTooltip>
-      </TooltipTrigger>
+      <ExperimentStatus
+        status={status}
+        isLabelHidden
+        detailsHref={`/datasets/${datasetId}/experiments/${experimentId}${search}`}
+      />
     );
   }
   return null;

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import re
 from binascii import Error as BinasciiError
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -380,7 +381,24 @@ def _normalize_timestamp_literals(root: exp.Expression, ctx: RewriteContext) -> 
             saw_bare_date = True
         if ctx.dialect != "sqlite":
             continue
-        rendered = format_timestamp_for_sqlite(parsed.value)
+        try:
+            rendered = format_timestamp_for_sqlite(parsed.value)
+        except OverflowError:
+            # The instant is real but cannot be written here: converting
+            # `0001-01-01T00:00:00+00:30` to UTC lands in year 0, and a
+            # datetime holds neither that nor year 10000. Left alone this
+            # raised OverflowError, which is not an AnalyticsSqlError and so
+            # bypassed the error envelope.
+            raise AnalyticsSqlError(
+                code=ErrorCode.UNSUPPORTED_SYNTAX,
+                message=(
+                    f"`{literal.this}` resolves to an instant outside the years "
+                    "0001-9999 once converted to UTC, so it cannot be compared "
+                    "against a timestamp on this backend. Write the boundary in "
+                    "UTC, for example `0001-01-01T00:00:00+00:00` or "
+                    "`9999-12-31T23:59:59.999999+00:00`."
+                ),
+            )
         if rendered != literal.this:
             literal.set("this", rendered)
             changed = True
@@ -1986,6 +2004,11 @@ def _inject_limit(root: exp.Expression, ctx: RewriteContext) -> exp.Expression:
     return root
 
 
+_ROW_ID_PATTERN = re.compile(r"0|-?[1-9][0-9]*")
+"""A row id exactly as Relay global ids encode it, which can be negative on new PostgreSQL
+deployments; no sign on zero and no leading zeros, so each id has one spelling."""
+
+
 def _decode_node_id(value: str, type_name: str) -> Optional[int]:
     """Recover the primary key from a Relay global id, if it names this type."""
     try:
@@ -1993,7 +2016,7 @@ def _decode_node_id(value: str, type_name: str) -> Optional[int]:
     except (BinasciiError, UnicodeDecodeError):
         return None
     prefix, _, payload = decoded.partition(":")
-    if prefix != type_name or not payload.isdigit():
+    if prefix != type_name or not _ROW_ID_PATTERN.fullmatch(payload):
         return None
     try:
         return int(payload)

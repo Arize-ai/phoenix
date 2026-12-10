@@ -65,6 +65,8 @@ Read an existing config to match the current schema. Start with `CORRECTNESS_CLA
 
 **`labels`** — Optional list. Add `promoted_dataset_evaluator` only if you decided in Step 0 to promote it (see above).
 
+**Project gallery fields** — The project evaluator gallery silently omits a config unless it sets `scope`, `category`, `details`, and `inputs`. Copy the defaults (`recommended`, `default_filter_condition`, `default_path_mapping`) from `RETRIEVAL_RELEVANCE` (span) or `USER_FRICTION` (session). To keep a complete config out of the gallery, add the `hidden_from_project_gallery` label.
+
 **`substitutions`** — Only used by the server, so only relevant for promoted evaluators. Each maps a template placeholder to a formatter in `prompts/formatters/server.yaml` that renders structured experiment data (tool definitions, tool calls, message arrays) into text. Read that file to see which formatters exist, and copy the pattern from `TOOL_SELECTION` or `HALLUCINATION`. Evaluators whose placeholders are plain text fields (input, output, reference) don't need substitutions.
 
 ### Prompt Writing Tips
@@ -87,7 +89,7 @@ This generates code in three places:
 - `src/phoenix/__generated__/classification_evaluator_configs/` (Python, server copy)
 - `js/packages/phoenix-evals/src/__generated__/default_templates/` (TypeScript)
 
-It also copies `prompts/formatters/server.yaml` into `src/phoenix/server/api/helpers/substitutions/`. The server reads that copy for promoted evaluators.
+It also copies `prompts/formatters/server.yaml` into `src/phoenix/server/evaluators/substitutions/`. The server reads that copy for promoted evaluators.
 
 Verify the generated files look correct before moving on.
 
@@ -208,6 +210,7 @@ Before calling it done, verify:
 - [ ] Benchmark with 30-50 examples, category breakdown, failed examples printer
 - [ ] Benchmark accuracy >80%
 - [ ] Promotion decided; `promoted_dataset_evaluator` label (and any `substitutions`) set only if promoted
+- [ ] Project gallery fields set, or `hidden_from_project_gallery` label added
 - [ ] Client-side docs page, `docs.json` (Client-Side Evals group), and landing card
 - [ ] If promoted: server-side docs page, `docs.json` (Server-Side Evals > LLM Evaluators), server landing card and cross-links between the two pages
 - [ ] If promoted: added from the dataset Evaluators tab in a running Phoenix and run on an experiment
