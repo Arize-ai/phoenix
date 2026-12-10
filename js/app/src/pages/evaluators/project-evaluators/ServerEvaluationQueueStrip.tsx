@@ -89,6 +89,7 @@ function ServerEvaluationQueueStripContent({
           oldestWaitingAt
           addedPerMinute
           completedPerMinute
+          removedPerMinute
           targets {
             evaluationTarget
             queuedCount

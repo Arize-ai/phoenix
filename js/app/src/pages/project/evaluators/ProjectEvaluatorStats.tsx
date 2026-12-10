@@ -31,7 +31,10 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStats_projectEvaluator.graphql";
 import type { ProjectEvaluatorStatsDailyRatesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStatsDailyRatesQuery.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
-import { formatRelativeOrNever } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
+import {
+  formatRecentEvaluationCounts,
+  formatRelativeOrNever,
+} from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
 import { EvaluatorResultAnnotationMetricPanel } from "@phoenix/pages/project/evaluators/projectEvaluatorMetricPanels";
 import {
   StatField,
@@ -157,12 +160,12 @@ function ProjectEvaluatorActivityPanel({
   const { runSummary } = projectEvaluator;
   const status = getProjectEvaluatorStatus({ projectEvaluator });
   const { shortDateFormatter, fullTimeFormatter } = useTimeFormatters();
-  // Held here, outside the suspending rates, so their retries reuse one range and query.
-  const [dailyRateTimeRange] = useState(() => {
+  // Held here, outside the suspending counts, so their retries reuse one range and query.
+  const [recentCountsTimeRange] = useState(() => {
     // Through the end of the current minute, so the latest runs count.
     const end = addMinutes(startOfMinute(new Date()), 1);
     return {
-      start: subDays(end, DAILY_RATE_DAYS).toISOString(),
+      start: subDays(end, RECENT_COUNTS_DAYS).toISOString(),
       end: end.toISOString(),
     };
   });
@@ -233,12 +236,18 @@ function ProjectEvaluatorActivityPanel({
         </StatField>
         <Suspense
           fallback={
-            <ProjectEvaluatorDailyRateField evaluated={null} failed={null} />
+            <ProjectEvaluatorRecentCountsField
+              createdAt={projectEvaluator.createdAt}
+              rangeStart={recentCountsTimeRange.start}
+              evaluatedCount={null}
+              failedCount={null}
+            />
           }
         >
-          <ProjectEvaluatorDailyRates
+          <ProjectEvaluatorRecentCounts
             projectEvaluatorId={projectEvaluator.id}
-            timeRange={dailyRateTimeRange}
+            createdAt={projectEvaluator.createdAt}
+            timeRange={recentCountsTimeRange}
           />
         </Suspense>
         <StatField label="created">
@@ -253,18 +262,16 @@ function ProjectEvaluatorActivityPanel({
   );
 }
 
-const DAILY_RATE_DAYS = 7;
+const RECENT_COUNTS_DAYS = 7;
 
-const dailyRateFormatter = new Intl.NumberFormat(undefined, {
-  maximumFractionDigits: 1,
-});
-
-/** Evaluations completed and given up on per day, averaged over the last week. */
-function ProjectEvaluatorDailyRates({
+/** Evaluations completed and given up on in the last week. */
+function ProjectEvaluatorRecentCounts({
   projectEvaluatorId,
+  createdAt,
   timeRange,
 }: {
   projectEvaluatorId: string;
+  createdAt: string;
   timeRange: { start: string; end: string };
 }) {
   const data = useLazyLoadQuery<ProjectEvaluatorStatsDailyRatesQuery>(
@@ -287,33 +294,51 @@ function ProjectEvaluatorDailyRates({
   );
   const summary = data.projectEvaluator?.failureSummary;
   return (
-    <ProjectEvaluatorDailyRateField
-      evaluated={(summary?.evaluatedCount ?? 0) / DAILY_RATE_DAYS}
-      failed={(summary?.failedCount ?? 0) / DAILY_RATE_DAYS}
+    <ProjectEvaluatorRecentCountsField
+      createdAt={createdAt}
+      rangeStart={timeRange.start}
+      evaluatedCount={summary?.evaluatedCount ?? 0}
+      failedCount={summary?.failedCount ?? 0}
     />
   );
 }
 
-function ProjectEvaluatorDailyRateField({
-  evaluated,
-  failed,
+function ProjectEvaluatorRecentCountsField({
+  createdAt,
+  rangeStart,
+  evaluatedCount,
+  failedCount,
 }: {
+  createdAt: string;
+  rangeStart: string;
   /** Null while loading. */
-  evaluated: number | null;
+  evaluatedCount: number | null;
   /** Null while loading. */
-  failed: number | null;
+  failedCount: number | null;
 }) {
+  const { label, counts } = formatRecentEvaluationCounts({
+    createdAt,
+    rangeStart,
+    days: RECENT_COUNTS_DAYS,
+    evaluatedCount,
+    failedCount,
+  });
   return (
-    <StatField label={`per day (${DAILY_RATE_DAYS}d)`}>
-      {evaluated == null || failed == null ? (
+    <StatField label={label}>
+      {counts == null ? (
         <span role="status" aria-busy="true" aria-label="Loading">
           <Skeleton width={140} height="var(--global-dimension-size-150)" />
         </span>
       ) : (
         <Text size="S">
-          {`${dailyRateFormatter.format(evaluated)} evaluated · `}
-          <Text size="S" color={failed > 0 ? "danger" : undefined}>
-            {`${dailyRateFormatter.format(failed)} failed`}
+          {`${counts.evaluated} evaluated · `}
+          <Text
+            size="S"
+            color={
+              failedCount != null && failedCount > 0 ? "danger" : undefined
+            }
+          >
+            {`${counts.failed} failed`}
           </Text>
         </Text>
       )}

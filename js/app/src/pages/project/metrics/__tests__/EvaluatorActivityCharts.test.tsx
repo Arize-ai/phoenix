@@ -453,70 +453,95 @@ describe("evaluator activity charts slower than the stream", () => {
 
 describe("evaluation lag chart", () => {
   it("draws an evaluator whose lag is known in one bin only", async () => {
-    await act(async () => {
-      root.render(
-        <MemoryRouter
-          initialEntries={[
-            `/projects/${PROJECT_ID}/evaluators?timeRangeKey=1h`,
-          ]}
-        >
-          <PreferencesProvider>
-            <AgentProvider>
-              <TimeRangeProvider>
-                <RelayEnvironmentProvider environment={environment}>
-                  <ThemeProvider>
-                    <LagChart />
-                  </ThemeProvider>
-                </RelayEnvironmentProvider>
-              </TimeRangeProvider>
-            </AgentProvider>
-          </PreferencesProvider>
-        </MemoryRouter>
-      );
-    });
-    // Three bins, and the evaluator finished evaluations in the middle one only
-    await act(async () => {
-      for (const operation of getPendingOperations()) {
-        const end = new Date(String(operation.request.variables.timeRange.end));
-        const getBinTimestamp = (minutesBeforeEnd: number) =>
-          new Date(end.getTime() - minutesBeforeEnd * 60_000).toISOString();
-        environment.mock.resolve(
-          operation,
-          MockPayloadGenerator.generate(operation, {
-            Node: () => ({ __typename: "Project", id: PROJECT_ID }),
-            EvaluationActivity: () => ({
-              groups: [
-                {
-                  projectEvaluator: { id: "evaluator-1", name: "correctness" },
-                  evaluatedCount: 3,
-                  failedCount: 0,
-                  cost: 0,
-                },
-              ],
-              series: [2, 1, 0].map((minutesBeforeEnd) => ({
-                timestamp: getBinTimestamp(minutesBeforeEnd),
-                groups:
-                  minutesBeforeEnd === 1
-                    ? [
-                        {
-                          projectEvaluator: { id: "evaluator-1" },
-                          evaluatedCount: 3,
-                          failedCount: 0,
-                          lagP95Seconds: 1,
-                          cost: 0,
-                        },
-                      ]
-                    : [],
-              })),
-            }),
-          })
-        );
-      }
-    });
+    await renderLagChartWithOneLagBin();
 
     expect(container.querySelectorAll(".recharts-line-dot")).toHaveLength(1);
   });
+
+  it("keeps its lag labels when the legend hides every evaluator with lag", async () => {
+    await renderLagChartWithOneLagBin();
+    const tickCount = countYAxisTicks();
+    expect(tickCount).toBeGreaterThan(0);
+
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>("button[aria-pressed='true']")
+        ?.click()
+    );
+
+    expect(
+      container.querySelector("button[aria-pressed='false']")
+    ).not.toBeNull();
+    expect(countYAxisTicks()).toBe(tickCount);
+  });
 });
+
+function countYAxisTicks() {
+  return container.querySelectorAll(
+    ".recharts-yAxis .recharts-cartesian-axis-tick"
+  ).length;
+}
+
+/** The lag chart over three bins, with one evaluator that finished evaluations in the middle one only. */
+async function renderLagChartWithOneLagBin() {
+  await act(async () => {
+    root.render(
+      <MemoryRouter
+        initialEntries={[`/projects/${PROJECT_ID}/evaluators?timeRangeKey=1h`]}
+      >
+        <PreferencesProvider>
+          <AgentProvider>
+            <TimeRangeProvider>
+              <RelayEnvironmentProvider environment={environment}>
+                <ThemeProvider>
+                  <LagChart />
+                </ThemeProvider>
+              </RelayEnvironmentProvider>
+            </TimeRangeProvider>
+          </AgentProvider>
+        </PreferencesProvider>
+      </MemoryRouter>
+    );
+  });
+  await act(async () => {
+    for (const operation of getPendingOperations()) {
+      const end = new Date(String(operation.request.variables.timeRange.end));
+      const getBinTimestamp = (minutesBeforeEnd: number) =>
+        new Date(end.getTime() - minutesBeforeEnd * 60_000).toISOString();
+      environment.mock.resolve(
+        operation,
+        MockPayloadGenerator.generate(operation, {
+          Node: () => ({ __typename: "Project", id: PROJECT_ID }),
+          EvaluationActivity: () => ({
+            groups: [
+              {
+                projectEvaluator: { id: "evaluator-1", name: "correctness" },
+                evaluatedCount: 3,
+                failedCount: 0,
+                cost: 0,
+              },
+            ],
+            series: [2, 1, 0].map((minutesBeforeEnd) => ({
+              timestamp: getBinTimestamp(minutesBeforeEnd),
+              groups:
+                minutesBeforeEnd === 1
+                  ? [
+                      {
+                        projectEvaluator: { id: "evaluator-1" },
+                        evaluatedCount: 3,
+                        failedCount: 0,
+                        lagP95Seconds: 1,
+                        cost: 0,
+                      },
+                    ]
+                  : [],
+            })),
+          }),
+        })
+      );
+    }
+  });
+}
 
 function LagChart() {
   const timeRange = useClosedTimeRange();

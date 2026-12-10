@@ -128,18 +128,24 @@ export function formatCompletedPerHour(completedPerMinute: number): string {
 }
 
 /**
- * Added minus completed per hour, signed. Once the added rate is at the queue
- * count limit the net is a lower bound, shown with one trailing "+".
+ * Added minus completed and removed per hour, signed. Once the added rate is
+ * at the queue count limit the net is a lower bound, shown with one trailing
+ * "+".
  */
 export function getNetPerHour({
   addedPerMinute,
   completedPerMinute,
+  removedPerMinute,
 }: {
   addedPerMinute: number;
   completedPerMinute: number;
+  removedPerMinute: number;
 }): { netPerHour: number; formatted: string } {
   const addedPerHour = Math.round(addedPerMinute * 60);
-  const netPerHour = addedPerHour - Math.round(completedPerMinute * 60);
+  const netPerHour =
+    addedPerHour -
+    Math.round(completedPerMinute * 60) -
+    Math.round(removedPerMinute * 60);
   if (addedPerHour >= MAX_QUEUE_COUNT) {
     return { netPerHour, formatted: `${intFormatter(netPerHour)}+` };
   }
@@ -164,7 +170,7 @@ export const QUEUE_STAT_HELP = {
   completedPerHour:
     "The number of evaluations completed in the last hour. This number includes evaluations that failed.",
   netPerHour:
-    "The number of evaluations added in the last hour, minus the number completed. If the number is more than 0, the queue gets longer. If the number is 0 or less, the queue does not get longer.",
+    "The number of evaluations added in the last hour, minus the number completed or cleared. If the number is more than 0, the queue gets longer.",
   oldestWait:
     "The longest time that an evaluation in the queue has waited to start. This time does not include evaluations that wait to retry. If this time is more than 10 minutes, the queue is Degraded.",
   evaluationCost:

@@ -22,6 +22,8 @@ TERMINAL_STATUSES = ("DONE", "FAILED", "EXPIRED", "DROPPED", "CONTENT_LOST")
 FAILED_STATUSES = ("FAILED", "EXPIRED")
 # Evaluated or given up on.
 COMPLETED_STATUSES = ("DONE", *FAILED_STATUSES)
+# Finished without running: the finished statuses that are not completed.
+REMOVED_STATUSES = ("DROPPED", "CONTENT_LOST")
 # A trace or session decided against by the evaluator's filter or sampling rate.
 DECLINED_STATUSES = ("FILTERED_OUT", "SAMPLED_OUT")
 # Trace and session work that ended without a result, so offered again once the target has

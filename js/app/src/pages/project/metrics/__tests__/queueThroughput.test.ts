@@ -11,12 +11,14 @@ function bin(
     addedCount: number;
     evaluatedCount: number;
     failedCount?: number;
+    removedCount?: number;
   }>
 ) {
   return {
-    groups: groups.map(({ failedCount = 0, ...group }) => ({
+    groups: groups.map(({ failedCount = 0, removedCount = 0, ...group }) => ({
       ...group,
       failedCount,
+      removedCount,
     })),
   };
 }
@@ -57,6 +59,15 @@ describe("getTotalNet", () => {
 
   it("is zero when the queue kept pace", () => {
     expect(getTotalNet([bin([{ addedCount: 3, evaluatedCount: 3 }])])).toBe(0);
+  });
+
+  it("counts cleared evaluations as leaving the queue", () => {
+    expect(
+      getTotalNet([
+        bin([{ addedCount: 238, evaluatedCount: 0 }]),
+        bin([{ addedCount: 0, evaluatedCount: 0, removedCount: 238 }]),
+      ])
+    ).toBe(0);
   });
 });
 

@@ -18,7 +18,7 @@ from phoenix.server.online_eval.current_queue import (
     load_evaluation_queue,
     load_project_evaluator_queues,
 )
-from phoenix.server.online_eval.evaluation_activity import load_added_and_completed
+from phoenix.server.online_eval.evaluation_activity import load_queue_flow
 from phoenix.server.online_eval.evaluator_status import (
     ProjectEvaluatorRunStatus,
     project_evaluator_run_status,
@@ -70,16 +70,14 @@ async def test_span_queue_health(db: DbSessionFactory) -> None:
                 unit("DONE", queued_ago=timedelta(minutes=10), finished_ago=timedelta(minutes=4)),
                 # Queued before the window but finished in it: completed, not queued.
                 unit("FAILED", queued_ago=timedelta(minutes=70), finished_ago=timedelta(minutes=3)),
-                # Cleared before it ran: queued in the window, but neither evaluated nor failed.
+                # Cleared before it ran: queued in the window and removed, not completed.
                 unit("DROPPED", queued_ago=timedelta(minutes=8), finished_ago=timedelta(minutes=2)),
                 unit("DONE", queued_ago=timedelta(minutes=90), finished_ago=timedelta(minutes=70)),
             ]
         )
 
     queue = await load_evaluation_queue(db)
-    added, completed = await load_added_and_completed(
-        db, project_id=None, start=now - timedelta(hours=1), end=now
-    )
+    flow = await load_queue_flow(db, project_id=None, start=now - timedelta(hours=1), end=now)
     spans = queue.target("SPAN")
 
     # Queued or running, retries included.
@@ -90,7 +88,7 @@ async def test_span_queue_health(db: DbSessionFactory) -> None:
     assert (queue.queued_count, queue.running_count) == (4, 1)
     # The head of the line has waited 20 minutes.
     assert queue.status == "DEGRADED"
-    assert (added, completed) == (6, 3)
+    assert (flow.added, flow.completed, flow.removed) == (6, 3, 1)
 
 
 async def _seed_pending_spans(

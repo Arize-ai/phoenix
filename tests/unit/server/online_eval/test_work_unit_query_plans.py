@@ -24,9 +24,9 @@ from phoenix.server.online_eval.current_queue import (
     load_project_evaluator_queues,
 )
 from phoenix.server.online_eval.evaluation_activity import (
-    load_added_and_completed,
     load_evaluation_activity,
     load_evaluation_lags,
+    load_queue_flow,
 )
 from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
 from phoenix.server.online_eval.sweeping_producer import (
@@ -90,7 +90,7 @@ async def test_work_unit_reads_never_scan_a_work_table(
         per_evaluator_plans = plans[first_per_evaluator_plan:]
         first_range_plan = len(plans)
         now = datetime.now(timezone.utc)
-        await load_added_and_completed(db, project_id=None, start=now - timedelta(hours=1), end=now)
+        await load_queue_flow(db, project_id=None, start=now - timedelta(hours=1), end=now)
         await load_evaluation_lags(db, project_evaluator_ids, now - timedelta(hours=1), now)
         for project_id in (project.id, None):
             await load_evaluation_activity(
