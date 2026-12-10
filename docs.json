@@ -1594,13 +1594,6 @@
             ]
           },
           {
-            "group": "Guardrails & Safety",
-            "pages": [
-              "docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
-              "docs/phoenix/cookbook/guardrails/designing-realtime-guardrails"
-            ]
-          },
-          {
             "group": "Datasets & Experiments",
             "pages": [
               "docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
@@ -3120,6 +3113,14 @@
     {
       "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/run-experiments-in-background",
       "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
+      "destination": "/docs/phoenix/cookbook"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/guardrails/designing-realtime-guardrails",
+      "destination": "/docs/phoenix/cookbook"
     }
   ]
 }
