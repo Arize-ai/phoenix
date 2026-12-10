@@ -1,5 +1,5 @@
 import type { componentsV1 } from "@arizeai/phoenix-testing";
-import { HttpResponse } from "@arizeai/phoenix-testing";
+import { DEFAULT_MOCK_BASE_URL, HttpResponse } from "@arizeai/phoenix-testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createTraceCommand } from "../src/commands/trace";
@@ -175,6 +175,361 @@ describe("trace list", () => {
     for (const trace of parsed) {
       expect(typeof trace.traceId).toBe("string");
     }
+  });
+
+  it.each([
+    { format: "raw", expected: ["[]"] },
+    { format: "json", expected: ["[]"] },
+    { format: "pretty", expected: [] },
+  ])(
+    "writes $expected to stdout in $format mode when no traces match",
+    async ({ format, expected }) => {
+      mock.server.use(
+        http.get("/v1/projects/{project_identifier}/spans", ({ response }) =>
+          response(200).json({ data: [], next_cursor: null })
+        )
+      );
+      const io = captureCliOutput();
+      const exitSpy = mockProcessExit();
+
+      await createTraceCommand().parseAsync(
+        ["list", "--format", format, ...PROJECT_ARGS, ...BASE_ARGS],
+        { from: "user" }
+      );
+
+      expect(exitSpy).not.toHaveBeenCalled();
+      expect(io.stdout.mock.calls.map((call) => String(call[0]))).toEqual(
+        expected
+      );
+    }
+  );
+});
+
+describe("trace list --error / --no-error", () => {
+  const ERRORED_TRACE_ID = "0123456789abcdef0123456789abcdef";
+  const OTHER_TRACE_ID = "fedcba9876543210fedcba9876543210";
+
+  // Spans for a trace the server did not return; the spans handler only
+  // serves spans for the trace IDs it is asked for, so this trace must never
+  // reach the output.
+  const OTHER_TRACE_ROOT: Span = {
+    ...ROOT_SPAN,
+    id: "U3BhbjoyMDA=",
+    name: "other_run",
+    context: { trace_id: OTHER_TRACE_ID, span_id: "bbbb000000000001" },
+  };
+
+  function traceData(traceId: string): componentsV1["schemas"]["TraceData"] {
+    return {
+      id: `trace-${traceId}`,
+      trace_id: traceId,
+      project_id: PROJECT_ID,
+      start_time: "2026-07-01T00:00:00.000Z",
+      end_time: "2026-07-01T00:00:02.000Z",
+    };
+  }
+
+  /** The capability guard in getTraces reads this endpoint. */
+  function serverVersionHandler(version: string) {
+    return http.get("/arize_phoenix_version", ({ response }) =>
+      response.untyped(new Response(version, { status: 200 }))
+    );
+  }
+
+  /**
+   * Serve `returnedTraceIds` from the traces list endpoint and the matching
+   * spans from the spans endpoint, recording every request made to each.
+   */
+  function useTraceAndSpanHandlers(returnedTraceIds: string[]) {
+    const tracesQueries: URLSearchParams[] = [];
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      serverVersionHandler("20.12.0"),
+      http.get(
+        "/v1/projects/{project_identifier}/traces",
+        ({ request, response }) => {
+          tracesQueries.push(new URL(request.url).searchParams);
+          return response(200).json({
+            data: returnedTraceIds.map(traceData),
+            next_cursor: null,
+          });
+        }
+      ),
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          const requested = query.getAll("trace_id");
+          return response(200).json({
+            data: [ROOT_SPAN, CHILD_SPAN, OTHER_TRACE_ROOT].filter((span) =>
+              requested.includes(span.context.trace_id)
+            ),
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    return { tracesQueries, spansQueries };
+  }
+
+  it("--error asks the server for errored traces and fetches only their spans", async () => {
+    const { tracesQueries, spansQueries } = useTraceAndSpanHandlers([
+      ERRORED_TRACE_ID,
+    ]);
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      [
+        "list",
+        "--error",
+        "--format",
+        "raw",
+        "--limit",
+        "5",
+        "--since",
+        "2026-07-01T00:00:00Z",
+        "--until",
+        "2026-07-02T00:00:00Z",
+        ...PROJECT_ARGS,
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(tracesQueries).toHaveLength(1);
+    expect(tracesQueries[0]?.get("filter")).toBe("error_count > 0");
+    expect(tracesQueries[0]?.get("limit")).toBe("5");
+    expect(tracesQueries[0]?.get("start_time")).toBe("2026-07-01T00:00:00Z");
+    expect(tracesQueries[0]?.get("end_time")).toBe("2026-07-02T00:00:00Z");
+    expect(tracesQueries[0]?.get("sort")).toBe("start_time");
+    expect(tracesQueries[0]?.get("order")).toBe("desc");
+
+    expect(spansQueries).toHaveLength(1);
+    expect(spansQueries[0]?.getAll("trace_id")).toEqual([ERRORED_TRACE_ID]);
+
+    const traces = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(traces).toHaveLength(1);
+    expect(traces[0].traceId).toBe(ERRORED_TRACE_ID);
+    expect(traces[0].status).toBe("ERROR");
+    expect(traces[0].spans).toHaveLength(2);
+  });
+
+  it("--no-error asks the server for traces with no errored spans", async () => {
+    const { tracesQueries, spansQueries } = useTraceAndSpanHandlers([
+      OTHER_TRACE_ID,
+    ]);
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      ["list", "--no-error", "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(tracesQueries[0]?.get("filter")).toBe("error_count == 0");
+    expect(spansQueries[0]?.getAll("trace_id")).toEqual([OTHER_TRACE_ID]);
+
+    const traces = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(traces.map((trace: { traceId: string }) => trace.traceId)).toEqual([
+      OTHER_TRACE_ID,
+    ]);
+  });
+
+  it("does not request spans when no traces match", async () => {
+    const { tracesQueries, spansQueries } = useTraceAndSpanHandlers([]);
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await createTraceCommand().parseAsync(
+      ["list", "--error", "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(tracesQueries).toHaveLength(1);
+    expect(spansQueries).toHaveLength(0);
+    expect(io.stdout.mock.calls.map((call) => String(call[0]))).toEqual(["[]"]);
+  });
+
+  it.each([
+    { flag: "--error", expected: "Fetching last 5 errored trace(s)..." },
+    { flag: "--no-error", expected: "Fetching last 5 error-free trace(s)..." },
+  ])(
+    "says which filter is applied in progress for $flag",
+    async ({ flag, expected }) => {
+      useTraceAndSpanHandlers([ERRORED_TRACE_ID]);
+      const io = captureCliOutput();
+
+      await createTraceCommand().parseAsync(
+        [
+          "list",
+          flag,
+          "--limit",
+          "5",
+          "--format",
+          "raw",
+          ...PROJECT_ARGS,
+          "--endpoint",
+          DEFAULT_MOCK_BASE_URL,
+        ],
+        { from: "user" }
+      );
+
+      expect(io.stderr.mock.calls.map((call) => String(call[0]))).toContain(
+        expected
+      );
+    }
+  );
+
+  it("pages through traces, caps each page at 1000, and fetches spans in batches of 50", async () => {
+    // 1500 errored traces on the server; --limit 1200 needs two pages.
+    const allTraceIds = Array.from({ length: 1500 }, (_, index) =>
+      index.toString(16).padStart(32, "0")
+    );
+    const tracesQueries: URLSearchParams[] = [];
+    const spansQueries: URLSearchParams[] = [];
+    mock.server.use(
+      serverVersionHandler("20.12.0"),
+      http.get(
+        "/v1/projects/{project_identifier}/traces",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          tracesQueries.push(query);
+          const pageLimit = Number(query.get("limit"));
+          if (pageLimit > 1000) {
+            // The live server rejects limits above 1000.
+            return response.untyped(new Response(null, { status: 422 }));
+          }
+          const start = Number(query.get("cursor") ?? 0);
+          const end = Math.min(start + pageLimit, allTraceIds.length);
+          return response(200).json({
+            data: allTraceIds.slice(start, end).map(traceData),
+            next_cursor: end < allTraceIds.length ? String(end) : null,
+          });
+        }
+      ),
+      http.get(
+        "/v1/projects/{project_identifier}/spans",
+        ({ request, response }) => {
+          const query = new URL(request.url).searchParams;
+          spansQueries.push(query);
+          return response(200).json({
+            data: query.getAll("trace_id").map((traceId, index) => ({
+              ...ROOT_SPAN,
+              id: `span-${traceId}`,
+              context: {
+                trace_id: traceId,
+                span_id: index.toString(16).padStart(16, "0"),
+              },
+            })),
+            next_cursor: null,
+          });
+        }
+      )
+    );
+    const io = captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      [
+        "list",
+        "--error",
+        "--limit",
+        "1200",
+        "--format",
+        "raw",
+        ...PROJECT_ARGS,
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    // Two pages: a full page of 1000, then the 200 still needed. The loop
+    // stops at --limit even though the server has another page.
+    expect(
+      tracesQueries.map((query) => [query.get("limit"), query.get("cursor")])
+    ).toEqual([
+      ["1000", null],
+      ["200", "1000"],
+    ]);
+    // Spans are fetched for every matched trace, at most 50 IDs per request.
+    const requestedTraceIds = spansQueries.flatMap((query) =>
+      query.getAll("trace_id")
+    );
+    expect(spansQueries).toHaveLength(24);
+    expect(
+      spansQueries.every((query) => query.getAll("trace_id").length <= 50)
+    ).toBe(true);
+    expect(new Set(requestedTraceIds)).toEqual(
+      new Set(allTraceIds.slice(0, 1200))
+    );
+    const traces = JSON.parse(String(io.stdout.mock.calls[0]?.[0]));
+    expect(traces).toHaveLength(1200);
+  });
+
+  it("does not call the traces endpoint when neither flag is passed", async () => {
+    const { tracesQueries, spansQueries } = useTraceAndSpanHandlers([]);
+    captureCliOutput();
+
+    await createTraceCommand().parseAsync(
+      ["list", "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(tracesQueries).toHaveLength(0);
+    expect(spansQueries).toHaveLength(1);
+    expect(spansQueries[0]?.getAll("trace_id")).toEqual([]);
+  });
+
+  it("rejects --error and --no-error together as INVALID_ARGUMENT before any request", async () => {
+    const { tracesQueries, spansQueries } = useTraceAndSpanHandlers([
+      ERRORED_TRACE_ID,
+    ]);
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createTraceCommand().parseAsync(
+        [
+          "list",
+          "--error",
+          "--no-error",
+          "--format",
+          "raw",
+          ...PROJECT_ARGS,
+          ...BASE_ARGS,
+        ],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.INVALID_ARGUMENT);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "mutually exclusive"
+    );
+    expect(tracesQueries).toHaveLength(0);
+    expect(spansQueries).toHaveLength(0);
+  });
+
+  it("fails with an upgrade message on a server older than 20.12.0", async () => {
+    const { tracesQueries } = useTraceAndSpanHandlers([ERRORED_TRACE_ID]);
+    mock.server.use(serverVersionHandler("20.11.0"));
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createTraceCommand().parseAsync(
+        ["list", "--error", "--format", "raw", ...PROJECT_ARGS, ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "requires Phoenix server >= 20.12.0"
+    );
+    // An older server would ignore the unknown `filter` parameter and return
+    // unfiltered traces, so the request must not be sent at all.
+    expect(tracesQueries).toHaveLength(0);
   });
 });
 

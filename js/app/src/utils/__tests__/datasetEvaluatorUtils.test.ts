@@ -4,7 +4,9 @@ import {
 } from "@phoenix/components/annotation/optimizationUtils";
 
 import {
+  datasetEvaluatorsToAnnotationConfigs,
   datasetEvaluatorToAnnotationConfigs,
+  getAnnotationConfigsWithResults,
   type DatasetEvaluatorForConfig,
 } from "../datasetEvaluatorUtils";
 
@@ -164,5 +166,110 @@ describe("datasetEvaluatorToAnnotationConfigs", () => {
       threshold: undefined,
       optimizationDirection: "MINIMIZE",
     });
+  });
+});
+
+describe("datasetEvaluatorsToAnnotationConfigs", () => {
+  it("names a one-output binding's column after the binding, not the output config", () => {
+    const configs = datasetEvaluatorsToAnnotationConfigs([
+      {
+        name: "my-binding",
+        outputConfigs: [
+          {
+            __typename: "CategoricalAnnotationConfig",
+            name: "correctness",
+            values: [{ label: "yes", score: 1 }],
+          },
+        ],
+      },
+    ]);
+    expect(configs.map((config) => config.name)).toEqual(["my-binding"]);
+    expect(configs[0].annotationType).toBe("CATEGORICAL");
+  });
+
+  it("names a multi-output binding's columns {binding}.{config}", () => {
+    const configs = datasetEvaluatorsToAnnotationConfigs([
+      {
+        name: "answer-check",
+        outputConfigs: [
+          {
+            __typename: "CategoricalAnnotationConfig",
+            name: "depth",
+            values: [{ label: "deep", score: 1 }],
+          },
+          {
+            __typename: "ContinuousAnnotationConfig",
+            name: "clarity",
+            lowerBound: 0,
+            upperBound: 1,
+          },
+        ],
+      },
+    ]);
+    expect(configs.map((config) => config.name)).toEqual([
+      "answer-check.depth",
+      "answer-check.clarity",
+    ]);
+  });
+});
+
+describe("getAnnotationConfigsWithResults", () => {
+  const annotationConfigs = datasetEvaluatorsToAnnotationConfigs([
+    {
+      name: "category_matches",
+      outputConfigs: [
+        {
+          __typename: "CategoricalAnnotationConfig",
+          name: "category_matches",
+          values: [{ label: "true", score: 1 }],
+        },
+      ],
+    },
+    {
+      name: "category_matches_decision",
+      outputConfigs: [
+        { __typename: "ContinuousAnnotationConfig", name: "matches" },
+      ],
+    },
+  ]);
+
+  it("drops configs without results", () => {
+    const configs = getAnnotationConfigsWithResults({
+      annotationConfigs,
+      annotationNames: ["category_matches_decision"],
+    });
+    expect(configs.map((config) => config.name)).toEqual([
+      "category_matches_decision",
+    ]);
+    expect(configs[0].annotationType).toBe("CONTINUOUS");
+  });
+
+  it("keeps config order and appends unconfigured names as freeform, sorted", () => {
+    const configs = getAnnotationConfigsWithResults({
+      annotationConfigs,
+      annotationNames: [
+        "sdk_eval",
+        "category_matches_decision",
+        "category_matches",
+        "another_sdk_eval",
+        "sdk_eval",
+      ],
+    });
+    expect(configs.map((config) => config.name)).toEqual([
+      "category_matches",
+      "category_matches_decision",
+      "another_sdk_eval",
+      "sdk_eval",
+    ]);
+    expect(configs[3].annotationType).toBe("FREEFORM");
+  });
+
+  it("returns nothing when no annotations have results", () => {
+    expect(
+      getAnnotationConfigsWithResults({
+        annotationConfigs,
+        annotationNames: [],
+      })
+    ).toEqual([]);
   });
 });

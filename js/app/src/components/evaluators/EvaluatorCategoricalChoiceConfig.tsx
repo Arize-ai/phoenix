@@ -13,24 +13,32 @@ import {
   Icons,
   Input,
   Label,
-  ListBox,
   NumberField,
-  Popover,
-  Select,
-  SelectChevronUpDownIcon,
-  SelectItem,
-  SelectValue,
   Switch,
   Text,
   TextField,
 } from "@phoenix/components";
-import { optimizationDirectionOptions } from "@phoenix/components/evaluators/OptimizationDirectionField";
+import { OptimizationDirectionSelect } from "@phoenix/components/evaluators/OptimizationDirectionField";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+/** Whether two choice configs say the same thing; the name is the store's alone. */
+function isSameChoiceConfig({
+  left,
+  right,
+}: {
+  left: { optimizationDirection?: unknown; values?: unknown };
+  right: { optimizationDirection?: unknown; values?: unknown };
+}): boolean {
+  return (
+    left.optimizationDirection === right.optimizationDirection &&
+    JSON.stringify(left.values) === JSON.stringify(right.values)
+  );
+}
 
 const useEvaluatorLLMChoiceForm = () => {
   // pull in zustand
@@ -55,6 +63,20 @@ const useEvaluatorLLMChoiceForm = () => {
     defaultValues: { outputConfig, includeExplanation },
     mode: "onChange",
   });
+  // The store can change without this form: PXI writes the labels through
+  // the store. The form keeps what it mounted with, and pushes it back on
+  // its next validation (a submit validates every field), so an outside
+  // change has to be read into the form or it is silently undone.
+  useEffect(() => {
+    const current = form.getValues();
+    if (
+      current.includeExplanation === includeExplanation &&
+      isSameChoiceConfig({ left: current.outputConfig, right: outputConfig })
+    ) {
+      return;
+    }
+    form.reset({ outputConfig, includeExplanation });
+  }, [form, outputConfig, includeExplanation]);
   const subscribe = form.subscribe;
   // watch form fields, push valid updates back to zustand
   useEffect(() => {
@@ -123,30 +145,10 @@ export const EvaluatorCategoricalChoiceConfig = () => {
             control={control}
             name="outputConfig.optimizationDirection"
             render={({ field }) => (
-              <Select
+              <OptimizationDirectionSelect
                 value={field.value}
                 onChange={field.onChange}
-                aria-label="Optimization direction"
-                data-testid="optimization-direction-picker"
-                css={css`
-                  width: 100%;
-                `}
-              >
-                <Label>Optimization direction</Label>
-                <Button>
-                  <SelectValue />
-                  <SelectChevronUpDownIcon />
-                </Button>
-                <Popover>
-                  <ListBox>
-                    {optimizationDirectionOptions.map((option) => (
-                      <SelectItem key={option.value} id={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </ListBox>
-                </Popover>
-              </Select>
+              />
             )}
           />
         </Flex>

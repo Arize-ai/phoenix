@@ -1,5 +1,84 @@
 # @arizeai/phoenix-cli
 
+## 1.27.0
+
+### Minor Changes
+
+- 89fd938: feat(cli): add `px experiment export` to export an experiment's runs as CSV or JSON
+
+### Patch Changes
+
+- a5aa850: Accept base64 GlobalIDs (e.g. `RGF0YXNldDox`) as dataset identifiers in every command that takes a dataset name or ID: `px dataset get`, `px dataset delete`, `px dataset-versions list`, and `px experiment list --dataset`. The server returns dataset IDs as Relay GlobalIDs, but the CLI previously only recognized hex strings as IDs, so every real dataset ID fell through to name resolution and failed. Hex identifiers remain supported.
+
+## 1.26.0
+
+### Minor Changes
+
+- 7f907c2: Add `px dataset upload <file>` to create a dataset from a CSV, JSONL, JSON, or Arrow file, or to add examples to one with `--append`. The format is detected from the file extension and can be overridden with `--file-format`. A file with no rows is refused instead of creating an empty dataset, an append that matches only existing examples says so, and progress output shows the row count, file size, and elapsed time.
+- bac887a: feat(cli): add `px prompt create`, which creates a prompt version from a `PromptVersionData` file (such as `px prompt get --format json` output) or from message, invocation-parameter, tools and response-format flags, with `--if-not-exists`
+- 1c9f6f0: Add `--error` and `--no-error` flags to `px trace list` to fetch only traces that contain an ERROR span, or only traces with none. Filtering runs on the server, so `--limit` counts matching traces. The flags are mutually exclusive and require Phoenix server >= 20.12.0. `px trace list --format json` and `raw` now print `[]` when no traces match, instead of nothing, so `| jq length` prints 0.
+
+### Patch Changes
+
+- Updated dependencies [78526fd]
+- Updated dependencies [d4c40ea]
+- Updated dependencies [c55e498]
+- Updated dependencies [97b94d2]
+- Updated dependencies [d8b20d4]
+- Updated dependencies [88ad514]
+- Updated dependencies [da8995e]
+- Updated dependencies [2639a86]
+- Updated dependencies [83af35d]
+- Updated dependencies [1757995]
+  - @arizeai/phoenix-client@8.1.0
+
+## 1.25.0
+
+### Minor Changes
+
+- d3eafcb: Add `px project create --name <name>` to create a Phoenix project. It prints the new project's ID on success.
+- 697aaca: Add `px setup doctor`, which checks config, server connectivity, server version, and authentication, and prints pass/fail/skip for each with a fix hint.
+
+### Patch Changes
+
+- 697aaca: `px auth status` now sends the profile's custom headers when it retries expired OAuth credentials as anonymous access, so the retry works behind a header-gated proxy.
+- Updated dependencies [264ff3c]
+- Updated dependencies [c822820]
+  - @arizeai/phoenix-client@8.0.4
+
+## 1.24.1
+
+### Patch Changes
+
+- Updated dependencies [ea5a688]
+  - @arizeai/phoenix-client@8.0.3
+
+## 1.24.0
+
+### Minor Changes
+
+- 0b821b2: Add `px dataset-labels list`, `add`, `remove`, and `replace` commands to manage existing label assignments by dataset name or GlobalID, including explicitly clearing all assignments.
+
+### Patch Changes
+
+- 4270bce: Limit PXI to two recommended models per provider: Claude Fable 5.2 and Opus 5.5, GPT-6.2 Sol and GPT-6.1 Terra, and Gemini 4 Carbon and Neon.
+- 02ed180: Remove Slack community links from the package README
+- Updated dependencies [02ed180]
+  - @arizeai/phoenix-client@8.0.2
+  - @arizeai/phoenix-config@0.5.2
+
+## 1.23.0
+
+### Minor Changes
+
+- 5160fd5: Add `px prompt tag <prompt-version-id> --tag <name> [--description <text>]` to create a prompt version tag or move an existing one. Omitting `--description` clears the tag's existing description.
+
+## 1.22.1
+
+### Patch Changes
+
+- @arizeai/phoenix-client@8.0.1
+
 ## 1.22.0
 
 ### Minor Changes

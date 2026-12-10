@@ -1,15 +1,12 @@
 """Page banner template for Phoenix docs.
 
-Pure functions, like card_design: a banner spec, its wrapped title and its
-marks in, an SVG document out. Banners reuse the cards' palette, marks and
+Pure functions, like card_design: a banner spec and its marks in, an SVG
+document out. Banners reuse the cards' palette, marks and
 drawings, so cards never depend on this module and a banner change never
 re-renders a card. references/card-design.md describes both.
 """
 
 from __future__ import annotations
-
-import math
-from html import escape
 
 from card_design import (
     CX,
@@ -29,16 +26,17 @@ from card_design import (
 )
 
 # --- Page banners ----------------------------------------------------------------
-# A banner opens a docs page at 3:1 and says one thing: the page title, set
-# large and heavy. It sits on a 12-column grid: 96px outer margins, 24px
-# gutters, 90px columns. The title takes columns 1-6; art takes columns 8-12;
-# column 7 stays empty as breathing room between them.
+# A banner opens a docs page at 3:1 and shows one piece of art, centred. It
+# carries no text: the page heading sits right below it and already names the
+# page. The art sits in the middle ten columns of a 12-column grid (96px outer
+# margins, 24px gutters, 90px columns), so it keeps one column of air on each
+# side.
 
 BW, BH = 1536, 512
 MARGIN_X, MARGIN_Y, GUTTER, COLUMN = 96, 88, 24, 90
-TITLE_FONT, TITLE_WEIGHT = "Geist-Bold.ttf", 700
-TITLE_SIZE, TITLE_LEADING, TITLE_TRACKING = 104, 1.0, -0.035
-CAP_HEIGHT = 0.71  # Geist's cap height, in ems
+# Marks in a row are spaced no wider than this, so two or three marks stay a
+# group instead of drifting to the edges.
+MAX_MARK_PITCH = 240
 
 
 def columns(first: int, last: int) -> tuple[float, float]:
@@ -47,12 +45,11 @@ def columns(first: int, last: int) -> tuple[float, float]:
     return x, (last - first + 1) * COLUMN + (last - first) * GUTTER
 
 
-TITLE_COLUMNS = columns(1, 6)
-ART_COLUMNS = columns(8, 12)
+ART_COLUMNS = columns(2, 11)
 
 
-def compose_banner(banner: dict, title: list[str], marks: dict[str, Mark]) -> str:
-    """Return the SVG document for one page banner; title is already wrapped into lines."""
+def compose_banner(banner: dict, marks: dict[str, Mark]) -> str:
+    """Return the SVG document for one page banner."""
     if banner.get("motif"):
         art = _banner_motif(banner["motif"])
     elif banner.get("marks"):
@@ -65,34 +62,11 @@ def compose_banner(banner: dict, title: list[str], marks: dict[str, Mark]) -> st
         "svg",
         el("defs", _recolor("ink", INK)),
         el("rect", width=BW, height=BH, fill=GROUND),
-        _banner_title(title),
         art,
         xmlns="http://www.w3.org/2000/svg",
         width=BW,
         height=BH,
         viewBox=f"0 0 {BW} {BH}",
-    )
-
-
-def _banner_title(lines: list[str]) -> str:
-    """The title, its cap height centred vertically on the canvas."""
-    x, _ = TITLE_COLUMNS
-    step = TITLE_SIZE * TITLE_LEADING
-    block = TITLE_SIZE * CAP_HEIGHT + step * (len(lines) - 1)
-    baseline = (BH - block) / 2 + TITLE_SIZE * CAP_HEIGHT
-    return "".join(
-        el(
-            "text",
-            escape(line),
-            x=x,
-            y=f"{baseline + i * step:.1f}",
-            fill=INK,
-            font_family="Geist",
-            font_weight=TITLE_WEIGHT,
-            font_size=TITLE_SIZE,
-            letter_spacing=f"{TITLE_SIZE * TITLE_TRACKING:.2f}",
-        )
-        for i, line in enumerate(lines)
     )
 
 
@@ -102,7 +76,7 @@ def _art_box() -> tuple[float, float, float, float]:
 
 
 def _banner_motif(motif: str) -> str:
-    """A topic drawing, scaled from its card footprint into the art columns."""
+    """A topic drawing, scaled from its card footprint into the art box."""
     x, y, w, h = _art_box()
     foot_w, foot_h = 780, 420  # the drawings' footprint on the card canvas
     scale = min(w / foot_w, h / foot_h)
@@ -113,24 +87,22 @@ def _banner_motif(motif: str) -> str:
 
 
 def _banner_logo(mark: Mark) -> str:
+    """One brand mark, centred, sized by visual weight like a logo card."""
     x, y, w, h = _art_box()
-    mw, mh = _fit(mark, w * 0.62, h * 0.72, w * h * 0.16)
+    mw, mh = _fit(mark, h * 1.3, h * 0.6, h * h * 0.32)
     return _draw(mark, x + w / 2, y + h / 2, mw, mh)
 
 
 def _banner_marks(marks: list[Mark]) -> str:
-    """Supported brands in equal cells, sized by visual weight: one row of up to four,
-    or two rows for five or six."""
+    """Supported brands in one centred row of equal cells, sized by visual weight."""
     x, y, w, h = _art_box()
-    cols = len(marks) if len(marks) <= 4 else math.ceil(len(marks) / 2)
-    rows = math.ceil(len(marks) / cols)
-    cw, ch = w / cols, h / rows
-    side = min(cw * 0.6, ch * 0.5)
+    pitch = min(w / len(marks), MAX_MARK_PITCH)
+    side = min(pitch * 0.6, h * 0.42)
+    left = x + (w - pitch * len(marks)) / 2
     out = []
     for i, mark in enumerate(marks):
-        row, col = divmod(i, cols)
         mw, mh = _fit(mark, side, side, side * side * 0.55)
-        out.append(_draw(mark, x + cw * (col + 0.5), y + ch * (row + 0.5), mw, mh))
+        out.append(_draw(mark, left + pitch * (i + 0.5), y + h / 2, mw, mh))
     return "".join(out)
 
 

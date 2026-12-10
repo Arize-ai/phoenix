@@ -80,7 +80,7 @@ px profile edit prod           # open in $EDITOR, validates on save
 px profile delete prod         # remove a profile (--yes to skip prompt)
 ```
 
-Pass `--profile <name>` to `auth login`, `auth logout`, or `auth status` to scope a single invocation to a profile other than the active one.
+Pass `--profile <name>` to `auth login`, `auth logout`, `auth status`, or `setup doctor` to scope a single invocation to a profile other than the active one.
 
 ### Editor autocompletion via `$schema`
 
@@ -236,6 +236,34 @@ px setup mcp --agent codex --no-input --format raw
 px setup mcp --agent claude --header 'Authorization: Bearer ${PHOENIX_API_KEY}'
 ```
 
+#### `px setup doctor`
+
+Diagnose why `px` cannot work with your Phoenix server. Four checks run in
+order, each reporting pass, fail, or skip with a fix hint: **config** (the
+settings file parses, the `--profile` exists, the endpoint is a valid URL),
+**connectivity** (the server responds), **version** (the server answers as
+Phoenix and reports its version), and **auth** (credentials are accepted, or the
+server allows anonymous access). Once config, connectivity, or version fails,
+the later checks are skipped, so the first failure is the one to fix.
+
+```bash
+px setup doctor
+px setup doctor --profile staging
+px setup doctor --format raw        # {"checks":[{"name","status","message","fix"?}]}
+```
+
+```
+✓ config        Using http://localhost:6006
+✗ connectivity  Could not reach http://localhost:6006: TypeError: fetch failed
+    fix: Start the Phoenix server, or point px at it with --endpoint or PHOENIX_ENDPOINT
+- version       Skipped: connectivity check failed
+- auth          Skipped: connectivity check failed
+```
+
+The exit code reflects the first failure: `3` invalid config, `5` server
+unreachable or not Phoenix, `4` credentials missing or rejected, `1` anything
+else, and `0` when nothing failed.
+
 ---
 
 ### `px self update`
@@ -253,7 +281,8 @@ Automatic updates are supported for global `npm`, `pnpm`, `bun`, and standard
 
 ### `px trace list [directory]`
 
-Fetch recent traces from the configured project. All output is JSON.
+Fetch recent traces from the configured project. All output is JSON. With
+`--format json` or `raw`, no matching traces prints `[]`.
 
 ```bash
 px trace list --limit 10                          # stdout (pretty)
@@ -262,23 +291,27 @@ px trace list ./my-traces --limit 50             # save as JSON files to directo
 px trace list --last-n-minutes 60 --limit 20     # filter by time window
 px trace list --since 2026-01-13T10:00:00Z       # since ISO timestamp
 px trace list --since 2026-01-13T10:00:00Z --until 2026-01-14T10:00:00Z # time range
+px trace list --error --last-n-minutes 60        # only traces with an ERROR span
+px trace list --no-error --limit 20              # only traces with no ERROR spans
 ```
 
-| Option                      | Description                                                 | Default  |
-| --------------------------- | ----------------------------------------------------------- | -------- |
-| `[directory]`               | Save traces as JSON files to directory                      | stdout   |
-| `-n, --limit <number>`      | Number of traces (newest first)                             | 10       |
-| `--last-n-minutes <number>` | Only traces from the last N minutes                         | —        |
-| `--since <timestamp>`       | Traces since ISO timestamp                                  | —        |
-| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive) | —        |
-| `--format <format>`         | `pretty`, `json`, or `raw`                                  | `pretty` |
-| `--no-progress`             | Suppress progress output                                    | —        |
-| `--include-annotations`     | Include trace and span annotations                          | —        |
-| `--include-notes`           | Include trace and span notes                                | —        |
+| Option                      | Description                                                  | Default  |
+| --------------------------- | ------------------------------------------------------------ | -------- |
+| `[directory]`               | Save traces as JSON files to directory                       | stdout   |
+| `-n, --limit <number>`      | Number of traces (newest first)                              | 10       |
+| `--last-n-minutes <number>` | Only traces from the last N minutes                          | —        |
+| `--since <timestamp>`       | Traces since ISO timestamp                                   | —        |
+| `--until <timestamp>`       | Traces whose spans started before ISO timestamp (exclusive)  | —        |
+| `--error`                   | Only traces with at least one ERROR span (server >= 20.12.0) | —        |
+| `--no-error`                | Only traces with no ERROR spans (server >= 20.12.0)          | —        |
+| `--format <format>`         | `pretty`, `json`, or `raw`                                   | `pretty` |
+| `--no-progress`             | Suppress progress output                                     | —        |
+| `--include-annotations`     | Include trace and span annotations                           | —        |
+| `--include-notes`           | Include trace and span notes                                 | —        |
 
 ```bash
-# Find ERROR traces
-px trace list --limit 50 --format raw --no-progress | jq '.[] | select(.status == "ERROR")'
+# Find ERROR traces (filtered on the server; Phoenix >= 20.12.0)
+px trace list --error --limit 50 --format raw --no-progress | jq .
 
 # Sort by duration, take top 5 slowest
 px trace list --limit 20 --format raw --no-progress | jq 'sort_by(-.duration) | .[0:5]'
@@ -449,6 +482,26 @@ Use `px dataset-versions list <dataset-identifier>` to discover version IDs for
 
 ---
 
+### `px dataset upload <file>`
+
+Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add
+the examples to the dataset named by `--name`, creating it if needed. Rows
+identical to examples already in the dataset are skipped, so appending an
+unchanged file creates nothing, and the output says so. A file with no rows is
+refused instead of creating an empty dataset. The format is detected from the
+extension; use `--file-format` to override it. A `.json` file must contain an
+array of row objects, and an `.arrow` file must be in the Arrow IPC stream
+format. Progress output shows the row count and file size before the upload and
+the elapsed time after it.
+
+```bash
+px dataset upload examples.csv --name qa --input-keys question --output-keys answer
+px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append
+px dataset upload rows.json --name qa --input-keys question --input-keys context --metadata-keys source --format raw --no-progress | jq .dataset_id
+```
+
+---
+
 ### `px dataset-versions list <dataset-identifier>`
 
 List all versions of a dataset by name or ID, newest first. The table shows each
@@ -471,6 +524,111 @@ version objects, including `metadata`, and preserve the original timestamp strin
 | `--endpoint <url>`  | Phoenix API endpoint                | Configured endpoint |
 | `--api-key <key>`   | Phoenix API key                     | Configured API key  |
 | `--no-progress`     | Suppress progress output            | Progress enabled    |
+
+---
+
+### `px dataset-labels list|add|remove|replace --dataset <name-or-id>`
+
+Manage assignments of existing labels to a dataset. These commands require Phoenix server 17.16.0 or later.
+They accept dataset names or GlobalIDs directly. Label arguments must be label GlobalIDs.
+Removing an assignment preserves the global label and the dataset.
+
+Find label GlobalIDs with `GET /v1/dataset_labels`, or use the CLI's authenticated GraphQL command:
+
+```bash
+px api graphql '{ datasetLabels(first: 50) { edges { node { id name } } pageInfo { hasNextPage endCursor } } }'
+```
+
+Use the returned `node.id` values with `--label`. If `hasNextPage` is true, repeat the query with `after: "<endCursor>"`.
+
+```bash
+px dataset-labels list --dataset my-dataset
+px dataset-labels add --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
+px dataset-labels remove --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
+px dataset-labels replace --dataset my-dataset --label RGF0YXNldExhYmVsOjE= --label RGF0YXNldExhYmVsOjI=
+px dataset-labels replace --dataset my-dataset --clear
+px dataset-labels list --dataset my-dataset --format raw --no-progress | jq '.[].name'
+```
+
+Adding an assigned label or removing an unassigned label succeeds without changing the assignment set.
+Replacement sets the complete assignment set. Provide one or more `--label` flags, or use `--clear` to remove all assignments.
+The command rejects `--clear` combined with `--label` and replacement without either option.
+
+All four commands support `--format pretty|json|raw`, `--endpoint`, `--api-key`, and `--no-progress`.
+Pretty output shows a label table. JSON/raw output returns a label array for list/replace and one label object for add.
+Remove returns `{ "dataset_identifier": "...", "label_id": "..." }` to acknowledge the request because its API response has no body.
+Errors go to stderr, with structured JSON in json/raw mode and the CLI's semantic exit codes.
+HTTP error messages include the server's JSON or plain-text detail when available, so callers can identify the invalid dataset or label.
+
+---
+
+### `px dataset evaluator list <dataset-identifier>`
+
+List the evaluators bound to a dataset. Requires Phoenix server >= 23.0.0.
+
+```bash
+px dataset evaluator list golden-questions
+px dataset evaluator list golden-questions --format raw --no-progress | jq -r '.[].id'
+```
+
+---
+
+### `px dataset evaluator get <dataset-evaluator-id>`
+
+Show a single binding. Output is a single record.
+
+```bash
+px dataset evaluator get RGF0YXNldEV2YWx1YXRvcjox --format json
+```
+
+---
+
+### `px dataset evaluator create <dataset-identifier>`
+
+Bind an existing evaluator definition to a dataset. A binding registers the evaluator to run against the dataset's experiments; it does not run an experiment. Create LLM and code definitions with `px evaluator create` first, or bind a built-in evaluator by ID; one definition can back many bindings. A name the dataset already uses is refused with a conflict whose envelope carries `existing_id`.
+
+```bash
+px dataset evaluator create golden-questions --name exact-match --evaluator-id Q29kZUV2YWx1YXRvcjoy --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}'
+```
+
+| Option                    | Description                                                                                                        | Default  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------- |
+| `--name <name>`           | Binding name, unique within the dataset (required)                                                                 | —        |
+| `--input-mapping <json>`  | JSON object with `literal_mapping` and `path_mapping` (required)                                                   | —        |
+| `--evaluator-id <id>`     | The LLM, code, or built-in evaluator to bind (required)                                                            | —        |
+| `--description <text>`    | Description override for this binding                                                                              | —        |
+| `--output-configs <json>` | JSON array of at least one output configuration that overrides the definition's (LLM evaluators: categorical only) | —        |
+| `--format <format>`       | `pretty`, `json`, or `raw`                                                                                         | `pretty` |
+
+---
+
+### `px dataset evaluator update <dataset-evaluator-id>`
+
+Update a binding. Only the flags you pass are sent; omitted fields keep their values.
+
+```bash
+px dataset evaluator update RGF0YXNldEV2YWx1YXRvcjox --description "Runs against the nightly golden set"
+px dataset evaluator update RGF0YXNldEV2YWx1YXRvcjox --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output.text"}}'
+```
+
+Accepts `--name`, `--description`, `--input-mapping`, and `--output-configs` as in `create`. `--inherit-description` and `--inherit-output-configs` drop the binding's overrides so it inherits the shared definition's values again.
+
+---
+
+### `px dataset evaluator delete <dataset-evaluator-id...>`
+
+Delete one or more bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Several IDs need `--dataset` and are deleted in one transaction. Requires `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true`.
+
+```bash
+px dataset evaluator delete RGF0YXNldEV2YWx1YXRvcjox --yes
+px dataset evaluator delete RGF0YXNldEV2YWx1YXRvcjox RGF0YXNldEV2YWx1YXRvcjoy --dataset golden-questions --yes
+```
+
+| Option                           | Description                                                   | Default  |
+| -------------------------------- | ------------------------------------------------------------- | -------- |
+| `--dataset <dataset-identifier>` | Dataset the bindings belong to; required for more than one ID | —        |
+| `--format <format>`              | Output format for a refusal: `pretty`, `json`, or `raw`       | `pretty` |
+| `-y, --yes`                      | Skip the confirmation prompt                                  | —        |
 
 ---
 
@@ -498,6 +656,30 @@ px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
 px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
   jq '[.[].latency_ms] | add / length'
 ```
+
+---
+
+### `px experiment export <experiment-id>`
+
+Export an experiment's runs as the JSON or CSV file Phoenix renders for them, to stdout or a file.
+
+```bash
+# Print an experiment as JSON
+px experiment export RXhwZXJpbWVudDox
+
+# Write an experiment to a CSV file
+px experiment export RXhwZXJpbWVudDox --format csv --output experiment.csv
+```
+
+| Option              | Description                                      | Default             |
+| ------------------- | ------------------------------------------------ | ------------------- |
+| `--format <format>` | `json` or `csv`                                  | `json`              |
+| `--output <path>`   | Write the export to a file; `-` writes to stdout | stdout              |
+| `--endpoint <url>`  | Phoenix API endpoint                             | Configured endpoint |
+| `--api-key <key>`   | Phoenix API key                                  | Configured API key  |
+| `--no-progress`     | Suppress progress output                         | Progress enabled    |
+
+The body is written exactly as the server returns it, so `> runs.csv` and `--output runs.csv` produce the same file.
 
 ---
 
@@ -558,6 +740,245 @@ Use `px prompt-versions list <prompt-identifier>` to discover version IDs for
 
 ---
 
+### `px prompt create`
+
+Create a prompt version from a JSON file, from message flags, or from both. If the prompt name already exists, the CLI adds the version as the new latest version. To print the existing latest version instead, pass `--if-not-exists`. The command prints the created or existing prompt version.
+
+```bash
+px prompt create --name greeting --template 'Hello {{name}}'
+px prompt create --name qa --system 'You answer briefly.' --template '{{question}}' --param temperature=0.2
+px prompt create --name qa --model-provider ANTHROPIC --model-name claude-sonnet-5-5 --message 'user={{question}}' --param max_tokens=1024
+px prompt get qa --format json --no-progress > qa.json   # Edit qa.json, then save it as a new version
+px prompt create --name qa --file qa.json
+cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw --no-progress | jq -r '.id'
+```
+
+| Option                           | Description                                                                                                                                                                                                                                                 | Default                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `--name <name>`                  | Prompt name (required)                                                                                                                                                                                                                                      | —                                                                               |
+| `--if-not-exists`                | If the prompt exists, print its latest version instead of adding one                                                                                                                                                                                        | —                                                                               |
+| `--file <path>`                  | Prompt version JSON, such as the output of `px prompt get --format json`, or `-` for stdin                                                                                                                                                                  | —                                                                               |
+| `--system <text>`                | System message, placed first                                                                                                                                                                                                                                | —                                                                               |
+| `--messages-file <path>`         | JSON array of messages, or `-` for stdin                                                                                                                                                                                                                    | —                                                                               |
+| `--message <role=text>`          | One message, such as `user=Hello`. You can use this flag more than one time                                                                                                                                                                                 | —                                                                               |
+| `--template <text>`              | User message, placed last                                                                                                                                                                                                                                   | —                                                                               |
+| `--template-file <path>`         | Read the user message from a file, or from stdin with `-`                                                                                                                                                                                                   | —                                                                               |
+| `--model-provider <provider>`    | Model provider, such as `OPENAI`, `ANTHROPIC`, or `GOOGLE`                                                                                                                                                                                                  | The file's provider, then `OPENAI`                                              |
+| `--model-name <name>`            | Model name. Required when no default applies                                                                                                                                                                                                                | The file's model if the provider is unchanged, then `gpt-5.6-luna` for `OPENAI` |
+| `--invocation-parameters <json>` | Invocation parameters as a JSON object                                                                                                                                                                                                                      | —                                                                               |
+| `--param <key=value>`            | One invocation parameter, such as `temperature=0`. It sets a field inside `invocation_parameters.<provider>`. The CLI parses the value as JSON. If the value is not valid JSON, the CLI uses the text as a string. You can use this flag more than one time | —                                                                               |
+| `--tools-file <path>`            | Tools JSON: a tools object, or an array of function tools such as `[{"type": "function", "function": {"name": "search", "parameters": {...}}}]`, or `-` for stdin                                                                                           | —                                                                               |
+| `--response-format-file <path>`  | Response format JSON, or `-` for stdin                                                                                                                                                                                                                      | —                                                                               |
+| `--template-format <format>`     | `MUSTACHE`, `F_STRING`, or `NONE`                                                                                                                                                                                                                           | The file's format, then `MUSTACHE`                                              |
+| `--description <text>`           | Version description. The server also uses it for a new prompt                                                                                                                                                                                               | —                                                                               |
+| `--metadata <json>`              | Prompt metadata as a JSON object. The server uses it only for a new prompt                                                                                                                                                                                  | —                                                                               |
+| `--format <format>`              | `pretty`, `json`, `raw`, or `text`                                                                                                                                                                                                                          | `pretty`                                                                        |
+| `--endpoint <url>`               | Phoenix API endpoint                                                                                                                                                                                                                                        | From env                                                                        |
+| `--api-key <key>`                | Phoenix API key                                                                                                                                                                                                                                             | From env                                                                        |
+| `--no-progress`                  | Disable progress indicators                                                                                                                                                                                                                                 | —                                                                               |
+
+The CLI puts messages in this order: `--system`, `--messages-file`, each `--message`, then `--template`. Message flags replace the messages from `--file`. Other flags replace the matching fields from `--file`. Invocation parameters merge in this order: `--file`, `--invocation-parameters`, then each `--param`. If `--model-provider` changes to a provider with different parameters, for example from `ANTHROPIC` to `OPENAI`, the CLI drops the parameters from `--file`.
+
+The server validates the provider and the invocation parameters. For example, `ANTHROPIC` requires `max_tokens`. Pass at most one of `--template` or `--template-file`. Only one flag can read from stdin. Names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit, for example `my-prompt`.
+
+---
+
+### `px prompt tag <prompt-version-id>`
+
+Tag a prompt version. Tag names are unique within a prompt: if another version
+of the same prompt already has the tag, it moves to this version.
+
+```bash
+px prompt tag UHJvbXB0VmVyc2lvbjox --tag production --description "Current release"
+px prompt tag UHJvbXB0VmVyc2lvbjox --tag staging --format raw --no-progress
+# {"prompt_version_id":"UHJvbXB0VmVyc2lvbjox","name":"staging","description":null}
+```
+
+The description is replaced on every call, so **omitting `--description`
+clears an existing description** on the tag. Output echoes the applied tag;
+Phoenix returns no body, so it does not say whether the tag was created or moved.
+Tag names use lowercase letters, digits, `-` and `_`, and must start and end
+with a letter or digit.
+
+| Option                 | Description                | Default  |
+| ---------------------- | -------------------------- | -------- |
+| `--tag <name>`         | Tag name (required)        | —        |
+| `--description <text>` | Tag description            | cleared  |
+| `--format <format>`    | `pretty`, `json`, or `raw` | `pretty` |
+
+---
+
+### `px decision list`
+
+List saved decisions, newest first.
+
+```bash
+px decision list --name triage --format raw --no-progress | jq '.[].name'
+```
+
+| Option              | Description                                                | Default  |
+| ------------------- | ---------------------------------------------------------- | -------- |
+| `--name <text>`     | Only decisions whose name contains this, any case          | —        |
+| `--label <label>`   | Only decisions with this label, by name or ID (repeatable) | —        |
+| `--limit <number>`  | Maximum number of decisions to fetch                       | all      |
+| `--format <format>` | `pretty`, `json`, or `raw`                                 | `pretty` |
+
+---
+
+### `px decision get <decision-identifier>`
+
+Show a version of a saved decision: its state template, questions, variables, model, and tags. Without `--tag` or `--version`, shows the latest version.
+
+```bash
+px decision get ticket-triage --tag production
+px decision get ticket-triage --tag production --format raw --no-progress | jq -r '.variables[]'
+```
+
+| Option              | Description                                             | Default  |
+| ------------------- | ------------------------------------------------------- | -------- |
+| `--tag <name>`      | Show the version this tag points to                     | —        |
+| `--version <id>`    | Show this version; it must belong to the named decision | latest   |
+| `--format <format>` | `pretty`, `json`, or `raw`                              | `pretty` |
+
+`--tag` and `--version` are mutually exclusive.
+
+---
+
+### `px decision delete <decision-identifier>`
+
+Delete a saved decision with its versions, tags, and labels. Requires `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true`; `--yes` skips the confirmation. A decision an evaluator runs is refused (409, `problem_reason: referenced_by_evaluator`); delete the evaluator first.
+
+```bash
+px decision delete ticket-triage --yes
+```
+
+---
+
+### `px evaluator list`
+
+List shared evaluator definitions, newest first. Every definition is listed whether or not a project or dataset uses it. Requires Phoenix server >= 23.0.0.
+
+```bash
+px evaluator list
+px evaluator list --name exact-match --format raw --no-progress | jq -r '.[0].id'
+```
+
+| Option                        | Description                             | Default |
+| ----------------------------- | --------------------------------------- | ------- |
+| `--type <llm\|code\|builtin>` | Only one kind of evaluator              | all     |
+| `--name <name>`               | Only the evaluator with this exact name | —       |
+| `--limit <number>`            | Maximum number of evaluators to fetch   | all     |
+
+### `px evaluator get <evaluator-id>`
+
+Show a shared evaluator definition. Output is a single record; `type` is `llm`, `code`, or `builtin`. Built-in definitions are read-only. Requires Phoenix server >= 23.0.0.
+
+```bash
+px evaluator get Q29kZUV2YWx1YXRvcjoy
+px evaluator get Q29kZUV2YWx1YXRvcjoy --format raw --no-progress | jq -r '.source_code'
+```
+
+### `px evaluator create`
+
+Create an LLM or code evaluator that nothing binds yet. Bind it to a project or dataset afterwards by its `id`. An LLM evaluator runs an existing prompt version, created through the prompts API or the Phoenix UI first; a code evaluator is created with its first version.
+
+```bash
+px evaluator create --type llm --name correctness --prompt-version-id UHJvbXB0VmVyc2lvbjo3 --description correctness \
+  --output-configs '[{"type":"CATEGORICAL","name":"correctness","optimization_direction":"MAXIMIZE","values":[{"label":"correct","score":1},{"label":"incorrect","score":0}]}]'
+px evaluator create --type code --name exact-match --file evaluator.py --language PYTHON \
+  --sandbox-config-id U2FuZGJveENvbmZpZzox --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}' \
+  --output-configs '[{"type":"CONTINUOUS","name":"score","optimization_direction":"MAXIMIZE"}]' --if-not-exists
+```
+
+| Option                     | Description                                                                     | Default |
+| -------------------------- | ------------------------------------------------------------------------------- | ------- |
+| `--type <llm\|code>`       | Kind of evaluator (required)                                                    | —       |
+| `--name <name>`            | Name, unique among evaluators (required)                                        | —       |
+| `--prompt-version-id <id>` | (llm) Prompt version to run (required)                                          | —       |
+| `--file <path>`            | (code) Read the source from a file (or `--source-code <text>`)                  | —       |
+| `--language <language>`    | (code) `PYTHON` or `TYPESCRIPT` (required)                                      | —       |
+| `--sandbox-config-id <id>` | (code) Sandbox configuration to run in (required; see `px sandbox-config list`) | —       |
+| `--input-mapping <json>`   | (code) JSON object with `literal_mapping` and `path_mapping` (required)         | —       |
+| `--description <text>`     | Description                                                                     | —       |
+| `--output-configs <json>`  | JSON array of output configurations, at least one (required)                    | —       |
+| `--if-not-exists`          | Print the evaluator that already holds the name instead of failing              | —       |
+
+A server-side failure on any `px evaluator` command — not found, a name clash, a validation error, and so on — exits `ExitCode.FAILURE` (1); only auth and bad-argument problems get their own codes. To tell these apart, pass `--format raw` or `json` and read `status`, `problem_code`, and `problem_reason` from the stderr envelope: `problem_code` is the server's own code (`not_found`, `conflict`, `already_exists`, `validation_error`, ...) and `problem_reason` is a finer condition under it when the server sends one (e.g. `still_bound`). The full parsed body is under `problem`, including recovery fields like `existing_id` or `binding_counts`. `--if-not-exists` on `create` covers the name-clash case without inspecting the envelope.
+
+### `px evaluator update <evaluator-id>`
+
+Update a shared evaluator definition. The change applies to every project and dataset that uses the evaluator. Only the flags you pass are sent; omitted fields keep their values.
+
+```bash
+px evaluator update TExNRXZhbHVhdG9yOjE= --type llm --name toxicity
+px evaluator update TExNRXZhbHVhdG9yOjE= --type llm --prompt-version-id UHJvbXB0VmVyc2lvbjo3
+px evaluator update Q29kZUV2YWx1YXRvcjoy --type code --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}'
+```
+
+| Option                     | Description                                                       | Default |
+| -------------------------- | ----------------------------------------------------------------- | ------- |
+| `--type <llm\|code>`       | Kind of evaluator (required, must match the server)               | —       |
+| `--name <name>`            | New name                                                          | —       |
+| `--description <text>`     | New description                                                   | —       |
+| `--clear-description`      | Remove the description                                            | —       |
+| `--output-configs <json>`  | JSON array of output configs (LLM evaluators: categorical only)   | —       |
+| `--prompt-version-id <id>` | (llm) Run an existing prompt version                              | —       |
+| `--sandbox-config-id <id>` | (code) Sandbox configuration to run in                            | —       |
+| `--clear-sandbox-config`   | (code) Detach the sandbox configuration                           | —       |
+| `--input-mapping <json>`   | (code) JSON object with `literal_mapping` and `path_mapping` keys | —       |
+
+Prompt content is not edited here. Create a new version of the evaluator's prompt through the Phoenix UI or the client SDKs, then pass its ID with `--prompt-version-id`. Nothing checks the description or output configs against the prompt.
+
+### `px evaluator delete <evaluator-id>`
+
+Delete an LLM or code evaluator that nothing binds. A code evaluator's version history goes with it; an LLM evaluator's prompt is kept. An evaluator still bound by a project or dataset is refused with a conflict: delete those bindings first. Requires `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true`. `--format` controls how a refusal is rendered; `raw` and `json` carry the structured error.
+
+```bash
+px evaluator delete Q29kZUV2YWx1YXRvcjoy --yes
+```
+
+### `px sandbox-config list`
+
+List the sandbox configurations code evaluators can run in; pass an `id` as `--sandbox-config-id`. Only configurations with `is_usable` accept new code. Provider credentials are never shown.
+
+```bash
+px sandbox-config list --language PYTHON
+px sandbox-config list --language PYTHON --format raw --no-progress | jq -r 'map(select(.is_usable))[0].id'
+```
+
+In `raw`/`json` mode a failed request's error envelope also carries the HTTP `status`, the server's `problem_code` (for example `already_exists` or `validation_error`), and, for a taken name, the `existing_id` holding it.
+
+### `px evaluator version list <evaluator-id>`
+
+List a code evaluator's versions, newest first. The first entry is the version the evaluator currently runs. `pretty` output omits the source; use `--format json` or `raw` to see it.
+
+```bash
+px evaluator version list Q29kZUV2YWx1YXRvcjoy
+px evaluator version list Q29kZUV2YWx1YXRvcjoy --limit 2 --format raw --no-progress | jq -r '.[1].source_code'
+```
+
+### `px evaluator version create <evaluator-id>`
+
+Append a new immutable version of a code evaluator's source. Configuration passed alongside is applied in the same request, so bindings never run the new code with the old sandbox, input mapping, or outputs. If the source matches the current version, the existing version is returned and `was_created` is `false`.
+
+```bash
+px evaluator version create Q29kZUV2YWx1YXRvcjoy --file evaluator.py
+px evaluator version create Q29kZUV2YWx1YXRvcjoy --file evaluator.py \
+  --expected-current-version Q29kZUV2YWx1YXRvclZlcnNpb246MQ== --output-configs '[{"type":"FREEFORM","name":"notes"}]'
+px evaluator version create Q29kZUV2YWx1YXRvcjoy --file evaluator.py --format raw --no-progress | jq -r '.id'
+```
+
+| Option                            | Description                                                          | Default |
+| --------------------------------- | -------------------------------------------------------------------- | ------- |
+| `--file <path>`                   | Read the source from a file (or `--source-code <text>`)              | —       |
+| `--expected-current-version <id>` | Refuse to deploy if another version has been appended since this one | —       |
+| `--description <text>`            | Description applied with the new code                                | keep    |
+| `--sandbox-config-id <id>`        | Sandbox the new code runs in                                         | keep    |
+| `--input-mapping <json>`          | Default input mapping for the new code                               | keep    |
+| `--output-configs <json>`         | Outputs the new code produces                                        | keep    |
+
+---
+
 ### `px project list`
 
 List all available Phoenix projects.
@@ -593,6 +1014,99 @@ px project get my-project --format json
 | `--no-progress`     | Suppress progress output            | —        |
 
 Miss-case stderr (raw): `{"error":"Project 'foo' not found","code":"FAILURE","hint":"px project list --format raw"}`.
+
+---
+
+### `px project create`
+
+Create a Phoenix project. On success, prints a confirmation with the new project's ID to stdout. Exits with `ExitCode.INVALID_ARGUMENT` (3) when `--name` is missing.
+
+```bash
+px project create --name my-project
+px project create --name my-project --no-progress
+```
+
+| Option             | Description                        | Default |
+| ------------------ | ---------------------------------- | ------- |
+| `--name <name>`    | Project name (required)            | —       |
+| `--endpoint <url>` | Phoenix API endpoint               | —       |
+| `--api-key <key>`  | Phoenix API key for authentication | —       |
+| `--no-progress`    | Suppress progress output           | —       |
+
+---
+
+### `px project evaluator list <project-identifier>`
+
+List the evaluators bound to a project. Requires Phoenix server >= 23.0.0.
+
+```bash
+px project evaluator list support-bot
+px project evaluator list support-bot --format raw --no-progress | jq -r '.[] | select(.enabled) | .id'
+```
+
+---
+
+### `px project evaluator get <project-evaluator-id>`
+
+Show a single binding. Output is a single record.
+
+```bash
+px project evaluator get UHJvamVjdEV2YWx1YXRvcjox --format json
+```
+
+---
+
+### `px project evaluator create <project-identifier>`
+
+Bind an existing evaluator definition to a project so it runs on incoming traces. `SPAN` evaluators run on matching sampled spans as they arrive. `TRACE` and `SESSION` evaluators run once per trace or session, after it has been quiet for the evaluation delay; the delay is reported as `0` for `SPAN` bindings, which evaluate spans as they arrive. Create LLM and code definitions with `px evaluator create` first; one definition can back many bindings. A name the project already uses is refused with a conflict whose envelope carries `existing_id`.
+
+```bash
+px project evaluator create support-bot --name toxicity --evaluation-target SPAN --sampling-rate 0.25 --evaluator-id Q29kZUV2YWx1YXRvcjox --filter-condition "span_kind == 'LLM'"
+px project evaluator create support-bot --name resolution --evaluation-target SESSION --sampling-rate 1 --evaluator-id Q29kZUV2YWx1YXRvcjoy --input-mapping '{"literal_mapping":{},"path_mapping":{"transcript":"metadata.turns"}}' --evaluation-delay-seconds 600
+```
+
+| Option                           | Description                                                                                                    | Default  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
+| `--name <name>`                  | Binding name, unique within the project (required)                                                             | —        |
+| `--evaluation-target <target>`   | `SPAN`, `TRACE`, or `SESSION` (required)                                                                       | —        |
+| `--sampling-rate <number>`       | Fraction of matching records to evaluate, 0 to 1 (required)                                                    | —        |
+| `--evaluator-id <id>`            | The LLM or code evaluator to bind (required)                                                                   | —        |
+| `--filter-condition <expr>`      | Filter expression records must match, in the language of the evaluation target                                 | —        |
+| `--disabled`                     | Create the binding paused                                                                                      | —        |
+| `--no-tracing`                   | Write annotations only, without a trace of each evaluation; saves storage, but cost and time are not measured  | tracing  |
+| `--input-mapping <json>`         | JSON object with `literal_mapping` and `path_mapping` (omit to use the definition's; LLM evaluators have none) | —        |
+| `--evaluation-delay-seconds <n>` | For `TRACE` and `SESSION` targets, quiet period before evaluation (rejected for `SPAN`)                        | server   |
+| `--format <format>`              | `pretty`, `json`, or `raw`                                                                                     | `pretty` |
+
+---
+
+### `px project evaluator update <project-evaluator-id>`
+
+Update a binding. Only the flags you pass are sent; omitted fields keep their values.
+
+```bash
+px project evaluator update UHJvamVjdEV2YWx1YXRvcjox --disabled
+px project evaluator update UHJvamVjdEV2YWx1YXRvcjox --sampling-rate 0.5 --filter-condition "span_kind == 'LLM'"
+```
+
+Accepts `--name`, `--sampling-rate`, `--filter-condition`, `--enabled` / `--disabled`, `--tracing` / `--no-tracing`, `--input-mapping`, and `--evaluation-delay-seconds`. The evaluation target cannot change. `--inherit-input-mapping` drops the binding's mapping so the evaluator uses the definition's again, and `--default-evaluation-delay` restores the server's default delay for the target.
+
+---
+
+### `px project evaluator delete <project-evaluator-id...>`
+
+Delete one or more bindings and their trace projects and recorded traces. Evaluator definitions and prompts are kept. Several IDs need `--project` and are deleted in one transaction. Requires `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true`.
+
+```bash
+px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox --yes
+px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox UHJvamVjdEV2YWx1YXRvcjoy --project support-bot --yes
+```
+
+| Option                           | Description                                                   | Default  |
+| -------------------------------- | ------------------------------------------------------------- | -------- |
+| `--project <project-identifier>` | Project the bindings belong to; required for more than one ID | —        |
+| `--format <format>`              | Output format for a refusal: `pretty`, `json`, or `raw`       | `pretty` |
+| `-y, --yes`                      | Skip the confirmation prompt                                  | —        |
 
 ---
 
@@ -1048,7 +1562,6 @@ Trace JSON structure:
 
 ## Community
 
-- 🌍 [Slack community](https://join.slack.com/t/arize-ai/shared_invite/zt-3r07iavnk-ammtATWSlF0pSrd1DsMW7g)
 - 📚 [Documentation](https://arize.com/docs/phoenix)
 - 🌟 [GitHub](https://github.com/Arize-ai/phoenix)
 - 🐞 [Report bugs](https://github.com/Arize-ai/phoenix/issues)

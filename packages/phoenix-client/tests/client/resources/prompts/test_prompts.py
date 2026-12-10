@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Mapping
+from collections.abc import Iterable
+from typing import Any, Literal, Mapping, Sequence
 
 import httpx
 import pytest
 
 from phoenix.client.__generated__ import v1
 from phoenix.client.constants.server_requirements import (
+    CREATE_PROMPT_CUSTOM_PROVIDER,
     CREATE_PROMPT_VERSION_METADATA,
     DELETE_PROMPT,
     PATCH_PROMPT,
@@ -70,6 +72,35 @@ class _AsyncGuard:
 
     async def require(self, requirement: object) -> None:
         if requirement is CREATE_PROMPT_VERSION_METADATA:
+            raise _GuardSentinel
+
+
+def _created_version(*, custom_provider_id: str | None = None) -> dict[str, object]:
+    version: dict[str, object] = {
+        "id": "pv-1",
+        "model_provider": "OPENAI",
+        "model_name": "my-model",
+        "template_type": "CHAT",
+        "template_format": "MUSTACHE",
+        "template": {"type": "chat", "messages": [{"role": "user", "content": "hi"}]},
+        "invocation_parameters": {"type": "openai", "openai": {}},
+    }
+    if custom_provider_id is not None:
+        version["custom_provider_id"] = custom_provider_id
+    return {"data": version}
+
+
+class _CustomProviderGuard:
+    """Refuses only the custom-provider requirement; every other check passes."""
+
+    def require(self, requirement: object) -> None:
+        if requirement is CREATE_PROMPT_CUSTOM_PROVIDER:
+            raise _GuardSentinel
+
+
+class _AsyncCustomProviderGuard:
+    async def require(self, requirement: object) -> None:
+        if requirement is CREATE_PROMPT_CUSTOM_PROVIDER:
             raise _GuardSentinel
 
 
@@ -140,6 +171,53 @@ class TestPromptsCreate:
         )
 
 
+class TestPromptsCreateCustomProviderGuard:
+    def test_create_with_custom_provider_checks_server_before_request(self) -> None:
+        client = httpx.Client(
+            transport=httpx.MockTransport(lambda r: pytest.fail("transport must not be reached")),
+            base_url="http://test",
+        )
+        with pytest.raises(_GuardSentinel):
+            Prompts(client, _guard=_CustomProviderGuard()).create(  # type: ignore[arg-type]
+                name="my-prompt",
+                version=PromptVersion(
+                    [{"role": "user", "content": "hi"}],
+                    model_name="my-model",
+                    custom_provider_id="R2VuZXJhdGl2ZU1vZGVsQ3VzdG9tUHJvdmlkZXI6MQ==",
+                ),
+            )
+
+    def test_create_without_custom_provider_skips_the_check(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert "custom_provider_id" not in json.loads(request.content)["version"]
+            return httpx.Response(200, json=_created_version())
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        created = Prompts(client, _guard=_CustomProviderGuard()).create(  # type: ignore[arg-type]
+            name="my-prompt",
+            version=PromptVersion([{"role": "user", "content": "hi"}], model_name="my-model"),
+        )
+        assert created.custom_provider_id is None
+
+    def test_create_sends_custom_provider_and_reads_it_back(self) -> None:
+        provider_id = "R2VuZXJhdGl2ZU1vZGVsQ3VzdG9tUHJvdmlkZXI6MQ=="
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert json.loads(request.content)["version"]["custom_provider_id"] == provider_id
+            return httpx.Response(200, json=_created_version(custom_provider_id=provider_id))
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        created = Prompts(client).create(
+            name="my-prompt",
+            version=PromptVersion(
+                [{"role": "user", "content": "hi"}],
+                model_name="my-model",
+                custom_provider_id=provider_id,
+            ),
+        )
+        assert created.custom_provider_id == provider_id
+
+
 class TestAsyncPromptsCreate:
     @pytest.mark.asyncio
     async def test_create_sends_and_returns_version_metadata(self) -> None:
@@ -182,6 +260,172 @@ class TestAsyncPromptsCreate:
                 version=version,
                 name="my-prompt",
             )
+
+
+@pytest.mark.parametrize("is_async", [False, True])
+class TestPromptsCreateWithTags:
+    @pytest.mark.parametrize(
+        "tag_container",
+        ["list", "tuple", "set", "generator", "dict_keys"],
+    )
+    @pytest.mark.parametrize(
+        "tags", [None, [], ["production"], ("staging", "production"), ["production", "production"]]
+    )
+    @pytest.mark.asyncio
+    async def test_create_assigns_tags_to_created_version(
+        self,
+        is_async: bool,
+        tags: Sequence[str] | None,
+        tag_container: Literal["list", "tuple", "set", "generator", "dict_keys"],
+    ) -> None:
+        created_version = _make_prompt_version()
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(200, json={"data": created_version})
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        tag_names: Iterable[str] | None
+        if tags is None:
+            tag_names = None
+        elif tag_container == "list":
+            tag_names = list(tags)
+        elif tag_container == "tuple":
+            tag_names = tuple(tags)
+        elif tag_container == "set":
+            tag_names = set(tags)
+        elif tag_container == "generator":
+            tag_names = (tag for tag in tags)
+        else:
+            tag_names = dict.fromkeys(tags).keys()
+        if is_async:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as async_client:
+                result = await AsyncPrompts(async_client).create(
+                    version=version, name="my-prompt", tags=tag_names
+                )
+        else:
+            with httpx.Client(transport=transport, base_url="http://test") as client:
+                result = Prompts(client).create(version=version, name="my-prompt", tags=tag_names)
+
+        assert result.id == created_version["id"]
+        assert [(request.method, request.url.path) for request in requests] == [
+            ("POST", "/v1/prompts"),
+        ]
+        body = json.loads(requests[0].content)
+        if tags:
+            assert sorted(body["tags"], key=lambda tag: tag["name"]) == [
+                {"name": tag} for tag in sorted(set(tags))
+            ]
+        else:
+            assert "tags" not in body
+
+    @pytest.mark.parametrize("tags", ["production", ""])
+    @pytest.mark.asyncio
+    async def test_create_rejects_bare_string_before_any_request(
+        self, is_async: bool, tags: str
+    ) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            pytest.fail(f"Unexpected request: {request.method} {request.url.path}")
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(TypeError, match="tags"):
+            if is_async:
+                async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                    await AsyncPrompts(client).create(version=version, name="my-prompt", tags=tags)
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as sync_client:
+                    Prompts(sync_client).create(version=version, name="my-prompt", tags=tags)
+
+    @pytest.mark.asyncio
+    async def test_create_does_not_tag_when_creation_fails(self, is_async: bool) -> None:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(500)
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            if is_async:
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test"
+                ) as async_client:
+                    await AsyncPrompts(async_client).create(
+                        version=version, name="my-prompt", tags=["production"]
+                    )
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as client:
+                    Prompts(client).create(version=version, name="my-prompt", tags=["production"])
+
+        assert error.value.response.status_code == 500
+        assert [request.url.path for request in requests] == ["/v1/prompts"]
+
+    @pytest.mark.asyncio
+    async def test_create_propagates_atomic_request_failure(self, is_async: bool) -> None:
+        requests: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            return httpx.Response(422)
+
+        transport = httpx.MockTransport(handler)
+        version = PromptVersion([{"role": "user", "content": "Hello"}], model_name="gpt-4o")
+        with pytest.raises(httpx.HTTPStatusError) as error:
+            if is_async:
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://test"
+                ) as async_client:
+                    await AsyncPrompts(async_client).create(
+                        version=version, name="my-prompt", tags=["staging", "production"]
+                    )
+            else:
+                with httpx.Client(transport=transport, base_url="http://test") as client:
+                    Prompts(client).create(
+                        version=version, name="my-prompt", tags=["staging", "production"]
+                    )
+
+        assert error.value.response.status_code == 422
+        assert [request.url.path for request in requests] == ["/v1/prompts"]
+        assert json.loads(requests[0].content)["tags"] == [
+            {"name": "staging"},
+            {"name": "production"},
+        ]
+
+
+class TestAsyncPromptsCreateCustomProviderGuard:
+    @pytest.mark.asyncio
+    async def test_create_with_custom_provider_checks_server_before_request(self) -> None:
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda r: pytest.fail("transport must not be reached")),
+            base_url="http://test",
+        )
+        with pytest.raises(_GuardSentinel):
+            await AsyncPrompts(client, _guard=_AsyncCustomProviderGuard()).create(  # type: ignore[arg-type]
+                name="my-prompt",
+                version=PromptVersion(
+                    [{"role": "user", "content": "hi"}],
+                    model_name="my-model",
+                    custom_provider_id="R2VuZXJhdGl2ZU1vZGVsQ3VzdG9tUHJvdmlkZXI6MQ==",
+                ),
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_without_custom_provider_skips_the_check(self) -> None:
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=_created_version())
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        created = await AsyncPrompts(client, _guard=_AsyncCustomProviderGuard()).create(  # type: ignore[arg-type]
+            name="my-prompt",
+            version=PromptVersion([{"role": "user", "content": "hi"}], model_name="my-model"),
+        )
+        assert created.custom_provider_id is None
 
 
 class TestPromptsUpdate:

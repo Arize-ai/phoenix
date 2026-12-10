@@ -10,6 +10,7 @@ import {
   defaultTooltipProps,
   useCategoryChartColors,
   useInteractiveLegend,
+  stackedBarSeparatorProps,
 } from "@phoenix/components/chart";
 import {
   intFormatter,
@@ -56,7 +57,7 @@ export function ExperimentTokensChart({
   const hasData = chartData.some((datum) => typeof datum.total === "number");
 
   const colors = useCategoryChartColors();
-  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey } =
+  const { hiddenDataKeys, isDataKeyHidden, toggleDataKey, showAll } =
     useInteractiveLegend();
   const baselineTokens =
     baselineExperiment == null ||
@@ -100,6 +101,7 @@ export function ExperimentTokensChart({
           <Bar
             dataKey="prompt"
             stackId="a"
+            {...stackedBarSeparatorProps}
             fill={colors.category1}
             hide={isDataKeyHidden("prompt")}
             legendType="circle"
@@ -107,6 +109,7 @@ export function ExperimentTokensChart({
           <Bar
             dataKey="completion"
             stackId="a"
+            {...stackedBarSeparatorProps}
             fill={colors.category2}
             hide={isDataKeyHidden("completion")}
             legendType="circle"
@@ -117,6 +120,7 @@ export function ExperimentTokensChart({
             hiddenDataKeys={hiddenDataKeys}
             iconSize={8}
             onToggleDataKey={toggleDataKey}
+            onShowAll={showAll}
             additionalLegendItems={getExperimentBaselineLegendItems({
               value: baselineTokens,
               label: referenceLabel,

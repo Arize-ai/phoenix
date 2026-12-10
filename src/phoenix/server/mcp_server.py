@@ -26,10 +26,12 @@ advertised as its own tool.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
+import fastmcp
 import httpx2
 from fastapi import HTTPException
 from fastmcp import Context, FastMCP
@@ -61,9 +63,11 @@ from phoenix.server.mcp.skills import (
     SKILL_TOOL_NAMES,
     SKILL_TOOLS_TAG,
     Skill,
+    build_skill_catalog,
     get_skill_instructions,
     load_skills,
     merge_skills,
+    register_skill_catalog,
     register_skill_tools,
 )
 from phoenix.server.mcp_code_mode import MontyPoolSandboxProvider
@@ -457,6 +461,26 @@ class BearerAuthGuard:
         await self._app(scope, receive, send)
 
 
+@contextmanager
+def _without_change_notifications() -> Iterator[None]:
+    """Build FastMCP servers that do not serve ``subscriptions/listen``.
+
+    On the 2026-07-28 protocol, FastMCP serves ``subscriptions/listen`` by
+    default and so advertises ``listChanged`` and ``resources.subscribe``.
+    Phoenix's catalog is fixed for the life of the process and it never sends
+    change notifications, so a client that trusted those capabilities would
+    hold a stream open for nothing. FastMCP reads the setting only while a
+    server is constructed, so restoring it afterwards leaves every other
+    server as configured.
+    """
+    previous = fastmcp.settings.enable_subscriptions_listen
+    fastmcp.settings.enable_subscriptions_listen = False
+    try:
+        yield
+    finally:
+        fastmcp.settings.enable_subscriptions_listen = previous
+
+
 def build_phoenix_mcp_server(
     app: "FastAPI",
     *,
@@ -469,6 +493,7 @@ def build_phoenix_mcp_server(
     graphql_mutations: bool = False,
     skills_roots: Sequence[Path] = (),
     external_skills: Sequence[Skill] = (),
+    skills_extension: bool = False,
 ) -> tuple[FastMCP, Optional[MontyPoolSandboxProvider]]:
     """Derive an MCP server from ``app``'s REST API.
 
@@ -495,6 +520,10 @@ def build_phoenix_mcp_server(
             Empty by default: no skill tools, and no skill instructions
             advertised.
         external_skills: User-configured skills.
+        skills_extension: Also serve the skills through the MCP Skills
+            extension (``skills/list``, ``skills/get`` and ``skill://``
+            resources), for hosts that load MCP skills natively. The skill
+            tools stay for hosts that do not.
 
     Returns:
         The server, and — when code mode is enabled — the sandbox adapter backed
@@ -510,32 +539,41 @@ def build_phoenix_mcp_server(
         base_url=_INTERNAL_BASE_URL,
     )
     openapi_spec = app.openapi()
-    skills = merge_skills(load_skills(tuple(skills_roots)), external_skills)
-    mcp: FastMCP = FastMCP.from_openapi(
-        openapi_spec=openapi_spec,
-        client=client,
-        name="Arize Phoenix",
-        # Without this the server advertises the FastMCP library version, which
-        # tells a client nothing about the Phoenix it is talking to.
-        version=phoenix_version,
-        instructions=get_skill_instructions(skills) if skills else None,
-        route_maps=[
-            # Expose every REST endpoint under /v1 as a tool; exclude everything
-            # else (GraphQL is mounted separately; health/version routes are not
-            # useful to MCP clients). The first matching map wins.
-            *([_NOTE_CREATE_ROUTE_MAP] if read_only else []),
-            RouteMap(
-                pattern=r"^/v1/",
-                methods=["GET"] if read_only else "*",
-                mcp_type=MCPType.TOOL,
-            ),
-            RouteMap(mcp_type=MCPType.EXCLUDE),
-        ],
-        # Make each tool's read/write nature legible to the client (see
-        # ``_annotate_from_rest_method``); unannotated tools hide that a mutation is
-        # a mutation.
-        mcp_component_fn=_annotate_from_rest_method,
+    builtin_skills = load_skills(tuple(skills_roots))
+    skills = merge_skills(builtin_skills, external_skills)
+    skill_catalog = (
+        build_skill_catalog(builtin_skills, external_skills) if skills_extension else None
     )
+    with _without_change_notifications():
+        mcp: FastMCP = FastMCP.from_openapi(
+            openapi_spec=openapi_spec,
+            client=client,
+            name="Arize Phoenix",
+            # Without this the server advertises the FastMCP library version, which
+            # tells a client nothing about the Phoenix it is talking to.
+            version=phoenix_version,
+            instructions=(
+                get_skill_instructions(skills, skills_extension=skills_extension)
+                if skills
+                else None
+            ),
+            route_maps=[
+                # Expose every REST endpoint under /v1 as a tool; exclude everything
+                # else (GraphQL is mounted separately; health/version routes are not
+                # useful to MCP clients). The first matching map wins.
+                *([_NOTE_CREATE_ROUTE_MAP] if read_only else []),
+                RouteMap(
+                    pattern=r"^/v1/",
+                    methods=["GET"] if read_only else "*",
+                    mcp_type=MCPType.TOOL,
+                ),
+                RouteMap(mcp_type=MCPType.EXCLUDE),
+            ],
+            # Make each tool's read/write nature legible to the client (see
+            # ``_annotate_from_rest_method``); unannotated tools hide that a mutation is
+            # a mutation.
+            mcp_component_fn=_annotate_from_rest_method,
+        )
     sandbox_provider: Optional[MontyPoolSandboxProvider] = None
     if code_mode:
         # Replaces the tool surface wholesale: clients see the discovery tools and
@@ -559,6 +597,8 @@ def build_phoenix_mcp_server(
         register_graphql_tools(mcp, app=app, allow_mutations=graphql_mutations)
     if skills:
         register_skill_tools(mcp, skills)
+        if skill_catalog is not None:
+            register_skill_catalog(mcp, skill_catalog)
     return mcp, sandbox_provider
 
 
@@ -587,6 +627,7 @@ def create_phoenix_mcp_app(
         graphql_mutations=not read_only,
         skills_roots=(MCP_SKILLS_ROOT,),
         external_skills=external_skills,
+        skills_extension=True,
     )
     # path="/" because the app is mounted at MCP_MOUNT_PATH; the endpoint then
     # resolves to MCP_MOUNT_PATH itself rather than MCP_MOUNT_PATH + "/mcp".

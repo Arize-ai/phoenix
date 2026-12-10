@@ -1,15 +1,31 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, replace
 from datetime import datetime
 from typing import Any, NamedTuple, Optional, TypeVar, Union
 
 from openinference.semconv.trace import SpanAttributes
-from sqlalchemy import Executable, and_, case, func, literal, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Executable,
+    TextClause,
+    and_,
+    case,
+    func,
+    literal,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from phoenix.db import models
-from phoenix.db.helpers import SupportedSQLDialect, random_project_gradient
+from phoenix.db.helpers import (
+    SupportedSQLDialect,
+    is_session_owner_tombstoned,
+    random_project_gradient,
+)
 from phoenix.db.insertion.helpers import OnConflict, insert_on_conflict
+from phoenix.db.lifecycle import live_row_predicate
 from phoenix.trace.attributes import get_attribute_value
 from phoenix.trace.schemas import Span, SpanEvent, SpanKind, SpanStatusCode
 
@@ -18,6 +34,7 @@ class SpanInsertionEvent(NamedTuple):
     project_rowid: int
     span_rowid: int
     trace_rowid: int
+    project_session_rowid: Optional[int]
 
 
 class ClearProjectSpansEvent(NamedTuple):
@@ -41,6 +58,7 @@ class _TraceRow(NamedTuple):
 
 class _ProjectSessionRow(NamedTuple):
     id: int
+    project_id: int
     start_time: datetime
     end_time: datetime
 
@@ -66,10 +84,10 @@ async def _extend_time_range(
     record: _TimedRowT,
     start_time: datetime,
     end_time: datetime,
-) -> _TimedRowT:
+) -> Optional[_TimedRowT]:
     if record.start_time <= start_time and end_time <= record.end_time:
         return record
-    result = await _fetch_row(
+    return await _fetch_row(
         session,
         update(table)
         .where(table.id == record.id)
@@ -87,9 +105,6 @@ async def _extend_time_range(
         .execution_options(synchronize_session=False),
         type(record),
     )
-    if result is None:
-        raise RuntimeError(f"{table.__tablename__} record disappeared during range update")
-    return result
 
 
 async def _get_or_create(
@@ -100,9 +115,14 @@ async def _get_or_create(
     values: dict[str, Any],
     *,
     skip_initial_lookup: bool = False,
+    where: Sequence[ColumnElement[bool]] = (),
+    index_where: Optional[Union[ColumnElement[bool], TextClause]] = None,
+    lock_for_share: bool = False,
 ) -> _RowT:
-    query = select(*_columns(table, row_type)).filter_by(**key)
+    query = select(*_columns(table, row_type)).filter_by(**key).where(*where)
     dialect = SupportedSQLDialect(session.get_bind().dialect.name)
+    if lock_for_share and dialect is SupportedSQLDialect.POSTGRESQL:
+        query = query.with_for_update(read=True, key_share=True)
     for attempt in range(2):
         if (not skip_initial_lookup or attempt > 0) and (
             record := await _fetch_row(session, query, row_type)
@@ -115,6 +135,7 @@ async def _get_or_create(
                 dialect=dialect,
                 unique_by=tuple(key),
                 on_conflict=OnConflict.DO_NOTHING,
+                index_where=index_where,
             )
         )
         # A separate statement can see a competing insert's committed row on PostgreSQL.
@@ -190,30 +211,81 @@ async def insert_span(
         span = _replace_descriptive_nul(span)
 
     trace_id = span.context.trace_id
-    trace = await _fetch_row(
-        session,
-        select(*_columns(models.Trace, _TraceRow)).filter_by(trace_id=trace_id),
-        _TraceRow,
-    )
-    if trace is None:
-        project = await _get_or_create(
-            session, models.Project, _ProjectRow, {"name": project_name}, random_project_gradient()
+    existing_trace = (
+        await session.execute(
+            select(
+                models.Trace.id,
+                models.Trace.project_rowid,
+                models.Trace.project_session_rowid,
+                models.Trace.start_time,
+                models.Trace.end_time,
+                models.Project.deleted_at,
+            )
+            .join(models.Project, models.Project.id == models.Trace.project_rowid)
+            .where(models.Trace.trace_id == trace_id)
+        )
+    ).first()
+    trace: _TraceRow
+    if existing_trace is not None:
+        if existing_trace.deleted_at is not None:
+            return None
+        trace = _TraceRow(
+            existing_trace.id,
+            existing_trace.project_rowid,
+            existing_trace.project_session_rowid,
+            existing_trace.start_time,
+            existing_trace.end_time,
+        )
+    else:
+        project_stmt = select(models.Project.id).where(
+            models.Project.name == project_name, models.Project.deleted_at.is_(None)
+        )
+        if dialect is SupportedSQLDialect.POSTGRESQL:
+            project_stmt = project_stmt.with_for_update(read=True, key_share=True)
+        project = await _fetch_row(
+            session,
+            project_stmt,
+            _ProjectRow,
+        )
+        if project is None:
+            project = await _get_or_create(
+                session,
+                models.Project,
+                _ProjectRow,
+                {"name": project_name},
+                random_project_gradient(),
+                skip_initial_lookup=True,
+                where=(models.Project.deleted_at.is_(None),),
+                index_where=text(live_row_predicate()),
+                lock_for_share=True,
+            )
+        trace_values: dict[str, Any] = dict(
+            project_rowid=project.id,
+            start_time=span.start_time,
+            end_time=span.end_time,
         )
         trace = await _get_or_create(
             session,
             models.Trace,
             _TraceRow,
             {"trace_id": trace_id},
-            dict(
-                project_rowid=project.id,
-                start_time=span.start_time,
-                end_time=span.end_time,
-            ),
+            trace_values,
             skip_initial_lookup=True,
         )
+        if trace.project_rowid != project.id:
+            owner_deleted_at = await session.scalar(
+                select(models.Project.deleted_at).where(models.Project.id == trace.project_rowid)
+            )
+            if owner_deleted_at is not None:
+                return None
 
     # The existing trace's memberships win, including after a project transfer.
-    trace = await _extend_time_range(session, models.Trace, trace, span.start_time, span.end_time)
+    extended_trace = await _extend_time_range(
+        session, models.Trace, trace, span.start_time, span.end_time
+    )
+    if extended_trace is None:
+        return None
+    trace = extended_trace
 
     session_id = str(session_id).strip() if session_id is not None else ""
     assert isinstance(session_id, str)
@@ -244,32 +316,37 @@ async def insert_span(
                 end_time=trace.end_time,
             ),
         )
-        # Coalesce is evaluated against the locked row, so a concurrent attachment
-        # wins over our earlier read of a sessionless trace.
-        attached_trace = await _fetch_row(
-            session,
-            update(models.Trace)
-            .where(models.Trace.id == trace.id)
-            .values(
-                project_session_rowid=func.coalesce(
-                    models.Trace.project_session_rowid, project_session.id
-                )
-            )
-            .returning(*_columns(models.Trace, _TraceRow))
-            .execution_options(synchronize_session=False),
-            _TraceRow,
-        )
-        if attached_trace is None:
-            raise RuntimeError("Trace record disappeared during session attachment")
-        trace = attached_trace
-        if trace.project_session_rowid != project_session.id:
-            project_session = await _fetch_row(
+        if project_session.project_id != trace.project_rowid and await is_session_owner_tombstoned(
+            session, project_session.project_id
+        ):
+            project_session = None
+        else:
+            # Coalesce is evaluated against the locked row, so a concurrent attachment
+            # wins over our earlier read of a sessionless trace.
+            attached_trace = await _fetch_row(
                 session,
-                select(*_columns(models.ProjectSession, _ProjectSessionRow)).filter_by(
-                    id=trace.project_session_rowid
-                ),
-                _ProjectSessionRow,
+                update(models.Trace)
+                .where(models.Trace.id == trace.id)
+                .values(
+                    project_session_rowid=func.coalesce(
+                        models.Trace.project_session_rowid, project_session.id
+                    )
+                )
+                .returning(*_columns(models.Trace, _TraceRow))
+                .execution_options(synchronize_session=False),
+                _TraceRow,
             )
+            if attached_trace is None:
+                return None
+            trace = attached_trace
+            if trace.project_session_rowid != project_session.id:
+                project_session = await _fetch_row(
+                    session,
+                    select(*_columns(models.ProjectSession, _ProjectSessionRow)).filter_by(
+                        id=trace.project_session_rowid
+                    ),
+                    _ProjectSessionRow,
+                )
 
     if project_session is not None:
         await _extend_time_range(
@@ -341,7 +418,12 @@ async def insert_span(
         or cumulative_llm_token_count_prompt
         or cumulative_llm_token_count_completion
     ):
-        return SpanInsertionEvent(trace.project_rowid, span_rowid, trace.id)
+        return SpanInsertionEvent(
+            trace.project_rowid,
+            span_rowid,
+            trace.id,
+            project_session.id if project_session is not None else None,
+        )
     # Propagate cumulative values to ancestors. This is usually a no-op, since
     # the parent usually arrives after the child. But in the event that a
     # child arrives after its parent, we need to make sure that all the
@@ -375,4 +457,9 @@ async def insert_span(
             + cumulative_llm_token_count_completion,
         )
     )
-    return SpanInsertionEvent(trace.project_rowid, span_rowid, trace.id)
+    return SpanInsertionEvent(
+        trace.project_rowid,
+        span_rowid,
+        trace.id,
+        project_session.id if project_session is not None else None,
+    )

@@ -13,6 +13,55 @@ GitHub
 **We want to hear from you!** The DevRel team wants to hear from the Phoenix community. If you're building with Phoenix and want to tell us what's working, what's painful, or what you wish existed, [grab 25 minutes with us](https://cal.com/team/arize/user-interview).
 </Info>
 
+<ReleaseUpdate label="12.08.2026" href="/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators" title="Multi-Criteria Classification Evaluators">
+**Available in arize-phoenix 22.2.0+, @arizeai/phoenix-evals 2.9.0+, @arizeai/phoenix-client 8.1.0+, and @arizeai/phoenix-cli 1.27.0+**
+
+TypeScript classification evaluators answer several criteria in one request, and experiments record one evaluation per criterion.
+
+- **Multi-criteria classification** with per-criterion labels, scores, and isolated failures
+- **Sentiment and language detection evaluators** for conversations in TypeScript
+- **`px dataset upload`**, **`px prompt create`**, **`px experiment export`**, and **`px trace list --error`**
+- **Native MCP skills** for agents that support the MCP Skills extension
+- **PXI is out of beta**, and the playground adds MiniMax-M4 and GPT-5.6
+- **REST**: more span sort fields and tags on prompt creation
+</ReleaseUpdate>
+
+<ReleaseUpdate label="11.25.2026" href="/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare" title="Two-Lane Experiment Compare">
+**Available in arize-phoenix 22.1.0+ and @arizeai/phoenix-cli 1.25.0+**
+
+Phoenix 22.1 opens experiment comparisons in a side-by-side slideover with your base experiment pinned on the left.
+
+- **Two-lane compare slideover** with aligned details, per-lane traces, and keyboard navigation
+- **New agent skills**: `phoenix-experiments` and `phoenix-judge-alignment`
+- **`px setup doctor`** diagnoses connection problems, and **`px project create`** creates projects
+- **`PHOENIX_PLAYGROUND_TIMEOUT_SECONDS`** gives slow reasoning models more time in the playground
+- **REST**: `GET /v1/spans/{span_identifier}` and permanent dataset example deletion
+</ReleaseUpdate>
+
+<ReleaseUpdate label="11.23.2026" href="/docs/phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs" title="Decision and Embedding Model Costs">
+**Available in arize-phoenix 21.3.0–22.0.1, arize-phoenix-client 3.8.0+ (Python), @arizeai/phoenix-evals 2.8.0+, and @arizeai/phoenix-cli 1.24.0+ (TypeScript)**
+
+Phoenix 22 prices decision and embedding spans, and TypeScript classification evaluators can judge with the Gemini Decisions API.
+
+- **Decision and embedding span costs**, with a model Type in Settings → Models
+- **Breaking: `cumulative_*` fields leave the span and trace filters**
+- **Gemini decision models** in TypeScript classification evaluators
+- **New playground models**: GPT-6.2 Sol, GPT-6.1 Terra, Claude Fable 5.2, and Gemini 4 Carbon, Hydrogen, and Neon
+- **Python `client.secrets.upsert_or_delete()`** and **`px dataset-labels`** commands
+</ReleaseUpdate>
+
+<ReleaseUpdate label="11.18.2026" href="/docs/phoenix/release-notes/11-2026/11-18-2026-python-decision-model-evaluators-and-opentelemetry-js-3" title="Python Decision-Model Evaluators and OpenTelemetry JS 3">
+**Available in arize-phoenix 21.1.0–21.2.0, arize-phoenix-evals 3.10.0+, arize-phoenix-client 3.7.0+ (Python), @arizeai/phoenix-otel 3.0.0–3.1.0, @arizeai/phoenix-client 8.0.0+, and @arizeai/phoenix-cli 1.20.0–1.23.0 (TypeScript)**
+
+Python classification evaluators run on decision models, and `@arizeai/phoenix-otel` moves to OpenTelemetry JS 3.
+
+- **Breaking: OpenTelemetry JS 3** in `@arizeai/phoenix-otel`, with `sampler` and `spanLimits` options on `register()`
+- **Decision-model evaluators in Python** on the OpenAI Decisions API and TypeSafe Jev
+- **Model column on the spans table** and a linked prompt version timeline
+- **px commands** to list prompt and dataset versions and to tag prompt versions
+- **Harbor experiment metadata** records model parameters and agent settings
+</ReleaseUpdate>
+
 <ReleaseUpdate label="11.02.2026" href="/docs/phoenix/release-notes/11-2026/11-02-2026-authentication-by-default-and-decision-annotations" title="Breaking Change: Authentication by Default">
 **Available in arize-phoenix 20.27.0–21.0.0, arize-phoenix-client 3.6.0+ (Python), @arizeai/phoenix-client 7.17.0–7.18.0, and @arizeai/phoenix-cli 1.19.0+ (TypeScript)**
 

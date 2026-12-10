@@ -14,8 +14,8 @@ it is one 1200x675 AVIF, published at a path that follows from its art:
     docs-cards/banners/<page>.avif               banners/settings-sandboxes.avif
 
 Paths never change, so docs link them once. Each object carries a fingerprint
-of its spec, logo files and card_design.py (for a banner, also banner_design.py
-and the font) in its GCS metadata.
+of its spec, logo files and card_design.py (for a banner, also banner_design.py)
+in its GCS metadata.
 
     ./cards.py render [CARD ...] [--sheet]    # render locally for review
     ./cards.py status [--check]               # manifest vs. GCS vs. MDX drift
@@ -49,7 +49,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import resvg_py
-from PIL import Image, ImageChops, ImageFilter, ImageFont, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import banner_design as banners  # noqa: E402
@@ -60,7 +60,6 @@ SKILL = Path(__file__).resolve().parent.parent
 ASSETS = SKILL / "assets" / "cards"
 MANIFEST = ASSETS / "cards.toml"
 LOGOS = ASSETS / "logos"
-FONTS = SKILL / "assets" / "fonts"
 REPO = SKILL.parents[2]
 DOCS = REPO / "docs"
 PLATFORM_ICONS = REPO / "js/app/src/components/core/icon/Icons.tsx"
@@ -124,6 +123,7 @@ class Card:
     path: str  # <section>/<key>, the published path without .avif
     spec: dict  # everything that affects pixels
     replaces: tuple[Replacement, ...]
+    title: str | None = None  # a banner's alt text; never drawn
 
     @property
     def marks(self) -> list[str]:
@@ -185,7 +185,8 @@ def load_cards() -> dict[str, Card]:
             sys.exit(f"cards.toml: {path}: a banner shows two to six marks")
         if entry.get("motif") and entry["motif"] not in banners.BANNER_MOTIFS:
             sys.exit(f"cards.toml: {path}: no motif {entry['motif']!r}")
-        cards[path] = Card(path, {"id": path, "template": "banner", **entry}, replaces)
+        title = entry.pop("title")
+        cards[path] = Card(path, {"id": path, "template": "banner", **entry}, replaces, title)
     return cards
 
 
@@ -274,8 +275,6 @@ def fingerprint(card: Card) -> str:
         h.update(design_digest(datasets.__file__))
     if card.spec["template"] == "banner":
         h.update(design_digest(banners.__file__))
-        for font in sorted(FONTS.glob("*.ttf")):
-            h.update(font.read_bytes())
     h.update(json.dumps([card.spec, ENCODE], sort_keys=True).encode())
     for name in card.marks:
         h.update(mark_path(name).read_bytes())
@@ -286,30 +285,6 @@ def url_for(card: Card) -> str:
     return f"{PUBLIC}/{card.path}.avif"
 
 
-def wrap(text: str, font: str, size: int, tracking: float, width: float, lines: int) -> list[str]:
-    """Wrap text to the column width, balancing two-line wraps so no word sits alone."""
-    face = ImageFont.truetype(str(FONTS / font), size)
-
-    def fits(line: str) -> bool:
-        return face.getlength(line) + tracking * size * len(line) <= width
-
-    words = text.split()
-    if fits(text) or lines == 1:
-        return [text]
-    splits = [(" ".join(words[:i]), " ".join(words[i:])) for i in range(1, len(words))]
-    good = [pair for pair in splits if fits(pair[0]) and fits(pair[1])]
-    if not good:
-        sys.exit(f"banner title does not fit in {lines} lines; shorten it: {text!r}")
-    return list(min(good, key=lambda pair: abs(face.getlength(pair[0]) - face.getlength(pair[1]))))
-
-
-def banner_title(spec: dict) -> list[str]:
-    _, width = banners.TITLE_COLUMNS
-    return wrap(
-        spec["title"], banners.TITLE_FONT, banners.TITLE_SIZE, banners.TITLE_TRACKING, width, 2
-    )
-
-
 def render(card: Card) -> Path:
     """Render into the cache, keyed by fingerprint, and return the file."""
     leaf = card.path.replace("/", "__")
@@ -318,16 +293,12 @@ def render(card: Card) -> Path:
         return path
     marks = {name: measure(name) for name in card.marks}
     if card.spec["template"] == "banner":
-        svg = banners.compose_banner(card.spec, banner_title(card.spec), marks)
-        fonts = [str(f) for f in sorted(FONTS.glob("*.ttf"))]
-        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True, font_files=fonts)
+        svg = banners.compose_banner(card.spec, marks)
+    elif card.spec.get("motif") in datasets.MOTIFS:
+        svg = datasets.compose(card.spec)
     else:
-        svg = (
-            datasets.compose(card.spec)
-            if card.spec.get("motif") in datasets.MOTIFS
-            else design.compose(card.spec, marks)
-        )
-        png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
+        svg = design.compose(card.spec, marks)
+    png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
     img = Image.open(io.BytesIO(bytes(png))).convert("RGB")
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path, **ENCODE)
@@ -579,7 +550,7 @@ def cmd_relink(args: argparse.Namespace) -> None:
     def swap_banner(m: re.Match[str]) -> str:
         """Replace the whole opening embed, sizing and frame included, with the plain form."""
         card = banner_urls.get(image_url(m.group(2)))
-        return m.group(1) + f"![{card.spec['title']}]({url_for(card)})" if card else m.group(0)
+        return m.group(1) + f"![{card.title}]({url_for(card)})" if card else m.group(0)
 
     changed = 0
     for path in mdx_files():

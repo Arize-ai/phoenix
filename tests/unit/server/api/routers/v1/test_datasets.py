@@ -2,30 +2,41 @@ import gzip
 import inspect
 import io
 import json
+import logging
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from io import BytesIO, StringIO
 from typing import Any, Optional, cast
 
+import anyio
 import httpx2
 import pandas as pd
 import pyarrow as pa
 import pytest
+from fastapi import FastAPI
 from httpx2 import HTTPStatusError
 from pandas.testing import assert_frame_equal
 from sqlalchemy import func, insert, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import joinedload
+from starlette.types import ASGIApp
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
 from phoenix.db.insertion.dataset import ExampleContent
+from phoenix.server.api.exceptions import Conflict
+from phoenix.server.api.routers.v1 import datasets as datasets_router
 from phoenix.server.api.routers.v1.datasets import (
+    MAX_DELETE_DATASET_EXAMPLE_IDS,
     FileContentEncoding,
     _process_csv,
     _process_jsonl,
 )
 from phoenix.server.api.types.Dataset import Dataset
 from phoenix.server.api.types.DatasetVersion import DatasetVersion as DatasetVersionType
+from phoenix.server.cleanup import lifecycle
 from phoenix.server.types import DbSessionFactory
+from tests.unit._helpers import _add_project, _add_trace
 
 
 async def test_get_simple_dataset(
@@ -64,6 +75,37 @@ async def test_get_empty_dataset(
         "id": str(global_id),
         "name": "empty dataset",
         "description": "emptied after two revisions",
+        "metadata": {},
+        "example_count": 0,
+    }
+    assert all(item in dataset_json.items() for item in fixture_values.items())
+
+
+async def test_get_dataset_without_versions(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+) -> None:
+    async with db() as session:
+        dataset = models.Dataset(
+            id=10,
+            name="new empty dataset",
+            description="has no versions",
+            metadata_={},
+        )
+        session.add(dataset)
+        await session.flush()
+
+    global_id = GlobalID("Dataset", str(10))
+    response = await httpx_client.get(f"/v1/datasets/{global_id}")
+    assert response.status_code == 200
+    dataset_json = response.json()["data"]
+
+    assert "created_at" in dataset_json
+    assert "updated_at" in dataset_json
+    fixture_values = {
+        "id": str(global_id),
+        "name": "new empty dataset",
+        "description": "has no versions",
         "metadata": {},
         "example_count": 0,
     }
@@ -1349,6 +1391,25 @@ async def test_post_dataset_upload_pyarrow_create_then_append(
     assert db_dataset_version.dataset_id == int(GlobalID.from_id(dataset_id).node_id)
 
 
+async def test_delete_dataset_returns_conflict_when_the_delete_loses_a_lock(
+    httpx_client: httpx2.AsyncClient,
+    simple_dataset: Any,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def _conflict(*args: Any, **kwargs: Any) -> None:
+        raise Conflict("Project evaluators were modified concurrently; retry the delete operation")
+
+    monkeypatch.setattr(datasets_router, "execute_dataset_delete", _conflict)
+    response = await httpx_client.delete(f"v1/datasets/{GlobalID('Dataset', '0')}")
+    assert response.status_code == 409
+    assert response.text == (
+        "Project evaluators were modified concurrently; retry the delete operation"
+    )
+    async with db() as session:
+        assert await session.get(models.Dataset, 0) is not None
+
+
 async def test_delete_dataset(
     httpx_client: httpx2.AsyncClient,
     empty_dataset: Any,
@@ -1359,6 +1420,235 @@ async def test_delete_dataset(
     assert len((await httpx_client.get("v1/datasets")).json()["data"]) == 0
     with pytest.raises(HTTPStatusError):
         (await httpx_client.delete(url)).raise_for_status()
+
+
+async def test_delete_dataset_stops_running_experiments(
+    app: FastAPI,
+    asgi_app: ASGIApp,
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    dataset_with_experiments_without_runs: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert asgi_app is not None
+    runner = app.state.lifespan_state["experiment_runner"]
+
+    class _RunningExperimentStub:
+        def __init__(self) -> None:
+            self.stopped = False
+            self._drained = anyio.Event()
+            self._drained.set()
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    stub_initial = _RunningExperimentStub()
+    stub_resumed = _RunningExperimentStub()
+    stub_concurrent = _RunningExperimentStub()
+    runner._experiments[0] = stub_initial
+
+    stop_calls: list[tuple[int, bool]] = []
+    original_stop = runner.stop_experiment
+
+    async def spy_stop_experiment(experiment_id: int) -> bool:
+        async with db() as session:
+            dataset_exists = (
+                await session.scalar(select(models.Dataset.id).where(models.Dataset.id == 1))
+            ) is not None
+        stop_calls.append((experiment_id, dataset_exists))
+        result = await original_stop(experiment_id)
+        if len(stop_calls) == 1:
+            # Simulate an experiment resuming and another starting between pre-delete stop and DELETE.
+            runner._experiments[0] = stub_resumed
+            async with db() as session:
+                session.add(
+                    models.Experiment(
+                        id=2,
+                        dataset_id=1,
+                        dataset_version_id=1,
+                        name="concurrent-experiment",
+                        repetitions=1,
+                        metadata_={},
+                    )
+                )
+            runner._experiments[2] = stub_concurrent
+        return bool(result)
+
+    monkeypatch.setattr(runner, "stop_experiment", spy_stop_experiment)
+
+    url = f"v1/datasets/{GlobalID(Dataset.__name__, str(1))}"
+    (await httpx_client.delete(url)).raise_for_status()
+
+    assert stub_initial.stopped
+    assert stub_resumed.stopped
+    assert stub_concurrent.stopped
+    assert runner._experiments == {}
+    pre_delete_stops = {exp_id for exp_id, exists in stop_calls if exists}
+    post_delete_stops = {exp_id for exp_id, exists in stop_calls if not exists}
+    assert pre_delete_stops == {0, 1}
+    assert post_delete_stops == {0, 1, 2}
+
+    async with db() as session:
+        assert (
+            await session.scalar(select(models.Dataset.id).where(models.Dataset.id == 1))
+        ) is None
+        assert (
+            await session.scalars(
+                select(models.Experiment.id).where(models.Experiment.dataset_id == 1)
+            )
+        ).all() == []
+
+
+async def test_delete_dataset_examples_purges_examples_from_every_version(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    dataset_with_experiments_runs_and_evals: Any,
+    assign_correctness_llm_evaluator_to_dataset: Callable[
+        [int], Awaitable[models.DatasetEvaluators]
+    ],
+) -> None:
+    dataset_evaluator = await assign_correctness_llm_evaluator_to_dataset(1)
+    async with db() as session:
+        project = await _add_project(session)
+        purged_task_trace = await _add_trace(session, project)
+        purged_eval_trace = await _add_trace(session, project)
+        kept_task_trace = await _add_trace(session, project)
+        session.add(models.ExperimentEvalOnlyConfig(id=0))
+        session.add_all(
+            models.ExperimentTaskLog(
+                experiment_id=0,
+                level="ERROR",
+                message=f"task failed on example {example_id}",
+                dataset_example_id=example_id,
+                repetition_number=1,
+            )
+            for example_id in (1, 2)
+        )
+        session.add_all(
+            models.ExperimentEvalLog(
+                experiment_id=0,
+                level="ERROR",
+                message=f"eval failed on run {run_id}",
+                experiment_run_id=run_id,
+                dataset_evaluator_id=dataset_evaluator.id,
+            )
+            for run_id in (0, 1)
+        )
+        (await session.get_one(models.ExperimentRun, 0)).trace_id = purged_task_trace.trace_id
+        (
+            await session.get_one(models.ExperimentRunAnnotation, 0)
+        ).trace_id = purged_eval_trace.trace_id
+        (await session.get_one(models.ExperimentRun, 1)).trace_id = kept_task_trace.trace_id
+
+    response = await httpx_client.delete(
+        f"v1/datasets/{GlobalID('Dataset', str(1))}/examples",
+        params={"example_ids": [str(GlobalID("DatasetExample", str(1)))]},
+    )
+    assert response.status_code == 204
+
+    async with db() as session:
+        assert list(await session.scalars(select(models.DatasetExample.id))) == [2]
+        assert set(await session.scalars(select(models.DatasetExampleRevision.id))) == {2, 4, 6}
+        assert set(await session.scalars(select(models.DatasetVersion.id))) == {1, 2, 3}
+        assert set(await session.scalars(select(models.Experiment.id))) == {0, 1}
+        assert set(await session.scalars(select(models.ExperimentRun.id))) == {1, 3}
+        assert set(await session.scalars(select(models.ExperimentRunAnnotation.id))) == {1, 3}
+        assert list(await session.scalars(select(models.Trace.trace_id))) == [
+            kept_task_trace.trace_id
+        ]
+        assert set(await session.scalars(select(models.ExperimentLog.message))) == {
+            "task failed on example 2",
+            "eval failed on run 1",
+        }
+    for version_id in (1, 2):
+        response = await httpx_client.get(
+            f"v1/datasets/{GlobalID('Dataset', str(1))}/examples",
+            params={"version_id": str(GlobalID("DatasetVersion", str(version_id)))},
+        )
+        assert [example["id"] for example in response.json()["data"]["examples"]] == [
+            str(GlobalID("DatasetExample", str(2)))
+        ]
+
+
+async def test_delete_dataset_examples_skips_examples_that_are_not_in_the_dataset(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    empty_dataset: Any,
+    dataset_with_revisions: Any,
+) -> None:
+    example_in_dataset = str(GlobalID("DatasetExample", str(1)))
+    example_in_other_dataset = str(GlobalID("DatasetExample", str(3)))
+    nonexistent_example = str(GlobalID("DatasetExample", str(999)))
+    url = f"v1/datasets/{GlobalID('Dataset', str(1))}/examples"
+    example_ids = [example_in_dataset, example_in_other_dataset, nonexistent_example]
+    for _ in range(2):
+        response = await httpx_client.delete(url, params={"example_ids": example_ids})
+        assert response.status_code == 204
+    async with db() as session:
+        assert set(await session.scalars(select(models.DatasetExample.id))) == {2, 3, 4, 5, 6, 7}
+
+
+async def test_delete_dataset_examples_rejects_requests_it_cannot_scope(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    empty_dataset: Any,
+    dataset_with_revisions: Any,
+) -> None:
+    example_in_dataset = str(GlobalID("DatasetExample", str(1)))
+    url = f"v1/datasets/{GlobalID('Dataset', str(1))}/examples"
+    response = await httpx_client.delete(
+        f"v1/datasets/{GlobalID('Dataset', str(999))}/examples",
+        params={"example_ids": [example_in_dataset]},
+    )
+    assert response.status_code == 404
+    assert (await httpx_client.delete(url)).status_code == 422
+    too_many_example_ids = [example_in_dataset] * (MAX_DELETE_DATASET_EXAMPLE_IDS + 1)
+    response = await httpx_client.delete(url, params={"example_ids": too_many_example_ids})
+    assert response.status_code == 422
+    async with db() as session:
+        assert set(await session.scalars(select(models.DatasetExample.id))) == {1, 2, 3, 4, 5, 6, 7}
+
+
+@pytest.mark.postgres_only
+async def test_delete_dataset_examples_purges_more_traces_than_a_statement_can_bind(
+    httpx_client: httpx2.AsyncClient,
+    db: DbSessionFactory,
+    dataset_with_experiments_without_runs: Any,
+) -> None:
+    # asyncpg rejects a statement with more than 32,767 bound parameters.
+    num_traced_runs = 32_768
+    now = datetime.now(timezone.utc)
+    async with db() as session:
+        traced_run_trace = await _add_trace(session, await _add_project(session))
+        await session.execute(
+            insert(models.ExperimentRun),
+            [
+                {
+                    "experiment_id": 0,
+                    "dataset_example_id": 1,
+                    "repetition_number": repetition_number,
+                    "trace_id": (
+                        traced_run_trace.trace_id
+                        if repetition_number == 1
+                        else f"untraced-{repetition_number}"
+                    ),
+                    "output": {},
+                    "start_time": now,
+                    "end_time": now,
+                }
+                for repetition_number in range(1, num_traced_runs + 1)
+            ],
+        )
+
+    response = await httpx_client.delete(
+        f"v1/datasets/{GlobalID('Dataset', str(1))}/examples",
+        params={"example_ids": [str(GlobalID("DatasetExample", str(1)))]},
+    )
+    assert response.status_code == 204
+
+    async with db() as session:
+        assert await session.scalar(select(func.count()).select_from(models.ExperimentRun)) == 0
+        assert await session.scalar(select(func.count()).select_from(models.Trace)) == 0
 
 
 async def test_get_dataset_examples_404s_with_nonexistent_dataset_id(
@@ -5469,3 +5759,148 @@ async def test_list_dataset_splits_counts_are_dataset_scoped_for_cross_dataset_s
 
     assert await _list_split_counts(httpx_client, dataset_a) == {"cross_ds": 1}
     assert await _list_split_counts(httpx_client, dataset_b) == {"cross_ds": 1}
+
+
+async def test_delete_dataset_removes_experiment_projects_and_eval_traces(
+    httpx_client: httpx2.AsyncClient,
+    simple_dataset: Any,
+    db: DbSessionFactory,
+) -> None:
+    project_name = "dataset-delete-experiment-project"
+    # The evaluator trace lives outside the experiment project so that only the
+    # trace cleanup, not the project delete's cascade, can remove it.
+    eval_project_name = "dataset-delete-eval-project"
+    eval_trace_id = "dataset-delete-eval-trace"
+    async with db() as session:
+        session.add(models.Project(name=project_name))
+        eval_project = models.Project(name=eval_project_name)
+        session.add(eval_project)
+        await session.flush()
+        trace = models.Trace(
+            project_rowid=eval_project.id,
+            trace_id=eval_trace_id,
+            start_time=datetime.now(),
+            end_time=datetime.now(),
+        )
+        session.add(trace)
+        experiment = models.Experiment(
+            dataset_id=0,
+            dataset_version_id=0,
+            name="dataset delete experiment",
+            repetitions=1,
+            project_name=project_name,
+            metadata_={},
+        )
+        session.add(experiment)
+        await session.flush()
+        experiment_run = models.ExperimentRun(
+            experiment_id=experiment.id,
+            dataset_example_id=0,
+            repetition_number=1,
+            output={"out": "bar"},
+            start_time=datetime.now(),
+            end_time=datetime.now(),
+        )
+        session.add(experiment_run)
+        await session.flush()
+        session.add(
+            models.ExperimentRunAnnotation(
+                experiment_run_id=experiment_run.id,
+                name="eval",
+                annotator_kind="LLM",
+                label="test",
+                score=1.0,
+                metadata_={},
+                trace_id=eval_trace_id,
+                start_time=datetime.now(),
+                end_time=datetime.now(),
+            )
+        )
+
+    response = await httpx_client.delete(f"/v1/datasets/{GlobalID('Dataset', '0')}")
+    assert response.status_code == 204
+
+    async with db() as session:
+        # The delete tombstones the experiment project; the cleanup worker removes it later.
+        surviving_project_name = await session.scalar(
+            select(models.Project.name).where(
+                models.Project.name == project_name,
+                models.Project.deleted_at.is_(None),
+            )
+        )
+        surviving_eval_trace_id = await session.scalar(
+            select(models.Trace.trace_id).where(models.Trace.trace_id == eval_trace_id)
+        )
+        surviving_eval_project_name = await session.scalar(
+            select(models.Project.name).where(models.Project.name == eval_project_name)
+        )
+    assert surviving_project_name is None, "experiment project survived dataset deletion"
+    assert surviving_eval_trace_id is None, "evaluator trace survived dataset deletion"
+    assert surviving_eval_project_name == eval_project_name, (
+        "project not owned by the dataset's experiments was deleted"
+    )
+
+
+async def test_delete_dataset_returns_no_content_and_logs_when_the_trace_drain_fails(
+    httpx_client: httpx2.AsyncClient,
+    simple_dataset: Any,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    now_time = datetime.now(timezone.utc)
+    async with db() as session:
+        sdk_evaluators_project = models.Project(name="evaluators")
+        session.add(sdk_evaluators_project)
+        await session.flush()
+        sdk_trace = models.Trace(
+            project_rowid=sdk_evaluators_project.id,
+            trace_id="rest-dataset-drain-fails-trace",
+            start_time=now_time,
+            end_time=now_time,
+        )
+        experiment = models.Experiment(
+            dataset_id=0,
+            dataset_version_id=0,
+            name="drain fails experiment",
+            repetitions=1,
+            metadata_={},
+        )
+        session.add_all([sdk_trace, experiment])
+        await session.flush()
+        experiment_run = models.ExperimentRun(
+            experiment_id=experiment.id,
+            dataset_example_id=0,
+            repetition_number=1,
+            output={"output": "ok"},
+            start_time=now_time,
+            end_time=now_time,
+        )
+        session.add(experiment_run)
+        await session.flush()
+        session.add(
+            models.ExperimentRunAnnotation(
+                experiment_run_id=experiment_run.id,
+                name="sdk-eval",
+                annotator_kind="CODE",
+                score=1.0,
+                trace_id=sdk_trace.trace_id,
+                metadata_={},
+                start_time=now_time,
+                end_time=now_time,
+            )
+        )
+
+    async def _drain_fails(*args: Any, **kwargs: Any) -> None:
+        raise OperationalError("DELETE FROM traces", {}, Exception("trace drain failed"))
+
+    monkeypatch.setattr(lifecycle, "delete_standalone_traces_by_trace_id", _drain_fails)
+    with caplog.at_level(logging.ERROR, logger=lifecycle.__name__):
+        response = await httpx_client.delete(f"/v1/datasets/{GlobalID('Dataset', '0')}")
+    assert response.status_code == 204
+    [log_record] = [record for record in caplog.records if record.name == lifecycle.__name__]
+    assert log_record.getMessage() == "Failed to clean up eval traces for dataset 0"
+    assert log_record.exc_info is not None
+    assert "trace drain failed" in str(log_record.exc_info[1])
+    async with db() as session:
+        assert await session.get(models.Dataset, 0) is None

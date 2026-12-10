@@ -21,7 +21,7 @@ Add the CLI when you want any of these:
 | Setup | Install, set `PHOENIX_ENDPOINT` | A [plugin](/docs/phoenix/integrations/developer-tools/coding-agents#plugins), or `<your-endpoint>/mcp` in your agent's MCP config |
 | Surface | The `px` commands | Every Phoenix REST operation, composed in one `execute` call |
 | Output | Tables, or `--format json` | Results filtered and joined server-side |
-| Skills | `phoenix-cli`, installed as a file | Four Phoenix skills, served by the server |
+| Skills | `phoenix-cli`, installed as a file | Every public skill except `phoenix-cli`, served by the server |
 
 ## Install
 
@@ -115,7 +115,7 @@ Example prompt:
 Debug my agent's tool-call failures. Use Phoenix CLI to inspect traces, recent experiments, and relevant prompts, then summarize root causes.
 ```
 
-Annotations, notes, and annotation configs are the only things `px` writes to Phoenix. It does not create datasets, edit prompts, or run experiments; do that with the SDK, as in [Evaluate](/docs/phoenix/get-started/get-started-evaluations), or from the UI. The fix itself goes in your code.
+Besides annotations, notes, and annotation configs, the only thing `px` writes to Phoenix is a dataset uploaded from a file with `px dataset upload`. It does not edit prompts or run experiments; do that with the SDK, as in [Evaluate](/docs/phoenix/get-started/get-started-evaluations), or from the UI. The fix itself goes in your code.
 
 ## Learn more
 

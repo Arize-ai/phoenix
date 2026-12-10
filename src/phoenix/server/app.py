@@ -82,6 +82,7 @@ from phoenix.config import (
     get_env_max_spans_queue_size,
     get_env_mcp_code_mode,
     get_env_model_cost_manifest_url,
+    get_env_online_eval_max_evaluator_concurrency,
     get_env_phoenix_agents_disable_bash,
     get_env_port,
     get_env_support_email,
@@ -96,6 +97,7 @@ from phoenix.server.agents.capabilities import MintlifyDocsMCPServer
 from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
+from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
     AgentSessionConflict,
@@ -124,6 +126,7 @@ from phoenix.server.authorization import insufficient_storage_message
 from phoenix.server.bearer_auth import BearerTokenAuthBackend, PhoenixUser, is_authenticated
 from phoenix.server.cost_tracking.span_cost_calculator import SpanCostCalculator
 from phoenix.server.daemons.agent_session_sweeper import AgentSessionSweeper
+from phoenix.server.daemons.cleanup_worker import CleanupWorker
 from phoenix.server.daemons.db_disk_usage_monitor import DbDiskUsageMonitor
 from phoenix.server.daemons.experiment_runner import ExperimentRunner
 from phoenix.server.daemons.experiment_sweeper import ExperimentSweeper
@@ -162,12 +165,23 @@ from phoenix.server.middleware.anonymous_cors import (
     AnonymousPaths,
     anonymous_paths,
 )
+from phoenix.server.middleware.client_disconnect import ClientDisconnectMiddleware
 from phoenix.server.middleware.gzip import GZipMiddleware
 from phoenix.server.middleware.js_sandbox_worker_csp import JSSandboxWorkerCSPMiddleware
 from phoenix.server.monty_runtime import MontyRuntime
 from phoenix.server.oauth2 import OAuth2Clients
 from phoenix.server.oauth2_authorization_server import public_origin
-from phoenix.server.prometheus import SPAN_QUEUE_REJECTIONS
+from phoenix.server.online_eval.consumer import MAX_DB_CONCURRENCY as ONLINE_EVAL_MAX_DB_CONCURRENCY
+from phoenix.server.online_eval.consumer import EvaluationConsumer
+from phoenix.server.online_eval.span_producer import SpanEvaluationProducer
+from phoenix.server.online_eval.sweeping_producer import (
+    SessionEvaluationProducer,
+    TraceEvaluationProducer,
+)
+from phoenix.server.prometheus import (
+    ONLINE_EVAL_EVALUATOR_CONCURRENCY_LIMIT,
+    SPAN_QUEUE_REJECTIONS,
+)
 from phoenix.server.redaction import Redactor, current_redactor
 from phoenix.server.retention import TraceDataSweeper
 from phoenix.server.sandbox._download import prefetch_wasm_binary_if_needed
@@ -569,7 +583,10 @@ class Scaffolder(DaemonTask):
 
         async with self._db() as session:
             created_at = await session.scalar(
-                select(models.Project.created_at).where(models.Project.name == "default")
+                select(models.Project.created_at).where(
+                    models.Project.name == "default",
+                    models.Project.deleted_at.is_(None),
+                )
             )
         if created_at is None:
             return False
@@ -693,6 +710,13 @@ def _lifespan(
     experiment_runner: ExperimentRunner,
     sandbox_session_manager: SandboxSessionManager,
     sandbox_runtime: SandboxRuntimeContext,
+    online_eval_span_producer: Optional[SpanEvaluationProducer] = None,
+    online_eval_consumer: Optional[EvaluationConsumer] = None,
+    online_eval_session_consumer: Optional[EvaluationConsumer] = None,
+    online_eval_trace_consumer: Optional[EvaluationConsumer] = None,
+    online_eval_session_producer: Optional[SessionEvaluationProducer] = None,
+    online_eval_trace_producer: Optional[TraceEvaluationProducer] = None,
+    cleanup_worker: Optional[CleanupWorker] = None,
     token_store: Optional[TokenStore] = None,
     tracer_provider: Optional["TracerProvider"] = None,
     lifespan_telemetry: Optional[LifespanServerTelemetry] = None,
@@ -804,6 +828,20 @@ def _lifespan(
                 # shutdown snapshot would leak a provider session past the daemon.
                 await stack.enter_async_context(sandbox_session_manager)
                 await stack.enter_async_context(experiment_runner)
+                if online_eval_consumer is not None:
+                    await stack.enter_async_context(online_eval_consumer)
+                if online_eval_session_consumer is not None:
+                    await stack.enter_async_context(online_eval_session_consumer)
+                if online_eval_trace_consumer is not None:
+                    await stack.enter_async_context(online_eval_trace_consumer)
+                if online_eval_span_producer is not None:
+                    await stack.enter_async_context(online_eval_span_producer)
+                if online_eval_session_producer is not None:
+                    await stack.enter_async_context(online_eval_session_producer)
+                if online_eval_trace_producer is not None:
+                    await stack.enter_async_context(online_eval_trace_producer)
+                if cleanup_worker is not None:
+                    await stack.enter_async_context(cleanup_worker)
                 if docs_mcp_server is not None:
                     # The docs MCP server connects to an external host during
                     # startup. Never let its initialization (which can hang until a
@@ -1103,6 +1141,7 @@ def create_app(
     if grpc_host is None:
         grpc_host = get_env_host()
     verify_server_environment_variables()
+    install_cancellation_tracking_batch()
     _validate_oauth2_idp_names(oauth2_client_configs or [])
     bulk_inserter_factory = bulk_inserter_factory or BulkInserter
     startup_callbacks_list: list[_Callback] = list(startup_callbacks)
@@ -1184,7 +1223,6 @@ def create_app(
     )
     system_settings = SystemSettings(db=db, registry=SETTINGS_REGISTRY)
     agent_session_sweeper = AgentSessionSweeper(db, settings=system_settings)
-    experiment_sweeper = ExperimentSweeper(db)
     generative_model_store = GenerativeModelStore(db)
     # A read-only server leaves the built-in prices to the server that writes.
     model_cost_manifest_url = None if read_only else get_env_model_cost_manifest_url()
@@ -1219,6 +1257,55 @@ def create_app(
         sandbox_session_manager=sandbox_session_manager,
         sandbox_runtime=sandbox_runtime,
     )
+    online_eval_span_producer: Optional[SpanEvaluationProducer] = None
+    online_eval_consumer: Optional[EvaluationConsumer] = None
+    online_eval_session_consumer: Optional[EvaluationConsumer] = None
+    online_eval_trace_consumer: Optional[EvaluationConsumer] = None
+    online_eval_session_producer: Optional[SessionEvaluationProducer] = None
+    online_eval_trace_producer: Optional[TraceEvaluationProducer] = None
+    if not read_only:
+        max_evaluator_concurrency = get_env_online_eval_max_evaluator_concurrency()
+        if enable_prometheus:
+            ONLINE_EVAL_EVALUATOR_CONCURRENCY_LIMIT.set(max_evaluator_concurrency)
+        evaluator_semaphore = asyncio.Semaphore(max_evaluator_concurrency)
+        db_semaphore = asyncio.Semaphore(ONLINE_EVAL_MAX_DB_CONCURRENCY)
+        online_eval_span_producer = SpanEvaluationProducer(db)
+        online_eval_consumer = EvaluationConsumer(
+            db,
+            decrypt=encryption_service.decrypt,
+            sandbox_session_manager=sandbox_session_manager,
+            sandbox_runtime=sandbox_runtime,
+            event_queue=dml_event_handler,
+            evaluator_semaphore=evaluator_semaphore,
+            db_semaphore=db_semaphore,
+            tracer_factory=lambda: Tracer(span_cost_calculator=span_cost_calculator),
+        )
+        online_eval_session_consumer = EvaluationConsumer(
+            db,
+            decrypt=encryption_service.decrypt,
+            sandbox_session_manager=sandbox_session_manager,
+            sandbox_runtime=sandbox_runtime,
+            event_queue=dml_event_handler,
+            evaluation_target="SESSION",
+            evaluator_semaphore=evaluator_semaphore,
+            db_semaphore=db_semaphore,
+            tracer_factory=lambda: Tracer(span_cost_calculator=span_cost_calculator),
+        )
+        online_eval_trace_consumer = EvaluationConsumer(
+            db,
+            decrypt=encryption_service.decrypt,
+            sandbox_session_manager=sandbox_session_manager,
+            sandbox_runtime=sandbox_runtime,
+            event_queue=dml_event_handler,
+            evaluation_target="TRACE",
+            evaluator_semaphore=evaluator_semaphore,
+            db_semaphore=db_semaphore,
+            tracer_factory=lambda: Tracer(span_cost_calculator=span_cost_calculator),
+        )
+        online_eval_session_producer = SessionEvaluationProducer(db)
+        online_eval_trace_producer = TraceEvaluationProducer(db)
+    cleanup_worker: Optional[CleanupWorker] = None if read_only else CleanupWorker(db)
+    experiment_sweeper = ExperimentSweeper(db, event_queue=dml_event_handler)
     graphql_schema = build_graphql_schema(graphql_schema_extensions)
     graphql_router = create_graphql_router(
         db=db,
@@ -1243,6 +1330,8 @@ def create_app(
         from phoenix.server.prometheus import PrometheusMiddleware
 
         middlewares.append(Middleware(PrometheusMiddleware))
+    # Innermost, so every BaseHTTPMiddleware above gets a response (see its docstring).
+    middlewares.append(Middleware(ClientDisconnectMiddleware))
     grpc_interceptors: list[ServerInterceptor] = []
     grpc_interceptors.append(DbDiskUsageInterceptor(db))
     docs_mcp_server = (
@@ -1271,6 +1360,13 @@ def create_app(
             experiment_runner=experiment_runner,
             sandbox_session_manager=sandbox_session_manager,
             sandbox_runtime=sandbox_runtime,
+            online_eval_span_producer=online_eval_span_producer,
+            online_eval_consumer=online_eval_consumer,
+            online_eval_session_consumer=online_eval_session_consumer,
+            online_eval_trace_consumer=online_eval_trace_consumer,
+            online_eval_session_producer=online_eval_session_producer,
+            online_eval_trace_producer=online_eval_trace_producer,
+            cleanup_worker=cleanup_worker,
             grpc_interceptors=grpc_interceptors,
             token_store=token_store,
             tracer_provider=tracer_provider,
@@ -1508,6 +1604,13 @@ def create_app(
     app.state.docs_mcp_server = docs_mcp_server
     app.state.sandbox_session_manager = sandbox_session_manager
     app.state.sandbox_runtime = sandbox_runtime
+    app.state.online_eval_span_producer = online_eval_span_producer
+    app.state.online_eval_consumer = online_eval_consumer
+    app.state.online_eval_session_consumer = online_eval_session_consumer
+    app.state.online_eval_trace_consumer = online_eval_trace_consumer
+    app.state.online_eval_session_producer = online_eval_session_producer
+    app.state.online_eval_trace_producer = online_eval_trace_producer
+    app.state.experiment_runner = experiment_runner
     app.state.graphql_schema = graphql_schema
     # Snapshot the provider allow-list once at app creation so the REST and
     # GraphQL surfaces answer from the same (startup-validated) value.
@@ -1531,6 +1634,7 @@ def create_app(
         secret=secret,
         token_store=token_store,
         email_sender=email_sender,
+        app=app,
     )
     app = _add_get_token_store_method(app=app, token_store=token_store)
     if allowed_origins:
@@ -1639,11 +1743,14 @@ def _get_build_graphql_context_function(
     secret: Optional[SecretStr],
     token_store: Optional[TokenStore],
     email_sender: Optional[EmailSender],
+    app: Optional[FastAPI] = None,
 ) -> Callable[[Optional[PhoenixUser]], Context]:
     """Factory for creating GraphQL context."""
 
     def build_graphql_context(user: Optional[PhoenixUser] = None) -> Context:
         scope: dict[str, Any] = {"type": "http"}
+        if app is not None:
+            scope["app"] = app
         if user is not None:
             scope["user"] = user
         request = Request(scope)

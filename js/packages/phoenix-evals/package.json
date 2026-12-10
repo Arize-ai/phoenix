@@ -1,6 +1,6 @@
 {
   "name": "@arizeai/phoenix-evals",
-  "version": "2.7.1",
+  "version": "2.9.0",
   "description": "A library for running evaluations for AI use cases",
   "keywords": [
     "arize",
@@ -76,7 +76,7 @@
     "prepack": "node ../../scripts/sync-package-docs.mjs phoenix-evals",
     "test": "vitest run",
     "test:watch": "vitest watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json"
   },
   "dependencies": {
     "@ai-sdk/otel": "1.0.152",
@@ -88,7 +88,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.117",
+    "@ai-sdk/google": "^4.0.118",
     "@ai-sdk/openai": "4.0.108",
     "@ai-sdk/typesafe-ai": "^3.0.38",
     "@arizeai/openinference-instrumentation-openai": "^4.4.6",

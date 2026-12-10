@@ -1,5 +1,4 @@
 import { startTransition } from "react";
-import { useHotkeys } from "react-hotkeys-hook";
 
 import {
   Button,
@@ -7,10 +6,12 @@ import {
   Icon,
   Icons,
   KeyboardToken,
+  ProgressCircle,
   Tooltip,
   TooltipArrow,
   TooltipTrigger,
 } from "@phoenix/components";
+import { useScopedHotkeys } from "@phoenix/hooks/useScopedHotkeys";
 
 const NEXT_EXAMPLE_HOTKEY = "j";
 const PREVIOUS_EXAMPLE_HOTKEY = "k";
@@ -19,13 +20,25 @@ export const ExampleDetailsPaginator = ({
   currentExampleIndex,
   exampleIds,
   onExampleChange,
+  hasMoreExamples = false,
+  isLoadingMoreExamples = false,
 }: {
   currentExampleIndex: number;
-  exampleIds: string[];
+  exampleIds: readonly string[];
+  /**
+   * Called with the index to move to. With `hasMoreExamples`, that index is
+   * one past the loaded examples when next is pressed on the last of them.
+   */
   onExampleChange: (exampleIndex: number) => void;
+  /** Whether the server has examples past the loaded ones */
+  hasMoreExamples?: boolean;
+  /** Whether the next page of examples is being fetched */
+  isLoadingMoreExamples?: boolean;
 }) => {
   const hasPrevious = currentExampleIndex > 0;
-  const hasNext = currentExampleIndex < exampleIds.length - 1;
+  const isOnLastLoadedExample = currentExampleIndex >= exampleIds.length - 1;
+  const isNextPending = isOnLastLoadedExample && isLoadingMoreExamples;
+  const hasNext = !isNextPending && (!isOnLastLoadedExample || hasMoreExamples);
 
   const handleNext = () => {
     if (hasNext) {
@@ -42,11 +55,11 @@ export const ExampleDetailsPaginator = ({
     }
   };
 
-  useHotkeys(NEXT_EXAMPLE_HOTKEY, () => {
+  useScopedHotkeys(NEXT_EXAMPLE_HOTKEY, () => {
     handleNext();
   });
 
-  useHotkeys(PREVIOUS_EXAMPLE_HOTKEY, () => {
+  useScopedHotkeys(PREVIOUS_EXAMPLE_HOTKEY, () => {
     handlePrevious();
   });
 
@@ -56,9 +69,20 @@ export const ExampleDetailsPaginator = ({
         <Button
           size="S"
           aria-label="Next"
-          isDisabled={!hasNext}
+          isDisabled={!hasNext && !isNextPending}
+          isPending={isNextPending}
           onPress={handleNext}
-          leadingVisual={<Icon svg={<Icons.ArrowDown />} />}
+          leadingVisual={
+            isNextPending ? (
+              <ProgressCircle
+                isIndeterminate
+                size="S"
+                aria-label="Loading more examples"
+              />
+            ) : (
+              <Icon svg={<Icons.ArrowDown />} />
+            )
+          }
         ></Button>
         <Tooltip offset={4}>
           <TooltipArrow />

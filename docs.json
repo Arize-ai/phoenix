@@ -186,6 +186,7 @@
                     "group": "LLM Evaluators",
                     "pages": [
                       "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
+                      "docs/phoenix/evaluation/how-to-evals/multiple-criteria",
                       "docs/phoenix/evaluation/how-to-evals/configuring-the-llm",
                       "docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model",
                       "docs/phoenix/evaluation/how-to-evals/prompt-formats"
@@ -211,6 +212,8 @@
                       "docs/phoenix/evaluation/pre-built-metrics/refusal",
                       "docs/phoenix/evaluation/pre-built-metrics/toxicity",
                       "docs/phoenix/evaluation/pre-built-metrics/user-friction",
+                      "docs/phoenix/evaluation/pre-built-metrics/language-detection",
+                      "docs/phoenix/evaluation/pre-built-metrics/sentiment",
                       "docs/phoenix/evaluation/pre-built-metrics/pii-detection",
                       "docs/phoenix/evaluation/pre-built-metrics/exact-match",
                       "docs/phoenix/evaluation/pre-built-metrics/matches-regex",
@@ -1209,8 +1212,10 @@
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/secrets",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/users",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/prompts",
+                  "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets",
                   "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments",
+                  "docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators",
                   {
                     "group": "CI eval tests",
                     "pages": [
@@ -1321,6 +1326,7 @@
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-dataset-versions",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/upload-dataset-from-json-csv-or-pyarrow",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/get-examples-from-a-dataset",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/permanently-delete-dataset-examples",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-csv-file",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-jsonl-file",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/download-dataset-examples-as-openai-fine-tuning-jsonl-file",
@@ -1380,6 +1386,7 @@
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/create-span-annotations",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/create-a-span-note",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/annotate-span-documents",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/get-a-single-span-by-span_identifier",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/delete-a-span-by-span_identifier"
                     ]
                   },
@@ -1539,7 +1546,6 @@
               "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-python",
               "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-typescript",
               "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
               "docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
             ]
           },
@@ -1564,18 +1570,6 @@
             ]
           },
           {
-            "group": "Prompts",
-            "pages": [
-              "docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
-              "docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/react-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
-              "docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization"
-            ]
-          },
-          {
             "group": "Evaluation",
             "pages": [
               "docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset",
@@ -1583,21 +1577,12 @@
               "docs/phoenix/cookbook/evaluation/evaluate-an-agent",
               "docs/phoenix/cookbook/evaluation/trace-level-evaluation",
               "docs/phoenix/cookbook/evaluation/session-level-evaluation",
-              "docs/phoenix/cookbook/evaluation/evaluate-rag",
               "docs/phoenix/cookbook/evaluation/code-readability-evaluation"
-            ]
-          },
-          {
-            "group": "Guardrails & Safety",
-            "pages": [
-              "docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
-              "docs/phoenix/cookbook/guardrails/designing-realtime-guardrails"
             ]
           },
           {
             "group": "Datasets & Experiments",
             "pages": [
-              "docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
               "docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent",
               "docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator",
               "docs/phoenix/cookbook/datasets-and-experiments/summarization",
@@ -1613,8 +1598,17 @@
         "pages": [
           "docs/phoenix/release-notes",
           {
+            "group": "12.2026",
+            "pages": [
+              "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
+            ]
+          },
+          {
             "group": "11.2026",
             "pages": [
+              "docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare",
+              "docs/phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs",
+              "docs/phoenix/release-notes/11-2026/11-18-2026-python-decision-model-evaluators-and-opentelemetry-js-3",
               "docs/phoenix/release-notes/11-2026/11-02-2026-authentication-by-default-and-decision-annotations"
             ]
           },
@@ -1959,6 +1953,34 @@
   },
   "redirects": [
     {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/react-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
       "source": "/docs/phoenix/learn/improvement-loop",
       "destination": "/docs/phoenix/learn"
     },
@@ -1976,7 +1998,7 @@
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/relevance-classification-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/cookbook/evaluation/using-ragas-to-evaluate-a-math-problem-solving-agent",
@@ -2199,28 +2221,40 @@
       "destination": "/docs/phoenix/cookbook"
     },
     {
+      "source": "/docs/phoenix/cookbook/evaluation/evaluate-rag",
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/datasets-and-experiments/analyzing-customer-review-evals-with-repetition-experiments",
+      "destination": "/docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/ai-engineering-workflows/aligning-evals-with-human-feedback",
+      "destination": "/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
+    },
+    {
       "source": "/docs/phoenix/tracing/use-cases-tracing/structured-extraction",
       "destination": "/docs/phoenix/cookbook/tracing/structured-data-extraction"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/prompt-optimization",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/react-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/react-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/chain-of-thought-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/few-shot-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/use-cases-evals/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/use-cases-inferences/embeddings-analysis",
@@ -2904,7 +2938,7 @@
     },
     {
       "source": "/docs/phoenix/learn/retrieval-and-infrences/benchmarking-retrieval",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/inferences/phoenix-inferences",
@@ -2920,7 +2954,7 @@
     },
     {
       "source": "/docs/phoenix/tracing/use-cases-tracing/rag-evaluation",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/tracing/integrations-tracing/integrations-tracing/dspy",
@@ -3068,7 +3102,7 @@
     },
     {
       "source": "/docs/phoenix/evaluation/evaluating-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/online-evals",
@@ -3092,7 +3126,7 @@
     },
     {
       "source": "/docs/phoenix/llm-evals/benchmarking-retrieval-rag",
-      "destination": "/docs/phoenix/cookbook/evaluation/evaluate-rag"
+      "destination": "/docs/phoenix/evaluation/pre-built-metrics/retrieval-relevance"
     },
     {
       "source": "/docs/phoenix/llm-evals/building-your-own-evals",
@@ -3105,6 +3139,14 @@
     {
       "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/run-experiments-in-background",
       "destination": "/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/guardrails/jailbreak-and-prompt-injection-defense",
+      "destination": "/docs/phoenix/cookbook"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/guardrails/designing-realtime-guardrails",
+      "destination": "/docs/phoenix/cookbook"
     }
   ]
 }

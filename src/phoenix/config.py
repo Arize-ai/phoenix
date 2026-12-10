@@ -10,6 +10,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import timedelta
 from enum import Enum
+from math import isfinite
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
@@ -362,6 +363,16 @@ throughput.
 
 Defaults to 20000.
 """
+ENV_PHOENIX_ONLINE_EVAL_RETENTION_SECONDS = "PHOENIX_ONLINE_EVAL_RETENTION_SECONDS"
+"""
+How long finished online-eval span work units are kept before they are deleted.
+Defaults to 604800 (7 days).
+"""
+ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY = "PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY"
+"""
+Maximum online-eval work units a replica evaluates at once, across all consumers.
+Defaults to 50.
+"""
 ENV_LOGGING_MODE = "PHOENIX_LOGGING_MODE"
 """
 The logging mode (either 'default' or 'structured').
@@ -427,7 +438,7 @@ ENV_PHOENIX_ALLOWED_PROVIDERS = "PHOENIX_ALLOWED_PROVIDERS"
 Comma-separated list of provider names to show in the UI.
 Provider names should match GenerativeProviderKey enum names:
 OPENAI, ANTHROPIC, AZURE_OPENAI, GOOGLE, DEEPSEEK, XAI, OLLAMA,
-AWS, CEREBRAS, FIREWORKS, GROQ, MOONSHOT, MINIMAX, PERPLEXITY, TOGETHER, ZAI, META.
+AWS, CEREBRAS, FIREWORKS, GROQ, MOONSHOT, MINIMAX, PERPLEXITY, TOGETHER, ZAI, META, TYPESAFE.
 Case-insensitive. When unset, all providers are shown.
 Set to NONE to hide all providers.
 Example: PHOENIX_ALLOWED_PROVIDERS=OPENAI,ANTHROPIC
@@ -892,6 +903,14 @@ ENV_PHOENIX_DEFAULT_RETENTION_POLICY_DAYS = "PHOENIX_DEFAULT_RETENTION_POLICY_DA
 """
 The default retention policy for traces in days.
 """
+ENV_PHOENIX_PLAYGROUND_TIMEOUT_SECONDS = "PHOENIX_PLAYGROUND_TIMEOUT_SECONDS"
+"""
+How long, in seconds, a prompt playground run waits for the next streamed chunk from the model
+before the repetition fails with "Playground task timed out". The wait restarts with every chunk,
+so this is not a limit on the run's total duration. Must be a positive integer; defaults to 90.
+Playground runs over a dataset are executed by the experiment runner, which uses its own
+per-task timeout and ignores this setting.
+"""
 
 ENV_PHOENIX_ALLOWED_SANDBOX_PROVIDERS = "PHOENIX_ALLOWED_SANDBOX_PROVIDERS"
 """
@@ -1080,6 +1099,30 @@ def get_env_default_retention_policy_days() -> int:
     if days < 0:
         raise ValueError("PHOENIX_DEFAULT_RETENTION_POLICY_DAYS must be non-negative")
     return days
+
+
+DEFAULT_PLAYGROUND_TIMEOUT_SECONDS = 90
+
+
+def get_env_playground_timeout_seconds() -> int:
+    """
+    Gets how long a prompt playground run waits for the next streamed chunk, from the
+    PHOENIX_PLAYGROUND_TIMEOUT_SECONDS environment variable.
+
+    Returns:
+        int: Seconds to wait for each chunk. Defaults to DEFAULT_PLAYGROUND_TIMEOUT_SECONDS if
+        not set.
+
+    Raises:
+        ValueError: If the value is not a positive integer.
+    """
+    seconds = _int_val(ENV_PHOENIX_PLAYGROUND_TIMEOUT_SECONDS, DEFAULT_PLAYGROUND_TIMEOUT_SECONDS)
+    if seconds <= 0:
+        raise ValueError(
+            f"Invalid value for environment variable {ENV_PHOENIX_PLAYGROUND_TIMEOUT_SECONDS}: "
+            f"{seconds}. Value must be a positive integer."
+        )
+    return seconds
 
 
 def get_env_tls_config() -> Optional[TLSConfig]:
@@ -1656,8 +1699,8 @@ def get_env_csrf_trusted_origins() -> list[str]:
     origins: list[str] = []
     if not (csrf_trusted_origins := getenv(ENV_PHOENIX_CSRF_TRUSTED_ORIGINS)):
         return origins
-    for origin in csrf_trusted_origins.split(","):
-        if not origin:
+    for entry in csrf_trusted_origins.split(","):
+        if not (origin := entry.strip()):
             continue
         if not urlparse(origin).hostname:
             raise ValueError(
@@ -2183,12 +2226,11 @@ class LDAPConfig:
     Both modes handle DN changes. The only difference is email change handling.
     DN is NOT used for identity matching (DNs change too frequently).
 
-    Email as Required Attribute:
-    - Email MUST be present in LDAP for authentication to succeed
-    - Used for Phoenix's user email field (UI, notifications, audit logs)
-    - Provides human-readable identifier for operators
-
-    See: internal_docs/specs/ldap-authentication.md for full design rationale.
+    Email Attribute:
+    - When PHOENIX_LDAP_ATTR_EMAIL names an attribute, it MUST be present in LDAP
+      for authentication to succeed
+    - When PHOENIX_LDAP_ATTR_EMAIL is "null", users are stored without email and
+      identified by PHOENIX_LDAP_ATTR_UNIQUE_ID alone, which is then required
 
     Configuration Pattern
     ---------------------
@@ -3584,6 +3626,34 @@ def get_env_max_spans_queue_size() -> int:
     return max_size
 
 
+def get_env_online_eval_retention_seconds() -> float:
+    """
+    Gets the value of the PHOENIX_ONLINE_EVAL_RETENTION_SECONDS environment variable.
+    """
+    seconds = _float_val(ENV_PHOENIX_ONLINE_EVAL_RETENTION_SECONDS, 604_800.0)
+    if not isfinite(seconds) or seconds <= 0:
+        raise ValueError(
+            f"Invalid value for environment variable "
+            f"{ENV_PHOENIX_ONLINE_EVAL_RETENTION_SECONDS}: "
+            f"{seconds}. Value must be a finite positive number."
+        )
+    return seconds
+
+
+def _online_eval_positive_int(name: str, default: int) -> int:
+    value = _int_val(name, default)
+    if value < 1:
+        raise ValueError(
+            f"Invalid value for environment variable {name}: "
+            f"{value}. Value must be a positive integer."
+        )
+    return value
+
+
+def get_env_online_eval_max_evaluator_concurrency() -> int:
+    return _online_eval_positive_int(ENV_PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY, 50)
+
+
 def get_env_root_url() -> URL:
     """
     Get the URL used to access Phoenix from a web browser
@@ -3883,6 +3953,7 @@ def verify_server_environment_variables() -> None:
     get_env_database_usage_email_warning_threshold_percentage()
     get_env_database_usage_insertion_blocking_threshold_percentage()
     get_env_max_spans_queue_size()
+    get_env_playground_timeout_seconds()
     validate_env_support_email()
     validate_env_allowed_providers()
     validate_env_allowed_sandbox_providers()

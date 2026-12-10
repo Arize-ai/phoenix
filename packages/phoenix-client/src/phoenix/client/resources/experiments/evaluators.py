@@ -1,8 +1,9 @@
 import copy
 import functools
 import inspect
+import sys
 from collections.abc import Callable
-from typing import Any, Optional, Union, cast
+from typing import Any, Optional, SupportsFloat, SupportsInt, Union, cast
 
 from phoenix.client.resources.experiments.types import (
     AnnotatorKind,
@@ -41,6 +42,17 @@ def _score_result_to_evaluation_result(score: ScoreResult) -> EvaluationResult:
         return _score_to_experiment_evaluation(score)
     else:
         return [_score_to_experiment_evaluation(s) for s in score]
+
+
+def _evals_scores_to_evaluation_result(
+    scores: ScoreResult, evaluator_name: str
+) -> EvaluationResult:
+    if not isinstance(scores, EvaluationScore):
+        if not scores:
+            raise ValueError(f"Evaluator {evaluator_name!r} returned no scores")
+        if len(scores) == 1:
+            return _score_to_experiment_evaluation(scores[0])
+    return _score_result_to_evaluation_result(scores)
 
 
 def get_func_name(fn: Callable[..., Any]) -> str:
@@ -113,8 +125,37 @@ def _bind_evaluator_signature(sig: inspect.Signature, **kwargs: Any) -> inspect.
     )
 
 
-def _default_eval_scorer(result: Any) -> EvaluationResult:
+def _convert_numpy_scalar(value: object) -> Union[bool, int, float, None]:
+    numpy_scalar_type: object = getattr(sys.modules.get("numpy"), "generic", None)
+    if not isinstance(numpy_scalar_type, type) or not isinstance(value, numpy_scalar_type):
+        return None
+    kind: object = getattr(getattr(value, "dtype", None), "kind", None)
+    if kind == "b":
+        return bool(value)
+    if kind in ("i", "u"):
+        return int(cast(SupportsInt, value))
+    if kind == "f":
+        return float(cast(SupportsFloat, value))
+    return None
+
+
+def _convert_numpy_score(result: object) -> object:
+    if not isinstance(result, dict):
+        return result
+    data = cast(dict[object, object], result)
+    score = _convert_numpy_scalar(data.get("score"))
+    return {**data, "score": score} if score is not None else data
+
+
+def _default_eval_scorer(result: object) -> EvaluationResult:
     """Convert function result to EvaluationResult."""
+    scalar = _convert_numpy_scalar(result)
+    if scalar is not None:
+        result = scalar
+    elif isinstance(result, list):
+        result = [_convert_numpy_score(item) for item in cast(list[object], result)]
+    else:
+        result = _convert_numpy_score(result)
     if is_score_result(result):
         return _score_result_to_evaluation_result(result)
 
@@ -262,18 +303,11 @@ def wrap_phoenix_evals_evaluator(evaluator: EvalsEvaluator) -> Evaluator:
                 self._kind = AnnotatorKind.CODE
 
         def evaluate(self, **kwargs: Any) -> EvaluationResult:
-            scores = evaluator.evaluate(kwargs)
-            if isinstance(scores, EvaluationScore):
-                return _score_to_experiment_evaluation(scores)
-            else:
-                return _score_to_experiment_evaluation(scores[0])
+            return _evals_scores_to_evaluation_result(evaluator.evaluate(kwargs), self._name)
 
         async def async_evaluate(self, **kwargs: Any) -> EvaluationResult:
             scores = await evaluator.async_evaluate(kwargs)
-            if isinstance(scores, EvaluationScore):
-                return _score_to_experiment_evaluation(scores)
-            else:
-                return _score_to_experiment_evaluation(scores[0])
+            return _evals_scores_to_evaluation_result(scores, self._name)
 
     return PhoenixEvalsEvaluator()
 
