@@ -1545,7 +1545,6 @@
               "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-python",
               "docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-typescript",
               "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
               "docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments"
             ]
           },
@@ -1567,18 +1566,6 @@
             "pages": [
               "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/using-human-annotations-for-eval-driven-development",
               "docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript"
-            ]
-          },
-          {
-            "group": "Prompts",
-            "pages": [
-              "docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
-              "docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/react-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
-              "docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
-              "docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization"
             ]
           },
           {
@@ -1974,6 +1961,34 @@
   },
   "redirects": [
     {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/react-prompting",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/llm-as-a-judge-prompt-optimization",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/optimizing-coding-agent-prompts-prompt-learning",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
+      "source": "/docs/phoenix/cookbook/prompt-engineering/prompt-learning-optimizing-prompts-for-classification",
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+    },
+    {
       "source": "/docs/phoenix/learn/improvement-loop",
       "destination": "/docs/phoenix/learn"
     },
@@ -2219,19 +2234,19 @@
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/prompt-optimization",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/prompt-optimization"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/react-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/react-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/chain-of-thought-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/chain-of-thought-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/prompt-engineering/use-cases-prompts/few-shot-prompting",
-      "destination": "/docs/phoenix/cookbook/prompt-engineering/few-shot-prompting"
+      "destination": "/docs/phoenix/prompt-engineering/tutorial"
     },
     {
       "source": "/docs/phoenix/use-cases-evals/rag-evaluation",
