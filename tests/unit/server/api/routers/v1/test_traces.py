@@ -1,4 +1,7 @@
+import gzip
+import zlib
 from asyncio import sleep
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -300,6 +303,48 @@ async def test_traces_endpoint_otlp_compliance(
 
     response_message = ExportTraceServiceResponse()
     response_message.ParseFromString(response.content)
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "APPLICATION/X-PROTOBUF",
+        "application/x-protobuf; charset=utf-8",
+    ],
+)
+async def test_traces_endpoint_accepts_content_type_parameters_and_casing(
+    httpx_client: httpx.AsyncClient,
+    content_type: str,
+) -> None:
+    request_data = ExportTraceServiceRequest().SerializeToString()
+
+    response = await httpx_client.post(
+        "v1/traces",
+        content=request_data,
+        headers={"Content-Type": content_type},
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("content_encoding", "compress"),
+    [("GZip", gzip.compress), ("DeFlAtE", zlib.compress)],
+)
+async def test_traces_endpoint_accepts_case_insensitive_content_encoding(
+    httpx_client: httpx.AsyncClient,
+    content_encoding: str,
+    compress: Callable[[bytes], bytes],
+) -> None:
+    request_data = ExportTraceServiceRequest(resource_spans=[ResourceSpans()]).SerializeToString()
+
+    response = await httpx_client.post(
+        "v1/traces",
+        content=compress(request_data),
+        headers={"Content-Type": "application/x-protobuf", "Content-Encoding": content_encoding},
+    )
+
+    assert response.status_code == 200
 
 
 async def test_delete_trace_by_trace_id(
