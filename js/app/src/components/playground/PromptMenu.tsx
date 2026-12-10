@@ -217,18 +217,7 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
               onSelectTag={handleSelectTag}
             />
           ) : null}
-          <TooltipTrigger>
-            <Button
-              size="S"
-              aria-label="Detach prompt"
-              leadingVisual={<Icon svg={<Icons.Close />} />}
-              onPress={handleDetachPrompt}
-            />
-            <Tooltip>
-              <TooltipArrow />
-              Detach from the saved prompt and keep editing
-            </Tooltip>
-          </TooltipTrigger>
+          <DetachPromptButton onPress={handleDetachPrompt} />
         </CompositeField>
       </div>
     );
@@ -245,6 +234,26 @@ export const PromptMenu = ({ value, onChange }: PromptMenuProps) => {
     </div>
   );
 };
+
+/**
+ * Unlinks the instance from its saved prompt; the template stays as it is.
+ */
+export function DetachPromptButton({ onPress }: { onPress: () => void }) {
+  return (
+    <TooltipTrigger>
+      <Button
+        size="S"
+        aria-label="Detach prompt"
+        leadingVisual={<Icon svg={<Icons.Close />} />}
+        onPress={onPress}
+      />
+      <Tooltip>
+        <TooltipArrow />
+        Detach from the saved prompt and keep editing
+      </Tooltip>
+    </TooltipTrigger>
+  );
+}
 
 /**
  * Left dropdown: Searchable prompt selector.

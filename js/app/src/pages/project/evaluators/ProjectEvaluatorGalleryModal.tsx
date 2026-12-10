@@ -1115,7 +1115,7 @@ function AnnotationValues({
 }: {
   values: ReadonlyArray<{
     readonly label: string;
-    readonly score: number | null;
+    readonly score?: number | null;
   }>;
   optimizationDirection: EvaluatorOptimizationDirection;
 }) {

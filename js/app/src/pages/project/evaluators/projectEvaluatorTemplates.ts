@@ -10,7 +10,10 @@ import {
   getDefaultProjectEvaluatorFilterCondition,
   type ProjectEvaluatorTarget,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import type {
+  ClassificationChoice,
+  EvaluatorInputMapping,
+} from "@phoenix/types";
 import { convertPromptVersionMessagesToPlaygroundInstanceMessages } from "@phoenix/utils/promptUtils";
 
 export const projectEvaluatorTemplatesQuery = graphql`
@@ -87,14 +90,29 @@ export function getProjectEvaluatorTemplateCategoryLabel(
   return category ? EVALUATOR_CATEGORY_DETAILS[category].label : "Other";
 }
 
+const templateChoicesSchema = z.union([
+  z.record(z.string(), z.number()),
+  z.array(z.string()),
+]);
+
+/**
+ * A template's labels: a label-to-score record, or a plain list of labels for
+ * a descriptive evaluator whose labels carry no score.
+ */
 export function getProjectEvaluatorTemplateChoices(config: {
   choices: unknown;
-}): { label: string; score: number }[] {
-  const parsedChoices = z
-    .record(z.string(), z.number())
-    .safeParse(config.choices);
-  const choices = parsedChoices.success ? parsedChoices.data : {};
-  return Object.entries(choices).map(([label, score]) => ({ label, score }));
+}): ClassificationChoice[] {
+  const parsedChoices = templateChoicesSchema.safeParse(config.choices);
+  if (!parsedChoices.success) {
+    return [];
+  }
+  if (Array.isArray(parsedChoices.data)) {
+    return parsedChoices.data.map((label) => ({ label }));
+  }
+  return Object.entries(parsedChoices.data).map(([label, score]) => ({
+    label,
+    score,
+  }));
 }
 
 export function getProjectEvaluatorTemplateMessages(
