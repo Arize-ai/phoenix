@@ -7,7 +7,7 @@ import { BuiltInEvaluatorOutputConfig } from "@phoenix/components/evaluators/Bui
 import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
 import { getEditEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
@@ -74,11 +74,11 @@ export const EditBuiltInEvaluatorDialogContent = ({
           "data-mode": mode,
         }}
         renderInputVariables={(form) => (
-          <CodeEvaluatorInputVariablesProvider
+          <EvaluatorInputVariablesProvider
             variables={[...formParts.inputVariableNames]}
           >
             {form}
-          </CodeEvaluatorInputVariablesProvider>
+          </EvaluatorInputVariablesProvider>
         )}
         left={
           <>

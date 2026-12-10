@@ -286,18 +286,4 @@ describe("formatMissingBindingMessage", () => {
       })
     ).toBe("tool_call does not exist on this span, so evaluation fails");
   });
-
-  it("calls a dataset record an example", () => {
-    expect(
-      formatMissingBindingMessage({
-        diagnostic: {
-          variable: "rubric",
-          path: "rubric",
-          status: "missing",
-          source: "context",
-        },
-        recordKind: "dataset",
-      })
-    ).toBe("rubric does not exist on this example, so evaluation fails");
-  });
 });

@@ -19,7 +19,7 @@ import {
 import { commitAsync } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import {
   buildInputSchemaInput,
   buildOutputConfigsInput,
@@ -331,9 +331,9 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
         </>
       }
       renderInputVariables={(form) => (
-        <CodeEvaluatorInputVariablesProvider variables={variables}>
+        <EvaluatorInputVariablesProvider variables={variables}>
           {form}
-        </CodeEvaluatorInputVariablesProvider>
+        </EvaluatorInputVariablesProvider>
       )}
       left={
         <ProjectCodeEvaluatorFormSections

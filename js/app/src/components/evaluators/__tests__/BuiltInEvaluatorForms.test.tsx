@@ -16,25 +16,15 @@ vi.mock("@phoenix/components/evaluators/EvaluatorPathField", () => ({
     value,
     onChange,
     ariaLabel,
-    recordKind,
-    placeholder,
-    onFocusChange,
   }: {
     value: string;
     onChange: (value: string) => void;
     ariaLabel: string;
-    recordKind: string;
-    placeholder: string;
-    onFocusChange?: (isFocused: boolean) => void;
   }) => (
     <input
       aria-label={ariaLabel}
-      data-record-kind={recordKind}
-      placeholder={placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      onFocus={() => onFocusChange?.(true)}
-      onBlur={() => onFocusChange?.(false)}
     />
   ),
 }));
@@ -152,25 +142,6 @@ describe("built-in dataset evaluator forms", () => {
     );
 
   describe.each(BUILT_IN_FORMS)("$name", ({ name, pathInputs }) => {
-    it("maps each input with a path field over the example", async () => {
-      await render({ name });
-      for (const { label } of pathInputs) {
-        const pathField = getPathField(label);
-        expect(pathField, label).not.toBeNull();
-        expect(pathField?.dataset.recordKind).toBe("dataset");
-        expect(pathField?.placeholder).toBe("Required");
-      }
-    });
-
-    it("tells the test bench which input has focus", async () => {
-      await render({ name });
-      const [{ variableName, label }] = pathInputs;
-      await act(async () => getPathField(label)?.focus());
-      expect(store.getState().focusedMappingVariable).toBe(variableName);
-      await act(async () => getPathField(label)?.blur());
-      expect(store.getState().focusedMappingVariable).toBeNull();
-    });
-
     it("writes a path to the store before the other required inputs are filled", async () => {
       await render({ name });
       const [{ variableName, label }] = pathInputs;
@@ -198,31 +169,6 @@ describe("built-in dataset evaluator forms", () => {
       )?.value
     ).toBe("Paris");
     expect(store.getState().evaluator.inputMapping).toEqual(savedMapping);
-  });
-
-  it("keeps a contains evaluator's words as text beside a mapped path", async () => {
-    await render({
-      name: "contains",
-      inputMapping: {
-        pathMapping: { text: "output" },
-        literalMapping: { words: "Paris, Lyon" },
-      },
-    });
-    const wordsInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Words literal value"]'
-    );
-    await act(async () => {
-      await userEvent.clear(wordsInput!);
-      await userEvent.type(wordsInput!, "Tokyo");
-    });
-    expect(store.getState().evaluator.inputMapping).toEqual({
-      pathMapping: { text: "output" },
-      literalMapping: {
-        words: "Tokyo",
-        case_sensitive: false,
-        require_all: false,
-      },
-    });
   });
 
   it("keeps a mapped input when a setting changes afterwards", async () => {

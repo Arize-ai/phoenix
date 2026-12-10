@@ -39,7 +39,7 @@ import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/Datase
 import { useDatasetEvaluatorDialogTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
 import { useAgentStore } from "@phoenix/contexts/AgentContext";
@@ -477,9 +477,9 @@ export const EditCodeEvaluatorDialogContent = ({
         </>
       }
       renderInputVariables={(form) => (
-        <CodeEvaluatorInputVariablesProvider variables={variables}>
+        <EvaluatorInputVariablesProvider variables={variables}>
           {form}
-        </CodeEvaluatorInputVariablesProvider>
+        </EvaluatorInputVariablesProvider>
       )}
       left={
         <>

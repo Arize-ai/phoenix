@@ -29,7 +29,7 @@ import {
 import { unwrapSingleStringValue } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { hasEvaluatorMappingSourceShape } from "@phoenix/components/evaluators/testBench/useEvaluatorMappingSourceBoundToRow";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
+import { readEvaluatorMappingSource } from "@phoenix/store/evaluatorStore";
 import type {
   EvaluatorInputMapping,
   EvaluatorRecordKind,
@@ -79,12 +79,10 @@ export function getEvaluatorRecordInputs({
   )
     ? materializeEvaluatorContext({
         recordKind,
-        // The shape guard cannot tie `source` to `recordKind`; the row's
-        // context is built for the row's own record kind.
-        evaluatorMappingSource: {
+        evaluatorMappingSource: readEvaluatorMappingSource({
           recordKind,
           source: context,
-        } as EvaluatorMappingSourceState,
+        }),
         inputMapping,
       })
     : null;
