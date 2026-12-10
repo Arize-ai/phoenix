@@ -161,7 +161,7 @@ export const MarqueeExperiments: Story = {
           {
             kind: "link",
             label: "Example",
-            href: "https://docs.arize.com/phoenix/cookbook/datasets-and-experiments/summarization",
+            href: "https://docs.arize.com/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
           },
           {
             kind: "button",

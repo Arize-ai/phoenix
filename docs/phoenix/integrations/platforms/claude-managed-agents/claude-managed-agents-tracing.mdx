@@ -765,7 +765,7 @@ The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix con
 | `anthropic.session.outcome_evaluation` | API | A grader evaluation of an [outcome](https://platform.claude.com/docs/en/managed-agents/outcomes) |
 | `anthropic.environment.work` | SDK | One work item that a [self-hosted sandbox](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk#trace-a-self-hosted-sandbox)'s worker ran, with the worker's tool spans and requests inside it |
 
-No span shows a custom tool that your application runs without a tool runner, a multiagent or advisor tool, or a tool use that the permission policy or your application denied. Add your own `TOOL` span for a custom tool, as in the [cookbook](/docs/phoenix/cookbook/tracing/claude-managed-agents-guide).
+No span shows a custom tool that your application runs without a tool runner, a multiagent or advisor tool, or a tool use that the permission policy or your application denied. Add your own `TOOL` span for a custom tool with [manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument).
 
 Phoenix groups a session's spans into a [session](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions) by `gen_ai.conversation.id`, which holds the session thread ID, so each Managed Agents thread is one session in the **Sessions** tab. Select it to read the thread as a conversation. If you set the SDK's `conversation_id` option, the SDK's spans carry your ID in `gen_ai.conversation.id`, so they form a session of their own, apart from the API's spans. To find every span of a multiagent session across all its threads, filter on `anthropic.session.id`. A turn that starts because an agent on another thread replied or finished has no parent, so it's the root of a trace of its own.
 
@@ -804,11 +804,5 @@ Phoenix groups a session's spans into a [session](/docs/phoenix/tracing/how-to-t
     icon="book-open"
     href="https://platform.claude.com/docs/en/managed-agents/overview"
     title="Claude Managed Agents documentation"
-  />
-  <Card
-    horizontal
-    icon="graduation-cap"
-    href="/docs/phoenix/cookbook/tracing/claude-managed-agents-guide"
-    title="Trace and Evaluate Claude Managed Agents"
   />
 </CardGroup>
