@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a1bbbb51708f8a899a32e49459785a03>>
+ * @generated SignedSource<<675a0685ca20d067e39059a7d2416ce8>>
  * @lightSyntaxTransform
  */
 
@@ -141,6 +141,13 @@ return {
                     "plural": false,
                     "selections": [
                       (v1/*:: as any*/),
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
+                        "name": "sequenceNumber",
+                        "storageKey": null
+                      },
                       {
                         "alias": null,
                         "args": null,
@@ -294,12 +301,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "bf3c67db8c5ee7819ddef4225e13677d",
+    "cacheID": "c572cc06a19723bd22d34c06724c604a",
     "id": null,
     "metadata": {},
     "name": "DecisionsPageQuery",
     "operationKind": "query",
-    "text": "query DecisionsPageQuery {\n  ...DecisionsTable_decisions\n}\n\nfragment DecisionsTable_decisions on Query {\n  decisions(first: 100) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "query DecisionsPageQuery {\n  ...DecisionsTable_decisions\n}\n\nfragment DecisionsTable_decisions on Query {\n  decisions(first: 100) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          sequenceNumber\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();

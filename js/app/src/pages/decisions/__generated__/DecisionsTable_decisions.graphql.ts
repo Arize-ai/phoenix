@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c0f7158c033a40b22fd05530b7752f95>>
+ * @generated SignedSource<<2fe18b8d755b10a02a5bbf47cc2ccfe3>>
  * @lightSyntaxTransform
  */
 
@@ -36,6 +36,7 @@ export type DecisionsTable_decisions$data = {
           readonly id: string;
           readonly modelName: string;
           readonly modelProvider: GenerativeProviderKey;
+          readonly sequenceNumber: number;
         } | null;
         readonly versionCount: number;
         readonly versionTags: ReadonlyArray<{
@@ -214,6 +215,13 @@ return {
                       "alias": null,
                       "args": null,
                       "kind": "ScalarField",
+                      "name": "sequenceNumber",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
                       "name": "createdAt",
                       "storageKey": null
                     },
@@ -353,6 +361,6 @@ return {
 };
 })();
 
-(node as any).hash = "7089e596db7a46afb3709e5cc0091c95";
+(node as any).hash = "ef816855aac44fdaa07b894688370ba0";
 
 export default node;

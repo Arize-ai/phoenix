@@ -1,6 +1,15 @@
 import { type ReactNode, useState } from "react";
 
 import {
+  getProviderKeyForGenerativeModelSDK,
+  isProviderProvisioned,
+} from "@phoenix/components/generative/modelProviderUtils";
+import {
+  type CustomProviderInfo,
+  type ModelProviderInfo,
+  useModelMenuData,
+} from "@phoenix/components/generative/useModelMenuData";
+import {
   createDecisionQuestion,
   createDecisionStateDraft,
 } from "@phoenix/components/playground/decisionUtils";
@@ -13,7 +22,9 @@ import { PlaygroundProvider } from "@phoenix/contexts/PlaygroundContext";
 import {
   createDecisionTaskInstance,
   type DecisionPromptDraft,
+  type ModelConfig,
 } from "@phoenix/store/playground";
+import { isModelProvider } from "@phoenix/utils/generativeUtils";
 
 export const DECISION_EVALUATOR_DRAFT_INSTANCE_ID = 1;
 
@@ -54,11 +65,69 @@ function createDefaultDecisionEvaluatorDraft(
   };
 }
 
+type StartingDecisionModel = Pick<
+  ModelConfig,
+  "provider" | "modelName" | "customProvider"
+>;
+
+const DEFAULT_STARTING_DECISION_MODEL: StartingDecisionModel = {
+  provider: DEFAULT_DECISION_MODEL_PROVIDER,
+  modelName: DEFAULT_DECISION_MODEL_NAME,
+  customProvider: null,
+};
+
+/**
+ * The model a new draft starts on. Evaluators run on the server, so only
+ * credentials set there count: the default decision model when its provider
+ * has them, else the first built-in decision model whose provider has them,
+ * else the first custom provider's, else the default.
+ */
+function getStartingDecisionModel({
+  providers,
+  modelsByProvider,
+  customProviders,
+}: {
+  providers: readonly ModelProviderInfo[];
+  modelsByProvider: Map<string, string[]>;
+  customProviders: readonly CustomProviderInfo[];
+}): StartingDecisionModel {
+  const hasCredentials = (provider: ModelProviderInfo) =>
+    provider.dependenciesInstalled &&
+    isProviderProvisioned({ provider, localCredentials: {} });
+  const defaultProvider = providers.find(
+    (provider) => provider.key === DEFAULT_DECISION_MODEL_PROVIDER
+  );
+  if (defaultProvider && hasCredentials(defaultProvider)) {
+    return DEFAULT_STARTING_DECISION_MODEL;
+  }
+  for (const provider of providers) {
+    const modelName = modelsByProvider.get(provider.key)?.[0];
+    if (
+      modelName &&
+      isModelProvider(provider.key) &&
+      hasCredentials(provider)
+    ) {
+      return { provider: provider.key, modelName, customProvider: null };
+    }
+  }
+  const customProvider = customProviders.find(
+    (provider) => provider.modelNames.length > 0
+  );
+  if (customProvider) {
+    return {
+      provider: getProviderKeyForGenerativeModelSDK(customProvider.sdk),
+      modelName: customProvider.modelNames[0],
+      customProvider: { id: customProvider.id, name: customProvider.name },
+    };
+  }
+  return DEFAULT_STARTING_DECISION_MODEL;
+}
+
 /**
  * Holds a decision evaluator's draft in a single-instance playground store,
  * so the form edits it with the playground's own decision editors. A new
- * draft starts on the default decision model, so it can be tested and saved
- * as soon as it opens.
+ * draft starts on a decision model that can run, so it can be tested and
+ * saved as soon as it opens.
  */
 export function DecisionEvaluatorDraftProvider({
   surface,
@@ -67,6 +136,12 @@ export function DecisionEvaluatorDraftProvider({
   surface: DecisionEvaluatorSurface;
   children: ReactNode;
 }) {
+  const { visibleProviders, modelsByProvider, customProviders } =
+    useModelMenuData({
+      credentialSource: "server",
+      modelType: "DECISION",
+      includeDecisionModels: true,
+    });
   const [instances] = useState(() => {
     const instance = createDecisionTaskInstance();
     return [
@@ -75,8 +150,11 @@ export function DecisionEvaluatorDraftProvider({
         id: DECISION_EVALUATOR_DRAFT_INSTANCE_ID,
         model: {
           ...instance.model,
-          provider: DEFAULT_DECISION_MODEL_PROVIDER,
-          modelName: DEFAULT_DECISION_MODEL_NAME,
+          ...getStartingDecisionModel({
+            providers: visibleProviders,
+            modelsByProvider,
+            customProviders,
+          }),
         },
         decisionPrompt: createDefaultDecisionEvaluatorDraft(surface),
       },

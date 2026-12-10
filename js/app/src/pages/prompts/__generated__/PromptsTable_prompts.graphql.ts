@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<da846a00a551ee9e5a0e7535fc15ee6d>>
+ * @generated SignedSource<<49d360b3c6b840c4524b69888ebe64e7>>
  * @lightSyntaxTransform
  */
 
@@ -35,6 +35,7 @@ export type PromptsTable_prompts$data = {
           readonly id: string;
           readonly modelName: string;
           readonly modelProvider: ModelProvider;
+          readonly sequenceNumber: number;
         };
         readonly versionCount: number;
         readonly versionTags: ReadonlyArray<{
@@ -213,6 +214,13 @@ return {
                       "alias": null,
                       "args": null,
                       "kind": "ScalarField",
+                      "name": "sequenceNumber",
+                      "storageKey": null
+                    },
+                    {
+                      "alias": null,
+                      "args": null,
+                      "kind": "ScalarField",
                       "name": "createdAt",
                       "storageKey": null
                     },
@@ -345,6 +353,6 @@ return {
 };
 })();
 
-(node as any).hash = "0716ae3773a7559b1fc7cc94a404b820";
+(node as any).hash = "2d3d0020ff63f42885228c2855332437";
 
 export default node;

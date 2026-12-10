@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<67916db77334343965f3664d97a72b89>>
+ * @generated SignedSource<<acbe5ab2c804b4db99f61e8f7bb92723>>
  * @lightSyntaxTransform
  */
 
@@ -192,6 +192,13 @@ return {
                         "alias": null,
                         "args": null,
                         "kind": "ScalarField",
+                        "name": "sequenceNumber",
+                        "storageKey": null
+                      },
+                      {
+                        "alias": null,
+                        "args": null,
+                        "kind": "ScalarField",
                         "name": "createdAt",
                         "storageKey": null
                       },
@@ -341,16 +348,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "2bb91b990216622e2ebde9ea03694669",
+    "cacheID": "3e5dbc4e458caf3c2f5ceb156248ea67",
     "id": null,
     "metadata": {},
     "name": "DecisionsTableDecisionsQuery",
     "operationKind": "query",
-    "text": "query DecisionsTableDecisionsQuery(\n  $after: String = null\n  $filter: DecisionFilter = null\n  $first: Int = 100\n  $labelIds: [ID!] = null\n) {\n  ...DecisionsTable_decisions_2FeKoo\n}\n\nfragment DecisionsTable_decisions_2FeKoo on Query {\n  decisions(first: $first, after: $after, filter: $filter, labelIds: $labelIds) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "query DecisionsTableDecisionsQuery(\n  $after: String = null\n  $filter: DecisionFilter = null\n  $first: Int = 100\n  $labelIds: [ID!] = null\n) {\n  ...DecisionsTable_decisions_2FeKoo\n}\n\nfragment DecisionsTable_decisions_2FeKoo on Query {\n  decisions(first: $first, after: $after, filter: $filter, labelIds: $labelIds) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          sequenceNumber\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "7089e596db7a46afb3709e5cc0091c95";
+(node as any).hash = "ef816855aac44fdaa07b894688370ba0";
 
 export default node;

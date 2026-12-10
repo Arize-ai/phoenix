@@ -138,10 +138,12 @@ describe("ModelMenu", () => {
   });
 
   function renderMenu({
+    value = null,
     supportsDecisionModels = true,
     defaultModelType,
     awsBedrockModelPrefix = "",
   }: {
+    value?: ModelMenuValue | null;
     supportsDecisionModels?: boolean;
     defaultModelType?: ModelType;
     awsBedrockModelPrefix?: AwsBedrockModelPrefix;
@@ -152,7 +154,7 @@ describe("ModelMenu", () => {
           <ThemeProvider themeMode="light" disableBodyTheme>
             <PreferencesProvider awsBedrockModelPrefix={awsBedrockModelPrefix}>
               <ModelMenu
-                value={null}
+                value={value}
                 onChange={onChange}
                 supportsDecisionModels={supportsDecisionModels}
                 defaultModelType={defaultModelType}
@@ -241,6 +243,22 @@ describe("ModelMenu", () => {
   }
 
   describe("in the LLM tab", () => {
+    it("names a custom provider beside its model on the button", () => {
+      renderMenu({
+        value: {
+          provider: "OPENAI",
+          modelName: "gpt-6-luna",
+          customProvider: { id: "custom-acme", name: "Acme gateway" },
+        },
+      });
+      const trigger = container.querySelector<HTMLButtonElement>("button");
+      if (!trigger) throw new Error("trigger not rendered");
+      expect(getItemText(trigger)).toBe("Acme gatewaygpt-6-luna");
+      expect(trigger.getAttribute("aria-label")).toBe(
+        "Select model: Acme gateway gpt-6-luna"
+      );
+    });
+
     it("lists matches under their provider, then the custom-model row", async () => {
       renderMenu();
       await openAndSearch("gpt-5.4");

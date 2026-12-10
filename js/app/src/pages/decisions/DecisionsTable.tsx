@@ -41,6 +41,7 @@ import type { ColumnDef } from "@phoenix/components/table/tableFeatures";
 import { appTableFeatures } from "@phoenix/components/table/tableFeatures";
 import { TimestampCell } from "@phoenix/components/table/TimestampCell";
 import { UserDisplay } from "@phoenix/components/user/UserDisplay";
+import { LatestVersionCell } from "@phoenix/components/versions/LatestVersionCell";
 import { useViewerCanModify } from "@phoenix/contexts";
 import { useInterval } from "@phoenix/hooks/useInterval";
 import { DecisionsFilterBar } from "@phoenix/pages/decisions/DecisionsFilterBar";
@@ -160,6 +161,7 @@ export function DecisionsTable(props: DecisionsTableProps) {
                 }
                 version {
                   id
+                  sequenceNumber
                   createdAt
                   modelName
                   modelProvider
@@ -222,6 +224,8 @@ export function DecisionsTable(props: DecisionsTableProps) {
           modelName: edge.decision.version?.modelName ?? null,
           modelProvider: edge.decision.version?.modelProvider ?? "OPENAI",
           latestVersionId: edge.decision.version?.id ?? "",
+          latestVersionSequenceNumber:
+            edge.decision.version?.sequenceNumber ?? null,
           ...edge.decision,
           // An emptied description reads as no description ("--").
           description: edge.decision.description || null,
@@ -334,20 +338,16 @@ export function DecisionsTable(props: DecisionsTableProps) {
         accessorKey: "latestVersionId",
         enableSorting: false,
         cell: ({ row }) => {
+          const { latestVersionId, latestVersionSequenceNumber } = row.original;
+          if (latestVersionSequenceNumber == null) {
+            return <Text color="text-700">—</Text>;
+          }
           return (
-            <CellWithControlsWrap
-              controls={
-                <CopyToClipboardButton text={row.original.latestVersionId} />
-              }
-            >
-              <Link
-                to={`${basePath}/${row.original.id}/versions/${row.original.latestVersionId}`}
-              >
-                <Truncate maxWidth={200} title={row.original.latestVersionId}>
-                  {row.original.latestVersionId}
-                </Truncate>
-              </Link>
-            </CellWithControlsWrap>
+            <LatestVersionCell
+              versionId={latestVersionId}
+              sequenceNumber={latestVersionSequenceNumber}
+              to={`${basePath}/${row.original.id}/versions/${latestVersionId}`}
+            />
           );
         },
       },
