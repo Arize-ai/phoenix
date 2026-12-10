@@ -1538,6 +1538,52 @@ describe("dataset export", () => {
     expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
   });
 
+  it("stops paging versions when the server repeats a cursor", async () => {
+    let pages = 0;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) => {
+        pages += 1;
+        return response(200).json({ data: [], next_cursor: "same" });
+      }),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--version", "v1", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(pages).toBe(2);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("shows the server's reason when name resolution is rejected", async () => {
+    mock.server.use(
+      http.get("/v1/datasets", () =>
+        HttpResponse.json({ detail: "Invalid API key" }, { status: 401 })
+      )
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", "my-dataset", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow("process.exit:");
+
+    expect(String(io.stderr.mock.calls.at(-1)?.[0])).toContain(
+      "Invalid API key (HTTP 401)"
+    );
+  });
+
   it("treats --output - as stdout", async () => {
     mock.server.use(
       http.get("/v1/datasets/{id}/jsonl", ({ response }) =>

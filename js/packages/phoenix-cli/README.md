@@ -548,12 +548,16 @@ px dataset export RGF0YXNldDox --no-progress | head -5    # by ID, piped
 | `--api-key <key>`   | Phoenix API key                                          | Configured API key  |
 | `--no-progress`     | Suppress progress output                                 | Progress enabled    |
 
-The body is written exactly as the server returns it, so `> data.csv` and `--output data.csv` produce the same file. CSV columns are `input.*`, `output.*`, and `metadata.*`, so an export can be uploaded again:
+The body is written exactly as the server returns it, so `> data.csv` and `--output data.csv` produce the same file. CSV columns are `id`, `node_id`, `input.*`, `output.*`, and `metadata.*`, plus `splits` when the dataset has splits. To copy a dataset, upload the export again and name its own columns (here a dataset with a `question` input, an `answer` output, and a `source` metadata field):
 
 ```bash
 px dataset export my-dataset --format csv --output data.csv
-px dataset upload data.csv --name my-dataset-copy --input-keys input.question --output-keys output.answer
+px dataset upload data.csv --name my-dataset-copy \
+  --input-keys input.question --output-keys output.answer \
+  --metadata-keys metadata.source --split-key splits
 ```
+
+Leave out `--split-key splits` when the dataset has no splits. Columns you do not name are not copied.
 
 ---
 
