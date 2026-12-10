@@ -92,6 +92,43 @@ export function formatRetainedOutcomeCounts(
     .join(" · ");
 }
 
+const recentCountFormatter = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 1,
+});
+
+/**
+ * An evaluator's evaluations over the last `days` days, averaged per day. An
+ * evaluator created within those days shows its whole counts since then, so a
+ * new one doesn't read as a week of history. Counts are null while loading.
+ */
+export function formatRecentEvaluationCounts({
+  createdAt,
+  rangeStart,
+  days,
+  evaluatedCount,
+  failedCount,
+}: {
+  createdAt: string;
+  rangeStart: string;
+  days: number;
+  evaluatedCount: number | null;
+  failedCount: number | null;
+}): { label: string; counts: { evaluated: string; failed: string } | null } {
+  const isCreatedInRange =
+    new Date(createdAt).getTime() > new Date(rangeStart).getTime();
+  const divisor = isCreatedInRange ? 1 : days;
+  return {
+    label: isCreatedInRange ? "since created" : `per day (${days}d)`,
+    counts:
+      evaluatedCount == null || failedCount == null
+        ? null
+        : {
+            evaluated: recentCountFormatter.format(evaluatedCount / divisor),
+            failed: recentCountFormatter.format(failedCount / divisor),
+          },
+  };
+}
+
 /** How many project names a usage line spells out before "+N". */
 const MAX_NAMED_USAGE_PROJECTS = 2;
 

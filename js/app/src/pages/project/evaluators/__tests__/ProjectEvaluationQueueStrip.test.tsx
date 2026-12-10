@@ -29,6 +29,7 @@ const SERVER_QUEUE = {
   runningCount: 40,
   addedPerMinute: 50,
   completedPerMinute: 40,
+  removedPerMinute: 0,
   oldestWaitingAt: null,
 };
 
@@ -37,6 +38,7 @@ const PROJECT_QUEUE = {
   runningCount: 20,
   addedPerMinute: 3,
   completedPerMinute: 1,
+  removedPerMinute: 0,
   oldestWaitingAt: null,
 };
 

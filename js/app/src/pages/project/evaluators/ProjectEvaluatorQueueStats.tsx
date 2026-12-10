@@ -145,6 +145,7 @@ function ProjectEvaluationQueueStripContent({
               oldestWaitingAt
               addedPerMinute
               completedPerMinute
+              removedPerMinute
               targets {
                 evaluationTarget
                 queuedCount
@@ -212,7 +213,7 @@ function ProjectEvaluationQueueStripContent({
       </StatItem>
       <StatItem
         label="Net per hour"
-        help="The number of this project's evaluations added in the last hour, minus the number completed. If the number is more than 0, this project's part of the queue gets longer."
+        help="The number of this project's evaluations added in the last hour, minus the number completed or cleared. If the number is more than 0, this project's part of the queue gets longer."
       >
         <StatValue color={net != null && net.netPerHour > 0 ? "warning" : null}>
           {net != null ? net.formatted : "--"}

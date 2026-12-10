@@ -13,7 +13,7 @@ from phoenix.server.online_eval.current_queue import (
     load_project_evaluator_targets,
     queued_by_project,
 )
-from phoenix.server.online_eval.evaluation_activity import load_added_and_completed
+from phoenix.server.online_eval.evaluation_activity import QueueFlow, load_queue_flow
 from phoenix.server.types import DbSessionFactory
 
 RATE_WINDOW = timedelta(hours=1)
@@ -31,21 +31,19 @@ class EvaluationQueueDataLoader(DataLoader[None, EvaluationQueue]):
         return [queue for _ in keys]
 
 
-class EvaluationQueueRatesDataLoader(DataLoader[Optional[int], tuple[int, int]]):
-    """Evaluations added to the queue and completed over the last ``RATE_WINDOW``, of one
-    project or, keyed by None, of every project, read once per request and only by the
+class EvaluationQueueRatesDataLoader(DataLoader[Optional[int], QueueFlow]):
+    """Evaluations added to the queue, completed, and removed over the last ``RATE_WINDOW``, of
+    one project or, keyed by None, of every project, read once per request and only by the
     fields that show them."""
 
     def __init__(self, db: DbSessionFactory) -> None:
         super().__init__(load_fn=self._load_fn)
         self._db = db
 
-    async def _load_fn(self, keys: Iterable[Optional[int]]) -> list[tuple[int, int]]:
+    async def _load_fn(self, keys: Iterable[Optional[int]]) -> list[QueueFlow]:
         end = datetime.now(timezone.utc)
         return [
-            await load_added_and_completed(
-                self._db, project_id=project_id, start=end - RATE_WINDOW, end=end
-            )
+            await load_queue_flow(self._db, project_id=project_id, start=end - RATE_WINDOW, end=end)
             for project_id in keys
         ]
 

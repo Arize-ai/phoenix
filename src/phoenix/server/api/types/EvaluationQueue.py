@@ -38,13 +38,24 @@ class EvaluationQueueStatus(Enum):
 
 
 async def _added_per_minute(info: Info[Context, None], project_id: Optional[int]) -> float:
-    added, _ = await info.context.data_loaders.evaluation_queue_rates.load(project_id)
-    return added / _RATE_WINDOW_MINUTES
+    flow = await info.context.data_loaders.evaluation_queue_rates.load(project_id)
+    return flow.added / _RATE_WINDOW_MINUTES
 
 
 async def _completed_per_minute(info: Info[Context, None], project_id: Optional[int]) -> float:
-    _, completed = await info.context.data_loaders.evaluation_queue_rates.load(project_id)
-    return completed / _RATE_WINDOW_MINUTES
+    flow = await info.context.data_loaders.evaluation_queue_rates.load(project_id)
+    return flow.completed / _RATE_WINDOW_MINUTES
+
+
+async def _removed_per_minute(info: Info[Context, None], project_id: Optional[int]) -> float:
+    flow = await info.context.data_loaders.evaluation_queue_rates.load(project_id)
+    return flow.removed / _RATE_WINDOW_MINUTES
+
+
+_REMOVED_PER_MINUTE_DESCRIPTION = (
+    "Evaluations removed from the queue per minute without running: cleared, or their trace or "
+    "session was gone."
+)
 
 
 @strawberry.type(
@@ -139,6 +150,10 @@ class EvaluationQueue:
     async def completed_per_minute(self, info: Info[Context, None]) -> float:
         return await _completed_per_minute(info, None)
 
+    @strawberry.field(description=_REMOVED_PER_MINUTE_DESCRIPTION)  # type: ignore
+    async def removed_per_minute(self, info: Info[Context, None]) -> float:
+        return await _removed_per_minute(info, None)
+
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="The queue's evaluations of each evaluation target: span, trace, session."
     )
@@ -225,6 +240,10 @@ class ProjectEvaluationQueue:
     )
     async def completed_per_minute(self, info: Info[Context, None]) -> float:
         return await _completed_per_minute(info, self.project_id)
+
+    @strawberry.field(description=_REMOVED_PER_MINUTE_DESCRIPTION)  # type: ignore
+    async def removed_per_minute(self, info: Info[Context, None]) -> float:
+        return await _removed_per_minute(info, self.project_id)
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description="This project's evaluations of each evaluation target: span, trace, session."

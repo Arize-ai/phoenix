@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c50572ce5e6824748890903045d27a88>>
+ * @generated SignedSource<<efd12a99cbd8a67f43a6bfc26a3617b5>>
  * @lightSyntaxTransform
  */
 
@@ -24,6 +24,7 @@ export type ServerEvaluationQueueStripQuery$data = {
       readonly queuedCount: number;
     }>;
     readonly queuedCount: number;
+    readonly removedPerMinute: number;
     readonly runningCount: number;
     readonly status: EvaluationQueueStatus;
     readonly targets: ReadonlyArray<{
@@ -88,6 +89,13 @@ v1 = [
         "args": null,
         "kind": "ScalarField",
         "name": "completedPerMinute",
+        "storageKey": null
+      },
+      {
+        "alias": null,
+        "args": null,
+        "kind": "ScalarField",
+        "name": "removedPerMinute",
         "storageKey": null
       },
       {
@@ -174,16 +182,16 @@ return {
     "selections": (v1/*:: as any*/)
   },
   "params": {
-    "cacheID": "d7e4875d1d922e3bbcfaf391716e3769",
+    "cacheID": "e964156d79bb69bdac557dfaf4ed92f6",
     "id": null,
     "metadata": {},
     "name": "ServerEvaluationQueueStripQuery",
     "operationKind": "query",
-    "text": "query ServerEvaluationQueueStripQuery {\n  evaluationQueue {\n    status\n    queuedCount\n    runningCount\n    oldestWaitingAt\n    addedPerMinute\n    completedPerMinute\n    targets {\n      evaluationTarget\n      queuedCount\n    }\n    projects(first: 5) {\n      project {\n        id\n        name\n      }\n      queuedCount\n    }\n  }\n}\n"
+    "text": "query ServerEvaluationQueueStripQuery {\n  evaluationQueue {\n    status\n    queuedCount\n    runningCount\n    oldestWaitingAt\n    addedPerMinute\n    completedPerMinute\n    removedPerMinute\n    targets {\n      evaluationTarget\n      queuedCount\n    }\n    projects(first: 5) {\n      project {\n        id\n        name\n      }\n      queuedCount\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c736c59a8f685ff0acbc09cf884d2c01";
+(node as any).hash = "9f5910bf2d134fe9e2b2a21dde317db8";
 
 export default node;

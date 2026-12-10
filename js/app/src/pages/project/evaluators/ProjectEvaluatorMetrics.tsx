@@ -2,11 +2,13 @@ import { memo } from "react";
 import { graphql, useFragment } from "react-relay";
 
 import { Alert, Flex } from "@phoenix/components";
+import { ChartPanel, DeferredChartPanel } from "@phoenix/components/chart";
 import {
   type ProjectEvaluatorResultAnnotation,
   useProjectEvaluatorResultAnnotations,
 } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
+import { ProjectEvaluatorEvaluationsTimeSeries } from "@phoenix/pages/project/evaluators/ProjectEvaluatorEvaluationsTimeSeries";
 import {
   DeferredProjectMetricPanel,
   getProjectMetricChart,
@@ -56,6 +58,7 @@ export function ProjectEvaluatorMetrics({
   const data = useFragment(
     graphql`
       fragment ProjectEvaluatorMetrics_projectEvaluator on ProjectEvaluator {
+        id
         evaluationTarget
         tracingEnabled
         project {
@@ -77,11 +80,12 @@ export function ProjectEvaluatorMetrics({
     <div css={metricsScrollContainerCSS}>
       {data.tracingEnabled ? null : (
         <Alert variant="info" banner title="Tracing is off">
-          Cost, latency, and evaluation charts show traced evaluations only.
-          Turn on tracing under Advanced to record a trace of each evaluation.
+          Cost and latency charts show traced evaluations only. Turn on tracing
+          under Advanced to record a trace of each evaluation.
         </Alert>
       )}
       <ProjectEvaluatorMetricPanels
+        projectEvaluatorId={data.id}
         evaluatedProjectId={data.project.id}
         traceProjectId={data.traceProject.id}
         annotationLevel={getAnnotationLevel(data.evaluationTarget)}
@@ -95,6 +99,7 @@ export function ProjectEvaluatorMetrics({
 
 const ProjectEvaluatorMetricPanels = memo(
   function ProjectEvaluatorMetricPanels({
+    projectEvaluatorId,
     evaluatedProjectId,
     traceProjectId,
     annotationLevel,
@@ -102,6 +107,7 @@ const ProjectEvaluatorMetricPanels = memo(
     timeRange,
     onTimeRangeSelected,
   }: {
+    projectEvaluatorId: string;
     /** The project whose spans or sessions this evaluator annotates. */
     evaluatedProjectId: string;
     /** The evaluator's own trace project, minted when the evaluator is created. */
@@ -140,12 +146,22 @@ const ProjectEvaluatorMetricPanels = memo(
           ))}
         </Flex>
         <Flex direction="row" gap="size-200">
-          <DeferredProjectMetricPanel
-            chart={getProjectMetricChart("traces")}
+          <DeferredChartPanel
             title="Evaluations"
             subtitle="Evaluations over time by status"
-            {...evaluatorTraceChartProps}
-          />
+          >
+            <ChartPanel
+              title="Evaluations"
+              subtitle="Evaluations over time by status"
+            >
+              <ProjectEvaluatorEvaluationsTimeSeries
+                projectId={evaluatedProjectId}
+                projectEvaluatorId={projectEvaluatorId}
+                timeRange={timeRange}
+                onTimeRangeSelected={onTimeRangeSelected}
+              />
+            </ChartPanel>
+          </DeferredChartPanel>
           <DeferredProjectMetricPanel
             chart={getProjectMetricChart("latency")}
             title="Evaluation latency"

@@ -375,8 +375,8 @@ async def test_queue_and_project_rates_agree_with_activity_over_the_last_hour(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
 ) -> None:
-    """The queue's evaluations added and completed in the last hour are the sums of its
-    projects', and what evaluation activity counts over the same hour."""
+    """The queue's evaluations added, completed, and removed in the last hour are the sums of
+    its projects', and what evaluation activity counts over the same hour."""
     now = datetime.now(timezone.utc)
     async with db() as session:
         evaluator = models.BuiltinEvaluator(
@@ -430,7 +430,7 @@ async def test_queue_and_project_rates_agree_with_activity_over_the_last_hour(
                 await unit(
                     0, "DONE", queued_ago=timedelta(minutes=90), finished_ago=timedelta(minutes=30)
                 ),
-                # Cleared: added in the hour, but not completed.
+                # Cleared: added in the hour and removed, not completed.
                 await unit(
                     0, "DROPPED", queued_ago=timedelta(minutes=8), finished_ago=timedelta(minutes=3)
                 ),
@@ -446,17 +446,17 @@ async def test_queue_and_project_rates_agree_with_activity_over_the_last_hour(
 
     response = await gql_client.execute(
         """query ($first: ID!, $second: ID!, $timeRange: TimeRange!) {
-            evaluationQueue { addedPerMinute completedPerMinute }
+            evaluationQueue { addedPerMinute completedPerMinute removedPerMinute }
             first: node(id: $first) { ...ProjectRates }
             second: node(id: $second) { ...ProjectRates }
             evaluationActivity(timeRange: $timeRange) {
                 evaluatedCount
                 failedCount
-                series { groups { addedCount } }
+                series { groups { addedCount removedCount } }
             }
         }
         fragment ProjectRates on Project {
-            evaluationQueue { addedPerMinute completedPerMinute }
+            evaluationQueue { addedPerMinute completedPerMinute removedPerMinute }
         }""",
         variables={
             "first": str(GlobalID("Project", str(projects[0].id))),
@@ -467,19 +467,25 @@ async def test_queue_and_project_rates_agree_with_activity_over_the_last_hour(
 
     assert not response.errors and response.data
 
-    def per_hour(rates: dict[str, float]) -> tuple[int, int]:
-        return round(rates["addedPerMinute"] * 60), round(rates["completedPerMinute"] * 60)
+    def per_hour(rates: dict[str, float]) -> tuple[int, int, int]:
+        return (
+            round(rates["addedPerMinute"] * 60),
+            round(rates["completedPerMinute"] * 60),
+            round(rates["removedPerMinute"] * 60),
+        )
 
     activity = response.data["evaluationActivity"]
+    activity_groups = [group for bin_ in activity["series"] for group in bin_["groups"]]
     activity_counts = (
-        sum(group["addedCount"] for bin_ in activity["series"] for group in bin_["groups"]),
+        sum(group["addedCount"] for group in activity_groups),
         activity["evaluatedCount"] + activity["failedCount"],
+        sum(group["removedCount"] for group in activity_groups),
     )
     project_rates = [
         per_hour(response.data[name]["evaluationQueue"]) for name in ("first", "second")
     ]
-    assert project_rates == [(3, 2), (2, 1)]
-    assert per_hour(response.data["evaluationQueue"]) == activity_counts == (5, 3)
+    assert project_rates == [(3, 2, 1), (2, 1, 0)]
+    assert per_hour(response.data["evaluationQueue"]) == activity_counts == (5, 3, 1)
 
 
 async def _add_generative_model(

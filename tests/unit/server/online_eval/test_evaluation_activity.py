@@ -198,7 +198,9 @@ async def test_project_activity_is_grouped_by_evaluator(db: DbSessionFactory) ->
     ]
     assert [activity_bin.groups for activity_bin in activity.series] == [
         (
-            ActivityBinGroup(project_id, span, 1, 0, 2, _approx(1200), _approx(0.75)),
+            ActivityBinGroup(
+                project_id, span, 1, 0, 2, _approx(1200), _approx(0.75), removed_count=1
+            ),
             ActivityBinGroup(project_id, trace, 1, 0, 1, _approx(600), None),
         ),
         (ActivityBinGroup(project_id, span, 1, 1, 1, _approx(2595), None),),
@@ -224,7 +226,7 @@ async def test_server_activity_is_grouped_by_project(db: DbSessionFactory) -> No
         ActivityGroup(second, None, 0, 1, _approx(2.0), _approx(1)),
     )
     assert [activity_bin.groups for activity_bin in activity.series] == [
-        (ActivityBinGroup(first, None, 2, 0, 3, _approx(1170), _approx(0.75)),),
+        (ActivityBinGroup(first, None, 2, 0, 3, _approx(1170), _approx(0.75), removed_count=1),),
         (
             ActivityBinGroup(first, None, 1, 1, 1, _approx(2595), None),
             ActivityBinGroup(second, None, 0, 0, 1, None, _approx(2.0)),

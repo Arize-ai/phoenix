@@ -151,6 +151,15 @@ class EvaluationActivityBinGroup:
 
     @strawberry.field(  # type: ignore[untyped-decorator]
         description=(
+            "Evaluations removed from the queue in the bin without running: cleared, or their "
+            "trace or session was gone."
+        )
+    )
+    def removed_count(self) -> int:
+        return self.group.removed_count
+
+    @strawberry.field(  # type: ignore[untyped-decorator]
+        description=(
             "95th percentile lag in seconds of evaluations completed in the bin; null if none."
         )
     )

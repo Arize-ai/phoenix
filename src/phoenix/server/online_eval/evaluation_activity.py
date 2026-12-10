@@ -31,7 +31,7 @@ from typing_extensions import TypeAlias, assert_never
 
 from phoenix.datetime_utils import normalize_datetime
 from phoenix.db import models
-from phoenix.db.eval_work import COMPLETED_STATUSES, QUEUED_STATUSES
+from phoenix.db.eval_work import COMPLETED_STATUSES, QUEUED_STATUSES, REMOVED_STATUSES
 from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.db.models import LatencyMs
 from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
@@ -75,6 +75,9 @@ class ActivityBinGroup:
     added_count: int = 0
     lag_p95_seconds: Optional[float] = None
     cost: Optional[float] = None
+    removed_count: int = 0
+    """Evaluations that left the queue in the bin without running: cleared, or their trace or
+    session was gone."""
 
 
 @dataclass(frozen=True)
@@ -140,7 +143,8 @@ async def load_evaluation_activity(
 
     - ``read_counts``: evaluated and failed counts, and lag, from the work rows completed in
       the range. Groups are ordered by them, so without them groups keep a fixed order.
-    - ``read_added``: evaluations added to the queue in each bin.
+    - ``read_added``: evaluations added to the queue in each bin, and those that left it
+      without running.
     - ``read_cost``: cost, from the evaluators' traces started in the range.
     - ``read_evaluation_seconds``: how long those traces took, summed per group.
     - ``read_queue_size``: the queue's size at each bin's end. It reads every evaluation in
@@ -148,8 +152,8 @@ async def load_evaluation_activity(
     - ``read_series``: the bins. Without them the activity has no series, so a read of
       totals alone does no work per bin and group.
 
-    A bin lists the groups with counts, additions, or cost in it, so a caller reading a bin's
-    groups reads all three, or the bins would list fewer groups.
+    A bin lists the groups with counts, additions, removals, or cost in it, so a caller reading
+    a bin's groups reads all of them, or the bins would list fewer groups.
     """
     reader = _ActivityReader(
         dialect=db.dialect,
@@ -169,21 +173,36 @@ async def load_evaluation_activity(
         return await reader.read(session)
 
 
-async def load_added_and_completed(
+@dataclass(frozen=True)
+class QueueFlow:
+    """Evaluations that entered and left the queue over a range."""
+
+    added: int
+    completed: int
+    removed: int
+    """Left the queue without running: cleared, or their trace or session was gone."""
+
+
+async def load_queue_flow(
     db: DbSessionFactory,
     *,
     project_id: Optional[int],
     start: datetime,
     end: datetime,
-) -> tuple[int, int]:
-    """Evaluations added to the queue in ``[start, end)``, and those completed in it, of one
-    project's evaluators or, with no ``project_id``, of every project evaluator: activity's
-    added and completed counts over the whole range."""
+) -> QueueFlow:
+    """Evaluations added to the queue in ``[start, end)``, and those completed or removed in
+    it, of one project's evaluators or, with no ``project_id``, of every project evaluator:
+    activity's added, completed, and removed counts over the whole range."""
     scope = _scope(project_id)
     added = sa.select(sa.func.count()).select_from(_added(scope, start, end))
     completed = sa.select(sa.func.count()).select_from(_completed(scope, start, end))
+    removed = sa.select(sa.func.count()).select_from(_removed(scope, start, end))
     async with db.read() as session:
-        return (await session.scalar(added)) or 0, (await session.scalar(completed)) or 0
+        return QueueFlow(
+            added=(await session.scalar(added)) or 0,
+            completed=(await session.scalar(completed)) or 0,
+            removed=(await session.scalar(removed)) or 0,
+        )
 
 
 def _scope(project_id: Optional[int]) -> sa.Select[Any]:
@@ -205,6 +224,7 @@ class _GroupBin:
     evaluated_count: int = 0
     failed_count: int = 0
     added_count: int = 0
+    removed_count: int = 0
     lag_p95_seconds: Optional[float] = None
     cost: Optional[float] = None
 
@@ -265,6 +285,7 @@ class _ActivityReader:
             await self._read_counts(session, groups, bin_index)
         if self.read_added:
             await self._read_added(session, groups, group_keys_by_evaluator, bin_index)
+            await self._read_removed(session, groups, group_keys_by_evaluator, bin_index)
         if self.read_queue_size:
             await self._read_queue_size(session, groups, group_keys_by_evaluator, bin_index)
         if self.read_cost:
@@ -301,6 +322,7 @@ class _ActivityReader:
                             evaluated_count=bin_activity.evaluated_count,
                             failed_count=bin_activity.failed_count,
                             added_count=bin_activity.added_count,
+                            removed_count=bin_activity.removed_count,
                             lag_p95_seconds=bin_activity.lag_p95_seconds,
                             cost=bin_activity.cost,
                         )
@@ -367,6 +389,26 @@ class _ActivityReader:
                 continue
             index = bin_index[_as_datetime(timestamp)]
             groups[key].bins.setdefault(index, _GroupBin()).added_count += count
+
+    async def _read_removed(
+        self,
+        session: AsyncSession,
+        groups: dict[_GroupKey, _GroupTotals],
+        group_keys_by_evaluator: dict[int, _GroupKey],
+        bin_index: dict[datetime, int],
+    ) -> None:
+        """Evaluations that left the queue in each bin without running."""
+        removed = _removed(self.scope, self.start, self.end)
+        bucket = self.time_bins.truncate(self.dialect, removed.c.removed_at)
+        async for project_evaluator_id, timestamp, count in await session.stream(
+            sa.select(removed.c.project_evaluator_id, bucket, sa.func.count())
+            .select_from(removed)
+            .group_by(removed.c.project_evaluator_id, bucket)
+        ):
+            if (key := group_keys_by_evaluator.get(project_evaluator_id)) is None:
+                continue
+            index = bin_index[_as_datetime(timestamp)]
+            groups[key].bins.setdefault(index, _GroupBin()).removed_count += count
 
     async def _read_queue_size(
         self,
@@ -522,6 +564,32 @@ def _completed(
             )
         )
     return sa.union_all(*branches).subquery("completed")
+
+
+def _removed(
+    project_evaluator_ids: _ProjectEvaluatorIds,
+    start: datetime,
+    end: datetime,
+) -> sa.Subquery:
+    """Evaluations that left the queue in ``[start, end)`` without running: cleared, or their
+    trace or session was gone. Read through each table's ``ix_*_terminal`` index on
+    ``updated_at``, as ``_completed`` reads."""
+    branches: list[sa.Select[*tuple[Any, ...]]] = []
+    for work_table in WORK_TABLES.values():
+        model = work_table.work_unit_model
+        branches.append(
+            sa.select(
+                model.project_evaluator_id.label("project_evaluator_id"),
+                model.updated_at.label("removed_at"),
+            ).where(
+                status_in(model, work_table.terminal_statuses),
+                status_in(model, REMOVED_STATUSES),
+                _evaluator_in(model, project_evaluator_ids),
+                model.updated_at >= start,
+                model.updated_at < end,
+            )
+        )
+    return sa.union_all(*branches).subquery("removed")
 
 
 def _added(
