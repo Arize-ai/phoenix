@@ -9,8 +9,8 @@
     "../.agents/skills/phoenix-docs": {
       "kind": "skill",
       "id": "skill_01CH2Bu5Drkaz1ZLxpCfQxEa",
-      "version": "skver_01GLw3qufAqrNz5vCfFTpGwa",
-      "hash": "0506c7c94f59c552877b3bc535f1d941"
+      "version": "skver_011sgSbqAvnNAGN2a5DSuFx4",
+      "hash": "71825a9b423ba791bd19eb72070530ed"
     },
     "../.agents/skills/phoenix-ui-capture": {
       "kind": "skill",
@@ -21,9 +21,9 @@
     "./agents/bug-fixer.md": {
       "kind": "agent",
       "id": "agent_01Raz9DgBPzzgzcPDfhDu92g",
-      "version": "21",
-      "hash": "6168c6e09008ceefbe9e45e917237365",
-      "remote_hash": "cd847d263c25089194f93ddfddc5172e"
+      "version": "22",
+      "hash": "08f4b15db582675ffbe7f24ac92ea833",
+      "remote_hash": "1c778b1fe8c0903c0bab30343b2de256"
     },
     "./agents/bug-reproducer.md": {
       "kind": "agent",
@@ -56,16 +56,16 @@
     "./agents/docs-reviewer.md": {
       "kind": "agent",
       "id": "agent_01PcPkgtXBYBnAkGVeboEV7r",
-      "version": "4",
-      "hash": "616c1934e3233fe22381b41ad6181a34",
-      "remote_hash": "859bffd427b7f29ea5924084e1eebb5a"
+      "version": "5",
+      "hash": "438a7aca885636068b7071252ed53cea",
+      "remote_hash": "adb392f82764cac9004a15447893ce12"
     },
     "./agents/docs-writer.md": {
       "kind": "agent",
       "id": "agent_017gUzHtyPT7QVNMRuVCDwGK",
-      "version": "9",
-      "hash": "87518a691f6a3f75b63855a524ffe615",
-      "remote_hash": "cbf9dc8d6ebe1659c0f056832d10f52a"
+      "version": "10",
+      "hash": "1d2d01cc8dfe34e87ffb967cffc15d0d",
+      "remote_hash": "d5794574aed10d3bbb6250ce1e2d80bb"
     },
     "./agents/feature-analyst.md": {
       "kind": "agent",
@@ -77,9 +77,9 @@
     "./agents/feature-builder.md": {
       "kind": "agent",
       "id": "agent_01Ck8S1uMop4qWTTwZXo5FUq",
-      "version": "16",
-      "hash": "cd14a20c859b4c4cc58c713afdab4179",
-      "remote_hash": "1fd9b088616451a30f971e2c2e8b63d1"
+      "version": "17",
+      "hash": "897fcd27f9b369340454c25122e9889d",
+      "remote_hash": "6c4174bc4184a4ff5516da416f5ae229"
     },
     "./agents/frontend-reviewer.md": {
       "kind": "agent",
@@ -98,16 +98,16 @@
     "./agents/pr-finisher.md": {
       "kind": "agent",
       "id": "agent_016wWcHQdD25th5D8v7gGH83",
-      "version": "13",
-      "hash": "26ecd92147c5e8878c59534c2196b074",
-      "remote_hash": "80229024f5f757b039ca1cfadcf5635c"
+      "version": "14",
+      "hash": "7a22a2fef6bec35324b30dbbdee79f26",
+      "remote_hash": "5edd61b4c32398f25dbc7ec88ef18729"
     },
     "./agents/pr-reviewer.md": {
       "kind": "agent",
       "id": "agent_01PjZ8vnrD9MoDyngXbvp2Si",
-      "version": "21",
-      "hash": "8b64be1aa7f204b6a2fd2e71040e50f8",
-      "remote_hash": "5d6e9e48d7d9fdfd7a74cb2cac577caa"
+      "version": "22",
+      "hash": "22f36748047d05f35e5ea827d6ace920",
+      "remote_hash": "f64bc688dab697a2dc94b1adad82972a"
     },
     "./agents/railway-triage.md": {
       "kind": "agent",
