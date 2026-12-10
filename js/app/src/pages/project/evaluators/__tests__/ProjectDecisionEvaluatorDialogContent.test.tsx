@@ -55,6 +55,17 @@ vi.mock("@phoenix/contexts/NotificationContext", () => ({
   useNotifySuccess: () => vi.fn(),
 }));
 vi.mock(
+  "@phoenix/components/generative/useModelMenuData",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useModelMenuData: () => ({
+      visibleProviders: [],
+      modelsByProvider: new Map(),
+      customProviders: [],
+    }),
+  })
+);
+vi.mock(
   "@phoenix/components/playground/model/PlaygroundInstanceModelControls",
   () => ({
     PlaygroundInstanceModelControls: () => null,

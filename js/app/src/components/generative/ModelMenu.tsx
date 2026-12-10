@@ -250,7 +250,7 @@ export function ModelMenu({
   const triggerAriaLabel = selectedLeadingItem
     ? `Select model: ${selectedLeadingItem.label}`
     : value
-      ? `Select model: ${value.modelName}`
+      ? `Select model: ${value.customProvider ? `${value.customProvider.name} ` : ""}${value.modelName}`
       : "Select model";
 
   return (
@@ -278,6 +278,9 @@ export function ModelMenu({
             {isValidSelectedProvider && (
               <GenerativeProviderIcon provider={selectedProvider} height={16} />
             )}
+            {value.customProvider ? (
+              <Text color="text-700">{value.customProvider.name}</Text>
+            ) : null}
             <Text>{value.modelName}</Text>
           </Flex>
         ) : (
