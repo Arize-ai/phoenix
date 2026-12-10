@@ -546,8 +546,9 @@ class TestListProjectTraces:
                 )
                 .returning(models.Trace.id)
             )
-            # Root span with non-zero cumulative token counts
-            await session.scalar(
+            # Root span with a `span_costs` row, which is where token counts are read from.
+            # The `spans` token columns hold other values to show they aren't the source.
+            span_row_id = await session.scalar(
                 insert(models.Span)
                 .values(
                     trace_rowid=trace_row_id,
@@ -562,12 +563,22 @@ class TestListProjectTraces:
                     status_code="OK",
                     status_message="",
                     cumulative_error_count=0,
-                    cumulative_llm_token_count_prompt=100,
-                    cumulative_llm_token_count_completion=50,
-                    llm_token_count_prompt=100,
-                    llm_token_count_completion=50,
+                    cumulative_llm_token_count_prompt=7,
+                    cumulative_llm_token_count_completion=7,
+                    llm_token_count_prompt=7,
+                    llm_token_count_completion=7,
                 )
                 .returning(models.Span.id)
+            )
+            await session.execute(
+                insert(models.SpanCost).values(
+                    span_rowid=span_row_id,
+                    trace_rowid=trace_row_id,
+                    span_start_time=base_time,
+                    prompt_tokens=100,
+                    completion_tokens=50,
+                    total_tokens=150,
+                )
             )
             project = await session.get(models.Project, project_row_id)
             assert project is not None

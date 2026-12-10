@@ -12,35 +12,35 @@ from phoenix.db.trace_aggregates import (
     token_counts_by_trace,
 )
 from phoenix.server.types import DbSessionFactory
-from tests.unit._helpers import _add_project, _add_span, _add_trace
+from tests.unit._helpers import _add_project, _add_span, _add_span_cost, _add_trace
 
 
 async def test_trace_aggregate_builders(db: DbSessionFactory) -> None:
     async with db() as session:
         project = await _add_project(session)
         trace = await _add_trace(session, project)
+        # Token totals come from `span_costs`, not the `spans` token columns, so the columns
+        # here (9, 9) must not show up in the totals.
         root = await _add_span(
             session,
             trace,
-            span_kind="llm",
-            llm_token_count_prompt=1,
-            llm_token_count_completion=2,
+            span_kind="LLM",
+            llm_token_count_prompt=9,
+            llm_token_count_completion=9,
         )
-        tool = await _add_span(session, parent_span=root, span_kind="tool")
+        await _add_span_cost(
+            session,
+            root,
+            prompt_tokens=1,
+            completion_tokens=2,
+            prompt_cost=0.25,
+            completion_cost=0.5,
+        )
+        tool = await _add_span(session, parent_span=root, span_kind="TOOL")
         tool.status_code = "ERROR"
-        session.add(
-            models.SpanCost(
-                span_rowid=tool.id,
-                trace_rowid=trace.id,
-                span_start_time=datetime.now(timezone.utc),
-                prompt_cost=0.25,
-                completion_cost=0.5,
-                total_cost=0.75,
-                prompt_tokens=100,
-                completion_tokens=200,
-                total_tokens=300,
-            )
-        )
+        # A DECISION child counts next to its LLM parent; only a same-kind wrapper is skipped.
+        decision = await _add_span(session, parent_span=root, span_kind="DECISION")
+        await _add_span_cost(session, decision, prompt_tokens=10, completion_tokens=20)
         await session.flush()
 
         rowid = trace.id
@@ -49,14 +49,14 @@ async def test_trace_aggregate_builders(db: DbSessionFactory) -> None:
             .tuples()
             .all()
         )
-        assert num_spans == [(rowid, 2)]
+        assert num_spans == [(rowid, 3)]
 
         correlated_num_spans = await session.scalar(
             select(num_spans_by_trace().as_correlated_scalar(models.Trace.id)).where(
                 models.Trace.id == rowid
             )
         )
-        assert correlated_num_spans == 2
+        assert correlated_num_spans == 3
 
         errors = (
             (await session.execute(error_count_by_trace().as_grouped_subquery([rowid])))
@@ -66,7 +66,8 @@ async def test_trace_aggregate_builders(db: DbSessionFactory) -> None:
         assert errors == [(rowid, 1)]
 
         tokens = (await session.execute(token_counts_by_trace().as_grouped_subquery([rowid]))).one()
-        assert (tokens.prompt, tokens.completion, tokens.total) == (1, 2, 3)
+        assert (tokens.prompt, tokens.completion, tokens.total) == (11, 22, 33)
+        assert all(isinstance(value, int) for value in tokens[1:])
 
         costs = (await session.execute(cost_summary_by_trace().as_grouped_subquery([rowid]))).one()
         assert (costs.prompt_cost, costs.completion_cost, costs.total_cost) == (0.25, 0.5, 0.75)

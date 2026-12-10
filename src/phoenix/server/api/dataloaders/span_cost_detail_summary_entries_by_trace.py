@@ -6,6 +6,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.types import (
     CostBreakdown,
     SpanCostDetailSummaryEntry,
@@ -35,6 +36,7 @@ class SpanCostDetailSummaryEntriesByTraceDataLoader(DataLoader[Key, Result]):
             .select_from(models.SpanCostDetail)
             .join(models.SpanCost, models.SpanCostDetail.span_cost_id == models.SpanCost.id)
             .where(pk.in_(keys))
+            .where(~span_cost_has_same_kind_child())
             .group_by(pk, models.SpanCostDetail.token_type, models.SpanCostDetail.is_prompt)
         )
         results: defaultdict[Key, Result] = defaultdict(list)

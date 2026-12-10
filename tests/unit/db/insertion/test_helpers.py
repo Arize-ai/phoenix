@@ -178,7 +178,7 @@ class TestShouldCalculateSpanCost:
             ),
             pytest.param(
                 {"openinference": {"span": {"kind": "LLM"}}},
-                False,
+                True,
                 id="model_name_is_missing",
             ),
             pytest.param(
@@ -186,7 +186,7 @@ class TestShouldCalculateSpanCost:
                     "openinference": {"span": {"kind": "LLM"}},
                     "llm": {"model_name": 123},
                 },
-                False,
+                True,
                 id="model_name_is_not_string",
             ),
             pytest.param(
@@ -194,7 +194,7 @@ class TestShouldCalculateSpanCost:
                     "openinference": {"span": {"kind": "LLM"}},
                     "llm": {"model_name": ""},
                 },
-                False,
+                True,
                 id="model_name_is_empty_string",
             ),
             pytest.param(
@@ -202,7 +202,7 @@ class TestShouldCalculateSpanCost:
                     "openinference": {"span": {"kind": "LLM"}},
                     "llm": {"model_name": "   "},
                 },
-                False,
+                True,
                 id="model_name_is_whitespace_only",
             ),
             pytest.param(

@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from functools import singledispatch
 from secrets import token_hex
-from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union, cast
+from typing import Any, Dict, Iterable, Optional, Sequence, Type, TypeVar, Union, cast
 from uuid import UUID, uuid5
 
 import httpx2
@@ -176,6 +176,57 @@ async def _add_span(
     await session.flush()
     assert isinstance(await _get_record_by_id(session, models.Span, span.id), models.Span)
     return span
+
+
+async def _add_span_cost(
+    session: AsyncSession,
+    span: models.Span,
+    prompt_tokens: Optional[float] = None,
+    completion_tokens: Optional[float] = None,
+    prompt_cost: Optional[float] = None,
+    completion_cost: Optional[float] = None,
+    model_id: Optional[int] = None,
+) -> models.SpanCost:
+    """Add the `span_costs` row ingestion writes for a span with token counts. Totals are the
+    sum of the parts, and stay null when both parts are null, as `SpanCost.append_detail`
+    leaves them."""
+
+    def _total(*parts: Optional[float]) -> Optional[float]:
+        present = [part for part in parts if part is not None]
+        return sum(present) if present else None
+
+    span_cost = models.SpanCost(
+        span_rowid=span.id,
+        trace_rowid=span.trace_rowid,
+        span_start_time=span.start_time,
+        model_id=model_id,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=_total(prompt_tokens, completion_tokens),
+        prompt_cost=prompt_cost,
+        completion_cost=completion_cost,
+        total_cost=_total(prompt_cost, completion_cost),
+    )
+    session.add(span_cost)
+    await session.flush()
+    return span_cost
+
+
+async def _add_span_costs_for_token_columns(
+    session: AsyncSession,
+    spans: Iterable[models.Span],
+) -> None:
+    """Give each span that has token counts in its `spans` columns the matching `span_costs`
+    row, as ingestion does for an LLM span. Token statistics are read from `span_costs`."""
+    for span in spans:
+        if span.llm_token_count_prompt is None and span.llm_token_count_completion is None:
+            continue
+        await _add_span_cost(
+            session,
+            span,
+            prompt_tokens=span.llm_token_count_prompt,
+            completion_tokens=span.llm_token_count_completion,
+        )
 
 
 async def _add_project_session(

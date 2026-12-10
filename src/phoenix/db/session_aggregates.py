@@ -10,12 +10,13 @@ from dataclasses import dataclass
 from typing import Any, Literal, Optional
 
 from openinference.semconv.trace import SpanAttributes
-from sqlalchemy import distinct, func, select
+from sqlalchemy import Integer, cast, distinct, func, select
 from sqlalchemy.sql.elements import KeyedColumnElement
 from sqlalchemy.sql.expression import ColumnElement, Select
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 
 SESSION_ROWID = "project_session_rowid"
 SPAN_ROWID = "span_rowid"
@@ -121,28 +122,34 @@ def num_traces_with_error_by_session() -> SessionAggregate:
     )
 
 
-def token_counts_by_session() -> SessionAggregate:
-    """LLM token totals per session — value columns ``prompt``, ``completion``, ``total``.
+def _token_sum(column: Any) -> Any:
+    # `span_costs` token columns are floats; token totals are whole numbers everywhere else.
+    return cast(func.coalesce(func.sum(column), 0), Integer)
 
-    Sums the per-span token counts of every ``LLM`` span rather than root-span cumulative counts,
-    which multi-count tokens when a framework propagates LLM token attributes up through wrapping
-    agent/tool spans (#12768).
+
+def token_counts_by_session() -> SessionAggregate:
+    """Token totals per session — value columns ``prompt``, ``completion``, ``total``.
+
+    Sums ``span_costs``, the source of token statistics, so LLM, DECISION and EMBEDDING spans all
+    count. A span that wraps a same-kind span is skipped (``span_cost_has_same_kind_child``),
+    and so is a wrapper of another kind, which gets no ``span_costs`` row (#12768).
     """
     return SessionAggregate(
         values=(
-            func.sum(func.coalesce(models.Span.llm_token_count_prompt, 0)).label("prompt"),
-            func.sum(func.coalesce(models.Span.llm_token_count_completion, 0)).label("completion"),
-            func.sum(models.Span.llm_token_count_total).label("total"),
+            _token_sum(models.SpanCost.prompt_tokens).label("prompt"),
+            _token_sum(models.SpanCost.completion_tokens).label("completion"),
+            _token_sum(models.SpanCost.total_tokens).label("total"),
         ),
-        source=models.Span,
+        source=models.SpanCost,
         joins=(models.Trace,),
-        where=(models.Span.span_kind == "LLM",),
+        where=(~span_cost_has_same_kind_child(),),
     )
 
 
 def cost_summary_by_session() -> SessionAggregate:
     """Span-cost totals per session — value columns ``prompt_cost``, ``completion_cost``,
-    ``total_cost``, ``prompt_tokens``, ``completion_tokens``, ``total_tokens``."""
+    ``total_cost``, ``prompt_tokens``, ``completion_tokens``, ``total_tokens``. Skips the same
+    wrapper spans as ``token_counts_by_session``."""
     return SessionAggregate(
         values=(
             func.coalesce(func.sum(models.SpanCost.prompt_cost), 0).label("prompt_cost"),
@@ -156,6 +163,7 @@ def cost_summary_by_session() -> SessionAggregate:
         ),
         source=models.SpanCost,
         joins=(models.Trace,),
+        where=(~span_cost_has_same_kind_child(),),
     )
 
 

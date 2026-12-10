@@ -7,6 +7,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.types import (
     CostBreakdown,
     SpanCostDetailSummaryEntry,
@@ -76,6 +77,9 @@ class SpanCostDetailSummaryEntriesBySpanCumulativeDataLoader(DataLoader[Key, Res
                 models.SpanCostDetail,
                 models.SpanCostDetail.span_cost_id == models.SpanCost.id,
             )
+            # Applies to the keyed span too: when it is itself a wrapper, its child's row is
+            # in the subtree and carries the same counts.
+            .where(~span_cost_has_same_kind_child())
             .group_by(
                 subtree.c.root_rowid,
                 models.SpanCostDetail.token_type,

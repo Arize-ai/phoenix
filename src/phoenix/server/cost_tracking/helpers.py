@@ -56,7 +56,7 @@ _LLM_MODEL_NAME_KEYS = (
 def get_model_name(attributes: Optional[Mapping[str, Any]]) -> str:
     """
     Return the model name used for cost lookup, or "" if the span has none. Only string values
-    count. `should_calculate_span_cost` uses it too, so the gate and the lookup agree.
+    count. A span with no model name matches no model, so its tokens are recorded without a cost.
 
     Within each attribute family, the provider-reported `*.response.model_name` wins over
     `*.model_name`, which wins over `*.request.model_name`. DECISION spans read `decision.*`,

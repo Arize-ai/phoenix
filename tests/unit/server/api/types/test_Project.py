@@ -38,7 +38,15 @@ from phoenix.trace.dsl import SpanFilter
 from phoenix.trace.otel import decode_otlp_span
 from tests.unit.graphql import AsyncGraphQLClient
 
-from ...._helpers import _add_project, _add_project_session, _add_span, _add_trace, _gid, _node
+from ...._helpers import (
+    _add_project,
+    _add_project_session,
+    _add_span,
+    _add_span_costs_for_token_columns,
+    _add_trace,
+    _gid,
+    _node,
+)
 
 fake = Faker()
 
@@ -2262,6 +2270,7 @@ class TestProject:
                 )
             )
             spans.append(await _add_span(session, traces[-1]))
+            await _add_span_costs_for_token_columns(session, spans)
 
         return _Data(
             spans=spans,

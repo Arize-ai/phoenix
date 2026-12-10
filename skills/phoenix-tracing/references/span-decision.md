@@ -17,7 +17,7 @@ Use DECISION instead of LLM when the output is a choice over caller-supplied opt
 
 ## Attributes
 
-Decision spans identify the model under `decision.*`, never `llm.*`, so decision-model usage stays out of LLM span token counts.
+Decision spans identify the model under `decision.*`, never `llm.*`. Decision-model tokens count toward trace, session, and project token counts alongside LLM tokens.
 
 | Attribute | Type | Description |
 |-----------|------|-------------|

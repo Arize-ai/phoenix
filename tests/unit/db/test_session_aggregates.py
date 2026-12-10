@@ -12,7 +12,13 @@ from phoenix.db.session_aggregates import (
     token_counts_by_session,
 )
 from phoenix.server.types import DbSessionFactory
-from tests.unit._helpers import _add_project, _add_project_session, _add_span, _add_trace
+from tests.unit._helpers import (
+    _add_project,
+    _add_project_session,
+    _add_span,
+    _add_span_cost,
+    _add_trace,
+)
 
 
 async def test_session_aggregate_builders(db: DbSessionFactory) -> None:
@@ -34,6 +40,7 @@ async def test_session_aggregate_builders(db: DbSessionFactory) -> None:
             llm_token_count_completion=2,
             cumulative_error_count=1,
         )
+        await _add_span_cost(session, earliest_root_span, prompt_tokens=1, completion_tokens=2)
         tool_span = await _add_span(
             session,
             parent_span=earliest_root_span,
@@ -46,7 +53,7 @@ async def test_session_aggregate_builders(db: DbSessionFactory) -> None:
         later_trace = await _add_trace(
             session, project, project_session, start_time=start + timedelta(seconds=1)
         )
-        await _add_span(
+        later_root_span = await _add_span(
             session,
             later_trace,
             span_kind="LLM",
@@ -54,6 +61,7 @@ async def test_session_aggregate_builders(db: DbSessionFactory) -> None:
             llm_token_count_prompt=3,
             llm_token_count_completion=4,
         )
+        await _add_span_cost(session, later_root_span, prompt_tokens=3, completion_tokens=4)
 
         rowid = project_session.id
 

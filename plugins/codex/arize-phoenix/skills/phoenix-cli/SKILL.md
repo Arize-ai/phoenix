@@ -399,7 +399,7 @@ language through GraphQL (see [Session filter expressions](#session-filter-expre
 SessionData
   id, session_id, project_id
   start_time, end_time
-  token_count_prompt, token_count_completion, token_count_total  — cumulative across all LLM spans in the session (int, default 0)
+  token_count_prompt, token_count_completion, token_count_total  — summed across the session's LLM, DECISION and EMBEDDING spans (int, default 0)
   annotations[] (with --include-annotations, excludes note)
     name, result { score, label, explanation }
   notes[] (with --include-notes)

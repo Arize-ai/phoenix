@@ -1,5 +1,5 @@
 import random
-from collections.abc import Callable, Collection, Hashable, Iterable
+from collections.abc import Callable, Hashable, Iterable
 from datetime import datetime
 from enum import Enum
 from typing import Any, Literal, Optional, Sequence, TypeVar, TypeVarTuple, Union, cast
@@ -1217,33 +1217,44 @@ def get_experiment_incomplete_runs_query(
     )
 
 
-# Sums `llm_token_count_{prompt,completion}` from leaf LLM spans (`span_kind = 'LLM'`).
-# Summing cumulative counts on root spans multi-counted tokens whenever frameworks
-# (e.g. smolagents) propagated LLM token attributes up through wrapping agent/tool
-# spans — the cumulative rollup at the root then included the same tokens at every
-# level of the tree (#12768).  Aggregating leaf LLM spans matches what the detailed
-# trace view surfaces and what frameworks log for a run.
-#
-# NULL columns coalesce to 0.  The GROUP BY emits no row for a key whose set of LLM
-# spans is empty (e.g. a trace whose spans are all non-LLM), so callers must
-# default missing keys to (0, 0) — an absent key means "zero", not "unknown".
-# The per-session sibling lives in `phoenix.db.session_aggregates`.
-
-
-def token_counts_by_trace(keys: Collection[int]) -> Select[*tuple[Any, ...]]:
-    """Sum leaf-LLM token counts, grouped by trace rowid.
-
-    Columns: `id_` (trace_rowid), `prompt`, `completion`.
+def span_cost_has_same_kind_child(span_cost: Any = models.SpanCost) -> sa.ColumnElement[bool]:
     """
+    Whether the span of a `span_costs` row wraps a child span of the same kind that has a
+    `span_costs` row of its own.
+
+    Frameworks copy a model call's token counts onto the span that wraps it (#12768). When
+    both spans are of a priced kind, as with an LLM span around an LLM span, each gets a
+    `span_costs` row, so a sum over the rows counts the call twice. Every aggregate over
+    `span_costs` filters on the negation of this predicate, so tokens and costs count the
+    child and skip the wrapper. Reads of one span's own row don't apply it.
+
+    The rule is a heuristic: a real call with a same-kind child of its own loses its count.
+    Only direct children are checked, and only children with a row, so a parent whose child
+    reported no token counts is still counted. A parent and child of different kinds (an LLM
+    span around a DECISION span) both count.
+
+    The predicate correlates to `span_cost`, which the enclosing statement must select from.
+    It reaches `spans` by primary key and the child through `ix_spans_parent_id`, so the
+    enclosing statement needs no join to `spans`.
+    """
+    parent = aliased(models.Span, name="span_cost_span")
+    child = aliased(models.Span, name="span_cost_child_span")
+    child_cost = aliased(models.SpanCost, name="span_cost_child_cost")
     return (
-        select(
-            models.Span.trace_rowid.label("id_"),
-            func.sum(func.coalesce(models.Span.llm_token_count_prompt, 0)).label("prompt"),
-            func.sum(func.coalesce(models.Span.llm_token_count_completion, 0)).label("completion"),
+        select(1)
+        .select_from(parent)
+        .join(
+            child,
+            sa.and_(
+                child.parent_id == parent.span_id,
+                child.trace_rowid == parent.trace_rowid,
+                child.span_kind == parent.span_kind,
+            ),
         )
-        .where(func.upper(models.Span.span_kind) == "LLM")
-        .where(models.Span.trace_rowid.in_(keys))
-        .group_by(models.Span.trace_rowid)
+        .join(child_cost, child_cost.span_rowid == child.id)
+        .where(parent.id == span_cost.span_rowid)
+        .correlate(span_cost)
+        .exists()
     )
 
 

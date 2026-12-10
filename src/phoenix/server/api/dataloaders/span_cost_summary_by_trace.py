@@ -6,6 +6,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.types import CostBreakdown, SpanCostSummary
 from phoenix.server.types import DbSessionFactory
 
@@ -32,6 +33,7 @@ class SpanCostSummaryByTraceDataLoader(DataLoader[Key, Result]):
                 coalesce(func.sum(models.SpanCost.total_tokens), 0).label("total_tokens"),
             )
             .where(pk.in_(keys))
+            .where(~span_cost_has_same_kind_child())
             .group_by(pk)
         )
         results: defaultdict[Key, Result] = defaultdict(SpanCostSummary)

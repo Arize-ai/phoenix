@@ -40,12 +40,19 @@ async def _seed_reference_trace(
     )
     trace.trace_id = fixture.trace_id
     root_span: models.Span | None = None
+    spans_by_name: dict[str, models.Span] = {}
     for index, reference_span in enumerate(fixture.spans):
         start_time = fixture.start_time + timedelta(milliseconds=index)
+        # A parent is the trace's root (`"root"`) or an earlier span, by name.
+        parent_span = (
+            root_span
+            if reference_span.parent == "root"
+            else spans_by_name.get(reference_span.parent or "")
+        )
         span = await _add_span(
             session,
-            trace if reference_span.parent != "root" else None,
-            parent_span=root_span if reference_span.parent == "root" else None,
+            trace if parent_span is None else None,
+            parent_span=parent_span,
             span_kind=reference_span.span_kind,
             attributes=None
             if reference_span.attributes is None
@@ -68,6 +75,7 @@ async def _seed_reference_trace(
             span.parent_id = "missing-parent"
         if reference_span.parent is None and root_span is None:
             root_span = span
+        spans_by_name.setdefault(reference_span.name, span)
         for annotation in reference_span.annotations:
             session.add(
                 models.SpanAnnotation(
@@ -83,10 +91,6 @@ async def _seed_reference_trace(
                 )
             )
         if (cost := reference_span.cost) is not None:
-            prompt_tokens = sum(detail.tokens or 0 for detail in cost.details if detail.is_prompt)
-            completion_tokens = sum(
-                detail.tokens or 0 for detail in cost.details if not detail.is_prompt
-            )
             span_cost = models.SpanCost(
                 span_rowid=span.id,
                 trace_rowid=trace.id,
@@ -94,9 +98,9 @@ async def _seed_reference_trace(
                 prompt_cost=cost.prompt_cost,
                 completion_cost=cost.completion_cost,
                 total_cost=cost.total_cost,
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                total_tokens=prompt_tokens + completion_tokens,
+                prompt_tokens=cost.prompt_tokens,
+                completion_tokens=cost.completion_tokens,
+                total_tokens=cost.total_tokens,
             )
             session.add(span_cost)
             await session.flush()
@@ -405,6 +409,44 @@ async def test_span_relationships_do_not_cross_trace_or_treat_orphans_as_sibling
                 TraceFilter(condition),
                 project,
                 lowering,
+            ), condition
+
+
+@pytest.mark.parametrize("lowering", ["scan", "probe"])
+async def test_token_and_cost_aggregates_keep_a_span_whose_same_kind_child_is_in_another_trace(
+    db: DbSessionFactory,
+    lowering: FilterLowering,
+) -> None:
+    """A span is a wrapper only for a same-kind child with a cost in its own trace. The
+    reference fixtures cannot express a child in another trace, so this case is pinned here."""
+    async with db() as session:
+        project = await _add_project(session)
+        trace = await _add_trace(session, project)
+        span = await _add_span(session, trace)
+        foreign_trace = await _add_trace(session, project)
+        foreign_child = await _add_span(session, foreign_trace)
+        foreign_child.parent_id = span.span_id
+        for costed_span, tokens, cost in ((span, 7.0, 0.5), (foreign_child, 3.0, 0.25)):
+            session.add(
+                models.SpanCost(
+                    span_rowid=costed_span.id,
+                    trace_rowid=costed_span.trace_rowid,
+                    span_start_time=costed_span.start_time,
+                    prompt_tokens=tokens,
+                    total_tokens=tokens,
+                    prompt_cost=cost,
+                    total_cost=cost,
+                )
+            )
+        await session.flush()
+
+        for condition, expected in (
+            ("token_count_total == 7 and total_cost == 0.5", {trace.id}),
+            ("token_count_prompt == 3 and prompt_cost == 0.25", {foreign_trace.id}),
+        ):
+            assert (
+                await _matched_rowids(session, TraceFilter(condition), project, lowering)
+                == expected
             ), condition
 
 

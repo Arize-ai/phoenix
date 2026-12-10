@@ -315,14 +315,16 @@ TRACE_FILTER_DESCRIPTIONS: typing.Mapping[str, str] = MappingProxyType(
             "Number of spans with ERROR status in the trace; 0 when absent, never null."
         ),
         "token_count_prompt": (
-            "Prompt tokens summed across all LLM spans in the trace; 0 when absent, never null."
+            "Prompt (input) tokens summed across the LLM, DECISION and EMBEDDING spans in the "
+            "trace; 0 when absent, never null."
         ),
         "token_count_completion": (
-            "Completion tokens summed across all LLM spans in the trace; 0 when absent, never null."
+            "Completion (output) tokens summed across the LLM and DECISION spans in the trace; "
+            "0 when absent, never null."
         ),
         "token_count_total": (
-            "Prompt and completion tokens summed across all LLM spans in the trace; 0 when "
-            "absent, never null."
+            "Prompt and completion tokens summed across the LLM, DECISION and EMBEDDING spans in "
+            "the trace; 0 when absent, never null."
         ),
         "prompt_cost": (
             "Prompt cost summed across all span cost rows in the trace; 0 when no cost is "

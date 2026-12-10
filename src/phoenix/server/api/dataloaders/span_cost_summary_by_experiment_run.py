@@ -6,6 +6,7 @@ from strawberry.dataloader import DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import span_cost_has_same_kind_child
 from phoenix.server.api.dataloaders.types import CostBreakdown, SpanCostSummary
 from phoenix.server.types import DbSessionFactory
 
@@ -34,6 +35,7 @@ class SpanCostSummaryByExperimentRunDataLoader(DataLoader[Key, Result]):
             .join(models.Trace, models.ExperimentRun.trace_id == models.Trace.trace_id)
             .join(models.SpanCost, models.SpanCost.trace_rowid == models.Trace.id)
             .where(models.ExperimentRun.id.in_(keys))
+            .where(~span_cost_has_same_kind_child())
             .group_by(models.ExperimentRun.id)
         )
 

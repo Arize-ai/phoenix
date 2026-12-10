@@ -88,8 +88,8 @@ class CostModelLookup:
             attributes: A mapping containing span attributes. The span kind
                 (`openinference.span.kind`) picks the model type: DECISION spans match
                 only DECISION models, EMBEDDING spans only EMBEDDING models, and all
-                other spans only LLM models. The model name (see `get_model_name`) is
-                required. The provider (see `get_provider`) is optional; EMBEDDING spans
+                other spans only LLM models. Without a model name (see `get_model_name`)
+                no model matches. The provider (see `get_provider`) is optional; EMBEDDING spans
                 usually have none.
 
         Raises:

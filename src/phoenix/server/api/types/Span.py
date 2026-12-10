@@ -53,6 +53,15 @@ if TYPE_CHECKING:
     from phoenix.server.api.types.Trace import Trace
 
 
+# Appended to the descriptions of the `cumulativeTokenCount*` fields. They are not marked
+# deprecated yet because the app still reads them.
+_CUMULATIVE_TOKEN_COUNT_CAVEAT = (
+    " Counts LLM spans only, and counts an LLM span that wraps another LLM span twice. "
+    "Prefer the tokens of `Trace.costSummary` for a whole trace and "
+    "`Span.cumulativeCostDetailSummaryEntries` for a span's subtree."
+)
+
+
 @strawberry.enum
 class SpanKind(Enum):
     """
@@ -359,48 +368,60 @@ class Span(Node):
         )
         return cast(int, value)
 
+    async def _token_count(
+        self,
+        info: Info[Context, None],
+        span_cost_attr: str,
+        span_attr: str,
+    ) -> Optional[int]:
+        """
+        The span's own token count: the value on its `span_costs` row when it has a row with
+        that value, otherwise the `spans` column, which is all a span ingested before
+        `span_costs` held token counts has. `SpanColumn` sorts by the same coalesced value.
+        The row is read as it is, including for a span that wraps a span of its own kind.
+        """
+        span_cost = await info.context.data_loaders.span_cost_by_span.load(self.id)
+        if span_cost is not None:
+            tokens: Optional[float] = getattr(span_cost, span_cost_attr)
+            if tokens is not None:
+                return int(tokens)
+        if self.db_record:
+            return cast(Optional[int], getattr(self.db_record, span_attr))
+        value = await info.context.data_loaders.span_fields.load(
+            (self.id, getattr(models.Span, span_attr)),
+        )
+        return cast(Optional[int], value)
+
     @strawberry.field(
-        description="Total LLM token count for this span only (prompt plus completion). "
-        "Typically populated on LLM spans."
+        description="Total token count for this span only (prompt plus completion). "
+        "Populated on LLM, DECISION and EMBEDDING spans that report token counts."
     )  # type: ignore
     async def token_count_total(
         self,
         info: Info[Context, None],
     ) -> Optional[int]:
-        if self.db_record:
-            return self.db_record.llm_token_count_total
-        value = await info.context.data_loaders.span_fields.load(
-            (self.id, models.Span.llm_token_count_total),
-        )
-        return cast(Optional[int], value)
+        return await self._token_count(info, "total_tokens", "llm_token_count_total")
 
     @strawberry.field(
-        description="Prompt token count for this span only. Typically populated on LLM spans."
+        description="Prompt (input) token count for this span only. Populated on LLM, "
+        "DECISION and EMBEDDING spans that report token counts."
     )  # type: ignore
     async def token_count_prompt(
         self,
         info: Info[Context, None],
     ) -> Optional[int]:
-        if self.db_record:
-            return self.db_record.llm_token_count_prompt
-        value = await info.context.data_loaders.span_fields.load(
-            (self.id, models.Span.llm_token_count_prompt),
-        )
-        return cast(Optional[int], value)
+        return await self._token_count(info, "prompt_tokens", "llm_token_count_prompt")
 
     @strawberry.field(
-        description="Completion token count for this span only. Typically populated on LLM spans."
+        description="Completion (output) token count for this span only. Populated on LLM "
+        "and DECISION spans that report token counts; null on EMBEDDING spans, which have "
+        "no completion tokens."
     )  # type: ignore
     async def token_count_completion(
         self,
         info: Info[Context, None],
     ) -> Optional[int]:
-        if self.db_record:
-            return self.db_record.llm_token_count_completion
-        value = await info.context.data_loaders.span_fields.load(
-            (self.id, models.Span.llm_token_count_completion),
-        )
-        return cast(Optional[int], value)
+        return await self._token_count(info, "completion_tokens", "llm_token_count_completion")
 
     @strawberry.field(
         description="Breakdown of this span's prompt tokens by kind (e.g., cache reads, "
@@ -526,7 +547,8 @@ class Span(Node):
 
     @strawberry.field(
         description="Cumulative (prompt plus completion) token count from self "
-        "and all descendant spans (children, grandchildren, etc.)",
+        "and all descendant spans (children, grandchildren, etc.)."
+        + _CUMULATIVE_TOKEN_COUNT_CAVEAT,
     )  # type: ignore
     async def cumulative_token_count_total(
         self,
@@ -541,7 +563,7 @@ class Span(Node):
 
     @strawberry.field(
         description="Cumulative prompt token count from self and all descendant "
-        "spans (children, grandchildren, etc.)",
+        "spans (children, grandchildren, etc.)." + _CUMULATIVE_TOKEN_COUNT_CAVEAT,
     )  # type: ignore
     async def cumulative_token_count_prompt(
         self,
@@ -556,7 +578,7 @@ class Span(Node):
 
     @strawberry.field(
         description="Cumulative completion token count from self and all descendant "
-        "spans (children, grandchildren, etc.)",
+        "spans (children, grandchildren, etc.)." + _CUMULATIVE_TOKEN_COUNT_CAVEAT,
     )  # type: ignore
     async def cumulative_token_count_completion(
         self,
