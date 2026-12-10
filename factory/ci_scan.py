@@ -23,7 +23,7 @@ and stops.
 
 The Slack message is kept current as the factory works on the issues it lists: the scan saves
 what it takes to find and redraw the message, and `--update-slack` (run by Factory CI Scan
-Slack when a factory PR opens or closes, or a dispatch ends) redraws each issue's line from
+Slack when a factory PR changes state or a dispatch ends) redraws each issue's line from
 GitHub with its PR and where it stands, and edits the message in place.
 
 The session's token can read Actions and write issues and nothing else, and lives in its own
@@ -35,7 +35,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.request
@@ -129,21 +128,20 @@ TRIAGE_SCOPE = {
 INFRA_REPORT_PREFIX = "CI_TRIAGE_INFRA="
 MAX_INFRA_CAUSE_LENGTH = 200
 
-# The scan saves its Slack message's channel, ts, run, issues and other lines in a workflow
-# artifact of this name, and an update finds the saved messages by it. The artifact's
-# retention in factory-ci-scan.yml is how long a message keeps being updated.
+# The scan saves each Slack message it posts with filed issues (channel, ts, run, issue
+# numbers, which were dispatched, and the other lines) in a workflow artifact of this name, as
+# a JSON list so a rerun of the scan adds its message to the earlier attempt's. An update finds
+# them by name; the artifact's retention in factory-ci-scan.yml is how long they are updated.
 SLACK_MESSAGE_ARTIFACT = "factory-ci-scan-slack-message"
 SLACK_MESSAGE_FILE_NAME = "slack-message.json"
-SLACK_MESSAGE_VERSION = 1
-# An update redraws at most this many saved messages, newest first.
-MAX_SLACK_MESSAGES = 20
-SLACK_TS_PATTERN = re.compile(r"^\d+\.\d+$")
 # Only a Factory CI Scan run of this repository's code can save a message an update trusts: a
 # fork's pull request run could upload an artifact with the same name.
 SCAN_WORKFLOW_PATH = ".github/workflows/factory-ci-scan.yml"
 SCAN_WORKFLOW_EVENTS = {"workflow_run", "workflow_dispatch"}
 # dispatch.py's sessions push to this branch, and find_factory_pr looks the PR up by it.
-FACTORY_PR_BRANCH = "factory/issue-{number}"
+FACTORY_PR_BRANCH_PATTERN = re.compile(r"^factory/issue-(\d+)$")
+# Times an update redraws a message whose state changed while it was being edited.
+MAX_SLACK_REDRAWS = 3
 
 # `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
 # its cell, with the branch under test first.
@@ -613,46 +611,35 @@ def post_to_slack(
         method="chat.postMessage",
         payload={"channel": channel, "text": format_slack_text(run=run, lines=lines)},
     )
-    # chat.postMessage answers 200 even on failure; the error is in the body.
+    # Slack answers 200 even on failure; the error is in the body.
     if not body.get("ok"):
-        print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+        print(f"::warning::Slack chat.postMessage failed: {body.get('error')}")
         return None
     print(f"posted to Slack channel {channel}, message ts {body.get('ts')}")
-    ts = body.get("ts")
-    return ts if isinstance(ts, str) else None
-
-
-def make_slack_issue(issue: dict[str, Any]) -> dict[str, Any]:
-    """What a Slack line needs of a filed issue; the PR and its state are read on each update."""
-    return {
-        "number": issue["number"],
-        "url": issue["url"],
-        "title": issue["title"],
-        "classification": read_classification(issue),
-    }
+    return body.get("ts")
 
 
 def format_issue_line(*, issue: dict[str, Any], state: str) -> str:
     """`• filed #18607 <title> (deterministic) → PR #18612, ready for review`, with links."""
     return (
         f"• filed <{issue['url']}|#{issue['number']}> {escape_slack(issue['title'])} "
-        f"({issue['classification']}) → {state}"
+        f"({read_classification(issue)}) → {state}"
     )
 
 
 def format_pr_state(
-    *, pr: Optional[dict[str, Any]], session_running: bool, issue_closed: bool = False
+    *, pr: Optional[dict[str, Any]], session_running: bool, dispatched: bool
 ) -> str:
     """Say where the factory's work on an issue stands.
 
-    `session_running` is whether the issue still has the factory label: dispatch.py removes
-    it when its session and the watch on the PR end, so an open PR without it is either
-    ready for review or left draft for a human.
+    `session_running` is whether the issue has the factory label: dispatch.py removes it when
+    its session and the watch on the PR end, so an open PR without it is either ready for
+    review or left draft for a human.
     """
     if pr is None:
         if session_running:
             return "session running"
-        return "issue closed, no PR" if issue_closed else "no PR"
+        return "no PR" if dispatched else "not dispatched"
     link = f"<{pr['url']}|PR #{pr['number']}>"
     if pr["state"] == "MERGED":
         return f"{link}, merged"
@@ -660,44 +647,20 @@ def format_pr_state(
         return f"{link}, closed without merging"
     if session_running:
         return f"{link}, session running"
-    if pr["isDraft"]:
-        return f"{link}, draft, needs a human"
-    return f"{link}, ready for review"
+    return f"{link}, draft, needs a human" if pr["isDraft"] else f"{link}, ready for review"
 
 
-def find_issue_pr(
-    *, repo: str, issue_number: int, closing_pr_urls: list[str]
-) -> Optional[dict[str, Any]]:
-    """Return the PR for an issue the way dispatch.py finds one: the factory's PR on
-    `factory/issue-<N>`, else a PR that closes the issue.
-
-    Unlike dispatch.find_factory_pr this keeps merged and closed PRs, since a merge is what
-    the message ends on. An open PR wins over a merged one, and a merged one over a closed one.
-    """
-    prs = [
-        pr
-        for pr in json.loads(
-            run_gh(
-                "pr",
-                "list",
-                "--repo",
-                repo,
-                "--head",
-                FACTORY_PR_BRANCH.format(number=issue_number),
-                "--state",
-                "all",
-                "--json",
-                "number,url,state,isDraft,isCrossRepository",
-            )
+def find_issue_pr(*, repo: str, issue_number: int) -> Optional[dict[str, Any]]:
+    """Return the factory's PR for an issue, from its `factory/issue-<N>` branch like
+    dispatch.find_factory_pr, but merged and closed ones too: open first, then merged."""
+    prs = json.loads(
+        run_gh(
+            *("pr", "list", "--repo", repo, "--head", f"factory/issue-{issue_number}"),
+            *("--state", "all", "--json", "number,url,state,isDraft,isCrossRepository"),
         )
-        # A fork can name its branch factory/issue-<N> too.
-        if not pr["isCrossRepository"]
-    ]
-    if not prs:
-        prs = [
-            json.loads(run_gh("pr", "view", url, "--json", "number,url,state,isDraft"))
-            for url in closing_pr_urls
-        ]
+    )
+    # A fork can name its branch factory/issue-<N> too.
+    prs = [pr for pr in prs if not pr["isCrossRepository"]]
     for state in ("OPEN", "MERGED"):
         for pr in prs:
             if pr["state"] == state:
@@ -705,87 +668,71 @@ def find_issue_pr(
     return prs[0] if prs else None
 
 
-def read_issue_pr_state(*, repo: str, issue_number: int) -> str:
-    issue = json.loads(
-        run_gh(
-            "issue",
-            "view",
-            str(issue_number),
-            "--repo",
-            repo,
-            "--json",
-            "state,labels,closedByPullRequestsReferences",
-        )
-    )
-    pr = find_issue_pr(
-        repo=repo,
-        issue_number=issue_number,
-        closing_pr_urls=[pr["url"] for pr in issue["closedByPullRequestsReferences"]],
-    )
-    return format_pr_state(
-        pr=pr,
-        session_running=FACTORY_LABEL in {label["name"] for label in issue["labels"]},
-        issue_closed=issue["state"] == "CLOSED",
-    )
-
-
 def render_slack_message(*, repo: str, message: dict[str, Any]) -> str:
     """Redraw a saved message from GitHub: every issue's line, then the other lines as posted."""
-    lines = [
-        format_issue_line(
-            issue=issue, state=read_issue_pr_state(repo=repo, issue_number=issue["number"])
+    lines = []
+    for number in message["issues"]:
+        issue = json.loads(
+            run_gh(
+                "issue", "view", str(number), "--repo", repo, "--json", "number,title,url,labels"
+            )
         )
-        for issue in message["issues"]
-    ]
+        state = format_pr_state(
+            pr=find_issue_pr(repo=repo, issue_number=number),
+            session_running=FACTORY_LABEL in {label["name"] for label in issue["labels"]},
+            dispatched=number in message["dispatched"],
+        )
+        lines.append(format_issue_line(issue=issue, state=state))
     return format_slack_text(run=message["run"], lines=[*lines, *message["extra_lines"]])
 
 
-def save_slack_message(
+def post_scan_message(
     *,
-    path: Path,
+    token: str,
     channel: str,
-    ts: str,
     run: dict[str, Any],
-    issues: list[dict[str, Any]],
+    new_issues: list[dict[str, Any]],
+    dispatch_numbers: set[int],
     extra_lines: list[str],
+    save_path: Optional[Path],
 ) -> None:
-    """Write what an update needs to find and redraw the message; the workflow uploads it."""
+    """Post the filed issues and the other lines, and save what an update needs to redraw it.
+
+    The message is added to the list at `save_path`, which already holds the earlier
+    attempt's messages when the scan was rerun, so both stay up to date; the workflow uploads
+    it. Only a message with issues on it changes later.
+    """
+    # The label was just added, so a dispatched issue's session is starting.
+    issue_lines = [
+        format_issue_line(
+            issue=issue,
+            state=format_pr_state(
+                pr=None,
+                session_running=issue["number"] in dispatch_numbers,
+                dispatched=issue["number"] in dispatch_numbers,
+            ),
+        )
+        for issue in new_issues
+    ]
+    ts = post_to_slack(token=token, channel=channel, run=run, lines=[*issue_lines, *extra_lines])
+    if ts is None or not new_issues or save_path is None:
+        return
     message = {
-        "version": SLACK_MESSAGE_VERSION,
         "channel": channel,
         "ts": ts,
         "run": {"id": run["id"], "name": run["name"], "html_url": run["html_url"]},
-        "issues": issues,
+        "issues": [issue["number"] for issue in new_issues],
+        "dispatched": [
+            issue["number"] for issue in new_issues if issue["number"] in dispatch_numbers
+        ],
         "extra_lines": extra_lines,
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(message, indent=2) + "\n")
-
-
-def parse_slack_message(data: Any) -> Optional[dict[str, Any]]:
-    """Return a saved message if it has the shape save_slack_message writes, else None."""
-    if not isinstance(data, dict) or data.get("version") != SLACK_MESSAGE_VERSION:
-        return None
-    run, issues, extra_lines = data.get("run"), data.get("issues"), data.get("extra_lines")
-    if not (
-        isinstance(data.get("channel"), str)
-        and isinstance(data.get("ts"), str)
-        and SLACK_TS_PATTERN.match(data["ts"])
-        and isinstance(run, dict)
-        and all(isinstance(run.get(key), str) for key in ("name", "html_url"))
-        and type(run.get("id")) is int
-        and isinstance(issues, list)
-        and all(
-            isinstance(issue, dict)
-            and type(issue.get("number")) is int
-            and all(isinstance(issue.get(key), str) for key in ("url", "title", "classification"))
-            for issue in issues
-        )
-        and isinstance(extra_lines, list)
-        and all(isinstance(line, str) for line in extra_lines)
-    ):
-        return None
-    return data
+    try:
+        messages = json.loads(save_path.read_text()) if save_path.exists() else []
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        save_path.write_text(json.dumps([*messages, message], indent=2) + "\n")
+    except (OSError, ValueError) as error:
+        print(f"::warning::Could not save the Slack message for updates: {error}")
 
 
 def is_scan_run(*, repo: str, run_id: int) -> bool:
@@ -798,76 +745,67 @@ def is_scan_run(*, repo: str, run_id: int) -> bool:
     )
 
 
-def download_slack_message(*, repo: str, run_id: int) -> Optional[dict[str, Any]]:
-    with tempfile.TemporaryDirectory() as directory:
-        run_gh(
-            "run",
-            "download",
-            str(run_id),
-            "--repo",
-            repo,
-            "--name",
-            SLACK_MESSAGE_ARTIFACT,
-            "--dir",
-            directory,
-        )
-        return parse_slack_message(
-            json.loads((Path(directory) / SLACK_MESSAGE_FILE_NAME).read_text())
-        )
-
-
 def list_saved_slack_messages(*, repo: str) -> list[dict[str, Any]]:
-    """Return the messages the scan saved whose artifacts haven't expired, newest first.
+    """Return the messages saved in the scan's unexpired artifacts.
 
-    Any artifact that can't be read, or wasn't saved by a Factory CI Scan run of this
-    repository, is skipped with a warning.
+    Listing the artifacts raises; an artifact that can't be read, or wasn't saved by a
+    Factory CI Scan run of this repository, is skipped with a warning.
     """
-    artifacts = json.loads(
+    run_ids = json.loads(
         run_gh(
             "api",
-            "--method",
-            "GET",
-            f"repos/{repo}/actions/artifacts",
-            "-f",
-            f"name={SLACK_MESSAGE_ARTIFACT}",
-            "-f",
-            f"per_page={MAX_SLACK_MESSAGES}",
+            f"repos/{repo}/actions/artifacts?name={SLACK_MESSAGE_ARTIFACT}&per_page=100",
             "--jq",
-            "[.artifacts[] | select(.expired | not) | {id, run_id: .workflow_run.id}]",
+            "[.artifacts[] | select(.expired | not) | .workflow_run.id]",
         )
     )
     messages = []
-    for artifact in artifacts:
-        run_id = artifact["run_id"]
+    for run_id in run_ids:
         try:
             if not is_scan_run(repo=repo, run_id=run_id):
-                print(f"::warning::Skipping artifact {artifact['id']}: run {run_id} is not a scan")
+                print(f"::warning::Skipped the artifact of run {run_id}: it is not a scan run")
                 continue
-            message = download_slack_message(repo=repo, run_id=run_id)
+            with tempfile.TemporaryDirectory() as directory:
+                run_gh(
+                    *("run", "download", str(run_id), "--repo", repo),
+                    *("--name", SLACK_MESSAGE_ARTIFACT, "--dir", directory),
+                )
+                messages += json.loads((Path(directory) / SLACK_MESSAGE_FILE_NAME).read_text())
         except (subprocess.CalledProcessError, OSError, ValueError) as error:
-            print(f"::warning::Could not read the Slack message saved by run {run_id}: {error}")
-            continue
-        if message is None:
-            print(f"::warning::The Slack message saved by run {run_id} is malformed")
-            continue
-        messages.append(message)
+            print(f"::warning::Could not read the Slack messages saved by run {run_id}: {error}")
     return messages
 
 
-def update_slack_message(*, token: str, message: dict[str, Any], text: str) -> bool:
-    """Edit the saved message in place. chat.update never posts a new message."""
-    try:
-        body = call_slack(
-            token=token,
-            method="chat.update",
-            payload={"channel": message["channel"], "ts": message["ts"], "text": text},
-        )
-    except (OSError, ValueError) as error:
-        print(f"::warning::Slack chat.update failed: {error}")
-        return False
-    if not body.get("ok"):
-        print(f"::warning::Slack chat.update failed: {body.get('error')}")
-        return False
+def update_slack_message(*, token: str, repo: str, message: dict[str, Any]) -> Optional[bool]:
+    """Redraw the message and edit it in place; chat.update never posts a new message.
+
+    Return whether Slack took the edit, or None when the message couldn't be redrawn. Updates
+    for different issues can edit one message at once, so after each edit the message is
+    redrawn again, and edited again if what it shows changed in the meantime.
+    """
+    run_label = f"run {message['run']['id']}"
+    edited_text = None
+    for _ in range(MAX_SLACK_REDRAWS):
+        try:
+            text = render_slack_message(repo=repo, message=message)
+        except (subprocess.CalledProcessError, KeyError, ValueError) as error:
+            print(f"::warning::Could not redraw the Slack message for {run_label}: {error}")
+            return None if edited_text is None else True
+        if text == edited_text:
+            break
+        try:
+            body = call_slack(
+                token=token,
+                method="chat.update",
+                payload={"channel": message["channel"], "ts": message["ts"], "text": text},
+            )
+        except (OSError, ValueError) as error:
+            body = {"error": str(error)}
+        if not body.get("ok"):
+            print(f"::warning::Slack chat.update failed for {run_label}: {body.get('error')}")
+            return False
+        edited_text = text
+    print(f"updated the Slack message for {run_label}")
     return True
 
 
@@ -876,46 +814,37 @@ def run_slack_update(
     repo: str,
     token: Optional[str],
     channel: Optional[str],
-    message_path: Optional[Path],
+    issue_number: Optional[int],
     dry_run: bool,
 ) -> None:
-    """Redraw every saved message from GitHub and edit it in Slack.
+    """Redraw the saved messages that list the issue, or every one without an issue, and edit
+    them in Slack.
 
-    Every message is redrawn whole each time, so updates that run in any order end on
-    GitHub's current state. Nothing here raises: a missing or expired artifact, a GitHub or
-    Slack error, or an issue with no PR is a warning, and no new message is ever posted.
+    A problem with one message is a warning. Missing Slack settings, a failed artifact listing,
+    or every edit failing exits non-zero, so the run shows red. Nothing new is ever posted.
     """
+    if not dry_run and not (token and channel):
+        raise SystemExit("SLACK_BOT_TOKEN and SLACK_CHANNEL_ID must be set to update messages")
     try:
-        if message_path is not None:
-            saved = parse_slack_message(json.loads(message_path.read_text()))
-            messages = [saved] if saved is not None else []
-        else:
-            messages = list_saved_slack_messages(repo=repo)
-    except (subprocess.CalledProcessError, OSError, ValueError) as error:
-        print(f"::warning::Could not list the saved Slack messages: {error}")
-        return
+        messages = list_saved_slack_messages(repo=repo)
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise SystemExit(f"Could not list the saved Slack messages: {error}") from error
+    if issue_number is not None:
+        messages = [message for message in messages if issue_number in message["issues"]]
     if not messages:
-        print("no saved Slack messages to update")
+        print("no saved Slack message to update")
         return
+    results = []
     for message in messages:
-        run_label = f"run {message['run']['id']}"
-        try:
-            text = render_slack_message(repo=repo, message=message)
-        except (subprocess.CalledProcessError, ValueError, KeyError) as error:
-            print(f"::warning::Could not redraw the Slack message for {run_label}: {error}")
-            continue
         if dry_run:
-            print(f"dry run: the Slack message for {run_label} would read:\n{text}\n")
-            continue
-        if not token or not channel:
-            print("::warning::SLACK_BOT_TOKEN or SLACK_CHANNEL_ID is not set; not updating")
-            return
-        # The message was saved by a trusted run, but only ever edit the configured channel.
-        if message["channel"] != channel:
-            print(f"::warning::The Slack message for {run_label} is in another channel; skipped")
-            continue
-        if update_slack_message(token=token, message=message, text=text):
-            print(f"updated the Slack message for {run_label}")
+            print(render_slack_message(repo=repo, message=message) + "\n")
+        elif message["channel"] != channel:
+            print(f"::warning::The message for run {message['run']['id']} is in another channel")
+        else:
+            assert token is not None
+            results.append(update_slack_message(token=token, repo=repo, message=message))
+    if False in results and True not in results:
+        raise SystemExit("Slack refused every chat.update; check the bot token and its scopes")
 
 
 def main() -> None:
@@ -947,7 +876,7 @@ def main() -> None:
     parser.add_argument(
         "--save-slack-message",
         type=Path,
-        help="Write the posted Slack message's channel, ts, run and lines here for --update-slack",
+        help="Add the posted Slack message to this file, for --update-slack",
     )
     parser.add_argument(
         "--update-slack",
@@ -955,20 +884,28 @@ def main() -> None:
         help="Instead of triaging, redraw the saved Slack messages from GitHub and edit them",
     )
     parser.add_argument(
-        "--slack-message",
-        type=Path,
-        help="With --update-slack, read this saved message instead of the workflow artifacts",
+        "--issue", type=int, help="With --update-slack, redraw only the messages listing it"
+    )
+    parser.add_argument(
+        "--pr-branch",
+        help="With --update-slack, redraw only the messages listing this factory branch's issue",
     )
     args = parser.parse_args()
 
     slack_token = os.environ.get("SLACK_BOT_TOKEN")
     slack_channel = os.environ.get("SLACK_CHANNEL_ID")
     if args.update_slack:
+        issue_number = args.issue
+        if args.pr_branch is not None:
+            if not (match := FACTORY_PR_BRANCH_PATTERN.match(args.pr_branch)):
+                print(f"skipped: {args.pr_branch} is not a factory/issue-<N> branch")
+                return
+            issue_number = int(match.group(1))
         run_slack_update(
             repo=args.repo,
             token=slack_token,
             channel=slack_channel,
-            message_path=args.slack_message,
+            issue_number=issue_number,
             dry_run=args.dry_run,
         )
         return
@@ -1096,9 +1033,7 @@ def main() -> None:
             for issue in select_dispatches(issues=touched_issues, session_start=session_start)
         }
     )
-    # The filed issues' lines, which updates redraw, and the lines after them, which they keep.
-    slack_issues: list[dict[str, Any]] = []
-    slack_issue_lines: list[str] = []
+    new_issues = []
     slack_lines: list[str] = []
     infra_causes: dict[int, str] = {}
     if idle_event is not None and stop_reason == "end_turn":
@@ -1130,11 +1065,7 @@ def main() -> None:
             f"[#{issue['number']}]({issue['url']}) {issue['title']}\n"
         )
         if is_new:
-            slack_issue = make_slack_issue(issue)
-            slack_issues.append(slack_issue)
-            # The label was just added, so a dispatched issue's session is starting.
-            state = format_pr_state(pr=None, session_running=issue["number"] in dispatch_numbers)
-            slack_issue_lines.append(format_issue_line(issue=slack_issue, state=state))
+            new_issues.append(issue)
     if not touched_issues:
         summary.append("No issues filed or updated.\n")
     for failed_job in to_triage:
@@ -1153,26 +1084,16 @@ def main() -> None:
         summary.append(f"\n{rerun_note[0].upper()}{rerun_note[1:]}.\n")
         slack_lines.append(f"• {rerun_note}.")
     write_step_summary(summary)
-    if (slack_issue_lines or slack_lines) and slack_token and slack_channel:
-        ts = post_to_slack(
+    if (new_issues or slack_lines) and slack_token and slack_channel:
+        post_scan_message(
             token=slack_token,
             channel=slack_channel,
             run=run,
-            lines=[*slack_issue_lines, *slack_lines],
+            new_issues=new_issues,
+            dispatch_numbers=dispatch_numbers,
+            extra_lines=slack_lines,
+            save_path=args.save_slack_message,
         )
-        # Only a message with issues on it changes later.
-        if ts is not None and slack_issues and args.save_slack_message is not None:
-            try:
-                save_slack_message(
-                    path=args.save_slack_message,
-                    channel=slack_channel,
-                    ts=ts,
-                    run=run,
-                    issues=slack_issues,
-                    extra_lines=slack_lines,
-                )
-            except OSError as error:
-                print(f"::warning::Could not save the Slack message for updates: {error}")
     if stop_reason != "end_turn":
         raise SystemExit(f"The session stopped with {stop_reason}; see the Claude Console.")
 

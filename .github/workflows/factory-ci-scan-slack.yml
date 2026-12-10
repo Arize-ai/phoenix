@@ -1,20 +1,18 @@
 name: Factory CI Scan Slack
 
 # Keeps each Factory CI Scan Slack message current with the factory's work on the issues it
-# lists: each issue's line shows its PR and whether a session is running, it is ready for
-# review, left draft for a human, or merged. ci_scan.py --update-slack redraws every message
-# the scan saved (see factory-ci-scan.yml) from GitHub and edits it in place with chat.update.
-# It runs when something it shows changes:
-# - the factory label leaves a ci-failure issue, which dispatch.py does as the app when its
-#   session and the watch on the PR end, or when it turns the issue away;
-# - a PR on a factory/issue-<N> branch opens or closes (a merge is a close).
+# lists. ci_scan.py --update-slack redraws the messages the scan saved (see
+# factory-ci-scan.yml) that list the event's issue, from GitHub, and edits them in place with
+# chat.update. It runs when the factory label leaves a ci-failure issue, which dispatch.py does
+# as the app when its session and the watch on the PR end, and when a PR on a factory/issue-<N>
+# branch changes state. A manual run redraws every saved message.
 on:
   issues:
     types: [unlabeled]
-  # zizmor: ignore[dangerous-triggers] The job checks out main, never the PR's code, and runs
-  # no PR input: ci_scan.py reads the PRs' state from the API on its own.
+  # zizmor: ignore[dangerous-triggers] The job checks out main, never the PR's code, and passes
+  # ci_scan.py only the PR's branch name, through the environment.
   pull_request_target:
-    types: [opened, closed]
+    types: [opened, ready_for_review, converted_to_draft, closed, reopened]
   workflow_dispatch:
 
 permissions: {}
@@ -22,31 +20,30 @@ permissions: {}
 jobs:
   update:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'issues' &&
-       github.event.label.name == 'factory' &&
-       contains(github.event.issue.labels.*.name, 'ci-failure')) ||
-      (github.event_name == 'pull_request_target' &&
-       startsWith(github.event.pull_request.head.ref, 'factory/issue-') &&
-       github.event.pull_request.head.repo.full_name == github.repository)
-    # One update at a time. Each redraws every message from GitHub's state when it runs, so a
-    # pending update that a newer one replaces loses nothing. On the job, not the workflow, so
-    # the events the `if` skips don't join the group.
+      vars.SLACK_CHANNEL_ID != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'issues' &&
+        github.event.label.name == 'factory' &&
+        contains(github.event.issue.labels.*.name, 'ci-failure')) ||
+       (github.event_name == 'pull_request_target' &&
+        startsWith(github.event.pull_request.head.ref, 'factory/issue-') &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    # One update per issue at a time; a newer event for the same issue replaces a pending one,
+    # which redraws the same messages. Updates for different issues may edit one message at
+    # once, so ci_scan.py redraws it again after each edit until it stops changing.
     concurrency:
-      group: factory-ci-scan-slack
+      group: >-
+        factory-ci-scan-slack-${{ github.event.pull_request.head.ref ||
+        (github.event.issue.number && format('factory/issue-{0}', github.event.issue.number)) ||
+        'all' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
       actions: read # list and download the scan's saved-message artifacts
-      issues: read # the issues' labels and closing PRs
+      issues: read # the issues' titles and labels
       pull-requests: read # the factory PRs and their state
-    env:
-      GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
-      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-      SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -61,4 +58,15 @@ jobs:
           python-version: "3.12"
 
       - name: Update the Slack messages
-        run: uv run --script factory/ci_scan.py --repo "$GH_REPO" --update-slack
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ vars.SLACK_CHANNEL_ID }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          ARGS=(--repo "$GH_REPO" --update-slack)
+          if [ -n "$ISSUE_NUMBER" ]; then ARGS+=(--issue "$ISSUE_NUMBER"); fi
+          if [ -n "$PR_BRANCH" ]; then ARGS+=(--pr-branch "$PR_BRANCH"); fi
+          uv run --script factory/ci_scan.py "${ARGS[@]}"

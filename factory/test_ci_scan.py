@@ -408,7 +408,7 @@ def test_post_to_slack_prints_the_message_it_posted(
     assert "posted to Slack channel C123, message ts 1765300000.000100" in capsys.readouterr().out
 
 
-def test_post_to_slack_reports_a_failed_post_on_stderr(
+def test_post_to_slack_warns_on_a_failed_post(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     urlopen = Mock(return_value=io.BytesIO(b'{"ok": false, "error": "channel_not_found"}'))
@@ -419,9 +419,9 @@ def test_post_to_slack_reports_a_failed_post_on_stderr(
     )
 
     assert ts is None
-    captured = capsys.readouterr()
-    assert "Slack chat.postMessage failed: channel_not_found" in captured.err
-    assert "posted to Slack" not in captured.out
+    out = capsys.readouterr().out
+    assert "::warning::Slack chat.postMessage failed: channel_not_found" in out
+    assert "posted to Slack" not in out
 
 
 @pytest.mark.parametrize(
@@ -481,33 +481,19 @@ def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
     assert note.startswith(note_start)
 
 
-ISSUE_URL = "https://github.com/Arize-ai/phoenix/issues/{number}"
-PR_URL = "https://github.com/Arize-ai/phoenix/pull/{number}"
-
-
-def make_saved_message(**overrides: Any) -> dict[str, Any]:
-    message = {
-        "version": 1,
-        "channel": "C123",
-        "ts": "1765300000.000100",
-        "run": SLACK_RUN,
-        "issues": [
-            {
-                "number": 18607,
-                "url": ISSUE_URL.format(number=18607),
-                "title": "test_x fails on <Windows>",
-                "classification": "deterministic",
-            }
-        ],
-        "extra_lines": ["• rerunning the failed jobs once; the result will be posted here."],
+def make_filed_issue(number: int, *labels: str) -> dict[str, Any]:
+    return {
+        "number": number,
+        "url": f"https://github.com/Arize-ai/phoenix/issues/{number}",
+        "title": f"test_{number} fails on <Windows>",
+        "labels": [{"name": name} for name in ("ci-failure", "ci-deterministic", *labels)],
     }
-    return {**message, **overrides}
 
 
 def make_pr(number: int, state: str = "OPEN", **overrides: Any) -> dict[str, Any]:
     pr = {
         "number": number,
-        "url": PR_URL.format(number=number),
+        "url": f"https://github.com/Arize-ai/phoenix/pull/{number}",
         "state": state,
         "isDraft": False,
         "isCrossRepository": False,
@@ -515,58 +501,16 @@ def make_pr(number: int, state: str = "OPEN", **overrides: Any) -> dict[str, Any
     return {**pr, **overrides}
 
 
-class FakeGitHub:
-    """Answers the gh calls an update makes from canned issues, PRs, runs and artifacts."""
-
-    def __init__(
-        self,
-        *,
-        issues: dict[int, dict[str, Any]] | None = None,
-        factory_prs: dict[int, list[dict[str, Any]]] | None = None,
-        prs: dict[str, dict[str, Any]] | None = None,
-        artifacts: list[dict[str, Any]] | None = None,
-        runs: dict[int, dict[str, Any]] | None = None,
-        downloads: dict[int, str] | None = None,
-    ) -> None:
-        self.issues = issues or {}
-        self.factory_prs = factory_prs or {}
-        self.prs = prs or {}
-        self.artifacts = artifacts or []
-        self.runs = runs or {}
-        self.downloads = downloads or {}
-        self.calls: list[tuple[str, ...]] = []
-
-    def __call__(self, *args: str, **kwargs: Any) -> str:
-        self.calls.append(args)
-        if args[:2] == ("issue", "view"):
-            return json.dumps(self.issues[int(args[2])])
-        if args[:2] == ("pr", "list"):
-            number = int(args[args.index("--head") + 1].removeprefix("factory/issue-"))
-            return json.dumps(self.factory_prs.get(number, []))
-        if args[:2] == ("pr", "view"):
-            return json.dumps(self.prs[args[2]])
-        path = next((arg for arg in args if arg.startswith("repos/")), "")
-        if args[0] == "api" and path.endswith("/actions/artifacts"):
-            return json.dumps(self.artifacts)
-        if args[0] == "api" and "/actions/runs/" in path:
-            return json.dumps(self.runs[int(path.rsplit("/", 1)[1])])
-        if args[:2] == ("run", "download"):
-            if (content := self.downloads.get(int(args[2]))) is None:
-                raise subprocess.CalledProcessError(1, "gh", stderr="no artifact matches")
-            directory = Path(args[args.index("--dir") + 1])
-            (directory / ci_scan.SLACK_MESSAGE_FILE_NAME).write_text(content)
-            return ""
-        raise AssertionError(f"unexpected gh call: {args}")
-
-
-def make_issue_state(
-    *, labels: tuple[str, ...] = ("ci-failure",), state: str = "OPEN", closing: tuple[int, ...] = ()
-) -> dict[str, Any]:
-    return {
-        "state": state,
-        "labels": [{"name": name} for name in labels],
-        "closedByPullRequestsReferences": [{"url": PR_URL.format(number=n)} for n in closing],
+def make_saved_message(**overrides: Any) -> dict[str, Any]:
+    message = {
+        "channel": "C123",
+        "ts": "1765300000.000100",
+        "run": SLACK_RUN,
+        "issues": [1, 2],
+        "dispatched": [1],
+        "extra_lines": ["• rerunning the failed jobs once."],
     }
+    return {**message, **overrides}
 
 
 SCAN_RUN = {
@@ -576,341 +520,303 @@ SCAN_RUN = {
 }
 
 
-def test_save_slack_message_writes_what_an_update_needs(tmp_path: Path) -> None:
-    path = tmp_path / "slack" / "slack-message.json"
-    issue = {
-        "number": 18607,
-        "url": ISSUE_URL.format(number=18607),
-        "title": "test_x fails on <Windows>",
-        "labels": [{"name": "ci-failure"}, {"name": "ci-deterministic"}],
-    }
-    run = {**SLACK_RUN, "head_sha": "abc", "event": "schedule"}
+class FakeGitHub:
+    """Answers an update's gh calls from canned issues, factory PRs, runs and artifacts."""
 
-    ci_scan.save_slack_message(
-        path=path,
-        channel="C123",
-        ts="1765300000.000100",
-        run=run,
-        issues=[ci_scan.make_slack_issue(issue)],
-        extra_lines=["• rerunning the failed jobs once; the result will be posted here."],
-    )
-
-    saved = json.loads(path.read_text())
-    assert saved == make_saved_message()
-    assert ci_scan.parse_slack_message(saved) == saved
-
-
-@pytest.mark.parametrize(
-    "overrides",
-    [
-        {"version": 2},
-        {"ts": "not a ts"},
-        {"channel": None},
-        {"run": {"id": "7", "name": "x", "html_url": "y"}},
-        {"issues": [{"number": "18607", "url": "u", "title": "t", "classification": "c"}]},
-        {"extra_lines": [1]},
-    ],
-)
-def test_parse_slack_message_rejects_another_shape(overrides: dict[str, Any]) -> None:
-    assert ci_scan.parse_slack_message(make_saved_message(**overrides)) is None
-    assert ci_scan.parse_slack_message(["not", "a", "message"]) is None
-
-
-@pytest.mark.parametrize(
-    ("pr", "session_running", "issue_closed", "state"),
-    [
-        (None, True, False, "session running"),
-        (None, False, False, "no PR"),
-        (None, False, True, "issue closed, no PR"),
-        (make_pr(18612, isDraft=True), True, False, "PR #18612>, session running"),
-        (make_pr(18612), True, False, "PR #18612>, session running"),
-        (make_pr(18612, isDraft=True), False, False, "PR #18612>, draft, needs a human"),
-        (make_pr(18612), False, False, "PR #18612>, ready for review"),
-        (make_pr(18612, "MERGED"), True, True, "PR #18612>, merged"),
-        (make_pr(18612, "CLOSED"), False, False, "PR #18612>, closed without merging"),
-    ],
-)
-def test_format_pr_state(
-    pr: dict[str, Any] | None, session_running: bool, issue_closed: bool, state: str
-) -> None:
-    text = ci_scan.format_pr_state(
-        pr=pr, session_running=session_running, issue_closed=issue_closed
-    )
-    assert text.endswith(state)
-    if pr is not None:
-        assert text.startswith(f"<{PR_URL.format(number=18612)}|")
-
-
-def test_format_issue_line_escapes_the_title() -> None:
-    line = ci_scan.format_issue_line(
-        issue=make_saved_message()["issues"][0], state="session running"
-    )
-    assert line == (
-        "• filed <https://github.com/Arize-ai/phoenix/issues/18607|#18607> "
-        "test_x fails on &lt;Windows&gt; (deterministic) → session running"
-    )
-
-
-def test_find_issue_pr_looks_up_the_factory_branch_with_every_state(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    github = FakeGitHub(
-        factory_prs={
-            18607: [
-                make_pr(18620, "CLOSED"),
-                make_pr(18621, isCrossRepository=True),
-                make_pr(18612, "MERGED"),
-            ]
-        }
-    )
-    monkeypatch.setattr(ci_scan, "run_gh", github)
-
-    pr = ci_scan.find_issue_pr(repo=REPO, issue_number=18607, closing_pr_urls=[])
-
-    assert pr is not None and pr["number"] == 18612
-    assert github.calls == [
-        (
-            "pr",
-            "list",
-            "--repo",
-            REPO,
-            "--head",
-            "factory/issue-18607",
-            "--state",
-            "all",
-            "--json",
-            "number,url,state,isDraft,isCrossRepository",
+    def __init__(self, **state: Any) -> None:
+        self.issues: dict[int, dict[str, Any]] = state.get("issues", {})
+        self.prs: dict[int, list[dict[str, Any]]] = state.get("prs", {})
+        self.runs: dict[int, dict[str, Any]] = state.get("runs", {41: SCAN_RUN})
+        # Run ID -> the saved file's text, or None when the download fails.
+        self.saved: dict[int, str | None] = state.get(
+            "saved", {41: json.dumps([make_saved_message()])}
         )
-    ]
+        self.calls: list[tuple[str, ...]] = []
+
+    def __call__(self, *args: str, **kwargs: Any) -> str:
+        self.calls.append(args)
+        if args[:2] == ("issue", "view"):
+            return json.dumps(self.issues[int(args[2])])
+        if args[:2] == ("pr", "list"):
+            number = int(args[args.index("--head") + 1].removeprefix("factory/issue-"))
+            return json.dumps(self.prs.get(number, []))
+        if args[:2] == ("run", "download"):
+            if (text := self.saved[int(args[2])]) is None:
+                raise subprocess.CalledProcessError(1, "gh", stderr="no artifact matches")
+            (Path(args[args.index("--dir") + 1]) / ci_scan.SLACK_MESSAGE_FILE_NAME).write_text(text)
+            return ""
+        path = next(arg for arg in args if arg.startswith("repos/"))
+        if "/actions/artifacts?" in path:
+            return json.dumps(list(self.saved))
+        return json.dumps(self.runs[int(path.rsplit("/", 1)[1])])
 
 
-def test_find_issue_pr_prefers_an_open_pr_and_falls_back_to_closing_prs(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    closing_url = PR_URL.format(number=18700)
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
     github = FakeGitHub(
-        factory_prs={18607: [make_pr(18620, "CLOSED"), make_pr(18625)]},
-        prs={closing_url: make_pr(18700, "MERGED")},
+        issues={1: make_filed_issue(1, "factory"), 2: make_filed_issue(2)},
+        prs={1: [make_pr(11, isDraft=True)]},
     )
     monkeypatch.setattr(ci_scan, "run_gh", github)
-
-    open_pr = ci_scan.find_issue_pr(repo=REPO, issue_number=18607, closing_pr_urls=[closing_url])
-    closing_pr = ci_scan.find_issue_pr(repo=REPO, issue_number=18608, closing_pr_urls=[closing_url])
-    no_pr = ci_scan.find_issue_pr(repo=REPO, issue_number=18609, closing_pr_urls=[])
-
-    assert open_pr is not None and open_pr["number"] == 18625
-    assert closing_pr is not None and closing_pr["number"] == 18700
-    assert no_pr is None
+    return github
 
 
-def test_render_slack_message_redraws_each_issue_and_keeps_the_other_lines(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    message = make_saved_message(
-        issues=[
-            {**make_saved_message()["issues"][0], "number": number, "title": f"issue {number}"}
-            for number in (1, 2, 3)
-        ]
-    )
-    github = FakeGitHub(
-        issues={
-            1: make_issue_state(labels=("ci-failure", "factory")),
-            2: make_issue_state(),
-            3: make_issue_state(state="CLOSED"),
-        },
-        factory_prs={2: [make_pr(12, isDraft=True)], 3: [make_pr(13, "MERGED")]},
-    )
-    monkeypatch.setattr(ci_scan, "run_gh", github)
-
-    text = ci_scan.render_slack_message(repo=REPO, message=message)
-
-    assert text.splitlines() == [
-        "*CI triage* of <https://github.com/Arize-ai/phoenix/actions/runs/7|"
-        "Python All Platforms run 7>:",
-        f"• filed <{ISSUE_URL.format(number=18607)}|#1> issue 1 (deterministic) → session running",
-        f"• filed <{ISSUE_URL.format(number=18607)}|#2> issue 2 (deterministic) → "
-        f"<{PR_URL.format(number=12)}|PR #12>, draft, needs a human",
-        f"• filed <{ISSUE_URL.format(number=18607)}|#3> issue 3 (deterministic) → "
-        f"<{PR_URL.format(number=13)}|PR #13>, merged",
-        "• rerunning the failed jobs once; the result will be posted here.",
-    ]
-
-
-def slack_response(body: dict[str, Any]) -> io.BytesIO:
-    return io.BytesIO(json.dumps(body).encode())
+def slack_ok(*args: Any, **kwargs: Any) -> io.BytesIO:
+    return io.BytesIO(b'{"ok": true, "ts": "1765300000.000100"}')
 
 
 @pytest.fixture
 def urlopen(monkeypatch: pytest.MonkeyPatch) -> Mock:
-    urlopen = Mock(side_effect=lambda *args, **kwargs: slack_response({"ok": True}))
+    urlopen = Mock(side_effect=slack_ok)
     monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
     return urlopen
 
 
-def make_update_github(**overrides: Any) -> FakeGitHub:
-    """A repository with one saved message, from scan run 41, for an issue with a ready PR."""
-    github_args: dict[str, Any] = {
-        "issues": {18607: make_issue_state()},
-        "factory_prs": {18607: [make_pr(18612)]},
-        "artifacts": [{"id": 900, "run_id": 41}],
-        "runs": {41: SCAN_RUN},
-        "downloads": {41: json.dumps(make_saved_message())},
-    }
-    return FakeGitHub(**{**github_args, **overrides})
+def sent(urlopen: Mock) -> list[tuple[str, dict[str, Any]]]:
+    return [
+        (call.args[0].full_url.rsplit("/", 1)[1], json.loads(call.args[0].data))
+        for call in urlopen.call_args_list
+    ]
 
 
-def test_update_edits_the_saved_message_with_chat_update(
-    monkeypatch: pytest.MonkeyPatch, urlopen: Mock, capsys: pytest.CaptureFixture[str]
-) -> None:
-    github = make_update_github()
-    monkeypatch.setattr(ci_scan, "run_gh", github)
-
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=None, dry_run=False
+def post(path: Path | None, *, new_issues: list[dict[str, Any]], extra: list[str]) -> None:
+    ci_scan.post_scan_message(
+        token="xoxb-test",
+        channel="C123",
+        run={**SLACK_RUN, "event": "schedule"},
+        new_issues=new_issues,
+        dispatch_numbers={1},
+        extra_lines=extra,
+        save_path=path,
     )
 
-    request = urlopen.call_args.args[0]
-    assert urlopen.call_count == 1
-    assert request.full_url == "https://slack.com/api/chat.update"
-    assert request.headers["Authorization"] == "Bearer xoxb-test"
-    payload = json.loads(request.data)
-    assert (payload["channel"], payload["ts"]) == ("C123", "1765300000.000100")
-    assert f"<{PR_URL.format(number=18612)}|PR #18612>, ready for review" in payload["text"]
-    assert payload["text"].endswith("the result will be posted here.")
-    assert "updated the Slack message for run 7" in capsys.readouterr().out
-    artifact_call = next(call for call in github.calls if call[0] == "api")
-    assert f"name={ci_scan.SLACK_MESSAGE_ARTIFACT}" in artifact_call
+
+def test_the_scan_posts_and_saves_its_issues_and_other_lines(urlopen: Mock, tmp_path: Path) -> None:
+    path = tmp_path / "slack" / "slack-message.json"
+
+    post(
+        path,
+        new_issues=[make_filed_issue(1), make_filed_issue(2)],
+        extra=["• rerunning the failed jobs once."],
+    )
+
+    [(method, payload)] = sent(urlopen)
+    assert method == "chat.postMessage"
+    assert payload["text"].splitlines()[1:] == [
+        "• filed <https://github.com/Arize-ai/phoenix/issues/1|#1> "
+        "test_1 fails on &lt;Windows&gt; (deterministic) → session running",
+        "• filed <https://github.com/Arize-ai/phoenix/issues/2|#2> "
+        "test_2 fails on &lt;Windows&gt; (deterministic) → not dispatched",
+        "• rerunning the failed jobs once.",
+    ]
+    assert json.loads(path.read_text()) == [make_saved_message()]
 
 
-def test_update_dry_run_prints_and_calls_no_slack(
-    monkeypatch: pytest.MonkeyPatch,
-    urlopen: Mock,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
+def test_a_rerun_of_the_scan_adds_its_message_to_the_earlier_ones(
+    urlopen: Mock, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(ci_scan, "run_gh", make_update_github())
     path = tmp_path / "slack-message.json"
-    path.write_text(json.dumps(make_saved_message()))
+    path.write_text(json.dumps([make_saved_message(ts="1.1")]))
 
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=path, dry_run=True
-    )
+    post(path, new_issues=[make_filed_issue(1)], extra=[])
 
-    urlopen.assert_not_called()
-    assert "PR #18612>, ready for review" in capsys.readouterr().out
+    assert [message["ts"] for message in json.loads(path.read_text())] == [
+        "1.1",
+        "1765300000.000100",
+    ]
+
+
+def test_the_scan_saves_nothing_without_issues_a_ts_or_a_path(
+    monkeypatch: pytest.MonkeyPatch, urlopen: Mock, tmp_path: Path
+) -> None:
+    path = tmp_path / "slack-message.json"
+    post(path, new_issues=[], extra=["• infrastructure, no issue: a job."])
+    post(None, new_issues=[make_filed_issue(1)], extra=[])
+    urlopen.side_effect = lambda *args, **kwargs: io.BytesIO(b'{"ok": false}')
+    post(path, new_issues=[make_filed_issue(1)], extra=[])
+
+    assert urlopen.call_count == 3
+    assert not path.exists()
 
 
 @pytest.mark.parametrize(
-    ("github_overrides", "warning"),
+    ("pr", "session_running", "dispatched", "state"),
     [
-        ({"artifacts": []}, "no saved Slack messages"),
-        ({"downloads": {}}, "Could not read the Slack message saved by run 41"),
-        ({"downloads": {41: "not json"}}, "Could not read the Slack message saved by run 41"),
-        ({"downloads": {41: '{"version": 1}'}}, "is malformed"),
-        (
-            {"runs": {41: {**SCAN_RUN, "event": "pull_request"}}},
-            "run 41 is not a scan",
-        ),
-        (
-            {"runs": {41: {**SCAN_RUN, "head_repository": {"full_name": "someone/phoenix"}}}},
-            "run 41 is not a scan",
-        ),
-        (
-            {"runs": {41: {**SCAN_RUN, "path": ".github/workflows/other.yml"}}},
-            "run 41 is not a scan",
-        ),
+        (None, True, True, "session running"),
+        (None, False, True, "no PR"),
+        (None, False, False, "not dispatched"),
+        (make_pr(11, isDraft=True), True, True, "PR #11>, session running"),
+        (make_pr(11, isDraft=True), False, True, "PR #11>, draft, needs a human"),
+        (make_pr(11), False, True, "PR #11>, ready for review"),
+        (make_pr(11, "MERGED"), True, True, "PR #11>, merged"),
+        (make_pr(11, "CLOSED"), False, True, "PR #11>, closed without merging"),
     ],
 )
-def test_update_skips_a_missing_unreadable_or_untrusted_message_quietly(
-    monkeypatch: pytest.MonkeyPatch,
+def test_format_pr_state(
+    pr: dict[str, Any] | None, session_running: bool, dispatched: bool, state: str
+) -> None:
+    text = ci_scan.format_pr_state(pr=pr, session_running=session_running, dispatched=dispatched)
+    assert text.endswith(state)
+
+
+@pytest.mark.parametrize(
+    ("prs", "number"),
+    [
+        ([make_pr(10, "CLOSED"), make_pr(11, "MERGED"), make_pr(12)], 12),
+        ([make_pr(10, "CLOSED"), make_pr(11, "MERGED")], 11),
+        ([make_pr(10, "CLOSED")], 10),
+        ([make_pr(12, isCrossRepository=True)], None),
+    ],
+)
+def test_find_issue_pr_prefers_open_then_merged_and_ignores_forks(
+    monkeypatch: pytest.MonkeyPatch, prs: list[dict[str, Any]], number: int | None
+) -> None:
+    monkeypatch.setattr(ci_scan, "run_gh", FakeGitHub(prs={1: prs}))
+    pr = ci_scan.find_issue_pr(repo=REPO, issue_number=1)
+    assert (pr and pr["number"]) == number
+
+
+def test_render_reads_each_issue_from_github_and_keeps_the_other_lines(
+    github: FakeGitHub,
+) -> None:
+    github.issues[2]["title"] = "retitled"
+
+    lines = ci_scan.render_slack_message(repo=REPO, message=make_saved_message()).splitlines()
+
+    assert lines[1:] == [
+        "• filed <https://github.com/Arize-ai/phoenix/issues/1|#1> test_1 fails on &lt;Windows&gt; "
+        "(deterministic) → <https://github.com/Arize-ai/phoenix/pull/11|PR #11>, session running",
+        "• filed <https://github.com/Arize-ai/phoenix/issues/2|#2> retitled (deterministic) "
+        "→ not dispatched",
+        "• rerunning the failed jobs once.",
+    ]
+
+
+def update(issue_number: int | None = 1, **overrides: Any) -> None:
+    arguments: dict[str, Any] = {
+        "repo": REPO,
+        "token": "xoxb-test",
+        "channel": "C123",
+        "issue_number": issue_number,
+        "dry_run": False,
+    }
+    ci_scan.run_slack_update(**{**arguments, **overrides})
+
+
+def test_update_edits_the_saved_message_with_chat_update(github: FakeGitHub, urlopen: Mock) -> None:
+    update()
+
+    [(method, payload)] = sent(urlopen)
+    assert method == "chat.update"
+    assert (payload["channel"], payload["ts"]) == ("C123", "1765300000.000100")
+    assert "PR #11>, session running" in payload["text"]
+
+
+def test_update_redraws_only_messages_that_list_the_issue(
+    github: FakeGitHub, urlopen: Mock
+) -> None:
+    github.saved[42] = json.dumps([make_saved_message(ts="2.2", issues=[3])])
+    github.runs[42] = SCAN_RUN
+
+    update(issue_number=2)
+    update(issue_number=99)
+
+    assert [payload["ts"] for _, payload in sent(urlopen)] == ["1765300000.000100"]
+
+
+def test_update_edits_again_when_the_state_changes_while_it_edits(
+    github: FakeGitHub, urlopen: Mock
+) -> None:
+    def merge_after_first_edit(*args: Any, **kwargs: Any) -> io.BytesIO:
+        github.prs[1] = [make_pr(11, "MERGED")]
+        return slack_ok()
+
+    urlopen.side_effect = merge_after_first_edit
+
+    update()
+
+    texts = [payload["text"] for _, payload in sent(urlopen)]
+    assert len(texts) == 2
+    assert "PR #11>, session running" in texts[0]
+    assert "PR #11>, merged" in texts[1]
+
+
+def test_update_dry_run_prints_and_needs_no_slack(
+    github: FakeGitHub, urlopen: Mock, capsys: pytest.CaptureFixture[str]
+) -> None:
+    update(token=None, channel=None, dry_run=True)
+
+    urlopen.assert_not_called()
+    assert "PR #11>, session running" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("change", "warning"),
+    [
+        (lambda github: github.saved.update({41: None}), "Could not read the Slack messages"),
+        (lambda github: github.saved.update({41: "not json"}), "Could not read the Slack messages"),
+        (
+            lambda github: github.runs.update({41: {**SCAN_RUN, "event": "pull_request"}}),
+            "it is not a scan run",
+        ),
+        (
+            lambda github: github.runs.update(
+                {41: {**SCAN_RUN, "head_repository": {"full_name": "someone/phoenix"}}}
+            ),
+            "it is not a scan run",
+        ),
+        (
+            lambda github: github.saved.update(
+                {41: json.dumps([make_saved_message(channel="C9")])}
+            ),
+            "is in another channel",
+        ),
+        (lambda github: github.issues.pop(2), "Could not redraw the Slack message for run 7"),
+    ],
+)
+def test_update_warns_and_passes_on_a_problem_with_one_message(
+    github: FakeGitHub,
     urlopen: Mock,
     capsys: pytest.CaptureFixture[str],
-    github_overrides: dict[str, Any],
+    change: Any,
     warning: str,
 ) -> None:
-    monkeypatch.setattr(ci_scan, "run_gh", make_update_github(**github_overrides))
+    change(github)
 
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=None, dry_run=False
-    )
+    update()
 
     urlopen.assert_not_called()
     assert warning in capsys.readouterr().out
 
 
-def test_update_skips_a_message_in_another_channel(
-    monkeypatch: pytest.MonkeyPatch, urlopen: Mock, capsys: pytest.CaptureFixture[str]
+def test_update_fails_without_slack_settings_before_reading_github(
+    github: FakeGitHub, urlopen: Mock
 ) -> None:
-    monkeypatch.setattr(ci_scan, "run_gh", make_update_github())
-
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C999", message_path=None, dry_run=False
-    )
-
-    urlopen.assert_not_called()
-    assert "is in another channel" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="SLACK_BOT_TOKEN and SLACK_CHANNEL_ID"):
+        update(channel=None)
+    assert github.calls == []
 
 
-def test_update_survives_a_failed_artifact_listing_and_a_failed_issue_read(
-    monkeypatch: pytest.MonkeyPatch, urlopen: Mock, capsys: pytest.CaptureFixture[str]
+def test_update_fails_when_the_artifacts_cannot_be_listed(
+    monkeypatch: pytest.MonkeyPatch, urlopen: Mock
 ) -> None:
-    listing_fails = Mock(side_effect=subprocess.CalledProcessError(1, "gh", stderr="HTTP 403"))
-    monkeypatch.setattr(ci_scan, "run_gh", listing_fails)
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=None, dry_run=False
-    )
-    assert "Could not list the saved Slack messages" in capsys.readouterr().out
-
-    github = make_update_github()
-    issue_view = github.__call__
-
-    def issue_read_fails(*args: str, **kwargs: Any) -> str:
-        if args[:2] == ("issue", "view"):
-            raise subprocess.CalledProcessError(1, "gh", stderr="HTTP 502")
-        return issue_view(*args, **kwargs)
-
-    monkeypatch.setattr(ci_scan, "run_gh", issue_read_fails)
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=None, dry_run=False
-    )
-    urlopen.assert_not_called()
-    assert "Could not redraw the Slack message for run 7" in capsys.readouterr().out
+    error = subprocess.CalledProcessError(1, "gh", stderr="HTTP 403")
+    monkeypatch.setattr(ci_scan, "run_gh", Mock(side_effect=error))
+    with pytest.raises(SystemExit, match="Could not list the saved Slack messages"):
+        update()
 
 
 @pytest.mark.parametrize(
-    "slack",
+    "slack_error",
     [
-        {
-            "side_effect": lambda *args, **kwargs: slack_response(
-                {"ok": False, "error": "message_not_found"}
-            )
-        },
-        {"side_effect": ci_scan.urllib.error.URLError("timed out")},
+        lambda *args, **kwargs: io.BytesIO(b'{"ok": false, "error": "missing_scope"}'),
+        ci_scan.urllib.error.URLError("timed out"),
     ],
 )
-def test_update_reports_a_slack_error_without_raising_or_posting(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], slack: dict[str, Any]
+def test_update_fails_when_slack_refuses_every_edit_and_never_posts(
+    github: FakeGitHub, urlopen: Mock, slack_error: Any
 ) -> None:
-    urlopen = Mock(**slack)
-    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
-    monkeypatch.setattr(ci_scan, "run_gh", make_update_github())
-
-    ci_scan.run_slack_update(
-        repo=REPO, token="xoxb-test", channel="C123", message_path=None, dry_run=False
-    )
-
-    assert [call.args[0].full_url for call in urlopen.call_args_list] == [
-        "https://slack.com/api/chat.update"
-    ]
-    assert "Slack chat.update failed" in capsys.readouterr().out
-
-
-def test_update_without_slack_settings_edits_nothing(
-    monkeypatch: pytest.MonkeyPatch, urlopen: Mock, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(ci_scan, "run_gh", make_update_github())
-
-    ci_scan.run_slack_update(repo=REPO, token=None, channel=None, message_path=None, dry_run=False)
-
-    urlopen.assert_not_called()
-    assert "SLACK_BOT_TOKEN or SLACK_CHANNEL_ID is not set" in capsys.readouterr().out
+    urlopen.side_effect = slack_error
+    with pytest.raises(SystemExit, match="refused every chat.update"):
+        update()
+    assert [method for method, _ in sent(urlopen)] == ["chat.update"]

@@ -90,6 +90,16 @@ jobs:
           git fetch --quiet --depth=1 origin factory-state
           git show FETCH_HEAD:claude-lock.json > factory/claude-lock.json
 
+      # On a rerun of this scan, start from the messages the earlier attempt saved, so a second
+      # post is added to them and both stay up to date. A first attempt has nothing to fetch.
+      - name: Fetch the earlier attempt's Slack messages
+        if: github.run_attempt > 1
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: factory-ci-scan-slack-message
+          path: ${{ runner.temp }}/factory-ci-scan-slack/
+
       - name: Triage
         env:
           ANTHROPIC_API_KEY: ${{ secrets.FACTORY_ANTHROPIC_API_KEY }}
@@ -109,9 +119,9 @@ jobs:
           ARGS+=(--save-slack-message "$RUNNER_TEMP/factory-ci-scan-slack/slack-message.json")
           uv run --script factory/ci_scan.py "${ARGS[@]}"
 
-      # Factory CI Scan Slack finds the posted message by this artifact's name and edits it as
-      # the factory opens and merges PRs for the issues it lists, until the artifact expires.
-      # A message with no filed issues is not saved, so there is often nothing to upload.
+      # Factory CI Scan Slack finds the posted messages by this artifact's name and edits them
+      # as the factory works on the issues they list, until the artifact expires. A message
+      # with no filed issues is not saved, so there is often nothing to upload.
       - name: Save the Slack message for updates
         if: always()
         # Losing the updates is not worth failing the scan over.
@@ -122,5 +132,5 @@ jobs:
           path: ${{ runner.temp }}/factory-ci-scan-slack/
           if-no-files-found: ignore
           retention-days: 14
-          # A rerun of this scan that posts again replaces the earlier attempt's saved message.
+          # A rerun replaces the artifact with one that also holds the earlier messages.
           overwrite: true
