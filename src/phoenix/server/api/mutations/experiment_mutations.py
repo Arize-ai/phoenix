@@ -1,8 +1,10 @@
+import logging
 from datetime import datetime, timezone
 
 import strawberry
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.exc import IntegrityError as PostgreSQLIntegrityError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore[import-untyped]
 from strawberry import UNSET
 from strawberry.dataloader import DataLoader
@@ -34,6 +36,8 @@ from phoenix.server.cleanup.lifecycle import (
     tombstone_exclusive_experiment_projects,
 )
 from phoenix.server.dml_event import ExperimentDeleteEvent, ProjectDeleteEvent, SpanDeleteEvent
+
+logger = logging.getLogger(__name__)
 
 
 @strawberry.type
@@ -407,11 +411,16 @@ class ExperimentMutationMixin:
             info.context.event_queue.put(ProjectDeleteEvent(tombstoned_ids))
         info.context.event_queue.put(ExperimentDeleteEvent(tuple(experiments.keys())))
         if eval_trace_ids:
-            await delete_traces(
-                info.context.db,
-                *eval_trace_ids,
-                event_queue=info.context.event_queue,
-            )
+            try:
+                await delete_traces(
+                    info.context.db,
+                    *eval_trace_ids,
+                    event_queue=info.context.event_queue,
+                )
+            except SQLAlchemyError:
+                logger.exception(
+                    "Failed to clean up eval traces for experiments %s", experiment_ids
+                )
         return ExperimentMutationPayload(
             experiments=[
                 to_gql_experiment(experiments[experiment_id]) for experiment_id in experiment_ids

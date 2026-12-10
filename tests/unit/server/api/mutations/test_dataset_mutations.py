@@ -1,3 +1,4 @@
+import logging
 import textwrap
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -7,6 +8,7 @@ import anyio
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import func, insert, select
+from sqlalchemy.exc import OperationalError
 from starlette.types import ASGIApp
 from strawberry.relay import GlobalID
 
@@ -1482,11 +1484,12 @@ async def test_delete_dataset_deletes_only_sdk_eval_traces(
         assert await session.get(models.Trace, sink_trace_rowid) is not None
 
 
-async def test_delete_dataset_announces_the_commit_when_the_trace_drain_fails(
+async def test_delete_dataset_reports_success_and_logs_when_the_trace_drain_fails(
     db: DbSessionFactory,
     gql_client: AsyncGraphQLClient,
     recorded_dml_events: list[DmlEvent],
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     from secrets import token_hex
 
@@ -1547,14 +1550,21 @@ async def test_delete_dataset_announces_the_commit_when_the_trace_drain_fails(
         experiment_project_id = experiment_project.id
 
     async def _drain_fails(*args: Any, **kwargs: Any) -> None:
-        raise RuntimeError("trace drain failed")
+        raise OperationalError("DELETE FROM traces", {}, Exception("trace drain failed"))
 
     monkeypatch.setattr(lifecycle, "delete_standalone_traces_by_trace_id", _drain_fails)
-    response = await gql_client.execute(
-        query="mutation ($id: ID!) { deleteDataset(input: { datasetId: $id }) { dataset { id } } }",
-        variables={"id": str(GlobalID("Dataset", str(dataset_id)))},
-    )
-    assert response.errors
+    dataset_gid = str(GlobalID("Dataset", str(dataset_id)))
+    with caplog.at_level(logging.ERROR, logger=lifecycle.__name__):
+        response = await gql_client.execute(
+            query="mutation ($id: ID!) { deleteDataset(input: { datasetId: $id }) { dataset { id } } }",
+            variables={"id": dataset_gid},
+        )
+    assert not response.errors
+    assert response.data == {"deleteDataset": {"dataset": {"id": dataset_gid}}}
+    [log_record] = [record for record in caplog.records if record.name == lifecycle.__name__]
+    assert log_record.getMessage() == f"Failed to clean up eval traces for dataset {dataset_id}"
+    assert log_record.exc_info is not None
+    assert "trace drain failed" in str(log_record.exc_info[1])
 
     async with db() as session:
         assert await session.get(models.Dataset, dataset_id) is None
