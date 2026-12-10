@@ -21,8 +21,8 @@ export function getEditEvaluatorTitle({
 }
 
 /**
- * The heading of a dataset evaluator dialog. An edit names the evaluator as it
- * was saved, so the heading doesn't change while its name is being edited.
+ * Returns a dataset evaluator dialog's title. An edit title uses the saved
+ * name, so it doesn't change while the name is edited.
  */
 export function useDatasetEvaluatorDialogTitle({
   mode,

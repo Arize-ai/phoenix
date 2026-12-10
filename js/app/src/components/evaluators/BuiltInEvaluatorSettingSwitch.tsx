@@ -6,9 +6,8 @@ import { useBuiltInEvaluatorForm } from "@phoenix/components/evaluators/BuiltInE
 import { parseBooleanArgument } from "@phoenix/components/evaluators/utils";
 
 /**
- * A boolean setting of a built-in evaluator, stored as a literal argument.
- * The description sits under the switch, like a field's help text, because
- * a switch keeps its own content on one line.
+ * A switch for a built-in evaluator's boolean argument, with a description
+ * under it.
  */
 export function BuiltInEvaluatorSettingSwitch({
   argumentName,

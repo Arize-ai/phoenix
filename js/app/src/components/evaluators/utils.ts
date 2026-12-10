@@ -78,9 +78,8 @@ export function canOpenEvaluatorInPlayground(kind: EvaluatorKind): boolean {
 }
 
 /**
- * Drops each path whose variable also has a literal. The server applies the
- * literal over the path, so the literal is what the variable reads; a form
- * that shows the path would show a binding that never takes effect.
+ * Drops the path of each variable that also has a literal. The server uses
+ * the literal, so the path never applies.
  */
 export function dropPathsShadowedByLiterals(
   inputMapping: EvaluatorInputMapping

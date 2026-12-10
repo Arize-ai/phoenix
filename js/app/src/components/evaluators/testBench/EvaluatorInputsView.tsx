@@ -36,24 +36,25 @@ import type {
 } from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
-/** What one record hands the evaluator, and what in the mapping could not bind. */
+/** The values one record gives the evaluator, and the mapping's diagnostics. */
 export type EvaluatorRecordInputs = {
-  /**
-   * The value under each variable name, in reading order: `input` and
-   * `output`, the authored variables, then `metadata`, which fans out into
-   * the most rows and so goes last.
-   */
+  /** Values by variable name: `input`, `output`, the others, then `metadata`. */
   values: Record<string, unknown>;
   diagnostics: EvaluatorMappingDiagnostic[];
 };
 
-const LEADING_SLOT_NAMES: readonly string[] = ["input", "output"];
-
 /**
- * Resolves the evaluator's inputs against one record the way a run would:
- * the slot fallbacks, the `metadata` key, and the path resolver all come from
- * the shared materialization rather than being re-derived here.
+ * Returns the slots to show as plain text when they hold a one-key string
+ * object. The server wraps a recorded plain-string input or output as
+ * `{ "input": "…" }`. Dataset examples are shown as written.
  */
+function getUnwrappedSlotNames(
+  recordKind: EvaluatorRecordKind
+): readonly string[] {
+  return recordKind === "dataset" ? [] : ["input", "output"];
+}
+
+/** Resolves the evaluator's inputs on one record, the way a run would. */
 export function getEvaluatorRecordInputs({
   context,
   recordKind,
@@ -90,14 +91,12 @@ export function getEvaluatorRecordInputs({
   const slotValues = evaluationContext?.values ?? {};
   const source = isStringKeyedObject(context) ? context : {};
   const values: Record<string, unknown> = {};
-  // The server wraps a plain-string input or output as `{ "input": "…" }`;
-  // a row named `input.input` would send the author after a key that is
-  // not theirs to map, so the two slots read as the text they hold.
+  const unwrappedSlotNames = getUnwrappedSlotNames(recordKind);
   for (const slot of getEvaluatorSlotNames(recordKind)) {
     if (slot === EVALUATOR_METADATA_SLOT || !Object.hasOwn(slotValues, slot)) {
       continue;
     }
-    values[slot] = LEADING_SLOT_NAMES.includes(slot)
+    values[slot] = unwrappedSlotNames.includes(slot)
       ? unwrapSingleStringValue(slotValues[slot])
       : slotValues[slot];
   }
@@ -120,7 +119,7 @@ export function getEvaluatorRecordInputs({
       });
       const resolved =
         resolution.status === "resolved" ? resolution.value : undefined;
-      values[diagnostic.variable] = LEADING_SLOT_NAMES.includes(diagnostic.path)
+      values[diagnostic.variable] = unwrappedSlotNames.includes(diagnostic.path)
         ? unwrapSingleStringValue(resolved)
         : resolved;
     }
@@ -139,9 +138,9 @@ export type EvaluatorVariableBinding = {
   variable: string;
   status: EvaluatorMappingDiagnostic["status"];
   /**
-   * `default` is a slot reading the record field of its own name, `same-name`
-   * an authored variable doing the same, `mapped` a path the author wrote,
-   * `text` saved text, and `unmapped` nothing at all.
+   * Where the value comes from: `default` (a slot's own record field),
+   * `same-name` (a record field named like the variable), `mapped` (a path),
+   * `text` (fixed text), or `unmapped`.
    */
   sourceKind: "default" | "same-name" | "mapped" | "text" | "unmapped";
   /** The path read on the record; null for text and for nothing. */
@@ -149,19 +148,13 @@ export type EvaluatorVariableBinding = {
   /** The value as a run would send it; absent when nothing was read. */
   value?: unknown;
   hasValue: boolean;
-  /** What the binding check said, for the shared wording of a failure. */
+  /** The diagnostic for this variable, used for its failure message. */
   diagnostic: EvaluatorMappingDiagnostic;
-  /**
-   * A path that does not parse while its field has focus is still being
-   * typed, so it is shown without a verdict rather than flagged.
-   */
+  /** True while an invalid path is being typed, so it isn't flagged yet. */
   isBeingTyped?: boolean;
 };
 
-/**
- * Each declared variable against one record, in declaration order: the
- * diagnostics say whether it binds, the record inputs say to what.
- */
+/** Returns each declared variable's binding on one record, in declaration order. */
 export function getEvaluatorVariableBindings({
   inputs,
   recordKind,
@@ -254,12 +247,8 @@ const SOURCE_TOKEN: Partial<
 };
 
 /**
- * The evaluator's inputs for one record, a row per declared variable: the
- * variable and whether it binds, then where it reads from and what it read.
- * A variable that fails the run says why in its own row, and those rows come
- * first so the mapping's to-do is read before what already works. The
- * record's whole context follows, always open, as the span page's attributes
- * table: its keys are the paths a variable can be mapped to.
+ * Shows each declared variable's source and value on one record, failing
+ * variables first, followed by the record's data.
  */
 export function EvaluatorInputsView({
   context,
@@ -272,7 +261,6 @@ export function EvaluatorInputsView({
   recordDataView,
 }: {
   context: unknown;
-  /** The kind of record the row holds; the same word its prose uses. */
   recordKind: EvaluatorRecordKind;
   inputMapping: EvaluatorInputMapping;
   requiredVariables?: string[];
@@ -281,14 +269,11 @@ export function EvaluatorInputsView({
    * project evaluator's scope.
    */
   isSampleContext?: boolean;
-  /** The variables section's title. */
+  /** Title of the variables section. */
   heading?: ReactNode;
-  /** The record data section's title, rendered on its toolbar's row. */
+  /** Title of the record data section. */
   contextHeading?: ReactNode;
-  /**
-   * Shown in place of the read-only view of the record's data, for a record
-   * the author edits rather than browses.
-   */
+  /** Replaces the read-only record data, e.g. with an editor. */
   recordDataView?: ReactNode;
 }) {
   const declaredVariables = useEvaluatorInputVariables();
@@ -380,10 +365,7 @@ export function EvaluatorInputsView({
   );
 }
 
-/**
- * Whether the variable fails the run as it stands: nothing to read, or a
- * path the server rejects that is not still being typed.
- */
+/** Whether the variable would fail a run: nothing to read, or an invalid path. */
 function isFailing(binding: EvaluatorVariableBinding): boolean {
   return (
     binding.status === "missing" ||
@@ -391,7 +373,7 @@ function isFailing(binding: EvaluatorVariableBinding): boolean {
   );
 }
 
-/** The variables that fail the run first; otherwise declaration order. */
+/** Puts failing variables first, otherwise keeping declaration order. */
 function sortFailingFirst(
   bindings: EvaluatorVariableBinding[]
 ): EvaluatorVariableBinding[] {
@@ -472,9 +454,8 @@ const FOLDED_VALUE_MAX_CHARACTERS = 280;
 const FOLDED_VALUE_MAX_LINES = 4;
 
 /**
- * A variable's value: text as it reads, anything with structure as indented
- * JSON. A long one starts folded to a few lines so one variable cannot push
- * the rest out of the inspector.
+ * A variable's value: strings as text, other values as indented JSON. Long
+ * values start folded.
  */
 function BindingValue({ value }: { value: unknown }) {
   const isText = typeof value === "string";
@@ -507,11 +488,7 @@ function BindingValue({ value }: { value: unknown }) {
   );
 }
 
-/**
- * The record's context as the mapping reads it: a plain-text input or output
- * the server wrapped as `{ "input": "…" }` shown as its text, since the path
- * that reads that text is the slot's own name, and metadata in reading order.
- */
+/** The record's context with wrapped strings unwrapped and metadata ordered. */
 function toReadableContext(
   context: unknown,
   recordKind: EvaluatorRecordKind
@@ -520,7 +497,7 @@ function toReadableContext(
     return context;
   }
   const readable: Record<string, unknown> = { ...context };
-  for (const slot of LEADING_SLOT_NAMES) {
+  for (const slot of getUnwrappedSlotNames(recordKind)) {
     if (Object.hasOwn(readable, slot)) {
       readable[slot] = unwrapSingleStringValue(readable[slot]);
     }
@@ -563,8 +540,6 @@ const inputsViewCSS = css`
     &:not(:last-child) {
       border-bottom: 1px solid var(--global-border-color-default);
     }
-    // A variable that fails the run is marked at the edge of its row, so the
-    // rows that need the author read apart at a glance.
     &[data-failing] {
       box-shadow: inset 2px 0 0 var(--global-color-danger);
     }
@@ -655,10 +630,8 @@ const inputsViewCSS = css`
 `;
 
 /**
- * The server hands `metadata` back with its ids first. A prompt author reads
- * for attributes and status, so the table lists keys in the order the mapping
- * vocabulary names them, with whatever the vocabulary does not name kept
- * after them.
+ * Orders `metadata` keys as the mapping vocabulary lists them, with other keys
+ * after. The server returns ids first.
  */
 function orderMetadataForReading(
   value: unknown,

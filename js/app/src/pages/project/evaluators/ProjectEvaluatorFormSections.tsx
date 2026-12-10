@@ -111,13 +111,8 @@ export const ProjectEvaluatorAdvancedSection = ({
 };
 
 /**
- * The left definition panel for an LLM project evaluator; the matching-record
- * test bench lives in {@link ProjectEvaluatorScopePanel} and the input
- * mapping in `EvaluatorRecordInputMappingDock`, pinned under this.
- *
- * The layout mirrors the dataset evaluator form: name and description, then
- * target, sampling, and the record filter, then the prompt with the annotation
- * config, then the advanced settings.
+ * The definition fields of an LLM project evaluator: name and description,
+ * scope, the prompt and annotation config, then advanced settings.
  */
 export const ProjectLlmEvaluatorFormSections = (
   scopeProps: ProjectEvaluatorScopeProps
@@ -133,13 +128,9 @@ export const ProjectLlmEvaluatorFormSections = (
 };
 
 /**
- * The left definition panel for a code project evaluator. When authoring code
- * (`codeDefinition` given) it is laid out the same way as
- * {@link ProjectLlmEvaluatorFormSections}: name and description, then the
- * scope, then the code authoring fields. When attaching an existing evaluator
- * there is no name to edit, so a summary card of that evaluator stands in for
- * the name, and the scope follows it. The input mapping is docked under
- * either layout by `EvaluatorRecordInputMappingDock`.
+ * The definition fields of a code project evaluator. With `codeDefinition` it
+ * shows name, description, scope and code fields; without it, a summary of the
+ * attached evaluator and its scope.
  */
 export const ProjectCodeEvaluatorFormSections = ({
   codeEvaluatorName,

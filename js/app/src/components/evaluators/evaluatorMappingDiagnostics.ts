@@ -113,9 +113,8 @@ export function getRecordMappingDiagnostics({
 }
 
 /**
- * The required variables a mapping leaves with nothing to read on any record:
- * no path or text of their own, and no field of the same name to fall back to.
- * An evaluator saved like this fails every time it runs.
+ * Returns the required variables with no path, no text, and no record field
+ * of the same name. An evaluator saved this way fails on every record.
  */
 export function getUnboundRequiredVariables({
   variables,
@@ -139,9 +138,8 @@ export function getUnboundRequiredVariables({
 }
 
 /**
- * One line naming what fails to bind and what that costs: an unresolved
- * required variable errors the evaluation of that record, so no annotation is
- * written.
+ * Returns the message for a required variable or path that reads nothing on
+ * the record.
  */
 export function formatMissingBindingMessage({
   diagnostic,

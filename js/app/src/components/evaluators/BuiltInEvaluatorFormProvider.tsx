@@ -6,8 +6,8 @@ import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext/us
 import type { EvaluatorInputMapping } from "@phoenix/types";
 
 /**
- * One form over a built-in evaluator's arguments, written back to the
- * evaluator store's input mapping on every change and validated on save.
+ * Holds a built-in evaluator's arguments in one form, writes each change to
+ * the evaluator store, and validates the form on save.
  */
 export const BuiltInEvaluatorFormProvider = ({
   children,
@@ -26,8 +26,6 @@ export const BuiltInEvaluatorFormProvider = ({
     mode: "onChange",
   });
   const { subscribe, trigger } = form;
-  // trigger() skips fields that aren't mounted, such as the inactive Path or
-  // Text field of each input.
   useEffect(
     () =>
       store

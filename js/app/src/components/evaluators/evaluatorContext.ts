@@ -13,7 +13,7 @@ import type {
 } from "@phoenix/types";
 import { isStringKeyedObject } from "@phoenix/typeUtils";
 
-/** What the prose of an authoring surface calls one record of this kind. */
+/** The word the UI uses for one record of this kind, such as "example". */
 export function getEvaluatorRecordNoun(
   recordKind: EvaluatorRecordKind
 ): string {
@@ -86,9 +86,8 @@ export function materializeEvaluatorContext({
   const recordMetadata = isStringKeyedObject(source[EVALUATOR_METADATA_SLOT])
     ? source[EVALUATOR_METADATA_SLOT]
     : {};
-  // A sampled record is one whose vocabulary carries values; the store's
-  // default source holds none. A dataset example has no vocabulary, and the
-  // example data the bench edits is always the one the test runs on.
+  // A project record counts as sampled once its metadata has values; the
+  // store's default source has none. A dataset example is always real data.
   const hasSampledRecord =
     recordKind === "dataset" ||
     boundVariables.some(({ name }) => recordMetadata[name] != null);

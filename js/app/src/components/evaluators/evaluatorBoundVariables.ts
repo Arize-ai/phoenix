@@ -5,11 +5,10 @@ import type {
 } from "@phoenix/types";
 
 /**
- * The values a span, trace, or session carries under `metadata`, each read by a
- * mapping entry whose path is `metadata.<name>`. A dataset example's metadata
- * is whatever its author wrote, so it has none of these. Mirrors the server's
- * `phoenix.server.online_eval.bound_variables`, held in sync by
- * `scripts/ci/check_evaluator_bound_variables.py`.
+ * A value a span, trace, or session carries under `metadata`, mapped with the
+ * path `metadata.<name>`. Mirrors the server's
+ * `phoenix.server.online_eval.bound_variables`;
+ * `scripts/ci/check_evaluator_bound_variables.py` keeps the two in sync.
  */
 export type EvaluatorBoundVariable = {
   name: string;
@@ -70,7 +69,7 @@ const TRACE_BOUND_VARIABLES: EvaluatorBoundVariable[] = [
   { name: "trace_id", type: "text" },
 ];
 
-/** Mirrors the server's per-record-kind `<RECORD_KIND>_METADATA_FIELD_NAMES` via the same test as above. */
+/** Mirrors the server's `<RECORD_KIND>_METADATA_FIELD_NAMES`. */
 const SPAN_METADATA_FIELDS: EvaluatorBoundVariable[] = [
   { name: "start_time", type: "text" },
   { name: "end_time", type: "text" },
@@ -97,7 +96,7 @@ const TRACE_METADATA_FIELDS: EvaluatorBoundVariable[] = [
   },
 ];
 
-/** Every key of a `metadata.turns` entry; mirrors the server via the same test. */
+/** The keys of each `metadata.turns` entry. */
 export const SESSION_TURN_FIELDS = [
   "input",
   "output",
@@ -106,7 +105,7 @@ export const SESSION_TURN_FIELDS = [
   "span_id",
 ] as const;
 
-/** Every key of a `metadata.annotations` entry; mirrors the server via the same test. */
+/** The keys of each `metadata.annotations` entry. */
 export const SPAN_ANNOTATION_FIELDS = [
   "label",
   "score",
@@ -141,10 +140,8 @@ const PROJECT_EVALUATOR_RECORD_KINDS = Object.keys(
 ) as ProjectEvaluatorRecordKind[];
 
 /**
- * Ordered for a prompt author: what the record says and measures first, its
- * ids last. An id is the least likely thing to bind into a prompt, and it is
- * what a reader skips past to find the attributes. The server returns them
- * unordered, so the order is this list's to decide.
+ * Returns the record kind's metadata values, attributes first and ids last.
+ * A dataset example has none.
  */
 export function getEvaluatorBoundVariables(
   recordKind: EvaluatorRecordKind
@@ -154,7 +151,7 @@ export function getEvaluatorBoundVariables(
     : BOUND_VARIABLES_BY_RECORD_KIND[recordKind];
 }
 
-/** The record fields beside the vocabulary, after it in reading order. */
+/** Returns the record kind's other `metadata` fields, such as timestamps. */
 export function getEvaluatorMetadataFields(
   recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
@@ -185,8 +182,8 @@ export function getEvaluatorMetadataEntryNames(
 }
 
 /**
- * Drops paths rooted at a `metadata` name the new record kind does not carry —
- * a path that matches nothing fails the evaluation server-side.
+ * Drops paths into `metadata` names the record kind doesn't have. The server
+ * fails an evaluation on a path that matches nothing.
  */
 export function dropOtherRecordKindPathMappings({
   inputMapping,

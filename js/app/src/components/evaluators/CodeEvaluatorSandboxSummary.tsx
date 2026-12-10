@@ -5,8 +5,7 @@ import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEva
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 
 /**
- * The "Sandbox Config" section of a code evaluator form: the selected
- * sandbox's execution settings, to review before saving.
+ * Shows the selected sandbox's execution settings.
  */
 export const CodeEvaluatorSandboxSummary = ({
   selectedSandboxConfig,

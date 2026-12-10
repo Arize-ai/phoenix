@@ -114,7 +114,6 @@ describe("built-in dataset evaluator forms", () => {
     container.remove();
   });
 
-  /** The evaluator's arguments, under the form provider as in the dialog. */
   const render = async ({
     name,
     inputMapping = { pathMapping: {}, literalMapping: {} },

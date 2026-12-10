@@ -119,10 +119,8 @@ const EMPTY_STATE_SUBJECTS: Record<EvaluatorFormKind, string> = {
 const slotNameList = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
- * Where each declared variable is read from on the record, in the form's
- * {@link EvaluatorInputMappingDock}. The dock counts the variables that have
- * nothing to read and reopens when one appears. With no variables declared it
- * says what the section is for instead.
+ * The evaluator's input mapping rows in a collapsible dock, with a count of
+ * the required variables that have nothing to read.
  */
 export const EvaluatorRecordInputMappingDock = ({
   recordKind,
@@ -153,16 +151,13 @@ export const EvaluatorRecordInputMappingDock = ({
       }
       unboundCount={unboundVariables.length}
     >
-      {/* With nothing to map, the empty state says what the section is for
-          instead. */}
       {variables.length > 0 ? (
         <Text size="S" color="text-500">
           {`Map evaluator variables to paths on the ${recordNoun}. Unmapped ${slotNameList.format(getEvaluatorSlotNames(recordKind))} read the ${recordNoun} fields of the same name.`}
         </Text>
       ) : null}
-      {/* Keyed so the rows rebuild against the new record kind rather than
-          carrying the previous one's paths forward, and against a
-          mapping PXI replaced rather than writing the old one back. */}
+      {/* Remount when the record kind changes or PXI replaces the mapping,
+          so the rows don't write stale paths back. */}
       <EvaluatorRecordInputMapping
         key={`${recordKind}:${inputMappingRevision}`}
         recordKind={recordKind}

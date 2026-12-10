@@ -1,8 +1,6 @@
 /**
- * The inputs view renders what `materializeEvaluatorContext` produces, so this
- * only checks what reaches the view: a row per variable with its status,
- * source and value, and the record's context below them. What the materialization binds is pinned
- * where it lives.
+ * Tests what the inputs view renders. What `materializeEvaluatorContext`
+ * binds is tested in `evaluatorContext.test.ts`.
  */
 import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";

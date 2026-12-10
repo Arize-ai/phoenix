@@ -14,11 +14,14 @@ import { RegexEvaluatorCodeBlock } from "@phoenix/components/evaluators/RegexEva
 import { RegexEvaluatorArguments } from "@phoenix/components/evaluators/RegexEvaluatorForm";
 
 /**
- * A built-in evaluator's form, in the pieces the dialog places. All render
- * under a `BuiltInEvaluatorFormProvider`.
+ * The parts of a built-in evaluator's form. Render them under a
+ * `BuiltInEvaluatorFormProvider`.
  */
 type BuiltInEvaluatorFormParts = {
-  /** The arguments read from the example rather than set as options. */
+  /**
+   * The arguments that aren't options. The test bench lists them and won't run
+   * until the required ones have a value.
+   */
   inputVariableNames: readonly string[];
   /** Every argument, in the order of the evaluator function's parameters. */
   Arguments: ComponentType;
@@ -39,7 +42,7 @@ const BUILT_IN_EVALUATOR_FORM_PARTS: Partial<
     CodeBlock: ExactMatchEvaluatorCodeBlock,
   },
   regex: {
-    inputVariableNames: ["text"],
+    inputVariableNames: ["pattern", "text"],
     Arguments: RegexEvaluatorArguments,
     CodeBlock: RegexEvaluatorCodeBlock,
   },

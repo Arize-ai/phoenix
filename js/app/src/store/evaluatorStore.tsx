@@ -167,14 +167,10 @@ export type EvaluatorStoreActions = {
     value: Record<string, unknown>;
   }) => void;
   /**
-   * Switches which kind of record the mapping source describes, resetting it to
-   * that record kind's default.
-   *
-   * Span and session sources are structurally identical, so no setter can infer
-   * the record kind from a source. Callers that change the evaluated target
-   * must say so explicitly, or mapping vocabulary silently keeps naming the old
-   * record. Moving between span, trace and session also drops mapped paths
-   * into metadata only the old record kind carries.
+   * Sets the record kind and resets the mapping source to its default. Span
+   * and session sources look alike, so callers that change the evaluated
+   * target must call this. Switching between span, trace and session also
+   * drops paths into metadata the new kind doesn't have.
    */
   setEvaluatorRecordKind: (recordKind: EvaluatorRecordKind) => void;
   /** Sets a single field of the evaluator mapping source. */

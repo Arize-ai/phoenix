@@ -6,9 +6,8 @@ import { SwitchableEvaluatorInput } from "@phoenix/components/evaluators/Switcha
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 
 /**
- * One input of a built-in dataset evaluator, read from a path on the example
- * or typed in as fixed text, with the same path field as the mapping rows of
- * the other dataset evaluator forms.
+ * An input of a built-in evaluator, set to a path on the example or to fixed
+ * text.
  */
 export function BuiltInEvaluatorInputField({
   variableName,
@@ -17,7 +16,7 @@ export function BuiltInEvaluatorInputField({
   defaultMode,
   isRequired = false,
 }: {
-  /** The evaluator's argument name, which keys both mappings. */
+  /** The evaluator argument this field sets. */
   variableName: string;
   label: string;
   literalPlaceholder: string;

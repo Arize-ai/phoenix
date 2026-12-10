@@ -265,12 +265,9 @@ const TRAILING_ID_LENGTH = 6;
 const MAX_WHOLE_ID_LENGTH = 12;
 
 /**
- * Shortens a record id for display. Long hex ids (span and trace ids) keep
- * their first {@link SHORT_ID_LENGTH} characters. A long dataset example id
- * keeps its last {@link TRAILING_ID_LENGTH} characters after an ellipsis, as
- * `IdTruncate` does, because ids in one dataset often share a prefix and
- * differ only at the end. Other ids, such as session ids, are often readable
- * names and are returned whole.
+ * Shortens a record id for display. Long hex span and trace ids keep their
+ * first characters, long dataset example ids keep their last few after an
+ * ellipsis, and other ids, such as session ids, stay whole.
  */
 export function shortenRecordId({
   recordId,

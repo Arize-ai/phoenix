@@ -12,10 +12,8 @@ const DATASET_EXAMPLE_SLOT_NAMES = [
 export type EvaluatorSlotName = (typeof DATASET_EXAMPLE_SLOT_NAMES)[number];
 
 /**
- * The context fields of a record kind. Left unmapped, a variable reads the
- * context field of the same name, so these are the variables that bind
- * without a mapping. A dataset example also carries its expected output as
- * `reference`.
+ * Returns the record fields that a variable of the same name reads when it
+ * has no mapping. Dataset examples add `reference`.
  */
 export function getEvaluatorSlotNames(
   recordKind: EvaluatorRecordKind

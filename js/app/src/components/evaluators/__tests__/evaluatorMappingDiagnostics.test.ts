@@ -204,8 +204,7 @@ describe("getUnboundRequiredVariables", () => {
   const unmapped = { pathMapping: {}, literalMapping: {} };
 
   it("names a required variable with no path and no field of its name", () => {
-    // A gallery template's `{{context}}` reads nothing until it is mapped;
-    // `input` and `output` read the fields of the same name.
+    // `input` and `output` fall back to record fields; `context` has none.
     expect(
       getUnboundRequiredVariables({
         variables: ["input", "context", "output"],

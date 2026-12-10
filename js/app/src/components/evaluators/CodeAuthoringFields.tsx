@@ -18,10 +18,10 @@ import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import type { CodeEvaluatorLanguage } from "@phoenix/types";
 
 /**
- * The "Evaluator Code" section of a code evaluator form: the section header
- * hosting the compact language and sandbox pickers, the source editor, the
- * output annotation config, and the selected sandbox's settings. Switching language swaps in that language's
- * default source, unless the user has already edited it.
+ * The code fields of a code evaluator form: language and sandbox pickers, the
+ * source editor, the annotation config, and the sandbox's settings. Changing
+ * the language replaces the source with that language's default, unless the
+ * source was edited.
  */
 export const CodeAuthoringFields = ({
   language,
