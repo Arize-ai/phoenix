@@ -324,6 +324,7 @@
             "pages": [
               "docs/phoenix/prompt-engineering/overview-prompts",
               "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
+              "docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision",
               "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
               "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code",
               "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",

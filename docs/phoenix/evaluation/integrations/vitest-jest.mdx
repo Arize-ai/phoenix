@@ -3,6 +3,14 @@ title: "Vitest / Jest"
 description: "Write LLM evaluations as Vitest or Jest tests that record results to Phoenix and gate CI."
 ---
 
+<Danger>
+**TODO [PHX-2207](https://linear.app/arize/issue/PHX-2207):** make this the one Vitest and Jest CI how-to. It covers:
+
+- Move the API and option details to the TypeScript `ci-evals` reference pages and link them
+- Add an "Other ways to evaluate in CI" list that links pytest and Harbor, with when to choose each
+</Danger>
+
+
 `@arizeai/phoenix-client/vitest` and `@arizeai/phoenix-client/jest` let you write evaluations as ordinary test suites — using the `describe` / `test` API you already know — while automatically recording every run to Phoenix as a versioned experiment. LLM calls instrumented with OpenInference appear as child spans of each test's task span, giving you full trace visibility alongside your eval results.
 
 Each `describe()` block becomes a **Phoenix dataset** and a new **experiment**. Each `test()` becomes a **dataset example** plus a recorded **experiment run**. The assertion outcome is captured as a `pass` boolean annotation. Anything you log via `logOutput()`, `logAnnotation()`, `evaluate()`, or `traceEvaluator()` lands on the run and shows up in the Phoenix UI.

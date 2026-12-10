@@ -3,6 +3,15 @@ title: "pytest"
 description: "Write LLM evaluations as ordinary pytest tests that run in CI and record results to Phoenix."
 ---
 
+<Danger>
+**TODO [PHX-2207](https://linear.app/arize/issue/PHX-2207):** make this the one pytest CI how-to. It covers:
+
+- Keep the Evaluate in CI group with one how-to each for pytest, Vitest and Jest, and Harbor
+- Merge the two pytest pages (`eval-ci-with-pytest` and `integrations/pytest`) and redirect the removed URL
+- Add an "Other ways to evaluate in CI" list that links the other CI how-tos, with when to choose each
+</Danger>
+
+
 The Phoenix pytest plugin bridges the gap between your test suite and your evaluation pipeline. You write evaluations as normal `pytest` tests — parametrized, marked, and run just like any other test — and Phoenix records each case as an experiment run so you can track quality over time.
 
 When a test passes, Phoenix records `pass=True`. When it fails, `pass=False`. Because the plugin hooks into pytest's own exit code, your existing CI gate works without any extra configuration.

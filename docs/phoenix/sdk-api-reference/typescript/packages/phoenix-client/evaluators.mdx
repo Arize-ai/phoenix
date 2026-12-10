@@ -3,6 +3,11 @@ title: "Evaluators"
 description: "Manage evaluator definitions and bind them to datasets and projects with @arizeai/phoenix-client"
 ---
 
+<Danger>
+**TODO [PHX-2199](https://linear.app/arize/issue/PHX-2199):** replace "binding" with the product terms: project evaluator, dataset evaluator, and evaluator.
+</Danger>
+
+
 The evaluators module manages shared evaluator definitions and the bindings that attach them to datasets and projects. A definition is shared by every binding that references it, so an update applies everywhere the evaluator is used.
 
 Every helper requires a Phoenix server on 23.0.0 or later. Each one checks the server version before its request and throws against an older server.

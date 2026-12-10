@@ -1,5 +1,9 @@
 # Migrations
 
+## v22.x to v23.0.0
+
+> **TODO [PHX-2206](https://linear.app/arize/issue/PHX-2206):** write the v23 upgrade guide: the removed `evaluatorPreviews` GraphQL mutation, the data migrations (decision state templates, expected outputs, BIGINT annotation IDs, cleanup tasks), the Phoenix 23 requirement of clients 4.0, and the new project evaluator settings.
+
 ## v21.x to v22.0.0
 
 No manual steps are needed. v22 calculates costs for decision and embedding spans.

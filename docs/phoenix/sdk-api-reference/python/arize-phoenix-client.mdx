@@ -285,6 +285,10 @@ new_project = client.projects.create(
 print(f"Created project with ID: {new_project['id']}")
 ```
 
+<Danger>
+**TODO [PHX-2199](https://linear.app/arize/issue/PHX-2199):** replace "binding" with the product terms: project evaluator, dataset evaluator, and evaluator.
+</Danger>
+
 ## Evaluators
 
 Manage shared evaluator definitions and the bindings that run them. A definition is shared by every dataset and project binding that references it, so an update applies everywhere it is used. `client.evaluators` manages definitions, `client.evaluators.dataset_evaluators` binds them to datasets, and `client.evaluators.project_evaluators` runs them on a project's incoming traces.
