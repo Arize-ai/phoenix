@@ -2821,7 +2821,7 @@ class TestStartExperimentWithoutAClient:
             pytest.param(
                 "https://elsewhere.example",
                 None,
-                "The saved TypeSafe key is not sent to a custom Base URL.",
+                "The server's TypeSafe key is not sent to a custom Base URL.",
                 id="saved-key-refused-for-a-custom-base-url",
             ),
             pytest.param(

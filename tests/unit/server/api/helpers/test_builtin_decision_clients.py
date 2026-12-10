@@ -247,7 +247,7 @@ class TestAzureOpenAIDecisions:
         async with db() as session:
             with pytest.raises(
                 BadRequest,
-                match="Saved Azure credentials are not used with a custom Endpoint",
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -286,7 +286,8 @@ class TestAzureOpenAIDecisions:
         monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", AZURE_ENDPOINT)
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="Saved Azure credentials are not used with a custom Endpoint"
+                BadRequest,
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -302,7 +303,8 @@ class TestAzureOpenAIDecisions:
     ) -> None:
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="Saved Azure credentials are not used with a custom Endpoint"
+                BadRequest,
+                match="The server's Azure credentials are not used with a custom Endpoint",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -332,10 +334,12 @@ class TestAzureOpenAIDecisions:
             await client.create(request=REQUEST, tracer=_tracer())
         assert route.calls[0].request.headers["authorization"] == "Bearer azure-key"
 
-    async def test_a_missing_endpoint_names_the_variable(self, db: DbSessionFactory) -> None:
+    async def test_a_missing_endpoint_asks_for_an_admin(self, db: DbSessionFactory) -> None:
         async with db() as session:
             with pytest.raises(
-                BadRequest, match="An Azure endpoint is required for Azure OpenAI decision models"
+                BadRequest,
+                match="The server has no Azure OpenAI endpoint. Ask an admin to set one, or choose "
+                "another model.",
             ):
                 await get_decision_client(
                     provider=GenerativeProviderKey.AZURE_OPENAI,
@@ -382,20 +386,22 @@ class TestFireworksBaseUrl:
 
 class TestMissingConfiguration:
     @pytest.mark.parametrize(
-        "provider,env_var_name",
-        [
-            pytest.param(GenerativeProviderKey.FIREWORKS, "FIREWORKS_API_KEY", id="fireworks"),
-        ],
+        "provider",
+        [pytest.param(GenerativeProviderKey.FIREWORKS, id="fireworks")],
     )
-    async def test_without_a_key_names_the_variable(
+    async def test_without_a_key_asks_for_an_admin(
         self,
         db: DbSessionFactory,
         monkeypatch: pytest.MonkeyPatch,
         provider: GenerativeProviderKey,
-        env_var_name: str,
     ) -> None:
+        monkeypatch.delenv("FIREWORKS_API_KEY", raising=False)
         async with db() as session:
-            with pytest.raises(BadRequest, match=f"Set the {env_var_name} environment variable"):
+            with pytest.raises(
+                BadRequest,
+                match=f"The server has no {provider.value} API key. Ask an admin to add one, or "
+                "choose another model.",
+            ):
                 await get_decision_client(
                     provider=provider,
                     model_name="model",

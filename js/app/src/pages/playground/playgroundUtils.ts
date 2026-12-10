@@ -1347,9 +1347,7 @@ function chatMessageToPromptMessageInput(message: ChatMessage): {
       });
     }
   } else {
-    if (message.content) {
-      content.push({ text: { text: message.content } });
-    }
+    content.push({ text: { text: message.content ?? "" } });
   }
 
   return { role: chatRoleToPromptRole(message.role), content };

@@ -3341,7 +3341,6 @@ CHAT_ENDPOINTS: Mapping[GenerativeProviderKey, BuiltInEndpoint] = dict(
             "openai",
             base_url_env_var="OLLAMA_BASE_URL",
             base_url_required=True,
-            base_url_example="http://localhost:11434/v1",
         ),
         _openai_compatible(GenerativeProviderKey.DEEPSEEK, "https://api.deepseek.com"),
         _openai_compatible(GenerativeProviderKey.XAI, "https://api.x.ai/v1"),

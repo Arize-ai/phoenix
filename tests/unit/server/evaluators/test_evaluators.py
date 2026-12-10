@@ -2847,7 +2847,10 @@ class TestLLMEvaluator:
         result = dict(evaluation_result)
         error = result.pop("error")
         assert isinstance(error, str)
-        assert "No tool calls received from LLM" in error
+        assert error == (
+            "The model replied without picking one of the choices. "
+            "If this keeps happening, try another model."
+        )
         assert result.pop("label") is None
         assert result.pop("score") is None
         assert result.pop("explanation") is None
@@ -2923,14 +2926,19 @@ class TestLLMEvaluator:
         # Parse Eval Result span (has error)
         assert parse_eval_result_span.name == "Parse Eval Result"
         assert parse_eval_result_span.status_code == "ERROR"
-        assert "No tool calls received from LLM" in parse_eval_result_span.status_message
+        assert (
+            "The model replied without picking one of the choices"
+            in parse_eval_result_span.status_message
+        )
         assert len(parse_eval_result_span.events) == 1
         exception_event = dict(parse_eval_result_span.events[0])
         assert exception_event.pop("name") == "exception"
         assert isinstance(exception_event.pop("timestamp"), str)
         event_attributes = dict(exception_event.pop("attributes"))
         assert event_attributes.pop("exception.type") == "ValueError"
-        assert "No tool calls received from LLM" in event_attributes.pop("exception.message")
+        assert "The model replied without picking one of the choices" in event_attributes.pop(
+            "exception.message"
+        )
         assert event_attributes.pop("exception.escaped") == "False"
         assert "Traceback" in event_attributes.pop("exception.stacktrace")
         assert not event_attributes
@@ -2954,14 +2962,18 @@ class TestLLMEvaluator:
         # evaluator span
         assert evaluator_span.name == "Evaluator: correctness"
         assert evaluator_span.status_code == "ERROR"
-        assert "No tool calls received from LLM" in evaluator_span.status_message
+        assert (
+            "The model replied without picking one of the choices" in evaluator_span.status_message
+        )
         assert len(evaluator_span.events) == 1
         exception_event = dict(evaluator_span.events[0])
         assert exception_event.pop("name") == "exception"
         assert isinstance(exception_event.pop("timestamp"), str)
         event_attributes = dict(exception_event.pop("attributes"))
         assert event_attributes.pop("exception.type") == "ValueError"
-        assert "No tool calls received from LLM" in event_attributes.pop("exception.message")
+        assert "The model replied without picking one of the choices" in event_attributes.pop(
+            "exception.message"
+        )
         assert event_attributes.pop("exception.escaped") == "False"
         assert "Traceback" in event_attributes.pop("exception.stacktrace")
         assert not event_attributes
@@ -3443,7 +3455,7 @@ class TestLLMEvaluatorWithoutForcedToolChoice:
         )
         assert request_body["tool_choice"] == {"type": "auto"}
         assert isinstance(result["error"], str)
-        assert "No tool calls received from LLM" in result["error"]
+        assert "The model replied without picking one of the choices" in result["error"]
         assert result["label"] is None
         assert result["score"] is None
 

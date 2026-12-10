@@ -82,9 +82,9 @@ async def get_evaluators(
     dataset_evaluator_ids: Sequence[int],
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
-    experiment_id: int,
+    experiment_id: Optional[int] = None,
     credentials: Sequence[GenerativeCredentialInput] | None = None,
-    sandbox_session_manager: SandboxSessionManager,
+    sandbox_session_manager: Optional[SandboxSessionManager] = None,
     sandbox_runtime: Optional[SandboxRuntimeContext] = None,
 ) -> list[BaseEvaluator]:
     """
@@ -98,7 +98,8 @@ async def get_evaluators(
     ``experiment_id`` partitions the sandbox session key for code evaluators
     so two concurrent experiments using the same evaluator never converge on
     the same provider sandbox. Intra-experiment reuse still amortizes the
-    sandbox warmup across all runs of the same experiment.
+    sandbox warmup across all runs of the same experiment. Without a session manager
+    and an experiment, code evaluators get ephemeral sandboxes, as previews do.
     """
     if not dataset_evaluator_ids:
         return []
@@ -157,7 +158,9 @@ async def get_evaluators(
                     evaluator=str(evaluator.id),
                     experiment_id=experiment_id,
                     replica_id=sandbox_session_manager.replica_id,
-                ),
+                )
+                if sandbox_session_manager is not None and experiment_id is not None
+                else None,
             )
         )
     return evaluators

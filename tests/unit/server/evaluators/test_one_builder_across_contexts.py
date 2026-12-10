@@ -287,7 +287,7 @@ async def test_a_misfit_llm_evaluator_errors_the_same_way_in_every_context(
     assert [name for name, _ in preview_results] == [f"{_NAME}.quality", f"{_NAME}.relevance"]
     assert all(error for _, error in preview_results)
     assert experiment_results == preview_results
-    assert online_error == f"EVALUATOR_RESULT_INVALID: {preview_results[0][1]}"
+    assert online_error == preview_results[0][1]
 
 
 async def test_an_unbuildable_code_sandbox_is_refused_the_same_way_in_every_context(

@@ -725,9 +725,7 @@ class CodeEvaluatorRunner(BaseEvaluator):
 
             if execution.error:
                 _set_masked_status(evaluator_span, StatusCode.ERROR, execution.error, masker)
-                execution_error_exc = SandboxBackendExecutionError(
-                    f"SANDBOX_BACKEND_ERROR: {execution.error}"
-                )
+                execution_error_exc = SandboxBackendExecutionError(execution.error)
                 return self.error_results(
                     name,
                     output_configs,
