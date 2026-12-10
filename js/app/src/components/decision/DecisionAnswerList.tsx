@@ -71,13 +71,13 @@ function ProbabilityBar({
 
 function DistributionRow({
   label,
-  index,
+  description,
   value,
   isChosen,
   barLabel,
 }: {
   label: string;
-  index?: number;
+  description?: string | null;
   value: number | null;
   isChosen: boolean;
   barLabel: string;
@@ -85,11 +85,6 @@ function DistributionRow({
   return (
     <>
       <Flex direction="row" gap="size-75" alignItems="baseline" minWidth={0}>
-        {index != null ? (
-          <Text size="XS" color="text-700" fontFamily="mono">
-            {index}
-          </Text>
-        ) : null}
         <Text
           size="S"
           weight={isChosen ? "heavy" : "normal"}
@@ -98,6 +93,11 @@ function DistributionRow({
         >
           {label}
         </Text>
+        {description ? (
+          <Text size="XS" color="text-700" css={wrapAnywhereCSS}>
+            {description}
+          </Text>
+        ) : null}
       </Flex>
       <ProbabilityBar value={value} label={barLabel} isChosen={isChosen} />
       <Text
@@ -150,8 +150,8 @@ function DecisionAnswerView({ answer }: { answer: NormalizedDecisionAnswer }) {
           {answer.levels.map((level) => (
             <DistributionRow
               key={level.index}
-              index={level.index}
               label={level.label}
+              description={level.description}
               value={level.probability}
               isChosen={nearestLevelIndex === level.index}
               barLabel={`${level.label} probability`}

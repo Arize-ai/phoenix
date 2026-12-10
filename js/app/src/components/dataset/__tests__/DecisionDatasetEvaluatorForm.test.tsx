@@ -56,6 +56,17 @@ vi.mock("relay-runtime", async (importOriginal) => ({
 vi.mock("@phoenix/contexts/NotificationContext", () => ({
   useNotifySuccess: () => notifySuccess,
 }));
+vi.mock(
+  "@phoenix/components/generative/useModelMenuData",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    useModelMenuData: () => ({
+      visibleProviders: [],
+      modelsByProvider: new Map(),
+      customProviders: [],
+    }),
+  })
+);
 vi.mock("@phoenix/contexts/CredentialsContext", () => ({
   useCredentialsContext: (selector: (state: object) => unknown) => selector({}),
 }));

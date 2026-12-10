@@ -37,6 +37,8 @@ export type NormalizedDecisionAnswer =
       levels: Array<{
         index: number;
         label: string;
+        /** What the author wrote the level means, when it adds to the label. */
+        description: string | null;
         probability: number | null;
       }>;
     }
@@ -184,6 +186,19 @@ function getScaleLevelLabel({
   return level.label.trim() || level.description.trim() || String(index);
 }
 
+function getScaleLevelDescription({
+  index,
+  label,
+  question,
+}: {
+  index: number;
+  label: string;
+  question?: DecisionQuestionDraft;
+}): string | null {
+  const description = question?.levels[index]?.description.trim();
+  return description && description !== label ? description : null;
+}
+
 function normalizeScaleAnswer({
   name,
   answer,
@@ -197,6 +212,7 @@ function normalizeScaleAnswer({
   const levels: Array<{
     index: number;
     label: string;
+    description: string | null;
     probability: number | null;
   }> = [];
   if (Array.isArray(answer.probabilities)) {
@@ -214,34 +230,45 @@ function normalizeScaleAnswer({
       } else {
         return;
       }
+      const label = getScaleLevelLabel({
+        index,
+        reportedLabel,
+        legend,
+        question,
+      });
       levels.push({
         index,
-        label: getScaleLevelLabel({ index, reportedLabel, legend, question }),
+        label,
+        description: getScaleLevelDescription({ index, label, question }),
         probability,
       });
     });
   } else if (isStringKeyedObject(answer.probabilities)) {
     for (const [key, rawProbability] of Object.entries(answer.probabilities)) {
       const index = Number(key);
+      const label = getScaleLevelLabel({
+        index,
+        reportedLabel: undefined,
+        legend,
+        question,
+      });
       levels.push({
         index,
-        label: getScaleLevelLabel({
-          index,
-          reportedLabel: undefined,
-          legend,
-          question,
-        }),
+        label,
+        description: getScaleLevelDescription({ index, label, question }),
         probability: toFiniteNumber(rawProbability),
       });
     }
   } else if (question?.type === "scale") {
-    question.levels.forEach((level, index) =>
+    question.levels.forEach((level, index) => {
+      const label = level.label.trim() || level.description.trim();
       levels.push({
         index,
-        label: level.label.trim() || level.description.trim(),
+        label,
+        description: getScaleLevelDescription({ index, label, question }),
         probability: null,
-      })
-    );
+      });
+    });
   }
   levels.sort((left, right) => left.index - right.index);
   return {

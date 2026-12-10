@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3558bbd871c8a3c63583e1d4ddd97561>>
+ * @generated SignedSource<<68be90f32e81e461e6d8d90494b26a48>>
  * @lightSyntaxTransform
  */
 
@@ -209,6 +209,13 @@ return {
                                 "alias": null,
                                 "args": null,
                                 "kind": "ScalarField",
+                                "name": "sequenceNumber",
+                                "storageKey": null
+                              },
+                              {
+                                "alias": null,
+                                "args": null,
+                                "kind": "ScalarField",
                                 "name": "createdAt",
                                 "storageKey": null
                               },
@@ -364,12 +371,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "0d8a6e7ff11fd747ca666ed100f3d01a",
+    "cacheID": "08b72db3bc48c1fb609ac059ac20b1a4",
     "id": null,
     "metadata": {},
     "name": "DeleteDecisionDialogMutation",
     "operationKind": "mutation",
-    "text": "mutation DeleteDecisionDialogMutation(\n  $decisionId: ID!\n) {\n  deleteDecision(input: {decisionId: $decisionId}) {\n    query {\n      ...DecisionsTable_decisions\n    }\n  }\n}\n\nfragment DecisionsTable_decisions on Query {\n  decisions(first: 100) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "mutation DeleteDecisionDialogMutation(\n  $decisionId: ID!\n) {\n  deleteDecision(input: {decisionId: $decisionId}) {\n    query {\n      ...DecisionsTable_decisions\n    }\n  }\n}\n\nfragment DecisionsTable_decisions on Query {\n  decisions(first: 100) {\n    edges {\n      decision: node {\n        id\n        name\n        description\n        createdBy {\n          username\n          profilePictureUrl\n          id\n        }\n        updatedBy {\n          username\n          profilePictureUrl\n          id\n        }\n        version {\n          id\n          sequenceNumber\n          createdAt\n          modelName\n          modelProvider\n        }\n        updatedAt\n        versionCount\n        versionTags {\n          id\n          name\n          decisionVersionId\n        }\n        labels {\n          id\n          name\n          color\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();

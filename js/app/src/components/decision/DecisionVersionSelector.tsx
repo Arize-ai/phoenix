@@ -15,11 +15,11 @@ import {
   SelectChevronUpDownIcon,
   Text,
 } from "@phoenix/components";
-import { IdTruncate } from "@phoenix/components/IdTruncate";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import { TagVersionLabel } from "@phoenix/pages/prompt/PromptVersionTagsList";
 import type { PlaygroundInstanceDecision } from "@phoenix/store/playground";
 
+import type { DecisionVersionSelectorLabelQuery } from "./__generated__/DecisionVersionSelectorLabelQuery.graphql";
 import type { DecisionVersionSelectorVersionsQuery } from "./__generated__/DecisionVersionSelectorVersionsQuery.graphql";
 
 /**
@@ -52,7 +52,9 @@ export function DecisionVersionSelector({
             {decision.tag}
           </TagVersionLabel>
         ) : (
-          <IdTruncate id={decision.versionId} />
+          <Suspense fallback={<Loading size="S" />}>
+            <DecisionVersionLabel versionId={decision.versionId} />
+          </Suspense>
         )}
         <SelectChevronUpDownIcon />
       </Button>
@@ -67,6 +69,30 @@ export function DecisionVersionSelector({
         </Suspense>
       </MenuContainer>
     </MenuTrigger>
+  );
+}
+
+/** The version's number within its decision, as the version lists show it. */
+function DecisionVersionLabel({ versionId }: { versionId: string }) {
+  const data = useLazyLoadQuery<DecisionVersionSelectorLabelQuery>(
+    graphql`
+      query DecisionVersionSelectorLabelQuery($versionId: ID!) {
+        version: node(id: $versionId) {
+          ... on DecisionVersion {
+            sequenceNumber
+          }
+        }
+      }
+    `,
+    { versionId },
+    { fetchPolicy: "store-or-network" }
+  );
+  return (
+    <Text fontFamily="mono">
+      {data.version.sequenceNumber == null
+        ? null
+        : `v${data.version.sequenceNumber}`}
+    </Text>
   );
 }
 
@@ -96,6 +122,7 @@ function DecisionVersionList({
               edges {
                 version: node {
                   id
+                  sequenceNumber
                   description
                   modelName
                   createdAt
@@ -150,11 +177,13 @@ function DecisionVersionList({
             <MenuItem
               key={version.id}
               id={`version:${version.id}`}
-              textValue={version.id}
+              textValue={`v${version.sequenceNumber}`}
             >
               <Flex direction="column">
                 <Flex alignItems="center" gap="size-100">
-                  <IdTruncate id={version.id} textProps={{ size: "S" }} />
+                  <Text size="S" fontFamily="mono">
+                    {`v${version.sequenceNumber}`}
+                  </Text>
                   {index === 0 ? <Text size="S">(latest)</Text> : null}
                 </Flex>
                 <Text size="XS" color="text-700">
