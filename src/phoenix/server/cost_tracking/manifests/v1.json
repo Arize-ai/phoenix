@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-09T13:08:52Z",
-  "models_sha256": "871813b9ca12ae6c980bd50a83060e151e1a77a4c5ab7e21a208426e6800b285",
+  "generated_at": "2026-12-10T13:09:26Z",
+  "models_sha256": "ca21798e9a613df26213f36871fa420995900f4d59cc2a8758ecde331c4c2999",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -17252,17 +17252,17 @@
       "provider": "together",
       "token_prices": [
         {
-          "base_rate": 1.4e-6,
+          "base_rate": 1.26e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 4.4e-6,
+          "base_rate": 3.96e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 2.6e-7,
+          "base_rate": 2.34e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
