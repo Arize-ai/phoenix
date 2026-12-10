@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Optional, TypeAlias
 
 from sqlalchemy import Row, and_, delete, exists, literal, select, update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -47,6 +48,8 @@ from phoenix.server.types import CanPutItem, DbSessionFactory
 
 if TYPE_CHECKING:
     from phoenix.server.daemons.experiment_runner import ExperimentRunner
+
+logger = logging.getLogger(__name__)
 
 _MAX_YIELD_RETRIES_PER_CHUNK = 5
 _YIELD_RETRY_DELAY_SECONDS = 0.05
@@ -879,9 +882,14 @@ async def execute_dataset_delete(
             event_queue.put(ProjectDeleteEvent(sorted_project_ids))
         event_queue.put(DatasetDeleteEvent((deleted_dataset.dataset.id,)))
     if deleted_dataset.eval_trace_ids:
-        await delete_standalone_traces_by_trace_id(
-            db,
-            deleted_dataset.eval_trace_ids,
-            event_queue=event_queue,
-        )
+        try:
+            await delete_standalone_traces_by_trace_id(
+                db,
+                deleted_dataset.eval_trace_ids,
+                event_queue=event_queue,
+            )
+        except SQLAlchemyError:
+            logger.exception(
+                "Failed to clean up eval traces for dataset %s", deleted_dataset.dataset.id
+            )
     return deleted_dataset

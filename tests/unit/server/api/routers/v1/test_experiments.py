@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, timezone
 from io import StringIO
 from secrets import token_hex
@@ -9,6 +10,7 @@ import pandas as pd
 import pytest
 from httpx2 import HTTPStatusError
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 from strawberry.relay import GlobalID
 
@@ -2173,6 +2175,74 @@ async def test_delete_experiment_deletes_sdk_eval_traces_while_preserving_evalua
     async with db() as session:
         assert await session.get(models.Trace, sdk_trace_rowid) is None
         assert await session.get(models.Trace, sink_trace_rowid) is not None
+
+
+async def test_delete_experiment_returns_no_content_and_logs_when_the_trace_drain_fails(
+    httpx_client: httpx2.AsyncClient,
+    simple_dataset: Any,
+    db: DbSessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    now_time = datetime.now(timezone.utc)
+    created = (
+        await httpx_client.post(
+            f"v1/datasets/{GlobalID('Dataset', '0')}/experiments",
+            json={"version_id": None, "repetitions": 1},
+        )
+    ).json()["data"]
+    experiment_gid = GlobalID.from_id(created["id"])
+    experiment_rowid = from_global_id_with_expected_type(experiment_gid, "Experiment")
+    async with db() as session:
+        sdk_evaluators_project = models.Project(name="evaluators")
+        session.add(sdk_evaluators_project)
+        await session.flush()
+        sdk_trace = models.Trace(
+            project_rowid=sdk_evaluators_project.id,
+            trace_id=f"rest-exp-drain-fails-{token_hex(8)}",
+            start_time=now_time,
+            end_time=now_time,
+        )
+        experiment_run = models.ExperimentRun(
+            experiment_id=experiment_rowid,
+            dataset_example_id=0,
+            repetition_number=1,
+            output={"output": "first"},
+            start_time=now_time,
+            end_time=now_time,
+        )
+        session.add_all([sdk_trace, experiment_run])
+        await session.flush()
+        session.add(
+            models.ExperimentRunAnnotation(
+                experiment_run_id=experiment_run.id,
+                name="sdk-eval",
+                annotator_kind="CODE",
+                score=1.0,
+                trace_id=sdk_trace.trace_id,
+                metadata_={},
+                start_time=now_time,
+                end_time=now_time,
+            )
+        )
+
+    async def _failing_drain(*args: Any, **kwargs: Any) -> None:
+        raise OperationalError("DELETE FROM traces", {}, Exception("drain failed"))
+
+    monkeypatch.setattr(experiments_router, "delete_traces", _failing_drain)
+    with caplog.at_level(logging.ERROR, logger=experiments_router.__name__):
+        response = await httpx_client.delete(f"v1/experiments/{experiment_gid}")
+    assert response.status_code == 204
+    [log_record] = [
+        record for record in caplog.records if record.name == experiments_router.__name__
+    ]
+    assert log_record.getMessage() == (
+        f"Failed to clean up eval traces for experiment {experiment_rowid}"
+    )
+    assert log_record.exc_info is not None
+    assert "drain failed" in str(log_record.exc_info[1])
+    async with db() as session:
+        assert await session.get(models.Experiment, experiment_rowid) is None
 
 
 async def _infer_project_kind(session: AsyncSession, project_id: int) -> str:
