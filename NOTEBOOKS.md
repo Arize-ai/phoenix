@@ -62,8 +62,6 @@ We want to remove more notebooks to reduce maintenance. Start with those not ref
 - [tutorials/experiments/running_experiments_with_repetitions.ipynb](tutorials/experiments/running_experiments_with_repetitions.ipynb)
 - [tutorials/experiments/summarization.ipynb](tutorials/experiments/summarization.ipynb)
 - [tutorials/experiments/txt2sql.ipynb](tutorials/experiments/txt2sql.ipynb)
-- [tutorials/guardrails/designing_realtime_guardrails.ipynb](tutorials/guardrails/designing_realtime_guardrails.ipynb)
-- [tutorials/guardrails/jailbreak_and_prompt_injection_defense.ipynb](tutorials/guardrails/jailbreak_and_prompt_injection_defense.ipynb)
 - [tutorials/integrations/amazon_bedrock_agents_tracing_and_evals.ipynb](tutorials/integrations/amazon_bedrock_agents_tracing_and_evals.ipynb)
 - [tutorials/integrations/evaluating_traces_cleanlabTLM.ipynb](tutorials/integrations/evaluating_traces_cleanlabTLM.ipynb)
 - [tutorials/llm_ops_overview.ipynb](tutorials/llm_ops_overview.ipynb)
