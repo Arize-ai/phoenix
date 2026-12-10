@@ -134,6 +134,22 @@ describe("getEvaluatorMappingDiagnostics", () => {
     ]);
   });
 
+  it("flags an optional variable whose mapped path matches nothing", () => {
+    expect(
+      getEvaluatorMappingDiagnostics({
+        context: { output: "answer", metadata: {} },
+        pathMapping: { threshold: "metadata.absent" },
+        variables: ["output", "threshold"],
+        requiredVariables: ["output"],
+      })[1]
+    ).toEqual({
+      variable: "threshold",
+      path: "metadata.absent",
+      status: "missing",
+      source: "path",
+    });
+  });
+
   // An unmapped variable binds from a top-level field of the same name, never
   // by walking into the context, which is what the server does when it runs.
   it("does not resolve an unmapped variable by walking into the context", () => {

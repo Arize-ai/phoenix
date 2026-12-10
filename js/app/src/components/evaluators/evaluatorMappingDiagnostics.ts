@@ -44,12 +44,14 @@ export function getEvaluatorMappingDiagnostics({
     const mappedPath = pathMapping[variable];
     if (mappedPath != null) {
       // An empty context can't verify a path, so it is "unverified", not missing.
+      // A mapped path that matches nothing fails the run even for an optional
+      // parameter, since the server resolves every mapped path.
       const resolution = resolveEvaluatorPath({ source, path: mappedPath });
       const status =
         resolution.status === "unverifiable"
           ? "unverified"
           : resolution.status === "unresolved"
-            ? missingStatus(variable)
+            ? "missing"
             : resolution.status;
       // The server still resolves the path (and fails if it matches nothing),
       // then overrides the value with the literal.

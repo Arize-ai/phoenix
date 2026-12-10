@@ -8,7 +8,6 @@ import type { EditorView } from "@codemirror/view";
 import { css } from "@emotion/react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import { Text } from "@phoenix/components";
 import type { DSLFilterConditionValidationResult } from "@phoenix/components/filter/DSLFilterConditionField";
 import { DSLFilterConditionField } from "@phoenix/components/filter/DSLFilterConditionField";
 import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
@@ -248,9 +247,6 @@ export function EvaluatorPathField({
 
   const validatePath = useCallback(
     async (path: string): Promise<DSLFilterConditionValidationResult> => {
-      if (isInvalid) {
-        return { isValid: false, errorMessage };
-      }
       const error = getEvaluatorPathError({
         source: mappingSource,
         path,
@@ -265,7 +261,7 @@ export function EvaluatorPathField({
       }
       return { isValid: false, errorMessage: error.errorMessage };
     },
-    [mappingSource, hasSampledRecord, isInvalid, errorMessage]
+    [mappingSource, hasSampledRecord]
   );
 
   const getErrorRange = useCallback(
@@ -275,37 +271,29 @@ export function EvaluatorPathField({
     [mappingSource, hasSampledRecord]
   );
 
-  // DSLFilterConditionField treats a blank path as valid, so it never shows
-  // the form's required error.
   return (
-    <>
-      <DSLFilterConditionField
-        className="evaluator-path-field"
-        css={evaluatorPathFieldCSS}
-        aria-label={ariaLabel}
-        subjectLabel="path"
-        leadingVisual={null}
-        placeholder={placeholder}
-        value={value}
-        onChange={onChange}
-        completions={NO_COMPLETIONS}
-        completionSources={completionSources}
-        extensions={evaluatorPathFieldKeys}
-        selectOnOpen
-        validateCondition={validatePath}
-        validationRetryKey={blurCount}
-        onFocusChange={handleFocusChange}
-        getErrorRange={getErrorRange}
-        // The field holds the stored path itself, so there is no separate
-        // applied value for a settled path to publish.
-        onValidCondition={noop}
-      />
-      {isInvalid && errorMessage ? (
-        <Text size="XS" color="danger">
-          {errorMessage}
-        </Text>
-      ) : null}
-    </>
+    <DSLFilterConditionField
+      className="evaluator-path-field"
+      css={evaluatorPathFieldCSS}
+      aria-label={ariaLabel}
+      subjectLabel="path"
+      leadingVisual={null}
+      placeholder={placeholder}
+      value={value}
+      onChange={onChange}
+      completions={NO_COMPLETIONS}
+      completionSources={completionSources}
+      extensions={evaluatorPathFieldKeys}
+      selectOnOpen
+      validateCondition={validatePath}
+      validationRetryKey={blurCount}
+      onFocusChange={handleFocusChange}
+      getErrorRange={getErrorRange}
+      // The field holds the stored path itself, so there is no separate
+      // applied value for a settled path to publish.
+      onValidCondition={noop}
+      invalidMessage={isInvalid && errorMessage ? errorMessage : null}
+    />
   );
 }
 
