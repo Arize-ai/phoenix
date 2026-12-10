@@ -77,6 +77,16 @@ export function PlaygroundRunButton() {
   const isRunning = usePlaygroundContext((state) =>
     state.instances.some((instance) => instance.activeRunId != null)
   );
+  // A recorded dataset run keeps going on the server when the browser lets go
+  // of it, so Stop waits for the experiment ids it has to stop.
+  const isAwaitingRunExperiments = usePlaygroundContext(
+    (state) =>
+      state.runExampleIds == null &&
+      state.instances.some(
+        (instance) =>
+          instance.activeRunId != null && instance.experiment == null
+      )
+  );
   // An invalid decision prompt is refused with its first problem as the
   // reason, since the error may sit in a collapsed card.
   const blockedReason = usePlaygroundContext((state) =>
@@ -99,6 +109,7 @@ export function PlaygroundRunButton() {
 
   const hasDataset =
     resolvePlaygroundDatasetId({ searchParams, storeDatasetId }) != null;
+  const canStop = !hasDataset || !isAwaitingRunExperiments;
 
   const isEditingExamples = usePlaygroundExampleEditing(
     (session) => session.mode !== "read"
@@ -114,7 +125,9 @@ export function PlaygroundRunButton() {
 
   const toggleRunning = useCallback(() => {
     if (isRunning) {
-      cancelPlaygroundRun({ instances, cancelPlaygroundInstances });
+      if (canStop) {
+        cancelPlaygroundRun({ instances, cancelPlaygroundInstances });
+      }
     } else if (canRun && blockedReason == null) {
       runPlaygroundInstances();
     }
@@ -122,6 +135,7 @@ export function PlaygroundRunButton() {
     blockedReason,
     isRunning,
     canRun,
+    canStop,
     cancelPlaygroundInstances,
     cancelPlaygroundRun,
     runPlaygroundInstances,
@@ -149,7 +163,7 @@ export function PlaygroundRunButton() {
         <Icon svg={isRunning ? <Icons.Loading /> : <Icons.PlayCircle />} />
       }
       size="S"
-      isDisabled={!isRunning && !canRun}
+      isDisabled={isRunning ? !canStop : !canRun}
       onPress={() => {
         toggleRunning();
       }}

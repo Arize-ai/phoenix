@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<6bb5c360462a1d932c58dad11eae6f17>>
+ * @generated SignedSource<<671a656b91112834d21527ed856c64ae>>
  * @lightSyntaxTransform
  */
 
@@ -66,6 +66,7 @@ export type ExperimentsTableFragment$data = {
     readonly maxScore: number | null;
     readonly minScore: number | null;
   }>;
+  readonly experimentCount: number;
   readonly experiments: {
     readonly edges: ReadonlyArray<{
       readonly experiment: {
@@ -304,6 +305,13 @@ return {
   "name": "ExperimentsTableFragment",
   "selections": [
     (v1/*:: as any*/),
+    {
+      "alias": null,
+      "args": null,
+      "kind": "ScalarField",
+      "name": "experimentCount",
+      "storageKey": null
+    },
     {
       "alias": null,
       "args": null,
@@ -806,6 +814,6 @@ return {
 };
 })();
 
-(node as any).hash = "aadfef5f43f7b1cd4947b1bc85769cc8";
+(node as any).hash = "5f94a1d828f4d0f13931f906b88a5a0b";
 
 export default node;
