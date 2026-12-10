@@ -90,10 +90,7 @@ class InlineCodeEvaluatorInput:
         """Freeze the drafted code and its sandbox configuration into a definition."""
         language = self.language.value
         if self.sandbox_config_id is None:
-            raise BadRequest(
-                f"No sandbox configuration selected for language '{language}'. "
-                "Choose a sandbox configuration before testing this evaluator."
-            )
+            raise BadRequest("Select a sandbox before running this code evaluator.")
         try:
             sandbox_config_id = from_global_id_with_expected_type(
                 self.sandbox_config_id, "SandboxConfig"
