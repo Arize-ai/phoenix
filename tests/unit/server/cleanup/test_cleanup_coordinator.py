@@ -22,7 +22,9 @@ from phoenix.db.types.annotation_configs import (
 )
 from phoenix.db.types.evaluators import InputMapping
 from phoenix.db.types.identifier import Identifier
+from phoenix.server.api.dataloaders.evaluation_queues import RATE_WINDOW
 from phoenix.server.api.exceptions import Conflict, NotFound
+from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
 from phoenix.server.app import _db
 from phoenix.server.cleanup.coordinator import (
     _CLEANUP_STEP_ADVISORY_LOCK_ID,
@@ -50,6 +52,10 @@ from phoenix.server.dml_event import SpanDeleteEvent
 from phoenix.server.online_eval.clock import current_database_time
 from phoenix.server.online_eval.coordinator import (
     EvalWorkCoordinator,
+)
+from phoenix.server.online_eval.evaluation_activity import (
+    load_evaluation_activity,
+    load_queue_flow,
 )
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.schemas import Span, SpanContext, SpanKind, SpanStatusCode
@@ -889,6 +895,106 @@ class TestBatchedClear:
             loaded_error_unit = await session.get(models.EvalSessionWorkUnit, error_unit_id)
             assert loaded_error_unit is not None
             assert loaded_error_unit.status == "ERROR"
+
+    @pytest.mark.parametrize("final_status", ["DONE", "FILTERED_OUT", "SAMPLED_OUT"])
+    async def test_range_clear_does_not_count_reset_session_decisions_as_removed_from_the_queue(
+        self, db: DbSessionFactory, final_status: models.EvalWorkStatus
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        decided_at = now - timedelta(hours=3)
+        async with db() as session:
+            project = await _add_project(session, name=f"reset-not-removed-{token_hex(4)}")
+            trace_project = models.Project(name=f"eval-sink-{token_hex(4)}")
+            session.add(trace_project)
+            await session.flush()
+            session_binding = await _bind_evaluator_trace_project(
+                session, trace_project, host_project=project, evaluation_target="SESSION"
+            )
+            project_session = await _add_project_session(
+                session, project, start_time=now - timedelta(hours=5)
+            )
+            for started_ago in (timedelta(hours=5), timedelta(hours=4)):
+                trace = await _add_trace(
+                    session, project, project_session=project_session, start_time=now - started_ago
+                )
+                await _add_span(session, trace=trace, start_time=now - started_ago)
+            session.add(
+                models.EvalSessionWorkUnit(
+                    project_session_rowid=project_session.id,
+                    project_evaluator_id=session_binding.id,
+                    decided_through=now - timedelta(hours=4),
+                    status=final_status,
+                    attempts=1 if final_status == "DONE" else 0,
+                    created_at=decided_at - timedelta(minutes=10)
+                    if final_status == "DONE"
+                    else decided_at,
+                    updated_at=decided_at,
+                )
+            )
+            await session.flush()
+            project_id = project.id
+            session_binding_id = session_binding.id
+
+        async def read_bins() -> dict[datetime, tuple[int, int, int]]:
+            """Each hour's net queue change, removed count and queue size."""
+            activity = await load_evaluation_activity(
+                db,
+                project_id=project_id,
+                start=now - timedelta(hours=6),
+                end=now + timedelta(hours=1),
+                time_bins=TimeBucketSpec(),
+                read_queue_size=True,
+            )
+            return {
+                activity_bin.timestamp: (
+                    sum(
+                        group.added_count
+                        - group.evaluated_count
+                        - group.failed_count
+                        - group.removed_count
+                        for group in activity_bin.groups
+                    ),
+                    sum(group.removed_count for group in activity_bin.groups),
+                    activity_bin.queue_size,
+                )
+                for activity_bin in activity.series
+            }
+
+        bins_before_clear = await read_bins()
+        await _clear_project(
+            db,
+            project_id,
+            start_time=now - timedelta(hours=6),
+            end_time=now - timedelta(hours=4, minutes=30),
+        )
+        cleared_at = datetime.now(timezone.utc)
+        bins_after_clear = await read_bins()
+        flow = await load_queue_flow(
+            db,
+            project_id=project_id,
+            start=cleared_at - RATE_WINDOW,
+            end=cleared_at + timedelta(minutes=1),
+        )
+
+        async with db() as session:
+            assert (
+                await session.scalar(
+                    select(models.EvalSessionWorkUnit.status).where(
+                        models.EvalSessionWorkUnit.project_evaluator_id == session_binding_id
+                    )
+                )
+                == "DROPPED"
+            )
+        assert (flow.added, flow.completed, flow.removed) == (0, 0, 0)
+        clear_bin = max(timestamp for timestamp in bins_after_clear if timestamp <= cleared_at)
+        assert bins_after_clear[clear_bin][1] == 0
+        assert {
+            timestamp: (net, queue_size)
+            for timestamp, (net, _, queue_size) in bins_after_clear.items()
+        } == {
+            timestamp: (net, queue_size)
+            for timestamp, (net, _, queue_size) in bins_before_clear.items()
+        }
 
     async def test_range_clear_deletes_span_drained_trace_in_same_step_as_session_reset(
         self, db: DbSessionFactory
