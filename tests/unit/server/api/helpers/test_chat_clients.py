@@ -2315,7 +2315,10 @@ class TestResolveProviderApiKey:
             type="openai", base_url="https://api.openai.com/v1", openai_api_type="chat_completions"
         )
         async with db() as session:
-            with pytest.raises(BadRequest, match="An API key is required for OpenAI models"):
+            with pytest.raises(
+                BadRequest,
+                match="The server has no OpenAI API key. Ask an admin to add one, or choose another model.",
+            ):
                 await _builtin_chat_config(
                     GenerativeProviderKey.OPENAI,
                     _builtin_sdk_fields_from_connection(ModelProvider.OPENAI, connection),
@@ -2477,13 +2480,30 @@ class TestBuiltInProvidersResolveToProviderConfigs:
     """A built-in provider is the config a custom provider would store, resolved from
     the run, secrets, and environment, so its client is built the same way."""
 
+    async def test_ollama_without_a_base_url_asks_for_an_admin(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
+        async with db() as session:
+            with pytest.raises(
+                BadRequest,
+                match="The server has no Ollama base URL. Ask an admin to set one, or choose "
+                "another model.",
+            ):
+                await get_chat_client(
+                    model_provider=ModelProvider.OLLAMA,
+                    model_name="llama3",
+                    session=session,
+                    decrypt=lambda value: value,
+                )
+
     async def test_a_key_is_required_only_at_the_providers_own_host(
         self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.delenv("ZAI_API_KEY", raising=False)
         monkeypatch.delenv("ZAI_BASE_URL", raising=False)
         async with db() as session:
-            with pytest.raises(BadRequest, match="An API key is required for Z.ai models"):
+            with pytest.raises(BadRequest, match="The server has no Z.ai API key"):
                 await get_chat_client(
                     model_provider=ModelProvider.ZAI,
                     model_name="model",

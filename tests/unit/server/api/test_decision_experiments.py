@@ -276,6 +276,27 @@ async def test_examples_that_cannot_be_asked_stop_the_run_before_it_starts(
         assert await session.scalar(select(func.count(models.Experiment.id))) == 0
 
 
+async def test_a_decision_without_a_key_points_to_the_api_keys_menu(
+    gql_client: AsyncGraphQLClient,
+    db: DbSessionFactory,
+    benchmark_dataset: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    variables = run_input(
+        benchmark_dataset,
+        connection={"builtIn": {"providerKey": "TYPESAFE"}},
+        modelName="jev-latest",
+    )
+    with pytest.raises(
+        Exception,
+        match="TypeSafe needs an API key. Add one under API Keys, or choose another model.",
+    ):
+        await collect(gql_client, variables)
+    async with db() as session:
+        assert await session.scalar(select(func.count(models.Experiment.id))) == 0
+
+
 async def test_a_run_records_the_saved_version_it_was_copied_from(
     gql_client: AsyncGraphQLClient,
     db: DbSessionFactory,

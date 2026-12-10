@@ -47,6 +47,7 @@ from phoenix.db.types.model_provider import ModelProvider
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound
+from phoenix.server.api.helpers.builtin_providers import MissingProviderKeyError
 from phoenix.server.api.helpers.chat_clients import (
     ChatClient,
     get_chat_client,
@@ -243,15 +244,18 @@ class Subscription:
         )
         headers = cast(dict[str, str], input.headers) if input.headers else None
         async with info.context.db() as session:
-            llm_client = await get_chat_client(
-                model_provider=model_provider,
-                model_name=input.prompt_version.model_name,
-                session=session,
-                decrypt=info.context.decrypt,
-                credentials=input.credentials,
-                connection=connection,
-                headers=headers,
-            )
+            try:
+                llm_client = await get_chat_client(
+                    model_provider=model_provider,
+                    model_name=input.prompt_version.model_name,
+                    session=session,
+                    decrypt=info.context.decrypt,
+                    credentials=input.credentials,
+                    connection=connection,
+                    headers=headers,
+                )
+            except MissingProviderKeyError as error:
+                raise error.to_playground_error() from error
             await get_or_create_playground_project_id(session)
 
         not_started: deque[tuple[RepetitionNumber, ChatStream]] = deque(
@@ -409,13 +413,16 @@ async def _resolve_decision_task(
         )
         if await session.get(models.DecisionVersion, decision_version_id) is None:
             raise NotFound(f"Decision version not found: {task.decision_version_id}")
-    client = await task.connection.resolve_client(
-        model_name=task.model_name,
-        session=session,
-        decrypt=info.context.decrypt,
-        allowed_provider_names=info.context.allowed_provider_names,
-        credentials=credentials,
-    )
+    try:
+        client = await task.connection.resolve_client(
+            model_name=task.model_name,
+            session=session,
+            decrypt=info.context.decrypt,
+            allowed_provider_names=info.context.allowed_provider_names,
+            credentials=credentials,
+        )
+    except MissingProviderKeyError as error:
+        raise error.to_playground_error() from error
     failures: list[str] = []
     for revision in revisions:
         try:
@@ -601,12 +608,16 @@ async def _stream_experiments_over_dataset(
                     subscribe=True,
                 )
                 streams.append((experiment_id, experiment_stream))
-        except BaseException:
+        except BaseException as error:
             # The run is all-or-nothing from the user's side: if a later task fails to
             # start, stop the ones already running rather than leave a partial run
             # going in the background that nothing is streaming.
             for experiment in experiments:
                 await runner.stop_experiment(experiment.id)
+            # Dataset evaluators were built before the experiments were created, so a
+            # missing key here is the task's own model.
+            if isinstance(error, MissingProviderKeyError):
+                raise error.to_playground_error() from error
             raise
         merge_task = asyncio.create_task(_merge_experiment_streams(streams, send_stream))
         # Stream results until every experiment closes its stream (completion or stop)

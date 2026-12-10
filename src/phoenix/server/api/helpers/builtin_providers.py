@@ -54,7 +54,6 @@ class BuiltInEndpoint:
     base_url_env_var: Optional[str] = None
     default_base_url: Optional[str] = None
     base_url_required: bool = False
-    base_url_example: Optional[str] = None
     base_url_drops_v1: bool = False
     """Strip a trailing ``/v1`` when ``base_url_env_var`` is shared with an OpenAI-compatible
     ``.../v1`` chat endpoint but this SDK appends ``/v1/...`` itself."""
@@ -63,6 +62,28 @@ class BuiltInEndpoint:
     provider's own destination, not a custom one."""
     organization_env_var: Optional[str] = None
     project_env_var: Optional[str] = None
+
+
+class MissingProviderKeyError(BadRequest):
+    """No API key reaches a built-in provider that needs one.
+
+    The message is for a reader who can't enter a key, such as one reading an online
+    evaluator's last error. A playground run on this provider raises
+    ``to_playground_error()`` instead, since the playground's API Keys menu lists it.
+    """
+
+    def __init__(self, provider_label: str) -> None:
+        super().__init__(
+            f"The server has no {provider_label} API key. Ask an admin to add one, or choose "
+            "another model."
+        )
+        self.provider_label = provider_label
+
+    def to_playground_error(self) -> BadRequest:
+        return BadRequest(
+            f"{self.provider_label} needs an API key. Add one under API Keys, or choose another "
+            "model."
+        )
 
 
 def credential_env_vars(provider_key: GenerativeProviderKey) -> tuple[str, ...]:
@@ -231,21 +252,24 @@ async def resolve_builtin_config(
     credentials: Sequence[GenerativeCredentialInput] | None,
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
-    models_label: str = "models",
 ) -> BuiltInConfig:
     """Resolve ``endpoint`` into a provider config using request overrides, DB secrets,
-    and env vars."""
+    and env vars.
+
+    Raises:
+        BadRequest: The provider needs a base URL and none is set, or the request's URL or
+            credentials can't be used.
+        MissingProviderKeyError: The provider needs an API key and none is set.
+    """
     client_base_url = (base_url or "").strip() or None
     server_base_url = (
         getenv(endpoint.base_url_env_var) if endpoint.base_url_env_var else None
     ) or endpoint.default_base_url
     resolved = client_base_url or server_base_url
     if resolved is None and endpoint.base_url_required:
-        example = f" (e.g., {endpoint.base_url_example})" if endpoint.base_url_example else ""
         raise BadRequest(
-            f"A base URL is required for {endpoint.label} {models_label}. Set the "
-            f"{endpoint.base_url_env_var} environment variable{example} or use a custom "
-            "provider."
+            f"The server has no {endpoint.label} base URL. Ask an admin to set one, or choose "
+            "another model."
         )
     if resolved is not None:
         resolved = checked_base_url(resolved).rstrip("/")
@@ -267,11 +291,7 @@ async def resolve_builtin_config(
             provider_label=endpoint.label,
         )
         if not api_key and _requires_key(endpoint, resolved):
-            raise BadRequest(
-                f"An API key is required for {endpoint.label} {models_label}. Set the "
-                f"{endpoint.api_key_env_vars[0]} environment variable or use a custom "
-                "provider."
-            )
+            raise MissingProviderKeyError(endpoint.label)
     auth = AuthenticationMethodApiKey(api_key=api_key or PLACEHOLDER_API_KEY)
 
     if endpoint.sdk == "openai":
@@ -315,7 +335,6 @@ async def resolve_azure_openai_config(
     credentials: Sequence[GenerativeCredentialInput] | None,
     session: AsyncSession,
     decrypt: Callable[[bytes], bytes],
-    models_label: str = "models",
 ) -> AzureOpenAICustomProviderConfig:
     """Resolve built-in Azure OpenAI from the request, stored secrets, and environment.
 
@@ -330,8 +349,6 @@ async def resolve_azure_openai_config(
         credentials: Request credentials, checked before stored secrets and the environment.
         session: Database session used to read stored secrets.
         decrypt: Decrypts a stored secret.
-        models_label: Noun in the missing-endpoint error, such as ``models`` or
-            ``decision models``.
 
     Returns:
         An Azure config whose client posts to ``{endpoint}/openai/v1/``.
@@ -364,8 +381,8 @@ async def resolve_azure_openai_config(
     azure_endpoint = endpoint_override or server_endpoint
     if not azure_endpoint:
         raise BadRequest(
-            f"An Azure endpoint is required for Azure OpenAI {models_label}. "
-            "Set the AZURE_OPENAI_ENDPOINT environment variable or use a custom provider."
+            "The server has no Azure OpenAI endpoint. Ask an admin to set one, or choose "
+            "another model."
         )
     return AzureOpenAICustomProviderConfig(
         azure_openai_authentication_method=AuthenticationMethodApiKey(api_key=api_key)

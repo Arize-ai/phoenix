@@ -15,6 +15,7 @@ from phoenix.db.types.prompts import PromptTemplateFormat
 from phoenix.server.api.auth import IsLocked, IsNotReadOnly, IsNotViewer
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound
+from phoenix.server.api.helpers.builtin_providers import MissingProviderKeyError
 from phoenix.server.api.helpers.decision_clients import (
     DecisionClient,
     DecisionRequest,
@@ -194,6 +195,8 @@ class DecisionMutationMixin:
                 )
             except UnreadableCustomProviderError as error:
                 client_error = error
+            except MissingProviderKeyError as error:
+                raise error.to_playground_error() from error
         if client_error is not None:
             return await _record_unrunnable(info, error=client_error, model_name=input.model_name)
         assert client is not None
