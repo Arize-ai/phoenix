@@ -54,6 +54,7 @@ from phoenix.db.types.prompts import (
     PromptToolFunctionDefinition,
     PromptTools,
 )
+from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.api.helpers.decision_clients import (
     ChoiceAnswer,
     DecisionRateLimitError,
@@ -2763,8 +2764,113 @@ class TestLoadDecisionTaskConfig:
             sandbox_runtime=cast(Any, MagicMock()),
         )
 
-        with pytest.raises(ValueError, match="custom provider 'Gone provider'.*deleted"):
+        with pytest.raises(BadRequest, match="custom provider 'Gone provider' was deleted"):
             await runner._load_experiment_config(session, 1, credentials=None)
+
+
+async def _orphaned_decision_experiment(
+    db: DbSessionFactory, *, base_url: str | None, custom_provider_name: str | None
+) -> int:
+    """Persist a decision experiment that a crashed replica left claimed, and return its id."""
+    async with db() as session:
+        dataset = models.Dataset(name=f"orphan-ds-{token_hex(4)}", metadata_={})
+        session.add(dataset)
+        await session.flush()
+        version = models.DatasetVersion(dataset_id=dataset.id, metadata_={})
+        project = models.Project(name=f"orphan-exp-{token_hex(4)}")
+        session.add_all([version, project])
+        await session.flush()
+        experiment = models.Experiment(
+            dataset_id=dataset.id,
+            dataset_version_id=version.id,
+            name="orphan-exp",
+            repetitions=1,
+            metadata_={},
+            project_name=project.name,
+        )
+        session.add(experiment)
+        await session.flush()
+        session.add(
+            models.ExperimentDecisionTask(
+                id=experiment.id,
+                status="RUNNING",
+                claimed_by="crashed-replica",
+                claimed_at=datetime.now(timezone.utc)
+                - ExperimentRunner.STALE_CLAIM_TIMEOUT
+                - timedelta(minutes=1),
+                model_provider=ModelProvider.TYPESAFE,
+                model_name="triage-model",
+                base_url=base_url,
+                config=DecisionTaskConfig.model_validate(
+                    {
+                        "template_format": "MUSTACHE",
+                        "state": {"type": "json", "template": "{{ticket}}"},
+                        "questions": [],
+                        "custom_provider_name": custom_provider_name,
+                    }
+                ),
+            )
+        )
+    return experiment.id
+
+
+class TestStartExperimentWithoutAClient:
+    @pytest.mark.parametrize(
+        "base_url, custom_provider_name, reason",
+        [
+            pytest.param(
+                "https://elsewhere.example",
+                None,
+                "The saved TypeSafe key is not sent to a custom Base URL.",
+                id="saved-key-refused-for-a-custom-base-url",
+            ),
+            pytest.param(
+                None,
+                "Gone provider",
+                "The custom provider 'Gone provider' was deleted.",
+                id="custom-provider-deleted",
+            ),
+        ],
+    )
+    async def test_an_orphan_whose_client_cannot_be_built_ends_in_error_and_is_left_alone(
+        self,
+        db: DbSessionFactory,
+        monkeypatch: pytest.MonkeyPatch,
+        base_url: str | None,
+        custom_provider_name: str | None,
+        reason: str,
+    ) -> None:
+        monkeypatch.setenv("TYPESAFE_API_KEY", "sk-saved")
+        experiment_id = await _orphaned_decision_experiment(
+            db, base_url=base_url, custom_provider_name=custom_provider_name
+        )
+        runner = ExperimentRunner(
+            db,
+            decrypt=lambda b: b,
+            tracer_factory=lambda: Tracer(span_cost_calculator=_no_cost_calculator()),
+            sandbox_session_manager=cast(Any, MagicMock(replica_id="replica-1")),
+            sandbox_runtime=cast(Any, MagicMock()),
+        )
+
+        await runner._resume_orphaned()
+
+        async with db() as session:
+            job = await session.get(models.ExperimentJob, experiment_id)
+            logs = (
+                await session.scalars(
+                    select(models.ExperimentJobLog).where(
+                        models.ExperimentJobLog.experiment_id == experiment_id
+                    )
+                )
+            ).all()
+        assert job is not None
+        assert (job.status, job.claimed_at, job.claimed_by) == ("ERROR", None, None)
+        assert [(log.level, log.message.startswith(reason)) for log in logs] == [("ERROR", True)]
+        assert runner._experiments == {}
+
+        with patch.object(runner, "start_experiment") as start_experiment:
+            await runner._resume_orphaned()
+        start_experiment.assert_not_called()
 
 
 async def test_runner_skips_dispatch_and_orphan_claim_when_storage_locked_out(
