@@ -964,6 +964,13 @@ export function ExperimentsTable({
                 isBaseline={row.original.isBaseline}
                 metadata={metadata}
                 jobStatus={row.original.job?.status ?? null}
+                hasIncompleteRuns={
+                  row.original.runCount < row.original.expectedRunCount ||
+                  (row.original.errorRate ?? 0) > 0 ||
+                  row.original.annotationSummaries.some(
+                    (summary) => summary.errorCount > 0
+                  )
+                }
                 canOpenInPlayground={canOpenInPlayground}
                 size="S"
                 experimentDetailsSearch={search}
