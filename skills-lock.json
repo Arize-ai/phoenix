@@ -29,11 +29,11 @@
       "sourceType": "github"
     },
     "mintlify": {
-      "computedHash": "351cd36adf9a6b6daece5b820df1daa9b00de7ed7d0d330f6986fca85996ac71",
+      "computedHash": "4930293c500dc960dd648437b8a3e026d3354eaaf2e30f21f256f117dd583491",
       "source": "mintlify.com",
       "sourceType": "well-known",
       "sourceUrl": "https://mintlify.com/docs",
-      "wellKnownDigest": "sha256:ec388d0e8e27d30ad93efab586e68231611a5b1819e4339e862214ffe997d99c"
+      "wellKnownDigest": "sha256:2dd0547b6e0779632205a2a5572540ee5598db7c04d93d6e759e184b277d2cd6"
     },
     "relay-best-practices": {
       "commit": "bdf1d9cecda20e13efac1503d779715be068f28c",
