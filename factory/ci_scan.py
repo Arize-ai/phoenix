@@ -11,7 +11,7 @@ Factory CI Scan runs this when the Python All Platforms nightly or a push-to-mai
 run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
 left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
-reads the logs itself and files or updates one issue per failing test with a classification
+reads the logs itself and files or updates one issue per cause with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
 issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed,
 and which jobs failed on infrastructure, to Slack.
@@ -65,7 +65,8 @@ SCANNED_EVENTS = {
     PYTHON_CI_WORKFLOW: {"push"},
 }
 SCANNED_BRANCH = "main"
-# The only Python CI job that runs tests after a merge; unit tests run on pull requests only.
+# The only Python CI jobs the scan triages. Unit tests run on pull requests only; other jobs
+# (Phoenix Client, Evals, OTel, Doctests) run on a push when their paths change, unscanned.
 PYTHON_CI_JOB_PREFIX = "Integration Tests"
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
 
@@ -99,25 +100,22 @@ RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
 # The grader reads this description and the rubric, but not the kickoff, the transcript or
 # the final message, so the jobs the session was given are listed here too.
 TRIAGE_OUTCOME = (
-    "Triage the failed jobs of {workflow} run {run_id} in {repo}. The session was given "
-    "exactly these jobs (job ID: name):\n{jobs}{tracked}\n\n"
-    "Every failing test or failed check in the listed jobs, other than an infrastructure "
-    "failure, is covered by exactly one open issue in {repo} labeled {ci_failure_label} and one "
-    "of {classification_labels}: an issue that already covered its cause, with a comment if the "
-    "session had something new for it, or else a new issue per cause that names its tests and "
-    "the listed cells they failed in, and gives the classification with its evidence. "
-    "Infrastructure failures have no issue; the final message names them.\n\n"
-    "Only the listed jobs are in scope. {scope} No issue lists the run's other failed jobs in "
-    "its Cells, and no comment is posted about them, even when the same test failed there."
+    "{workflow} run {run_id} in {repo} has been triaged. The session was given these failed "
+    "jobs (job ID, name):\n{jobs}{tracked}\n\n"
+    "Every failing test or failed check in the listed jobs, except an infrastructure failure, "
+    "is covered by exactly one open issue labeled {ci_failure_label} and one of "
+    "{classification_labels}: an existing issue for the same cause, commented on only with "
+    "something new, or a new issue per cause that names its tests, the listed cells they failed "
+    "in, and the evidence for its classification. Infrastructure failures get no issue or "
+    "comment.\n\n"
+    "Only the listed jobs are in scope ({scope}): no issue's Cells names another job, and no "
+    "comment is about one, even when the same test failed there."
 )
-# Why the run's other failed jobs aren't in the outcome's job list, by workflow.
 TRIAGE_SCOPE = {
-    ALL_PLATFORMS_WORKFLOW: "The nightly's `version-*` cells test release branches, not "
-    f"`{SCANNED_BRANCH}`, and were left out on purpose.",
-    PYTHON_CI_WORKFLOW: f"After a merge only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs run "
-    "tests, so its other failed jobs were left out on purpose.",
+    ALL_PLATFORMS_WORKFLOW: f"the nightly's `version-*` cells test other branches, not "
+    f"`{SCANNED_BRANCH}`",
+    PYTHON_CI_WORKFLOW: f"only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs are triaged",
 }
-DEFAULT_TRIAGE_SCOPE = "The run's other failed jobs were left out on purpose."
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
 # which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
@@ -447,7 +445,7 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
         tracked=tracked_text,
         ci_failure_label=CI_FAILURE_LABEL,
         classification_labels=", ".join(CLASSIFICATION_LABELS),
-        scope=TRIAGE_SCOPE.get(run["name"], DEFAULT_TRIAGE_SCOPE),
+        scope=TRIAGE_SCOPE[run["name"]],
     )
 
 

@@ -269,7 +269,6 @@ def test_the_outcome_lists_the_jobs_to_triage_and_the_tracked_ones() -> None:
     assert "- 11: Unit Tests (main, windows-latest, sqlite, 3.11)\n" in to_triage
     assert "- 12:" not in to_triage
     assert "- 12: Unit Tests (main, macos-latest, sqlite, 3.11) (tracked by #201)" in rest
-    assert "Python All Platforms run 7 in Arize-ai/phoenix" in text
 
     text = ci_scan.format_triage_outcome(repo=REPO, run=run, failed_jobs=[untracked])
     assert "These jobs also failed" not in text
@@ -304,21 +303,18 @@ def test_the_outcome_lists_a_job_not_wholly_tracked_to_triage(failed_job: Failed
 
 
 @pytest.mark.parametrize(
-    ("workflow", "in_scope", "out_of_scope"),
-    [
-        ("Python All Platforms", "`version-*` cells", "`Integration Tests`"),
-        ("Python CI", "`Integration Tests` jobs", "`version-*`"),
-    ],
+    ("workflow", "other_workflow"),
+    [("Python All Platforms", "Python CI"), ("Python CI", "Python All Platforms")],
 )
-def test_the_outcome_explains_the_scope_of_its_workflow(
-    workflow: str, in_scope: str, out_of_scope: str
+def test_the_outcome_gives_the_scope_of_its_own_workflow(
+    workflow: str, other_workflow: str
 ) -> None:
     failed_job = FailedJob(job_id=11, name="Integration Tests (3.11)", test_ids=["a.py::test_a"])
     text = ci_scan.format_triage_outcome(
         repo=REPO, run={"id": 7, "name": workflow}, failed_jobs=[failed_job]
     )
-    assert in_scope in text
-    assert out_of_scope not in text
+    assert f"({ci_scan.TRIAGE_SCOPE[workflow]})" in text
+    assert ci_scan.TRIAGE_SCOPE[other_workflow] not in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
