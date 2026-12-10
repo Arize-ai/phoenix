@@ -306,14 +306,14 @@ class TestOllamaBaseUrl:
     ) -> None:
         # The SDK's own default is TypeSafe's, so Ollama never falls back to it.
         monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
-        with pytest.raises(BadRequest, match="base URL is required"):
+        with pytest.raises(BadRequest, match="The server has no Ollama base URL"):
             await resolved_base_url(db, OllamaDecisionClient)
 
-    async def test_a_missing_base_url_names_the_variable(
+    async def test_a_missing_base_url_asks_for_an_admin(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
-        with pytest.raises(BadRequest, match="Set the OLLAMA_BASE_URL environment variable"):
+        with pytest.raises(BadRequest, match="Ask an admin to set one"):
             await get_decision_client(
                 provider=GenerativeProviderKey.OLLAMA,
                 model_name="nimble",
