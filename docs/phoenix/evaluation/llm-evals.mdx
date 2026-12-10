@@ -3,6 +3,10 @@ title: "Evaluation"
 sidebarTitle: "Overview"
 ---
 
+<Danger>
+**TODO [PHX-2185](https://linear.app/arize/issue/PHX-2185):** present the three ways to evaluate: live traffic, datasets, and Python/TypeScript.
+</Danger>
+
 Evaluations measure the quality of your AI application's outputs — whether responses are accurate, grounded, safe, or relevant to the user's intent. Unlike traditional software, LLM outputs can't be tested with simple assertions. Evaluations give you a systematic way to catch regressions, compare model or prompt changes, and build confidence before shipping. Still new to the concepts behind evaluation? Check out our [AI agent evaluation handbook](https://arize.com/guides/ai-agent-handbook/agent-evaluation/).
 
 Phoenix supports both deterministic code-based evaluators (exact match, regex, custom heuristics) and LLM-as-a-judge evaluators, where a second model scores the output against a rubric. You can run evaluations on traces from production, on experiment results, or on any dataset. Phoenix provides two approaches:
@@ -85,6 +89,10 @@ This means you can run thousands of evaluations without writing any retry or con
 All evaluator runs are automatically traced via OpenTelemetry and sent to a dedicated Phoenix project. This gives you complete transparency into how your evaluators make decisions — essential for validating prompt engineering and achieving human alignment.
 
 Every evaluation execution captures the input data, the exact prompts sent to the judge LLM, the model's full reasoning, the final scores, and execution timing. Use Phoenix's trace viewer to explore evaluation traces, identify systematic biases, and continuously improve evaluator performance.
+
+<Danger>
+**TODO [PHX-2185](https://linear.app/arize/issue/PHX-2185):** remove this Arize AX online evals callout and link Evaluate live traffic.
+</Danger>
 
 <Info>
   For continuous monitoring of application performance — evals on production traffic with alerting and threshold-based triggers — see [Arize AX Online Evals](https://arize.com/docs/ax/evaluate/online-evals?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=llm-evals).

@@ -14,6 +14,10 @@ share the same core syntax; trace and session filters add aggregates and compreh
 Session filters require Phoenix **19.18.0+**.
 </Note>
 
+<Danger>
+**TODO [PHX-2183](https://linear.app/arize/issue/PHX-2183):** add project evaluator filters to the table below.
+</Danger>
+
 ## Where filters work
 
 | Surface | Span filters | Trace filters | Session filters |
@@ -210,6 +214,10 @@ Session-specific notes:
   (`span.latency_ms`), not bare session-level names.
 - The available aggregate, collection, and element-field names are project-specific — see
   [Finding field names](#finding-field-names).
+
+<Danger>
+**TODO [PHX-2197](https://linear.app/arize/issue/PHX-2197):** add examples that filter on online eval annotations.
+</Danger>
 
 ## Finding field names
 

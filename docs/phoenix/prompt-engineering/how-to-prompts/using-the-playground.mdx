@@ -211,6 +211,10 @@ If you run a prompt over dataset examples, Phoenix records the outputs and spans
 </Frame>
 
 
+<Danger>
+**TODO [PHX-2200](https://linear.app/arize/issue/PHX-2200):** shorten this section and link Test an evaluator on a dataset.
+</Danger>
+
 ## Comparing evaluators
 
 The playground holds one mode at a time: prompts and decisions, which are tested and can be compared side by side, or evaluators, which judge them and run alone. The task selector at the top of each task (where the prompt picker sits) has a **Prompts**, a **Decisions** and an **Evaluators** tab: each lists your saved items of that kind, with **New prompt**, **New decision**, or **New LLM evaluator** and **New code evaluator**, beneath them. Picking a decision loads its latest version, and a version and tag picker beside the selector loads another. Picking an evaluator turns the page into an evaluator playground where you try LLM and code evaluators against a dataset, record the outputs you expected, and compare up to four evaluators side by side. You can also open an evaluator here with the **Playground** button of the evaluators, dataset evaluators and project evaluators tables, or from the evaluator picker of a prompt task. From a project's evaluators the playground opens without a dataset; select one to run the evaluator over its examples.

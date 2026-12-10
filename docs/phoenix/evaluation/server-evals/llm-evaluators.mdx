@@ -4,6 +4,10 @@ sidebarTitle: "Create an LLM judge"
 description: "LLM-as-a-judge evaluators that use Phoenix-managed prompts to label and score experiment outputs with full version control and traceability."
 ---
 
+<Danger>
+**TODO [PHX-2183](https://linear.app/arize/issue/PHX-2183):** state that LLM evaluators also attach to projects, and link Add a project evaluator.
+</Danger>
+
 LLM evaluators use a language model to label and score experiment outputs. You write a prompt that describes your evaluation criteria, attach it to a dataset, and Phoenix handles the rest — formatting inputs, calling the model, and parsing structured labels and scores from the response.
 
 Because LLM evaluators are backed by Phoenix's prompt management system, every change to your evaluation criteria is versioned. You can iterate on a prompt, tag a known-good version, and have your evaluator pin to that version while you continue experimenting.
