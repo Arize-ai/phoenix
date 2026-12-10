@@ -18,6 +18,7 @@ type ActivityBin = {
     evaluatedCount: number;
     failedCount: number;
     addedCount: number;
+    removedCount: number;
   }>;
 };
 
@@ -81,15 +82,21 @@ function getAddedCount(bin: ActivityBin): number {
   return bin.groups.reduce((sum, group) => sum + group.addedCount, 0);
 }
 
-/** Added minus completed over the bins, or null without activity. */
+/** A bin's evaluations removed from the queue without running, across its groups. */
+function getRemovedCount(bin: ActivityBin): number {
+  return bin.groups.reduce((sum, group) => sum + group.removedCount, 0);
+}
+
+/** Added minus completed and removed over the bins, or null without activity. */
 export function getTotalNet(bins: ReadonlyArray<ActivityBin>): number | null {
   let hasActivity = false;
   let totalNet = 0;
   for (const bin of bins) {
     const added = getAddedCount(bin);
     const completed = getCompletedCount(bin);
-    hasActivity ||= added > 0 || completed > 0;
-    totalNet += added - completed;
+    const removed = getRemovedCount(bin);
+    hasActivity ||= added > 0 || completed > 0 || removed > 0;
+    totalNet += added - completed - removed;
   }
   return hasActivity ? totalNet : null;
 }

@@ -163,6 +163,7 @@ export function useServerEvaluationActivity({
               evaluatedCount
               failedCount
               addedCount
+              removedCount
               lagP95Seconds
             }
           }

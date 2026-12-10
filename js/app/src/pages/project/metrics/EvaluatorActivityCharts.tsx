@@ -200,6 +200,7 @@ function useEvaluatorActivity({
                     evaluatedCount
                     failedCount
                     addedCount
+                    removedCount
                     lagP95Seconds
                     cost
                   }

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<61441f9d0f49b8fe7448e22942c326d1>>
+ * @generated SignedSource<<dbbe3f08364a0a0255db58d0883e30dd>>
  * @lightSyntaxTransform
  */
 
@@ -49,6 +49,7 @@ export type ServerEvaluationChartsQuery$data = {
         readonly project: {
           readonly id: string;
         };
+        readonly removedCount: number;
       }>;
       readonly timestamp: string;
     }>;
@@ -221,6 +222,13 @@ v15 = {
           "alias": null,
           "args": null,
           "kind": "ScalarField",
+          "name": "removedCount",
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "kind": "ScalarField",
           "name": "lagP95Seconds",
           "storageKey": null
         }
@@ -387,16 +395,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f286cbc87ecb681d18312819df099e81",
+    "cacheID": "790ddb88a5cc611721014bddf9a35c94",
     "id": null,
     "metadata": {},
     "name": "ServerEvaluationChartsQuery",
     "operationKind": "query",
-    "text": "query ServerEvaluationChartsQuery(\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $includeQueueSize: Boolean!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n    evaluatedCount\n    failedCount\n    cost\n    excludesUntracedEvaluators\n    groups {\n      project {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n      id\n    }\n    series {\n      timestamp\n      groups {\n        project {\n          id\n        }\n        evaluatedCount\n        failedCount\n        addedCount\n        lagP95Seconds\n      }\n    }\n  }\n  ...ServerEvaluationCharts_queueSize_1DeIt4 @defer(label: \"ServerEvaluationChartsQuery$defer$ServerEvaluationCharts_queueSize_1DeIt4\")\n}\n\nfragment ServerEvaluationCharts_queueSize_1DeIt4 on Query {\n  queueSizeActivity: evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $includeQueueSize) {\n    series {\n      timestamp\n      queueSize\n    }\n  }\n}\n"
+    "text": "query ServerEvaluationChartsQuery(\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $includeQueueSize: Boolean!\n) {\n  evaluationQueue {\n    queuedCount\n  }\n  evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) {\n    evaluatedCount\n    failedCount\n    cost\n    excludesUntracedEvaluators\n    groups {\n      project {\n        id\n        name\n      }\n      evaluatedCount\n      failedCount\n      cost\n      evaluationSeconds\n      id\n    }\n    series {\n      timestamp\n      groups {\n        project {\n          id\n        }\n        evaluatedCount\n        failedCount\n        addedCount\n        removedCount\n        lagP95Seconds\n      }\n    }\n  }\n  ...ServerEvaluationCharts_queueSize_1DeIt4 @defer(label: \"ServerEvaluationChartsQuery$defer$ServerEvaluationCharts_queueSize_1DeIt4\")\n}\n\nfragment ServerEvaluationCharts_queueSize_1DeIt4 on Query {\n  queueSizeActivity: evaluationActivity(timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $includeQueueSize) {\n    series {\n      timestamp\n      queueSize\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "2f77126a387b82b6b1fd85bd0aa9c0ae";
+(node as any).hash = "a9feb270a31ac99ee9f205c09dc8c570";
 
 export default node;

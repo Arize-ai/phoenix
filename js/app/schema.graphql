@@ -2817,6 +2817,11 @@ type EvaluationActivityBinGroup {
   addedCount: Int!
 
   """
+  Evaluations removed from the queue in the bin without running: cleared, or their trace or session was gone.
+  """
+  removedCount: Int!
+
+  """
   95th percentile lag in seconds of evaluations completed in the bin; null if none.
   """
   lagP95Seconds: Float
@@ -2913,6 +2918,11 @@ type EvaluationQueue {
 
   """Evaluations completed per minute, whether evaluated or failed."""
   completedPerMinute: Float!
+
+  """
+  Evaluations removed from the queue per minute without running: cleared, or their trace or session was gone.
+  """
+  removedPerMinute: Float!
 
   """
   The queue's evaluations of each evaluation target: span, trace, session.
@@ -5068,6 +5078,11 @@ type ProjectEvaluationQueue {
 
   """Evaluations completed per minute, whether evaluated or failed."""
   completedPerMinute: Float!
+
+  """
+  Evaluations removed from the queue per minute without running: cleared, or their trace or session was gone.
+  """
+  removedPerMinute: Float!
 
   """
   This project's evaluations of each evaluation target: span, trace, session.
