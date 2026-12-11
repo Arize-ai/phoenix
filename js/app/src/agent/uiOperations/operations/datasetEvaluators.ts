@@ -52,9 +52,9 @@ export const openDatasetEvaluatorForEditOperation = defineUIOperation({
   description:
     "Open an existing dataset evaluator's edit form in the mounted playground " +
     "without navigating away. Use this when the user wants to change an existing " +
-    "code or LLM evaluator's configuration. After it opens, use the draft " +
-    "operations that appear to read and propose edits. Only code and LLM " +
-    "evaluators are editable here; built-in evaluators are not supported. It " +
+    "evaluator's configuration. After it opens, use the draft operations that " +
+    "appear for its kind (evaluators.code.*, evaluators.llm.*, " +
+    "evaluators.decision.*, evaluators.builtin.*) to read and propose edits. It " +
     "does not select which evaluators run or persist any change.",
   inputSchema: openDatasetEvaluatorForEditInputSchema,
   operationKind: "write",

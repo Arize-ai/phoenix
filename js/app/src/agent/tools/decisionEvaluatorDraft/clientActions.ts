@@ -32,7 +32,7 @@ export type DecisionEvaluatorDraftHost = {
 };
 
 const NOT_MOUNTED_ERROR =
-  "No project decision-evaluator form is open; cannot reach the draft.";
+  "No decision-evaluator form is open; cannot reach the draft.";
 
 export function createReadDecisionEvaluatorDraftClientAction({
   getDraftHost,
@@ -155,4 +155,21 @@ export function createSubmitDecisionEvaluatorDraftClientAction({
     notMountedError: NOT_MOUNTED_ERROR,
     shouldAutoAccept,
   });
+}
+
+/** Runs the open dataset decision-evaluator draft on the focused example. */
+export function createTestDecisionEvaluatorDraftClientAction({
+  runEvaluatorPreview,
+}: {
+  runEvaluatorPreview: () => Promise<AgentClientActionResult>;
+}) {
+  return async (input: unknown): Promise<AgentClientActionResult> => {
+    if (!parseEmptyToolInput(input)) {
+      return {
+        ok: false,
+        error: "Invalid evaluators.decision.test input. Expected {}.",
+      };
+    }
+    return runEvaluatorPreview();
+  };
 }

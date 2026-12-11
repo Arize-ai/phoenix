@@ -3,9 +3,9 @@ import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
 
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { useDecisionEvaluatorDraftRegistration } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraftRegistration";
 import { AgentContext } from "@phoenix/contexts/AgentContext";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { useProjectDecisionEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectDecisionEvaluatorDraftRegistration";
 import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_DECISION_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 
@@ -34,7 +34,7 @@ type LoadState = Pick<
  * An edit form loads its saved Decision version after it mounts; a read in
  * between would report the default draft as the saved evaluator.
  */
-describe("useProjectDecisionEvaluatorDraftRegistration while the saved version loads", () => {
+describe("useDecisionEvaluatorDraftRegistration while the saved version loads", () => {
   let container: HTMLDivElement;
   let root: Root;
   const agentStore = createAgentStore();
@@ -43,7 +43,7 @@ describe("useProjectDecisionEvaluatorDraftRegistration while the saved version l
       (name) => name in agentStore.getState().registeredClientActions
     );
   function Registration({ loadState }: { loadState: LoadState }) {
-    useProjectDecisionEvaluatorDraftRegistration({
+    useDecisionEvaluatorDraftRegistration({
       mode: "edit",
       evaluatorNodeId: "ProjectEvaluator:1",
       draft: { ...loadState } as DecisionEvaluatorDraft,

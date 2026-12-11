@@ -41,12 +41,13 @@ import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playground/selectors";
 
 /**
- * Lets PXI read, edit, and save the open project decision-evaluator form
- * (create or edit). The state and questions live in the form's playground
- * store, the scoring config in the draft hook, the name and mapping in the
- * evaluator store; edits go to each the way the form's own editors write.
+ * Lets PXI read, edit, and save the open decision-evaluator form (project or
+ * dataset, create or edit). The state and questions live in the form's
+ * playground store, the scoring config in the draft hook, the name and mapping
+ * in the evaluator store; edits go to each the way the form's own editors
+ * write.
  */
-export function useProjectDecisionEvaluatorDraftRegistration({
+export function useDecisionEvaluatorDraftRegistration({
   mode,
   evaluatorNodeId,
   draft,
@@ -88,6 +89,11 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       const { policy } = latestRef.current.draft;
       return pending && pending.replaced === policy ? pending.policy : policy;
     };
+    // A dataset binding keeps its own name on edit, as the name field does.
+    const readName = () => {
+      const { evaluator, datasetEvaluator } = store.getState();
+      return datasetEvaluator?.id ? evaluator.name : evaluator.globalName;
+    };
     const buildSnapshot = (): DecisionEvaluatorDraftSnapshot => {
       const playground = playgroundStore.getState();
       const prompt = readPrompt();
@@ -104,7 +110,7 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       return {
         mode,
         evaluatorNodeId,
-        name: state.evaluator.globalName,
+        name: readName(),
         model: {
           provider: instance?.model.provider ?? "",
           modelName: instance?.model.modelName ?? null,
@@ -201,8 +207,9 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       }
       const state = store.getState();
       const prompt = readPrompt();
+      const name = readName();
       const result = applyDecisionDraftOperations({
-        name: state.evaluator.globalName,
+        name,
         prompt,
         scoringConfig: readPolicy(),
         inputMapping: state.evaluator.inputMapping,
@@ -216,8 +223,10 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       if (result.model) {
         applyModel(result.model);
       }
-      if (result.name !== state.evaluator.globalName) {
-        state.setEvaluatorGlobalName(result.name);
+      if (result.name !== name) {
+        if (!state.datasetEvaluator?.id) {
+          state.setEvaluatorGlobalName(result.name);
+        }
         state.setEvaluatorName(result.name);
       }
       if (result.prompt !== prompt) {
@@ -264,7 +273,7 @@ export function useProjectDecisionEvaluatorDraftRegistration({
       submit: createEvaluatorHostSubmit({
         getHandleSubmit: () => latestRef.current.submit,
         unmountedError:
-          "The project decision-evaluator form is not mounted; cannot submit.",
+          "The decision-evaluator form is not mounted; cannot submit.",
       }),
     };
     const getDraftHost = () => host;
