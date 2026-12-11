@@ -4,9 +4,10 @@ name: Factory CI Scan
 # and Playwright nightlies, Python CI on a push), run the ci-triage agent on the failed jobs
 # that test main. It files or updates one ci-failure issue per cause, and ci_scan.py labels the
 # new deterministic and intermittent ones `factory` as the factory's GitHub App, since a label
-# applied by GITHUB_TOKEN would not start factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
-# jobs once, and this workflow runs again when that attempt ends: on a pass it only posts the
-# result to Slack.
+# applied by GITHUB_TOKEN would not start factory-dispatch.yml. Playwright issues get no
+# `factory` label: no lane runs Playwright yet. When a job failed on infrastructure,
+# ci_scan.py reruns the run's failed jobs once, and this workflow runs again when that attempt
+# ends: on a pass it only posts the result to Slack.
 on:
   # Safe as a workflow_run trigger: the job checks out this repo's main, never the run's head,
   # and passes the agent only the run's ID; the job's `if` drops a fork's runs, and ci_scan.py
