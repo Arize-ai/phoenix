@@ -309,7 +309,6 @@ Phoenix مبنية على OpenTelemetry وهي مستقلة عن المزوّد 
 - 🐞 أبلغ عن الأخطاء عبر [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 تابعنا على [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 تابعنا على [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ اطّلع على [خارطة الطريق](https://github.com/orgs/Arize-ai/projects/45) لترى إلى أين نتجه بعد ذلك.
 - 🧑‍🏫 تعمّق في كل ما يتعلق بـ[الوكلاء](http://arize.com/ai-agents/) و[تقييمات LLM](https://arize.com/llm-evaluation) في مراكز التعلم من Arize.
 
 ## التغييرات الجذرية

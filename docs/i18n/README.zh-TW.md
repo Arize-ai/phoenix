@@ -309,7 +309,6 @@ Phoenix 的設計讓人類與 AI 程式設計代理都能操作。代理（Claud
 - 🐞 透過 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) 回報錯誤。
 - 𝕏 在 [𝕏](https://twitter.com/ArizePhoenix) 上追蹤我們。
 - 💼 在 [LinkedIn](https://www.linkedin.com/showcase/113218220) 上追蹤我們。
-- 🗺️ 查看我們的 [發展藍圖](https://github.com/orgs/Arize-ai/projects/45)，了解未來的方向。
 - 🧑‍🏫 在 Arize 的 Learning Hub 深入了解 [代理](http://arize.com/ai-agents/) 與 [LLM 評估](https://arize.com/llm-evaluation) 的一切。
 
 ## 重大變更
