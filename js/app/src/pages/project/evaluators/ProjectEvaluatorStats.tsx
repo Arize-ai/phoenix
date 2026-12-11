@@ -1,7 +1,6 @@
 import { css } from "@emotion/react";
 import { addMinutes, startOfMinute, subDays } from "date-fns";
 import { Suspense, useState } from "react";
-import { Focusable } from "react-aria";
 import { useFragment, useLazyLoadQuery } from "react-relay";
 import { graphql } from "relay-runtime";
 
@@ -22,7 +21,6 @@ import {
   ChartPanel,
   ChartPanelStrip,
 } from "@phoenix/components/chart";
-import { Badge } from "@phoenix/components/core/badge";
 import { useProjectEvaluatorResultAnnotations } from "@phoenix/hooks/useProjectEvaluatorResultAnnotations";
 import { useTimeFormatters } from "@phoenix/hooks/useTimeFormatters";
 import type {
@@ -31,6 +29,7 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStats_projectEvaluator.graphql";
 import type { ProjectEvaluatorStatsDailyRatesQuery } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorStatsDailyRatesQuery.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
+import { HealthStatusLabel } from "@phoenix/pages/project/evaluators/HealthStatusLabel";
 import {
   formatRecentEvaluationCounts,
   formatRelativeOrNever,
@@ -174,19 +173,10 @@ function ProjectEvaluatorActivityPanel({
       <StatFieldList>
         <StatField label="status">
           <Flex direction="row" gap="size-100" alignItems="center">
-            {status.explanation ? (
-              <TooltipTrigger delay={0}>
-                <Focusable>
-                  <Badge variant={status.variant}>{status.label}</Badge>
-                </Focusable>
-                <Tooltip>
-                  <TooltipArrow />
-                  <Text size="XS">{status.explanation}</Text>
-                </Tooltip>
-              </TooltipTrigger>
-            ) : (
-              <Badge variant={status.variant}>{status.label}</Badge>
-            )}
+            <HealthStatusLabel
+              status={status}
+              explanation={status.explanation}
+            />
             {runSummary.status === "ERROR" &&
             isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator) ? (
               <CanViewSandboxes>

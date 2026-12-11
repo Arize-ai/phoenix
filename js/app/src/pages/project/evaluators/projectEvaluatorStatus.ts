@@ -6,6 +6,10 @@ import type {
 } from "@phoenix/pages/project/evaluators/__generated__/ProjectEvaluatorsTable_row.graphql";
 import { formatQueueCount } from "@phoenix/pages/project/evaluators/evaluationQueueCounts";
 import {
+  HEALTH_STATUS_PRESENTATION,
+  type StatusPresentation,
+} from "@phoenix/pages/project/evaluators/HealthStatusLabel";
+import {
   formatEvaluationDelay,
   formatEvaluationTargetPlural,
   formatSamplingRate,
@@ -51,10 +55,8 @@ export type ProjectEvaluatorStatusSource = {
   >;
 };
 
-export type ProjectEvaluatorStatus = {
-  label: string;
+export type ProjectEvaluatorStatus = StatusPresentation & {
   color: string;
-  variant: BadgeVariant;
   /** Why the evaluator is in this state, for states whose label doesn't say. */
   explanation: string | null;
 };
@@ -109,27 +111,33 @@ function describeProjectEvaluatorStatus({
   const targets = formatEvaluationTargetPlural(evaluationTarget);
   switch (runSummary.status) {
     case "DISABLED":
-      return { label: "Disabled", variant: "default", explanation: null };
+      return {
+        label: "Disabled",
+        variant: "default",
+        explanation: null,
+        isQuiet: true,
+      };
     case "ERROR":
       return isProjectEvaluatorSandboxUnavailable(projectEvaluator.evaluator)
         ? {
             label: "Blocked",
             variant: "danger",
             explanation: "Its sandbox is turned off or was removed",
+            isQuiet: false,
           }
         : {
             label: "Error",
             variant: "danger",
             explanation: "Last evaluation failed",
+            isQuiet: false,
           };
     case "DEGRADED":
       return {
-        label: "Degraded",
-        variant: "warning",
+        ...HEALTH_STATUS_PRESENTATION.DEGRADED,
         explanation: "Its next evaluation has waited more than 10 minutes",
       };
     case "HEALTHY":
-      return { label: "Healthy", variant: "success", explanation: null };
+      return { ...HEALTH_STATUS_PRESENTATION.HEALTHY, explanation: null };
     case "STARTING": {
       const { oldestWaitingOrRetryingAt } = runSummary;
       return {
@@ -139,6 +147,7 @@ function describeProjectEvaluatorStatus({
           oldestWaitingOrRetryingAt == null
             ? "None finished yet"
             : `None finished yet. Oldest waited ${formatElapsedShort({ since: oldestWaitingOrRetryingAt, now })}`,
+        isQuiet: true,
       };
     }
     case "NEVER_RUN":
@@ -147,6 +156,7 @@ function describeProjectEvaluatorStatus({
           label: `No matching ${targets}`,
           variant: "default",
           explanation: explainNoMatches({ projectEvaluator, targets }),
+          isQuiet: false,
         };
       }
       return {
@@ -156,6 +166,7 @@ function describeProjectEvaluatorStatus({
           evaluationTarget === "SPAN"
             ? `No new ${targets} yet`
             : `No new ${targets} yet. Each is evaluated ${formatEvaluationDelay(projectEvaluator.evaluationDelaySeconds)} after its last span`,
+        isQuiet: true,
       };
     default:
       return assertUnreachable(runSummary.status);

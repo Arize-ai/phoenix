@@ -30,7 +30,7 @@ export function ProjectEvaluatorStatusCell({
   return (
     <TooltipTrigger delay={0}>
       <Focusable>
-        <Token role="button" color={status.color}>
+        <Token role="button" color={status.color} isQuiet={status.isQuiet}>
           {status.label}
         </Token>
       </Focusable>
