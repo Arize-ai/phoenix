@@ -46,6 +46,15 @@ Use the product terms in [references/terminology.md](references/terminology.md).
 - Explain the essential information from complex diagrams in nearby text; alt text alone must not carry the full explanation.
 - Give videos an accessible label and playback controls. Keep the demonstrated steps available in text, and provide captions for spoken audio.
 
+## Screenshots and videos
+
+Never commit images or videos to `docs/`: binary files stay in git history after they are deleted. Upload them to the `arize-phoenix-assets` GCS bucket and link the public URL.
+
+- Screenshots go to `assets/images/phoenix-docs-images/<page directory>/<name>.webp`.
+- Videos go to `assets/videos/docs/<page directory>/<name>.mp4`.
+- Upload with `gcloud storage cp --no-clobber --cache-control="public, max-age=3600"`. To change a published file, upload it under a new name and update the link, so that no cache serves the old file.
+- Link it as `https://storage.googleapis.com/arize-phoenix-assets/<path>`.
+
 ## Card images and page banners
 
 Card art (`<Card img>`) and page banners (the image that opens a page) are generated, never hand-made.
