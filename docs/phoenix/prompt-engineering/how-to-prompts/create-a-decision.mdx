@@ -46,17 +46,12 @@ Instructions, criteria, and descriptions can also contain variables. Names, opti
 
 Each save of an existing decision adds a version. A tag points to one version of a decision. Applications and evaluators can follow a tag.
 
-- **Save a version.** Select **Decision**, keep the name of the decision, and select **Save new version**.
-- **Tag a version when you save it.** Under **Tags**, select **production**, **staging**, **development**, or a tag that the decision has. A tag that is on another version moves to the new one.
-- **Tag an earlier version.** Open the decision, select **Versions**, select the version, then select **Tag Version**.
-- **Load a version.** In the playground, select the decision in the task menu. Then select a version or a tag in the menu beside it. A decision loads at its latest version.
-
-The page of a decision also has **Clone**, which copies all versions to a new decision without the tags. To label or delete a decision, use the **…** menu of its row on the **Decisions** tab. You cannot delete a decision that an evaluator runs.
+- When you tag a new version with a tag that is on another version, the tag moves to the new version.
+- In the playground, a decision loads at its latest version.
+- **Clone** copies all versions to a new decision, without the tags.
+- You cannot delete a decision that an evaluator runs.
 
 ## Test over a dataset
-
-1. In **Inputs**, select **Test over a dataset**, then select a dataset.
-2. Select **Run**.
 
 Each variable reads the field of the same name in the input of the example. For example, `{{ticket}}` reads `input.ticket`. Phoenix records the run as an experiment on the dataset, named `playground-experiment decision:<model>` by default. To change the path or the name, see [Dataset settings](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#dataset-settings).
 
@@ -64,9 +59,9 @@ Each variable reads the field of the same name in the input of the example. For 
 
 A decision evaluator asks a decision about each experiment run, span, trace, or session. It saves one annotation for each question.
 
-1. On the **Evaluators** tab of a dataset or a project, select **Add evaluator**, then **New decision evaluator**.
-2. Select a saved decision, or write the state and questions. When you create the evaluator, Phoenix saves new questions as a decision with the name of the evaluator. Changes to a saved decision become a new version of it.
-3. In **Input Mapping**, map each variable of the decision to a field of the data. Then set **Scoring**.
+Add it from the **Evaluators** tab of a dataset or a project. You can use a saved decision or write new questions. When you create the evaluator, Phoenix saves new questions as a decision with the name of the evaluator. Changes to a saved decision become a new version of it.
+
+Map each variable of the decision to a field of the data. **Scoring** sets how answers become labels and scores:
 
 | Question | Label | Score |
 | --- | --- | --- |

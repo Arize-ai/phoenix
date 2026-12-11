@@ -48,11 +48,7 @@ If the queue grows, lower the sampling of an evaluator, make its filter narrower
 | **failure rate** | The share of evaluations that failed. |
 | **results** | The mean score, and its change from the previous time range. |
 
-To show more columns, such as the model, cost, target, filter, and sampling, select **Columns**.
-
 ## Evaluator details
-
-Select an evaluator to open its details.
 
 <Frame>
   <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluator-details.png" alt="The details page of an evaluator, with a chart of scores over time, activity stats, and the scope and settings of the evaluator" />
@@ -78,7 +74,7 @@ Phoenix saves each result as an annotation with the name of the evaluator.
   <img src="/docs/phoenix/evaluation/project-evaluators/images/trace-evaluator-annotations.png" alt="A trace with annotations from project evaluators on the trace, on its root span, and on its LLM spans" />
 </Frame>
 
-To find data by its result, enter a filter in the filter field of the **Spans**, **Traces**, or **Sessions** tab of the project.
+To find data by its result, filter the **Spans**, **Traces**, or **Sessions** tab of the project.
 
 | Result on | Filter |
 | --- | --- |
@@ -90,8 +86,7 @@ See [Filter expressions](/docs/phoenix/tracing/how-to-tracing/filter-expressions
 
 ## Compare evaluators
 
-1. On the **Evaluators** tab, select two evaluators.
-2. Select **Compare**.
+Select two evaluators on the **Evaluators** tab to compare them.
 
 <Frame>
   <img src="/docs/phoenix/evaluation/project-evaluators/images/compare-evaluators.png" alt="The compare page for two evaluators, with their scores over time, score distributions, agreement, and coverage" />
@@ -107,13 +102,10 @@ See [Filter expressions](/docs/phoenix/tracing/how-to-tracing/filter-expressions
 
 ## Clear the queue
 
-Clear the queue to remove the evaluations of this project that wait to start. Evaluations in progress complete. Phoenix does not run the removed evaluations. Admins and members can clear the queue.
-
-1. On the **Evaluators** tab, select **…** at the end of the queue stats.
-2. Select **Clear queue…**, then confirm.
+Clearing the queue removes the evaluations of this project that wait to start. Evaluations in progress complete. Phoenix does not run the removed evaluations. Admins and members can clear the queue.
 
 When you turn an evaluator off, Phoenix also clears the queued evaluations of that evaluator.
 
 ## All projects
 
-To see the project evaluators of all projects, select **Evaluators** in the sidebar, then select **Project evaluators**. From this page you can also clear the queue for all projects.
+The **Project evaluators** page under **Evaluators** in the sidebar shows the project evaluators of all projects. From this page you can also clear the queue for all projects.

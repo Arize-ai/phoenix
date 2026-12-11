@@ -19,7 +19,7 @@ Select **Add evaluator**, then select one of these options.
 
 | Option | Description |
 | --- | --- |
-| **Browse eval gallery** | LLM evaluator templates for common checks. A template sets the target and a filter. Select a template, then select **Customize this evaluator**. |
+| **Browse eval gallery** | LLM evaluator templates for common checks. A template sets the target and a filter. |
 | **New LLM evaluator** | A prompt that a model answers. You set the labels and, optionally, a score for each label. The model can also give an explanation. |
 | **New code evaluator** | Python or TypeScript code that runs in a sandbox. The code receives `input`, `output`, and `metadata`. If it returns a number, the result is a score. If it returns a string, the result is a label. For a ready-made check, such as exact match or a regular expression, select **Templates** in the form. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
 | **New decision evaluator** | A question that a [decision model](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) answers: yes or no, a choice, or a scale. The result has no explanation. For a yes or no question, the score is the probability of yes. |
@@ -61,36 +61,8 @@ For the fields of each target, see [Evaluator input](/docs/phoenix/evaluation/pr
 
 ## Test the evaluator
 
-The right side of the form lists the 10 most recent spans, traces, or sessions that match the filter.
-
-1. Select **Test all 10**, or select the test button of one row.
-2. Select a row to see the result and the value of each evaluator input.
-
-A test runs the evaluator, so an LLM or decision evaluator calls its model. Test results are not saved to the project. To test an evaluator on a dataset, see [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators).
-
-## Create the evaluator
-
-Select **Create**. The evaluator is on, and it evaluates the data that arrives next.
-
-## Turn an evaluator off or on
-
-Use the switch in the **enabled** column of the **Evaluators** tab.
-
-- When you turn an evaluator off, Phoenix removes its queued evaluations.
-- When you turn it on again, it evaluates the data that arrives next. Data that arrived while it was off is not evaluated.
-- A trace or session that was not evaluated before, and that receives new spans after you turn the evaluator on, is evaluated.
-
-## Edit an evaluator
-
-In the row of the evaluator, select **…**, then **Edit**.
-
-- A change to the filter or the sampling applies to data that Phoenix has not yet evaluated or skipped.
-- A change to the prompt, the code, or the input mapping also applies to evaluations that are in the queue.
-
-## Delete an evaluator
-
-In the row of the evaluator, select **…**, then **Delete**. The annotations stay. The traces of the evaluator are deleted.
+The form lists the 10 most recent spans, traces, or sessions that match the filter, so you can test the evaluator before you create it. A test runs the evaluator, so an LLM or decision evaluator calls its model. Test results are not saved to the project. To test an evaluator on a dataset, see [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators).
 
 ## Tracing
 
-By default, each evaluation stores a trace of its inputs, outputs, latency, and token cost. To store only the annotations, open **Advanced** in the evaluator form and turn off **Tracing**. Without traces, Phoenix does not show the cost of the evaluator.
+By default, each evaluation stores a trace of its inputs, outputs, latency, and token cost. To store only the annotations, turn off **Tracing** under **Advanced**. Without traces, Phoenix does not show the cost of the evaluator.
