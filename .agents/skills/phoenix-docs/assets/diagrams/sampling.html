@@ -45,15 +45,15 @@ Diagram.start({
     const r = narrow ? 6 : 8;
 
     const labels = [
-      { label: "Spans", body: "Placed by a hash of the ID" },
-      { label: "20% sampling", body: "" },
-      { label: "60% sampling", body: "" },
+      { label: "Spans", body: "hash(id) in [0, 1)" },
+      { label: "Sampling rate 20%", body: "" },
+      { label: "Sampling rate 60%", body: "" },
     ];
     const counts = [];
     rows.forEach((row, i) => {
       if (narrow) {
         el("text", { class: "label", x: 0, y: row.labelY, text: labels[i].label }, svg);
-        counts.push(el("text", { class: "body", x: 128, y: row.labelY, text: labels[i].body }, svg));
+        counts.push(el("text", { class: "body", x: 148, y: row.labelY, text: labels[i].body }, svg));
       } else {
         el("text", { class: "label", x: 0, y: row.labelY - 4, text: labels[i].label }, svg);
         counts.push(el("text", { class: "body", x: 0, y: row.labelY + 14, text: labels[i].body }, svg));
@@ -88,7 +88,7 @@ Diagram.start({
       el("line", { class: "axis", x1: x(key), y1: axisY, x2: x(key), y2: axisY + 5 }, svg);
       el("text", { class: "kicker", x: x(key), y: axisY + 20, "text-anchor": key === 0 ? "start" : key === 1 ? "end" : "middle", text: String(key) }, svg);
     });
-    if (!narrow) el("text", { class: "kicker", x: 0, y: axisY + 20, text: "HASH OF THE ID" }, svg);
+    if (!narrow) el("text", { class: "kicker", x: 0, y: axisY + 20, text: "HASH(ID)" }, svg);
 
     return (t) => {
       items.forEach((item) => {
@@ -113,7 +113,7 @@ Diagram.start({
         band.rateText.setAttribute("x", x(swept));
         band.rateText.setAttribute("opacity", narrow ? 0 : visible);
         const count = KEYS.filter((key) => key < swept).length;
-        counts[i + 1].textContent = visible ? `${count} of ${KEYS.length} evaluated` : "";
+        counts[i + 1].textContent = visible ? `${count}/${KEYS.length} sampled` : "";
       });
 
       const linkOn = ease(seg(t, ...LINKS));

@@ -10,7 +10,9 @@
  *   gs://arize-phoenix-assets/assets/images/docs-diagrams/<name>.html
  *
  * Pages embed it with the <Diagram> snippet (docs/snippets/diagram.mdx), which
- * loads it in an iframe per theme and per layout.
+ * loads it in an iframe per theme and per layout. The tag's `version` is the
+ * build fingerprint; it goes in the iframe URL, so a republished diagram gets a
+ * new URL and no browser or edge cache serves the old one.
  *
  *   node diagrams.mjs build [NAME ...]               # self-contained files in the out dir
  *   node diagrams.mjs stills [NAME ...] [--at 2,6]   # PNGs and a review sheet per diagram
@@ -229,6 +231,7 @@ function cmdStatus(selected) {
       const { width, height } = sizeOf(html, layout);
       if (attrs[layout] !== `${width}x${height}`) problems.push(`${where} sets ${layout}="${attrs[layout]}", the diagram is ${width}x${height}`);
     }
+    if (attrs.version !== fingerprint(html)) problems.push(`${where} sets version="${attrs.version ?? ""}", the diagram is ${fingerprint(html)}`);
     if (!attrs.title) problems.push(`${where} needs a title`);
     if (!remote.has(attrs.name)) problems.push(`${where} is not published`);
   }
@@ -283,7 +286,7 @@ function cmdEmbed([name]) {
   const { width: ww, height: wh } = sizeOf(html, "wide");
   const { width: nw, height: nh } = sizeOf(html, "narrow");
   console.log(`import Diagram from "/docs/snippets/diagram.mdx";\n`);
-  console.log(`<Diagram name="${name}" title="${title}" wide="${ww}x${wh}" narrow="${nw}x${nh}" />`);
+  console.log(`<Diagram name="${name}" title="${title}" wide="${ww}x${wh}" narrow="${nw}x${nh}" version="${fingerprint(html)}" />`);
 }
 
 if (args.help || !command) {

@@ -71,13 +71,14 @@ A diagram declares itself in its `<head>`:
 
 ## Change a published diagram
 
-Diagram paths never change, and pages pick up a change within an hour (`Cache-Control: public, max-age=3600`). Replacing a published file changes every live page that uses it, before your PR merges. So:
+Diagram paths never change. Replacing a published file changes every live page that uses it, before your PR merges. The `version` on each `<Diagram>` tag is the build fingerprint, and it goes in the iframe URL. Browsers and the GCS edge cache keep a URL for an hour (`Cache-Control: public, max-age=3600`), so a page shows a change only when its tag has the new version. So:
 
 1. Edit the source in a PR, and review the stills.
-2. After the PR merges, run `node scripts/diagrams.mjs push --replace <name>`.
+2. Run `node scripts/diagrams.mjs embed <name>` and update each `<Diagram>` tag for it in the same PR.
+3. After the PR merges, run `node scripts/diagrams.mjs push --replace <name>`.
 
-`push` without `--replace` never overwrites a published diagram. If the size changes, run `embed` again and update the `<Diagram>` tag in the same PR.
+`push` without `--replace` never overwrites a published diagram.
 
 ## Check for drift
 
-Run `node scripts/diagrams.mjs status --check` before you merge. It fails if a diagram changed since it was published, if a page embeds a diagram that does not exist or is not published, or if a `<Diagram>` tag has sizes that do not match the diagram.
+Run `node scripts/diagrams.mjs status --check` before you merge. It fails if a diagram changed since it was published, if a page embeds a diagram that does not exist or is not published, or if a `<Diagram>` tag has sizes or a version that do not match the diagram.

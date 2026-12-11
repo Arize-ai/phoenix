@@ -49,7 +49,7 @@ Diagram.start({
       ? [{ labelY: 20, trackY: 46 }, { labelY: 80, trackY: 106 }, { labelY: 140, trackY: 166 }]
       : [{ labelY: 46, trackY: 50 }, { labelY: 114, trackY: 118 }, { labelY: 182, trackY: 186 }];
     const names = [
-      { label: "Span evaluator", body: "After each span" },
+      { label: "Span evaluator", body: "No delay" },
       { label: "Trace evaluator", body: "1 min delay" },
       { label: "Session evaluator", body: "5 min delay" },
     ];
@@ -105,7 +105,7 @@ Diagram.start({
       if (next) {
         cut = el("g", { opacity: 0 }, svg);
         el("rect", { class: "restart", x: x(turn.end), y: sessionY, height: barHeight, width: (next.start - turn.end) * ppm, rx: 4 }, cut);
-        if (!narrow) el("text", { class: "restart-text", x: x((turn.end + next.start) / 2), y: sessionY + barHeight / 2 + 3.5, "text-anchor": "middle", text: "RESTARTS" }, cut);
+        if (!narrow) el("text", { class: "restart-text", x: x((turn.end + next.start) / 2), y: sessionY + barHeight / 2 + 3.5, "text-anchor": "middle", text: "RESET" }, cut);
       }
       const done = next ? null : marker({ cx: x(turn.end + SESSION_DELAY), cy: lanes[2].trackY, size: narrow ? 8 : 10, parent: svg });
       return { turn, next, delay, fill, cut, done };
@@ -114,9 +114,9 @@ Diagram.start({
     // A legend for the three states, below the axis in the wide layout.
     const legendY = narrow ? axisY + 46 : axisY + 52;
     const legend = [
-      ["active", "Spans arrive"],
+      ["active", "Ingesting spans"],
       ["delay", "Delay"],
-      ["done", "Evaluated"],
+      ["done", "Annotation"],
     ];
     let legendX = narrow ? 0 : left;
     legend.forEach(([kind, text]) => {

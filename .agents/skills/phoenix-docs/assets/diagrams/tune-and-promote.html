@@ -55,9 +55,9 @@ Diagram.start({
       ? [{ x: 0, y: 0, w: width }, { x: 0, y: 236, w: width }, { x: 0, y: 376, w: width }]
       : [{ x: 0, y: 0, w: 200 }, { x: 244, y: 0, w: 188 }, { x: 476, y: 0, w: 204 }];
     const heads = [
-      { kicker: "PLAYGROUND", label: "Test on a dataset" },
-      { kicker: "EVALUATOR PROMPT", label: "Versions and the tag" },
-      { kicker: "PROJECT", label: "New traces" },
+      { kicker: "PLAYGROUND", label: "Dataset, 40 examples" },
+      { kicker: "EVALUATOR PROMPT", label: "Versions + tag" },
+      { kicker: "PROJECT", label: "Incoming traces" },
     ];
     heads.forEach((head, i) => {
       const c = columns[i];
@@ -74,7 +74,7 @@ Diagram.start({
       const g = el("g", { opacity: 0 }, svg);
       el("rect", { class: "row", x: pg.x, y, width: pg.w, height: rowH, rx: 6 }, g);
       el("text", { class: "version", x: pg.x + 12, y: y + 18, text: version.name }, g);
-      el("text", { class: "value", x: pg.x + pg.w - 12, y: y + 18, "text-anchor": "end", text: `${version.agree} of ${EXAMPLES} agree` }, g);
+      el("text", { class: "value", x: pg.x + pg.w - 12, y: y + 18, "text-anchor": "end", text: `${version.agree}/${EXAMPLES} match` }, g);
       const meterW = pg.w - 24;
       el("rect", { class: "meter", x: pg.x + 12, y: y + 28, width: meterW, height: 5, rx: 2.5 }, g);
       const fill = el("rect", { class: "meter-fill", x: pg.x + 12, y: y + 28, width: 0, height: 5, rx: 2.5 }, g);
@@ -151,7 +151,7 @@ Diagram.start({
         row.g.setAttribute("transform", `translate(${pr.x} ${y})`);
         const fadeOut = position >= VISIBLE_TRACES - 1 ? clamp(VISIBLE_TRACES - slide) : 1;
         row.g.setAttribute("opacity", position >= 0 ? appear * fadeOut : 0);
-        row.label.textContent = `evaluated · ${row.at >= MOVE[1] ? "v3" : "v1"}`;
+        row.label.textContent = `annotation · ${row.at >= MOVE[1] ? "v3" : "v1"}`;
       });
     };
   },
