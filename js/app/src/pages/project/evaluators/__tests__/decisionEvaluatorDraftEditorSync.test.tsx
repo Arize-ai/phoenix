@@ -6,6 +6,7 @@ import { installTestStorage } from "@phoenix/__tests__/installTestStorage";
 import { DecisionPromptEditor } from "@phoenix/components/decision/DecisionPromptEditor";
 import { DECISION_EVALUATOR_DRAFT_INSTANCE_ID } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
+import { useDecisionEvaluatorDraftRegistration } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraftRegistration";
 import {
   createDecisionDraft,
   createDecisionQuestion,
@@ -15,7 +16,6 @@ import { AgentContext } from "@phoenix/contexts/AgentContext";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import { PlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
-import { useProjectDecisionEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectDecisionEvaluatorDraftRegistration";
 import { createAgentStore } from "@phoenix/store/agentStore";
 import { DEFAULT_DECISION_EVALUATOR_STORE_VALUES } from "@phoenix/store/evaluatorStore";
 import {
@@ -43,7 +43,7 @@ const LOADED_DRAFT = {
 } as unknown as DecisionEvaluatorDraft;
 
 function Registration() {
-  useProjectDecisionEvaluatorDraftRegistration({
+  useDecisionEvaluatorDraftRegistration({
     mode: "create",
     evaluatorNodeId: null,
     draft: LOADED_DRAFT,

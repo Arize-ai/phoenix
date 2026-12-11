@@ -1,8 +1,18 @@
 import {
+  editBuiltInEvaluatorDraftOperation,
+  readBuiltInEvaluatorDraftOperation,
+  testBuiltInEvaluatorDraftOperation,
+} from "@phoenix/agent/uiOperations/operations/builtInEvaluatorDraft";
+import {
   editCodeEvaluatorDraftOperation,
   readCodeEvaluatorDraftOperation,
   testCodeEvaluatorDraftOperation,
 } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
+import {
+  editDecisionEvaluatorDraftOperation,
+  readDecisionEvaluatorDraftOperation,
+  testDecisionEvaluatorDraftOperation,
+} from "@phoenix/agent/uiOperations/operations/decisionEvaluatorDraft";
 import {
   editLlmEvaluatorDraftOperation,
   readLlmEvaluatorDraftOperation,
@@ -18,9 +28,7 @@ import type { EvaluatorKind } from "@phoenix/types";
 
 import { parseOpenDatasetEvaluatorForEditInput } from "./parsers";
 
-type EditableKind = "CODE" | "LLM";
-
-const DRAFT_TOOL_NAMES_BY_KIND: Record<EditableKind, readonly string[]> = {
+const DRAFT_TOOL_NAMES_BY_KIND: Record<EvaluatorKind, readonly string[]> = {
   CODE: [
     readCodeEvaluatorDraftOperation.name,
     editCodeEvaluatorDraftOperation.name,
@@ -31,28 +39,34 @@ const DRAFT_TOOL_NAMES_BY_KIND: Record<EditableKind, readonly string[]> = {
     editLlmEvaluatorDraftOperation.name,
     testLlmEvaluatorDraftOperation.name,
   ],
+  DECISION: [
+    readDecisionEvaluatorDraftOperation.name,
+    editDecisionEvaluatorDraftOperation.name,
+    testDecisionEvaluatorDraftOperation.name,
+  ],
+  BUILTIN: [
+    readBuiltInEvaluatorDraftOperation.name,
+    editBuiltInEvaluatorDraftOperation.name,
+    testBuiltInEvaluatorDraftOperation.name,
+  ],
 };
 
-const ALL_DRAFT_TOOL_NAMES: readonly string[] = [
-  ...DRAFT_TOOL_NAMES_BY_KIND.CODE,
-  ...DRAFT_TOOL_NAMES_BY_KIND.LLM,
-];
+const KIND_LABELS: Record<EvaluatorKind, string> = {
+  CODE: "code",
+  LLM: "LLM",
+  DECISION: "decision",
+  BUILTIN: "built-in",
+};
+
+const ALL_DRAFT_TOOL_NAMES: readonly string[] = Object.values(
+  DRAFT_TOOL_NAMES_BY_KIND
+).flat();
 
 export type OpenEvaluatorForEditTarget = {
   datasetEvaluatorId: string;
   kind: EvaluatorKind;
   isBuiltIn: boolean;
 };
-
-function resolveEditableKind(evaluator: EvaluatorItem): EditableKind | null {
-  if (evaluator.isBuiltIn) {
-    return null;
-  }
-  if (evaluator.kind === "CODE" || evaluator.kind === "LLM") {
-    return evaluator.kind;
-  }
-  return null;
-}
 
 export function createOpenDatasetEvaluatorForEditClientAction({
   agentStore,
@@ -86,19 +100,19 @@ export function createOpenDatasetEvaluatorForEditClientAction({
       };
     }
 
-    const editableKind = resolveEditableKind(evaluator);
-    if (!editableKind) {
+    // The playground opens no edit form for a code or LLM evaluator flagged
+    // built-in, so the draft tools would never appear.
+    if (evaluator.isBuiltIn && evaluator.kind !== "BUILTIN") {
       return {
         ok: false,
         error:
-          "Built-in evaluators can't be edited via the assistant yet. Only code " +
-          "and LLM evaluators can be opened for editing.",
+          "This built-in evaluator can't be edited via the assistant. Code, " +
+          "LLM, decision, and built-in evaluators can be opened for editing.",
       };
     }
 
-    // All three edit slideovers share one editingEvaluator slot (PlaygroundDatasetSection);
-    // opening a second clobbers the first's unsaved draft, and a built-in edit form occupies
-    // the slot but registers no draft tools.
+    // The edit slideovers share one editingEvaluator slot (PlaygroundDatasetSection);
+    // opening a second clobbers the first's unsaved draft.
     if (getEditingEvaluator() !== null) {
       return {
         ok: false,
@@ -133,7 +147,7 @@ export function createOpenDatasetEvaluatorForEditClientAction({
 
     const isReady = await waitForRegisteredClientActions({
       agentStore,
-      names: DRAFT_TOOL_NAMES_BY_KIND[editableKind],
+      names: DRAFT_TOOL_NAMES_BY_KIND[evaluator.kind],
     });
     if (!isReady) {
       return {
@@ -146,7 +160,7 @@ export function createOpenDatasetEvaluatorForEditClientAction({
 
     return {
       ok: true,
-      output: `Opened the ${editableKind === "CODE" ? "code" : "LLM"}-evaluator form for editing; draft tools are ready.`,
+      output: `Opened the ${KIND_LABELS[evaluator.kind]}-evaluator form for editing; draft tools are ready.`,
     };
   };
 }

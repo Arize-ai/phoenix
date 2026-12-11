@@ -119,9 +119,11 @@ export const EditCodeEvaluatorDialogContent = ({
     return index;
   }, [sandboxConfigs]);
   const sandboxConfigIndexRef = useRef(sandboxConfigIndex);
+  const sandboxConfigsRef = useRef(sandboxConfigs);
   useEffect(() => {
     sandboxConfigIndexRef.current = sandboxConfigIndex;
-  }, [sandboxConfigIndex]);
+    sandboxConfigsRef.current = sandboxConfigs;
+  }, [sandboxConfigIndex, sandboxConfigs]);
 
   const draftHostRef = useRef<CodeEvaluatorDraftHost | null>(null);
   const isDraftMounted = useCallback(() => draftHostRef.current != null, []);
@@ -150,6 +152,12 @@ export const EditCodeEvaluatorDialogContent = ({
         inputMapping: state.evaluator.inputMapping,
         testPayload: state.evaluatorMappingSource.source,
         outputConfigs: toOutputConfigDrafts(state.outputConfigs),
+        availableSandboxConfigs: sandboxConfigsRef.current.map((config) => ({
+          id: config.id,
+          name: config.name,
+          language: config.language,
+          backendType: config.backendType,
+        })),
       };
     };
 
