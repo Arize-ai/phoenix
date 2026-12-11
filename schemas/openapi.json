@@ -13914,6 +13914,192 @@
         }
       }
     },
+    "/v1/agent_sessions/{session_id}/mcp_apps/read_resource": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Read Mcp App Resource",
+        "description": "Read an MCP App's ``ui://`` resource from the server whose tool the agent called.",
+        "operationId": "readAgentSessionMcpAppResource",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpAppReadResourceRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAppReadResourceResponseBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/v1/agent_sessions/{session_id}/mcp_apps/call_tool": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Call Mcp App Tool",
+        "description": "Call a tool for an MCP App on the server whose tool the agent called.",
+        "operationId": "callAgentSessionMcpAppTool",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpAppCallToolRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpAppCallToolResponseBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "502": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
     "/v1/agent_sessions/{session_id}/chat": {
       "post": {
         "tags": [
@@ -21656,6 +21842,151 @@
           "auth_method"
         ],
         "title": "LocalUserData"
+      },
+      "McpAppCallToolRequestBody": {
+        "properties": {
+          "serverId": {
+            "type": "string",
+            "title": "Serverid",
+            "description": "The ``serverId`` of the app's ``data-mcp-apps`` part."
+          },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRequestCredential"
+            },
+            "type": "array",
+            "title": "Credentials",
+            "description": "Client-held credentials for the server, as on the chat request."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The name of the tool the page called."
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "isApproved": {
+            "type": "boolean",
+            "title": "Isapproved",
+            "description": "Whether the user approved this call. Tools that need the user's approval when the agent calls them need it when a page calls them too.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "serverId",
+          "name"
+        ],
+        "title": "McpAppCallToolRequestBody",
+        "description": "A ``tools/call`` request an MCP App relays through the host."
+      },
+      "McpAppCallToolResponseBody": {
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/McpAppToolCallCompleted"
+              },
+              {
+                "$ref": "#/components/schemas/McpAppToolCallApprovalRequired"
+              }
+            ],
+            "title": "Data",
+            "discriminator": {
+              "propertyName": "status",
+              "mapping": {
+                "approval_required": "#/components/schemas/McpAppToolCallApprovalRequired",
+                "completed": "#/components/schemas/McpAppToolCallCompleted"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "McpAppCallToolResponseBody"
+      },
+      "McpAppReadResourceRequestBody": {
+        "properties": {
+          "serverId": {
+            "type": "string",
+            "title": "Serverid",
+            "description": "The ``serverId`` of the app's ``data-mcp-apps`` part."
+          },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRequestCredential"
+            },
+            "type": "array",
+            "title": "Credentials",
+            "description": "Client-held credentials for the server, as on the chat request."
+          },
+          "uri": {
+            "type": "string",
+            "title": "Uri",
+            "description": "The ``ui://`` URI of the resource to read."
+          }
+        },
+        "type": "object",
+        "required": [
+          "serverId",
+          "uri"
+        ],
+        "title": "McpAppReadResourceRequestBody",
+        "description": "A resource read an MCP App relays through the host: the page's own HTML,\nor a ``resources/read`` request from the page."
+      },
+      "McpAppReadResourceResponseBody": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "McpAppReadResourceResponseBody",
+        "description": "The MCP ``ReadResourceResult`` in wire format, with each item's ``mimeType``\nand ``_meta``."
+      },
+      "McpAppToolCallApprovalRequired": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "approval_required",
+            "title": "Status",
+            "default": "approval_required"
+          }
+        },
+        "type": "object",
+        "title": "McpAppToolCallApprovalRequired",
+        "description": "The call was not made: the user must approve it, then resend it with\n``isApproved``."
+      },
+      "McpAppToolCallCompleted": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed",
+            "title": "Status",
+            "default": "completed"
+          },
+          "result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Result",
+            "description": "The MCP ``CallToolResult`` in wire format, including ``isError``."
+          }
+        },
+        "type": "object",
+        "required": [
+          "result"
+        ],
+        "title": "McpAppToolCallCompleted"
       },
       "MessageMetadata": {
         "properties": {
@@ -30399,6 +30730,58 @@
           "dataset"
         ],
         "title": "BindingCounts",
+        "type": "object"
+      },
+      "McpAppData": {
+        "additionalProperties": false,
+        "description": "Payload of the ``data-mcp-apps`` part pydantic-ai streams for a call to an\nMCP tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``).\n\nThe part's ``id`` is the tool call ID, which pairs it with its tool part.",
+        "properties": {
+          "resourceUri": {
+            "pattern": "^ui://",
+            "title": "Resourceuri",
+            "type": "string"
+          },
+          "toolInput": {
+            "additionalProperties": true,
+            "title": "Toolinput",
+            "type": "object"
+          },
+          "result": {
+            "additionalProperties": true,
+            "title": "Result",
+            "type": "object"
+          },
+          "serverId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Serverid"
+          },
+          "serverHash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Serverhash"
+          }
+        },
+        "required": [
+          "resourceUri",
+          "toolInput",
+          "result"
+        ],
+        "title": "McpAppData",
         "type": "object"
       },
       "PhoenixToolCallCallbackProviderMetadata": {
