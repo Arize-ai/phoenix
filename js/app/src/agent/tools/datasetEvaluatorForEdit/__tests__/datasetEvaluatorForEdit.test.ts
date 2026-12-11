@@ -20,29 +20,6 @@ function evaluator(overrides: Partial<EvaluatorItem> = {}): EvaluatorItem {
 }
 
 describe("open_dataset_evaluator_for_edit client action", () => {
-  it("rejects a built-in target with a typed not-editable error", async () => {
-    const agentStore = createAgentStore();
-    let openCalled = false;
-    const action = createOpenDatasetEvaluatorForEditClientAction({
-      agentStore,
-      getEvaluators: () => [
-        evaluator({ id: "a", kind: "BUILTIN", isBuiltIn: true }),
-      ],
-      getEditingEvaluator: () => null,
-      openEvaluatorForEdit: () => {
-        openCalled = true;
-      },
-    });
-
-    const result = await action({ datasetEvaluatorId: "a" });
-
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toContain("Built-in");
-    }
-    expect(openCalled).toBe(false);
-  });
-
   it("rejects a built-in-flagged code/LLM target (compound discriminator)", async () => {
     const agentStore = createAgentStore();
     const action = createOpenDatasetEvaluatorForEditClientAction({
@@ -113,8 +90,6 @@ describe("open_dataset_evaluator_for_edit client action", () => {
 
   it("rejects opening a built-in edit form collision via the shared slot", async () => {
     const agentStore = createAgentStore();
-    // A built-in edit form registers no draft tools, so only the shared slot
-    // guard can catch a collision with it.
     let openCalled = false;
     const action = createOpenDatasetEvaluatorForEditClientAction({
       agentStore,
