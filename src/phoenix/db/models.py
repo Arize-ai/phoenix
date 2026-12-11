@@ -2875,6 +2875,50 @@ class OAuth2AuthorizationCode(HasId):
     __table_args__ = (dict(sqlite_autoincrement=True),)
 
 
+class QrSignInRequest(HasId):
+    """A signed-in user's request to sign in another device by scanning a QR code.
+
+    The QR code carries a single-use code, which is replaced at short intervals while the QR
+    code is on display. The scanning device claims the request with the current code, or with
+    the one before it so that a scan made just before a replacement still works. The device
+    receives a claim token and a confirmation code to display. The user who created the
+    request approves it by entering the confirmation code, after which the claiming device
+    redeems its claim token and the row is deleted. A browser redeems for a browser session.
+    An application that claimed with its OAuth2 client redeems for an OAuth2 grant.
+
+    Neither the codes nor the claim token are stored — only their SHA-256 hashes.
+    """
+
+    __tablename__ = "qr_sign_in_requests"
+    code_hash: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    user: Mapped["User"] = relationship("User")
+    previous_code_hash: Mapped[Optional[str]] = mapped_column(String, index=True, nullable=True)
+    # Set when a device claims the request. A claimed request cannot be claimed again.
+    claim_token_hash: Mapped[Optional[str]] = mapped_column(
+        String, unique=True, index=True, nullable=True
+    )
+    confirmation_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    claimant_user_agent: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    claimant_ip_address: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # Set when an application claims the request. Null when a browser claims it.
+    oauth2_client_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("oauth2_clients.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    oauth2_client: Mapped[Optional["OAuth2Client"]] = relationship("OAuth2Client")
+    # Set when the user who created the request approves the claiming device.
+    approved_at: Mapped[Optional[datetime]] = mapped_column(UtcTimeStamp, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UtcTimeStamp, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(UtcTimeStamp, nullable=False, index=True)
+    __table_args__ = (dict(sqlite_autoincrement=True),)
+
+
 class RefreshToken(HasId):
     __tablename__ = "refresh_tokens"
     user_id: Mapped[int] = mapped_column(

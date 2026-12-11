@@ -71,6 +71,7 @@ from phoenix.config import (
     get_env_database_allocated_storage_capacity_gibibytes,
     get_env_database_usage_insertion_blocking_threshold_percentage,
     get_env_disable_agent_assistant,
+    get_env_disable_qr_sign_in,
     get_env_enable_mcp_server,
     get_env_enable_oauth2_authorization_server,
     get_env_fastapi_middleware_paths,
@@ -106,6 +107,7 @@ from phoenix.server.api.routers import (
     create_auth_router,
     create_client_errors_router,
     create_legacy_agents_router,
+    create_qr_sign_in_router,
     create_v1_router,
     oauth2_as_router,
     oauth2_as_well_known_router,
@@ -290,6 +292,8 @@ class AppConfig(NamedTuple):
     password_reset_email_enabled: bool = False
     """ Whether password reset emails can be sent """
     basic_auth_disabled: bool = False
+    qr_sign_in_disabled: bool = False
+    """ Whether signing in another device with a QR code is turned off """
     ldap_enabled: bool = False
     """ Whether LDAP authentication is configured """
     ldap_manual_user_creation_enabled: bool = False
@@ -377,6 +381,7 @@ class Static(StaticFiles):
                     "oauth2_idps": self._app_config.oauth2_idps,
                     "password_reset_email_enabled": self._app_config.password_reset_email_enabled,
                     "basic_auth_disabled": self._app_config.basic_auth_disabled,
+                    "qr_sign_in_disabled": self._app_config.qr_sign_in_disabled,
                     "ldap_enabled": self._app_config.ldap_enabled,
                     "ldap_manual_user_creation_enabled": self._app_config.ldap_manual_user_creation_enabled,  # noqa: E501
                     "auto_login_idp_name": self._app_config.auto_login_idp_name,
@@ -1405,6 +1410,7 @@ def create_app(
         app.include_router(oauth2_as_well_known_router)
         # Only register LDAP endpoint if LDAP is configured
         app.include_router(create_auth_router(ldap_enabled=ldap_config is not None))
+        app.include_router(create_qr_sign_in_router())
         app.include_router(oauth2_as_router)
         app.include_router(oauth2_router)
     # RFC 8414 §3 / RFC 9728 §3.1 path-inserted well-known aliases. Under a root
@@ -1553,6 +1559,7 @@ def create_app(
                     oauth2_idps=oauth2_idps,
                     password_reset_email_enabled=email_sender is not None,
                     basic_auth_disabled=basic_auth_disabled,
+                    qr_sign_in_disabled=get_env_disable_qr_sign_in(),
                     ldap_enabled=ldap_config is not None,
                     # Disable manual user creation when LDAP disabled or no email attr
                     ldap_manual_user_creation_enabled=(
