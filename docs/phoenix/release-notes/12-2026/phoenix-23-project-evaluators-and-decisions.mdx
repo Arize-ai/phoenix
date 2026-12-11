@@ -23,7 +23,7 @@ Read the [migration guide](https://github.com/Arize-ai/phoenix/blob/main/MIGRATI
 Add evaluators on the **Evaluators** tab of a project. Phoenix runs them on new spans, traces, or sessions and saves each result as an annotation.
 
 <Frame>
-  <img src="/docs/phoenix/release-notes/12-2026/images/project-evaluators-tab.png" alt="The Evaluators tab of a project, with queue stats, charts of added and completed evaluations, queue size and lag, and a table of six evaluators" />
+  <img src="/docs/phoenix/release-notes/12-2026/images/project-evaluators-tab.png" alt="The Evaluators tab of the support-agent project, with queue stats, charts of added and completed evaluations, queue size and lag, and a table of six evaluators" />
 </Frame>
 
 - **LLM, code, and decision evaluators.** Start from **Browse eval gallery**, or write your own.
@@ -65,13 +65,13 @@ The Python client, the TypeScript client, and `px` create, list, update, and del
 from phoenix.client import Client
 
 client = Client()
-evaluator = client.evaluators.list(name="correctness")[0]
+evaluator = client.evaluators.list(name="task-completed")[0]
 client.evaluators.project_evaluators.create(
-    project="my-llm-app",
-    name="correctness",
+    project="support-agent",
+    name="task-completed",
     evaluator_id=evaluator["id"],
     evaluation_target="TRACE",
-    sampling_rate=0.1,
+    sampling_rate=0.25,
 )
 ```
 
@@ -81,14 +81,14 @@ import {
   getEvaluators,
 } from "@arizeai/phoenix-client/evaluators";
 
-const [evaluator] = await getEvaluators({ name: "correctness" });
-if (!evaluator) throw new Error("No evaluator named correctness");
+const [evaluator] = await getEvaluators({ name: "task-completed" });
+if (!evaluator) throw new Error("No evaluator named task-completed");
 await createProjectEvaluator({
-  project: { projectName: "my-llm-app" },
-  name: "correctness",
+  project: { projectName: "support-agent" },
+  name: "task-completed",
   evaluatorId: evaluator.id,
   evaluationTarget: "TRACE",
-  samplingRate: 0.1,
+  samplingRate: 0.25,
 });
 ```
 

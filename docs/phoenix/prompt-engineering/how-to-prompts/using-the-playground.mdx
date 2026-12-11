@@ -7,10 +7,19 @@ The playground runs prompts and decisions against a model. It compares up to fou
 ## Run a prompt
 
 1. Set up a provider and its API key. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers).
-2. Select a model in the model menu of the task. To use a model that the menu does not list, type its name, for example `my-model`. Then select **Use "my-model" as a custom model** and a provider.
+2. Select a model in the model menu of the task. To use a model that the menu does not list, type its name, for example `docs-assistant-ft`. Then select **Use "docs-assistant-ft" as a custom model** and a provider.
 3. Write the messages. Add a variable with `{{name}}`, for example `{{question}}`.
 4. In **Inputs**, enter a value for each variable.
 5. Select **Run**, or press Cmd+Enter (Ctrl+Enter on Windows and Linux). The output streams into **Output**.
+
+For example, the user message of the `docs-assistant` prompt has two variables: `context` for the retrieved documentation and `question` for the user's question.
+
+```text
+Documentation excerpts:
+{{context}}
+
+Question: {{question}}
+```
 
 | Template format | Variable |
 | --- | --- |
@@ -64,8 +73,10 @@ The play button at the start of a row runs each task on that example only. Phoen
 
 To see one run in detail, select the expand button in its cell. The details show task A beside another task. With three or more tasks, select the other task in **Compare with**.
 
+In this example, task A is the version of the `docs-assistant` prompt with the tag `production`, and task B is its latest version. The dataset is `docs-assistant-qa`, with the evaluators `correctness` and `faithfulness`.
+
 <Frame>
-  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/playground-run-details.png" alt="The run details of one dataset example, with the answers of task A beside the answers of task B" />
+  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/playground-run-details.png" alt="The run details of one docs-assistant-qa example: the answer of task A is correct but unfaithful, and the answer of task B is correct and faithful" />
 </Frame>
 
 ### Dataset settings
@@ -81,7 +92,7 @@ Phoenix keeps **Name**, **Description**, **Template variables path**, and **Appe
 | **Hide expected annotations in metadata cells** | Hides the `annotations` key of the example metadata in the table. | On |
 
 <Frame>
-  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/playground-dataset-settings.png" alt="The dataset settings of the playground, with the experiment name, description, template variables path, appended messages path, and the option to hide expected annotations" />
+  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/playground-dataset-settings.png" alt="The dataset settings of the playground, with a name and a description for the next experiment, the template variables path input, the appended messages path, and the option to hide expected annotations" />
 </Frame>
 
 ### Appending conversation history
@@ -93,9 +104,9 @@ For this example input, set the path to `messages`:
 ```json
 {
   "messages": [
-    {"role": "user", "content": "What is the weather in San Francisco?"},
-    {"role": "assistant", "content": "Let me check that for you."},
-    {"role": "user", "content": "Thanks! Also, what about New York?"}
+    {"role": "user", "content": "How do I rotate an API key?"},
+    {"role": "assistant", "content": "Open Settings › API keys, select the key, and choose Rotate. The old key keeps working for 24 hours."},
+    {"role": "user", "content": "Can I make the old key stop working sooner?"}
   ]
 }
 ```

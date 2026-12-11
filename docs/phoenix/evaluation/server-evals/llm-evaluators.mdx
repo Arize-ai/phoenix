@@ -13,8 +13,10 @@ An LLM evaluator sends a prompt to a model. The model selects one of the labels 
 
 On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. For the options of each menu, see [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#choose-an-evaluator) and [Add a dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#add-a-dataset-evaluator).
 
+In this example, a `correctness` evaluator grades the answers of a docs assistant. It compares each answer with the reference answer of the dataset example.
+
 <Frame>
-  <img src="/docs/phoenix/evaluation/server-evals/images/llm-evaluator-form.png" alt="The LLM evaluator form, with a prompt that uses the variables input.question, reference.answer, and answer, the labels correct and incorrect with their scores, and a mapping of answer to a path in the output" />
+  <img src="/docs/phoenix/evaluation/server-evals/images/llm-evaluator-form.png" alt="The LLM evaluator form for a correctness evaluator, with a prompt that uses the variables input.question, reference.answer, and answer, the labels correct and incorrect with the scores 1 and 0, and answer mapped to output.messages[0].content" />
 </Frame>
 
 | Field | Description |
@@ -38,7 +40,7 @@ For the fields of each project target, see [Evaluator input](/docs/phoenix/evalu
 
 ## Prompt versions
 
-The prompt of an LLM evaluator is a saved prompt on the **Prompts** page. Phoenix names a new evaluator prompt after the evaluator, for example `trivia-correctness-evaluator-1a2b3c4d`.
+The prompt of an LLM evaluator is a saved prompt on the **Prompts** page. Phoenix names a new evaluator prompt after the evaluator, for example `correctness-evaluator-cd96f90c`.
 
 The evaluator runs the prompt version that its tag points to. The tag is also named after the evaluator. The **prompt / decision** column of the evaluator tables shows the prompt and the tag.
 

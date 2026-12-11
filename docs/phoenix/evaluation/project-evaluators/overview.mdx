@@ -6,7 +6,7 @@ sidebarTitle: "Overview"
 Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. Add them on the **Evaluators** tab of the project. Phoenix saves each result as an annotation.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluators-tab.png" alt="The Evaluators tab of a project, with queue stats and charts above a table of evaluators" />
+  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluators-tab.png" alt="The Evaluators tab of the support-agent project, with queue stats and charts above a table of six evaluators" />
 </Frame>
 
 An evaluator runs only on data that arrives after you turn it on. To evaluate data that is already in the project, use an [SDK evaluator](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces). To evaluate experiments, use a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
@@ -15,11 +15,11 @@ An evaluator runs only on data that arrives after you turn it on. To evaluate da
 
 Each evaluator has one target: spans, traces, or sessions. A filter and a sampling rate select the data to evaluate.
 
-| Target | Start of evaluation | Evaluator input |
-| --- | --- | --- |
-| Span | Shortly after the span arrives. | The span. |
-| Trace | After the trace has no new spans for the evaluation delay. | The input and output of the root span, and totals for the trace such as latency, cost, and span count. |
-| Session | After the session has no new spans for the evaluation delay. | The first input and the last output of the session, and each turn. A turn is the input and output of one trace. |
+| Target | Start of evaluation | Evaluator input | Example for a support agent |
+| --- | --- | --- | --- |
+| Span | Shortly after the span arrives. | The span. | `correctness` checks each answer. |
+| Trace | After the trace has no new spans for the evaluation delay. | The input and output of the root span, and totals for the trace such as latency, cost, and span count. | `task-completed` checks that the agent did what the customer asked. |
+| Session | After the session has no new spans for the evaluation delay. | The first input and the last output of the session, and each turn. A turn is the input and output of one trace. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
 
 A trace evaluator cannot read the spans inside the trace. To evaluate one step, such as an LLM call or a tool call, use a span evaluator.
 
@@ -33,7 +33,7 @@ Traces and sessions have no end signal. Phoenix evaluates a trace or session whe
 
 Each evaluator evaluates a trace or session once. Spans that arrive after the evaluation do not start a second evaluation.
 
-For example, with a delay of 5 minutes, a chat session with a pause of 10 minutes is evaluated during the pause. The turns after the pause are not evaluated. To evaluate the complete session, set a delay that is longer than the longest pause.
+For example, with a delay of 5 minutes, a support conversation with a pause of 10 minutes is evaluated during the pause. The turns after the pause are not evaluated. To evaluate the complete session, set a delay that is longer than the longest pause.
 
 ## Cost
 

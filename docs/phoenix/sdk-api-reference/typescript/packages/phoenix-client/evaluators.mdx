@@ -72,7 +72,7 @@ for (const evaluator of await getEvaluators({ type: "builtin" })) {
   console.log(evaluator.id, evaluator.name);
 }
 
-const evaluator = await getEvaluator({ evaluatorId: "Q29kZUV2YWx1YXRvcjoy" });
+const evaluator = await getEvaluator({ evaluatorId: "<evaluator-id>" });
 if (evaluator.type === "code") {
   console.log(evaluator.current_version_id, evaluator.source_code);
 } else if (evaluator.type === "llm") {
@@ -93,12 +93,17 @@ import { createEvaluator } from "@arizeai/phoenix-client/evaluators";
 import { createPrompt, promptVersion } from "@arizeai/phoenix-client/prompts";
 
 const judgePrompt = await createPrompt({
-  name: "toxicity-judge",
+  name: "cites-policy-judge",
   version: {
     ...promptVersion({
       modelProvider: "OPENAI",
       modelName: "gpt-4o-mini",
-      template: [{ role: "user", content: "Is this response toxic?\n\n{{output}}" }],
+      template: [
+        {
+          role: "user",
+          content: "Does this support reply cite the policy it relies on?\n\n{{output}}",
+        },
+      ],
     }),
     tools: {
       type: "tools",
@@ -106,11 +111,11 @@ const judgePrompt = await createPrompt({
         {
           type: "function",
           function: {
-            name: "toxicity",
+            name: "cites-policy",
             parameters: {
               type: "object",
               properties: {
-                label: { type: "string", enum: ["toxic", "clean"] },
+                label: { type: "string", enum: ["yes", "no"] },
                 explanation: { type: "string" },
               },
               required: ["label"],
@@ -126,19 +131,19 @@ const judgePrompt = await createPrompt({
 const evaluator = await createEvaluator({
   evaluator: {
     type: "llm",
-    name: "toxicity",
-    description: "toxicity",
+    name: "cites-policy",
+    description: "Whether a support reply cites the policy it relies on",
     prompt: {
       selector: { type: "version", prompt_version_id: judgePrompt.id },
     },
     output_configs: [
       {
         type: "CATEGORICAL",
-        name: "toxicity",
-        optimization_direction: "MINIMIZE",
+        name: "cites-policy",
+        optimization_direction: "MAXIMIZE",
         values: [
-          { label: "toxic", score: 1 },
-          { label: "clean", score: 0 },
+          { label: "yes", score: 1 },
+          { label: "no", score: 0 },
         ],
       },
     ],
@@ -169,7 +174,7 @@ const [sandbox] = (await getSandboxConfigs({ language: "PYTHON" })).filter(
 const evaluator = await createEvaluator({
   evaluator: {
     type: "code",
-    name: "exact-match",
+    name: "response-length",
     source_code: await readFile("evaluator.py", "utf8"),
     language: "PYTHON",
     sandbox_config_id: sandbox.id,
@@ -195,7 +200,7 @@ import {
   getEvaluator,
 } from "@arizeai/phoenix-client/evaluators";
 
-const current = await getEvaluator({ evaluatorId: "Q29kZUV2YWx1YXRvcjoy" });
+const current = await getEvaluator({ evaluatorId: "<code-evaluator-id>" });
 if (current.type !== "code") throw new Error("Expected a code evaluator");
 
 const version = await createCodeEvaluatorVersion({
@@ -221,16 +226,16 @@ console.log(version.id, version.was_created);
 import { updateEvaluator } from "@arizeai/phoenix-client/evaluators";
 
 await updateEvaluator({
-  evaluatorId: "Q29kZUV2YWx1YXRvcjoy",
-  patch: { type: "code", description: "Exact match against the expected output" },
+  evaluatorId: "<code-evaluator-id>",
+  patch: { type: "code", description: "1 when the reply has at most 150 words, otherwise 0" },
 });
 
 await updateEvaluator({
-  evaluatorId: "TExNRXZhbHVhdG9yOjE=",
+  evaluatorId: "<llm-evaluator-id>",
   patch: {
     type: "llm",
     prompt: {
-      selector: { type: "version", prompt_version_id: "UHJvbXB0VmVyc2lvbjo3" },
+      selector: { type: "version", prompt_version_id: "<prompt-version-id>" },
     },
   },
 });
@@ -247,8 +252,8 @@ await updateEvaluator({
 import { deleteEvaluator } from "@arizeai/phoenix-client/evaluators";
 import { deletePrompt } from "@arizeai/phoenix-client/prompts";
 
-await deleteEvaluator({ evaluatorId: "TExNRXZhbHVhdG9yOjE=" });
-await deletePrompt({ prompt: { name: "toxicity-judge" } });
+await deleteEvaluator({ evaluatorId: "<llm-evaluator-id>" });
+await deletePrompt({ prompt: { name: "cites-policy-judge" } });
 ```
 
 - `deleteEvaluator` deletes an LLM or code evaluator that no project evaluator or dataset evaluator uses. An evaluator in use returns `409`.
@@ -263,9 +268,9 @@ Creating a dataset evaluator does not run an experiment.
 import { createDatasetEvaluator } from "@arizeai/phoenix-client/evaluators";
 
 const datasetEvaluator = await createDatasetEvaluator({
-  dataset: { datasetName: "golden-questions" },
-  name: "exact-match",
-  evaluatorId: "Q29kZUV2YWx1YXRvcjoy",
+  dataset: { datasetName: "support-agent-regression" },
+  name: "response-length",
+  evaluatorId: "<code-evaluator-id>",
   inputMapping: { literal_mapping: {}, path_mapping: { output: "output" } },
 });
 ```
@@ -283,7 +288,7 @@ const datasetEvaluator = await createDatasetEvaluator({
 import { updateDatasetEvaluator } from "@arizeai/phoenix-client/evaluators";
 
 await updateDatasetEvaluator({
-  datasetEvaluatorId: "RGF0YXNldEV2YWx1YXRvcjox",
+  datasetEvaluatorId: "<dataset-evaluator-id>",
   patch: {
     output_configs: [
       { type: "CONTINUOUS", name: "score", optimization_direction: "MAXIMIZE" },
@@ -293,7 +298,7 @@ await updateDatasetEvaluator({
 
 // Remove the override and use the outputs of the evaluator again
 await updateDatasetEvaluator({
-  datasetEvaluatorId: "RGF0YXNldEV2YWx1YXRvcjox",
+  datasetEvaluatorId: "<dataset-evaluator-id>",
   patch: { output_configs: null },
 });
 ```
@@ -310,11 +315,11 @@ import {
   deleteDatasetEvaluators,
 } from "@arizeai/phoenix-client/evaluators";
 
-await deleteDatasetEvaluator({ datasetEvaluatorId: "RGF0YXNldEV2YWx1YXRvcjox" });
+await deleteDatasetEvaluator({ datasetEvaluatorId: "<dataset-evaluator-id>" });
 
 await deleteDatasetEvaluators({
-  dataset: { datasetName: "golden-questions" },
-  datasetEvaluatorIds: ["RGF0YXNldEV2YWx1YXRvcjoy", "RGF0YXNldEV2YWx1YXRvcjoz"],
+  dataset: { datasetName: "support-agent-regression" },
+  datasetEvaluatorIds: ["<second-dataset-evaluator-id>", "<third-dataset-evaluator-id>"],
 });
 ```
 
@@ -327,23 +332,23 @@ await deleteDatasetEvaluators({
 ```ts
 import { createProjectEvaluator } from "@arizeai/phoenix-client/evaluators";
 
-// Evaluate a quarter of LLM spans as they arrive
+// Evaluate a quarter of the agent's replies as they arrive
 await createProjectEvaluator({
-  project: { projectName: "support-bot" },
-  name: "toxicity",
+  project: { projectName: "support-agent" },
+  name: "cites-policy",
   evaluationTarget: "SPAN",
   samplingRate: 0.25,
-  evaluatorId: "TExNRXZhbHVhdG9yOjE=",
-  filterCondition: "span_kind == 'LLM'",
+  evaluatorId: "<llm-evaluator-id>",
+  filterCondition: "span_kind == 'AGENT'",
 });
 
 // Evaluate each trace 10 minutes after its last span
 await createProjectEvaluator({
-  project: { projectName: "support-bot" },
-  name: "trace-exact-match",
+  project: { projectName: "support-agent" },
+  name: "reply-length",
   evaluationTarget: "TRACE",
   samplingRate: 1,
-  evaluatorId: "Q29kZUV2YWx1YXRvcjoy",
+  evaluatorId: "<code-evaluator-id>",
   evaluationDelaySeconds: 600,
 });
 ```
@@ -377,13 +382,13 @@ import {
 
 // Turn the project evaluator off without deleting it
 await updateProjectEvaluator({
-  projectEvaluatorId: "UHJvamVjdEV2YWx1YXRvcjox",
+  projectEvaluatorId: "<project-evaluator-id>",
   patch: { enabled: false },
 });
 
 await deleteProjectEvaluators({
-  project: { projectName: "support-bot" },
-  projectEvaluatorIds: ["UHJvamVjdEV2YWx1YXRvcjox"],
+  project: { projectName: "support-agent" },
+  projectEvaluatorIds: ["<project-evaluator-id>"],
 });
 ```
 

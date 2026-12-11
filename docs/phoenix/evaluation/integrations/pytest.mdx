@@ -22,35 +22,50 @@ pytest loads the plugin automatically. To use evaluators from `arize-phoenix-eva
 
 Mark the test with `@pytest.mark.phoenix`. The plugin records only marked tests.
 
-```python tests/evals/test_qa.py
+```python tests/evals/test_support_agent.py
 import pytest
 from phoenix.client.pytest import log_evaluation, log_output
 
 
-def answer_question(question: str) -> str:
-    # Replace with a call to your application.
+def answer_customer(message: str) -> str:
+    # Replace with a call to your support agent.
     answers = {
-        "What is the capital of France?": "The capital of France is Paris.",
-        "Who wrote Hamlet?": "Hamlet was written by William Shakespeare.",
+        "I was charged twice for order 48213.": (
+            "I refunded the duplicate charge of $64.99 for order 48213. "
+            "It reaches your card in 5 to 10 business days."
+        ),
+        "Where is order 51907? It was due on Tuesday.": (
+            "Order 51907 is two days late. UPS now expects to deliver it on Thursday, "
+            "tracking number 1Z84X2E60395."
+        ),
+        "My headphones broke 45 days after delivery. Can I get a refund?": (
+            "Under our refund policy, returns close 30 days after delivery, "
+            "so this order can't be refunded."
+        ),
+        "How do I cancel my Plus membership before it renews?": (
+            "Go to Account > Membership and select Cancel membership. "
+            "You keep Plus until the end of the billing period."
+        ),
     }
-    return answers.get(question, "I don't know.")
+    return answers[message]
 
 
-@pytest.mark.phoenix(dataset="qa-suite")
+@pytest.mark.phoenix(dataset="support-agent-regression")
 @pytest.mark.parametrize(
-    "question,expected",
+    "message,must_include",
     [
-        ("What is the capital of France?", "Paris"),
-        ("Who wrote Hamlet?", "Shakespeare"),
-        ("What is 12 times 8?", "96"),
+        ("I was charged twice for order 48213.", "refunded"),
+        ("Where is order 51907? It was due on Tuesday.", "Thursday"),
+        ("My headphones broke 45 days after delivery. Can I get a refund?", "warranty"),
+        ("How do I cancel my Plus membership before it renews?", "Cancel membership"),
     ],
-    ids=["capital", "author", "arithmetic"],
+    ids=["duplicate-charge", "late-delivery", "refund-after-30-days", "cancel-membership"],
 )
-def test_answer(question: str, expected: str) -> None:
-    answer = answer_question(question)
+def test_answer(message: str, must_include: str) -> None:
+    answer = answer_customer(message)
     log_output({"answer": answer})
-    log_evaluation(name="word_count", score=len(answer.split()))
-    assert expected in answer
+    log_evaluation(name="response-length", score=len(answer.split()))
+    assert must_include in answer
 ```
 
 | pytest | Phoenix |
@@ -74,7 +89,7 @@ export PHOENIX_API_KEY=<your-api-key>
 pytest tests/evals
 ```
 
-The pytest output ends with a line such as `Phoenix: recorded 3 run(s) across 1 experiment(s).` The report of a failed test includes the ID of its trace in Phoenix.
+The pytest output ends with a line such as `Phoenix: recorded 4 run(s) across 1 experiment(s).` The report of a failed test includes the ID of its trace in Phoenix.
 
 To run the tests without recording them, set `PHOENIX_TEST_TRACKING=0`.
 
@@ -105,7 +120,7 @@ jobs:
 The plugin adds the Git commit to the metadata of the experiment as `git_sha`.
 
 <Warning>
-Two jobs that run at the same time and write the same dataset can remove each other's examples. Run one job at a time: the `concurrency` line in the workflow does this. To give each branch its own dataset, set `PHOENIX_TEST_DATASET`, for example to `evals-${GITHUB_HEAD_REF}`. This variable puts all tests in one dataset.
+Two jobs that run at the same time and write the same dataset can remove each other's examples. Run one job at a time: the `concurrency` line in the workflow does this. To give each branch its own dataset, set `PHOENIX_TEST_DATASET`, for example to `support-agent-regression-${GITHUB_HEAD_REF}`. This variable puts all tests in one dataset.
 </Warning>
 
 ## Results in Phoenix
@@ -116,7 +131,7 @@ Two jobs that run at the same time and write the same dataset can remove each ot
 4. To see the annotations, the output or error, and the input of a test case, select its expand icon.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/integrations/images/pytest-failed-run.png" alt="The details of a failed test case in an experiment: a pass annotation with the label fail, the assertion error, and the input of the test" />
+  <img src="/docs/phoenix/evaluation/integrations/images/pytest-failed-run.png" alt="The details of the failed refund-after-30-days test case in an experiment: a pass annotation with the label fail, the assertion error, and the input of the test" />
 </Frame>
 
 ## Evaluators
@@ -127,24 +142,28 @@ Two jobs that run at the same time and write the same dataset can remove each ot
 | `evaluate(evaluator, **inputs)` | Run an evaluator in the test. It returns the result, so you can assert on it. If the evaluator raises an error, the test fails. |
 | `@pytest.mark.phoenix(evaluators=[...])` | Run evaluators after each test case. Each evaluator receives `output`, `input`, `trace_id`, and the test parameters, by parameter name. If an evaluator raises an error, Phoenix records the error and the test result does not change. |
 
-An evaluator is a function that returns a number, a boolean, a label, or a dictionary such as `{"name": "exact_match", "score": 1.0}`. Evaluators from `arize-phoenix-evals` also work. An evaluator for `run_experiment` works here without changes. A run keeps one value for each annotation name, the last one recorded.
+An evaluator is a function that returns a number, a boolean, a label, or a dictionary such as `{"name": "cites-policy", "score": 1.0}`. Evaluators from `arize-phoenix-evals` also work. An evaluator for `run_experiment` works here without changes. A run keeps one value for each annotation name, the last one recorded.
 
-Only an assertion fails a test. To fail a test on a low score, assert on the result of `evaluate()`. Add this test to `tests/evals/test_qa.py`:
+Only an assertion fails a test. To fail a test on a low score, assert on the result of `evaluate()`. Add this test to `tests/evals/test_support_agent.py`:
 
 ```python
 from phoenix.client.pytest import evaluate
 
 
-def contains_answer(output, expected):
-    return {"name": "contains_answer", "score": float(expected in output["answer"])}
+def cites_policy(output, policy):
+    return {"name": "cites-policy", "score": float(policy in output["answer"])}
 
 
-@pytest.mark.phoenix(dataset="qa-suite")
-@pytest.mark.parametrize("question,expected", [("Who wrote Hamlet?", "Shakespeare")], ids=["author"])
-def test_contains_answer(question: str, expected: str) -> None:
-    answer = answer_question(question)
+@pytest.mark.phoenix(dataset="support-agent-regression")
+@pytest.mark.parametrize(
+    "message,policy",
+    [("My headphones broke 45 days after delivery. Can I get a refund?", "refund policy")],
+    ids=["refund-after-30-days"],
+)
+def test_cites_policy(message: str, policy: str) -> None:
+    answer = answer_customer(message)
     log_output({"answer": answer})
-    result = evaluate(contains_answer, output={"answer": answer}, expected=expected)
+    result = evaluate(cites_policy, output={"answer": answer}, policy=policy)
     assert result["score"] == 1.0
 ```
 
@@ -153,23 +172,25 @@ To score with an LLM judge, pass a [classifier](/docs/phoenix/evaluation/how-to-
 ```python
 from phoenix.evals import LLM, create_classifier
 
-helpfulness = create_classifier(
-    name="helpfulness",
+correctness = create_classifier(
+    name="correctness",
     llm=LLM(provider="anthropic", model="claude-sonnet-4-5"),
     prompt_template=(
-        "Question: {{question}}\nResponse: {{response}}\n"
-        'Answer "helpful" if the response answers the question, otherwise "unhelpful".'
+        "Customer: {{message}}\nSupport agent: {{answer}}\n"
+        'Reply "correct" if the agent resolves the request accurately, otherwise "incorrect".'
     ),
-    choices={"helpful": 1.0, "unhelpful": 0.0},
+    choices={"correct": 1.0, "incorrect": 0.0},
 )
 
 
-@pytest.mark.phoenix(dataset="support-bot")
-@pytest.mark.parametrize("question", ["How do I get a refund?"], ids=["refund"])
-def test_helpfulness(question: str) -> None:
-    response = answer_question(question)
-    log_output({"response": response})
-    evaluate(helpfulness, question=question, response=response)
+@pytest.mark.phoenix(dataset="support-agent-regression")
+@pytest.mark.parametrize(
+    "message", ["Where is order 51907? It was due on Tuesday."], ids=["late-delivery"]
+)
+def test_correctness(message: str) -> None:
+    answer = answer_customer(message)
+    log_output({"answer": answer})
+    evaluate(correctness, message=message, answer=answer)
 ```
 
 Phoenix traces each evaluation apart from the trace of the test. To open the trace of an annotation, select its trace icon.
@@ -180,7 +201,7 @@ Phoenix traces each evaluation apart from the trace of the test. To open the tra
 
 | Argument | Description | Default |
 | --- | --- | --- |
-| `dataset` | The dataset name. | The test file path without `.py`, for example `tests/evals/test_qa` |
+| `dataset` | The dataset name. | The test file path without `.py`, for example `tests/evals/test_support_agent` |
 | `dataset_description` | The description of the dataset. | |
 | `experiment_description` | The description of each experiment. | |
 | `experiment_metadata` | The metadata of each experiment, such as the model and its parameters. To record a different commit, set `git_sha`. | `git_sha`, the current Git commit |

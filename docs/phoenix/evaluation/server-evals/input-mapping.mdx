@@ -23,8 +23,10 @@ When a playground prompt is the task, `output` holds the messages of the respons
 
 Each input has a mode: **Path** or **Text**.
 
+In this example, a built-in `contains` evaluator finds the answers in which a docs assistant says that the documentation does not answer the question.
+
 <Frame>
-  <img src="/docs/phoenix/evaluation/server-evals/images/input-mapping-path-and-text.png" alt="Two evaluator inputs: Text uses the Path mode with output.messages[0].content, and Words uses the Text mode with a fixed list of words" />
+  <img src="/docs/phoenix/evaluation/server-evals/images/input-mapping-path-and-text.png" alt="Two inputs of a contains evaluator: Text uses the Path mode with output.messages[0].content, and Words uses the Text mode with the fixed phrases doesn't cover and couldn't find" />
 </Frame>
 
 | Mode | Value |

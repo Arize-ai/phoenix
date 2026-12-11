@@ -23,7 +23,7 @@ Select **Add evaluator**, then select one of these options.
 | **New LLM evaluator** | A prompt that a model answers. You set the labels and, optionally, a score for each label. The model can also give an explanation. |
 | **New code evaluator** | Python or TypeScript code that runs in a sandbox. The code receives `input`, `output`, and `metadata`. If it returns a number, the result is a score. If it returns a string, the result is a label. For a ready-made check, such as exact match or a regular expression, select **Templates** in the form. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
 | **New decision evaluator** | A question that a [decision model](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) answers: yes or no, a choice, or a scale. The result has no explanation. For a yes or no question, the score is the probability of yes. |
-| **Copy existing LLM evaluator**, **code evaluator**, or **decision evaluator** | A copy of an evaluator that you already have. The copy keeps the prompt or the code. The target, filter, and sampling start from the defaults. |
+| **Copy existing LLM evaluator**, **code evaluator**, or **decision evaluator** | A copy of an evaluator that you already have. The copy keeps the prompt or the code. The target, filter, and sampling start from the defaults. For an LLM evaluator, the model also starts from the default. |
 | **Add existing code evaluator** | A code evaluator that another project uses. The code is shared: an edit to the code applies in each project that uses it. The target, filter, and sampling are set for each project. |
 
 ## Name the evaluator
@@ -35,7 +35,7 @@ The name is also the name of the annotation that holds the results. Use lowercas
 The scope is the target, the sampling, the evaluation delay, and the filter.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluator-form-scope.png" alt="The form for a new LLM evaluator on traces, with the Target, Sampling, Evaluation delay, and Trace filter fields beside a list of matching traces" />
+  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluator-form-scope.png" alt="The form for a new LLM evaluator, task-completed, on traces, with the Target, Sampling, Evaluation delay, and Trace filter fields beside test results for recent traces" />
 </Frame>
 
 | Field | Description |
@@ -54,7 +54,7 @@ Set the evaluation delay longer than the longest pause that you expect in a trac
 Map each input of the evaluator to a field of the span, trace, or session. The section is **Map Prompt Variables** for an LLM evaluator and **Input Mapping** for a code or decision evaluator. If you do not map `input`, `output`, or `metadata`, the evaluator reads the field of the same name.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluator-form-input-mapping.png" alt="The Map Prompt Variables section, with two evaluator variables mapped to paths on the session, and the resolved values for a sample session" />
+  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluator-form-input-mapping.png" alt="The Map Prompt Variables section of the user-friction evaluator, with conversation and user_message mapped to paths on the session, and their values for a support conversation" />
 </Frame>
 
 For the fields of each target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input). For the path syntax, see [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).

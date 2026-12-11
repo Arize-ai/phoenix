@@ -2,7 +2,7 @@
 title: "Create a decision"
 ---
 
-A decision is a saved set of questions with fixed answer options. A decision model answers the questions about an input, called the state. Decisions are on the **Decisions** tab of the **Prompts** page.
+A decision is a saved set of questions with fixed answer options. A decision model answers the questions about an input, called the state. For example, a `ticket-triage` decision asks which department should handle a support ticket and whether the ticket is urgent. Decisions are on the **Decisions** tab of the **Prompts** page.
 
 To compare decision models with LLM judges, see [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge).
 
@@ -17,10 +17,10 @@ A provider that serves decision models, and its API key. The built-in providers 
 3. In **State**, write the input for the model. Add a variable with `{{name}}`, for example `{{ticket}}`.
 4. Edit the sample question, or add a question with **Yes / No**, **Choice**, or **Scale**.
 5. In **Inputs**, enter a value for each variable, then select **Run**. The output shows the probability of each answer.
-6. Select **Decision**, enter a name, and select **Create decision**.
+6. Select **Decision**, enter a name such as `ticket-triage`, and select **Create decision**.
 
 <Frame>
-  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/decision-playground.png" alt="A saved decision in the playground, with its state template and a choice question above the answers for each dataset example" />
+  <img src="/docs/phoenix/prompt-engineering/how-to-prompts/images/decision-playground.png" alt="The ticket-triage decision at its production tag in the playground, with the state template, the department and urgent questions, and the answers for three examples of the support-tickets dataset" />
 </Frame>
 
 ## Questions

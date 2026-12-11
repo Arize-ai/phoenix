@@ -13,7 +13,7 @@
 
 - [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted, or run px setup on an existing app
 - [Observe](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript
-- [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the tracing quickstart project and find incorrect answers
+- [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the support-agent project and find incorrect answers
 - [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
 
 ## Learn (Phoenix Academy)

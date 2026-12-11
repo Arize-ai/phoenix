@@ -54,31 +54,54 @@ module.exports = {
 
 Use `describe` and `test` from the Phoenix client instead of the ones from your test runner.
 
-```ts qa.eval.ts
+```ts support-agent.eval.ts
 import * as px from "@arizeai/phoenix-client/vitest";
 import { expect } from "vitest";
 
-// Replace with a call to your application.
-async function answerQuestion(question: string): Promise<string> {
+// Replace with a call to your support agent.
+async function answerCustomer(message: string): Promise<string> {
   const answers: Record<string, string> = {
-    "What is the capital of France?": "The capital of France is Paris.",
-    "Who wrote Hamlet?": "Hamlet was written by William Shakespeare.",
+    "I was charged twice for order 48213.":
+      "I refunded the duplicate charge of $64.99 for order 48213. It reaches your card in 5 to 10 business days.",
+    "Where is order 51907? It was due on Tuesday.":
+      "Order 51907 is two days late. UPS now expects to deliver it on Thursday, tracking number 1Z84X2E60395.",
+    "My headphones broke 45 days after delivery. Can I get a refund?":
+      "Under our refund policy, refunds close 30 days after delivery, but your headphones are under warranty for 1 year. I can send a replacement.",
+    "How do I cancel my Plus membership before it renews?":
+      "Go to Account > Membership and select Cancel membership. Under our membership policy, you keep Plus until the end of the billing period.",
   };
-  return answers[question] ?? "I don't know.";
+  return answers[message] ?? "Sorry, I couldn't find an answer to that.";
 }
 
 const CASES = [
-  { id: "capital", input: { question: "What is the capital of France?" }, expected: { answer: "Paris" } },
-  { id: "author", input: { question: "Who wrote Hamlet?" }, expected: { answer: "Shakespeare" } },
-  { id: "arithmetic", input: { question: "What is 12 times 8?" }, expected: { answer: "96" } },
+  {
+    id: "duplicate-charge",
+    input: { message: "I was charged twice for order 48213." },
+    expected: { mustInclude: "refunded" },
+  },
+  {
+    id: "late-delivery",
+    input: { message: "Where is order 51907? It was due on Tuesday." },
+    expected: { mustInclude: "Thursday" },
+  },
+  {
+    id: "refund-after-30-days",
+    input: { message: "My headphones broke 45 days after delivery. Can I get a refund?" },
+    expected: { mustInclude: "warranty" },
+  },
+  {
+    id: "cancel-membership",
+    input: { message: "How do I cancel my Plus membership before it renews?" },
+    expected: { mustInclude: "Cancel membership" },
+  },
 ];
 
-px.describe("qa-suite", () => {
+px.describe("support-agent-regression", () => {
   px.test.each(CASES)((row) => row.id ?? "case", async ({ input, expected }) => {
-    const answer = await answerQuestion(input.question);
+    const answer = await answerCustomer(input.message);
     px.logOutput({ answer });
-    px.logAnnotation({ name: "word_count", score: answer.split(" ").length });
-    expect(answer).toContain(expected?.answer);
+    px.logAnnotation({ name: "response-length", score: answer.split(" ").length });
+    expect(answer).toContain(expected?.mustInclude);
   });
 });
 ```
@@ -108,7 +131,7 @@ npx vitest run --config phoenix.vitest.config.ts
 
 For Jest, run `npx jest --config phoenix.jest.config.cjs`.
 
-The reporter prints a summary of each suite, with links to the dataset and the experiment in Phoenix. For a failed test, the summary shows the error and the trace ID.
+The reporter prints a summary of each suite. If a test fails or a run misses an acceptance criterion, the summary also shows each such run and its trace ID. It also links to the dataset and the experiment in Phoenix. To show this detail for every suite, set `PHOENIX_TEST_REPORTER=verbose`.
 
 To run the tests without recording them, set `PHOENIX_TEST_TRACKING=false`.
 
@@ -116,52 +139,41 @@ To run the tests without recording them, set `PHOENIX_TEST_TRACKING=false`.
 
 A model gives different answers from run to run, so one low score is not always a regression. Acceptance criteria fail the suite when a score across all runs misses a threshold. They are checked after all tests, and a failed criterion fails the suite even when every test passes.
 
-```ts support.eval.ts
-import * as px from "@arizeai/phoenix-client/vitest";
+To add criteria, pass them in the third argument of `px.describe()`. In this version of the suite in `support-agent.eval.ts`, each test also logs its latency and whether the answer cites a policy:
 
-// Replace with a call to your application.
-async function answerQuestion(question: string): Promise<string> {
-  if (question.includes("refund")) {
-    return "Under our refund policy, you can return an item within 30 days.";
-  }
-  return "Orders usually ship in 2 days.";
-}
-
-const CASES = [
-  { id: "refund", input: { question: "How do I get a refund?" } },
-  { id: "shipping", input: { question: "How long does shipping take?" } },
-];
-
+```ts support-agent.eval.ts
 px.describe(
-  "support-bot",
+  "support-agent-regression",
   () => {
-    px.test.each(CASES)((row) => row.id ?? "case", async ({ input }) => {
+    px.test.each(CASES)((row) => row.id ?? "case", async ({ input, expected }) => {
       const start = performance.now();
-      const response = await answerQuestion(input.question);
-      px.logOutput({ response });
-      px.logAnnotation({ name: "latency_ms", score: performance.now() - start });
-      px.logAnnotation({ name: "cites_policy", score: response.includes("policy") });
+      const answer = await answerCustomer(input.message);
+      px.logOutput({ answer });
+      px.logAnnotation({ name: "response-length", score: answer.split(" ").length });
+      px.logAnnotation({ name: "latency-ms", score: performance.now() - start });
+      px.logAnnotation({ name: "cites-policy", score: answer.includes("policy") });
+      expect(answer).toContain(expected?.mustInclude);
     });
   },
   {
     acceptanceCriteria: [
       {
-        annotationName: "cites_policy",
+        annotationName: "cites-policy",
         metric: "passRate",
         passFn: (annotation) => annotation.score === true,
         minPassRate: 0.9,
       },
-      { annotationName: "latency_ms", metric: "average", threshold: 2000, direction: "minimize" },
+      { annotationName: "latency-ms", metric: "average", threshold: 2000, direction: "minimize" },
     ],
   },
 );
 ```
 
-Both tests pass, but only one of the two responses cites the policy, so the suite fails:
+All four tests pass, but only two of the four answers cite a policy, so the suite fails:
 
 ```text
 Acceptance criteria failed:
-  FAIL cites_policy passRate 0.500 (need pass rate >= 0.900; 2 of 2 runs)
+  FAIL cites-policy passRate 0.500 (need pass rate >= 0.900; 4 of 4 runs)
 ```
 
 | Field | Description |
@@ -202,10 +214,10 @@ jobs:
 
 ## Results in Phoenix
 
-Open the `Experiment` URL in the summary. Or, in the sidebar, select **Datasets & Experiments**, then select the dataset. The **Experiments** tab shows one experiment for each run of the suite, with the mean of each annotation.
+Open the `Experiment` URL in the summary of a failed suite. Or, in the sidebar, select **Datasets & Experiments**, then select the dataset. The **Experiments** tab shows one experiment for each run of the suite, with the mean of each annotation.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/integrations/images/vitest-experiments.png" alt="The Experiments tab of a dataset after six runs of a suite, with a chart of the mean annotation scores of each run and a table of the experiments" />
+  <img src="/docs/phoenix/evaluation/integrations/images/vitest-experiments.png" alt="The Experiments tab of the support-agent-regression dataset after six runs of the suite, with charts of the run latency and the pass and cites-policy scores of each run, and a table of the experiments" />
 </Frame>
 
 To show only failed tests in an experiment, enter `evals["pass"].score == 0` in the filter field.

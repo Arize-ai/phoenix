@@ -83,7 +83,7 @@ px setup skills       # Install the coding-agent skills alone
 
 ```bash
 # Connection only. Writes .env.phoenix, no source changes.
-px setup --no-input --endpoint http://localhost:6006 --project my-app
+px setup --no-input --endpoint http://localhost:6006 --project coding-agent
 
 # Instrument too. --agent is required when there is no terminal to choose one.
 px setup --no-input --instrument --agent claude --yolo --format raw
@@ -113,7 +113,7 @@ Common agent workflows with `px`:
 Example prompt:
 
 ```text
-Debug my agent's tool-call failures. Use Phoenix CLI to inspect traces, recent experiments, and relevant prompts, then summarize root causes.
+Debug the tool-call failures in the coding-agent project. Use Phoenix CLI to inspect traces, recent experiments, and relevant prompts, then summarize root causes.
 ```
 
 Besides annotations and notes, `px` creates and changes datasets, prompts, projects, annotation configs, and evaluators. A command that deletes Phoenix data runs only when `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true` is set. `px` does not run experiments. Run them with the SDK, as in [Run experiments](/docs/phoenix/get-started/get-started-experiments), or from the UI. The fix itself goes in your code.

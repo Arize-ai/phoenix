@@ -13,7 +13,7 @@ A [sandbox](/docs/phoenix/settings/sandboxes) for the language of the evaluator.
 On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. Then select **New code evaluator** in a project, or **Create new code evaluator** in a dataset.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/server-evals/images/code-evaluator-form.png" alt="The code evaluator form, with the Python language, the default-monty-python sandbox, an evaluate function with the parameters output and reference, and those parameters listed under Input Mapping" />
+  <img src="/docs/phoenix/evaluation/server-evals/images/code-evaluator-form.png" alt="The code evaluator form for matches-expected-rows on the analyst-sql dataset, with Python, the default-monty-python sandbox, the parameters output and reference under Input Mapping, and a tested example that returns mismatch" />
 </Frame>
 
 1. Enter a **Name**. Phoenix saves the results under this name.
@@ -30,24 +30,40 @@ The function must be named `evaluate`. Its parameters are the inputs of the eval
 - Map each other parameter under **Input Mapping**.
 - In TypeScript, the function takes one object. Its keys are the inputs.
 
+For example, this dataset evaluator checks a text-to-SQL application. The task returns the query and its rows. Each example holds the reference query and its rows. The evaluator passes when the rows are the same, in any order.
+
 <Tabs>
 <Tab title="Python" icon="python">
 ```python
 def evaluate(output, reference):
-    answer = str(reference["answer"]).lower()
-    found = answer in str(output).lower()
+    actual = output["rows"]
+    expected = reference["rows"]
+    missing = [row for row in expected if row not in actual]
+    extra = [row for row in actual if row not in expected]
+    if not missing and not extra:
+        return {"label": "match", "score": 1.0}
     return {
-        "label": "found" if found else "missing",
-        "score": 1.0 if found else 0.0,
+        "label": "mismatch",
+        "score": 0.0,
+        "explanation": f"Missing rows: {len(missing)}, extra rows: {len(extra)}",
     }
 ```
 </Tab>
 <Tab title="TypeScript" icon="js">
 ```typescript
 function evaluate({ output, reference }: EvaluatorParams) {
-  const answer = String(reference.answer).toLowerCase();
-  const found = JSON.stringify(output).toLowerCase().includes(answer);
-  return { label: found ? "found" : "missing", score: found ? 1 : 0 };
+  const actual = output.rows.map((row) => JSON.stringify(row));
+  const expected = reference.rows.map((row) => JSON.stringify(row));
+  const missing = expected.filter((row) => !actual.includes(row));
+  const extra = actual.filter((row) => !expected.includes(row));
+  if (missing.length === 0 && extra.length === 0) {
+    return { label: "match", score: 1 };
+  }
+  return {
+    label: "mismatch",
+    score: 0,
+    explanation: `Missing rows: ${missing.length}, extra rows: ${extra.length}`,
+  };
 }
 ```
 </Tab>
