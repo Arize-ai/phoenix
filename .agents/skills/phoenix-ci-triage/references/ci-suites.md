@@ -1,6 +1,17 @@
 # Phoenix's Python CI suites
 
-How the suites that run after a merge are set up, what each matrix cell is, and how to run a failing test the way its cell does. Paths are relative to the repository root.
+How the suites that run after a merge are set up, what each matrix cell is, what to read in a job's log, and how to run a failing test the way its cell does. Paths are relative to the repository root.
+
+The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`, of which the scan triages only the integration tests).
+
+## Reading a job's log
+
+In the log tail, note:
+
+- the `short test summary info` lines (`FAILED` / `ERROR` with the test ID and the error),
+- rerun markers (`RERUN`, or `R` in the progress line) and the `--randomly-seed` pytest printed,
+- pytest-timeout failures and faulthandler stack dumps, and `--durations` lines,
+- whether pytest started at all.
 
 ## Where each suite runs
 

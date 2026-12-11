@@ -182,6 +182,69 @@ def test_find_tracking_issue_needs_the_file_and_function() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("test_id", "body", "tracked"),
+    [
+        # A longer function name that starts with the failing one is another test.
+        ("unit/a.py::test_x", "- Tests: `unit/a.py::test_x_y`", False),
+        ("unit/a.py::test_x_y", "- Tests: `unit/a.py::test_x_y`", True),
+        ("unit/a.py::test_x[sqlite]", "- Tests: `unit/a.py::test_x_y[sqlite]`", False),
+        # A method is named by its class too.
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA::test_b`", True),
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA::test_b_c`", False),
+        ("unit/a.py::TestA::test_b", "- Tests: `unit/a.py::TestA`", False),
+        # The same file named from the repository root, or with Windows separators.
+        ("unit/a.py::test_x", "- Tests: `tests/unit/a.py::test_x`", True),
+        ("tests/unit/a.py::test_x", "- Tests: `unit/a.py::test_x`", True),
+        ("unit/a.py::test_x", "- Tests: `unit\\a.py::test_x`", True),
+        # A file whose name ends the same way is not the same file.
+        ("unit/server/a.py::test_x", "- Tests: `unit/other_server/a.py::test_x`", False),
+        ("unit/a.py::test_x", "- Tests: `unit/test_a.py::test_x`", False),
+        # Several IDs in prose.
+        ("unit/b.py::test_z", "Fails with unit/a.py::test_x and unit/b.py::test_z.", True),
+    ],
+)
+def test_find_tracking_issue_matches_whole_test_ids(test_id: str, body: str, tracked: bool) -> None:
+    issues = [{"number": 7, "title": "[ci] a test fails", "body": body}]
+    assert (find_tracking_issue(test_id=test_id, issues=issues) == 7) is tracked
+
+
+JOB_KEY = "Some Workflow / build (3.15, ubuntu-latest)"
+
+
+@pytest.mark.parametrize(
+    ("body", "tracked"),
+    [
+        (f"- Cells: `{JOB_KEY}`", True),
+        ("- Cells: build (3.15, ubuntu-latest)", False),
+        ("- Cells: `Some Workflow / build (3.11, ubuntu-latest)`", False),
+        (None, False),
+    ],
+)
+def test_a_job_with_a_key_is_tracked_by_an_issue_that_names_the_key(
+    body: str | None, tracked: bool
+) -> None:
+    failed_job = FailedJob(job_id=1, name="build (3.15, ubuntu-latest)", key=JOB_KEY)
+    mark_tracked_tests(
+        failed_jobs=[failed_job], issues=[{"number": 7, "title": "[ci] build fails", "body": body}]
+    )
+    assert failed_job.is_tracked is tracked
+    assert failed_job.tracked_by == ({JOB_KEY: 7} if tracked else {})
+
+
+def test_the_kickoff_names_the_reference_and_the_keys_to_write() -> None:
+    run = make_run(id=7, html_url="https://example.test/7", head_sha="abc")
+    with_ids = FailedJob(job_id=1, name="Unit Tests (main)", test_ids=["unit/a.py::test_x"])
+    arguments: dict[str, Any] = {"repo": REPO, "run": run, "open_issue_numbers": []}
+    text = ci_scan.format_kickoff(failed_jobs=[with_ids], history_table="", **arguments)
+    assert "reference for this workflow is `references/ci-suites.md`." in text
+    assert "write its key" not in text
+    with_key = FailedJob(job_id=2, name="build", key="Python All Platforms / build")
+    text = ci_scan.format_kickoff(failed_jobs=[with_key], history_table="", **arguments)
+    assert "write its key in the Cells line" in text
+    assert "- `Python All Platforms / build`" in text
+
+
 def test_mark_tracked_tests_splits_tracked_and_untracked_jobs() -> None:
     tracked = FailedJob(
         job_id=1,

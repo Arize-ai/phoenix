@@ -70,8 +70,13 @@ class Suite:
     jobs: str
     # Why the run's other failed jobs are out of scope, for the outcome description.
     scope: str
+    # How the scan reads failing test IDs from a job's log: "pytest", or None when it can't,
+    # in which case a failed job is tracked as a whole, by its `<workflow> / <job>` key.
+    tests: Optional[str]
     # Whether a run's failed jobs may be rerun once when one failed on infrastructure.
     rerun: bool
+    # The file in the phoenix-ci-triage skill's references/ that explains the workflow's jobs.
+    reference: str
 
 
 # Keyed by workflow name. factory-ci-scan.yml's `workflow_run.workflows` lists the same names.
@@ -83,7 +88,9 @@ SUITES = {
         events=("schedule", "workflow_dispatch"),
         jobs=rf"^[^()]+ \({SCANNED_BRANCH}(,[^()]*)?\)$",
         scope=f"the nightly's `version-*` cells test other branches, not `{SCANNED_BRANCH}`",
+        tests="pytest",
         rerun=True,
+        reference="ci-suites.md",
     ),
     # Unit tests run on pull requests only; other jobs (Phoenix Client, Evals, OTel, Doctests)
     # run on a push when their paths change, unscanned. Not rerun: Python CI cancels the run
@@ -93,7 +100,9 @@ SUITES = {
         events=("push",),
         jobs=r"^Integration Tests",
         scope="only Python CI's `Integration Tests` jobs are triaged",
+        tests="pytest",
         rerun=False,
+        reference="ci-suites.md",
     ),
 }
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
@@ -151,6 +160,9 @@ MAX_INFRA_CAUSE_LENGTH = 200
 FAILED_TEST_PATTERN = re.compile(
     r"(?:^|\s)(?:FAILED|ERROR) ((?:[\w.\-]+[/\\])*[\w.\-]+\.py::[\w.\-:]+(?:\[[^\]\s]*\])?)"
 )
+# A test ID as an issue names it, `unit/server/test_retention.py::test_max_count_rule`, up to
+# its parameters: a file path, then one or more `::name` parts.
+ISSUE_TEST_ID_PATTERN = re.compile(r"(?<![\w.\-/\\])(?:[\w.\-]+[/\\])*[\w.\-]+\.py(?:::\w+)+")
 
 
 @dataclass
@@ -161,17 +173,25 @@ class FailedJob:
     name: str
     test_ids: list[str] = field(default_factory=list)
     log_available: bool = True
-    # Test ID -> number of the open ci-failure issue that names it.
+    # `<workflow> / <job>`, set when the suite has no test IDs to read: an open issue that
+    # names the key tracks the whole job.
+    key: Optional[str] = None
+    # Test ID or key -> number of the open ci-failure issue that names it.
     tracked_by: dict[str, int] = field(default_factory=dict)
 
     @property
+    def dedup_ids(self) -> list[str]:
+        """What open issues must name for the job to be tracked: its key, or its test IDs."""
+        return [self.key] if self.key else self.test_ids
+
+    @property
     def untracked_test_ids(self) -> list[str]:
-        return [test_id for test_id in self.test_ids if test_id not in self.tracked_by]
+        return [dedup_id for dedup_id in self.dedup_ids if dedup_id not in self.tracked_by]
 
     @property
     def is_tracked(self) -> bool:
-        """True when the log names failing tests and an open issue covers every one."""
-        return bool(self.test_ids) and not self.untracked_test_ids
+        """True when an open issue covers the job's key, or every failing test its log names."""
+        return bool(self.dedup_ids) and not self.untracked_test_ids
 
 
 def find_run_problem(
@@ -243,20 +263,49 @@ def strip_parameters(test_id: str) -> str:
     return test_id.split("[", 1)[0]
 
 
-def find_tracking_issue(*, test_id: str, issues: list[dict[str, Any]]) -> Optional[int]:
-    """Return the oldest open issue whose title or body names the test, ignoring parameters."""
-    test_function = strip_parameters(test_id)
+def split_test_id(test_id: str) -> tuple[str, str]:
+    """`unit\\a.py::TestA::test_b[x]` -> (`unit/a.py`, `TestA::test_b`), parameters dropped."""
+    path, _, node = strip_parameters(test_id).partition("::")
+    return path.replace("\\", "/"), node
+
+
+def is_same_test(*, test_id: str, named: tuple[str, str]) -> bool:
+    """True when an ID an issue names is the failing test, whole: the same function or method,
+    and the same file, where either path may carry extra leading directories
+    (`tests/unit/a.py` names `unit/a.py`). `test_x` never matches `test_x_y`."""
+    path, node = split_test_id(test_id)
+    named_path, named_node = named
+    if node != named_node:
+        return False
+    return path == named_path or path.endswith(f"/{named_path}") or named_path.endswith(f"/{path}")
+
+
+def find_tracking_issue(
+    *, test_id: str, issues: list[dict[str, Any]], is_job_key: bool = False
+) -> Optional[int]:
+    """Return the oldest open issue whose title or body names the test by its whole ID,
+    ignoring parameters, or, for a job's key, contains the key."""
     for issue in sorted(issues, key=lambda issue: issue["number"]):
-        if test_function in issue["title"] or test_function in (issue.get("body") or ""):
+        text = f"{issue['title']}\n{issue.get('body') or ''}"
+        if is_job_key:
+            if test_id in text:
+                return int(issue["number"])
+        elif any(
+            is_same_test(test_id=test_id, named=split_test_id(match.group(0)))
+            for match in ISSUE_TEST_ID_PATTERN.finditer(text)
+        ):
             return int(issue["number"])
     return None
 
 
 def mark_tracked_tests(*, failed_jobs: list[FailedJob], issues: list[dict[str, Any]]) -> None:
     for failed_job in failed_jobs:
-        for test_id in failed_job.test_ids:
-            if (issue_number := find_tracking_issue(test_id=test_id, issues=issues)) is not None:
-                failed_job.tracked_by[test_id] = issue_number
+        for dedup_id in failed_job.dedup_ids:
+            issue_number = find_tracking_issue(
+                test_id=dedup_id, issues=issues, is_job_key=failed_job.key is not None
+            )
+            if issue_number is not None:
+                failed_job.tracked_by[dedup_id] = issue_number
 
 
 def select_dispatches(
@@ -306,6 +355,16 @@ def list_ci_failure_issues(*, repo: str) -> list[dict[str, Any]]:
 def read_failed_jobs(*, run_id: str, workflow_name: str) -> list[FailedJob]:
     failed_jobs = []
     for job in select_failed_jobs(workflow_name=workflow_name, jobs=list_run_jobs(run_id=run_id)):
+        if SUITES[workflow_name].tests is None:
+            # No test IDs to read, so no log to fetch: the job is tracked by its key.
+            failed_jobs.append(
+                FailedJob(
+                    job_id=job["databaseId"],
+                    name=job["name"],
+                    key=f"{workflow_name} / {job['name']}",
+                )
+            )
+            continue
         job_log = read_failed_job_log(job_id=job["databaseId"])
         failed_jobs.append(
             FailedJob(
@@ -393,9 +452,20 @@ def format_kickoff(
         f"({run['html_url']}), attempt {run.get('run_attempt', 1)}, triggered by "
         f"{run['event']} on {run['head_branch']} at commit {run['head_sha']}.",
         "",
+        f"The phoenix-ci-triage skill's reference for this workflow is "
+        f"`references/{SUITES[run['name']].reference}`.",
+        "",
         "Jobs to triage (job ID, name):",
         *(f"- {failed_job.job_id}: {failed_job.name}" for failed_job in to_triage),
     ]
+    if keys := [failed_job.key for failed_job in to_triage if failed_job.key]:
+        lines += [
+            "",
+            "The scan reads no test IDs from this workflow's logs, so it tracks each of these "
+            "jobs as a whole. In an issue for one, write its key in the Cells line exactly as "
+            "it is here, so that later scans know the failure is tracked:",
+            *(f"- `{key}`" for key in keys),
+        ]
     if tracked:
         lines += [
             "",
@@ -648,7 +718,7 @@ def main() -> None:
             f"{test_id} (#{failed_job.tracked_by[test_id]})"
             if test_id in failed_job.tracked_by
             else test_id
-            for test_id in failed_job.test_ids
+            for test_id in failed_job.dedup_ids
         )
         log_note = "" if failed_job.log_available else " [log unavailable]"
         print(f"job {failed_job.job_id} {failed_job.name}{log_note}: {tests or 'no test IDs'}")

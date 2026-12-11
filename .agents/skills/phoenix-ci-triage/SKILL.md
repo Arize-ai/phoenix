@@ -1,6 +1,6 @@
 ---
 name: phoenix-ci-triage
-description: Triage failed Python CI jobs (the Python All Platforms nightly and post-merge integration tests) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
+description: Triage the failed jobs of a CI run on main (the Python All Platforms nightly, post-merge integration tests, and the other workflows the factory's CI scan covers) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
 license: Apache-2.0
 metadata:
   author: oss@arize.com
@@ -12,7 +12,7 @@ metadata:
 
 Turn the failed jobs of one CI run into GitHub issues. The factory runs this on `main`; it works the same on a feature branch. Every failing test ends up with exactly one open issue that says what failed, where, since when, and whether it is a deterministic break or an intermittent failure, with the evidence for that call. A maintainer, or a factory lane, fixes it from the issue without re-reading the logs. A job that failed for an infrastructure reason gets no issue: an issue is for a failure someone can fix in the code.
 
-The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`, of which the scan triages only the integration tests). How the suites, the matrix and their fixtures work, and how to reproduce a cell, is in [references/ci-suites.md](references/ci-suites.md). Read it before step 3. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
+The workflows the factory scans are the `SUITES` table in `factory/ci_scan.py`. Each has a reference here that says how its jobs run, what to read in their logs, how many times a failing test is retried, and how to reproduce a failure; the kickoff names the one for its run. For the **Python All Platforms** nightly and **Python CI** on a push to `main` it is [references/ci-suites.md](references/ci-suites.md). Read the run's reference before step 1. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
 
 Read the Phoenix source to understand a failure; the factory mounts it at `/workspace/phoenix` on `main`. Don't run it, build it or change it while triaging.
 
@@ -29,13 +29,9 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
 ## Steps
 
-1. **Read each job's failure.** For every job the kickoff lists, read its log tail with `get_job_logs` (`job_id`, `return_content: true`, `tail_lines` of a few hundred; widen it when the summary is cut off). Note:
-   - the `short test summary info` lines (`FAILED` / `ERROR` with the test ID and the error),
-   - rerun markers (`RERUN`, or `R` in the progress line) and the `--randomly-seed` pytest printed,
-   - pytest-timeout failures and faulthandler stack dumps, and `--durations` lines,
-   - `##[error]` lines, and whether pytest started at all.
+1. **Read each job's failure.** For every job the kickoff lists, read its log tail with `get_job_logs` (`job_id`, `return_content: true`, `tail_lines` of a few hundred; widen it when the summary is cut off). Note what the run's reference says to look for, the `##[error]` lines, and whether the tests started at all.
 
-   A job that died before pytest ran (`Docker pull failed`, `setup-uv` or `uv sync` failing to download, `The runner has received a shutdown signal`, a cancelled step) is **infrastructure**. A job that ran pytest and failed a lint or type check step (`pyright`, `mypy` in the Phoenix Client, Evals and OTel jobs) is a deterministic break of that check, not a test failure: file it like one, naming the check and the first error.
+   A job that died before its tests ran (`Docker pull failed`, `setup-uv` or `uv sync` failing to download, `The runner has received a shutdown signal`, a cancelled step) is **infrastructure**. A job that ran pytest and failed a lint or type check step (`pyright`, `mypy` in the Phoenix Client, Evals and OTel jobs) is a deterministic break of that check, not a test failure: file it like one, naming the check and the first error.
 
    Only the jobs the kickoff lists to triage are in scope. The run's other failed jobs were left out on purpose: the nightly's `version-*` cells test other branches, each with its own open PR into `main`, and of Python CI only `Integration Tests` is triaged. Don't triage them, list them in Cells, or comment about them, even when the same test failed there.
 
@@ -47,7 +43,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
    - **Red since a dependency changed:** compare `uv.lock` between the last green and first red commits (`get_commit` on the commits that touched it). If the nightly and PR CI disagree on a dependency, say so (#13784).
 
 4. **Classify each failing test** as exactly one of:
-   - **deterministic**: it fails every time in that cell for a reason the code or a dependency explains: a platform specific, a dependency change, or a regression from a merged PR. An integration test that fails the job already failed 6 times in a row in the same environment (`--reruns 5`), so treat it as deterministic in that cell unless the history shows it passing on the same commit.
+   - **deterministic**: it fails every time in that cell for a reason the code or a dependency explains: a platform specific, a dependency change, or a regression from a merged PR. In a suite that retries a failing test (the reference says which do: a Python integration test gets 6 attempts, `--reruns 5`), a test that fails the job failed every attempt in the same environment, so treat it as deterministic in that cell unless the history shows it passing on the same commit.
    - **intermittent**: it fails some runs and passes others with no relevant change, or the failure is timing-, order- or load-shaped (a timeout, an off-by-one-millisecond comparison, `PendingRollbackError` at teardown, a count that is one short, a wrong record from a shared mock). Name the suspected mechanism and its category from the list above.
    - **infra**: the job failed outside the tests. No code change fixes it, so it gets no issue (step 5).
 
@@ -70,8 +66,8 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 ```
 ## Failure
 
-- Tests: `<test ID>` (one per line, as pytest names it, with `/` path separators even when the log shows `\`)
-- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11)>
+- Tests: `<test ID>` (one per line, as the suite names it; a pytest ID with `/` path separators even when the log shows `\`)
+- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11); when the kickoff gives a job a key, `<workflow> / <job>`, write the key exactly, since that is how the scan knows the job is tracked>
 - Run: <run URL> at <short SHA>
 - Classification: deterministic | intermittent
 - Since: first failed in <run URL> at <short SHA>; last passed in <run URL> at <short SHA>  (or: failed in N of the last M runs of this cell)
@@ -88,7 +84,7 @@ What the code at `path/to/file.py:line` does wrong, as far as you can tell from 
 
 ## Reproduce
 
-The command that runs the test the way the cell does (see references/ci-suites.md), and, for a platform the sandbox can't run, how it could be emulated.
+The command that runs the test the way the cell does (see the run's reference), and, for a platform the sandbox can't run, how it could be emulated.
 ```
 
 End the body with `cc @<login>` when a culprit PR is named.
