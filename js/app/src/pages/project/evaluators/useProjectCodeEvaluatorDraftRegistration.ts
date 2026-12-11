@@ -24,6 +24,7 @@ import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEva
 import { AgentContext } from "@phoenix/contexts/AgentContext";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import type { CodeEvaluatorLanguage } from "@phoenix/types";
+import { generateUUID } from "@phoenix/utils/uuidUtils";
 
 export type ProjectCodeEvaluatorFields = {
   language: CodeEvaluatorLanguage;
@@ -103,6 +104,15 @@ export function useProjectCodeEvaluatorDraftRegistration({
     sandboxConfigs,
     submit,
   };
+  useEffect(() => {
+    if (!agentStore) {
+      return undefined;
+    }
+    const mountId = generateUUID();
+    const { setMountedContext, removeMountedContext } = agentStore.getState();
+    setMountedContext(mountId, { type: "code_evaluator", evaluatorNodeId });
+    return () => removeMountedContext(mountId);
+  }, [agentStore, evaluatorNodeId]);
   useEffect(() => {
     if (!agentStore) {
       return undefined;

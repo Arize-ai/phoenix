@@ -3,10 +3,14 @@ import { graphql, useLazyLoadQuery, usePaginationFragment } from "react-relay";
 import invariant from "tiny-invariant";
 import { useShallow } from "zustand/react/shallow";
 
+import { createTestBuiltInEvaluatorDraftClientAction } from "@phoenix/agent/tools/builtInEvaluatorDraft";
 import { createTestCodeEvaluatorDraftClientAction } from "@phoenix/agent/tools/codeEvaluatorDraft";
+import { createTestDecisionEvaluatorDraftClientAction } from "@phoenix/agent/tools/decisionEvaluatorDraft";
 import { createTestLlmEvaluatorDraftClientAction } from "@phoenix/agent/tools/llmEvaluatorDraft";
 import { registerUIOperations } from "@phoenix/agent/uiOperations/catalog";
+import { testBuiltInEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/builtInEvaluatorDraft";
 import { testCodeEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/codeEvaluatorDraft";
+import { testDecisionEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/decisionEvaluatorDraft";
 import { testLlmEvaluatorDraftOperation } from "@phoenix/agent/uiOperations/operations/llmEvaluatorDraft";
 import { Flex, IDBadge, Token } from "@phoenix/components";
 import type { DatasetEvaluatorTestBench_examples$key } from "@phoenix/components/evaluators/__generated__/DatasetEvaluatorTestBench_examples.graphql";
@@ -51,6 +55,7 @@ import {
   EVALUATOR_MAPPING_SOURCE_DEFAULT,
 } from "@phoenix/store/evaluatorStore";
 import type { DatasetEvaluatorMappingSource } from "@phoenix/types";
+import { assertUnreachable } from "@phoenix/typeUtils";
 import { toContentPreview } from "@phoenix/utils/contentPreviewUtils";
 
 type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
@@ -58,6 +63,8 @@ type DatasetMappingSourceField = keyof DatasetEvaluatorMappingSource;
 /** The PXI test tool to register, for evaluator kinds that have one. */
 export type DatasetEvaluatorAgentTest =
   | { kind: "llm" }
+  | { kind: "decision" }
+  | { kind: "builtin" }
   | { kind: "code"; isDraftMounted: () => boolean };
 
 type DatasetEvaluatorTestBenchProps = Omit<
@@ -466,25 +473,42 @@ function useRegisterAgentTest({
       return undefined;
     }
     const runEvaluatorPreview = () => runLatestFocusedExample();
-    return registerUIOperations({
-      agentStore,
-      operations: [
-        agentTestKind === "code" && isDraftMounted != null
-          ? {
-              descriptor: testCodeEvaluatorDraftOperation,
-              handler: createTestCodeEvaluatorDraftClientAction({
-                isDraftMounted,
-                runEvaluatorPreview,
-              }),
-            }
-          : {
-              descriptor: testLlmEvaluatorDraftOperation,
-              handler: createTestLlmEvaluatorDraftClientAction({
-                isDraftMounted: () => true,
-                runEvaluatorPreview,
-              }),
-            },
-      ],
-    });
+    const getOperation = () => {
+      switch (agentTestKind) {
+        case "code":
+          return {
+            descriptor: testCodeEvaluatorDraftOperation,
+            handler: createTestCodeEvaluatorDraftClientAction({
+              isDraftMounted: isDraftMounted ?? (() => false),
+              runEvaluatorPreview,
+            }),
+          };
+        case "llm":
+          return {
+            descriptor: testLlmEvaluatorDraftOperation,
+            handler: createTestLlmEvaluatorDraftClientAction({
+              isDraftMounted: () => true,
+              runEvaluatorPreview,
+            }),
+          };
+        case "decision":
+          return {
+            descriptor: testDecisionEvaluatorDraftOperation,
+            handler: createTestDecisionEvaluatorDraftClientAction({
+              runEvaluatorPreview,
+            }),
+          };
+        case "builtin":
+          return {
+            descriptor: testBuiltInEvaluatorDraftOperation,
+            handler: createTestBuiltInEvaluatorDraftClientAction({
+              runEvaluatorPreview,
+            }),
+          };
+        default:
+          return assertUnreachable(agentTestKind);
+      }
+    };
+    return registerUIOperations({ agentStore, operations: [getOperation()] });
   }, [agentStore, agentTestKind, isDraftMounted]);
 }

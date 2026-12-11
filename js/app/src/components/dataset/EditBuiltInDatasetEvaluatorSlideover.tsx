@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
+import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
 import type { ViewportModalOverlayProps } from "@phoenix/components";
 import type { EditBuiltInDatasetEvaluatorSlideover_datasetEvaluatorQuery } from "@phoenix/components/dataset/__generated__/EditBuiltInDatasetEvaluatorSlideover_datasetEvaluatorQuery.graphql";
 import type { EditBuiltInDatasetEvaluatorSlideover_UpdateDatasetBuiltinEvaluatorMutation } from "@phoenix/components/dataset/__generated__/EditBuiltInDatasetEvaluatorSlideover_UpdateDatasetBuiltinEvaluatorMutation.graphql";
@@ -248,7 +249,9 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
     );
   }
 
-  const onAddEvaluator = (store: EvaluatorStoreInstance) => {
+  const onAddEvaluator = (
+    store: EvaluatorStoreInstance
+  ): Promise<EvaluatorSubmitResult> => {
     setError(undefined);
     const {
       evaluator: { inputMapping, name, description },
@@ -257,33 +260,41 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
 
     const normalizedDescription = description.trim();
 
-    updateDatasetBuiltinEvaluator({
-      variables: {
-        input: {
-          datasetEvaluatorId: datasetEvaluatorId,
-          name,
-          inputMapping: normalizeInputMapping(inputMapping),
-          outputConfigs: buildOutputConfigsInput(outputConfigs),
-          description: normalizedDescription,
+    return new Promise((resolve) =>
+      updateDatasetBuiltinEvaluator({
+        variables: {
+          input: {
+            datasetEvaluatorId: datasetEvaluatorId,
+            name,
+            inputMapping: normalizeInputMapping(inputMapping),
+            outputConfigs: buildOutputConfigsInput(outputConfigs),
+            description: normalizedDescription,
+          },
+          connectionIds: updateConnectionIds ?? [],
         },
-        connectionIds: updateConnectionIds ?? [],
-      },
-      onCompleted: () => {
-        notifySuccess({
-          title: "Evaluator updated",
-        });
-        onClose();
-        if (onUpdate) {
-          onUpdate();
-        }
-      },
-      onError: (error) => {
-        setError(
-          getErrorMessagesFromRelayMutationError(error)?.join("\n") ??
-            error.message
-        );
-      },
-    });
+        onCompleted: () => {
+          notifySuccess({
+            title: "Evaluator updated",
+          });
+          onClose();
+          if (onUpdate) {
+            onUpdate();
+          }
+          resolve({
+            ok: true,
+            acceptedBy: "user",
+            evaluator: { id: datasetEvaluatorId, name },
+          });
+        },
+        onError: (error) => {
+          const message =
+            getErrorMessagesFromRelayMutationError(error)?.join("\n") ??
+            error.message;
+          setError(message);
+          resolve({ ok: false, error: message });
+        },
+      })
+    );
   };
 
   return (
