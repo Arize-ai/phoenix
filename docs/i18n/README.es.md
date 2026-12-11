@@ -309,7 +309,6 @@ Puede desactivar la telemetría configurando la variable de entorno: `PHOENIX_TE
 - 🐞 Informe de errores en [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Síganos en [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Síganos en [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Consulte nuestra [hoja de ruta](https://github.com/orgs/Arize-ai/projects/45) para ver hacia dónde nos dirigimos.
 - 🧑‍🏫 Profundice en todo lo relacionado con [agentes](http://arize.com/ai-agents/) y [evaluaciones de LLM](https://arize.com/llm-evaluation) en los Learning Hubs de Arize.
 
 ## Cambios incompatibles
