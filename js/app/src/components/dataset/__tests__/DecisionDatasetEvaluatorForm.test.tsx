@@ -321,6 +321,7 @@ describe("Decision dataset evaluator authoring", () => {
                   initialEvaluator={isEditing ? saved : undefined}
                   onClose={onClose}
                   onSaved={onSaved}
+                  registerDirtyCheck={() => {}}
                 />
               </EvaluatorStoreProvider>
             </Dialog>

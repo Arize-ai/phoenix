@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2d65d4f4819fed20306430a61e11f7fe>>
+ * @generated SignedSource<<32d7b269493e08bd67d550c5ca84b4c8>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,7 @@ export type EditLLMDatasetEvaluatorSlideover_evaluator$data = {
     readonly description: string | null;
     readonly id: string;
     readonly kind: EvaluatorKind;
+    readonly llmInputSchema?: any;
     readonly name: string;
     readonly outputConfigs?: ReadonlyArray<{
       readonly description?: string | null;
@@ -315,6 +316,13 @@ return {
         {
           "kind": "InlineFragment",
           "selections": [
+            {
+              "alias": "llmInputSchema",
+              "args": null,
+              "kind": "ScalarField",
+              "name": "inputSchema",
+              "storageKey": null
+            },
             {
               "alias": null,
               "args": null,
@@ -938,6 +946,6 @@ return {
 };
 })();
 
-(node as any).hash = "694cdf58cd8e7d5c920ace998d62facd";
+(node as any).hash = "d87256d59656542e94a332c3c3ffc082";
 
 export default node;

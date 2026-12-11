@@ -5,10 +5,8 @@ import { useRevalidator } from "react-router";
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
 import type { AnnotationConfig } from "@phoenix/components/annotation/types";
 import { useTimeRange } from "@phoenix/components/datetime";
-import {
-  DECISION_EVALUATOR_DRAFT_INSTANCE_ID,
-  DecisionEvaluatorDraftProvider,
-} from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
+import { DecisionDirtyCheck } from "@phoenix/components/evaluators/decision/DecisionDirtyCheck";
+import { DecisionEvaluatorDraftProvider } from "@phoenix/components/evaluators/decision/DecisionEvaluatorDraftProvider";
 import {
   commitAsync,
   type DecisionEvaluatorData,
@@ -16,6 +14,7 @@ import {
 import { deriveDecisionOutputConfigs } from "@phoenix/components/evaluators/decision/decisionPolicyUtils";
 import {
   type DecisionEvaluatorDraft,
+  getDecisionPendingReason,
   useDecisionEvaluatorDraft,
 } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
 import {
@@ -32,13 +31,13 @@ import {
   selectPreviewEvaluatorName,
   toDecisionPreview,
 } from "@phoenix/components/evaluators/testBench/useEvaluatorPreviewRuns";
+import type { EvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
-import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
 import type { ProjectDecisionEvaluatorDialogContentCreateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentCreateMutation.graphql";
 import type { ProjectDecisionEvaluatorDialogContentUpdateMutation } from "@phoenix/pages/project/evaluators/__generated__/ProjectDecisionEvaluatorDialogContentUpdateMutation.graphql";
@@ -56,12 +55,7 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
-import {
-  type EvaluatorFormDirtyCheck,
-  useEvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectDecisionEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectDecisionEvaluatorDraftRegistration";
-import { selectPlaygroundInstanceDecisionPrompt } from "@phoenix/store/playground/selectors";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";
 
 type ScopeProps = {
@@ -113,15 +107,6 @@ const SUBMIT_LABELS: Record<SubmitKind, string> = {
   create: "Create",
   update: "Update",
 };
-
-/** Why a form whose Decision version is still loading cannot save yet. */
-function getDecisionPendingReason(
-  draft: DecisionEvaluatorDraft
-): string | null {
-  return draft.isLoading || !draft.isVersionReady
-    ? "the form is still loading its Decision version; try again in a moment."
-    : null;
-}
 
 const ERROR_TITLES: Record<SubmitKind, string> = {
   create: "Failed to create evaluator",
@@ -524,36 +509,4 @@ function EditProjectDecisionEvaluatorForm({
       />
     </>
   );
-}
-
-/** Mounted once the starting version has loaded, so loading it is not an edit. */
-function DecisionDirtyCheck({
-  draft,
-  scope,
-  registerDirtyCheck,
-}: {
-  draft: DecisionEvaluatorDraft;
-  scope: ProjectEvaluatorScope;
-  registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
-}) {
-  const store = useEvaluatorStoreInstance();
-  const model = usePlaygroundContext((state) => state.instances[0].model);
-  const decisionPrompt = usePlaygroundContext(
-    selectPlaygroundInstanceDecisionPrompt(DECISION_EVALUATOR_DRAFT_INSTANCE_ID)
-  );
-  const templateFormat = usePlaygroundContext((state) => state.templateFormat);
-  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
-    registerDirtyCheck,
-    scope,
-    localState: {
-      model,
-      decisionPrompt,
-      templateFormat,
-      versionId: draft.loadedVersionId,
-      tag: draft.selectedTagName,
-      policy: draft.policy,
-    },
-  });
-  trackStoreForDirtyCheck(store);
-  return null;
 }

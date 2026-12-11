@@ -107,6 +107,7 @@ class CreateDatasetCodeEvaluatorInput:
     input_mapping: Optional[InputMapping] = None
     output_configs: Optional[list[OutputConfigType]] = None
     description: Optional[str] = None
+    input_schema: Any = None  # a JSON schema object, parsed by the service
 
 
 @dataclass(kw_only=True)
@@ -445,6 +446,8 @@ async def create_dataset_code_evaluator(
         raise BadRequest("Provide exactly one of evaluator_id or definition")
     evaluator_id: Optional[int] = None
     if input.evaluator_id is not None:
+        if input.input_schema is not None:
+            raise BadRequest("Input descriptions can only be set with a new definition")
         try:
             evaluator_id, evaluator_kind = parse_evaluator_id(input.evaluator_id)
         except ValueError as e:
@@ -487,6 +490,7 @@ async def create_dataset_code_evaluator(
                     output_configs=output_configs,
                     user_id=context.user_id,
                     description=input.description,
+                    input_schema=input.input_schema,
                 )
             dataset_evaluator = await bind_dataset_evaluator(
                 session, code_evaluator, binding, dataset=dataset

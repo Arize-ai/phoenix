@@ -16,7 +16,8 @@ export function useEvaluatorFormDirtyCheck({
   localState,
 }: {
   registerDirtyCheck: (check: EvaluatorFormDirtyCheck) => void;
-  scope: unknown;
+  /** A project evaluator's scope fields. */
+  scope?: unknown;
   /** Pass when the form edits a prompt template (LLM evaluators). */
   playgroundStore?: PlaygroundStore;
   /** Additional form state held outside the evaluator and playground stores. */

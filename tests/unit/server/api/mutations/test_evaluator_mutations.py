@@ -5135,3 +5135,54 @@ async def test_a_suffixed_dataset_definition_names_its_prompt_and_tag_after_the_
     assert definition["name"] != "judge"
     assert definition["prompt"]["name"].startswith("judge-evaluator-")
     assert definition["promptVersionTag"]["name"].startswith("judge-evaluator-")
+
+
+async def test_dataset_code_evaluator_create_saves_input_descriptions(
+    gql_client: AsyncGraphQLClient,
+    empty_dataset: models.Dataset,
+    sandbox_config: models.SandboxConfig,
+) -> None:
+    dataset_id = str(GlobalID("Dataset", str(empty_dataset.id)))
+    create_input: dict[str, Any] = {
+        "datasetId": dataset_id,
+        "name": "described",
+        "source": {
+            "definition": {
+                "sourceCode": "def evaluate(output, expected=None):\n    return {'score': 1.0}",
+                "language": "PYTHON",
+                "sandboxConfigId": str(GlobalID("SandboxConfig", str(sandbox_config.id))),
+            }
+        },
+        "inputMapping": {"literalMapping": {}, "pathMapping": {"output": "output"}},
+        "outputConfigs": [{"continuous": {"name": "score", "optimizationDirection": "MAXIMIZE"}}],
+        "inputSchema": {
+            "type": "object",
+            "properties": {"output": {"description": "The answer."}, "expected": {}},
+        },
+    }
+    created = await gql_client.execute(
+        """
+          mutation($input: CreateDatasetCodeEvaluatorInput!) {
+            createDatasetCodeEvaluator(input: $input) {
+              evaluator { evaluator { ... on CodeEvaluator { id inputSchema } } }
+            }
+          }
+        """,
+        {"input": create_input},
+    )
+    assert created.data and not created.errors, created.errors
+    definition = created.data["createDatasetCodeEvaluator"]["evaluator"]["evaluator"]
+    assert definition["inputSchema"]["properties"]["output"] == {"description": "The answer."}
+
+    bound = await gql_client.execute(
+        _CREATE_DATASET_CODE,
+        {
+            "input": {
+                **create_input,
+                "name": "bound",
+                "source": {"evaluatorId": definition["id"]},
+            }
+        },
+    )
+    assert bound.errors
+    assert "only be set with a new definition" in bound.errors[0].message

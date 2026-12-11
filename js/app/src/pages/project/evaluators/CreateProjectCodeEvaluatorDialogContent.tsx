@@ -21,6 +21,10 @@ import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/Evalu
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import {
+  type EvaluatorFormDirtyCheck,
+  useEvaluatorFormDirtyCheck,
+} from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
+import {
   buildInputSchemaInput,
   buildOutputConfigsInput,
   getOutputConfigValidationErrors,
@@ -44,10 +48,6 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
-import {
-  type EvaluatorFormDirtyCheck,
-  useEvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectCodeEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectCodeEvaluatorDraftRegistration";
 import type { CodeEvaluatorLanguage } from "@phoenix/types";
 import { getMutationErrorMessage } from "@phoenix/utils/errorUtils";

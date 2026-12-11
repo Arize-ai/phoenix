@@ -1,16 +1,9 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/codeEvaluatorDraft";
-import {
-  Dialog,
-  Empty,
-  Flex,
-  Loading,
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components";
+import { Empty, Flex } from "@phoenix/components";
 import type { ViewportModalOverlayProps } from "@phoenix/components";
 import type { EditCodeDatasetEvaluatorSlideover_createCodeEvaluatorVersionMutation } from "@phoenix/components/dataset/__generated__/EditCodeDatasetEvaluatorSlideover_createCodeEvaluatorVersionMutation.graphql";
 import type { EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery } from "@phoenix/components/dataset/__generated__/EditCodeDatasetEvaluatorSlideover_datasetEvaluatorQuery.graphql";
@@ -18,9 +11,16 @@ import type { EditCodeDatasetEvaluatorSlideover_patchCodeEvaluatorMutation } fro
 import type { EditCodeDatasetEvaluatorSlideover_updateDatasetCodeEvaluatorMutation } from "@phoenix/components/dataset/__generated__/EditCodeDatasetEvaluatorSlideover_updateDatasetCodeEvaluatorMutation.graphql";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
+import { extractCodeEvaluatorVariables } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { EditCodeEvaluatorDialogContent } from "@phoenix/components/evaluators/EditCodeEvaluatorDialogContent";
 import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import {
+  buildInputSchemaInput,
   buildOutputConfigsInput,
+  getInputDescriptionsFromSchema,
   normalizeInputMapping,
 } from "@phoenix/components/evaluators/utils";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
@@ -50,81 +50,37 @@ export function EditCodeDatasetEvaluatorSlideover({
   datasetId,
   updateConnectionIds,
   onUpdate,
-  onOpenChange,
-  isOpen,
   ...props
 }: EditCodeDatasetEvaluatorSlideoverProps) {
-  const isDirtyRef = useRef(false);
-
-  // Reset dirty state when the dialog opens.
-  useEffect(() => {
-    if (isOpen) {
-      isDirtyRef.current = false;
-    }
-  }, [isOpen]);
-
-  const handleOpenChange = useCallback(
-    (nextIsOpen: boolean) => {
-      if (!nextIsOpen && isDirtyRef.current) {
-        const confirmed = window.confirm(
-          "You have unsaved changes. Are you sure you want to close?"
-        );
-        if (!confirmed) return;
-      }
-      onOpenChange?.(nextIsOpen);
-    },
-    [onOpenChange]
-  );
-
-  const handleDirtyChange = useCallback((isDirty: boolean) => {
-    isDirtyRef.current = isDirty;
-  }, []);
-
   return (
-    <ViewportModalOverlay
-      {...props}
-      isOpen={isOpen}
-      onOpenChange={handleOpenChange}
-    >
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit code evaluator">
-          {({ close }) => (
-            <Suspense
-              fallback={
-                <Flex flex={1} alignItems="center">
-                  <Loading />
-                </Flex>
-              }
-            >
-              {datasetEvaluatorId && (
-                <EditCodeDatasetEvaluatorSlideoverContent
-                  datasetEvaluatorId={datasetEvaluatorId}
-                  onClose={close}
-                  onDirtyChange={handleDirtyChange}
-                  datasetId={datasetId}
-                  updateConnectionIds={updateConnectionIds}
-                  onUpdate={onUpdate}
-                />
-              )}
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Edit code evaluator" {...props}>
+      {(close, registerDirtyCheck) =>
+        datasetEvaluatorId && (
+          <EditCodeDatasetEvaluatorSlideoverContent
+            datasetEvaluatorId={datasetEvaluatorId}
+            onClose={close}
+            registerDirtyCheck={registerDirtyCheck}
+            datasetId={datasetId}
+            updateConnectionIds={updateConnectionIds}
+            onUpdate={onUpdate}
+          />
+        )
+      }
+    </EvaluatorSlideover>
   );
 }
 
 function EditCodeDatasetEvaluatorSlideoverContent({
   datasetEvaluatorId,
   onClose,
-  onDirtyChange,
+  registerDirtyCheck,
   datasetId,
   updateConnectionIds,
   onUpdate,
 }: {
   datasetEvaluatorId: string;
   onClose: () => void;
-  onDirtyChange?: (isDirty: boolean) => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onUpdate?: () => void;
@@ -182,6 +138,7 @@ function EditCodeDatasetEvaluatorSlideoverContent({
                   ... on CodeEvaluator {
                     name
                     description
+                    codeInputSchema: inputSchema
                     language
                     sandboxConfig {
                       id
@@ -351,6 +308,9 @@ function EditCodeDatasetEvaluatorSlideoverContent({
     | ClassificationEvaluatorAnnotationConfig
     | FreeformEvaluatorAnnotationConfig
   >[];
+  const initialInputDescriptions = getInputDescriptionsFromSchema(
+    evaluator.codeInputSchema
+  );
   const initialState: EvaluatorStoreProps = {
     evaluator: {
       id: evaluator.id,
@@ -361,7 +321,7 @@ function EditCodeDatasetEvaluatorSlideoverContent({
       kind: "CODE",
       isBuiltin: false,
       includeExplanation: false,
-      inputDescriptions: {},
+      inputDescriptions: initialInputDescriptions,
     },
     datasetEvaluator: {
       id: datasetEvaluatorId,
@@ -395,10 +355,24 @@ function EditCodeDatasetEvaluatorSlideoverContent({
         globalName,
         description,
         inputMapping,
+        inputDescriptions,
         id: evaluatorId,
       },
       outputConfigs,
     } = store.getState();
+    const variables = extractCodeEvaluatorVariables({
+      language: payload.language,
+      sourceCode: payload.sourceCode,
+    });
+    const inputSchema = buildInputSchemaInput({ variables, inputDescriptions });
+    const isInputSchemaChanged =
+      JSON.stringify(inputSchema) !==
+      JSON.stringify(
+        buildInputSchemaInput({
+          variables,
+          inputDescriptions: initialInputDescriptions,
+        })
+      );
     invariant(evaluatorId, "evaluator id is required");
     const normalizedName = name.trim();
     const normalizedGlobalName = globalName.trim();
@@ -437,27 +411,43 @@ function EditCodeDatasetEvaluatorSlideoverContent({
               },
             },
             onCompleted: () => {
-              updateDatasetCodeEvaluator({
-                variables: {
-                  input: {
-                    datasetEvaluatorId,
-                    name: normalizedName,
-                    description: normalizedDescription,
-                    outputConfigs: buildOutputConfigsInput(outputConfigs),
-                    inputMapping: normalizedInputMapping,
+              const bindToDataset = () =>
+                updateDatasetCodeEvaluator({
+                  variables: {
+                    input: {
+                      datasetEvaluatorId,
+                      name: normalizedName,
+                      description: normalizedDescription,
+                      outputConfigs: buildOutputConfigsInput(outputConfigs),
+                      inputMapping: normalizedInputMapping,
+                    },
+                    connectionIds: updateConnectionIds ?? [],
                   },
-                  connectionIds: updateConnectionIds ?? [],
-                },
+                  onCompleted: () => {
+                    notifySuccess({ title: "Evaluator updated" });
+                    onClose();
+                    onUpdate?.();
+                    resolve({
+                      ok: true,
+                      acceptedBy: "user",
+                      evaluator: {
+                        id: datasetEvaluatorId,
+                        name: normalizedName,
+                      },
+                    });
+                  },
+                  onError: fail,
+                });
+              if (!isInputSchemaChanged) {
+                bindToDataset();
+                return;
+              }
+              // Described after the new version, which may add the parameters
+              // being described.
+              patchCodeEvaluator({
+                variables: { input: { id: evaluatorId, inputSchema } },
                 onCompleted: () => {
-                  notifySuccess({ title: "Evaluator updated" });
-                  onDirtyChange?.(false);
-                  onClose();
-                  onUpdate?.();
-                  resolve({
-                    ok: true,
-                    acceptedBy: "user",
-                    evaluator: { id: datasetEvaluatorId, name: normalizedName },
-                  });
+                  bindToDataset();
                 },
                 onError: fail,
               });
@@ -475,8 +465,7 @@ function EditCodeDatasetEvaluatorSlideoverContent({
       {({ store }) => (
         <EditCodeEvaluatorDialogContent
           onSubmit={(payload) => onSubmit(store, payload)}
-          onCancel={onClose}
-          onDirtyChange={onDirtyChange}
+          registerDirtyCheck={registerDirtyCheck}
           isSubmitting={
             isCreatingCodeEvaluatorVersion ||
             isPatchingCodeEvaluator ||
