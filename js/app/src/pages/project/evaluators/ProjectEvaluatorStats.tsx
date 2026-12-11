@@ -48,9 +48,14 @@ import { ProjectEvaluatorProjectTimeShare } from "@phoenix/pages/project/evaluat
 import { getAnnotationLevel } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { formatElapsedShort } from "@phoenix/utils/timeFormatUtils";
 
-/** Matches the height of the metric chart strips above the tables. */
+/**
+ * Matches the height of the metric chart strips above the tables, and reaches
+ * through the page's side padding so scrolled panels run into the page edge;
+ * the strip puts that padding back inside its scrolled content.
+ */
 const stripCSS = css`
   height: ${CHART_PANEL_STRIP_DEFAULT_HEIGHT_PIXELS}px;
+  margin-inline: calc(-1 * var(--global-dimension-size-200));
 `;
 
 /**
@@ -142,7 +147,13 @@ export function ProjectEvaluatorStats({
         </Alert>
       ) : null}
       <div css={stripCSS}>
-        <ChartPanelStrip chartCount={panels.length}>{panels}</ChartPanelStrip>
+        <ChartPanelStrip
+          chartCount={panels.length}
+          hasPageGutters
+          hasRoomForMarksAbove
+        >
+          {panels}
+        </ChartPanelStrip>
       </div>
     </>
   );
