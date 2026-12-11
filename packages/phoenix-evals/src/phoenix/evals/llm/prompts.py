@@ -403,6 +403,32 @@ class FStringFormatter(TemplateFormatter):
 
         return field_names
 
+    def extract_variables_with_types(
+        self, template: str
+    ) -> Dict[str, Literal["string", "section"]]:
+        """Extract variable names with type info from an f-string template.
+
+        A field with a format spec (e.g. ``{score:.2f}``) is typed ``"section"`` so its value
+        reaches :meth:`render` unchanged: a spec like ``.2f`` or ``03d`` cannot be applied to
+        the JSON string a ``"string"`` variable would be coerced to. Every other field is
+        typed ``"string"``. A field used both with and without a spec is typed ``"section"``.
+
+        Args:
+            template (str): The f-string template to analyze.
+
+        Returns:
+            Dict mapping each variable name to ``"string"`` or ``"section"``.
+        """
+        variable_types: Dict[str, Literal["string", "section"]] = {}
+        for _, field_name, format_spec, _ in Formatter().parse(template):
+            if field_name is None:
+                continue
+            if format_spec:
+                variable_types[field_name] = "section"
+            else:
+                variable_types.setdefault(field_name, "string")
+        return variable_types
+
 
 def detect_template_format(template: str) -> TemplateFormat:
     """Detect whether a template uses mustache ({{variable}}) or f-string ({variable}) format.
@@ -989,9 +1015,11 @@ class PromptTemplate:
 
         Section variables (``{{#var}}``, ``{{^var}}``) are classified as
         ``"section"`` and accept any Python value (list, dict, bool, etc.) so
-        pystache can iterate or conditionally render them.  All other variables
-        are classified as ``"string"`` and will be JSON-serialised when a
-        non-string value is supplied.
+        pystache can iterate or conditionally render them.  F-string fields with
+        a format spec (``{score:.2f}``) are also ``"section"``, so the spec is
+        applied to the value as given.  All other variables are classified as
+        ``"string"`` and will be JSON-serialised when a non-string value is
+        supplied.
 
         When the same variable appears in multiple messages or content parts,
         ``"section"`` takes precedence over ``"string"``.

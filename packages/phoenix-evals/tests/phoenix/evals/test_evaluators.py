@@ -2662,3 +2662,66 @@ class TestLLMEvaluatorStructuredInputEndToEnd:
         template = "User: {{user.name}}"
         rendered = self._render_prompt(template, {"user": {"name": "Alice"}})
         assert rendered == "User: Alice"
+
+
+class TestFStringFormatSpecEvaluatorInputs:
+    """An f-string field with a format spec receives the caller's value, not a string copy."""
+
+    @pytest.mark.parametrize(
+        "template,eval_input,expected_prompt",
+        [
+            pytest.param(
+                "Similarity: {similarity:.2f}",
+                {"similarity": 0.87654},
+                "Similarity: 0.88",
+                id="float with precision",
+            ),
+            pytest.param(
+                "Turn {turn:03d}",
+                {"turn": 7},
+                "Turn 007",
+                id="zero-padded int",
+            ),
+            pytest.param(
+                "Share: {share:.0%} of {total}",
+                {"share": 0.25, "total": 40},
+                "Share: 25% of 40",
+                id="percent next to a plain field",
+            ),
+        ],
+    )
+    def test_classification_prompt_applies_numeric_format_spec(
+        self, template: str, eval_input: Dict[str, Any], expected_prompt: str
+    ) -> None:
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(wraps=llm.generate_classifications)
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=llm,
+            prompt_template=PromptTemplate(template=template, template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+
+        [score] = evaluator.evaluate(eval_input)
+
+        assert score.label == "good"
+        assert score.score == 1.0
+        prompt = llm.generate_classifications.call_args.kwargs["prompt"]
+        assert prompt[0]["content"] == expected_prompt
+
+    def test_field_without_format_spec_is_still_json_serialised(self) -> None:
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(wraps=llm.generate_classifications)
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=llm,
+            prompt_template=PromptTemplate(
+                template="Score {score:.1f} for {context}", template_format="f-string"
+            ),
+            choices=["good", "bad"],
+        )
+
+        evaluator.evaluate({"score": 0.5, "context": {"key": "val"}})
+
+        prompt = llm.generate_classifications.call_args.kwargs["prompt"]
+        assert prompt[0]["content"] == 'Score 0.5 for {"key": "val"}'
