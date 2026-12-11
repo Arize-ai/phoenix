@@ -189,7 +189,7 @@ class AsyncExecutor(Executor):
         generation_fn (Callable[[Any], Coroutine[Any, Any, Any]]): A coroutine function that
             generates tasks to be executed.
 
-        concurrency (int, optional): The number of concurrent consumers. Defaults to 3.
+        concurrency (int, optional): The positive number of concurrent consumers. Defaults to 3.
 
         tqdm_bar_format (Optional[str], optional): The format string for the progress bar.
             Defaults to None.
@@ -224,6 +224,8 @@ class AsyncExecutor(Executor):
         dynamic_decrease_ratio: float = 0.5,
         dynamic_inactive_check_interval: float = 1.0,
     ):
+        if concurrency < 1:
+            raise ValueError("concurrency must be at least 1")
         self.generate = generation_fn
         self.fallback_return_value = fallback_return_value
         self.concurrency = concurrency

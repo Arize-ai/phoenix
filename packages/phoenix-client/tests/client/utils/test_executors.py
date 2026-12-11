@@ -232,6 +232,16 @@ async def test_async_executor_retries() -> None:
     assert mock_generate.call_count == 4, "1 initial call + 3 retries"
 
 
+@pytest.mark.parametrize("concurrency", [0, -1])
+async def test_async_executor_rejects_nonpositive_concurrency(concurrency: int) -> None:
+    async def dummy_fn(payload: int) -> int:
+        return payload
+
+    with pytest.raises(ValueError, match="concurrency must be at least 1"):
+        executor = AsyncExecutor(dummy_fn, concurrency=concurrency)
+        await asyncio.wait_for(executor.execute([1]), timeout=1)
+
+
 # SyncExecutor tests
 
 

@@ -14,6 +14,7 @@
 - [RecordingDownloadOptions](#recordingdownloadoptions)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseDesktopFailure](#computerusedesktopfailure)
 - [ComputerUseFailedStatus](#computerusefailedstatus)
@@ -108,9 +109,12 @@ Built by the SDK: get it from `sandbox.computerUse`.
 restart(options: ComputerUseStartOptions = {}): Promise<ComputerUseRestartResponse>;
 ```
 
-Restart the desktop, at `resolution` when given (kept for later starts);
-omitted, at its current resolution. Linux sandboxes only: other platforms
-throw `UnsupportedOperationError` for a `resolution`.
+Restart the desktop and resolve once it is ready. `resolution` and
+`environment` work as in `start()` and are kept for later starts; an
+omitted setting keeps the current selection. Use this to change a running
+desktop's settings. A concurrent restart with different settings throws
+`ConflictError`. With either setting, the SDK confirms it with one status
+read, as `start()` does.
 
 **Parameters**:
 
@@ -127,11 +131,27 @@ start(options: ComputerUseStartOptions = {}): Promise<ComputerUseLifecycleRespon
 ```
 
 Start the desktop. `resolution` selects its size (1024x768, 1280x720 or
-1920x1080) and is kept for later starts and restarts; omitted, the desktop
-uses the resolution it last started at, or 1280x720. Starting a running
-desktop at a different resolution throws `ConflictError` (restart with it
-instead). Linux sandboxes only: other platforms throw
-`UnsupportedOperationError` for a `resolution`.
+1920x1080) and `environment` its Linux desktop environment (`xfce` or
+`gnome`); both are kept for later starts and restarts. An omitted setting
+reuses the last selection, or 1280x720 (1024x768 on Windows) and xfce if
+none was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB (otherwise
+`BadRequestError`) and a successful preflight. Starting a running desktop
+with different settings throws `ConflictError`; call `restart()` instead.
+macOS refuses both settings and Windows refuses `environment`, with
+`UnsupportedOperationError`, as does a Windows console that cannot change
+its resolution.
+
+With either setting, the SDK then reads the status once and throws
+`UnsupportedOperationError` when the desktop does not run the requested
+settings, since a guest that predates resolution selection accepts the
+request and ignores it. A status without a resolution is checked against
+the first display, and one without an environment means xfce, the only
+environment of guests that predate the selection. A guest with resolution
+selection but not environment selection refuses `environment` with
+`UnprocessableEntityError`. If the read fails, its error is thrown
+although the start took effect; starting again with the same settings
+changes nothing.
 
 **Parameters**:
 
@@ -146,6 +166,14 @@ instead). Linux sandboxes only: other platforms throw
 ```ts
 status(): Promise<ComputerUseStatusResponse>;
 ```
+
+Read the desktop state and its settings. `resolution` and, on Linux,
+`environment` are the running desktop's settings, otherwise the ones the
+next start uses. `resolution` is absent on macOS, and on Windows until the
+console is known to support resolution changes; `environment` on Windows
+and macOS; and both from guests that predate them. An environment this SDK
+does not know reads as `'unknown'`, with the reported value in
+`rawEnvironment`.
 
 **Returns**:
 
@@ -800,6 +828,14 @@ type ComputerUseDesktopState = 'not_started' | 'starting' | 'ready' | 'failed' |
 
 ***
 
+## ComputerUseDesktopEnvironment
+
+```ts
+type ComputerUseDesktopEnvironment = 'xfce' | 'gnome' | 'unknown'
+```
+
+***
+
 ## ComputerUseDesktopFailureCode
 
 ```ts
@@ -835,6 +871,15 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'failed'_
 - `cause` _ComputerUseDesktopFailure_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
 - `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
@@ -846,6 +891,15 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'not_started'_
 - `cause?` _never_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
 - `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
@@ -857,6 +911,15 @@ type ComputerUseDesktopFailureCode =
 - `status` _'active'_
 - `desktop` _'ready'_
 - `cause?` _never_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
 - `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
@@ -879,6 +942,15 @@ type ComputerUseDesktopFailureCode =
 - `status` _'inactive'_
 - `desktop` _'starting'_
 - `cause?` _never_
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
 - `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
@@ -896,6 +968,15 @@ their typed values are the wire values.
 - `rawStatus` _string_
 - `rawDesktop` _string_
 - `cause?` _ComputerUseDesktopFailure_ - The failure attached to the unrecognized state, when present.
+- `resolution?` _ComputerUseResolution_ - The resolution the desktop runs at or, when it is not running, the one the
+  next plain start or restart uses. Absent on macOS, on Windows until the
+  console is known to support resolution changes (the first start or restart
+  finds out), and from guests that predate it.
+- `environment?` _ComputerUseDesktopEnvironment_ - The running desktop's environment, otherwise the one the next start uses:
+  the last selected, or xfce. Linux only; absent on Windows, macOS and from
+  guests that predate it (which run xfce). An environment this SDK does not
+  know is `'unknown'`, with the reported value in `rawEnvironment`.
+- `rawEnvironment?` _string_ - The reported environment, including values this SDK does not recognize.
 - `extraFields?` _Readonly\<Record\<string, unknown\>\>_
 
 ***
@@ -1265,9 +1346,17 @@ Options for `computerUse.start()` and `computerUse.restart()`.
 
 **Properties**:
 
+- `environment?` _Exclude\<ComputerUseDesktopEnvironment, 'unknown'\>_ - The Linux desktop environment, kept for later starts and restarts.
+  Omitted: the last selected, or xfce. GNOME needs a system layer with
+  GNOME, a successful preflight, at least 4 vCPUs and 8192 MiB. Windows and
+  macOS refuse it. The SDK reads back the environment the desktop runs and
+  throws `UnsupportedOperationError` when it differs.
 - `resolution?` _ComputerUseResolution_ - The desktop size (1024x768, 1280x720 or 1920x1080), kept for later starts
   and restarts. Omitted: the resolution the desktop last started at, or
-  1280x720. Linux sandboxes only.
+  1280x720 (1024x768 on Windows). macOS refuses it, as does a Windows console
+  that cannot change it. The SDK reads back the size the desktop runs at and
+  throws `UnsupportedOperationError` when it differs: a guest that predates
+  resolution selection ignores it.
 
 ***
 

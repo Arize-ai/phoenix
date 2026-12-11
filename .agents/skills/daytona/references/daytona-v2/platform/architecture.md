@@ -121,8 +121,14 @@ Write data that must outlive an ephemeral sandbox to a [volume](../python-sdk/vo
 
 | **Storage**                                                        | **Description**                                                                                                                                                                   |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Image layers**                                                   | Read-only EROFS disks, one per layer of the image, which every Linux sandbox started from the image shares.                                                                       |
 | **Ephemeral sandbox**                                              | Writes go to the runner's NVMe scratch disk.                                                                                                                                      |
+| [**Persistent Linux sandbox**](../python-sdk/persistence.md#persistent-sandboxes) | Writes go to a block device on the region's Ceph network storage, which the sandbox keeps across stop and start, on any runner.                                      |
+| [**Persistent Windows sandbox**](./windows-sandboxes.md)          | Writes go to a block device on the region's Ceph network storage, which the sandbox keeps across stop and start, on any runner.                                                   |
 | [**Persistent macOS sandbox**](../python-sdk/macos-sandboxes.md) | Writes go to a disk on the Mac that runs the sandbox.                                                                                                                             |
+| **Root filesystem**                                                | The image layers and the writable disk of a Linux sandbox, joined by overlayfs into one filesystem at /.                                                                          |
+| **Shared memory**                                                  | The /dev/shm of a Linux sandbox, a tmpfs in the sandbox's memory that holds up to half of it.                                                                                     |
+| **Docker storage**                                                 | The /var/lib/docker and /var/lib/containerd of a Linux sandbox, on its writable disk.                                                                                             |
 | [**VM snapshot**](../python-sdk/snapshots.md)                                 | Captures the disk of a sandbox, and its memory in a full snapshot, for restore.                                                                                                   |
 
 ### Volumes

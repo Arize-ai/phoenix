@@ -6,7 +6,7 @@ import { DateInput, DateSegment, Label, TimeField } from "@phoenix/components";
 
 const meta: Meta = {
   title: "Design System/Dates and times/Time Field",
-  tags: ["unused", "legacy", "unreviewed"],
+  tags: ["unused", "updated", "unreviewed", "incomplete"],
   component: TimeField,
   parameters: {
     layout: "centered",
@@ -26,6 +26,15 @@ export const Default = {
   tags: ["!dev"],
   render: Template,
   args: {},
+};
+
+export const ReadOnly = {
+  tags: ["!dev"],
+  render: Template,
+  args: {
+    isReadOnly: true,
+    defaultValue: new Time(14, 30),
+  },
 };
 
 /** The Overview card picture. See `stories/_meta/thumbnail.ts`. */

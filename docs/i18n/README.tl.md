@@ -309,7 +309,6 @@ Sumali sa aming komunidad upang makipag-ugnayan sa libu-libong AI builder.
 - 🐞 Mag-ulat ng mga bug sa [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 I-follow kami sa [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 I-follow kami sa [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Tingnan ang aming [roadmap](https://github.com/orgs/Arize-ai/projects/45) upang malaman kung saan kami patungo.
 - 🧑‍🏫 Pag-aralan nang malalim ang lahat tungkol sa [Mga Agent](http://arize.com/ai-agents/) at [Mga LLM Evaluation](https://arize.com/llm-evaluation) sa mga Learning Hub ng Arize.
 
 ## Mga Breaking Change

@@ -309,7 +309,6 @@ npx @arizeai/phoenix-cli setup
 - 🐞 Αναφέρετε σφάλματα μέσω των [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Ακολουθήστε μας στο [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Ακολουθήστε μας στο [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Δείτε τον [οδικό χάρτη](https://github.com/orgs/Arize-ai/projects/45) μας για να μάθετε πού κατευθυνόμαστε στη συνέχεια.
 - 🧑‍🏫 Εμβαθύνετε σε όλα όσα αφορούν τους [Agents](http://arize.com/ai-agents/) και τις [Αξιολογήσεις LLM](https://arize.com/llm-evaluation) στα Learning Hubs της Arize.
 
 ## Αλλαγές που σπάνε τη συμβατότητα

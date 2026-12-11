@@ -181,6 +181,7 @@ Open a page to look up the parameters, defaults, and return values of a method.
 - [Reservations](./reference/reservations.md)
 - [MacModels](./reference/mac-models.md)
 - [Secret](./reference/secret.md)
+- [Mcp](./reference/mcp.md)
 - [Services](./reference/services.md)
 - [Types](./reference/types.md)
 - [Shared errors](./reference/shared-errors.md)

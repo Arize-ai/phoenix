@@ -309,7 +309,6 @@ Csatlakozzon közösségünkhöz, és kerüljön kapcsolatba több ezer AI-fejle
 - 🐞 Jelentse a hibákat a [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) oldalon.
 - 𝕏 Kövessen minket az [𝕏](https://twitter.com/ArizePhoenix)-en.
 - 💼 Kövessen minket a [LinkedInen](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Tekintse meg [ütemtervünket](https://github.com/orgs/Arize-ai/projects/45), hogy lássa, merre tartunk.
 - 🧑‍🏫 Merüljön el az [ágensek](http://arize.com/ai-agents/) és az [LLM-kiértékelések](https://arize.com/llm-evaluation) világában az Arize Learning Hubjain.
 
 ## Visszafelé nem kompatibilis változások
