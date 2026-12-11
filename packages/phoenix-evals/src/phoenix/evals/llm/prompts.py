@@ -10,6 +10,7 @@ The module supports template rendering with variable substitution using either
 mustache ({{variable}}) or f-string ({variable}) syntax.
 """
 
+import json
 import re
 import warnings
 from abc import ABC, abstractmethod
@@ -17,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from enum import Enum
 from string import Formatter
 from textwrap import dedent
-from typing import Any, Dict, List, Literal, Optional, Protocol, TypedDict, Union
+from typing import Any, Dict, List, Literal, Optional, Protocol, Set, TypedDict, Union
 
 import pystache  # type: ignore
 from opentelemetry.trace import Tracer
@@ -274,6 +275,15 @@ class TemplateFormatter(ABC):
         """
         return {var: "string" for var in self.extract_variables(template)}
 
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names whose values must keep their Python type when rendered.
+
+        These are variables the template reaches into (lookups, format specs,
+        conversions, nested sections). They are not JSON-serialized on render.
+        The default implementation reports none.
+        """
+        return set()
+
 
 class MustacheFormatter(TemplateFormatter):
     """Formatter for mustache-style templates using pystache.
@@ -322,8 +332,8 @@ class MustacheFormatter(TemplateFormatter):
         Section variables (``{{#var}}`` / ``{{^var}}``) are typed as ``"section"``
         and should accept any Python value (list, dict, etc.) so pystache can
         iterate or conditionally render them. All other variables (``{{var}}``,
-        ``{{{var}}}``) are typed as ``"string"`` and will be JSON-serialized if
-        they are not already strings.
+        ``{{{var}}}``) are typed as ``"string"``. Dicts and lists supplied for
+        these variables are JSON-serialized.
 
         When the same variable name appears as both a section and a string node
         (uncommon but valid), ``"section"`` takes precedence.
@@ -360,6 +370,34 @@ class MustacheFormatter(TemplateFormatter):
                     else:
                         variables.setdefault(root, "string")
         return variables
+
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names used as sections or dotted lookups at any depth."""
+        parsed = pystache.parse(template)
+        parse_tree: List[Any] = []
+        if hasattr(parsed, "_parse_tree"):
+            parse_tree = parsed._parse_tree
+        elif isinstance(parsed, list):
+            parse_tree = parsed
+
+        roots: Set[str] = set()
+
+        def visit(nodes: List[Any]) -> None:
+            for node in nodes:
+                key = getattr(node, "key", None)
+                is_section = isinstance(node, (_SectionNode, _InvertedNode))
+                if key and isinstance(key, str) and (is_section or ("." in key and key != ".")):
+                    roots.add(key if key == "." else key.split(".")[0])
+                if isinstance(node, _InvertedNode):
+                    child = getattr(node, "parsed_section", None)
+                else:
+                    child = getattr(node, "parsed", None)
+                child_tree = getattr(child, "_parse_tree", None)
+                if isinstance(child_tree, list):
+                    visit(child_tree)
+
+        visit(parse_tree)
+        return roots
 
 
 class FStringFormatter(TemplateFormatter):
@@ -402,6 +440,17 @@ class FStringFormatter(TemplateFormatter):
                 field_names.append(field_name)
 
         return field_names
+
+    def extract_structured_variables(self, template: str) -> Set[str]:
+        """Return root names used with lookups, format specs, or conversions."""
+        roots: Set[str] = set()
+        for _, field_name, format_spec, conversion in Formatter().parse(template):
+            if field_name is None:
+                continue
+            root = re.split(r"[.\[]", field_name, maxsplit=1)[0]
+            if field_name != root or format_spec or conversion:
+                roots.add(root)
+        return roots
 
 
 def detect_template_format(template: str) -> TemplateFormat:
@@ -654,6 +703,16 @@ def create_content_part_template(
         raise ValueError(f"Unsupported content type: {content_type}")
 
 
+def _json_serialize_variable(value: Any) -> Any:
+    """Render dicts and lists as JSON without changing scalar or callable values."""
+    if not isinstance(value, (dict, list)) or callable(value):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return str(value)
+
+
 class MessageTemplate:
     """Template for a single message with role and content.
 
@@ -711,6 +770,14 @@ class MessageTemplate:
         else:
             raise TypeError(f"Content must be str or list, got {type(content).__name__}")
 
+        self._variable_types = self.variable_types()
+        self._structured_variables: Set[str] = set()
+        for content_template in self._content_templates:
+            if isinstance(content_template, TextContentPartTemplate):
+                self._structured_variables.update(
+                    content_template._formatter.extract_structured_variables(content_template.text)
+                )
+
     @property
     def content(self) -> Union[str, List[Dict[str, Any]]]:
         """Get the original content in its input format.
@@ -759,14 +826,23 @@ class MessageTemplate:
             Content will be a string if the original input was a string,
             or a list of ContentPart if the original input was a list.
         """
+        coerced = {
+            key: (
+                _json_serialize_variable(value)
+                if self._variable_types.get(key) == "string"
+                and key not in self._structured_variables
+                else value
+            )
+            for key, value in variables.items()
+        }
         # For simple string content, return as string
         if self._is_string_content:
-            rendered_part = self._content_templates[0].render(variables)
+            rendered_part = self._content_templates[0].render(coerced)
             return Message(role=self.role, content=rendered_part["text"])
 
         # For multiple content parts, return as list
         rendered_parts: List[ContentPart] = [
-            template.render(variables) for template in self._content_templates
+            template.render(coerced) for template in self._content_templates
         ]
         return Message(role=self.role, content=rendered_parts)
 
@@ -990,8 +1066,9 @@ class PromptTemplate:
         Section variables (``{{#var}}``, ``{{^var}}``) are classified as
         ``"section"`` and accept any Python value (list, dict, bool, etc.) so
         pystache can iterate or conditionally render them.  All other variables
-        are classified as ``"string"`` and will be JSON-serialised when a
-        non-string value is supplied.
+        are classified as ``"string"``. Dicts and lists supplied for plain
+        string fields are JSON-serialised. Format specs, conversions, and
+        lookups retain their original values, as do scalars and callables.
 
         When the same variable appears in multiple messages or content parts,
         ``"section"`` takes precedence over ``"string"``.
