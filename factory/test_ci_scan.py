@@ -78,6 +78,20 @@ def test_the_workflow_is_triggered_by_exactly_the_scanned_workflows() -> None:
     assert sorted(triggers["workflow_run"]["workflows"]) == sorted(SUITES)
 
 
+def test_the_workflow_job_admits_exactly_each_suites_events() -> None:
+    """A run of another event must not start the job: it would join the concurrency group and
+    could replace a scan that is waiting its turn, only for ci_scan.py to skip it."""
+    workflow_path = dispatch.FACTORY_DIR.parent / ".github" / "workflows" / "factory-ci-scan.yml"
+    condition = " ".join(yaml.safe_load(workflow_path.read_text())["jobs"]["scan"]["if"].split())
+    for name, suite in SUITES.items():
+        events = json.dumps(list(suite.events))
+        assert (
+            f"(github.event.workflow_run.name == '{name}' && "
+            f"contains(fromJSON('{events}'), github.event.workflow_run.event))"
+        ) in condition
+    assert condition.count("github.event.workflow_run.name ==") == len(SUITES)
+
+
 @pytest.mark.parametrize(
     ("workflow_name", "job_name", "selected"),
     [
