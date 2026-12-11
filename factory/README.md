@@ -162,8 +162,11 @@ that asks `@Arize-ai/phoenix-devs` to review it, and nothing else runs. The scan
 reasoning summary and static findings are in the workflow step summary.
 
 **Normalize.** This step runs only when the author has no write access to the repository.
-A session with the review GitHub vault searches and reads issues with read-only tools. It has
-no repository mount and no sandbox tools. The runner validates the result and applies it:
+A session with the review GitHub vault searches and reads issues with read-only tools. It
+follows the `issue-triage` skill's
+[normalization procedure](../.agents/skills/issue-triage/references/normalize.md), which
+`triage.py` reads from the default branch's checkout. It has no repository mount and no
+sandbox tools. The runner validates the result and applies it:
 
 - A duplicate gets the `duplicate` and `factory-close` labels and a comment that links the
   other issue. The issue stays open for a maintainer to check.
