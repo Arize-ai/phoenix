@@ -8,7 +8,13 @@
     "dark": "#009DD2"
   },
   "contextual": {
-    "options": ["copy", "view", "chatgpt", "claude", "perplexity"]
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity"
+    ]
   },
   "background": {
     "color": {
@@ -177,9 +183,6 @@
                 "root": "docs/phoenix/evaluation/server-evals/overview",
                 "pages": [
                   "docs/phoenix/evaluation/server-evals/overview",
-                  "docs/phoenix/evaluation/server-evals/llm-evaluators",
-                  "docs/phoenix/evaluation/server-evals/code-evaluators",
-                  "docs/phoenix/evaluation/server-evals/input-mapping",
                   {
                     "group": "Project evaluators",
                     "root": "docs/phoenix/evaluation/project-evaluators/overview",
@@ -190,7 +193,10 @@
                       "docs/phoenix/evaluation/project-evaluators/reference"
                     ]
                   },
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators"
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
+                  "docs/phoenix/evaluation/server-evals/llm-evaluators",
+                  "docs/phoenix/evaluation/server-evals/code-evaluators",
+                  "docs/phoenix/evaluation/server-evals/input-mapping"
                 ]
               },
               {
