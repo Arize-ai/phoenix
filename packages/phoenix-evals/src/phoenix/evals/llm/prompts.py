@@ -408,10 +408,12 @@ class FStringFormatter(TemplateFormatter):
     ) -> Dict[str, Literal["string", "section"]]:
         """Extract variable names with type info from an f-string template.
 
-        A field with a format spec (e.g. ``{score:.2f}``) is typed ``"section"`` so its value
-        reaches :meth:`render` unchanged: a spec like ``.2f`` or ``03d`` cannot be applied to
-        the JSON string a ``"string"`` variable would be coerced to. Every other field is
-        typed ``"string"``. A field used both with and without a spec is typed ``"section"``.
+        A field whose format spec cannot be applied to a string (e.g. ``{score:.2f}``,
+        ``{turn:03d}`` or ``{total:,}``) is typed ``"section"`` so its value reaches
+        :meth:`render` unchanged instead of being coerced to a JSON string first. Every other
+        field is typed ``"string"``, including fields with a width, fill or alignment spec
+        such as ``{x:>5}``, which format the JSON string as before. A field that is
+        ``"section"`` in any occurrence is ``"section"`` for the whole template.
 
         Args:
             template (str): The f-string template to analyze.
@@ -423,11 +425,27 @@ class FStringFormatter(TemplateFormatter):
         for _, field_name, format_spec, _ in Formatter().parse(template):
             if field_name is None:
                 continue
-            if format_spec:
+            if _format_spec_needs_raw_value(format_spec):
                 variable_types[field_name] = "section"
             else:
                 variable_types.setdefault(field_name, "string")
         return variable_types
+
+
+def _format_spec_needs_raw_value(format_spec: Optional[str]) -> bool:
+    """Return True if ``format_spec`` raises when applied to a string.
+
+    Such a spec (``.2f``, ``03d``, ``,``, ``+``) never worked on the JSON string a
+    ``"string"`` variable is coerced to, so its field needs the caller's value. Specs that
+    work on strings (``>5``, ``.3``, ``s``) and nested specs (``>{width}``) return False.
+    """
+    if not format_spec or "{" in format_spec:
+        return False
+    try:
+        format("", format_spec)
+    except ValueError:
+        return True
+    return False
 
 
 def detect_template_format(template: str) -> TemplateFormat:
@@ -1016,10 +1034,10 @@ class PromptTemplate:
         Section variables (``{{#var}}``, ``{{^var}}``) are classified as
         ``"section"`` and accept any Python value (list, dict, bool, etc.) so
         pystache can iterate or conditionally render them.  F-string fields with
-        a format spec (``{score:.2f}``) are also ``"section"``, so the spec is
-        applied to the value as given.  All other variables are classified as
-        ``"string"`` and will be JSON-serialised when a non-string value is
-        supplied.
+        a format spec that only applies to non-string values (``{score:.2f}``)
+        are also ``"section"``, so the spec is applied to the value as given.
+        All other variables are classified as ``"string"`` and will be
+        JSON-serialised when a non-string value is supplied.
 
         When the same variable appears in multiple messages or content parts,
         ``"section"`` takes precedence over ``"string"``.
