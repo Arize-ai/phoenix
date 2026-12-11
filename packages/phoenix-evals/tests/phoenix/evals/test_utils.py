@@ -1331,3 +1331,13 @@ class TestFormatAsAnnotationDataframe:
         result_explicit = to_annotation_dataframe(dataframe=df, score_names=["precision"])
         assert len(result_explicit) == 2  # 2 spans × 1 score
         assert set(result_explicit["annotation_name"].unique()) == {"precision"}
+
+    def test_empty_scored_dataframe_returns_empty_structure(self):
+        """Regression: an empty DataFrame after filtering should not crash."""
+        df = pd.DataFrame(
+            {"span_id": pd.Series(dtype=str), "test_score": pd.Series(dtype=object)}
+        )
+        result = to_annotation_dataframe(dataframe=df, score_names=["test"])
+        assert result.empty
+        assert "score" in result.columns
+        assert "annotation_name" in result.columns
