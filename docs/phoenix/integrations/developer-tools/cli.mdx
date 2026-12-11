@@ -4,10 +4,6 @@ sidebarTitle: "CLI"
 description: Let any coding agent query your Phoenix traces, datasets, experiments, and prompts from the terminal.
 ---
 
-<Danger>
-**TODO [PHX-2199](https://linear.app/arize/issue/PHX-2199):** list px evaluator, px project evaluator, and px decision.
-</Danger>
-
 `px` is the Phoenix CLI. Any coding agent with a terminal can use it to reach your traces, sessions, datasets, experiments, and prompts: you ask in plain language, the agent runs `px` underneath. The [`phoenix-cli` skill](/docs/phoenix/integrations/developer-tools/skills) teaches it the commands.
 
 ## CLI or MCP server?
@@ -103,7 +99,7 @@ If your agent is not one of the four, paste this prompt into it instead:
 Follow the instructions from https://raw.githubusercontent.com/Arize-ai/phoenix/main/docs/PROMPT.md and ask me questions as needed.
 ```
 
-## What your agent can do with it
+## Agent tasks
 
 Common agent workflows with `px`:
 
@@ -112,6 +108,7 @@ Common agent workflows with `px`:
 - list and fetch datasets for evaluation workflows
 - inspect and retrieve prompt versions and content
 - annotate spans and traces with what it found, so the finding stays with the data
+- add evaluators to a project as [project evaluators](/docs/phoenix/evaluation/project-evaluators/overview), and change or turn them off
 
 Example prompt:
 
@@ -119,7 +116,7 @@ Example prompt:
 Debug my agent's tool-call failures. Use Phoenix CLI to inspect traces, recent experiments, and relevant prompts, then summarize root causes.
 ```
 
-Besides annotations, notes, and annotation configs, the only thing `px` writes to Phoenix is a dataset uploaded from a file with `px dataset upload`. It does not edit prompts or run experiments; do that with the SDK, as in [Run experiments](/docs/phoenix/get-started/get-started-experiments), or from the UI. The fix itself goes in your code.
+Besides annotations and notes, `px` creates and changes datasets, prompts, projects, annotation configs, and evaluators. A command that deletes Phoenix data runs only when `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true` is set. `px` does not run experiments. Run them with the SDK, as in [Run experiments](/docs/phoenix/get-started/get-started-experiments), or from the UI. The fix itself goes in your code.
 
 ## Learn more
 

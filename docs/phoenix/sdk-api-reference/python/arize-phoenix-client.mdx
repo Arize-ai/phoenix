@@ -285,37 +285,64 @@ new_project = client.projects.create(
 print(f"Created project with ID: {new_project['id']}")
 ```
 
-<Danger>
-**TODO [PHX-2199](https://linear.app/arize/issue/PHX-2199):** replace "binding" with the product terms: project evaluator, dataset evaluator, and evaluator.
-</Danger>
-
 ## Evaluators
 
-Manage shared evaluator definitions and the bindings that run them. A definition is shared by every dataset and project binding that references it, so an update applies everywhere it is used. `client.evaluators` manages definitions, `client.evaluators.dataset_evaluators` binds them to datasets, and `client.evaluators.project_evaluators` runs them on a project's incoming traces.
+`client.evaluators` creates evaluators. An evaluator holds the prompt or the code. `client.evaluators.project_evaluators` runs an evaluator on new spans, traces, or sessions of a project, as a [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview). `client.evaluators.dataset_evaluators` runs it on experiments that you run from the playground, as a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators). A change to an evaluator applies to every project evaluator and dataset evaluator that uses it.
 
 <Note>
-The evaluator helpers require Phoenix server 23.0.0 or later. Each method checks the server version first and raises against an older server.
+These methods need Phoenix server 23.0.0 or later. Each method checks the server version first and raises against an older server.
 </Note>
 
-| Kind | How it is created | Dataset bindings | Project bindings | Edit and delete |
-|------|-------------------|------------------|------------------|-----------------|
-| `llm` | `create_llm`, pinned to an existing prompt version | By ID | By ID | `update_llm`, `delete` |
-| `code` | `create_code`, with its first version | By ID | By ID | `update_code`, `create_code_version`, `delete` |
-| `builtin` | Ships with Phoenix | By ID | Not accepted | Never edited or deleted |
+| Type | Create with | Dataset evaluator | Project evaluator | Edit and delete |
+|------|-------------|-------------------|-------------------|-----------------|
+| `llm` | `create_llm`, with an existing prompt version | Yes | Yes | `update_llm`, `delete` |
+| `code` | `create_code`, with its first version | Yes | Yes | `update_code`, `create_code_version`, `delete` |
+| `decision` | The Phoenix UI | Yes | Yes | The Phoenix UI |
+| `builtin` | Included in Phoenix | Yes | No | Not possible |
 
-Create a definition first, then bind it by its `id`. One definition can back any number of bindings, and deleting a binding never deletes the definition.
+Create the evaluator first, then add it to a project or a dataset by its `id`. For an LLM evaluator, create the prompt before the evaluator. Delete in the reverse order: the project evaluator or dataset evaluator, then the evaluator, then the prompt.
+
+### Add an LLM project evaluator
+
+An LLM evaluator runs a version of a prompt. The prompt must have a tool for each output: a function with the name of the output and a `label` parameter that lists the labels. The model answers by calling the tool. An `explanation` parameter is optional. Set `tool_choice` so that the model must call the tool.
 
 ```python
 from phoenix.client import Client
+from phoenix.client.types import PromptVersion
 
 client = Client()
 
-# Create an LLM evaluator that runs an existing prompt version. This adds the
-# "evaluator" label to the prompt and creates a tag that pins the version;
-# the prompt is otherwise unchanged.
+judge_prompt = client.prompts.create(
+    name="toxicity-judge",
+    version=PromptVersion.from_openai(
+        {
+            "model": "gpt-4o-mini",
+            "messages": [{"role": "user", "content": "Is this response toxic?\n\n{{output}}"}],
+            "tools": [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "toxicity",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string", "enum": ["toxic", "clean"]},
+                                "explanation": {"type": "string"},
+                            },
+                            "required": ["label"],
+                        },
+                    },
+                }
+            ],
+            "tool_choice": "required",
+        }
+    ),
+)
+
+# Adds the "evaluator" label to the prompt and a tag that pins the version
 judge = client.evaluators.create_llm(
     name="toxicity",
-    prompt_version_id="UHJvbXB0VmVyc2lvbjo3",
+    prompt_version_id=judge_prompt.id,
     output_configs=[
         {
             "type": "CATEGORICAL",
@@ -326,13 +353,35 @@ judge = client.evaluators.create_llm(
     ],
 )
 
-# Create a code evaluator in a usable sandbox; at least one output config is required
+# Evaluate a quarter of LLM spans as they arrive
+project_evaluator = client.evaluators.project_evaluators.create(
+    project="support-bot",
+    name="toxicity",
+    evaluation_target="SPAN",
+    sampling_rate=0.25,
+    evaluator_id=judge["id"],
+    filter_condition="span_kind == 'LLM'",
+)
+
+# Turn it off, then delete in the reverse order
+client.evaluators.project_evaluators.update(
+    project_evaluator_id=project_evaluator["id"], enabled=False
+)
+client.evaluators.project_evaluators.delete(project_evaluator_id=project_evaluator["id"])
+client.evaluators.delete(evaluator_id=judge["id"])
+client.prompts.delete(prompt_identifier="toxicity-judge")
+```
+
+### Add a code evaluator to a dataset and a project
+
+```python
+# Create a code evaluator in a usable sandbox
 sandbox = next(
     config
     for config in client.evaluators.list_sandbox_configs(language="PYTHON")
     if config["is_usable"]
 )
-definition = client.evaluators.create_code(
+code_evaluator = client.evaluators.create_code(
     name="exact-match",
     source_code=open("evaluator.py").read(),
     language="PYTHON",
@@ -341,45 +390,76 @@ definition = client.evaluators.create_code(
     output_configs=[{"type": "CONTINUOUS", "name": "score", "optimization_direction": "MAXIMIZE"}],
 )
 
-# Deploy new code; the server refuses with 409 if another version landed first
-[current] = client.evaluators.list_code_versions(evaluator_id=definition["id"], limit=1)
+# Deploy new code; the server refuses with 409 if another version was added first
+[current] = client.evaluators.list_code_versions(evaluator_id=code_evaluator["id"], limit=1)
 version = client.evaluators.create_code_version(
-    evaluator_id=definition["id"],
+    evaluator_id=code_evaluator["id"],
     source_code=open("evaluator.py").read(),
     expected_current_version_id=current["id"],
 )
 print(version["id"], version["was_created"])
 
-# Attach it to a dataset. The input mapping lives on the binding.
-binding = client.evaluators.dataset_evaluators.create(
+# Add it to a dataset
+dataset_evaluator = client.evaluators.dataset_evaluators.create(
     dataset="golden-questions",
     name="exact-match",
-    evaluator_id=definition["id"],
+    evaluator_id=code_evaluator["id"],
     input_mapping={"literal_mapping": {}, "path_mapping": {"output": "output"}},
 )
 
-# Override the outputs on this binding only, then follow the evaluator's outputs again
+# Override the outputs for this dataset only, then use the outputs of the evaluator again
 client.evaluators.dataset_evaluators.update(
-    dataset_evaluator_id=binding["id"],
+    dataset_evaluator_id=dataset_evaluator["id"],
     output_configs=[{"type": "CONTINUOUS", "name": "score", "optimization_direction": "MAXIMIZE"}],
 )
-client.evaluators.dataset_evaluators.update(dataset_evaluator_id=binding["id"], output_configs=None)
+client.evaluators.dataset_evaluators.update(
+    dataset_evaluator_id=dataset_evaluator["id"], output_configs=None
+)
 
-# Run it on each trace in a project once the trace has been quiet for 10 minutes
+# Evaluate each trace of a project 10 minutes after its last span
 client.evaluators.project_evaluators.create(
     project="support-bot",
     name="exact-match",
     evaluation_target="TRACE",
     sampling_rate=1.0,
-    evaluator_id=definition["id"],
+    evaluator_id=code_evaluator["id"],
     evaluation_delay_seconds=600,
 )
-
-# Delete the binding and its trace project; keep the definition and prompt
-client.evaluators.dataset_evaluators.delete(dataset_evaluator_id=binding["id"])
 ```
 
-Failed requests raise `PhoenixAPIError`, a subclass of `httpx.HTTPStatusError`. A name clash is refused with `code == "already_exists"` and `existing_id` naming the resource that holds the name:
+### Project evaluator settings
+
+| Parameter | Value | Default |
+|-----------|-------|---------|
+| `project` | A project name or ID. | Required |
+| `name` | Lowercase letters, digits, `-`, and `_`. It starts and ends with a letter or digit, and is unique in the project. It is also the name of the annotations. | Required |
+| `evaluator_id` | An LLM, code, or decision evaluator. | Required |
+| `evaluation_target` | `SPAN`, `TRACE`, or `SESSION`. You cannot change it later. | Required |
+| `sampling_rate` | 0 to 1. | Required |
+| `filter_condition` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. `update` clears it with `""`, not `None`. | Empty, which selects all data |
+| `evaluation_delay_seconds` | `TRACE` and `SESSION` only. 10 or more. A `SPAN` target refuses it with 422. `update` restores the default with `None`. | 300 |
+| `input_mapping` | A path or a fixed value for each input of the evaluator. `update` removes it with `None`. | The mapping of the evaluator |
+| `enabled` | `update(enabled=False)` turns the project evaluator off and removes its queued evaluations. | `True` |
+| `tracing_enabled` | `False` saves only the annotations. Phoenix then does not measure the cost or the evaluation time. | `True` |
+
+- In the UI, a new span evaluator starts with the filter `parent_id is None`. Here the filter is empty unless you set it, so a span evaluator evaluates every span.
+- For the name of each setting in the UI, see [Settings](/docs/phoenix/evaluation/project-evaluators/reference#settings).
+- The client does not return the status or the queue of a project evaluator. See them on the **Evaluators** tab of the project. See [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor).
+- `delete` deletes a project evaluator and its traces. The evaluator, its prompt, and the annotations stay. `delete_many(project=..., project_evaluator_ids=...)` deletes up to 1,000 project evaluators of one project in one transaction.
+
+### Evaluators and dataset evaluators
+
+- Each output of an LLM evaluator must be categorical and have its own name. Nothing checks the outputs against the prompt. If the model does not call the tool of an output, that output fails.
+- To change the prompt of an LLM evaluator, create a version with `client.prompts`, then pass its ID to `update_llm(prompt_version_id=...)`.
+- `create_code_version` returns the current version with `was_created=False` when the code is the same.
+- `delete` deletes an LLM or code evaluator that no project evaluator or dataset evaluator uses, and raises 409 for one in use. The prompt of an LLM evaluator stays. Built-in evaluators cannot be deleted.
+- A dataset evaluator runs on the experiments that you run on the dataset from the playground. `evaluator_id` is an LLM, code, built-in, or decision evaluator, and `input_mapping` is required.
+- `description` and `output_configs` on a dataset evaluator override the values of the evaluator. Omit them on `create`, or pass `None` to `update`, to use the values of the evaluator. An `output_configs` override needs at least one output. For an LLM evaluator, it must be categorical.
+- Deleting a dataset evaluator also deletes its traces. The evaluator and its prompt stay. `delete_many(dataset=..., dataset_evaluator_ids=...)` deletes up to 1,000 dataset evaluators of one dataset in one transaction.
+
+### Errors
+
+A failed request raises `PhoenixAPIError`, a subclass of `httpx.HTTPStatusError`. `error.response.status_code` is the HTTP status. If the server explains the failure with [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, `error.problem` holds them, and `error.code`, `error.reason`, and `error.existing_id` read three of the fields. Otherwise `error.problem` is `None`, for example for a 401, or for a body from a proxy that is not JSON.
 
 ```python
 from phoenix.client.exceptions import PhoenixAPIError
@@ -389,29 +469,23 @@ try:
 except PhoenixAPIError as error:
     if error.code != "already_exists":
         raise
-    definition = client.evaluators.get(evaluator_id=error.existing_id)
+    code_evaluator = client.evaluators.get(evaluator_id=error.existing_id)
 ```
 
-### Errors
+| Field | Value |
+|-------|-------|
+| `code` | `validation_error`, `invalid_argument`, `not_found`, `already_exists`, `conflict`, `forbidden`, `insufficient_storage`, or `error`. `problem["type"]` is `urn:phoenix:problem:<code>`. New codes can be added: handle an unknown code by `error.response.status_code`. |
+| `reason` | A detail of some `conflict` errors. Handle an unknown reason by `code`. |
+| `existing_id` | With `already_exists`: the ID of the object that has the name. |
+| `current_version_id` | With `version_mismatch`: the ID of the current version, or `None` if the evaluator has none. |
+| `binding_counts` | With `still_bound`: `{"project": int, "dataset": int}`, the number of project evaluators and dataset evaluators that use the evaluator. |
+| `detail` | A message for people. Branch on `code` and `reason`, not on `detail`. |
 
-When the server explains a failure with [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details, the full parsed body is on `error.problem`, and `error.code` and `error.reason` are shortcuts to two of its fields:
-
-- `code` is a stable category, published as `urn:phoenix:problem:<code>` on `problem["type"]`: `validation_error`, `invalid_argument`, `not_found`, `already_exists`, `conflict`, `forbidden`, `insufficient_storage`, or `error`. Treat a `code` you don't recognize by `error.response.status_code` — new codes are additive.
-- `reason` is a finer condition under `code`, present on some `conflict` responses. Treat a `reason` you don't recognize by `code` alone. The reasons today:
-  - `still_bound` (deleting a definition something still binds): detach the bindings first, then delete.
-  - `version_mismatch` (`expected_current_version_id` didn't match): re-read the evaluator and reconcile before retrying — never blindly resubmit with the version the error reports as current, since another deploy can land before you do.
-  - `concurrent_change` (another write touched the same row mid-request): retry the same request unchanged.
-- The recovery fields, present only for the `reason` (or, for `existing_id`, `code`) named:
-  - `existing_id` (`already_exists`): the GlobalID of the resource holding the name.
-  - `current_version_id` (`version_mismatch`): the GlobalID of the version actually current, or `None` when the evaluator has none yet.
-  - `binding_counts` (`still_bound`): `{"project": int, "dataset": int}`, how many of each kind still refuse the delete.
-- `detail` is a human-readable explanation, not meant to be parsed; branch on `code` and `reason`, never on the text of `detail`.
-
-Not every failure is problem details shaped this way. A 401 is a plain-text authentication challenge. An unhandled 500, or a proxy sitting in front of Phoenix, can return a body that isn't JSON at all. In every case `error.response.status_code` is still the real HTTP status, and `error.problem` is `None` when the body didn't parse as one.
-
-- **Definitions**: `create_code_version` returns the current version with `was_created=False` when the source is unchanged. Prompt content for an LLM evaluator is edited through `client.prompts`; `update_llm` only records which prompt version runs. `delete` removes an LLM or code evaluator that nothing binds and refuses one that is still bound with 409; an LLM evaluator's prompt is kept. Built-in evaluators are never deleted.
-- **Dataset bindings**: attach an existing LLM, code, or built-in evaluator with `evaluator_id`. `description` and `output_configs` are overrides: omit them on `create`, or pass `None` to `update`, and the binding uses the evaluator's values and follows later changes to them. An `output_configs` override needs at least one config (`[]` is rejected). On an LLM evaluator, output overrides must be categorical. Nothing checks them, or a description override, against the prompt. Deleting a binding also deletes its trace project and recorded traces while keeping its definition and prompt. `delete_many(dataset=..., dataset_evaluator_ids=...)` deletes up to 1000 of a dataset's bindings atomically.
-- **Project bindings**: attach an existing LLM or code evaluator with `evaluator_id`. `evaluation_target` is `SPAN`, `TRACE`, or `SESSION` and cannot change later. `filter_condition` is written in the target's filter language (span, trace, or session); `update` clears it with `""`, not `None`. `evaluation_delay_seconds` applies to `TRACE` and `SESSION` only: at least 10 seconds, 300 by default. `SPAN` targets reject a delay and evaluate spans as they arrive. `tracing_enabled=False` stops writing a trace of each evaluation: annotations are still written, but the binding's cost and evaluation time are not measured. `delete_many(project=..., project_evaluator_ids=...)` deletes up to 1000 of a project's bindings atomically.
+| Reason | Cause | Action |
+|--------|-------|--------|
+| `still_bound` | You delete an evaluator that a project evaluator or a dataset evaluator uses. | Delete them first. |
+| `version_mismatch` | `expected_current_version_id` is not the current version. | Get the evaluator again and compare before you retry. Do not retry with the version in the error, because another deploy can come first. |
+| `concurrent_change` | Another request changed the same object at the same time. | Send the same request again. |
 
 ## Sessions
 

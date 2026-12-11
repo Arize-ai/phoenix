@@ -170,15 +170,6 @@ px profile delete staging --yes  # skip confirmation
 }
 ```
 
-<Danger>
-**TODO [PHX-2199](https://linear.app/arize/issue/PHX-2199):** add the evaluator commands, which the CLI README already documents. It covers:
-
-- `px evaluator` (with `version list` and `version create`) and `px sandbox-config list`
-- `px dataset evaluator` and `px project evaluator`
-- `px decision`
-- Check the `px api graphql` evaluator example against the current schema
-</Danger>
-
 ## Commands
 
 ### `px setup`
@@ -924,6 +915,195 @@ The `text` format outputs prompt content with XML-style role tags, ideal for pip
 <user>{{user_input}}</user>
 ```
 
+### `px evaluator`
+
+Manage evaluators. An evaluator holds the prompt or the code that a [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) or a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) runs. A change to an evaluator applies to every project evaluator and dataset evaluator that uses it.
+
+The `px evaluator`, `px project evaluator`, and `px dataset evaluator` commands need Phoenix server 23.0.0 or later. These commands and `px decision` take `--endpoint`, `--api-key`, `--format pretty|json|raw`, and `--no-progress`. A delete command runs only when `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true` is set, and asks for confirmation unless you pass `--yes`.
+
+| Command | Description |
+|---------|-------------|
+| `px evaluator list` | List evaluators, newest first. Filter with `--type llm\|code\|builtin`, `--name` (exact name), and `--limit`. |
+| `px evaluator get <evaluator-id>` | Show one evaluator. |
+| `px evaluator create` | Create an LLM or code evaluator. |
+| `px evaluator update <evaluator-id>` | Change an evaluator. Pass `--type`, which must match the evaluator. Only the flags that you pass change. |
+| `px evaluator delete <evaluator-id>` | Delete an LLM or code evaluator that no project evaluator or dataset evaluator uses. The prompt of an LLM evaluator stays. |
+| `px evaluator version list <evaluator-id>` | List the versions of a code evaluator, newest first. The first is the current version. |
+| `px evaluator version create <evaluator-id>` | Add a version of the code. If the code is the same as the current version, the command returns the current version with `was_created: false`. |
+| `px sandbox-config list` | List the sandboxes that code evaluators run in. Filter with `--language PYTHON\|TYPESCRIPT`. Use the `id` of a sandbox with `is_usable: true`. |
+
+```bash
+px evaluator list --name conciseness --format raw --no-progress | jq -r '.[0].id'
+px evaluator create --type code --name exact-match --file evaluator.py --language PYTHON \
+  --sandbox-config-id U2FuZGJveENvbmZpZzox \
+  --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}' \
+  --output-configs '[{"type":"CONTINUOUS","name":"score","optimization_direction":"MAXIMIZE"}]'
+px evaluator version create Q29kZUV2YWx1YXRvcjoy --file evaluator.py \
+  --expected-current-version Q29kZUV2YWx1YXRvclZlcnNpb246MQ==
+```
+
+| Option | Description |
+|--------|-------------|
+| `--type <llm\|code>` | Required for `create` and `update`. |
+| `--name <name>` | Unique among evaluators. Required for `create`. |
+| `--prompt-version-id <id>` | LLM evaluators. The prompt version to run. Required for `create`. |
+| `--file <path>` or `--source-code <text>` | Code evaluators. The code. Required for `create` and `version create`. |
+| `--language <language>` | Code evaluators. `PYTHON` or `TYPESCRIPT`. Required for `create`. |
+| `--sandbox-config-id <id>` | Code evaluators. The sandbox. Required for `create`. `update --clear-sandbox-config` removes it. |
+| `--input-mapping <json>` | Code evaluators. `{"literal_mapping": {...}, "path_mapping": {...}}`. Required for `create`. |
+| `--output-configs <json>` | A JSON array with at least one output. Required for `create`. An LLM evaluator takes `CATEGORICAL` outputs only. |
+| `--description <text>` | A description. `update --clear-description` removes it. |
+| `--if-not-exists` | `create` only. If the name is in use, print that evaluator instead of failing. |
+| `--expected-current-version <id>` | `version create` only. Refuse if another version was added after this one. |
+
+`version create` also takes `--description`, `--sandbox-config-id`, `--input-mapping`, and `--output-configs`, and applies them with the new code.
+
+`px evaluator create` does not create decision evaluators. Create them in the Phoenix UI.
+
+A failed server request exits with code `1`. With `--format raw` or `json`, the error on stderr is JSON. It has `status`, `problem_code` (for example `already_exists`), `problem_reason` (for example `still_bound`), and `existing_id` for a name in use.
+
+### `px project evaluator`
+
+Manage the [project evaluators](/docs/phoenix/evaluation/project-evaluators/overview) of a project. `<project>` is a project name or ID.
+
+| Command | Description |
+|---------|-------------|
+| `px project evaluator list <project>` | List the project evaluators of a project. Limit the count with `--limit`. |
+| `px project evaluator get <project-evaluator-id>` | Show one project evaluator. |
+| `px project evaluator create <project>` | Add an evaluator to a project. |
+| `px project evaluator update <project-evaluator-id>` | Change a project evaluator. Only the flags that you pass change. |
+| `px project evaluator delete <project-evaluator-id>...` | Delete project evaluators and their traces. The evaluator, its prompt, and the annotations stay. For more than one ID, pass `--project`: all are deleted, or none. |
+
+To add an LLM project evaluator:
+
+1. Create the prompt with `px prompt create`. Pass `--tools-file` with a tool for each output: a function with the name of the output and a `label` parameter that lists the labels. The model answers by calling the tool. `px prompt create` cannot select a custom AI provider. For a custom provider, create the prompt in the UI or with a client.
+2. Create the evaluator with `px evaluator create --type llm`.
+3. Add the evaluator to the project with `px project evaluator create`.
+
+```bash
+cat > tools.json <<'EOF'
+{
+  "type": "tools",
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "conciseness",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "label": {"type": "string", "enum": ["concise", "verbose"]},
+          "explanation": {"type": "string"}
+        },
+        "required": ["label"]
+      }
+    }
+  }],
+  "tool_choice": {"type": "one_or_more"}
+}
+EOF
+
+PROMPT_VERSION_ID=$(px prompt create --name conciseness-judge --model-name gpt-4o-mini \
+  --template 'Is this response concise? Response: {{output}}' --tools-file tools.json \
+  --format raw --no-progress | jq -r '.id')
+
+EVALUATOR_ID=$(px evaluator create --type llm --name conciseness \
+  --prompt-version-id "$PROMPT_VERSION_ID" \
+  --output-configs '[{"type":"CATEGORICAL","name":"conciseness","optimization_direction":"MAXIMIZE","values":[{"label":"concise","score":1},{"label":"verbose","score":0}]}]' \
+  --format raw --no-progress | jq -r '.id')
+
+px project evaluator create support-bot --name conciseness --evaluator-id "$EVALUATOR_ID" \
+  --evaluation-target SPAN --sampling-rate 0.25 --filter-condition "span_kind == 'LLM'"
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--name <name>` | Lowercase letters, digits, `-`, and `_`, starting and ending with a letter or digit. Unique in the project. It is also the name of the annotations. Required for `create`. | |
+| `--evaluator-id <id>` | An LLM, code, or decision evaluator. Required for `create`. | |
+| `--evaluation-target <target>` | `SPAN`, `TRACE`, or `SESSION`. Required for `create`. You cannot change it later. | |
+| `--sampling-rate <number>` | 0 to 1. Required for `create`. | |
+| `--filter-condition <expr>` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. | Empty, which selects all data |
+| `--evaluation-delay-seconds <n>` | `TRACE` and `SESSION` only. 10 or more. | 300 |
+| `--input-mapping <json>` | A path or a fixed value for each input of the evaluator. | The mapping of the evaluator |
+| `--enabled`, `--disabled` | Turn the project evaluator on or off. Turning it off removes its queued evaluations. | On |
+| `--tracing`, `--no-tracing` | Save a trace of each evaluation, or only the annotations. Without traces, Phoenix does not measure the cost or the evaluation time. | On |
+| `--inherit-input-mapping` | `update` only. Remove the mapping, so the mapping of the evaluator applies. | |
+| `--default-evaluation-delay` | `update` only. Restore the default delay. | |
+
+- In the UI, a new span evaluator starts with the filter `parent_id is None`. The CLI does not set a filter: without `--filter-condition`, a span evaluator evaluates every span.
+- An LLM evaluator has no mapping of its own. A prompt variable under `input`, `output`, or `metadata` reads that path, such as `{{output}}` or `{{metadata.turns}}`.
+- For the name of each setting in the UI, see [Settings](/docs/phoenix/evaluation/project-evaluators/reference#settings).
+
+To delete an LLM project evaluator and the objects that it uses, delete in this order. Phoenix refuses to delete an evaluator that a project evaluator uses, and a prompt that an evaluator uses.
+
+```bash
+export PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true
+px project evaluator delete UHJvamVjdEV2YWx1YXRvcjox --yes
+px evaluator delete TExNRXZhbHVhdG9yOjE= --yes
+px prompt delete conciseness-judge --yes
+```
+
+#### Status
+
+`px project evaluator` does not show the status or the queue of a project evaluator. Read them with `px api graphql`, using the ID from `px project evaluator list`:
+
+```bash
+$ px api graphql '{ node(id: "UHJvamVjdEV2YWx1YXRvcjox") { ... on ProjectEvaluator {
+    name runSummary { status evaluatedCount failedCount queuedCount lastError } } } }' | \
+    jq '.data.node'
+{
+  "name": "conciseness",
+  "runSummary": {
+    "status": "ERROR",
+    "evaluatedCount": 0,
+    "failedCount": 1,
+    "queuedCount": 0,
+    "lastError": "The server has no OpenAI API key. Ask an admin to add one, or choose another model."
+  }
+}
+```
+
+| `status` | Status on the **Evaluators** tab |
+|------------|----------------------------------|
+| `HEALTHY` | **Healthy** |
+| `STARTING` | **Queued** |
+| `NEVER_RUN` | **Waiting for spans**, **traces**, or **sessions**. If `runSummary.allArrivalsDeclined` is `true`: **No matching spans**, **traces**, or **sessions**. |
+| `DEGRADED` | **Degraded** |
+| `ERROR` | **Error**. For a code evaluator whose sandbox is off or deleted: **Blocked**. |
+| `DISABLED` | **Disabled** |
+
+For what each status means, see [Evaluator status](/docs/phoenix/evaluation/project-evaluators/monitor#evaluator-status).
+
+### `px dataset evaluator`
+
+Manage the [dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) of a dataset. A dataset evaluator runs on the experiments that you run on the dataset from the playground. `<dataset>` is a dataset name or ID.
+
+| Command | Description |
+|---------|-------------|
+| `px dataset evaluator list <dataset>` | List the dataset evaluators of a dataset. Limit the count with `--limit`. |
+| `px dataset evaluator get <dataset-evaluator-id>` | Show one dataset evaluator. |
+| `px dataset evaluator create <dataset>` | Add an evaluator to a dataset. Requires `--name`, `--evaluator-id`, and `--input-mapping`. The evaluator can be an LLM, code, built-in, or decision evaluator. |
+| `px dataset evaluator update <dataset-evaluator-id>` | Change a dataset evaluator. Only the flags that you pass change. |
+| `px dataset evaluator delete <dataset-evaluator-id>...` | Delete dataset evaluators and their traces. The evaluator and its prompt stay. For more than one ID, pass `--dataset`: all are deleted, or none. |
+
+```bash
+px dataset evaluator create golden-questions --name exact-match --evaluator-id Q29kZUV2YWx1YXRvcjoy \
+  --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}'
+```
+
+`--description` and `--output-configs` override the values of the evaluator for this dataset. `update --inherit-description` and `update --inherit-output-configs` remove the overrides.
+
+### `px decision`
+
+Read and delete saved [decisions](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge). A decision evaluator runs a decision. Create decisions in the Phoenix UI.
+
+| Command | Description |
+|---------|-------------|
+| `px decision list` | List decisions, newest first. Filter with `--name` (contains, any case), `--label` (name or ID, repeatable), and `--limit`. |
+| `px decision get <decision>` | Show the latest version of a decision, the version that `--tag <tag>` points to, or `--version <version-id>`. |
+| `px decision delete <decision>` | Delete a decision with its versions, tags, and labels. A decision that an evaluator runs is refused with `409`: delete the evaluator first. |
+
+`<decision>` is a decision name or ID.
+
 ### `px annotation-config list`
 
 List annotation configurations defined in your Phoenix instance.
@@ -1221,8 +1401,10 @@ Available run fields: `traceId`, `output`, `error`, `latencyMs`, `startTime`, `e
 ```bash
 $ px api graphql '{ evaluators { edges { node { name kind description isBuiltin } } } }' | \
     jq '.data.evaluators.edges[].node'
-{"name": "correctness", "kind": "LLM", "description": "Evaluates answer correctness", "isBuiltin": true}
+{"name": "correctness", "kind": "LLM", "description": "Assess general correctness and completeness of model outputs.", "isBuiltin": false}
 ```
+
+This query does not return built-in evaluators. For the status of a project evaluator, see [Status](#status).
 
 #### Instance summary
 
@@ -1236,6 +1418,7 @@ $ px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
     "evaluatorCount": 2
   }
 }
+```
 
 ## Output Formats
 
