@@ -292,7 +292,7 @@ def test_rejected_report_goes_to_the_maintainers(triage_run: Callable[..., Triag
     result = triage_run(admission_problem="the report needs maintainer review")
 
     assert result.scan.call_args.kwargs["additional_policy"] == triage.ISSUE_ELIGIBILITY_POLICY
-    assert not result.scan.call_args.kwargs["log_details"]
+    assert result.scan.call_args.kwargs["log_details"]
     result.normalize.assert_not_called()
     result.investigate.assert_not_called()
     assert result.writes == []

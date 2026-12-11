@@ -158,7 +158,8 @@ starts no workflow. The label stays on the issue. A maintainer with repository w
 can remove and reapply it to triage the issue again.
 
 The admission scanner screens the issue snapshot first. A report it rejects gets one comment
-that asks `@Arize-ai/phoenix-devs` to review it, and nothing else runs.
+that asks `@Arize-ai/phoenix-devs` to review it, and nothing else runs. The scanner's reason
+and static findings are in the workflow step summary.
 
 **Normalize.** This step runs only when the author has no write access to the repository.
 A session with the review GitHub vault searches and reads issues with read-only tools. It has
