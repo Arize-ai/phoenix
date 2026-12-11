@@ -3185,7 +3185,7 @@
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/online-evals",
-      "destination": "/docs/phoenix/evaluation/how-to-evals/code-evaluators"
+      "destination": "/docs/phoenix/evaluation/project-evaluators/overview"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/relevance",
