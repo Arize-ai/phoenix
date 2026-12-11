@@ -1,6 +1,6 @@
 ---
 name: phoenix-ci-triage
-description: Triage the failed jobs of a CI run on main (the Python All Platforms nightly, post-merge integration tests, and the other workflows the factory's CI scan covers) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
+description: Triage the failed jobs of a CI run on main (the Python All Platforms nightly, post-merge integration tests, the Playwright nightly, and the other workflows the factory's CI scan covers) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
 license: Apache-2.0
 metadata:
   author: oss@arize.com
@@ -12,7 +12,7 @@ metadata:
 
 Turn the failed jobs of one CI run into GitHub issues. The factory runs this on `main`; it works the same on a feature branch. Every failing test ends up with exactly one open issue that says what failed, where, since when, and whether it is a deterministic break or an intermittent failure, with the evidence for that call. A maintainer, or a factory lane, fixes it from the issue without re-reading the logs. A job that failed for an infrastructure reason gets no issue: an issue is for a failure someone can fix in the code.
 
-The workflows the factory scans are the `SUITES` table in `factory/ci_scan.py`. Each has a reference here that says how its jobs run, what to read in their logs, how many times a failing test is retried, and how to reproduce a failure; the kickoff names the one for its run. For the **Python All Platforms** nightly and **Python CI** on a push to `main` it is [references/ci-suites.md](references/ci-suites.md). Read the run's reference before step 1. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
+The workflows the factory scans are the `SUITES` table in `factory/ci_scan.py`. Each has a reference here that says how its jobs run, what to read in their logs, how many times a failing test is retried, and how to reproduce a failure; the kickoff names the one for its run. For the **Python All Platforms** nightly and **Python CI** on a push to `main` it is [references/ci-suites.md](references/ci-suites.md), and for the **Playwright Tests** nightly [references/playwright.md](references/playwright.md). Read the run's reference before step 1. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
 
 Read the Phoenix source to understand a failure; the factory mounts it at `/workspace/phoenix` on `main`. Don't run it, build it or change it while triaging.
 

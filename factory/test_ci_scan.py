@@ -46,6 +46,7 @@ def make_run(**overrides: Any) -> dict[str, Any]:
         make_run(),
         make_run(event="workflow_dispatch"),
         make_run(name="Python CI", event="push"),
+        make_run(name="Playwright Tests"),
     ],
 )
 def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> None:
@@ -55,7 +56,8 @@ def test_find_run_problem_accepts_runs_that_test_main(run: dict[str, Any]) -> No
 @pytest.mark.parametrize(
     ("run", "reason"),
     [
-        (make_run(name="Playwright Tests"), "not"),
+        (make_run(name="Typescript CI", event="push"), "not"),
+        (make_run(name="Playwright Tests", event="push"), "push"),
         (make_run(name="Python CI", event="pull_request"), "pull_request"),
         (make_run(name="Python CI", event="schedule"), "schedule"),
         (make_run(head_branch="version-21"), "version-21"),
@@ -86,6 +88,9 @@ def test_the_workflow_is_triggered_by_exactly_the_scanned_workflows() -> None:
         ("Python All Platforms", "Discover Branches", False),
         ("Python CI", "Integration Tests (3.11, sqlite, oss-4-core-runner)", True),
         ("Python CI", "Unit Tests (main, ubuntu-latest, sqlite, 3.11)", False),
+        ("Playwright Tests", "e2e-test (3.15, oss-4-core-runner)", True),
+        ("Playwright Tests", "Slack Notification", False),
+        ("Playwright Tests", "Playwright CI Required", False),
     ],
 )
 def test_select_failed_jobs_reads_the_suites_job_pattern(

@@ -1,10 +1,10 @@
 name: Factory CI Scan
 
 # When a workflow in factory/ci_scan.py's SUITES table fails on main (the Python All Platforms
-# nightly, Python CI on a push), run the ci-triage agent on the failed jobs that test main. It
-# files or updates one ci-failure issue per cause, and ci_scan.py labels the new deterministic
-# and intermittent ones `factory` as the factory's GitHub App, since a label applied by
-# GITHUB_TOKEN would not start factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
+# and Playwright nightlies, Python CI on a push), run the ci-triage agent on the failed jobs
+# that test main. It files or updates one ci-failure issue per cause, and ci_scan.py labels the
+# new deterministic and intermittent ones `factory` as the factory's GitHub App, since a label
+# applied by GITHUB_TOKEN would not start factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
 # jobs once, and this workflow runs again when that attempt ends: on a pass it only posts the
 # result to Slack.
 on:
@@ -14,7 +14,7 @@ on:
   # zizmor: ignore[dangerous-triggers]
   workflow_run:
     # The keys of SUITES in factory/ci_scan.py; a test fails when the two differ.
-    workflows: [Python All Platforms, Python CI]
+    workflows: [Python All Platforms, Python CI, Playwright Tests]
     types: [completed]
     branches: [main]
   workflow_dispatch:

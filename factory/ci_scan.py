@@ -5,11 +5,12 @@
 #     "PyJWT[crypto]==2.15.1",
 # ]
 # ///
-"""Triage a failed Python CI run on main into `ci-failure` issues.
+"""Triage a failed CI run on main into `ci-failure` issues.
 
-Factory CI Scan runs this when the Python All Platforms nightly or a push-to-main Python CI
-run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
-left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
+Factory CI Scan runs this when a workflow in `SUITES` fails: the Python All Platforms nightly,
+a push-to-main Python CI run, or the Playwright nightly. It keeps the failed jobs that test
+`main` (the Python nightly's `version-*` cells are left to their branch's PR), reads their
+failing test IDs, where the workflow's log has them, to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
 reads the logs itself and files or updates one issue per cause with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
@@ -77,6 +78,8 @@ class Suite:
     rerun: bool
     # The file in the phoenix-ci-triage skill's references/ that explains the workflow's jobs.
     reference: str
+    # Whether the new issues get the `factory` label, which starts a lane on each.
+    dispatch: bool = True
 
 
 # Keyed by workflow name. factory-ci-scan.yml's `workflow_run.workflows` lists the same names.
@@ -103,6 +106,19 @@ SUITES = {
         tests="pytest",
         rerun=False,
         reference="ci-suites.md",
+    ),
+    # The scheduled run adds Firefox and unlocked Python dependencies to what a push runs; a
+    # push run is left to its author. The job's log has no test IDs the scan reads, so the job
+    # is tracked as a whole. playwright.yaml has no concurrency group, so a rerun cancels
+    # nothing. No lane has been shown to run Playwright, so its issues are for people.
+    "Playwright Tests": Suite(
+        events=("schedule", "workflow_dispatch"),
+        jobs=r"^e2e-test",
+        scope="the workflow's other jobs run no tests",
+        tests=None,
+        rerun=True,
+        reference="playwright.md",
+        dispatch=False,
     ),
 }
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
@@ -807,7 +823,7 @@ def main() -> None:
     )
     dispatch_numbers = (
         set()
-        if args.no_dispatch
+        if args.no_dispatch or not SUITES[run["name"]].dispatch
         else {
             issue["number"]
             for issue in select_dispatches(issues=touched_issues, session_start=session_start)
