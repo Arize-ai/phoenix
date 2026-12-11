@@ -1717,6 +1717,16 @@ class CloneDecisionRequestBody(TypedDict):
     metadata: NotRequired[Mapping[str, Any]]
 
 
+class ClonePromptRequestBody(TypedDict):
+    name: str
+    description: NotRequired[str]
+    metadata: NotRequired[Mapping[str, Any]]
+
+
+class ClonePromptResponseBody(TypedDict):
+    data: Prompt
+
+
 class ContinuousAnnotationConfigData(TypedDict):
     type: Literal["CONTINUOUS"]
     name: str
