@@ -7,7 +7,7 @@ sidebarTitle: "Reference"
 
 | Setting | API field | Values | Default | Editable |
 | --- | --- | --- | --- | --- |
-| Name | `name` | Lowercase letters, digits, `-`, and `_`. Unique in the project. | | Yes |
+| Name | `name` | Lowercase letters, digits, `-`, and `_`, starting and ending with a letter or a digit. Unique in the project. | | Yes |
 | Evaluator | `evaluator_id` | An LLM, code, or decision evaluator. | | No |
 | Target | `evaluation_target` | `SPAN`, `TRACE`, or `SESSION`. | | No |
 | Filter | `filter_condition` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. | Empty, which includes all data. | Yes |
@@ -49,7 +49,7 @@ Phoenix saves each result as an annotation on the span, trace, or session.
 | Change | Effect |
 | --- | --- |
 | Turn off | Phoenix removes the queued evaluations of the evaluator. |
-| Turn on | The evaluator evaluates the data that arrives next. Data that arrived while it was off is not evaluated, unless it is a trace or session that was not evaluated before and receives new spans. |
+| Turn on | The evaluator evaluates the data that arrives next. Data that arrived while it was off is not evaluated. The exception is a trace or session that was not evaluated before and receives new spans. |
 | Edit the filter or the sampling | Applies to data that Phoenix has not yet evaluated or skipped. |
 | Edit the prompt, the code, or the input mapping | Also applies to queued evaluations. |
 | Delete | The annotations stay. The traces of the evaluator are deleted. |

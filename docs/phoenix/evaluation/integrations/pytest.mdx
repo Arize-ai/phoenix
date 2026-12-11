@@ -10,7 +10,7 @@ For TypeScript, see [Vitest and Jest](/docs/phoenix/evaluation/integrations/vite
 ## Requirements
 
 - `arize-phoenix-client` 3.0.0 or later, with the `pytest` extra
-- Phoenix server 15.0 or later
+- Phoenix server 15.0.0 or later
 
 ```bash
 pip install "arize-phoenix-client[pytest]>=3.0.0"
@@ -91,7 +91,7 @@ pytest tests/evals
 
 The pytest output ends with a line such as `Phoenix: recorded 4 run(s) across 1 experiment(s).` The report of a failed test includes the ID of its trace in Phoenix.
 
-To run the tests without recording them, set `PHOENIX_TEST_TRACKING=0`.
+To run the tests without recording them, set `PHOENIX_TEST_TRACKING=false`.
 
 ## Run in CI
 
@@ -125,13 +125,10 @@ Two jobs that run at the same time and write the same dataset can remove each ot
 
 ## Results in Phoenix
 
-1. In the sidebar, select **Datasets & Experiments**, then select the dataset.
-2. On the **Experiments** tab, select an experiment. Each run of the tests adds one.
-3. To show only failed tests, enter `evals["pass"].score == 0` in the filter field.
-4. To see the annotations, the output or error, and the input of a test case, select its expand icon.
+Each run of the tests adds an experiment to the **Experiments** tab of the dataset. In an experiment, the filter `evals["pass"].score == 0` shows only the failed tests. Each test case shows its annotations, its output or error, and its input.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/integrations/images/pytest-failed-run.png" alt="The details of the failed refund-after-30-days test case in an experiment: a pass annotation with the label fail, the assertion error, and the input of the test" />
+  <img src="/docs/phoenix/evaluation/integrations/images/pytest-failed-run.webp" alt="The details of the failed refund-after-30-days test case in an experiment: a pass annotation with the label fail, the assertion error, and the input of the test" />
 </Frame>
 
 ## Evaluators
@@ -167,7 +164,7 @@ def test_cites_policy(message: str, policy: str) -> None:
     assert result["score"] == 1.0
 ```
 
-To score with an LLM judge, pass a [classifier](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) to `evaluate()`. Without an assertion, a low score is recorded but does not fail CI. The judge needs the API key of its provider, here `ANTHROPIC_API_KEY`. Add this test to the same file:
+To evaluate with an LLM judge, pass a [classifier](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) to `evaluate()`. Without an assertion, a low score is recorded but does not fail CI. The judge needs the API key of its provider, here `ANTHROPIC_API_KEY`. Add this test to the same file:
 
 ```python
 from phoenix.evals import LLM, create_classifier
@@ -216,7 +213,7 @@ Tests that write the same dataset must not set different descriptions or metadat
 | --- | --- | --- |
 | `PHOENIX_ENDPOINT` | The URL of the Phoenix server. | `http://127.0.0.1:6006` |
 | `PHOENIX_API_KEY` | An API key, if authentication is on. | |
-| `PHOENIX_TEST_TRACKING` | `0`, `false`, `no`, or `off` runs the tests without recording them. | `true` |
+| `PHOENIX_TEST_TRACKING` | `false`, `0`, `off`, or `no` runs the tests without recording them. | Recording on |
 | `PHOENIX_TEST_DATASET` | The dataset name for all tests. | |
 | `PHOENIX_TEST_REPETITIONS` | The repetitions for tests that do not set `repetitions`. | `1` |
 

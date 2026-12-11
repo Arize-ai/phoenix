@@ -32,13 +32,13 @@ A trace evaluator reads the request and the final answer, not the steps in betwe
 
 ## Evaluation delay
 
-Phoenix evaluates a span shortly after it arrives. It cannot tell when a trace or a conversation is finished, so it waits until no new activity has arrived for a set time, the evaluation delay, and then evaluates once. The default is 5 minutes.
+Phoenix evaluates a span shortly after it arrives. It cannot tell when a trace or a conversation is finished. Instead, it waits until no new activity arrives for a set time, the evaluation delay, and then evaluates once. The default is 5 minutes.
 
-Set the delay longer than the longest pause that you expect. For example, with the default, a support conversation that pauses for 10 minutes is evaluated during the pause, and the messages after the pause are not evaluated.
+Set the delay longer than the longest pause that you expect. For example, with the default, a support conversation that pauses for 10 minutes is evaluated during the pause. The messages after the pause are not evaluated.
 
 ## Cost
 
-LLM and decision evaluators call a model for each evaluation, with the API keys saved in Phoenix. To reduce the cost, narrow the filter or lower the sampling rate. The **Evaluators** tab shows the cost of each evaluator.
+LLM and decision evaluators call a model for each evaluation, with the API key of your model provider. To reduce the cost, narrow the filter or lower the sampling rate. The **Evaluators** tab shows the cost of each evaluator.
 
 ## Evaluator traces
 

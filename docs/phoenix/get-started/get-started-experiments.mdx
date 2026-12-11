@@ -1,15 +1,14 @@
 ---
 title: "Run experiments"
-description: Build a dataset, write an LLM judge, and compare two prompts as experiments, in Python or TypeScript.
 ---
 
-An evaluation scores your agent's output so you can compare prompts or models and catch regressions. It has three parts:
+An experiment runs your agent on a dataset and evaluates each output, so you can compare prompts or models and catch regressions. It has three parts:
 
 - **Dataset**: test cases, with inputs and expected outputs.
 - **Task**: the change you want to test, such as a new prompt.
-- **Evaluator**: code or an LLM judge that scores each output.
+- **Evaluator**: code or an LLM judge that evaluates each output.
 
-The example below tests the support agent from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) on three of its customer questions. The first run uses the agent's prompt and scores 0: the model does not know the store's policy. The second run adds the policy and scores 1. You need an OpenAI API key. To have a coding agent or [PXI](/docs/phoenix/pxi) do this instead, see [Connect Your Coding Agent](/docs/phoenix/integrations/developer-tools/coding-agents#example-prompts).
+The example below tests the support agent from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) on three of its customer questions. The first run uses the agent's prompt and scores 0: the model does not know the store's policy. The second run adds the policy and scores 1. You need an OpenAI API key. To have a coding agent or [PXI](/docs/phoenix/pxi) do this instead, see [Connect your coding agent](/docs/phoenix/integrations/developer-tools/coding-agents#example-prompts).
 
 ## Run two experiments
 
@@ -17,7 +16,7 @@ The example below tests the support agent from [Set up tracing](/docs/phoenix/ge
   <Tab title="Python">
     ```bash
     pip install arize-phoenix-client arize-phoenix-evals openai
-    export OPENAI_API_KEY=<your key>
+    export OPENAI_API_KEY=<your-api-key>
     export PHOENIX_ENDPOINT=http://localhost:6006
     ```
 
@@ -107,7 +106,7 @@ The example below tests the support agent from [Set up tracing](/docs/phoenix/ge
   <Tab title="TypeScript">
     ```bash
     npm install @arizeai/phoenix-client @arizeai/phoenix-evals ai @ai-sdk/openai tsx
-    export OPENAI_API_KEY=<your key>
+    export OPENAI_API_KEY=<your-api-key>
     export PHOENIX_ENDPOINT=http://localhost:6006
     ```
 
@@ -217,5 +216,5 @@ Open the dataset's **Experiments** tab to compare the two runs side by side. A h
 ## Next steps
 
 - [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
-- [Datasets and experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): building datasets, comparing variants, and tracking quality over time.
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): building datasets, comparing variants, and tracking quality over time.
 - [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts): the code on this page, ready to run.

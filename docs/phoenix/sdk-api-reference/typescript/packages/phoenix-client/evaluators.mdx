@@ -227,7 +227,7 @@ import { updateEvaluator } from "@arizeai/phoenix-client/evaluators";
 
 await updateEvaluator({
   evaluatorId: "<code-evaluator-id>",
-  patch: { type: "code", description: "1 when the reply has at most 150 words, otherwise 0" },
+  patch: { type: "code", description: "1 when the answer has at most 50 words, otherwise 0" },
 });
 
 await updateEvaluator({
@@ -345,7 +345,7 @@ await createProjectEvaluator({
 // Evaluate each trace 10 minutes after its last span
 await createProjectEvaluator({
   project: { projectName: "support-agent" },
-  name: "reply-length",
+  name: "response-length",
   evaluationTarget: "TRACE",
   samplingRate: 1,
   evaluatorId: "<code-evaluator-id>",

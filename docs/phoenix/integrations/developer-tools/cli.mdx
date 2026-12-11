@@ -1,10 +1,9 @@
 ---
 title: "Phoenix CLI"
 sidebarTitle: "CLI"
-description: Let any coding agent query your Phoenix traces, datasets, experiments, and prompts from the terminal.
 ---
 
-`px` is the Phoenix CLI. Any coding agent with a terminal can use it to reach your traces, sessions, datasets, experiments, and prompts: you ask in plain language, the agent runs `px` underneath. The [`phoenix-cli` skill](/docs/phoenix/integrations/developer-tools/skills) teaches it the commands.
+`px` is the Phoenix CLI. Any coding agent with a terminal can use it to reach your traces, sessions, datasets, experiments, and prompts. You ask in plain language, and the agent runs `px`. The [`phoenix-cli` skill](/docs/phoenix/integrations/developer-tools/skills) teaches it the commands.
 
 ## CLI or MCP server?
 
@@ -44,7 +43,7 @@ px --help
 px project list
 ```
 
-`project list` works before you have sent a single trace: every Phoenix has a project named `default`, created on first start, where traces land when no project name is set. A wrong endpoint fails with `Error fetching projects: fetch failed`.
+`project list` works before you send a trace. Every Phoenix has a project named `default`, created on first start, for traces that do not name a project. A wrong endpoint fails with `Error fetching projects: fetch failed`.
 
 Once your app is sending traces to a named project, set `PHOENIX_PROJECT` to that name so commands do not need `--project`. Not sending traces yet? [Connect a project with px setup](#connect-a-project-with-px-setup) wires an app to Phoenix and waits for a real trace.
 
@@ -56,7 +55,7 @@ npx skills add Arize-ai/phoenix --skill phoenix-cli
 
 ## Connect a project with px setup
 
-`px setup` is the fastest way to add tracing to an app. Run it from the app's root directory while Phoenix is running. It saves the connection (endpoint, project, and key) to a gitignored `.env.phoenix` file, hands your coding agent the instrumentation task, and does not finish until a real trace arrives. It hands off to Claude Code, Codex, Cursor, and OpenCode.
+`px setup` adds tracing to an app. Run it from the app's root directory while Phoenix is running. It saves the connection (endpoint, project, and key) to a gitignored `.env.phoenix` file. Then it hands your coding agent the instrumentation task and waits until a real trace arrives. It hands off to Claude Code, Codex, Cursor, and OpenCode.
 
 <CodeGroup>
 ```bash npx
@@ -72,7 +71,7 @@ px setup
 
 ### Re-run one step
 
-The connection questions only need answering once. On a project that is already registered, re-run just the slice you need:
+The connection questions only need answering once. On a project that is already registered, re-run only the step you need:
 
 ```bash
 px setup instrument   # Instrument and verify traces again
@@ -121,5 +120,5 @@ Besides annotations and notes, `px` creates and changes datasets, prompts, proje
 ## Next steps
 
 - [Set up tracing](/docs/phoenix/get-started/get-started-tracing): trace a customer support agent and send its first traces to Phoenix.
-- [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): every command and its flags, which `px --help` also lists.
+- [@arizeai/phoenix-cli](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): every command and its flags, which `px --help` also lists.
 - [Skills](/docs/phoenix/integrations/developer-tools/skills): teach an agent how to use these commands.

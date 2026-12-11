@@ -31,7 +31,7 @@ To load a saved prompt, select it in the task menu. Then select a version or a t
 
 ## Model settings
 
-Select the settings button beside the model to set the invocation parameters, such as **Temperature** and **Max Tokens**.
+The settings button beside the model sets the invocation parameters, such as **Temperature** and **Max Tokens**.
 
 - **Save as Default** keeps the settings as the default for the provider, in this browser.
 - For OpenAI and Azure OpenAI, **API Type** selects the **Chat Completions** API or the **Responses** API.
@@ -42,36 +42,31 @@ The settings button at the top of the page sets these options for all tasks:
 | Setting | Description | Default |
 | --- | --- | --- |
 | **Repetitions** | The number of times that each task runs, from 1 to 30. | 1 |
-| **Concurrency** | The number of examples that a dataset run evaluates at the same time, from 1 to 100. | 10 |
+| **Concurrency** | The number of examples that run at the same time in a dataset run, from 1 to 100. | 10 |
 | **Streaming** | Shows the output as the model generates it. Decisions do not stream. | On |
 | **AWS Bedrock Model Prefix** | The cross-region inference prefix for AWS Bedrock models. | `us` |
 
 ## Comparing prompts
 
-1. Select **Compare**. Then select **Duplicate this task**, a saved prompt or decision, or **New prompt** or **New decision**. The tasks are labeled A to D.
-2. Change the template, the model, or the settings of each task.
-3. Select **Run**. Each task runs on the same inputs.
+**Compare** adds a task: a copy of the current task (**Duplicate this task**), a saved prompt or decision, or a **New prompt** or **New decision**. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
 
 Prompts and decisions can be on the page together. An evaluator runs only with other evaluators. To switch, remove the other tasks.
 
 ## Run over a dataset
 
-1. In **Inputs**, select **Test over a dataset**. Then select a dataset and, optionally, splits.
-2. Select **Run**. Each task runs on each example.
-
-Phoenix records the runs of each task as an experiment on the dataset. Select **View Experiment** to open the experiment.
+**Test over a dataset** in **Inputs** runs each task on each example of a dataset, or of the splits that you select. Phoenix records the runs of each task as an experiment on the dataset. **View Experiment** opens the experiment.
 
 | Toolbar item | Description |
 | --- | --- |
 | **Record** | On: Phoenix keeps the experiment. Off: the experiment is temporary, and Phoenix deletes it after 24 hours. |
-| **Evaluators** | [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) that score each output. |
+| **Evaluators** | [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) that evaluate each output. |
 | **Edit** | Edit, add, and remove examples, then save them as a new version of the dataset. **Run** waits until you save or cancel. |
 | **Columns** | Shows or hides the input, reference output, and metadata of the examples. |
 | Settings button | Opens the [dataset settings](#dataset-settings). |
 
 The play button at the start of a row runs each task on that example only. Phoenix does not record it as an experiment.
 
-To see one run in detail, select the expand button in its cell. The details show task A beside another task. With three or more tasks, select the other task in **Compare with**.
+The expand button in a cell opens the details of the run, with task A beside another task. With three or more tasks, **Compare with** selects the other task.
 
 In this example, task A is the version of the `docs-assistant` prompt with the tag `production`, and task B is its latest version. The dataset is `docs-assistant-qa`, with the evaluators `correctness` and `faithfulness`.
 
@@ -115,12 +110,11 @@ For this example input, set the path to `messages`:
 
 The playground tests LLM and code evaluators on a dataset, and compares up to four. An evaluator reads the `input`, `output`, and `metadata` of each example. Here, `output` is the output of the dataset example. There is no `reference`.
 
-1. In the task menu, open **Evaluators**. Select an evaluator, **New LLM evaluator**, or **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here.
-2. Set the tabs of the evaluator: **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes).
-3. Select a dataset. To add evaluators, select **Compare**.
-4. Select **Run**. Each evaluator runs as its own experiment.
-5. Mark each result. Thumbs up saves the result as the expected output of the example. Thumbs down opens a form for the expected label or score.
-6. To keep an evaluator, select **Save**. The dialog states the result: a new evaluator is added to the dataset, and an evaluator on the dataset is updated. **Save as new** leaves a loaded evaluator unchanged and saves a copy named `<name>_copy`.
+**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. An evaluator has the tabs **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Compare** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
+
+Mark each result to record the output that you expect. Thumbs up saves the result as the expected output of the example. Thumbs down opens a form for the expected label or score.
+
+**Save** keeps an evaluator. The dialog states the result: a new evaluator is added to the dataset, and an evaluator on the dataset is updated. **Save as new** leaves a loaded evaluator unchanged and saves a copy named `<name>_copy`.
 
 The header of each evaluator counts the examples with an expected output and the results that agree with it. For a dataset with more than 1,000 examples, the counts cover the first 1,000 and show an asterisk.
 

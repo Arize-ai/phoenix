@@ -17,10 +17,10 @@ Phoenix Client provides a interface for interacting with the Phoenix platform vi
 - **Prompts** - Create, version, and invoke prompt templates
 - **Datasets** - Create and append to datasets from DataFrames, CSV files, or dictionaries
 - **Experiments** - Run evaluations and track experiment results
-- **Spans** - Query and analyze traces with powerful filtering
+- **Spans** - Query and analyze traces with filters
 - **Annotations** - Add human feedback and automated evaluations
 - **Sessions** - Retrieve and list multi-turn conversation sessions
-- **Evaluators** - Manage evaluator definitions and bind them to datasets and projects
+- **Evaluators** - Create evaluators and add them to projects and datasets
 
 ## Installation
 
@@ -34,7 +34,7 @@ pip install arize-phoenix-client
 
 ## Environment Variables
 
-Configure the Phoenix Client using environment variables for seamless use across different environments:
+Configure the Phoenix Client with environment variables, so the same code works in each environment:
 
 ```bash
 # For local Phoenix server (default)

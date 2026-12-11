@@ -3,12 +3,15 @@ title: "Annotations"
 ---
 
 <Frame caption="Capture feedback in the form of annotations from humans and LLMs">
-<video src="/docs/phoenix/tracing/llm-traces/videos/annotations.mp4" aria-label="Annotating a support-agent trace by hand: resolved set to unresolved with an explanation and helpfulness set to 2, shown beside the LLM and code annotations of the same span" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Annotating a support-agent trace by hand: resolved set to unresolved with an explanation and helpfulness set to 2, shown beside the LLM and code annotations of the same span" width="100%">
+    <source src="/docs/phoenix/tracing/llm-traces/videos/annotations.mp4" type="video/mp4" />
+    Annotating a support-agent trace by hand: resolved set to unresolved with an explanation and helpfulness set to 2, shown beside the LLM and code annotations of the same span
+  </video>
 </Frame>
 
 In order to improve your LLM application iteratively, it's vital to collect feedback, annotate data during human review, as well as to establish an evaluation pipeline so that you can monitor your application. In Phoenix we capture this type of feedback in the form of **annotations**.
 
-Phoenix gives you the ability to annotate traces with feedback from the UI, your application, or wherever you would like to perform evaluation. Phoenix's annotation model is simple yet powerful - given an entity such as a span that is collected, you can assign a `label` and/or a `score` to that entity.
+Phoenix gives you the ability to annotate traces with feedback from the UI, your application, or wherever you would like to perform evaluation. An annotation assigns a `label`, a `score`, or both to an entity such as a span.
 
 ## Next steps
 

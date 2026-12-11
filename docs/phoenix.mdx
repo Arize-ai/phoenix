@@ -1,10 +1,9 @@
 ---
 title: "What is Arize Phoenix?"
 sidebarTitle: "Welcome"
-description: AI Observability and Evaluation
 ---
 
-Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. You can send detailed logging information, known as traces, from your app to see exactly what happened during a run, score outputs using evaluation tests to identify failures and regressions, iterate on your prompts using real production examples, and optimize your app with experiments that compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
+Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. Your app sends traces to Phoenix, a detailed record of each run, so you can see exactly what happened. Evaluators check the outputs to find failures and regressions. You iterate on your prompts with real production examples, and experiments compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
 
 Phoenix is built by [Arize AI](https://www.arize.com) and the open-source community. It is built on top of OpenTelemetry and is powered by [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. See [Integrations](/docs/phoenix/integrations) for details.
 
@@ -39,14 +38,14 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
   <Tab title="Evaluation" icon="clipboard-check">
 
-    <Frame caption="Project evaluators scoring a support agent's new traces, at six times speed">
+    <Frame caption="New traces of a support agent, evaluated by its project evaluators, at six times speed">
       <video controls autoPlay muted loop playsInline preload="metadata" aria-label="New traces from the support-agent project arrive at the top of the traces table, and their response-length, cites-policy, and correctness scores fill in a few seconds later" width="100%">
         <source src="/docs/phoenix/images/home/evaluate-live-traffic.mp4" type="video/mp4" />
-        New traces from the support-agent project arrive and are scored by its project evaluators
+        New traces from the support-agent project arrive and are evaluated by its project evaluators
       </video>
     </Frame>
 
-    Project evaluators score new spans, traces, and sessions as they arrive in a project. They can be LLM, code, or decision evaluators. Phoenix saves each result as an annotation, so you can filter for the answers that failed and follow each score over time.
+    Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. They can be LLM, code, or decision evaluators. Phoenix saves each result as an annotation, so you can filter for the answers that failed and follow each score over time.
 
     - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators)
     - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview)
@@ -60,7 +59,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
       <img src="/docs/phoenix/images/home/compare-experiments.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
     </Frame>
 
-    An experiment runs one version of your application over every example in a dataset, and evaluators score each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
+    An experiment runs one version of your application over every example in a dataset and evaluates each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
 
     - [Run experiments](/docs/phoenix/get-started/get-started-experiments)
     - [Experiments overview](/docs/phoenix/datasets-and-experiments/overview-datasets)
@@ -77,7 +76,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
       </video>
     </Frame>
 
-    The playground runs prompt versions side by side over a dataset, and the dataset's evaluators score each answer. Each saved change is a new version, and a tag such as `production` marks the version your application loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
+    The playground runs prompt versions side by side over a dataset and evaluates each answer with the dataset's evaluators. Each saved change is a new version, and a tag such as `production` marks the version your application loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
 
     - [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground)
     - [Tag a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt)
@@ -117,12 +116,8 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
 </Tabs>
 
-## Get started
-
-[Start Phoenix](/docs/phoenix/get-started), then work through [Observe](/docs/phoenix/get-started/get-started-tracing), [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators), and [Run experiments](/docs/phoenix/get-started/get-started-experiments). Have an existing app? [Let your coding agent set it up](/docs/phoenix/get-started#have-an-existing-app).
-
 ## Next steps
 
-- [Start Phoenix](/docs/phoenix/get-started): run Phoenix and send it your first trace.
+- [Start Phoenix](/docs/phoenix/get-started): run Phoenix, then follow the quickstarts for tracing, project evaluators, and experiments.
 - [Integrations](/docs/phoenix/integrations): auto-instrumentation for your framework or model provider.
 - [PXI](/docs/phoenix/pxi): ask the agent built into Phoenix to debug traces and iterate on prompts.

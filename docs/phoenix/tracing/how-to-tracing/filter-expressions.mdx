@@ -225,10 +225,10 @@ of the evaluator. Filter on it with the annotation lookup of the evaluator's tar
 | Evaluator target | Filter tab | Example |
 | :--- | :--- | :--- |
 | Span | **Spans** | `annotations['correctness'].label == 'incorrect'` |
-| Trace | **Traces** | `trace_annotations['task_success'].score < 0.5` |
-| Session | **Sessions** | `session_annotations['user_friction'].label == 'friction'` |
+| Trace | **Traces** | `trace_annotations['task-completed'].label == 'false'` |
+| Session | **Sessions** | `session_annotations['user-friction'].label == 'friction'` |
 
-To find spans that an evaluator has not scored, for example because the filter or the sampling skipped them, use
+To find spans that an evaluator has not evaluated, for example because the filter or the sampling skipped them, use
 `not annotations['correctness']`.
 
 ## Finding field names

@@ -2,46 +2,39 @@
 title: "Dataset evaluators"
 ---
 
-An experiment runs a task, such as a playground prompt, on each example of a dataset. A dataset evaluator scores the output of the task for each example, in the experiments that you run from the playground. Phoenix saves each result as an annotation on the experiment run.
+An experiment runs a task, such as a playground prompt, on each example of a dataset. A dataset evaluator evaluates the output of the task for each example, in the experiments that you run from the playground. Phoenix saves each result as an annotation on the experiment run.
 
-For example, each example of the dataset `docs-assistant-qa` has a question about a product, a reference answer, and the retrieved documentation excerpts. Its evaluators `correctness` and `faithfulness` score each answer of the `docs-assistant` prompt.
+For example, each example of the dataset `docs-assistant-qa` has a question about a product, a reference answer, and the retrieved documentation excerpts. Its evaluators `correctness` and `faithfulness` evaluate each answer of the `docs-assistant` prompt.
 
 Experiments that you run with the SDK do not run dataset evaluators. Pass evaluators to `run_experiment` instead. See [Using evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators).
 
 ## Add a dataset evaluator
 
-1. Open the dataset, then select the **Evaluators** tab.
-2. Select **Add evaluator**, then select an option.
+Add an evaluator from the **Evaluators** tab of a dataset, or from **Evaluators** in the experiment toolbar of the playground. **Add evaluator** has these options.
 
-   <Frame>
-     <img src="/docs/phoenix/datasets-and-experiments/how-to-experiments/images/dataset-add-evaluator-menu.webp" alt="The Evaluators tab of the docs-assistant-qa dataset, with the evaluators correctness and faithfulness, and the Add evaluator menu with options to create LLM, decision, and code evaluators, to use an LLM evaluator template, and to use a built-in code evaluator" />
-   </Frame>
+<Frame>
+  <img src="/docs/phoenix/datasets-and-experiments/how-to-experiments/images/dataset-add-evaluator-menu.webp" alt="The Evaluators tab of the docs-assistant-qa dataset, with the evaluators correctness and faithfulness, and the Add evaluator menu with options to create LLM, decision, and code evaluators, to use an LLM evaluator template, and to use a built-in code evaluator" />
+</Frame>
 
-   | Option | Evaluator |
-   | --- | --- |
-   | **Create new LLM evaluator** | A prompt that a model answers. See [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators). |
-   | **Use LLM evaluator template** | An LLM evaluator from a template: `completeness`, `correctness`, `hallucination`, `pii_detection`, `tool_invocation`, or `tool_selection`. |
-   | **Create new decision evaluator** | A question that a decision model answers. See [Create a decision](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision). |
-   | **Create new code evaluator** | A Python or TypeScript function. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
-   | **Use built-in code evaluator** | A ready-made check. See [Built-in code evaluators](#built-in-code-evaluators). |
+| Option | Evaluator |
+| --- | --- |
+| **Create new LLM evaluator** | A prompt that a model answers. See [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators). |
+| **Use LLM evaluator template** | An LLM evaluator from a template: `completeness`, `correctness`, `hallucination`, `pii_detection`, `tool_invocation`, or `tool_selection`. |
+| **Create new decision evaluator** | A question that a decision model answers. See [Create a decision](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision). |
+| **Create new code evaluator** | A Python or TypeScript function. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
+| **Use built-in code evaluator** | A ready-made check. See [Built-in code evaluators](#built-in-code-evaluators). |
 
-3. Enter a **Name**. Phoenix saves the results under this name.
-4. Map the inputs to `input`, `reference`, and `metadata` of the example, and to `output`, the output of the task. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
-5. Select **Test all**, or the test button of one example.
-6. Select **Create**.
+The **Name** is also the name of the annotation that holds the results. Map the inputs to `input`, `reference`, and `metadata` of the example, and to `output`, the output of the task. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
 
-A test uses a sample task output that all examples share. To test with your task's output format, edit `output` under **Example data**. Edits and test results are not saved.
-
-You can also add an evaluator from **Evaluators** in the experiment toolbar of the playground.
+The form can test the evaluator on the examples before you create it. A test uses a sample task output that all examples share. To test with your task's output format, edit `output` under **Example data**. Edits and test results are not saved.
 
 ## Run the evaluators
 
-1. In the playground, select the dataset.
-2. Run the prompt. Each selected evaluator scores each run, and its average score shows above the outputs.
+When you run a prompt over the dataset in the playground, each selected evaluator evaluates each run. Its average score shows above the outputs.
 
-   <Frame>
-     <img src="/docs/phoenix/datasets-and-experiments/how-to-experiments/images/dataset-evaluator-averages.webp" alt="The experiment toolbar of the playground with two evaluators selected, and the average correctness and faithfulness scores of tasks A and B above their outputs" />
-   </Frame>
+<Frame>
+  <img src="/docs/phoenix/datasets-and-experiments/how-to-experiments/images/dataset-evaluator-averages.webp" alt="The experiment toolbar of the playground with two evaluators selected, and the average correctness and faithfulness scores of tasks A and B above their outputs" />
+</Frame>
 
 All evaluators of the dataset start selected. To skip an evaluator for a run, clear it under **Evaluators** in the experiment toolbar. To review the results, see [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui).
 
@@ -59,18 +52,13 @@ Built-in code evaluators are available for datasets only.
 
 ## Manage dataset evaluators
 
-| Task | Steps |
-| --- | --- |
-| Edit | In the row of the evaluator, select **…**, then **Edit**. |
-| Try in the playground | Select **Playground** in the row. LLM and code evaluators only. See [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators). |
-| See traces | Select the evaluator, then the **Spans** tab. It has a trace of each evaluation. |
-| Delete | Select **…**, then **Delete**. To delete several, select their rows, then **Delete**. |
+Edit or delete an evaluator from its row on the **Evaluators** tab, or delete several at once. **Playground** in the row opens an LLM or code evaluator in the playground. See [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators). The **Spans** tab of an evaluator has a trace of each evaluation.
 
 When you delete an evaluator, Phoenix also deletes its traces. **Delete associated prompt** or **Delete associated decision** is selected by default. It deletes the prompt or decision of the evaluator when no other project or dataset uses the evaluator.
 
 ## Evaluators page
 
-To see the evaluators of all projects and datasets, select **Evaluators** in the sidebar.
+The **Evaluators** page in the sidebar shows the evaluators of all projects and datasets.
 
 | Tab | Content |
 | --- | --- |
@@ -80,5 +68,5 @@ To see the evaluators of all projects and datasets, select **Evaluators** in the
 
 ## Next steps
 
-- [Datasets and experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
-- [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): run a prompt over the dataset. The attached evaluators score each run.
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): run a prompt over the dataset and review the results.

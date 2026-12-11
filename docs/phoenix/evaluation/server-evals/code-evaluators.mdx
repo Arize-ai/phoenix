@@ -10,17 +10,21 @@ A [sandbox](/docs/phoenix/settings/sandboxes) for the language of the evaluator.
 
 ## Create a code evaluator
 
-On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. Then select **New code evaluator** in a project, or **Create new code evaluator** in a dataset.
+Add a code evaluator from the **Evaluators** tab of a project (**New code evaluator**) or of a dataset (**Create new code evaluator**).
 
 <Frame>
   <img src="/docs/phoenix/evaluation/server-evals/images/code-evaluator-form.webp" alt="The code evaluator form for matches-expected-rows on the analyst-sql dataset, with Python, the default-monty-python sandbox, the parameters output and reference under Input Mapping, and a tested example that returns mismatch" />
 </Frame>
 
-1. Enter a **Name**. Phoenix saves the results under this name.
-2. Select the language, **Python** or **TypeScript**, and a sandbox.
-3. Write the `evaluate` function. To start from code for a common check, such as exact match or a regular expression, select **Templates**.
-4. Under **Input Mapping**, map each parameter. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
-5. Test the evaluator on the right side of the form, then select **Create**.
+| Field | Description |
+| --- | --- |
+| **Name** | Lowercase letters, digits, `-`, and `_`. It starts and ends with a letter or a digit. Phoenix saves the results under this name. |
+| Language | **Python** or **TypeScript**. |
+| Sandbox | The sandbox that runs the code. See [Sandboxes](#sandboxes). |
+| Code | The `evaluate` function. To start from code for a common check, such as exact match or a regular expression, select **Templates**. |
+| **Input Mapping** | The value of each parameter. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping). |
+
+You can test the evaluator on the right side of the form before you create it.
 
 ## The evaluate function
 

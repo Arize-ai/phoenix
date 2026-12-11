@@ -24,7 +24,7 @@ Dataset evaluators can also use built-in code evaluators, such as exact match an
 
 ## Requirements
 
-- LLM and decision evaluators need a model provider with an API key saved in Phoenix. See [AI providers](/docs/phoenix/settings/custom-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
+- LLM and decision evaluators need a model provider with an API key saved in Phoenix or set on the server. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
 - Code evaluators need a [sandbox](/docs/phoenix/settings/sandboxes).
 
 ## Input mapping
@@ -33,4 +33,5 @@ An input mapping connects the inputs of an evaluator to fields of the data. See 
 
 ## Next steps
 
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluate new spans, traces, and sessions as they arrive in a project.
 - [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): a model answers a prompt that you write and selects a label.

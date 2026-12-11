@@ -11,7 +11,7 @@ For Python, see [pytest](/docs/phoenix/evaluation/integrations/pytest). To test 
 
 - `@arizeai/phoenix-client` 6.11.1 or later
 - Vitest 1 or later, or Jest 27 or later
-- Phoenix server 15.0 or later
+- Phoenix server 15.0.0 or later
 
 <CodeGroup>
 ```bash Vitest
@@ -187,7 +187,7 @@ Acceptance criteria failed:
 
 A criterion uses only the runs that logged its annotation. A boolean score counts as 1 or 0. If a run logs an annotation more than once, the last value counts. A criterion fails if no run logged its annotation.
 
-To score with an LLM judge, pass an evaluator from `@arizeai/phoenix-evals`, such as a [classifier](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators), to `px.evaluate()`. Phoenix traces each evaluation apart from the trace of the test.
+To evaluate with an LLM judge, pass an evaluator from `@arizeai/phoenix-evals`, such as a [classifier](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators), to `px.evaluate()`. Phoenix traces each evaluation apart from the trace of the test.
 
 ## Run in CI
 
@@ -214,13 +214,13 @@ jobs:
 
 ## Results in Phoenix
 
-Open the `Experiment` URL in the summary of a failed suite. Or, in the sidebar, select **Datasets & Experiments**, then select the dataset. The **Experiments** tab shows one experiment for each run of the suite, with the mean of each annotation.
+The summary of a failed suite links to its experiment. The **Experiments** tab of the dataset shows one experiment for each run of the suite, with the mean of each annotation.
 
 <Frame>
-  <img src="/docs/phoenix/evaluation/integrations/images/vitest-experiments.png" alt="The Experiments tab of the support-agent-regression dataset after six runs of the suite, with charts of the run latency and the pass and cites-policy scores of each run, and a table of the experiments" />
+  <img src="/docs/phoenix/evaluation/integrations/images/vitest-experiments.webp" alt="The Experiments tab of the support-agent-regression dataset after six runs of the suite, with charts of the run latency and the pass and cites-policy scores of each run, and a table of the experiments" />
 </Frame>
 
-To show only failed tests in an experiment, enter `evals["pass"].score == 0` in the filter field.
+In an experiment, the filter `evals["pass"].score == 0` shows only the failed tests.
 
 ## Options
 
