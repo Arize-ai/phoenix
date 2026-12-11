@@ -30,7 +30,7 @@ flowchart LR
 | Trace | One request, from the first step to the final answer. | `task-completed` checks that the agent did what the customer asked. |
 | Session | A whole conversation. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
 
-<Diagram name="evaluation-targets" title="What span, trace, and session evaluators read" wide="680x256" narrow="340x486" version="de7725dddbf1a6e8" />
+<Diagram name="evaluation-targets" title="Spans, traces, and sessions" wide="680x256" narrow="340x486" version="d2c28add6ed58d18" />
 
 A trace evaluator reads the request and the final answer, not the steps in between. To check one step, use a span evaluator. For the fields that each target can read, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
 

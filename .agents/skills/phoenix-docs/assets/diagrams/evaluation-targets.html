@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>What span, trace, and session evaluators read</title>
-<meta name="description" content="One session with three traces. The second trace is open and shows its spans: an LLM call, a tool call, and a second LLM call. A span evaluator reads one span. A trace evaluator reads one trace, with the root span and totals for the trace. A session evaluator reads the whole session, each turn in order.">
+<title>Spans, traces, and sessions</title>
+<meta name="description" content="One session with three traces. The second trace is open and shows its spans: an LLM call, a tool call, and a second LLM call. A span is one unit of work, such as an LLM call or a tool call. A trace is one execution of an agent or agents. A session is a thread: a conversation of several traces.">
 <meta name="diagram-wide" content="680x256">
 <meta name="diagram-narrow" content="340x486">
 <meta name="diagram-stills" content="2,5.5,9.5">
@@ -32,9 +32,9 @@ const ROWS = [
 ];
 
 const TARGETS = [
-  { kicker: "SPAN", label: "Span input + output", body: ["span_kind, attributes,", "events"], rows: [2] },
-  { kicker: "TRACE", label: "Root span + totals", body: ["num_spans, latency_ms,", "token counts, costs"], rows: [1, 2, 3, 4] },
-  { kicker: "SESSION", label: "Turns + totals", body: ["metadata.turns,", "num_traces, duration_ms"], rows: [0, 1, 2, 3, 4, 5] },
+  { kicker: "SPAN", label: "Unit of work", body: ["An LLM call or a tool call."], rows: [2] },
+  { kicker: "TRACE", label: "Agent execution", body: ["One run of an agent or agents."], rows: [1, 2, 3, 4] },
+  { kicker: "SESSION", label: "Thread", body: ["A conversation."], rows: [0, 1, 2, 3, 4, 5] },
 ];
 
 // Each target holds for a while, then the scope moves to the next one. The
