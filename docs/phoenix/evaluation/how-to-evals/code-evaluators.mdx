@@ -8,7 +8,7 @@ Evaluations do not all require LLMs, and often it's useful to create Evaluators 
 These evaluations that don't use an LLM are indicated by a `kind="code"` flag on the scores.
 
 <Info>
-This page covers **programmatic code evaluators** — functions you write in Python or TypeScript and run via the `arize-phoenix-evals` SDK. If you want deterministic checks that run automatically in the Phoenix UI without any code, see [Server Evals](/docs/phoenix/evaluation/server-evals/overview).
+This page covers **programmatic code evaluators** — functions you write in Python or TypeScript and run via the `arize-phoenix-evals` SDK. If you want deterministic checks that run automatically in the Phoenix UI without any code, see [Server Evaluators](/docs/phoenix/evaluation/server-evals/overview).
 
 For the full catalog of return shapes accepted by Phoenix UI code evaluators (categorical, continuous, multi-output routing, and the `explanation` field), see [Code Evaluator Output Shapes](/docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes).
 </Info>
@@ -216,3 +216,8 @@ The `create_evaluator` / `createEvaluator` function will convert many different 
 ### Built-In Classification Metrics
 
 For classification and labeling tasks, Phoenix provides precision, recall, and F-score as built-in code evaluators in both languages, supporting binary and multi-class classification with `macro`/`micro`/`weighted` averaging. See [Precision / Recall / F-Score](/docs/phoenix/evaluation/pre-built-metrics/precision-recall-fscore) for usage, the underlying formulas, and when to prefer each averaging strategy.
+
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Pre-built evaluators](/docs/phoenix/evaluation/pre-built-metrics): exact match, regular expressions, and precision and recall, ready to use.

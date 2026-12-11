@@ -27,6 +27,8 @@ See [Annotate Traces](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotati
 Phoenix supports annotating different annotation targets to capture different levels of LLM application performance. The core annotation types include:
 
 * **Span Annotations**: Applied to individual spans within a trace, providing granular feedback about specific components
+* **Trace Annotations**: Applied to a whole trace
+* **Session Annotations**: Applied to a session, the traces of one conversation
 * **Document Annotations**: Specifically for retrieval systems, evaluating individual documents with metrics like relevance and precision
 
 Each annotation can include:
@@ -40,6 +42,8 @@ These annotations can come from different sources:
 * **Human** feedback (e.g., thumbs up/down from end-users)
 * **LLM**-as-a-judge evaluations (automated assessments)
 * **Code**-based evaluations (programmatic metrics)
+* **Decision** models, which select one of a fixed set of answers
+* AI **agents**
 
 Phoenix also supports specialized evaluation metrics for retrieval systems, including NDCG, Precision@K, and Hit Rate, making it particularly useful for evaluating search and retrieval components of LLM applications.
 
@@ -55,6 +59,14 @@ When you have large amounts of data it can be immensely efficient and valuable t
 
 * Generate evaluation results
 * Add evaluation results to spans
+
+## Project evaluators
+
+A [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) evaluates new spans, traces, or sessions in Phoenix. It saves each result as an annotation on the span, trace, or session that it evaluates:
+
+* **Name**: the name of the evaluator. For an evaluator with more than one output, `<evaluator name>.<output name>`.
+* **Annotator kind**: `LLM` for LLM and decision evaluators, `CODE` for code evaluators.
+* **Count**: one annotation for each span, trace, or session that the evaluator evaluates, and one for each output.
 
 ## Human Annotations
 
@@ -86,7 +98,7 @@ Since Phoenix datasets preserve the annotations in the example metadata, you can
 
 ### Annotator Kind
 
-Phoenix supports three types of annotators: Human, LLM, and Code.
+Phoenix supports five annotator kinds: Human, LLM, Code, Decision, and Agent. `DECISION` marks annotations from a decision model, and `AGENT` marks annotations from an AI agent.
 
 | Annotator Kind | Source | Purpose | Strengths | Use Case |
 |:--|:--|:--|:--|:--|
@@ -107,3 +119,8 @@ Annotation configurations in Phoenix are designed to maximize efficiency for hum
 For example, a categorical annotation might be configured with specific labels that can be quickly assigned using number keys, while a continuous annotation might use arrow keys for fine-grained scoring. This combination of structured configurations and hotkey support allows annotators to provide feedback quickly, significantly reducing the effort required for manual annotation tasks.
 
 The primary goal is to streamline the annotation workflow, enabling human annotators to process large volumes of data efficiently while maintaining quality and consistency in their feedback.
+
+## Next steps
+
+- [Annotating in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui): set up annotation configs and label spans by hand.
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): let an evaluator annotate new traces for you.

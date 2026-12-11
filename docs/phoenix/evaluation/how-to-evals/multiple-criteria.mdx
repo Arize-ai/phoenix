@@ -126,6 +126,8 @@ If a criterion fails, for example because the model returns an invalid label, th
 
 When you pass the Python evaluator to `evaluate_dataframe`, the returned dataframe includes one score column per criterion, such as `helpfulness_score` and `actionability_score`. Each cell stores a score dictionary. In Phoenix experiments, both SDKs record the criteria as separate evaluations named after the criteria.
 
-- [Python evals package](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals)
-- [TypeScript classification reference](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria)
-- [TypeScript experiment result handling](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments#criteria-classification-evaluators)
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [arize-phoenix-evals](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals): the Python reference for `arize-phoenix-evals`.
+- [Classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#classify-multiple-criteria): criteria evaluators in `@arizeai/phoenix-evals`.

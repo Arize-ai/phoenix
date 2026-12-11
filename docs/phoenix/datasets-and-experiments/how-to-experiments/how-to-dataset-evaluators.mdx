@@ -1,91 +1,72 @@
 ---
-title: "Dataset Evaluators"
-sidebarTitle: "Attach evaluators to a dataset"
-description: Attach evaluators to datasets for automatic scoring during experiments.
+title: "Dataset evaluators"
 ---
 
-Dataset Evaluators are evaluators attached directly to a dataset that automatically run when you execute experiments from the Phoenix UI. They act as reusable test cases that validate task outputs every time you iterate on a prompt or model.
+An experiment runs a task, such as a playground prompt, on each example of a dataset. A dataset evaluator evaluates the output of the task for each example, in the experiments that you run from the playground. Phoenix saves each result as an annotation on the experiment run.
 
-<Note>
-Dataset evaluators currently run automatically only for experiments executed from the Phoenix UI (e.g., the Playground). For programmatic experiments, pass evaluators explicitly to `run_experiment`. See [Using Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators) for details.
-</Note>
+For example, each example of the dataset `docs-assistant-qa` has a question about a product, a reference answer, and the retrieved documentation excerpts. Its evaluators `correctness` and `faithfulness` evaluate each answer of the `docs-assistant` prompt.
 
-## Why Use Dataset Evaluators
+Experiments that you run with the SDK do not run dataset evaluators. Pass evaluators to `run_experiment` instead. See [Using evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators).
 
-When iterating on prompts in the Playground, dataset evaluators eliminate the need to manually configure evaluators each time. Attach them once to your dataset, and they run automatically on every experiment.
+## Add a dataset evaluator
 
-- **Consistent evaluation**: The same criteria applied every time you test
-- **Faster iteration**: No setup required when running experiments from the UI
-- **Built-in tracing**: Each evaluator captures traces for debugging and refinement
+Add an evaluator from the **Evaluators** tab of a dataset, or from **Evaluators** in the experiment toolbar of the playground. **Add evaluator** has these options.
 
-## Creating a Dataset Evaluator
-
-1. Navigate to your dataset and click the **Evaluators** tab
-2. Click **Add evaluator** and choose:
-   - **LLM evaluator**: Use an LLM to judge outputs (e.g., correctness, relevance)
-   - **Built-in code evaluator**: Use deterministic checks (e.g., exact match, regex, contains)
-3. Configure the input mapping to connect evaluator variables to dataset fields
-4. Test with an example, then save
-
-## Input Mapping Reference
-
-Dataset evaluators use the same input mapping concepts as the evals library, but the UI exposes them as dataset field paths. You can map evaluator inputs from any of these sources:
-
-- `input`: the example input payload
-- `output`: the example output payload
-- `reference`: the expected output value
-- `metadata`: example metadata for filtering, grouping, or scoring context
-
-If your dataset fields are nested, use dot notation (for example `input.query`, `output.response`, `metadata.intent`). For additional mapping patterns and transformation examples, see [Map evaluator inputs](/docs/phoenix/evaluation/server-evals/input-mapping).
-
-## Built-In Code Evaluators
-
-Built-in evaluators are designed for fast, deterministic checks and are configured directly in the UI. Available built-ins and their key settings:
-
-| Evaluator | What it checks | Key settings |
-| --- | --- | --- |
-| `contains` | Whether a text contains one or more words | Case sensitivity, require all words |
-| `exact_match` | Whether two values match exactly | Case sensitivity |
-| `regex` | Whether a text matches a regex pattern | Pattern validation, full match vs. partial |
-| `levenshtein_distance` | Edit distance between expected and actual text | Case sensitivity |
-| `json_distance` | Structural differences between two JSON values | Parse strings as JSON toggle |
-
-You can map evaluator inputs from dataset fields or supply literal values (for example, a fixed regex pattern).
-
-## Evaluator Traces
-
-Each dataset evaluator has its own project that captures traces. Use these traces to:
-
-- Debug unexpected evaluation results
-- Identify where your evaluator prompt needs refinement
-- Track how evaluator behavior changes over time
-
-Access traces from the **Traces** tab in any evaluator's detail page.
-
-<Frame caption="Evaluator traces overview">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/evaluator_traces_page.png" alt="Evaluator traces page" />
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/dataset-add-evaluator-menu.webp" alt="The Evaluators tab of the docs-assistant-qa dataset, with the evaluators correctness and faithfulness, and the Add evaluator menu with options to create LLM, decision, and code evaluators, to use an LLM evaluator template, and to use a built-in code evaluator" />
 </Frame>
 
-## Workflow
+| Option | Evaluator |
+| --- | --- |
+| **Create new LLM evaluator** | A prompt that a model answers. See [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators). |
+| **Use LLM evaluator template** | An LLM evaluator from a template: `completeness`, `correctness`, `hallucination`, `pii_detection`, `tool_invocation`, or `tool_selection`. |
+| **Create new decision evaluator** | A question that a decision model answers. See [Create a decision](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision). |
+| **Create new code evaluator** | A Python or TypeScript function. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
+| **Use built-in code evaluator** | A ready-made check. See [Built-in code evaluators](#built-in-code-evaluators). |
 
-```mermaid
-flowchart LR
-    subgraph dataset [Dataset]
-        Examples[Examples]
-        Evaluators[Evaluators]
-    end
-    
-    Task[Playground/UI Task]
-    
-    subgraph results [Results]
-        Annotations[Scores]
-        Traces[Evaluator Traces]
-    end
-    
-    Examples --> Task
-    Task --> Evaluators
-    Evaluators --> Annotations
-    Evaluators --> Traces
-```
+The **Name** is also the name of the annotation that holds the results. Map the inputs to `input`, `reference`, and `metadata` of the example, and to `output`, the output of the task. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
 
-When you run an experiment from the Playground against a dataset with evaluators attached, scores are automatically recorded and evaluator traces are captured for debugging.
+The form can test the evaluator on the examples before you create it. A test uses a sample task output that all examples share. To test with your task's output format, edit `output` under **Example data**. Edits and test results are not saved.
+
+## Run the evaluators
+
+When you run a prompt over the dataset in the playground, each selected evaluator evaluates each run. Its average score shows above the outputs.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/dataset-evaluator-averages.webp" alt="The experiment toolbar of the playground with two evaluators selected, and the average correctness and faithfulness scores of tasks A and B above their outputs" />
+</Frame>
+
+All evaluators of the dataset start selected. To skip an evaluator for a run, clear it under **Evaluators** in the experiment toolbar. To review the results, see [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui).
+
+## Built-in code evaluators
+
+Built-in code evaluators are available for datasets only.
+
+| Evaluator | Result | Settings |
+| --- | --- | --- |
+| `contains` | Whether **Text** contains the comma-separated **Words**. | **Case sensitive**, **Require all** |
+| `exact_match` | Whether **Actual** equals **Expected**. | **Case sensitive** |
+| `regex` | Whether **Text** matches **Pattern**. | **Full match** |
+| `levenshtein_distance` | The edit distance between **Expected** and **Actual**. | **Case sensitive** |
+| `json_distance` | The number of differences between the JSON values **Expected** and **Actual**. | **Parse strings as JSON** |
+
+## Manage dataset evaluators
+
+Edit or delete an evaluator from its row on the **Evaluators** tab, or delete several at once. **Playground** in the row opens an LLM or code evaluator in the playground. See [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators). The **Spans** tab of an evaluator has a trace of each evaluation.
+
+When you delete an evaluator, Phoenix also deletes its traces. **Delete associated prompt** or **Delete associated decision** is selected by default. It deletes the prompt or decision of the evaluator when no other project or dataset uses the evaluator.
+
+## Evaluators page
+
+The **Evaluators** page in the sidebar shows the evaluators of all projects and datasets.
+
+| Tab | Content |
+| --- | --- |
+| **Project evaluators** | The project evaluators of all projects, and the queue. See [All projects](/docs/phoenix/evaluation/project-evaluators/monitor#all-projects). |
+| **Dataset evaluators** | The dataset evaluators of all datasets, with the dataset of each. |
+| **All evaluators** | Both kinds, with what each evaluator is attached to and its status. |
+
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): run a prompt over the dataset and review the results.

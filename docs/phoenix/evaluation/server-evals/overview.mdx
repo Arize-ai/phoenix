@@ -1,35 +1,37 @@
 ---
-title: "Server Evals"
+title: "Server evaluators"
 sidebarTitle: "Overview"
-description: "Attach evaluators directly to a dataset and run them automatically on every experiment."
 ---
 
-Dataset evaluators let you attach an evaluation suite directly to a dataset. Evaluators run server-side whenever you execute experiments via the Playground — define them once on the dataset and they run every time, with no local code or reconfiguration required.
+A server evaluator is an evaluator that you create in Phoenix and that Phoenix runs. Attach it to a project or to a dataset.
 
-## How It Works
+| Evaluator | Attached to | Runs on |
+| --- | --- | --- |
+| [Project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) | A project | New spans, traces, and sessions of the project. |
+| [Dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) | A dataset | Experiments on the dataset that you run from the playground. |
 
-1. **Attach evaluators to a dataset** — Open a dataset, navigate to the Evaluators tab, and add LLM-based or built-in code evaluators. Configure input mappings once to tell each evaluator where to find its inputs.
-2. **Run an experiment** — Execute an experiment against that dataset from the Playground. Attached evaluators run server-side automatically.
-3. **Review scores and traces** — Results appear as annotations on the experiment run. Every evaluator execution is traced in its own project so you can navigate from a score to the exact LLM call that produced it.
+To run evaluations in your own code, use an [SDK evaluator](/docs/phoenix/evaluation/how-to-evals).
 
-## Evaluator Types
+## Evaluator types
 
-<CardGroup cols={2}>
-  <Card title="LLM Evaluators" icon="gavel" href="/docs/phoenix/evaluation/server-evals/llm-evaluators">
-    LLM-as-a-judge evaluators backed by Phoenix-managed prompts. Use pre-built templates for common tasks like correctness and tool response handling, or write your own.
-  </Card>
-  <Card title="Code Evaluators" icon="code" href="/docs/phoenix/evaluation/server-evals/code-evaluators">
-    Custom Python or TypeScript evaluators that run in a managed sandbox. Use them when you need deterministic logic that the pre-built evaluators don't cover.
-  </Card>
-</CardGroup>
+| Type | Description |
+| --- | --- |
+| [LLM evaluator](/docs/phoenix/evaluation/server-evals/llm-evaluators) | A model answers a prompt that you write or take from a template. |
+| [Code evaluator](/docs/phoenix/evaluation/server-evals/code-evaluators) | Python or TypeScript code that runs in a sandbox. |
+| [Decision evaluator](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision) | A decision model selects one of a fixed set of answers. |
 
-## Why Use Server Evals
+Dataset evaluators can also use built-in code evaluators, such as exact match and regular expressions.
 
-- **Attach once, evaluate everywhere** — Evaluators are defined on the dataset, not the experiment. Every Playground run against that dataset automatically records scores.
-- **No local setup required** — Built-in evaluators run entirely server-side. LLM evaluators use the model configuration already set up on your Phoenix instance — no SDK, API keys, or local dependencies needed.
-- **Flexible input mapping** — Map evaluator variables to any dataset field — input, output, reference, or metadata — using JSON paths for nested values.
-- **Full traceability** — Every evaluator execution is traced in its own project. Navigate from an annotation score to the exact LLM call that produced it, making it easy to debug and refine evaluation criteria.
+## Requirements
 
-## Getting Started
+- LLM and decision evaluators need a model provider with an API key saved in Phoenix or set on the server. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
+- Code evaluators need a [sandbox](/docs/phoenix/settings/sandboxes).
 
-Open a dataset, navigate to the **Evaluators** tab, click **Add evaluator**, configure your input mapping, and run an experiment from the Playground. Scores and traces appear automatically.
+## Input mapping
+
+An input mapping connects the inputs of an evaluator to fields of the data. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
+
+## Next steps
+
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluate new spans, traces, and sessions as they arrive in a project.
+- [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): a model answers a prompt that you write and selects a label.

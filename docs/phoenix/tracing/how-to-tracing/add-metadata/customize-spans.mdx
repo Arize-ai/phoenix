@@ -524,3 +524,8 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcess
 
 tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint)))
 ```
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the attributes on each span.
+- [Filter traces](/docs/phoenix/tracing/how-to-tracing/filter-expressions): find spans by the metadata, tags, and user IDs that you set.

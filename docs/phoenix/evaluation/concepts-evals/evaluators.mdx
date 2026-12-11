@@ -30,3 +30,8 @@ All phoenix-evals `Evaluators` have the following properties:&#x20;
 * Single record evals return a list of `Score` objects. Oftentimes, this is a list of length 1 (e.g. `exact_match`), but some evaluators return multiple scores (e.g. precision-recall).
 * A discoverable `input_schema` that describes what inputs it requires to run.
 * Evaluators accept an arbitrary `eval_input` payload, and an optional `input_mapping` which map/transforms the input to the shape they require.&#x20;
+
+## Next steps
+
+- [SDK evaluators](/docs/phoenix/evaluation/how-to-evals): write and run evaluators in Python or TypeScript.
+- [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge): how a model judges the output of your application.

@@ -1,0 +1,46 @@
+---
+title: "Get started with project evaluators"
+sidebarTitle: "Evaluate live traces"
+---
+
+Add a project evaluator that checks each new answer of your support agent for correctness. You need the `support-agent` project from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) and an OpenAI API key.
+
+## Give Phoenix your OpenAI key
+
+The evaluator calls an OpenAI model from the Phoenix server. If `OPENAI_API_KEY` is not set where Phoenix runs, save the key on the **AI Providers** tab of **Settings**. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
+
+## Add the evaluator
+
+1. Open the `support-agent` project and select the **Evaluators** tab.
+2. Under **Response quality**, select **correctness**. The form for a new evaluator opens. Its span filter, `parent_id is None`, selects the root span of each trace.
+3. In **Evaluator Prompt**, open the model menu. Select **OpenAI**, then `gpt-5-mini`.
+4. Select **Test all**. The evaluator runs on the latest spans and shows a label and an explanation for each. Phoenix does not save these results.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/test-evaluator.webp" alt="Test results in the evaluator form: each of the eight customer questions with a correct or incorrect label, a score, and a short explanation" />
+</Frame>
+
+5. Select **Create**.
+
+## Send new traces
+
+The evaluator runs only on traces that arrive after you create it. Run the code from [Answer customer questions](/docs/phoenix/get-started/get-started-tracing#answer-customer-questions) again.
+
+A few seconds later, the **Evaluators** tab shows the evaluator as **Healthy**. The **results** column shows the mean score: 1 for each correct answer and 0 for each incorrect answer.
+
+## Find incorrect answers
+
+1. Select the **Spans** tab.
+2. Replace the filter with `annotations['correctness'].label == 'incorrect'`.
+3. Select a span. Expand **Annotations** and select **Table**.
+4. To read a long explanation in full, select **Wrap each row over as many lines as it needs**, the icon to the left of **List**.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/failing-span.webp" alt="An incorrect answer: the correctness annotation and its explanation above the customer's question and the agent's answer, which claims a refund the agent cannot issue" />
+</Frame>
+
+## Next steps
+
+- [Run experiments](/docs/phoenix/get-started/get-started-experiments): build a dataset of support questions and compare two prompts.
+- [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): targets, filters, sampling, and input mapping.
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluation targets, the evaluation delay, and cost.

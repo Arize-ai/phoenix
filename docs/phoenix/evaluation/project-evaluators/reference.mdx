@@ -1,0 +1,115 @@
+---
+title: "Project evaluator reference"
+sidebarTitle: "Reference"
+---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+## Settings
+
+| Setting | API field | Values | Default | Editable |
+| --- | --- | --- | --- | --- |
+| Name | `name` | Lowercase letters, digits, `-`, and `_`, starting and ending with a letter or a digit. Unique in the project. | | Yes |
+| Evaluator | `evaluator_id` | An LLM, code, or decision evaluator. | | No |
+| Target | `evaluation_target` | `SPAN`, `TRACE`, or `SESSION`. | | No |
+| Filter | `filter_condition` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. | Empty, which includes all data. | Yes |
+| Sampling rate | `sampling_rate` | 0 to 1. The UI shows a percentage. | 100% in the UI. Required in the API. | Yes |
+| Evaluation delay | `evaluation_delay_seconds` | Traces and sessions only. 10 seconds or more. | 300 seconds | Yes |
+| Input mapping | `input_mapping` | A path into the evaluator input, or a fixed value, for each input. | | Yes |
+| Enabled | `enabled` | On or off. | On | Yes |
+| Tracing | `tracing_enabled` | On or off. | On | Yes |
+
+In the UI, a new span evaluator starts with the filter `parent_id is None`. In the API, the filter is empty unless you set it.
+
+Sampling selects the same data for every evaluator. With the same filter, the data that a 20% evaluator selects is a subset of the data that a 60% evaluator selects. As a result, you can compare evaluators on the same data.
+
+<Diagram name="sampling" title="How sampling selects the same data for every evaluator" wide="680x224" narrow="340x236" version="059de63db9aa2685" />
+
+## Evaluator input
+
+The input mapping reads from these fields.
+
+| Target | `input` and `output` | `metadata` |
+| --- | --- | --- |
+| Span | The input and output of the span. For an LLM span: the messages, template variables, and tools. For a retriever span: the documents. | The metadata of the span, and `span_id`, `trace_id`, `parent_id`, `name`, `span_kind`, `status_code`, `status_message`, `latency_ms`, `start_time`, `end_time`, `attributes`, `events`, and `annotations`. |
+| Trace | The input and output of the root span. | `trace_id`, `latency_ms`, `start_time`, `end_time`, `num_spans`, `error_count`, token counts, costs, `llm_span_count`, `tool_span_count`, the `attributes` and `events` of the root span, and `trace_annotations`. |
+| Session | The first input and the last output of the session. | `session_id`, `user_id`, `duration_ms`, `start_time`, `end_time`, `num_traces`, `num_traces_with_error`, token counts, and costs. |
+
+A session also has `metadata.turns`, one for each trace, oldest first. Each turn has the `input`, `output`, and `metadata` of the root span of the trace. Phoenix includes the latest 1,000 turns.
+
+A trace evaluator cannot read the child spans of the trace. A trace or session without a root span is not evaluated.
+
+## Results
+
+Phoenix saves each result as an annotation on the span, trace, or session.
+
+| Field | Value |
+| --- | --- |
+| Name | The name of the evaluator. For an evaluator with more than one output, `<evaluator name>.<output name>`. |
+| Annotator kind | `LLM` for LLM and decision evaluators. `CODE` for code evaluators. |
+
+## Changes to an evaluator
+
+| Change | Effect |
+| --- | --- |
+| Turn off | Phoenix removes the queued evaluations of the evaluator. |
+| Turn on | The evaluator evaluates the data that arrives next. Data that arrived while it was off is not evaluated. The exception is a trace or session that was not evaluated before and receives new spans. |
+| Edit the filter or the sampling | Applies to data that Phoenix has not yet evaluated or skipped. |
+| Edit the prompt, the code, or the input mapping | Also applies to queued evaluations. |
+| Delete | The annotations stay. The traces of the evaluator are deleted. |
+
+## Retries
+
+| Failure | Behavior |
+| --- | --- |
+| Rate limit, timeout, or server error from the model provider | Phoenix tries again every 60 seconds, for up to 24 hours. |
+| Other errors | Phoenix tries 3 times, then marks the evaluation as failed. |
+| An evaluation that runs for more than 10 minutes | Phoenix stops it. |
+
+A failed span evaluation does not run again. A failed trace or session evaluation runs again when the trace or session receives a new span.
+
+## Permissions
+
+Admins and members can add, edit, turn on or off, and delete project evaluators, and clear the queue. Viewers cannot. See [Access control](/docs/phoenix/settings/access-control-rbac).
+
+## Server settings
+
+| Environment variable | Default | Description |
+| --- | --- | --- |
+| `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of evaluations that one Phoenix server runs at the same time. |
+| `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS` | `604800` (7 days) | How long Phoenix keeps its record of finished span evaluations. The annotations are not deleted. |
+
+Project evaluators do not run when Phoenix is in read-only mode. See [Configuration](/docs/phoenix/self-hosting/configuration).
+
+## API and CLI
+
+These need Phoenix server 23.0.0 or later.
+
+| Interface | Entry point |
+| --- | --- |
+| [REST API](/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators) | `/v1/projects/{project}/evaluators` and `/v1/project_evaluators/{id}` |
+| [Python client](/docs/phoenix/sdk-api-reference/python/arize-phoenix-client) | `client.evaluators.project_evaluators` |
+| [TypeScript client](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators) | `@arizeai/phoenix-client/evaluators` |
+| [CLI](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli) | `px project evaluator list`, `get`, `create`, `update`, `delete` |
+
+### Add a project evaluator with the REST API
+
+1. For an LLM evaluator, create the prompt: `POST /v1/prompts`. The prompt must have a tool for each output of the evaluator. The tool has the name of the output and a `label` parameter that lists the labels. For an example, see the [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli#px-project-evaluator).
+2. Create the evaluator: `POST /v1/evaluators`.
+3. Add the evaluator to the project: `POST /v1/projects/{project}/evaluators`.
+
+To turn an evaluator off or on, send `PATCH /v1/project_evaluators/{id}` with `enabled`.
+
+### Delete with the REST API
+
+`DELETE /v1/project_evaluators/{id}` removes the evaluator from the project. The evaluator and its prompt stay. To delete them, delete the evaluator, then the prompt.
+
+### Results and status
+
+- To read results, get the annotations with the name of the evaluator: `GET /v1/projects/{project}/span_annotations`, `trace_annotations`, or `session_annotations`.
+- The REST API does not return the status or the queue of an evaluator. Use the **Evaluators** tab.
+
+## Next steps
+
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the same kinds of evaluators to a dataset.
+- [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the queue, the status, and the results of each evaluator.

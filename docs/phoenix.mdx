@@ -1,10 +1,9 @@
 ---
 title: "What is Arize Phoenix?"
 sidebarTitle: "Welcome"
-description: AI Observability and Evaluation
 ---
 
-Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. You can send detailed logging information, known as traces, from your app to see exactly what happened during a run, score outputs using evaluation tests to identify failures and regressions, iterate on your prompts using real production examples, and optimize your app with experiments that compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
+Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. Your app sends traces to Phoenix, a detailed record of each run, so you can see exactly what happened. Evaluators check the outputs to find failures and regressions. You iterate on your prompts with real production examples, and experiments compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
 
 Phoenix is built by [Arize AI](https://www.arize.com) and the open-source community. It is built on top of OpenTelemetry and is powered by [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. See [Integrations](/docs/phoenix/integrations) for details.
 
@@ -29,72 +28,96 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
       <video src="https://storage.googleapis.com/arize-assets/phoenix/assets/videos/tracing_realtime.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop playsInline />
     </Frame>
 
-    [Tracing](/docs/phoenix/tracing/llm-traces) lets you see what happened during a single run of your AI application, step by step. A trace captures model calls, retrieval, tool use, and custom logic so you can debug behavior and understand where time is spent.
+    A trace records one run of your application step by step: model calls, retrieval, tool calls, and your own code. Use traces to find where a run went wrong and where its time and tokens went. Phoenix receives traces over OpenTelemetry (OTLP), with auto-instrumentation for popular frameworks, model providers, and languages.
 
-    Phoenix accepts traces over OpenTelemetry (OTLP) and provides [auto-instrumentation](/docs/phoenix/integrations) for popular frameworks (LlamaIndex, LangChain, DSPy, Mastra, Vercel AI SDK), providers (OpenAI, Bedrock, Anthropic), and languages (Python, TypeScript, Java).
+    - [Set up tracing](/docs/phoenix/get-started/get-started-tracing)
+    - [Observe your agent](/docs/phoenix/tracing/llm-traces)
+    - [Integrations](/docs/phoenix/integrations)
+
   </Tab>
 
   <Tab title="Evaluation" icon="clipboard-check">
 
-    <Frame caption="Evals in the Phoenix UI">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/evals.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="New traces of a support agent, evaluated by its project evaluators, at six times speed">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="New traces from the support-agent project arrive at the top of the traces table, and their response-length, cites-policy, and correctness scores fill in a few seconds later" width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/evaluate-live-traffic.mp4" type="video/mp4" />
+        New traces from the support-agent project arrive and are evaluated by its project evaluators
+      </video>
     </Frame>
 
-    [Evaluations](/docs/phoenix/evaluation/llm-evals) help you measure the output quality of your application. You can score traces & spans with LLM-based evaluators, code-based checks, or human labels so you can track performance and identify failures consistently. New to evaluations? Our AI agent handbook covers [agent evaluation](https://arize.com/guides/ai-agent-handbook/agent-evaluation/) end to end.
+    Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. They can be LLM, code, or decision evaluators. Phoenix saves each result as an annotation, so you can filter for the answers that failed and follow each score over time.
 
-    * [LLM-based evaluations](/docs/phoenix/evaluation/pre-built-metrics) — Run pre-built or custom evaluators on your data
-    * [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) — Attach evaluators to datasets so they run automatically during experiments
-    * [Evaluator integrations](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces) — Use Phoenix evals, or bring your own from [Ragas](https://docs.ragas.io/), [Deepeval](https://github.com/confident-ai/deepeval), or [Cleanlab](https://cleanlab.ai/)
-    * [Human annotations](/docs/phoenix/tracing/llm-traces/how-to-annotate-traces) — Attach ground truth labels directly in the UI
-
-  </Tab>
-
-  <Tab title="Prompt Engineering" icon="wand-magic-sparkles">
-
-    <Frame caption="Phoenix Prompt Playground">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/prompt_playground.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
-    </Frame>
-
-    Phoenix helps you [iterate on prompts](/docs/phoenix/prompt-engineering/overview-prompts) using real examples from your application. You can version prompts, test prompt variants across datasets, and replay calls to see how changes affect outputs before rolling them out.
-
-      * [Prompt Management](/docs/phoenix/prompt-engineering/overview-prompts/prompt-management) — Version, store, and deploy prompts
-      * [Prompt Playground](/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground) — Experiment with prompts and models side-by-side
-      * [Span Replay](/docs/phoenix/prompt-engineering/overview-prompts/span-replay) — Debug by replaying LLM calls with different inputs
-      * [Prompts in Code](/docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code) — Sync prompts across environments via SDK
+    - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators)
+    - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview)
+    - [Evaluation overview](/docs/phoenix/evaluation/llm-evals)
 
   </Tab>
 
   <Tab title="Experiments" icon="flask">
 
-    <Frame caption="Experiments in Phoenix">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/experiments.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="Two versions of a docs assistant's prompt, compared on the same dataset">
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
     </Frame>
 
-    [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets) help you test changes systematically using the same inputs. You can group traces into datasets, rerun them through different versions of your application, and compare evaluation results to confirm whether a change actually improved performance.
+    An experiment runs one version of your application over every example in a dataset and evaluates each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
 
-      * [Run Experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui) — Compare different versions of your application
-      * [Create Datasets](/docs/phoenix/datasets-and-experiments/how-to-datasets) — Collect traces or upload from code/CSV
-      * [Dataset Evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) — Attach reusable evaluators to datasets as automated test cases
-      * [Test at Scale](/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground) — Run datasets through Playground or export for fine-tuning
+    - [Run experiments](/docs/phoenix/get-started/get-started-experiments)
+    - [Experiments overview](/docs/phoenix/datasets-and-experiments/overview-datasets)
+    - [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators)
+
+  </Tab>
+
+  <Tab title="Prompts" icon="wand-magic-sparkles">
+
+    <Frame caption="Two versions of a prompt run side by side over a dataset">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="The docs-assistant prompt at its production tag and at its latest version run side by side in the playground over the docs-assistant-qa dataset. As the answers arrive, the averages fill in: correctness 0.79 and faithfulness 0.58 for production, 0.83 and 0.95 for the latest version." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/compare-prompt-versions.mp4" type="video/mp4" />
+        Two versions of the docs-assistant prompt run side by side over a dataset in the playground
+      </video>
+    </Frame>
+
+    The playground runs prompt versions side by side over a dataset and evaluates each answer with the dataset's evaluators. Each saved change is a new version, and a tag such as `production` marks the version your application loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
+
+    - [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground)
+    - [Tag a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt)
+    - [Create a decision](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision)
+
+  </Tab>
+
+  <Tab title="CI tests" icon="list-check">
+
+    <Frame caption="Six test runs of a support agent, recorded as experiments">
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
+    </Frame>
+
+    Run your evaluations as pytest, Vitest, or Jest tests in CI. Phoenix records each test run as an experiment on a dataset, so you see whether a change raised or lowered the scores. A failed test fails the CI job.
+
+    - [pytest](/docs/phoenix/evaluation/integrations/pytest)
+    - [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest)
+
+  </Tab>
+
+  <Tab title="Agents" icon="sparkles">
+
+    <Frame caption="PXI finding what a support agent's failed answers have in common">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the support-agent project, a user asks PXI which answers failed correctness. PXI runs two queries, then reports 28 incorrect answers from 13 questions in three patterns and suggests a fix." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-investigates.mp4" type="video/mp4" />
+        PXI answers a question about the failed answers of a support agent
+      </video>
+    </Frame>
+
+    PXI, the agent built into Phoenix, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the MCP server built into Phoenix, or install the `px` CLI.
+
+    - [Use PXI](/docs/phoenix/pxi)
+    - [Connect your coding agent](/docs/phoenix/integrations/developer-tools/coding-agents)
+    - [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli)
 
   </Tab>
 
 </Tabs>
 
-## Get started
+## Next steps
 
-[Start Phoenix](/docs/phoenix/get-started), then work through [Observe](/docs/phoenix/get-started/get-started-tracing) and [Run experiments](/docs/phoenix/get-started/get-started-experiments). Have an existing app? [Let your coding agent set it up](/docs/phoenix/get-started#have-an-existing-app).
-
-## Other Resources
-
-<CardGroup cols={2}>
-  <Card title="Built-in Agent (PXI)" icon="sparkles" href="/docs/phoenix/pxi">
-    Use PXI, the agent built into Phoenix, to debug traces and iterate on prompts in context
-  </Card>
-  <Card title="Integrations" icon="puzzle-piece" href="/docs/phoenix/integrations">
-    Add instrumentation for OpenAI, LangChain, LlamaIndex, and more
-  </Card>
-  <Card title="Community" icon="users" href="https://join.slack.com/t/arize-ai/shared_invite/zt-3r07iavnk-ammtATWSlF0pSrd1DsMW7g">
-    Join the Phoenix Slack to ask questions and connect with developers
-  </Card>
-</CardGroup>
+- [Start Phoenix](/docs/phoenix/get-started): run Phoenix, then follow the quickstarts for tracing, project evaluators, and experiments.
+- [Integrations](/docs/phoenix/integrations): auto-instrumentation for your framework or model provider.
+- [PXI](/docs/phoenix/pxi): ask the agent built into Phoenix to debug traces and iterate on prompts.

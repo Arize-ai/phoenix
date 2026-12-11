@@ -8,7 +8,7 @@ description: "Evaluating tasks performed by LLMs can be difficult due to their c
 </Frame>
 
 <Note>
-  LLM as a Judge is a general evaluation concept that applies to both evaluation approaches in Phoenix. You can use it via the SDK (client-side) or configure LLM evaluators directly in the Phoenix UI (server-side).
+  LLM as a Judge is a general evaluation concept that applies to both evaluation approaches in Phoenix. You can write it as an SDK evaluator, or configure it as a server evaluator in Phoenix.
 </Note>
 
 
@@ -56,18 +56,12 @@ This capability will not only speed up the iteration process for refining your L
   <Card title="SDK Evaluations" icon="code" href="/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators">
     Write custom LLM evaluators in Python or TypeScript. See also: [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm) for model selection and prompt setup.
   </Card>
-  <Card title="Server-Side Evaluators" icon="browser" href="/docs/phoenix/evaluation/server-evals/llm-evaluators">
+  <Card title="Server Evaluators" icon="browser" href="/docs/phoenix/evaluation/server-evals/llm-evaluators">
     Configure LLM evaluators in the Phoenix UI — no local code or API key setup required.
   </Card>
 </CardGroup>
 
-## Additional Resources
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="LLM as a Judge" href="https://arize.com/llm-as-a-judge/" icon="gavel" horizontal>
-    Arize AI
-  </Card>
-  <Card title="LLM as a Jury:How To Implement" href="https://arize.com/llm-as-a-jury/" icon="scale-balanced" horizontal>
-    Arize AI
-  </Card>
-</CardGroup>
+- [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): create an LLM judge in Phoenix.
+- [Write an LLM judge](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): write an LLM judge in code.

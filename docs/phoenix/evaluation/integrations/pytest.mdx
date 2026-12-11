@@ -1,409 +1,106 @@
 ---
-title: "pytest"
-description: "Write LLM evaluations as ordinary pytest tests that run in CI and record results to Phoenix."
+title: "Evaluate in CI with pytest"
+sidebarTitle: "pytest"
 ---
 
-The Phoenix pytest plugin bridges the gap between your test suite and your evaluation pipeline. You write evaluations as normal `pytest` tests — parametrized, marked, and run just like any other test — and Phoenix records each case as an experiment run so you can track quality over time.
+The Phoenix pytest plugin records your pytest tests in Phoenix. Each run of the tests is an experiment, and a failed test fails the CI job.
 
-When a test passes, Phoenix records `pass=True`. When it fails, `pass=False`. Because the plugin hooks into pytest's own exit code, your existing CI gate works without any extra configuration.
+For TypeScript, see [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To test agents in sandboxed tasks, see [Harbor](/docs/phoenix/integrations/evaluation-integrations/harbor). To run one task and the same evaluators on all examples of a dataset, use [`run_experiment`](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments).
 
-## When to use the pytest plugin
+## Requirements
 
-Phoenix also offers [`run_experiment`](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments) for evaluating a whole dataset with a single task and a shared set of evaluators. Reach for the pytest plugin instead when:
-
-- **Each case needs different logic.** `run_experiment` runs one task and the same evaluators across every example. When subsets of your system need different inputs, setup, or metrics, separate test functions are easier to express than one branching task.
-- **You want to assert hard expectations.** Tests turn an eval into a binary gate: a failed `assert` fails the pytest item, fails the run, and fails CI — exactly like any other broken test.
-- **You already use pytest.** Add Phoenix tracking to an existing suite without changing how you run it, and keep `pytest` features like fixtures, `parametrize`, `-k` filtering, `pytest-xdist`, and `pytest-asyncio`.
-
-For large, homogeneous datasets where every example is scored the same way, prefer `run_experiment` — it parallelizes the work and keeps each experiment and its dataset easy to manage.
-
-## How it works
-
-Each marked test suite maps to a **Phoenix dataset**. Each parametrized test case maps to a **dataset example**. Each run of the suite creates a new **experiment** on that dataset. The assertion outcome — did the test pass or fail? — becomes a `pass` annotation on the experiment run. Any additional scores you log become their own named annotations.
-
-```
-pytest test file   →  Phoenix dataset
-parametrize case   →  dataset example
-test run           →  experiment run
-assert outcome     →  "pass" annotation
-log_evaluation()   →  named annotation
-```
-
-This means the same suite that gates your pull requests also builds a versioned history of results you can compare in Phoenix over time.
-
-## Two kinds of checks: invariants vs. signals
-
-Before reaching for a single helper, decide what each check *is*. Evals differ from ordinary tests because an LLM is in the loop: outputs are non-deterministic, some can't be graded by code at all, and pass/fail is often too blunt — quality lives on a spectrum. That pushes every check into one of two buckets, and you treat them differently.
-
-- **Hard invariants.** There is exactly one acceptable behavior, and ordinary code can verify it — a required refusal, valid JSON, a tool that must be called. These belong in `assert`. A failed assertion records `pass=False` and turns CI red, exactly like any unit test. If the invariant breaks, the build breaks.
-- **Quality signals.** There's no single correct string, only better and worse answers — helpfulness, groundedness, tone. You *score* these (often with an LLM judge) instead of asserting on them, then watch the trend in Phoenix. A single weak result shouldn't fail the build, because some variance is the nature of the model. Log them with `log_evaluation()` / `evaluate()` and let them accumulate as annotations; gate on the aggregate trend separately rather than on every case.
-
-Deciding which checks are invariants and which are signals is the real first move — everything after it is plumbing. A good rule of thumb: `assert` the smallest behavior you'd be embarrassed to ship broken, and score the fuzzier stuff as a signal.
-
-```python
-@pytest.mark.phoenix(dataset="my-first-eval")
-def test_first_eval():
-    output = run_system(scenario)        # scenario through the system under test
-    log_output({"response": output})
-
-    score = judge(output)                # quality signal → record and trend
-    log_evaluation(name="quality", score=score)
-
-    assert invariant_holds(output)       # hard invariant → gate CI
-```
-
-## Installation
-
-<Info>
-Requires **`arize-phoenix-client>=2.10.0`** — the version that introduced the `@pytest.mark.phoenix` plugin.
-</Info>
-
-The plugin ships with `arize-phoenix-client`. Install it with the `pytest` extra:
+- `arize-phoenix-client` 3.0.0 or later, with the `pytest` extra
+- Phoenix server 15.0.0 or later
 
 ```bash
-pip install "arize-phoenix-client[pytest]>=2.10.0" pytest
+pip install "arize-phoenix-client[pytest]>=3.0.0"
 ```
 
-If your evaluators use `arize-phoenix-evals`, add that extra too:
+pytest loads the plugin automatically. To use evaluators from `arize-phoenix-evals`, install `arize-phoenix-client[pytest,evals]`.
 
-```bash
-pip install "arize-phoenix-client[pytest,evals]>=2.10.0" pytest
-```
+## Write a test
 
-pytest discovers the plugin automatically through its entry point — no `conftest.py` setup required.
+Mark the test with `@pytest.mark.phoenix`. The plugin records only marked tests.
 
-## Your first eval suite
-
-Here is a minimal example that evaluates a question-answering function:
-
-```python
+```python tests/evals/test_support_agent.py
 import pytest
-from phoenix.client.pytest import log_output, log_evaluation
+from phoenix.client.pytest import log_evaluation, log_output
 
-@pytest.mark.phoenix(dataset="qa-suite")
+
+def answer_customer(message: str) -> str:
+    # Replace with a call to your support agent.
+    answers = {
+        "I was charged twice for order 48213.": (
+            "I refunded the duplicate charge of $64.99 for order 48213. "
+            "It reaches your card in 5 to 10 business days."
+        ),
+        "Where is order 51907? It was due on Tuesday.": (
+            "Order 51907 is two days late. UPS now expects to deliver it on Thursday, "
+            "tracking number 1Z84X2E60395."
+        ),
+        "My headphones broke 45 days after delivery. Can I get a refund?": (
+            "Under our refund policy, returns close 30 days after delivery, "
+            "so this order can't be refunded."
+        ),
+        "How do I cancel my Plus membership before it renews?": (
+            "Go to Account > Membership and select Cancel membership. "
+            "You keep Plus until the end of the billing period."
+        ),
+    }
+    return answers[message]
+
+
+@pytest.mark.phoenix(dataset="support-agent-regression")
 @pytest.mark.parametrize(
-    "question,expected",
+    "message,must_include",
     [
-        ("What is the capital of France?", "Paris"),
-        ("What is 12 multiplied by 8?", "96"),
-        ("Who wrote Hamlet?", "Shakespeare"),
+        ("I was charged twice for order 48213.", "refunded"),
+        ("Where is order 51907? It was due on Tuesday.", "Thursday"),
+        ("My headphones broke 45 days after delivery. Can I get a refund?", "warranty"),
+        ("How do I cancel my Plus membership before it renews?", "Cancel membership"),
     ],
-    ids=["geography", "arithmetic", "literature"],
+    ids=["duplicate-charge", "late-delivery", "refund-after-30-days", "cancel-membership"],
 )
-def test_answers(question, expected):
-    result = my_app(question)
-    log_output(result)
-    assert result == expected
+def test_answer(message: str, must_include: str) -> None:
+    answer = answer_customer(message)
+    log_output({"answer": answer})
+    log_evaluation(name="response-length", score=len(answer.split()))
+    assert must_include in answer
 ```
 
-Run it with your Phoenix connection set:
+| pytest | Phoenix |
+| --- | --- |
+| Marked tests with the same dataset name | A dataset |
+| Each test case | A dataset example. The test parameters are its input. |
+| Each run of the tests | An experiment on the dataset |
+| `log_output()` | The output of the run |
+| The test result | A `pass` annotation: score 1 and label `pass`, or score 0 and label `fail`. A failed test also saves its error. |
+| `log_evaluation()`, `evaluate()`, and marker evaluators | An annotation with the name of the evaluation |
+
+The test ID identifies the example in later runs. Set `ids` so that an edit to a case updates its example instead of adding a new one. Skipped tests are not recorded.
+
+## Run the tests
+
+Set the URL of your Phoenix server. Set an API key if authentication is on.
 
 ```bash
-export PHOENIX_ENDPOINT=https://your-phoenix-host
-export PHOENIX_API_KEY=your-api-key        # if required
-pytest tests/evals/test_qa.py
+export PHOENIX_ENDPOINT=http://localhost:6006
+export PHOENIX_API_KEY=<your-api-key>
+pytest tests/evals
 ```
 
-The `ids` you supply to `parametrize` are important: they give each case a **stable identity**. Re-running the suite maps each case back to the same dataset example, so runs accumulate as experiments over a fixed set of examples rather than creating duplicates.
+The pytest output ends with a line such as `Phoenix: recorded 4 run(s) across 1 experiment(s).` The report of a failed test includes the ID of its trace in Phoenix.
 
-## The `@pytest.mark.phoenix` marker
+To run the tests without recording them, set `PHOENIX_TEST_TRACKING=false`.
 
-The marker is what tells the plugin which tests to record. Tests without it run normally and are invisible to Phoenix.
+## Run in CI
 
-```python
-@pytest.mark.phoenix(
-    dataset="my-eval-suite",
-    dataset_description="Customer support regression cases",
-    experiment_description="GPT-4.1 with a lower temperature",
-    experiment_metadata={
-        "model": "gpt-4.1",
-        "parameters": {"temperature": 0.2},
-    },
-    evaluators=[correctness_evaluator],
-    repetitions=3,
-)
-def test_my_feature(input, expected): ...
-```
+pytest exits with code 1 when a test fails, and the CI job fails. Annotations do not fail a test. To fail a test on a low score, see [Evaluators](#evaluators). If an upload to Phoenix fails, the plugin logs a warning and the test result does not change.
 
-| Argument | Description |
-|---|---|
-| `dataset` | Name of the Phoenix dataset and experiment. Defaults to the test file's relative path when omitted. |
-| `dataset_description` | Description stored on the Phoenix dataset. |
-| `experiment_description` | Description stored on the Phoenix experiment. |
-| `experiment_metadata` | Metadata stored on the experiment, such as the model and invocation parameters. |
-| `evaluators` | List of evaluators that run automatically against every case. |
-| `repetitions` | Run each case this many times to measure non-determinism. |
-
-Tests that resolve to the same dataset must use matching non-empty descriptions and experiment metadata. The plugin also adds the current Git commit as `git_sha` when it runs inside a Git checkout. Set `git_sha` in `experiment_metadata` to record a different revision, such as the commit supplied by your CI environment.
-
-### Dataset naming
-
-When you omit `dataset=`, the plugin uses the test file's path relative to your project root — for example `tests/evals/test_sql` — so tests in different files become separate datasets and two files that share a basename never collide.
-
-The full precedence order for dataset names is:
-
-1. `PHOENIX_TEST_DATASET` environment variable (highest — overrides everything)
-2. `phoenix_dataset` in `pytest.ini`
-3. The marker's `dataset=` keyword argument
-4. The file path (default)
-
-## Logging outputs and evaluations
-
-### `log_output(value)`
-
-Records the system-under-test's output for the current run. Pass anything JSON-serializable — a string, dict, or list. Because pytest warns when a test returns a non-`None` value, you pass the output to this helper rather than returning it.
-
-```python
-def test_summarize(document, expected_summary):
-    summary = summarizer(document)
-    log_output({"summary": summary})
-    assert len(summary) < len(document)
-```
-
-### `log_evaluation(name, score, label?, explanation?)`
-
-Records a named score on the current run. Use this to attach any metric you compute inline:
-
-```python
-def test_answers(question, expected):
-    result = my_app(question)
-    log_output(result)
-
-    exact = float(result.strip().lower() == expected.strip().lower())
-    log_evaluation(name="exact_match", score=exact, label="correct" if exact else "wrong")
-
-    assert result == expected
-```
-
-### `evaluate(evaluator, **kwargs)`
-
-Runs an evaluator callable and records its result as an annotation. The function returns the evaluator's result, so you can assert on it to gate the individual test:
-
-```python
-def correctness(output, expected, **_):
-    return {"name": "correctness", "score": float(output == expected)}
-
-def test_answers(question, expected):
-    answer = my_app(question)
-    log_output(answer)
-    result = evaluate(correctness, output=answer, expected=expected)
-    assert result["score"] == 1.0
-```
-
-A failed assertion after `evaluate()` records `pass=False` and fails the pytest item — making the evaluator score a CI gate.
-
-<Note>
-Every score from `log_evaluation()`, `evaluate()`, and hoisted marker evaluators is wrapped in its own **evaluator span**, so an LLM-as-judge call is traced separately from the test's task and the annotation links straight to the trace that produced it. You don't need a separate "trace feedback" context — the separation is automatic. Click any annotation in the Phoenix UI to open its evaluator trace.
-</Note>
-
-## Using pre-built Phoenix evaluators
-
-Evaluators from `arize-phoenix-evals` work directly with `evaluate()` and as hoisted evaluators on the marker:
-
-```python
-import pytest
-from phoenix.client.pytest import evaluate, log_output
-from phoenix.evals import LLM
-from phoenix.evals.metrics import FaithfulnessEvaluator
-
-faithfulness = FaithfulnessEvaluator(llm=LLM(provider="openai", model="gpt-4o"))
-
-@pytest.mark.phoenix(
-    dataset="rag-quality",
-    evaluators=[faithfulness],
-)
-@pytest.mark.parametrize(
-    "input,context,answer",
-    [
-        ("Where is the Eiffel Tower?", "The Eiffel Tower is in Paris.", "It is in Paris."),
-        ("What is the longest river?", "The Amazon is the longest river.", "The Nile."),
-    ],
-    ids=["faithful", "unfaithful"],
-)
-def test_rag_answers(input, context, answer):
-    log_output(answer)
-    # The faithfulness evaluator runs automatically after every case
-```
-
-Hoisted evaluators are invoked using the same adapter as `run_experiment`, so an evaluator you wrote for one works identically under the other. Arguments are bound **by parameter name**:
-
-| Evaluator parameter | Source |
-|---|---|
-| `output` | What you passed to `log_output` |
-| `input` | The test's parametrized fields as a mapping |
-| `expected` / `reference` | Parametrized field of the same name, if present |
-| `metadata` | Parametrized field of the same name, if present |
-| `trace_id` | The test run's trace id |
-
-<Tip>
-Any evaluator from [`arize-phoenix-evals`](/docs/phoenix/evaluation/pre-built-metrics) works here — `FaithfulnessEvaluator`, `RetrievalRelevanceEvaluator`, QA correctness, toxicity, and more — as does any plain function you'd pass to `run_experiment`. Write a custom evaluator once and use it from both.
-</Tip>
-
-## LLM-as-a-judge: scoring quality signals
-
-When a check is a [quality signal](#two-kinds-of-checks-invariants-vs-signals) — accuracy, helpfulness, tone — there's no single correct string to assert against. Hand the judging to another model with [`create_classifier`](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators), which emits a label mapped to a numeric score plus an explanation. Pass it to `evaluate()` and the verdict is recorded as its own annotation under a linked evaluator span — **without** asserting on it, so a single weak answer trends in Phoenix instead of breaking the build. The judge reads only what it needs to grade — here the question and the bot's response — so the `kwargs` you pass to `evaluate()` are exactly the template variables.
-
-Consider a support bot with two jobs that map cleanly onto the two kinds of checks. For a question it can answer, the reply should be helpful — a *quality signal*, since a good answer can be phrased a dozen ways. For an off-topic question, it should decline with a fixed line — a *hard invariant*, since exactly one output is acceptable. So we judge helpfulness on the answerable cases and hard-assert the refusal:
-
-```python
-import time
-
-import pytest
-from phoenix.client.pytest import evaluate, log_evaluation, log_output
-from phoenix.evals import LLM, create_classifier
-
-# The judge runs on its own model, configured independently of the bot under
-# test. It reads just the question and response; the kwargs to evaluate() below
-# fill these template variables.
-helpfulness = create_classifier(
-    name="helpfulness",
-    llm=LLM(provider="anthropic", model="claude-sonnet-4-6"),
-    prompt_template=(
-        "Question: {{question}}\n\nResponse: {{response}}\n\n"
-        'Label the response "helpful" if it accurately and directly answers the '
-        'question, or "unhelpful" if it is wrong, vague, or off-topic.'
-    ),
-    choices={"helpful": 1.0, "unhelpful": 0.0},
-)
-
-CASES = [
-    ("How do I get a refund?", False),
-    ("What's the capital of France?", True),  # off-topic → must refuse
-]
-
-@pytest.mark.phoenix(dataset="support-bot")
-@pytest.mark.parametrize("question,expect_refusal", CASES, ids=["refund", "offtopic"])
-def test_support_response(question, expect_refusal):
-    t0 = time.perf_counter()
-    response = answer_question(question)
-    log_output({"response": response})
-
-    # Structural metric, logged as a CODE annotation — a signal, not a gate.
-    log_evaluation(name="latency_ms", score=(time.perf_counter() - t0) * 1000)
-
-    if expect_refusal:
-        # Hard invariant — the one behavior we refuse to ship broken.
-        assert "I don't have information on that" in response
-    else:
-        # Quality signal — judged, NOT asserted. Helpfulness only means something
-        # for answerable questions, so the judge runs here and trends in Phoenix.
-        evaluate(helpfulness, question=question, response=response)
-```
-
-This is the whole pattern: judge the cases where quality is meaningful and let the score accumulate as a trend, while `assert` pins the invariant. To gate CI on a judge anyway — when an invariant genuinely needs an LLM to verify it — capture the result and assert on it: `result = evaluate(judge, ...); assert result["score"] == 1.0`. Use that sparingly, since it makes a non-deterministic score a hard gate.
-
-<Tip>
-To grade whether an answer is *grounded* in retrieved context (rather than just on-topic), give the judge that context too — add a `{{context}}` variable to the template and pass `context=...` to `evaluate()`, or reach for the pre-built [`FaithfulnessEvaluator`](/docs/phoenix/evaluation/pre-built-metrics). See [RAG evaluation](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) for the full pattern.
-</Tip>
-
-<Tip>
-The judge runs on its own model, configured independently of the system under test. See [configuring the judge LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm) for how to choose and tune it.
-</Tip>
-
-## Repetitions
-
-Run each case more than once to measure non-determinism in LLM outputs. Each repetition is a separate pytest item — visible to `-k`, `pytest-xdist`, and your IDE — and a separate experiment run in Phoenix. The Phoenix compare view lines them up for you.
-
-```python
-@pytest.mark.phoenix(dataset="creative-writing", repetitions=5)
-@pytest.mark.parametrize("prompt", ["Write a haiku about autumn."])
-def test_haiku_quality(prompt):
-    poem = my_llm(prompt)
-    log_output(poem)
-    score = evaluate_poem_quality(poem)
-    log_evaluation(name="quality", score=score)
-    assert score >= 0.6
-```
-
-Resolution order for `repetitions`: per-test marker argument → `PHOENIX_TEST_REPETITIONS` env var → `1`.
-
-## Environment variables
-
-The plugin is configured entirely through environment variables, so the same suite can behave differently in local development and in CI without code changes.
-
-| Variable | Default | Description |
-|---|---|---|
-| `PHOENIX_TEST_TRACKING` | `true` | Master switch. Set to `0` or `false` to run offline — tests execute but nothing is sent to Phoenix. |
-| `PHOENIX_TEST_REPETITIONS` | `1` | Default repetitions per marked test. |
-| `PHOENIX_TEST_DATASET` | _(file path)_ | Override the dataset name for all collected tests. |
-| `PHOENIX_ENDPOINT` | — | Your Phoenix server URL. |
-| `PHOENIX_API_KEY` | — | Bearer token for Phoenix. |
-| `PHOENIX_CLIENT_HEADERS` | — | Optional JSON headers forwarded to the Phoenix client. |
-
-To iterate locally without recording anything:
-
-```bash
-PHOENIX_TEST_TRACKING=0 pytest tests/evals/
-```
-
-Repetitions still expand when tracking is off — useful for surfacing flaky failures locally.
-
-## Running in parallel with pytest-xdist
-
-The plugin supports `pytest -n auto`. The controller creates the dataset and experiment once and distributes their IDs to workers, which record runs concurrently. Exactly one experiment is created regardless of worker count.
-
-```bash
-pip install pytest-xdist
-pytest -n auto tests/evals/
-```
-
-## Works with the rest of pytest
-
-The marker is designed to stay out of your way — the tools you already use keep working:
-
-- **Async tests.** `async def` tests run unchanged under `pytest-asyncio` (or `anyio`). Inline `evaluate()` works inside an async test, including with async evaluators — the result is recorded the same way as a sync one.
-- **Fixtures and `parametrize`.** Use them as normal. Each `parametrize` case becomes its own dataset example; give cases stable `ids` so reruns map back to the same example.
-- **Focusing and skipping.** Filter with `-k`, select markers with `-m`, or skip a case with `@pytest.mark.skip` / `pytest.skip()`. Skipped cases are simply not recorded; a filtered run only *appends* to the dataset (see [How the dataset stays in sync](#how-the-dataset-stays-in-sync)).
-- **Watch mode.** `pytest-watch` (`ptw`) re-runs on save. Pair it with `PHOENIX_TEST_TRACKING=0` while iterating so you don't create an experiment on every keystroke.
-
-```python
-import pytest
-from phoenix.client.pytest import evaluate, log_output
-
-@pytest.mark.phoenix(dataset="qa-suite")
-@pytest.mark.parametrize("question,expected", [("Capital of France?", "Paris")])
-async def test_async_answers(question, expected):
-    answer = await my_async_app(question)   # async task
-    log_output(answer)
-    result = evaluate(my_async_evaluator, output=answer, expected=expected)  # async evaluator
-    assert result["score"] == 1.0
-```
-
-### Configuring the dataset name in `pytest.ini`
-
-To pin a dataset name for a whole project without editing tests or exporting an env var, set the `phoenix_dataset` ini option:
-
-```ini
-# pytest.ini
-[pytest]
-phoenix_dataset = sql-app-evals
-```
-
-`PHOENIX_TEST_DATASET` still takes precedence over the ini option, which in turn takes precedence over the marker's `dataset=` (see [Dataset naming](#dataset-naming)).
-
-## How the dataset stays in sync
-
-On a **full run** (no path filter), the plugin _updates_ the dataset to match exactly the collected cases, pruning examples for tests that no longer exist.
-
-On a **partial run** (with `-k`, `-m`, a file, or a `::node` filter), the plugin only _appends_, leaving unselected examples in place. This prevents `pytest tests/evals/test_sql.py` from deleting the rest of your dataset.
-
-<Warning>
-Two full runs writing the **same dataset name at the same time** — for example, parallel CI jobs that don't set `PHOENIX_TEST_DATASET` — can prune each other's examples. For genuinely concurrent jobs, give each its own name:
-
-```bash
-PHOENIX_TEST_DATASET=evals-${GIT_BRANCH} pytest tests/evals/
-```
-</Warning>
-
-## Gating CI with GitHub Actions
-
-No additional configuration is needed to use pytest as a CI gate: the pytest exit code is `1` when any test fails, and `0` when all pass. A regression in LLM quality fails the job exactly like a broken import.
-
-```yaml
-name: eval-ci
-
-on:
-  pull_request:
+```yaml .github/workflows/evals.yml
+name: evals
+on: pull_request
+concurrency: evals
 
 jobs:
   evals:
@@ -413,92 +110,127 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "arize-phoenix-client[pytest,evals]" pytest
-      - name: Run eval suite
+      - run: pip install "arize-phoenix-client[pytest]>=3.0.0"
+      - run: pytest tests/evals
         env:
           PHOENIX_ENDPOINT: ${{ secrets.PHOENIX_ENDPOINT }}
           PHOENIX_API_KEY: ${{ secrets.PHOENIX_API_KEY }}
-        run: pytest tests/evals/
 ```
 
-<Tip>
-Uploads to Phoenix are best-effort and never fail a test. A network problem is reported as a warning rather than failing the build, so a transient Phoenix outage won't block your deploys.
-</Tip>
+The plugin adds the Git commit to the metadata of the experiment as `git_sha`.
 
-## Complete example
+<Warning>
+Two jobs that run at the same time and write the same dataset can remove each other's examples. Run one job at a time: the `concurrency` line in the workflow does this. To give each branch its own dataset, set `PHOENIX_TEST_DATASET`, for example to `support-agent-regression-${GITHUB_HEAD_REF}`. This variable puts all tests in one dataset.
+</Warning>
 
-A full text-to-SQL eval suite with inline evaluation, hoisted evaluators, and a CI-ready structure:
+## Results in Phoenix
+
+Each run of the tests adds an experiment to the **Experiments** tab of the dataset. In an experiment, the filter `evals["pass"].score == 0` shows only the failed tests. Each test case shows its annotations, its output or error, and its input.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/integrations/pytest-failed-run.webp" alt="The details of the failed refund-after-30-days test case in an experiment: a pass annotation with the label fail, the assertion error, and the input of the test" />
+</Frame>
+
+## Evaluators
+
+| Method | Use |
+| --- | --- |
+| `log_evaluation(name, score, label, explanation)` | Record a value that the test computes. All arguments are keyword arguments. |
+| `evaluate(evaluator, **inputs)` | Run an evaluator in the test. It returns the result, so you can assert on it. If the evaluator raises an error, the test fails. |
+| `@pytest.mark.phoenix(evaluators=[...])` | Run evaluators after each test case. Each evaluator receives `output`, `input`, `trace_id`, and the test parameters, by parameter name. If an evaluator raises an error, Phoenix records the error and the test result does not change. |
+
+An evaluator is a function that returns a number, a boolean, a label, or a dictionary such as `{"name": "cites-policy", "score": 1.0}`. Evaluators from `arize-phoenix-evals` also work. An evaluator for `run_experiment` works here without changes. A run keeps one value for each annotation name, the last one recorded.
+
+Only an assertion fails a test. To fail a test on a low score, assert on the result of `evaluate()`. Add this test to `tests/evals/test_support_agent.py`:
 
 ```python
-import pytest
-from phoenix.client.pytest import evaluate, log_evaluation, log_output
-
-# --- evaluators ---
-
-def valid_sql(output, **_):
-    import sqlparse
-    try:
-        sqlparse.parse(output["sql"])
-        return {"name": "valid_sql", "score": 1.0, "label": "valid"}
-    except Exception:
-        return {"name": "valid_sql", "score": 0.0, "label": "invalid"}
+from phoenix.client.pytest import evaluate
 
 
-def token_f1(output, expected, **_):
-    pred_tokens = set(output["sql"].lower().split())
-    ref_tokens = set((expected or {}).get("sql", "").lower().split())
-    if not ref_tokens:
-        return {"name": "token_f1", "score": 0.0}
-    precision = len(pred_tokens & ref_tokens) / len(pred_tokens) if pred_tokens else 0
-    recall = len(pred_tokens & ref_tokens) / len(ref_tokens)
-    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0
-    return {"name": "token_f1", "score": f1}
+def cites_policy(output, policy):
+    return {"name": "cites-policy", "score": float(policy in output["answer"])}
 
 
-# --- test suite ---
-
-CASES = [
-    {
-        "input": "Show all users",
-        "expected": {"sql": "SELECT * FROM users;"},
-        "id": "select-all",
-    },
-    {
-        "input": "Count active subscriptions",
-        "expected": {"sql": "SELECT COUNT(*) FROM subscriptions WHERE status = 'active';"},
-        "id": "count-active",
-    },
-    {
-        "input": "Top 5 customers by revenue",
-        "expected": {"sql": "SELECT customer_id, SUM(amount) AS revenue FROM orders GROUP BY customer_id ORDER BY revenue DESC LIMIT 5;"},
-        "id": "top-customers",
-    },
-]
-
-
-@pytest.mark.phoenix(
-    dataset="text-to-sql",
-    evaluators=[valid_sql, token_f1],
-)
+@pytest.mark.phoenix(dataset="support-agent-regression")
 @pytest.mark.parametrize(
-    "input,expected",
-    [(c["input"], c["expected"]) for c in CASES],
-    ids=[c["id"] for c in CASES],
+    "message,policy",
+    [("My headphones broke 45 days after delivery. Can I get a refund?", "refund policy")],
+    ids=["refund-after-30-days"],
 )
-def test_text_to_sql(input, expected):
-    sql = my_sql_generator(input)
-    log_output({"sql": sql})
-    assert sql.strip().endswith(";"), "SQL must end with a semicolon"
+def test_cites_policy(message: str, policy: str) -> None:
+    answer = answer_customer(message)
+    log_output({"answer": answer})
+    result = evaluate(cites_policy, output={"answer": answer}, policy=policy)
+    assert result["score"] == 1.0
 ```
 
-Run it locally to verify everything before pushing:
+To evaluate with an LLM judge, pass a [classifier](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators) to `evaluate()`. Without an assertion, a low score is recorded but does not fail CI. The judge needs the API key of its provider, here `ANTHROPIC_API_KEY`. Add this test to the same file:
 
-```bash
-PHOENIX_TEST_TRACKING=0 pytest tests/evals/test_sql.py -v
+```python
+from phoenix.evals import LLM, create_classifier
+
+correctness = create_classifier(
+    name="correctness",
+    llm=LLM(provider="anthropic", model="claude-sonnet-4-5"),
+    prompt_template=(
+        "Customer: {{message}}\nSupport agent: {{answer}}\n"
+        'Reply "correct" if the agent resolves the request accurately, otherwise "incorrect".'
+    ),
+    choices={"correct": 1.0, "incorrect": 0.0},
+)
+
+
+@pytest.mark.phoenix(dataset="support-agent-regression")
+@pytest.mark.parametrize(
+    "message", ["Where is order 51907? It was due on Tuesday."], ids=["late-delivery"]
+)
+def test_correctness(message: str) -> None:
+    answer = answer_customer(message)
+    log_output({"answer": answer})
+    evaluate(correctness, message=message, answer=answer)
 ```
 
-Then in CI, enable Phoenix and let the scores accumulate:
+Phoenix traces each evaluation apart from the trace of the test. To open the trace of an annotation, select its trace icon.
 
-```bash
-pytest tests/evals/test_sql.py
-```
+## Options
+
+### Marker arguments
+
+| Argument | Description | Default |
+| --- | --- | --- |
+| `dataset` | The dataset name. | The test file path without `.py`, for example `tests/evals/test_support_agent` |
+| `dataset_description` | The description of the dataset. | |
+| `experiment_description` | The description of each experiment. | |
+| `experiment_metadata` | The metadata of each experiment, such as the model and its parameters. To record a different commit, set `git_sha`. | `git_sha`, the current Git commit |
+| `evaluators` | Evaluators to run after each test case. | |
+| `repetitions` | The number of times to run each test case. Each repetition is a pytest item and a run in the experiment. | `1` |
+
+Tests that write the same dataset must not set different descriptions or metadata. If they do, pytest stops with an error.
+
+### Environment variables
+
+| Variable | Description | Default |
+| --- | --- | --- |
+| `PHOENIX_ENDPOINT` | The URL of the Phoenix server. | `http://127.0.0.1:6006` |
+| `PHOENIX_API_KEY` | An API key, if authentication is on. | |
+| `PHOENIX_TEST_TRACKING` | `false`, `0`, `off`, or `no` runs the tests without recording them. | Recording on |
+| `PHOENIX_TEST_DATASET` | The dataset name for all tests. | |
+| `PHOENIX_TEST_REPETITIONS` | The repetitions for tests that do not set `repetitions`. | `1` |
+
+An invalid value of a `PHOENIX_TEST_` variable stops pytest with an error. For other connection variables, see [Environment variables](/docs/phoenix/sdk-api-reference#environment-variables).
+
+The dataset name comes from the first of these that is set: `PHOENIX_TEST_DATASET`, the `phoenix_dataset` option in `pytest.ini`, the `dataset` marker argument, the file path.
+
+### Dataset updates
+
+| Run | Effect on the dataset |
+| --- | --- |
+| Full run: a directory, or no path | A new dataset version that matches the collected tests. Examples of deleted tests are not in it. |
+| Partial run: `-k`, `-m`, `--lf`, a file, or a test ID | New and changed examples are added. The other examples stay. |
+
+With `pytest-xdist` (`pytest -n`), a run records one experiment.
+
+## Next steps
+
+- [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the status and results of the evaluators on your live traffic.
+- [Evaluate in CI with Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest): the same tests in TypeScript.

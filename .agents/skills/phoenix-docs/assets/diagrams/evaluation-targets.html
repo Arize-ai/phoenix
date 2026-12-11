@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spans, traces, and sessions</title>
+<meta name="description" content="One session with three traces. The second trace is open and shows its spans: an LLM call, a tool call, and a second LLM call. A span is one unit of work, such as an LLM call or a tool call. A trace is one execution of an agent or agents. A session is a thread: a conversation of several traces.">
+<meta name="diagram-wide" content="680x256">
+<meta name="diagram-narrow" content="340x486">
+<meta name="diagram-stills" content="2,5.5,9.5">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--surface); stroke: var(--line-soft); }
+  .scope { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .bar { fill: var(--accent); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .meta { font-family: var(--mono); font-size: 11px; fill: var(--t3); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+const ROWS = [
+  { depth: 0, name: "▸ support-agent", meta: "turn 1", kind: "AGENT" },
+  { depth: 0, name: "▾ support-agent", meta: "turn 2", kind: "AGENT" },
+  { depth: 1, name: "chat", kind: "LLM" },
+  { depth: 1, name: "lookup_order", kind: "TOOL" },
+  { depth: 1, name: "chat", kind: "LLM" },
+  { depth: 0, name: "▸ support-agent", meta: "turn 3", kind: "AGENT" },
+];
+
+const TARGETS = [
+  { kicker: "SPAN", label: "Unit of work", body: ["An LLM call or a tool call."], rows: [2] },
+  { kicker: "TRACE", label: "Agent execution", body: ["One run of an agent or agents."], rows: [1, 2, 3, 4] },
+  { kicker: "SESSION", label: "Thread", body: ["A conversation."], rows: [0, 1, 2, 3, 4, 5] },
+];
+
+// Each target holds for a while, then the scope moves to the next one. The
+// loop starts by moving from the last target back to the first.
+const MOVE = 0.6;
+const STARTS = [0, 3.6, 7.2];
+const DURATION = 10.8;
+
+function phaseAt(t) {
+  let index = 0;
+  STARTS.forEach((start, i) => { if (t >= start) index = i; });
+  const from = index === 0 ? TARGETS.length - 1 : index - 1;
+  return { from, to: index, p: ease(seg(t, STARTS[index], STARTS[index] + MOVE)) };
+}
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    // Leaves the top-right corner of the narrow layout to the pause control.
+    const root = el("g", { transform: layout === "narrow" ? "translate(0 34)" : null }, svg);
+    const narrow = layout === "narrow";
+    const treeWidth = narrow ? width : 400;
+    const rowHeight = 28;
+    const rowGap = 6;
+    const top = 38;
+    const rowY = (i) => top + i * (rowHeight + rowGap);
+    const treeHeight = rowY(ROWS.length) + 8;
+
+    el("rect", { class: "box", x: 0.5, y: 0.5, width: treeWidth - 1, height: treeHeight - 1, rx: 10 }, root);
+    el("text", { class: "kicker", x: 16, y: 24, text: "SESSION · 3 TRACES" }, root);
+
+    const rowNodes = ROWS.map((row, i) => {
+      const x = 14 + row.depth * 20;
+      const w = treeWidth - 14 - x;
+      const g = el("g", {}, root);
+      el("rect", { class: "row", x, y: rowY(i), width: w, height: rowHeight, rx: 6 }, g);
+      const name = el("text", { class: "name", x: x + 12, y: rowY(i) + 18, text: row.name }, g);
+      if (row.meta) {
+        el("text", { class: "meta", x: x + 12 + name.getComputedTextLength() + 10, y: rowY(i) + 18, text: row.meta }, g);
+      }
+      const chipWidth = 44;
+      el("rect", { class: "chip", x: x + w - chipWidth - 8, y: rowY(i) + 6, width: chipWidth, height: 16, rx: 4 }, g);
+      el("text", { class: "chip-text", x: x + w - chipWidth / 2 - 8, y: rowY(i) + 17.5, "text-anchor": "middle", text: row.kind }, g);
+      return { g, x, w };
+    });
+
+    const rectFor = (target) => {
+      if (target.rows.length === ROWS.length) return { x: 3, y: 3, w: treeWidth - 6, h: treeHeight - 6 };
+      const first = target.rows[0];
+      const lastRow = target.rows[target.rows.length - 1];
+      const x = Math.min(...target.rows.map((i) => rowNodes[i].x)) - 4;
+      const right = Math.max(...target.rows.map((i) => rowNodes[i].x + rowNodes[i].w)) + 4;
+      return { x, y: rowY(first) - 4, w: right - x, h: rowY(lastRow) + rowHeight + 4 - (rowY(first) - 4) };
+    };
+    const rects = TARGETS.map(rectFor);
+    const scope = el("rect", { class: "scope", rx: 9 }, root);
+
+    // The three targets, beside the tree or below it.
+    const listX = narrow ? 16 : 436;
+    const listTop = narrow ? treeHeight + 34 : 30;
+    const itemGap = narrow ? 58 : 76;
+    const items = TARGETS.map((target, i) => {
+      const y = listTop + i * itemGap;
+      const g = el("g", {}, root);
+      const bar = el("rect", { class: "bar", x: listX - 14, y: y - 12, width: 3, height: narrow ? 44 : 58, rx: 1.5 }, g);
+      const kicker = el("text", { class: "kicker", x: listX, y, text: target.kicker }, g);
+      el("text", { class: "label", x: listX, y: y + 20, text: target.label }, g);
+      const lines = narrow ? [target.body.join(" ")] : target.body;
+      lines.forEach((line, j) => el("text", { class: "body", x: listX, y: y + 38 + j * 17, text: line }, g));
+      return { g, bar, kicker };
+    });
+
+    return (t) => {
+      const { from, to, p } = phaseAt(t);
+      const a = rects[from];
+      const b = rects[to];
+      scope.setAttribute("x", lerp(a.x, b.x, p));
+      scope.setAttribute("y", lerp(a.y, b.y, p));
+      scope.setAttribute("width", lerp(a.w, b.w, p));
+      scope.setAttribute("height", lerp(a.h, b.h, p));
+
+      rowNodes.forEach((row, i) => {
+        const inFrom = TARGETS[from].rows.includes(i) ? 1 : 0;
+        const inTo = TARGETS[to].rows.includes(i) ? 1 : 0;
+        row.g.setAttribute("opacity", lerp(0.35, 1, lerp(inFrom, inTo, p)));
+      });
+      items.forEach((item, i) => {
+        const on = lerp(i === from ? 1 : 0, i === to ? 1 : 0, p);
+        item.g.setAttribute("opacity", lerp(0.4, 1, on));
+        item.bar.setAttribute("opacity", on);
+        item.kicker.style.fill = on > 0.5 ? "var(--accent)" : "";
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

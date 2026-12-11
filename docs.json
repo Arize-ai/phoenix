@@ -8,7 +8,13 @@
     "dark": "#009DD2"
   },
   "contextual": {
-    "options": ["copy", "view", "chatgpt", "claude", "perplexity"]
+    "options": [
+      "copy",
+      "view",
+      "chatgpt",
+      "claude",
+      "perplexity"
+    ]
   },
   "background": {
     "color": {
@@ -63,6 +69,7 @@
                 "pages": [
                   "docs/phoenix/get-started",
                   "docs/phoenix/get-started/get-started-tracing",
+                  "docs/phoenix/get-started/get-started-project-evaluators",
                   "docs/phoenix/get-started/get-started-experiments"
                 ]
               },
@@ -172,17 +179,28 @@
             "pages": [
               "docs/phoenix/evaluation/llm-evals",
               {
-                "group": "Evaluate in the UI",
+                "group": "Server evaluators",
+                "root": "docs/phoenix/evaluation/server-evals/overview",
                 "pages": [
                   "docs/phoenix/evaluation/server-evals/overview",
+                  {
+                    "group": "Project evaluators",
+                    "root": "docs/phoenix/evaluation/project-evaluators/overview",
+                    "pages": [
+                      "docs/phoenix/evaluation/project-evaluators/overview",
+                      "docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator",
+                      "docs/phoenix/evaluation/project-evaluators/monitor",
+                      "docs/phoenix/evaluation/project-evaluators/reference"
+                    ]
+                  },
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators",
                   "docs/phoenix/evaluation/server-evals/llm-evaluators",
                   "docs/phoenix/evaluation/server-evals/code-evaluators",
-                  "docs/phoenix/evaluation/server-evals/input-mapping",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators"
+                  "docs/phoenix/evaluation/server-evals/input-mapping"
                 ]
               },
               {
-                "group": "Evaluate with the SDK & API",
+                "group": "SDK evaluators",
                 "pages": [
                   "docs/phoenix/evaluation/how-to-evals",
                   "docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators",
@@ -199,7 +217,6 @@
               {
                 "group": "Evaluate in CI",
                 "pages": [
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
                   "docs/phoenix/evaluation/integrations/pytest",
                   "docs/phoenix/evaluation/integrations/vitest-jest"
                 ]
@@ -301,6 +318,7 @@
             "pages": [
               "docs/phoenix/prompt-engineering/overview-prompts",
               "docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt",
+              "docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision",
               "docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt",
               "docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code",
               "docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt",
@@ -1285,6 +1303,34 @@
                     ]
                   },
                   {
+                    "group": "Decisions",
+                    "pages": [
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision"
+                    ]
+                  },
+                  {
                     "group": "Datasets",
                     "pages": [
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-datasets",
@@ -1332,6 +1378,30 @@
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-runs-for-an-experiment",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-or-update-evaluation-for-an-experiment-run",
                       "docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-evaluations-for-an-experiment"
+                    ]
+                  },
+                  {
+                    "group": "Evaluators",
+                    "pages": [
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator",
+                      "docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator"
                     ]
                   },
                   {
@@ -1500,6 +1570,7 @@
           {
             "group": "12.2026",
             "pages": [
+              "docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions",
               "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
             ]
           },
@@ -1852,6 +1923,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
+      "destination": "/docs/phoenix/evaluation/integrations/pytest"
+    },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing",
       "destination": "/docs/phoenix/tracing/llm-traces"
@@ -3110,7 +3185,7 @@
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/online-evals",
-      "destination": "/docs/phoenix/evaluation/how-to-evals/code-evaluators"
+      "destination": "/docs/phoenix/evaluation/project-evaluators/overview"
     },
     {
       "source": "/docs/phoenix/evaluation/how-to-evals/running-pre-tested-evals/relevance",

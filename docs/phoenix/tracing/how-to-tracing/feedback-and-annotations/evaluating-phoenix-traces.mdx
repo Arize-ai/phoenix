@@ -206,10 +206,8 @@ annotation_df = to_annotation_dataframe(results_df)
 Client().spans.log_span_annotations_dataframe(dataframe=annotation_df)
 ```
 
-From here you can continue collecting and evaluating traces, or move on to one of these other guides:
+## Next steps
 
-* If you're interested in more complex evaluation and evaluators, start with [how to use LLM as a Judge evaluators](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge)
-
-* If you're ready to start testing your application in a more rigorous manner, check out [how to run structured experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments)
-
-
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): test your application on a dataset in code.
+- [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge): how a model judges the output of your application.

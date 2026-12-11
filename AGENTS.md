@@ -61,6 +61,7 @@ Load these skills before writing code in affected areas, and read the references
 - Named exports SHOULD be preferred over default exports
 - Types SHOULD be as precise as the data — `Literal` types and discriminated unions over bare strings, exhaustive matching (`assertUnreachable`, `assert_never`), and no widening to nullable
 - Comments SHOULD explain why, not what — comments that narrate the code, address the reviewer, or describe how the change was made MUST NOT be added
+- User-facing text (docs, UI copy, issues, PR bodies, release notes) MUST use the product terms in `.agents/skills/phoenix-docs/references/terminology.md` — e.g. "project evaluator", not "online eval"
 
 ### Patterns to Flag
 

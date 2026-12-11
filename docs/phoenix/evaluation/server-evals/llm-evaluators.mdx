@@ -1,119 +1,71 @@
 ---
-title: "LLM Evaluators"
-sidebarTitle: "Create an LLM judge"
-description: "LLM-as-a-judge evaluators that use Phoenix-managed prompts to label and score experiment outputs with full version control and traceability."
+title: "LLM evaluators"
 ---
 
-LLM evaluators use a language model to label and score experiment outputs. You write a prompt that describes your evaluation criteria, attach it to a dataset, and Phoenix handles the rest — formatting inputs, calling the model, and parsing structured labels and scores from the response.
+import Diagram from "/docs/snippets/diagram.mdx";
 
-Because LLM evaluators are backed by Phoenix's prompt management system, every change to your evaluation criteria is versioned. You can iterate on a prompt, tag a known-good version, and have your evaluator pin to that version while you continue experimenting.
+An LLM evaluator sends a prompt to a model. The model selects one of the labels that you define, and can explain its choice. Attach an LLM evaluator to a [project](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) or to a [dataset](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
 
-## Core Concepts
+## Requirements
 
-### Prompts
+- A model provider with an API key saved in Phoenix or set on the server. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
+- A model that supports tool calls. The model returns its label as a tool call.
 
-Every LLM evaluator is backed by a Phoenix prompt. When you create an LLM evaluator, Phoenix either creates a new prompt or links to an existing one. The prompt template defines how your evaluation parameters — the model's input, output, reference data, and metadata — are presented to the judge.
+## Create an LLM evaluator
 
-Templates use Mustache syntax. Variables like `{{output}}` and `{{reference}}` are replaced at evaluation time with values drawn from the evaluation parameters via [input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
+On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. For the options of each menu, see [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#choose-an-evaluator) and [Add a dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#add-a-dataset-evaluator).
 
-A typical evaluator prompt has two parts:
+In this example, a `correctness` evaluator grades the answers of a docs assistant. It compares each answer with the reference answer of the dataset example.
 
-- **System message** — Describes the evaluator's persona, the scoring rubric, and any grading instructions.
-- **User message** — Presents the data to evaluate, using template variables that get filled from the evaluation parameters.
-
-```
-System:
-You are an expert at evaluating whether a model's response
-correctly answers a user's question.
-
-<rubric>
-A correct answer:
-- Addresses the user's question directly
-- Is consistent with the reference answer
-- Does not introduce unsupported claims
-
-An incorrect answer:
-- Contradicts the reference answer
-- Fails to address the question
-- Introduces hallucinated information
-</rubric>
-
-<instructions>
-Compare the provided answer against the reference answer.
-Focus on factual consistency, not stylistic differences.
-</instructions>
-
-User:
-<reference_answer>
-{{reference}}
-</reference_answer>
-
-<provided_answer>
-{{output}}
-</provided_answer>
-```
-
-### Output Config
-
-The output config defines what the evaluator produces. It becomes a tool that the LLM calls to return its judgment as structured output, ensuring labels and scores are always in the expected format.
-
-LLM evaluators support **categorical** output — a set of discrete labels, each mapped to a numeric score. For example, a correctness evaluator might define:
-
-| Label | Score |
-|-------|-------|
-| `correct` | 1.0 |
-| `incorrect` | 0.0 |
-
-The config also specifies an **optimization direction** — whether higher scores are better (maximize) or lower scores are better (minimize) — so Phoenix can display trends meaningfully in experiment comparisons.
-
-## LLM Providers
-
-LLM evaluators inherit their model configuration from the prompt. When you create or edit the evaluator's prompt, you select a provider and model — the same providers available in the Phoenix prompt playground. Because credentials live on the server, team members can run evaluations without distributing API keys.
-
-See [Configure AI Providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) for the full list of supported providers, credential setup, and custom provider configuration.
-
-## Prompt Versioning and Tagging
-
-Evaluation quality depends heavily on prompt quality, and prompt quality improves through iteration. Phoenix tracks every version of an evaluator's prompt so you can see exactly which criteria produced a given set of labels and scores.
-
-### How Versioning Works
-
-Each time you save changes to an evaluator's prompt — whether updating the template text, switching models, or adjusting invocation parameters — Phoenix creates a new prompt version. Previous versions are preserved and can be viewed on the prompt's **Versions** tab.
-
-<Frame caption="Prompt version history showing versions and tags">
-  ![Prompt version history](https://storage.googleapis.com/arize-phoenix-assets/assets/images/evaluator-prompt-version-history.png)
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/llm-evaluator-form.webp" alt="The LLM evaluator form for a correctness evaluator: its name, its model, and a prompt that uses the variables input.question, reference.answer, and answer" />
 </Frame>
 
-### Tagging
+| Field | Description |
+| --- | --- |
+| **Name** | Lowercase letters, digits, `-`, and `_`. It starts and ends with a letter or a digit. Phoenix saves the results under this name. |
+| **Evaluator Prompt** | The messages that Phoenix sends to the model. Select **Mustache** for `{{variable}}` or **F-String** for `{variable}`. To start from a saved prompt, use **Select a prompt**. |
+| Model | The provider and the model, to the right of **Select a prompt**. |
+| **Choice** and **Score** | The labels that the model can select, and an optional score for each label. |
+| **Optimization direction** | Whether a higher score is better. The default is **Maximize (higher is better)**. |
+| **Include explanation** | On by default. The model also explains its label. |
+| **Map Prompt Variables** | The value of each prompt variable. See [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping). |
 
-Every LLM evaluator has a **prompt version tag** that determines which version of the prompt is used at evaluation time. This tag is a named pointer within Phoenix's prompt management system. When you create an evaluator, Phoenix auto-generates a tag named after the evaluator (e.g. `correctness-evaluator-932646b7`).
+## Prompt variables
 
-The workflow:
+- `{{input}}`, `{{output}}`, and `{{metadata}}` read the fields with the same name. A dataset evaluator also has `{{reference}}`, the output of the dataset example.
+- A variable can read a nested field, for example `{{input.question}}` in Mustache or `{input.question}` in F-String. This variable needs no mapping.
+- Map each other variable to a field. For example, map `answer` to `output.messages[0].content`.
+- A variable that names a whole object or list, such as `{{output}}`, shows in the prompt as JSON.
 
-1. **Create an evaluator** — Phoenix creates a prompt and a tag pointing to the initial version.
-2. **Iterate** — Edit the prompt in the playground, test it against sample data, and compare versions.
-3. **Promote** — When satisfied, save the prompt and advance the tag. The evaluator now uses the new version.
+For the fields of each project target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
 
-When you click **Save Prompt** in the playground, a modal shows checkboxes for available tags. To advance the evaluator's tag to the new version, **check the tag that starts with the evaluator's name** (e.g. `correctness-evaluator-932646b7`). If you leave it unchecked, the new version is saved but the evaluator continues using the previously tagged version.
+## Prompt versions
 
-<Frame caption="The Save Prompt modal. Check the evaluator's tag to advance it to the new version.">
-  ![Save Prompt modal with tag checkboxes](https://storage.googleapis.com/arize-phoenix-assets/assets/images/evaluator-save-prompt-modal-tags.png)
-</Frame>
+The prompt of an LLM evaluator is a saved prompt on the **Prompts** page. Phoenix names a new evaluator prompt after the evaluator, for example `correctness-evaluator-cd96f90c`.
 
-If the evaluator has no tag (or the tag is removed), Phoenix falls back to the latest prompt version.
+The evaluator runs the prompt version that its tag points to. The tag is also named after the evaluator. The **prompt / decision** column of the evaluator tables shows the prompt and the tag.
 
-<Tip>
-Because evaluator prompts are standard Phoenix prompts, you can test them in the prompt playground before committing changes. Run the prompt against your dataset to preview labels and scores, then save when the results meet your bar.
-</Tip>
+- When you save a change to the prompt in the evaluator form, Phoenix saves a new version and moves the tag to it.
+- When you save a new version in the playground, the evaluator keeps its version. To move the tag, select it under **Tags (optional)** when you save.
+- If you delete the tag, the evaluator runs the newest version of the prompt.
 
-## Evaluator Traces
+<Diagram name="tune-and-promote" title="Test prompt versions on a dataset, then move the tag" wide="680x224" narrow="340x540" version="15ba491e5736969a" />
 
-Every LLM evaluator call produces an OpenTelemetry trace in a dedicated project. These traces capture:
+An edit to an evaluator applies in each project and dataset that uses it. For a project evaluator, the edit also applies to evaluations that wait in the [queue](/docs/phoenix/evaluation/project-evaluators/monitor#queue).
 
-- The formatted prompt sent to the judge
-- The model's response and tool calls
-- Latency and token usage
+## Results
 
-This means you can observe your evaluators the same way you observe any other LLM workflow — identifying slow evaluations, auditing unexpected labels or scores, or diagnosing prompt issues. If an evaluator starts producing surprising labels, the traces show exactly what the judge saw and how it responded.
+Each result is an annotation with the name of the evaluator. It holds the label, the score of the label, and the explanation. The annotator kind is `LLM`.
 
-You can also curate a dataset from evaluator traces — collecting examples where the judge was correct and where it wasn't — and use that dataset to further refine your LLM-as-a-judge prompt through experimentation.
+- A project evaluator saves the annotation on the span, trace, or session. See [Results](/docs/phoenix/evaluation/project-evaluators/monitor#results).
+- A dataset evaluator saves the annotation on the experiment run.
+
+## Evaluator traces
+
+Phoenix traces each evaluation: the mapped inputs, the prompt sent to the model, the response, the latency, and the token counts. To see the traces, open the evaluator and select **Traces** for a project evaluator or **Spans** for a dataset evaluator. A project evaluator can turn tracing off. See [Tracing](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#tracing).
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): check an output with a Python or TypeScript function.
+- [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping): set the value of each prompt variable.

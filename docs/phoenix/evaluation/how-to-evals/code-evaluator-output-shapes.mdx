@@ -5,7 +5,7 @@ title: "Code Evaluator Output Shapes"
 This page documents every return shape a code evaluator can produce and how Phoenix maps each one to an `EvaluationResult` with `label`, `score`, and `explanation` fields.
 
 <Info>
-This page covers the **server-side code evaluators** that run in the Phoenix UI (Sandbox evaluators). For client-side `create_evaluator` / `createEvaluator` SDK evaluators, see [Code Evaluators](/docs/phoenix/evaluation/how-to-evals/code-evaluators).
+This page covers code **server evaluators**, which Phoenix manages and runs in a sandbox. For code **SDK evaluators** written with `create_evaluator` / `createEvaluator`, see [Code Evaluators](/docs/phoenix/evaluation/how-to-evals/code-evaluators).
 </Info>
 
 ## The Triple-Collapse Model
@@ -224,3 +224,8 @@ Valid shapes:
 ```
 
 This makes it straightforward to identify and fix mismatches without consulting documentation.
+
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix.

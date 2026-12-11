@@ -32,7 +32,7 @@ The examples below are `curl` requests to Phoenix's REST API. Two things depend 
   [Self-Hosting](/docs/phoenix/self-hosting) for how Phoenix is served and how to find this URL.
 - **Authentication** A local Phoenix has no authentication by default, so these examples send
   no credentials. If your Phoenix requires authentication, [create an API key](/docs/phoenix/settings/api-keys)
-  and pass it on every request with an `api_key` header: `-H 'api_key: YOUR_API_KEY'`.
+  and pass it on every request with an `api_key` header: `-H 'api_key: <your-api-key>'`.
 
 ## Read the linkage from an example
 
@@ -184,17 +184,8 @@ flow also produces the `source` link. See the
 [Upload dataset](/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/upload-dataset-from-json-csv-or-pyarrow)
 reference for the full request schema.
 
-<CardGroup cols={2}>
-  <Card title="Get examples from a dataset" icon="database" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/get-examples-from-a-dataset">
-    REST reference for the examples endpoint and its `source` field.
-  </Card>
-  <Card title="Create span annotations" icon="pen" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/create-span-annotations">
-    REST reference for logging evaluations onto spans.
-  </Card>
-  <Card title="List spans" icon="list" href="/docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/list-spans-with-simple-filters-no-dsl">
-    Resolve a span's trace ID, session, and attributes.
-  </Card>
-  <Card title="Annotating via the Client" icon="code" href="/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback">
-    Full annotation payload with Python, TypeScript, and curl.
-  </Card>
-</CardGroup>
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Get examples from a dataset](/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/get-examples-from-a-dataset): the REST reference for the examples endpoint and its `source` field.
+- [Create span annotations](/docs/phoenix/sdk-api-reference/rest-api/api-reference/spans/create-span-annotations): the REST reference for logging evaluations on spans.

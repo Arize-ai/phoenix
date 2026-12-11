@@ -13,6 +13,7 @@
 
 - [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted, or run px setup on an existing app
 - [Observe](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript
+- [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the support-agent project and find incorrect answers
 - [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
 
 ## Learn (Phoenix Academy)
@@ -52,7 +53,7 @@
 
 - [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests in Phoenix and choose assertions for code and model requirements.
 
-- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Manually evaluate captured runs, review judgments, and add useful cases to the test set.
+- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Judge new runs with a project evaluator, review the judgments, and add useful cases to the test set.
 
 ## Tracing
 
@@ -128,8 +129,8 @@
 
 ### Running Evals as Tests
 
-- [pytest Integration](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Write LLM evaluations as pytest tests that run in CI and record results to Phoenix
-- [Vitest / Jest Integration](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Write LLM evaluations as Vitest or Jest tests that gate CI and record results to Phoenix
+- [Evaluate in CI with pytest](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Record pytest tests as Phoenix experiments and fail CI on failed tests
+- [Evaluate in CI with Vitest and Jest](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Record Vitest or Jest tests as Phoenix experiments and fail CI on failed tests or acceptance criteria
 
 ### Tutorials
 
@@ -143,10 +144,14 @@
 
 ### Server-Side Evaluations
 
-- [Server Evals Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Attach evaluators to datasets so they run server-side on every Playground experiment
-- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Configure LLM-as-judge evaluators server-side
-- [Server Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Write custom Python or TypeScript evaluators that Phoenix runs in a managed sandbox
-- [Server Eval Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map span attributes to server-side evaluator input variables
+- [Server Evaluators Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Evaluators that Phoenix runs, attached to a project or a dataset
+- [Project Evaluators Overview](https://arize.com/docs/phoenix/evaluation/project-evaluators/overview): Evaluate new spans, traces, and sessions as they arrive in a project
+- [Add a Project Evaluator](https://arize.com/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): Choose an evaluator, set the target, filter, sampling, and evaluation delay, and map inputs
+- [Monitor Project Evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor): Queue stats, evaluator statuses, results, comparing two evaluators, and clearing the queue
+- [Project Evaluator Reference](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference): Settings, evaluator input fields, results, retries, permissions, server settings, API and CLI
+- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Evaluators that send a prompt to a model and save the label it selects
+- [Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Python or TypeScript evaluators that Phoenix runs in a sandbox
+- [Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map evaluator inputs to paths in span, trace, session, or dataset example fields
 
 ### Pre-built Evaluators — Individual Pages
 
@@ -203,10 +208,9 @@
 - [Run experiments in the UI](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): Run a prompt on a dataset from the Playground, then filter, compare, and review experiments
 - [Run experiments via the SDK](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): Run task functions against datasets with evaluators in code
 - [Using Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators): Configure code and LLM evaluators for experiments
-- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Attach evaluators to datasets for automatic scoring
+- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Evaluators that score playground experiments on a dataset
 - [Repetitions](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions): Run multiple iterations for statistical confidence
 - [Splits](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/splits): Organize datasets into train/test/validation splits
-- [Eval CI with pytest](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest): Run evals as pytest tests with arize-phoenix-client[pytest], recorded as experiments and gating CI
 - [Evaluate a Prompt Change in Code](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change): Compare two code-based prompts in an experiment with a deterministic evaluator and no LLM key
 - [Run Experiments in the Background](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background): Start Playground experiments that keep running after you close the browser
 
@@ -232,7 +236,8 @@
 ### How-to
 
 - [Configure AI Providers](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers): Set up LLM providers for playground
-- [Using the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Test variations, view traces, evaluate prompts
+- [Use the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Run, compare, and test prompts and decisions, over datasets and with evaluators
+- [Create a Decision](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision): Create, version, tag, and test a decision, and use it as an evaluator
 - [Create a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt): Save prompts with templates, parameters, tools
 - [Test a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/test-a-prompt): Test with dataset examples or custom inputs
 - [Tag a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt): Tag prompts for deployment control across environments
@@ -574,7 +579,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix Client Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/annotations): Attach span, session, and document annotations via @arizeai/phoenix-client
 - [Phoenix Client Datasets (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets): Create and inspect datasets via @arizeai/phoenix-client
 - [Phoenix Client Document Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/document-annotations): Log document-level annotations for RAG evaluation via @arizeai/phoenix-client
-- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Manage evaluator definitions and bind them to datasets and projects via @arizeai/phoenix-client
+- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Create evaluators and add them to projects and datasets via @arizeai/phoenix-client
 - [Phoenix Client Experiments (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments): Run experiments via @arizeai/phoenix-client
 - [Phoenix Client Model Providers (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers): List the model providers a Phoenix server allows with getModelProviders
 - [Phoenix Client Prompts (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/prompts): Manage prompts via @arizeai/phoenix-client
@@ -604,7 +609,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix OTEL Context Attributes (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/context-attributes): Propagate session, user, metadata, prompt template, and custom attributes in @arizeai/phoenix-otel
 - [Phoenix OTEL Manual Spans (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/manual-spans): Build raw spans, OpenInference attributes, and redaction with `OITracer`
 - [OpenInference Core (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-openinference-core): Semantic conventions and span utilities via @arizeai/openinference-core
-- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Fetch docs, manage traces, and run experiments from the terminal
+- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Query traces, datasets, experiments, and prompts, and manage evaluators from the terminal
 
 ### REST API
 
@@ -689,6 +694,32 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Apply A Label To A Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/apply-a-label-to-a-dataset): PUT /v1/datasets/{dataset_identifier}/labels/{label_id} — apply a single label to a dataset (idempotent)
 - [Remove A Label From A Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/remove-a-label-from-a-dataset): DELETE /v1/datasets/{dataset_identifier}/labels/{label_id} — remove a single label from a dataset (idempotent)
 
+### REST API — Decisions
+
+- [List Decisions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions): GET /v1/decisions — retrieve a paginated list of saved decisions, newest first, optionally filtered by name or label
+- [Create A Decision Or Add A Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version): POST /v1/decisions — create a decision with its initial version
+- [Get A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision): GET /v1/decisions/{decision_identifier} — retrieve a decision's name, description, and metadata by GlobalID or name
+- [Update A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision): PATCH /v1/decisions/{decision_identifier} — update a decision's description and/or metadata by GlobalID or name
+- [Delete A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision): DELETE /v1/decisions/{decision_identifier} — delete a decision with all its versions, tags, and labels, by GlobalID or name
+- [Clone A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision): POST /v1/decisions/{decision_identifier}/clones — create a new decision that copies a decision's version history, by GlobalID or name
+- [List Decision Versions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions): GET /v1/decisions/{decision_identifier}/versions — retrieve a paginated list of a decision's versions, newest first
+- [Create A Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version): POST /v1/decisions/{decision_identifier}/versions — add a version to an existing decision, by GlobalID or name
+- [Get The Latest Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version): GET /v1/decisions/{decision_identifier}/latest — retrieve the most recent version of a decision, by GlobalID or name
+- [Get A Decision Version By Tag](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag): GET /v1/decisions/{decision_identifier}/tags/{tag_name} — retrieve the version of a decision that a tag, such as `production`, points to
+- [Get A Decision Version By ID](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id): GET /v1/decision_versions/{decision_version_id} — retrieve a specific decision version by its GlobalID
+- [List Decision Version Tags](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags): GET /v1/decision_versions/{decision_version_id}/tags — retrieve a paginated list of the tags that point to a decision version
+- [Tag A Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version): POST /v1/decision_versions/{decision_version_id}/tags — point a tag at a decision version
+- [Delete A Decision Version Tag](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag): DELETE /v1/decision_versions/{decision_version_id}/tags/{tag_name} — delete a tag by name
+- [List Decision Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels): GET /v1/decision_labels — retrieve a paginated list of decision labels, newest first
+- [Create A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label): POST /v1/decision_labels — create a decision label
+- [Get A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label): GET /v1/decision_labels/{decision_label_id} — retrieve a decision label by its GlobalID
+- [Update A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label): PATCH /v1/decision_labels/{decision_label_id} — update a decision label's name, color, and/or description
+- [Delete A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label): DELETE /v1/decision_labels/{decision_label_id} — delete a decision label
+- [List A Decision's Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels): GET /v1/decisions/{decision_identifier}/labels — retrieve the labels applied to a decision, by GlobalID or name
+- [Replace A Decision's Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels): PUT /v1/decisions/{decision_identifier}/labels — replace a decision's labels
+- [Apply A Label To A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision): PUT /v1/decisions/{decision_identifier}/labels/{decision_label_id} — apply a label to a decision
+- [Remove A Label From A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision): DELETE /v1/decisions/{decision_identifier}/labels/{decision_label_id} — remove a label from a decision without deleting the label
+
 ### REST API — Experiments
 
 - [List Experiments By Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/list-experiments-by-dataset): GET /v1/datasets/{dataset_id}/experiments — list experiments tied to a dataset
@@ -706,6 +737,28 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Get Incomplete Runs For An Experiment](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-runs-for-an-experiment): GET /v1/experiments/{experiment_id}/incomplete-runs — list dataset rows still missing runs
 - [Create Or Update Evaluation For An Experiment Run](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-or-update-evaluation-for-an-experiment-run): POST /v1/experiment_evaluations — upsert an evaluator score on an experiment run
 - [Get Incomplete Evaluations For An Experiment](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-evaluations-for-an-experiment): GET /v1/experiments/{experiment_id}/incomplete-evaluations — list runs still missing a given evaluator's score
+
+### REST API — Evaluators
+
+- [Get Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators): GET /v1/evaluators — list evaluator definitions, newest first, whether or not anything binds them
+- [Create Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator): POST /v1/evaluators — create an evaluator definition that nothing binds yet
+- [Get Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator): GET /v1/evaluators/{evaluator_id} — read a definition, including its current code or the prompt version it runs
+- [Patch Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator): PATCH /v1/evaluators/{evaluator_id} — edit a definition; the change applies to every binding that references it
+- [Delete Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator): DELETE /v1/evaluators/{evaluator_id} — delete a definition that nothing binds; a missing evaluator is ignored
+- [List Code Evaluator Versions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions): GET /v1/evaluators/{evaluator_id}/versions — list a code evaluator's versions, newest first
+- [Create Code Evaluator Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version): POST /v1/evaluators/{evaluator_id}/versions — append immutable code, returning 200 when it matches the current version
+- [Create Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator): POST /v1/projects/{project_identifier}/evaluators — bind an existing LLM, code, or decision evaluator definition to a project
+- [Get Project Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators): GET /v1/projects/{project_identifier}/evaluators — list evaluator bindings in a project
+- [Delete Project Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators): DELETE /v1/projects/{project_identifier}/evaluators — delete up to 1000 of a project's bindings in one transaction
+- [Get Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator): GET /v1/project_evaluators/{project_evaluator_id} — fetch binding settings
+- [Patch Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator): PATCH /v1/project_evaluators/{project_evaluator_id} — update only binding settings
+- [Delete Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator): DELETE /v1/project_evaluators/{project_evaluator_id} — delete a binding; a missing binding is ignored
+- [Create Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator): POST /v1/datasets/{dataset_identifier}/evaluators — bind an existing evaluator definition to a dataset
+- [Get Dataset Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators): GET /v1/datasets/{dataset_identifier}/evaluators — list dataset bindings with their stored overrides and an opaque pagination cursor
+- [Delete Dataset Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators): DELETE /v1/datasets/{dataset_identifier}/evaluators — delete up to 1000 of a dataset's bindings in one transaction
+- [Get Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator): GET /v1/dataset_evaluators/{dataset_evaluator_id} — fetch binding settings
+- [Patch Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator): PATCH /v1/dataset_evaluators/{dataset_evaluator_id} — update only the binding
+- [Delete Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator): DELETE /v1/dataset_evaluators/{dataset_evaluator_id} — delete a binding; a missing binding is ignored
 
 ### REST API — Projects
 
@@ -890,6 +943,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [11.23.2026: Breaking Change: Decision and Embedding Model Costs](https://arize.com/docs/phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs): Upgrade to Phoenix 22 cost tracking for decision and embedding spans; judge TypeScript evals with Gemini Decisions API
 - [11.25.2026: Two-Lane Experiment Compare](https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare): Compare experiments side by side against a pinned baseline and diagnose CLI connections with px setup doctor
 - [12.08.2026: Multi-Criteria Classification Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators): Judge several criteria in one TypeScript evaluator call, detect sentiment and language, and upload datasets with px
+- [Phoenix 23: Project Evaluators and Decisions](https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions): Run evaluators on new spans, traces, and sessions; save decisions; compare evaluators in the playground
 
 ### 2025
 

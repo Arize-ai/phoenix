@@ -1,0 +1,73 @@
+---
+title: "Add a project evaluator"
+---
+
+Add an evaluator from the **Evaluators** tab of a project. A new evaluator is on when you create it.
+
+## Requirements
+
+- LLM and decision evaluators need a model provider with an API key saved in Phoenix or set on the server. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and [Secrets](/docs/phoenix/settings/secrets).
+- Code evaluators need a [sandbox](/docs/phoenix/settings/sandboxes).
+
+## Choose an evaluator
+
+Select **Add evaluator**, then select one of these options.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/add-evaluator-menu.webp" alt="The Add evaluator menu, with options to browse the gallery and to create or copy LLM, code, and decision evaluators" />
+</Frame>
+
+| Option | Description |
+| --- | --- |
+| **Browse eval gallery** | LLM evaluator templates for common checks. A template sets the target and a filter. |
+| **New LLM evaluator** | A prompt that a model answers. You set the labels and, optionally, a score for each label. The model can also give an explanation. |
+| **New code evaluator** | Python or TypeScript code that runs in a sandbox. The code receives `input`, `output`, and `metadata`. If it returns a number, the result is a score. If it returns a string, the result is a label. For a ready-made check, such as exact match or a regular expression, select **Templates** in the form. See [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators). |
+| **New decision evaluator** | A question that a [decision model](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) answers: yes or no, a choice, or a scale. The result has no explanation. For a yes or no question, the score is the probability of yes. |
+| **Copy existing LLM evaluator**, **code evaluator**, or **decision evaluator** | A copy of an evaluator that you already have. The copy keeps the prompt or the code. The target, filter, and sampling start from the defaults. For an LLM evaluator, the model also starts from the default. |
+| **Add existing code evaluator** | A code evaluator that another project uses. The code is shared: an edit to the code applies in each project that uses it. The target, filter, and sampling are set for each project. |
+
+## Name the evaluator
+
+The name is also the name of the annotation that holds the results. Use lowercase letters, digits, `-`, and `_`. The name starts and ends with a letter or a digit.
+
+## Set the scope
+
+The scope is the target, the sampling, the evaluation delay, and the filter.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-scope.webp" alt="The form for a new LLM evaluator, task-completed, on traces, with the Target, Sampling, Evaluation delay, and Trace filter fields beside test results for recent traces" />
+</Frame>
+
+| Field | Description |
+| --- | --- |
+| **Target** | **Span**, **Trace**, or **Session**. You cannot change the target after you create the evaluator. |
+| **Sampling** | The percentage of the filtered data to evaluate. The default is 100%. |
+| **Evaluation delay (sec)** | Traces and sessions only. The time without new spans before the evaluation starts. The default is 300 seconds and the minimum is 10 seconds. |
+| **Span filter**, **Trace filter**, or **Session filter** | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. Leave it empty to evaluate all data. |
+
+A new span evaluator starts with the filter `parent_id is None`. This filter selects root spans only. To evaluate other spans, change the filter. For example, `span_kind == 'LLM'` selects all LLM spans.
+
+Set the evaluation delay longer than the longest pause that you expect in a trace or a conversation. See [Evaluation delay](/docs/phoenix/evaluation/project-evaluators/overview#evaluation-delay).
+
+## Map the inputs
+
+Map each input of the evaluator to a field of the span, trace, or session. The section is **Map Prompt Variables** for an LLM evaluator and **Input Mapping** for a code or decision evaluator. If you do not map `input`, `output`, or `metadata`, the evaluator reads the field of the same name.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-input-mapping.webp" alt="The Map Prompt Variables section of the user-friction evaluator, with conversation and user_message mapped to paths on the session, and their values for a support conversation" />
+</Frame>
+
+For the fields of each target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input). For the path syntax, see [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).
+
+## Test the evaluator
+
+The form lists the 10 most recent spans, traces, or sessions that match the filter, so you can test the evaluator before you create it. A test runs the evaluator, so an LLM or decision evaluator calls its model. Test results are not saved to the project. To test an evaluator on a dataset, see [Comparing evaluators](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#comparing-evaluators).
+
+## Tracing
+
+By default, each evaluation stores a trace of its inputs, outputs, latency, and token cost. To store only the annotations, turn off **Tracing** under **Advanced**. Without traces, Phoenix does not show the cost of the evaluator.
+
+## Next steps
+
+- [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the queue, the status, and the results of each evaluator.
+- [Project evaluator reference](/docs/phoenix/evaluation/project-evaluators/reference): the settings, their API fields, and the defaults.

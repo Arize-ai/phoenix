@@ -1,0 +1,57 @@
+---
+title: "Project evaluators"
+sidebarTitle: "Overview"
+---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. Add them on the **Evaluators** tab of the project. Phoenix saves each result as an annotation.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluators-tab.webp" alt="The Evaluators tab of the support-agent project, with queue stats and charts above a table of six evaluators" />
+</Frame>
+
+An evaluator runs only on data that arrives after you turn it on. To evaluate data that is already in the project, use an [SDK evaluator](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces). To evaluate experiments, use a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
+
+## Evaluation targets
+
+Each evaluator checks one kind of data: spans, traces, or sessions. A filter and a sampling rate select which ones.
+
+```mermaid
+flowchart LR
+  A["New span, trace, or session"] --> B{"Filter and sampling"}
+  B -- selected --> C["Evaluator"]
+  C --> D["Annotation"]
+```
+
+| Target | Use it to check | Example for a support agent |
+| --- | --- | --- |
+| Span | One step, such as a model call or a tool call. | `correctness` checks each answer. |
+| Trace | One request, from the first step to the final answer. | `task-completed` checks that the agent did what the customer asked. |
+| Session | A whole conversation. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
+
+<Diagram name="evaluation-targets" title="Spans, traces, and sessions" wide="680x256" narrow="340x486" version="d2c28add6ed58d18" />
+
+A trace evaluator reads the request and the final answer, not the steps in between. To check one step, use a span evaluator. For the fields that each target can read, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
+
+## Evaluation delay
+
+Phoenix evaluates a span shortly after it arrives. It cannot tell when a trace or a conversation is finished. Instead, it waits until no new activity arrives for a set time, the evaluation delay, and then evaluates once. The default is 5 minutes.
+
+<Diagram name="evaluation-delay" title="When project evaluators run on spans, traces, and sessions" wide="680x300" narrow="340x272" version="25bb429697fa7067" />
+
+Set the delay longer than the longest pause that you expect. For example, with the default, a support conversation that pauses for 10 minutes is evaluated during the pause. The messages after the pause are not evaluated.
+
+## Cost
+
+LLM and decision evaluators call a model for each evaluation, with the API key of your model provider. To reduce the cost, narrow the filter or lower the sampling rate. The **Evaluators** tab shows the cost of each evaluator.
+
+## Evaluator traces
+
+Phoenix records a trace of each evaluation, so you can see what the evaluator read and why it gave its result. These traces are kept apart from the traces of your project. To see them, open the evaluator.
+
+## Next steps
+
+- [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): targets, filters, sampling, and input mapping.
+- [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the queue, the status, and the results of each evaluator.
+- [Project evaluator reference](/docs/phoenix/evaluation/project-evaluators/reference): the settings, their API fields, and the defaults.

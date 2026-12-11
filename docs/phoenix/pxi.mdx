@@ -20,10 +20,11 @@ PXI can make mistakes. Use it with care on production data. Agent assistance is 
   <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/pxi/pxi_playground.mp4" type="video/mp4" />
 </video>
 
-## What it does
+## Capabilities
 
 - **Investigates failures**: walks failing traces and proposes root causes.
 - **Iterates on prompts**: reads, edits, and tests playground prompts, with every change shown as a diff you approve.
+- **Builds project evaluators**: fills in the evaluator form of a project, tests the evaluator on recent spans, traces, or sessions, and creates it. See [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview).
 - **Reasons over your data**: queries your Phoenix instance to answer questions evals and dashboards cannot.
 - **Drives the product**: navigates, filters, and pivots through your Phoenix data the way you would.
 
@@ -46,21 +47,21 @@ PXI can make mistakes. Use it with care on production data. Agent assistance is 
 This is the [Run experiments](/docs/phoenix/get-started/get-started-experiments) flow, handed to PXI. Paste it from any page:
 
 ```text
-Create a dataset called travel-support with these 3 examples, input {"question": ...} and output {"expected_answer": ...}:
-1. "How long do I have to cancel a Basic fare for a full refund?" -> "Basic fares can be cancelled for a full refund within 48 hours of booking."
-2. "Can I change the date on a Basic fare, and what does it cost?" -> "Basic fares can be changed once for a 40 dollar fee, plus any difference in price."
-3. "How many checked bags come with a Basic fare, and what does a second bag cost?" -> "Basic fares include one checked bag. A second bag is 45 dollars."
-Then add an LLM evaluator named correctness that labels each output true or false against the expected answer, using only {{input}}, {{output}}, and {{reference}} as template variables. Run the prompt "You are a travel support agent. Answer the customer's question. Question: {{question}}" over the dataset as an experiment and tell me which examples scored lowest and why.
+Create a dataset called support-agent-policy-questions with these 3 examples, input {"question": ...} and output {"expected_answer": ...}:
+1. "How do I return a jacket that doesn't fit?" -> "Start a return within 30 days of delivery; the jacket must be unworn with the tags attached. The return label costs $5.95, deducted from the refund."
+2. "I was charged twice for order #51877. Can you refund the second charge?" -> "The second charge is a temporary card authorization, not a charge. It drops off within 3 business days, so no refund is needed."
+3. "Do you ship to Canada, and will I pay customs fees?" -> "Yes. Shipping to Canada is a flat $12, and duties and taxes are collected at checkout, so nothing is due on delivery."
+Then add an LLM evaluator named correctness that labels each output true or false against the expected answer, using only {{input}}, {{output}}, and {{reference}} as template variables. Run the prompt "You are a customer support agent for an online store. Answer the customer's question. Question: {{question}}" over the dataset as an experiment and tell me which examples scored lowest and why.
 ```
 
 PXI shows the dataset and the evaluator as cards for you to approve before it saves anything, then runs the experiment on its own. Leave approval on: **Bypass Approval** skips those cards, so keep it off until you have seen what PXI does with your data.
 
-Every example scores 0: the prompt knows nothing about this airline. Then reply:
+Every example scores 0: the prompt knows nothing about the store's policy. Then reply:
 
 ```text
-Add this policy to the prompt and rerun: full refund if cancelled within 48 hours of booking; one change allowed for a 40 dollar fee plus any price difference; one checked bag included, a second bag is 45 dollars.
+Add this policy to the prompt and rerun: returns within 30 days of delivery, unworn with tags attached, and the return label costs $5.95, deducted from the refund; a second charge for the same order is a temporary card authorization that drops off within 3 business days, so no refund is needed; shipping to Canada is a flat $12, with duties and taxes collected at checkout.
 ```
 
-## Learn more
+## Next steps
 
-[PXI Advanced](/docs/phoenix/pxi-advanced) covers skills, conversations, the permission model, the terminal client, slash commands, model providers, and every configuration setting.
+- [PXI Advanced](/docs/phoenix/pxi-advanced): skills, conversations, the permission model, the terminal client, slash commands, model providers, and every setting.

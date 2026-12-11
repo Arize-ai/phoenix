@@ -22,9 +22,13 @@ Session filters require Phoenix **19.18.0+**.
 | GraphQL | `filterCondition` argument | `traceFilterCondition` argument | `sessionFilterCondition` argument |
 | Python / TypeScript clients | Yes — `SpanQuery().where(...)`, sent to `POST /v1/spans` (Python only) | `filter` argument on `traces.get_traces(...)` / `getTraces(...)` | `filter` argument on `sessions.list(...)` / `listSessions(...)` |
 | REST list / search endpoints | Discrete query params only — no filter expression | `filter` query param on `GET /v1/projects/{project_identifier}/traces` | `filter` query param on `GET /v1/projects/{project_identifier}/sessions` |
+| [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview) | **Span filter** of a span evaluator | **Trace filter** of a trace evaluator | **Session filter** of a session evaluator |
 
 Span filter expressions on the REST list endpoints are tracked in
 [#15099](https://github.com/Arize-ai/phoenix/issues/15099).
+
+In the API, the filter of a project evaluator is `filter_condition`. A trace or session evaluator applies its filter after the
+[evaluation delay](/docs/phoenix/evaluation/project-evaluators/overview#evaluation-delay), so aggregates such as `num_spans` include every span received until then.
 
 <Info>
 The **Experiment Compare** view has its own filter language for filtering experiment runs,
@@ -54,14 +58,16 @@ metadata['topic'] == 'programming'
 'programming' in metadata['topic']
 ```
 
-Filter on **annotations** by label, score, or explanation. `is None` matches spans that an
-annotation hasn't been written to yet:
+Filter on **annotations** by label, score, or explanation. `is None` on a field matches spans without
+the annotation and spans whose annotation has no value in that field, such as a label without a score.
+To match only spans without the annotation, use `not` with the lookup:
 
 ```python
 annotations['correctness'].label == 'incorrect'
 annotations['hallucination'].score > 0.5
 evals['correctness'].label == 'incorrect'
 annotations['correctness'].label is None
+not annotations['correctness']
 ```
 
 Use `parent_span is None` to match root spans, including spans whose recorded parent was never
@@ -211,6 +217,20 @@ Session-specific notes:
 - The available aggregate, collection, and element-field names are project-specific — see
   [Finding field names](#finding-field-names).
 
+## Project evaluator results
+
+A [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) saves each result as an annotation with the name
+of the evaluator. Filter on it with the annotation lookup of the evaluator's target:
+
+| Evaluator target | Filter tab | Example |
+| :--- | :--- | :--- |
+| Span | **Spans** | `annotations['correctness'].label == 'incorrect'` |
+| Trace | **Traces** | `trace_annotations['task-completed'].label == 'false'` |
+| Session | **Sessions** | `session_annotations['user-friction'].label == 'friction'` |
+
+To find spans that an evaluator has not evaluated, for example because the filter or the sampling skipped them, use
+`not annotations['correctness']`.
+
 ## Finding field names
 
 Field names are project-specific: attribute keys and annotation names come from your data. To
@@ -269,3 +289,8 @@ attributes['user.tier'] != 'premium'
 To also match rows where the value is missing, spell it out:
 `attributes['user.tier'] != 'premium' or attributes['user.tier'] is None`.
 </Note>
+
+## Next steps
+
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): a filter sets which spans, traces, or sessions an evaluator evaluates.
+- [Query spans](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans): use the same filters in code.

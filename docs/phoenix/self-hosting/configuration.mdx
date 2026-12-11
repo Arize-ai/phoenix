@@ -106,12 +106,21 @@ The following environment variables will control how your phoenix server runs.
 
 * **PHOENIX\_ALLOWED\_SANDBOX\_PROVIDERS:** A comma-separated, case-insensitive list of code-execution sandbox providers that Phoenix is permitted to use. When unset, all providers are allowed. Set to `NONE` to disable every sandbox provider. Unrecognized provider names will cause a startup error. Supported values: `WASM`, `DENO`, `MONTY`, `E2B`, `DAYTONA`, `VERCEL`, `MODAL`, `DOCKER`. Example: `PHOENIX_ALLOWED_SANDBOX_PROVIDERS=WASM,DENO`. See [Sandbox Backends](/docs/phoenix/self-hosting/features/sandbox-runtimes#restricting-which-providers-are-allowed) for details.
 
-### Online Evaluation
+### Project Evaluators
 
 | Environment variable | Default | Effect |
 | --- | ---: | --- |
-| `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of online evaluations one replica runs at the same time. |
-| `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS` | `604800` | How long, in seconds, Phoenix keeps the records of finished span evaluations. |
+| `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` | `50` | The number of evaluations that one Phoenix replica runs at the same time. |
+| `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS` | `604800` | How long, in seconds, Phoenix keeps the records of finished span evaluations. The annotations are not deleted. |
+
+To see whether the queue keeps up, see [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor). With `PHOENIX_ENABLE_PROMETHEUS` on, Phoenix also exports project evaluator metrics with the prefix `phoenix_online_eval_`:
+
+| Metric | Description |
+| --- | --- |
+| `phoenix_online_eval_pending_work_units` | Evaluations that wait to start, by `evaluation_target`. Each replica reports the same value, so aggregate with `max()`. |
+| `phoenix_online_eval_oldest_pending_age_seconds` | The wait of the oldest evaluation that has not started. Above 600 seconds, the **Evaluators** tab shows the queue as **Degraded**. |
+| `phoenix_online_eval_queue_to_result_seconds` | The time from queue to result, by `outcome`. The **lag p95** column shows the same time. |
+| `phoenix_online_eval_completed_work_units_total` | Evaluations that left the queue, by `outcome`: `evaluated`, `failed`, `expired`, `content_lost`, `cleared`, or `evaluator_disabled`. |
 
 ### Logging
 

@@ -1,5 +1,5 @@
 ---
-title: "Client-Side Evals (SDK)"
+title: "SDK Evaluators"
 sidebarTitle: "Overview"
 ---
 
@@ -115,19 +115,8 @@ Use `evaluate` for simple scripts or notebooks. Use `async_evaluate` when you're
 
 For running evaluations over a full dataframe, use `async_evaluate_dataframe`. See [Batch Evaluations](/docs/phoenix/evaluation/how-to-evals/batch-evaluations) for the full workflow.
 
-## Next Steps
+## Next steps
 
-<CardGroup cols={2}>
-  <Card title="Custom LLM Evaluators" icon="wand-magic-sparkles" href="/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators">
-    Build classification and scoring evaluators with prompt templates
-  </Card>
-  <Card title="Code Evaluators" icon="code" href="/docs/phoenix/evaluation/how-to-evals/code-evaluators">
-    Create deterministic evaluators using functions
-  </Card>
-  <Card title="Batch Evaluations" icon="table" href="/docs/phoenix/evaluation/how-to-evals/batch-evaluations">
-    Run evaluations efficiently over dataframes
-  </Card>
-  <Card title="Pre-built Evaluators" icon="box" href="/docs/phoenix/evaluation/pre-built-metrics">
-    Use pre-tested evaluators for faithfulness, relevance, and more
-  </Card>
-</CardGroup>
+- [Write an LLM judge](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): build classification evaluators with prompt templates.
+- [Write a code evaluator](/docs/phoenix/evaluation/how-to-evals/code-evaluators): check outputs with a deterministic function.
+- [Pre-built evaluators](/docs/phoenix/evaluation/pre-built-metrics): evaluators for faithfulness, correctness, tool use, and more.

@@ -1,109 +1,64 @@
 ---
-title: "Input Mapping"
-sidebarTitle: "Map evaluator inputs"
-description: "Control how dataset and task output values flow into evaluator inputs using JSONPath expressions and literal values."
+title: "Input mapping"
 ---
 
-When you associate an evaluator with a dataset, input mapping defines how data reaches the evaluator's parameters. Evaluators have an input schema — a set of named parameters they expect — and input mapping is how you connect those parameters to values from your experiments.
+An input mapping sets the value of each input of an evaluator. The inputs are the prompt variables of an LLM or decision evaluator, the function parameters of a code evaluator, or the fields of a built-in code evaluator.
 
-This decoupling is what makes evaluators reusable. The same evaluator can work across datasets with different column structures because the mapping layer adapts the data shape at evaluation time.
+## Evaluator input
 
-## Evaluation Parameters
+A mapping reads from the fields that Phoenix gives the evaluator.
 
-Every time an evaluator runs, it receives **evaluation parameters** — a dictionary with four top-level keys built from the dataset example and the task output:
+| Field | Dataset evaluator | Project evaluator |
+| --- | --- | --- |
+| `input` | The input of the dataset example. | The input of the span, trace, or session. |
+| `output` | The output of the task for the example. | The output of the span, trace, or session. |
+| `reference` | The output of the dataset example. | None. |
+| `metadata` | The metadata of the dataset example. | Details of the span, trace, or session, such as its ID and its start and end times. |
 
-| Key | Source | Contains |
-|-----|--------|----------|
-| `input` | Dataset example | The input that was sent to the model under test |
-| `output` | Task result | The model's response for this experiment run |
-| `reference` | Dataset example | Ground-truth or expected values from the dataset |
-| `metadata` | Dataset example | Additional metadata attached to the dataset example |
+For the fields of each project target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
 
-Input mapping extracts values from these parameters and passes them to the evaluator's inputs.
+When a playground prompt is the task, `output` holds the messages of the response. The text of the response is at `output.messages[0].content`.
 
-<Info>
-In the future, when server evals extend to incoming traces, the evaluation parameters will be constructed from span and trace attributes rather than dataset examples — but the mapping mechanism will work the same way.
-</Info>
+## Modes
 
-## Mapping Modes
+Each input has a mode: **Path** or **Text**.
 
-Each evaluator parameter can be mapped in one of two modes, toggled inline in the UI next to each field.
+In this example, a built-in `contains` evaluator finds the answers in which a docs assistant says that the documentation does not answer the question.
 
-### Path Mapping (JSONPath)
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/input-mapping-path-and-text.webp" alt="Two inputs of a contains evaluator: Text uses the Path mode with output.messages[0].content, and Words uses the Text mode with the fixed phrases doesn't cover and couldn't find" />
+</Frame>
 
-Path mapping uses [JSONPath](https://www.rfc-editor.org/rfc/rfc9535) expressions to extract values from the evaluation parameters. This is the right choice when the evaluator input should come from your data — a model response, a reference answer, a metadata field.
+| Mode | Value |
+| --- | --- |
+| **Path** | A JSONPath expression into the evaluator input. The field suggests paths from the data in the test panel. |
+| **Text** | A fixed value that is the same for each evaluation, for example a list of words or a regular expression. |
 
-Paths are evaluated against the full parameter dictionary. Common patterns:
+An input named `input`, `output`, `reference`, or `metadata` reads the field with that name when you leave it empty. Any other input needs a path or a text. Without one, the test panel of the evaluator form shows the input as missing.
 
-| Expression | Resolves to |
-|------------|-------------|
-| `output` | The full task output |
-| `output.answer` | A nested field in a JSON-structured output |
-| `reference.expected` | A field within dataset reference data |
-| `input.question` | A specific field from the dataset input |
-| `metadata.category` | A metadata field from the dataset example |
-| `output[0].content` | The first element of an array-valued output |
-| `output['trace-id']` | A field whose name contains special characters |
+For prompt variables that read nested fields, such as `{{input.question}}`, see [Prompt variables](/docs/phoenix/evaluation/server-evals/llm-evaluators#prompt-variables).
 
-The Phoenix UI provides a searchable dropdown of paths auto-generated from your dataset's columns, but you can type any valid JSONPath expression directly.
+## Paths
 
-<Warning>
-If a JSONPath expression matches nothing in the evaluation parameters, the evaluation fails with an error rather than silently passing `null`. Double-check that your paths match the actual structure of your dataset and task outputs.
-</Warning>
+| Path | Value |
+| --- | --- |
+| `output` | The whole output. |
+| `input.question` | A field of the input. |
+| `output.messages[0].content` | A field of the first item in a list. |
+| `metadata.turns[-1].input` | A field of the last item in a list. |
+| `metadata.turns[:-1]` | All items of a list except the last, as a list. |
+| `output.messages[*].content` | The field of each item, as a list. |
+| `metadata['user-id']` | A field whose name has special characters. |
 
-### Literal Mapping
+- A path can start with `$.`, for example `$.input.question`.
+- A path that matches more than one value gives a list.
+- A path that matches nothing is an error, and the evaluation fails.
 
-Literal mapping sets a parameter to a fixed value typed directly into the field. Use this for static configuration that stays the same across every example in the dataset:
+## API
 
-- A regex pattern to match against
-- A list of words to check for
-- A fixed reference string
-- Grading criteria that apply to all examples
+In the REST API and the clients, `input_mapping` has two keys: `path_mapping` for **Path** and `literal_mapping` for **Text**. If both keys set the same input, `literal_mapping` wins.
 
-Literal values take priority over path mappings. If both a path mapping and a literal mapping are defined for the same parameter, the literal value wins.
+## Next steps
 
-## Default Behavior
-
-If no explicit mapping is provided for a parameter, Phoenix falls back to matching by name. If the evaluator expects a parameter called `output` and no mapping is configured for it, Phoenix automatically binds it to the `output` key in the evaluation parameters.
-
-This means for simple cases — where your evaluator parameters are named `input`, `output`, `reference`, or `metadata` — you don't need to configure any mapping at all. The defaults connect things correctly.
-
-## Resolution Order
-
-Phoenix resolves each evaluator parameter in the following order:
-
-1. **Path mapping** — If a JSONPath expression is defined for the parameter, evaluate it against the evaluation parameters.
-2. **Literal mapping** — If a literal value is defined, use it (overriding any path mapping result).
-3. **Name fallback** — If neither mapping is defined and the parameter name matches a top-level key in the evaluation parameters, use that value directly.
-
-After resolution, the values are validated against the evaluator's input schema. String-typed parameters receive automatic type coercion (non-string values are converted to their string representation), but structural mismatches raise an error.
-
-## Examples
-
-### Mapping a Built-in Evaluator
-
-An `exact_match` evaluator has two required parameters: `expected` and `actual`. If your dataset stores ground-truth labels under `reference.label` and the task output is a plain string:
-
-| Parameter | Mode | Value |
-|-----------|------|-------|
-| `expected` | Path | `reference.label` |
-| `actual` | Path | `output` |
-
-### Mapping an LLM Evaluator
-
-An LLM evaluator prompt uses template variables `{{question}}`, `{{answer}}`, and `{{golden_answer}}`. The dataset stores questions under `input.user_query` and reference answers under `reference.correct_answer`:
-
-| Template Variable | Mode | Value |
-|-------------------|------|-------|
-| `question` | Path | `input.user_query` |
-| `answer` | Path | `output` |
-| `golden_answer` | Path | `reference.correct_answer` |
-
-### Mixing Path and Literal Mappings
-
-A `contains` evaluator needs `text` (from the output) and `words` (a static list of required terms):
-
-| Parameter | Mode | Value |
-|-----------|------|-------|
-| `text` | Path | `output` |
-| `words` | Literal | `disclaimer, terms of service, privacy policy` |
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): attach an evaluator to a project to evaluate live traffic.
+- [Project evaluator reference](/docs/phoenix/evaluation/project-evaluators/reference): the fields of each project target.

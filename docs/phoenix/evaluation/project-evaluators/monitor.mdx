@@ -1,0 +1,116 @@
+---
+title: "Monitor project evaluators"
+sidebarTitle: "Monitor"
+---
+
+The **Evaluators** tab of a project shows the queue, the status of each evaluator, and its results.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluators-tab.webp" alt="The Evaluators tab of the support-agent project, with queue stats and charts above a table of evaluators with their status, queue, lag, and failure rate" />
+</Frame>
+
+## Queue
+
+An evaluation waits in a queue until Phoenix runs it. All projects use the same queue. **Status** is for all projects. The other stats are for this project.
+
+| Stat | Description |
+| --- | --- |
+| **Status** | **Healthy**: evaluations start in less than 10 minutes. **Degraded**: some evaluations have waited more than 10 minutes. |
+| **In queue** | Evaluations that wait to start, are in progress, or wait to retry. |
+| **Added per hour** | Evaluations added in the last hour. |
+| **Completed per hour** | Evaluations completed in the last hour, including failed evaluations. |
+| **Net per hour** | Added, minus completed, minus removed from the queue. If the number is positive, the queue is growing. |
+| **Oldest wait** | The longest time that an evaluation has waited to start. |
+| **Evaluation cost** | The model cost of the evaluations. Evaluators with tracing off are not included. |
+
+If the queue grows, lower the sampling of an evaluator, make its filter narrower, or turn the evaluator off. If you operate the server, you can also raise the number of evaluations that run at the same time. See [Server settings](/docs/phoenix/evaluation/project-evaluators/reference#server-settings).
+
+## Evaluator status
+
+| Status | Description | Action |
+| --- | --- | --- |
+| **Healthy** | The evaluator runs evaluations. | |
+| **Queued** | Evaluations are in the queue and none is complete. | |
+| **Waiting for spans**, **traces**, or **sessions** | No new data has arrived since the evaluator was turned on. | |
+| **No matching spans**, **traces**, or **sessions** | New data has arrived, but none matches the filter. | Check the filter. A new span evaluator selects root spans only. |
+| **Degraded** | The next evaluation of the evaluator has waited more than 10 minutes. | Reduce the load. See [Queue](#queue). |
+| **Error** | The latest evaluation failed. The status changes when an evaluation succeeds. | Open the evaluator and select **Traces** to see the error. |
+| **Blocked** | The sandbox of a code evaluator is off or deleted. | Turn on the sandbox, or select a different sandbox. See [Sandboxes](/docs/phoenix/settings/sandboxes). |
+| **Disabled** | The evaluator is off. | |
+
+## Evaluator columns
+
+| Column | Description |
+| --- | --- |
+| **in queue** | The number of queued evaluations and the wait of the oldest. |
+| **eval time share** | The share of the evaluation time of the project that this evaluator uses. |
+| **lag p95** | The time from when an evaluation is queued to its result, at the 95th percentile. |
+| **failure rate** | The share of evaluations that failed. |
+| **results** | The mean score, and its change from the previous time range. |
+
+## Evaluator details
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-details.webp" alt="The details page of the correctness evaluator, with a chart of scores over time and activity stats" />
+</Frame>
+
+| Tab | Content |
+| --- | --- |
+| **Overview** | Scores and labels over time, the activity of the evaluator, and its settings. |
+| **Traces** | One trace for each evaluation, with its input, output, latency, and cost. A failed evaluation shows the error. |
+| **Metrics** | Results, evaluations by status, latency, and cost over time. |
+
+## Results
+
+Phoenix saves each result as an annotation with the name of the evaluator.
+
+| Target | Annotation |
+| --- | --- |
+| Span | On the span. |
+| Trace | On the trace. It shows in the header of the trace and in the **Traces** table. |
+| Session | On the session. It shows in the **Sessions** table. |
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/trace-evaluator-annotations.webp" alt="A support-agent trace with the task-completed annotation on the trace and the annotations of four span evaluators on its root span" />
+</Frame>
+
+To find data by its result, filter the **Spans**, **Traces**, or **Sessions** tab of the project.
+
+| Result on | Filter |
+| --- | --- |
+| Span | `annotations['correctness'].label == 'incorrect'` |
+| Trace | `trace_annotations['task-completed'].label == 'false'` |
+| Session | `session_annotations['user-friction'].label == 'friction'` |
+
+See [Filter expressions](/docs/phoenix/tracing/how-to-tracing/filter-expressions).
+
+## Compare evaluators
+
+Select two evaluators on the **Evaluators** tab to compare them. For example, to try a smaller judge model, copy `correctness` as `correctness-mini` with that model, and compare the two.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/compare-evaluators.webp" alt="The compare page for correctness and correctness-mini, with their scores over time, score distributions, agreement, and coverage" />
+</Frame>
+
+| Section | Content |
+| --- | --- |
+| **Scores over time** | The scores or labels of the two evaluators. |
+| **Distributions** | The distribution of scores or labels of each evaluator. |
+| **Agreement** | How often the two evaluators agree on the data that both evaluated, with Cohen's kappa and the score correlation. |
+| **Coverage** | The data that both evaluators evaluated, and the data that only one evaluated. |
+| **Label overlap** | The labels of one evaluator against the labels of the other. Select a cell to see the matching data. |
+
+## Clear the queue
+
+Clearing the queue removes the evaluations of this project that wait to start. Evaluations in progress complete. Phoenix does not run the removed evaluations. Admins and members can clear the queue.
+
+When you turn an evaluator off, Phoenix also clears the queued evaluations of that evaluator.
+
+## All projects
+
+The **Project evaluators** page under **Evaluators** in the sidebar shows the project evaluators of all projects. From this page you can also clear the queue for all projects.
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): filter by the results of an evaluator and read the traces behind them.
+- [Project evaluator reference](/docs/phoenix/evaluation/project-evaluators/reference): the settings, their API fields, and the defaults.

@@ -5,7 +5,7 @@ import OpenAI from "openai";
 import { OpenAIInstrumentation } from "@arizeai/openinference-instrumentation-openai";
 import { register, registerInstrumentations } from "@arizeai/phoenix-otel";
 
-export const provider = register({ projectName: "tracing-quickstart" });
+export const provider = register({ projectName: "support-agent" });
 
 const instrumentation = new OpenAIInstrumentation();
 instrumentation.manuallyInstrument(OpenAI);

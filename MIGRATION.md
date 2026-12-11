@@ -1,5 +1,47 @@
 # Migrations
 
+## v22.x to v23.0.0
+
+Phoenix 23 adds [project evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/overview), decisions, and the evaluator playground.
+
+### Database upgrade
+
+- **On PostgreSQL, Phoenix is unavailable during the upgrade.** No Phoenix server can ingest spans or load projects, datasets, traces, or sessions until it finishes. This includes servers that still run v22. The time grows with the number of traces, sessions, and annotations. `PHOENIX_MIGRATE_INDEX_CONCURRENTLY` does not prevent the lock. Plan a maintenance window for a large database.
+- **PostgreSQL needs free disk space** of about the size of the span, trace, and document annotation tables. The upgrade rewrites these tables.
+- **SQLite copies the annotation tables**, so the first start takes longer on a large database.
+
+### Project evaluators
+
+- Nothing runs until someone adds a project evaluator. Admins and members can add them.
+- LLM and decision evaluators call a model for each matching span, trace, or session. They use the API keys saved in Phoenix or set on the server.
+- Two new settings control them: `PHOENIX_ONLINE_EVAL_MAX_EVALUATOR_CONCURRENCY` and `PHOENIX_ONLINE_EVAL_RETENTION_SECONDS`. See [Server settings](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference#server-settings).
+
+### Playground keys with a custom Base URL
+
+In the playground, a custom **Base URL** or Azure OpenAI **Endpoint** gets only a key that you enter in the playground. Keys saved in Phoenix, keys set on the server, and default Azure credentials are not sent to it. Enter a key under **API Keys**, or ask an admin to add a [custom AI provider](https://arize.com/docs/phoenix/settings/custom-ai-providers).
+
+### Custom AI provider headers
+
+Header values of custom AI providers are now secret, like API keys. If you change the base URL, endpoint, or headers of a provider, enter its API key and header values again.
+
+### REST API
+
+| Route | Change |
+| --- | --- |
+| `POST /v1/prompts` | Returns `201`, not `200`, with the URL of the new version in `Location`. |
+| `POST /v1/prompt_versions/{prompt_version_id}/tags` | Returns the tag: `201` when it is new, `200` when an existing tag moves. It returned `204` with no body. |
+| `/v1/prompts` and `/v1/prompt_versions` routes | Errors are `application/problem+json` with a `code` field, not `text/plain`. |
+| `GET /v1/projects` | Leaves out the projects that hold evaluator traces. To include them, set `include_project_evaluator_trace_projects=true`. |
+| `DELETE /v1/projects/{project_identifier}`, `DELETE /v1/projects/{project_identifier}/traces`, `DELETE /v1/datasets/{id}`, `DELETE /v1/experiments/{experiment_id}` | Can return `409` when another operation uses the data. Send the request again. |
+
+### GraphQL
+
+The `evaluatorPreviews` mutation is removed; use `previewEvaluator`. The `chatCompletionOverDataset` subscription is removed; use `experimentsOverDataset`. The inputs of the new fields are different.
+
+### Python dependencies
+
+`arize-phoenix` 23 requires `pydantic>=2.12`, `google-genai>=3.2,<4`, `arize-phoenix-client>=4.0`, and `arize-phoenix-evals>=4.0`. `arize-phoenix-evals` 4.0 removes `generate_classification` from `LLM` and `DecisionModel` (use `generate_classifications`) and the `labels` and `label_score_map` attributes of `ClassificationEvaluator`.
+
 ## v21.x to v22.0.0
 
 No manual steps are needed. v22 calculates costs for decision and embedding spans.

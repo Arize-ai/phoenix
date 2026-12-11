@@ -50,6 +50,8 @@ Use the plugin when Harbor runs your benchmark and you want to:
 
 Omit the plugin when you want a Harbor-only job. Selecting the plugin makes Phoenix recording part of the job contract. A setup or result-write failure stops the job instead of continuing with unrecorded trials.
 
+To evaluate test cases that you write in code, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). For a step-by-step example, see [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests).
+
 <Info>
 The integration requires Python 3.12 or newer, Harbor 0.21.0 or newer, and Phoenix server 15.0 or newer.
 </Info>
@@ -66,7 +68,7 @@ Set the connection to your Phoenix instance. Self-hosted Phoenix uses `http://lo
 
 ```bash
 export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
-export PHOENIX_API_KEY=your-api-key
+export PHOENIX_API_KEY=<your-api-key>
 ```
 
 You can omit `PHOENIX_API_KEY` when your instance does not require authentication. See [Environment Variables](/docs/phoenix/sdk-api-reference#environment-variables) for endpoint formats.
@@ -190,8 +192,8 @@ Paths resolve relative to the downloaded task root on the host running Harbor, n
 The same setting works for a task selected from a local dataset or passed directly:
 
 ```bash
-harbor run -p ./my-dataset -a oracle --plugin arize-phoenix
-harbor run -p ./my-dataset/my-task -a oracle --plugin arize-phoenix
+harbor run -p ./tasks -a oracle --plugin arize-phoenix
+harbor run -p ./tasks/fix-failing-test -a oracle --plugin arize-phoenix
 ```
 
 It also travels with tasks in registry, package, and repository datasets. Each task opts in independently, so jobs can mix tasks with and without references. No job-wide Phoenix option is needed.
@@ -283,8 +285,8 @@ Use `trace_mode=null` when the agent has no ATIF output or when you do not want 
 ```bash
 harbor run \
   -p ./tasks/customer-support \
-  -a your-agent \
-  -m your-provider/your-model \
+  -a terminus-2 \
+  -m openai/gpt-5-mini \
   --plugin arize-phoenix \
   --plugin-kwarg trace_mode=null \
   --yes
@@ -375,3 +377,8 @@ Use the phoenix-harbor skill to add Phoenix recording to this Harbor benchmark. 
 ```
 
 See [Skills](/docs/phoenix/integrations/developer-tools/skills) for supported agents and installation options.
+
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Import ATIF trajectories](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories): how Phoenix converts ATIF trajectories to traces.
