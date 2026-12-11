@@ -45,6 +45,7 @@ export function useEvaluatorFormDirtyCheck({
     registerDirtyCheck(() =>
       baselineRef.current == null ? true : getSnapshot() !== baselineRef.current
     );
+    return () => registerDirtyCheck(() => false);
     // Mount-only: every input feeding the registered closure is read through a
     // ref or stable store handle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
