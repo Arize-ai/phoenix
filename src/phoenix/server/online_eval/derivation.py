@@ -11,7 +11,8 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any
 
-_IDENTIFIER_PREFIX = "online:"
+ANNOTATION_IDENTIFIER_PREFIX = "online:"
+"""Starts the identifier of every annotation an online evaluation writes."""
 _IDENTIFIER_FINGERPRINT_CHARS = 16
 
 
@@ -78,7 +79,7 @@ def config_fingerprint(resolved: ResolvedProjectEvaluator) -> str:
 
 def annotation_identifier(fingerprint: str) -> str:
     """Identifier keying the idempotent annotation write for one configuration."""
-    return _IDENTIFIER_PREFIX + fingerprint[:_IDENTIFIER_FINGERPRINT_CHARS]
+    return ANNOTATION_IDENTIFIER_PREFIX + fingerprint[:_IDENTIFIER_FINGERPRINT_CHARS]
 
 
 def sample_key(artifact_identity: int | str) -> float:

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import invariant from "tiny-invariant";
 
 import { Dialog, Drawer, Flex } from "@phoenix/components";
@@ -14,22 +14,23 @@ import { DRAWER_DEFAULT_MIN_SIZE } from "@phoenix/components/core/overlay/consta
 import { useDefaultDrawerSize } from "@phoenix/components/core/overlay/useDefaultDrawerSize";
 import { ShareLinkButton } from "@phoenix/components/ShareLinkButton";
 import { useProjectEvaluatorDetailsOutletContext } from "@phoenix/pages/project/evaluators/projectEvaluatorDetailsOutletContext";
-import { useProjectEvaluatorPaths } from "@phoenix/pages/project/evaluators/projectEvaluatorPaths";
 import {
   TraceDetails,
   TraceDetailsSkeleton,
 } from "@phoenix/pages/trace/TraceDetails";
+import { clearSelectionScopedParams } from "@phoenix/utils/urlUtils";
 
 export const PROJECT_EVALUATOR_DETAILS_ROUTE_ID = "projectEvaluatorDetails";
 
 /**
- * A single evaluator trace, opened over the evaluator's Traces tab.
+ * A single evaluator trace, opened over the evaluator's Traces or Evaluations
+ * tab. Closing it returns to the tab it opened over.
  */
 export function ProjectEvaluatorTracePage() {
-  const { traceId, projectEvaluatorId } = useParams();
+  const { traceId } = useParams();
   const navigate = useNavigate();
-  const paths = useProjectEvaluatorPaths();
-  // Rendered through the traces tab's outlet, so the evaluator is loaded.
+  const { search } = useLocation();
+  // Rendered through a tab's outlet, so the evaluator is loaded.
   const { projectEvaluator } = useProjectEvaluatorDetailsOutletContext();
   const projectId = projectEvaluator.traceProject.id;
   const { defaultSize, onSizeChange } = useDefaultDrawerSize({
@@ -37,13 +38,17 @@ export function ProjectEvaluatorTracePage() {
   });
 
   invariant(traceId, "traceId is required");
-  invariant(projectEvaluatorId, "projectEvaluatorId is required");
   invariant(projectId, "traceProjectId is required");
 
   return (
     <Drawer
       isOpen
-      onClose={() => navigate(paths.details(projectEvaluatorId, "traces"))}
+      onClose={() =>
+        navigate(
+          { pathname: "..", search: clearSelectionScopedParams(search) },
+          { relative: "route", replace: true }
+        )
+      }
       defaultSize={defaultSize}
       minSize={DRAWER_DEFAULT_MIN_SIZE}
       onResize={onSizeChange}

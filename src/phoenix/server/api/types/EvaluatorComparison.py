@@ -103,8 +103,8 @@ class EvaluatorComparisonSummary:
     annotation_name: str = strawberry.field(
         description=(
             "The annotation name whose rows are compared: the selected output's, by default "
-            "the evaluator's primary result. Any annotation stored under this name counts, "
-            "whichever source wrote it."
+            "the evaluator's primary result. Only annotations an online evaluation wrote under "
+            "this name count; those that people, the API, or SDKs wrote are left out."
         )
     )
     labels: list[str] = strawberry.field(

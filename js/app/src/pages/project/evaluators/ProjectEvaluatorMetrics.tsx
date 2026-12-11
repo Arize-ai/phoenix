@@ -140,6 +140,7 @@ const ProjectEvaluatorMetricPanels = memo(
                   : "Evaluation Results"
               }
               subtitle="Scores and labels produced over time"
+              onlineEvaluationResultsOnly
               timeRange={timeRange}
               onTimeRangeSelected={onTimeRangeSelected}
             />

@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Mapping, Optional, Protocol, Sequence
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.sql.selectable import Subquery
 
 from phoenix.db import models
 from phoenix.db.types.annotation_configs import OutputConfigType, as_output_configs
 from phoenix.server.api.exceptions import BadRequest
 from phoenix.server.evaluators.runtime.base import EvaluationResult, result_annotation_names
+from phoenix.server.online_eval.derivation import ANNOTATION_IDENTIFIER_PREFIX
 
 
 class TimeWindow(Protocol):
@@ -107,6 +108,40 @@ EVALUATOR_RESULT_LEVELS: Mapping[str, EvaluatorResultLevel] = {
 }
 
 
+def written_by_online_evaluation(annotation_model: Any) -> ColumnElement[bool]:
+    """Match annotations that an online evaluation wrote, leaving out those that people, the
+    API, or SDKs wrote under the same name."""
+    condition: ColumnElement[bool] = annotation_model.identifier.startswith(
+        ANNOTATION_IDENTIFIER_PREFIX, autoescape=True
+    )
+    return condition
+
+
+def project_annotation_rows(
+    *columns: Any,
+    project_rowid: int,
+    evaluation_target: str,
+    annotation_names: Sequence[str],
+) -> Select[Any]:
+    """Select the annotation rows an online evaluation wrote under the names on the evaluated
+    project's targets."""
+    level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
+    if level is None:
+        raise BadRequest(f"Unsupported evaluation target: {evaluation_target}")
+    stmt = select(*columns).join_from(
+        level.annotation, level.entity, onclause=level.annotation_onclause
+    )
+    if level.joins_trace:
+        stmt = stmt.join_from(
+            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
+        )
+    return stmt.where(
+        level.project_col == project_rowid,
+        level.annotation.name.in_(annotation_names),
+        written_by_online_evaluation(level.annotation),
+    )
+
+
 def evaluator_annotation_rows(
     *columns: Any,
     project_rowid: int,
@@ -115,23 +150,16 @@ def evaluator_annotation_rows(
     time_range: TimeWindow,
 ) -> Select[Any]:
     """Select annotation rows within the evaluated project's target time range."""
-    level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
-    if level is None:
-        raise BadRequest(f"Unsupported evaluation target: {evaluation_target}")
     if time_range.start is None:
         raise BadRequest("Start time is required")
-    stmt = select(*columns).join_from(
-        level.annotation, level.entity, onclause=level.annotation_onclause
+    stmt = project_annotation_rows(
+        *columns,
+        project_rowid=project_rowid,
+        evaluation_target=evaluation_target,
+        annotation_names=annotation_names,
     )
-    if level.joins_trace:
-        stmt = stmt.join_from(
-            level.entity, models.Trace, onclause=models.Span.trace_rowid == models.Trace.id
-        )
-    stmt = (
-        stmt.where(level.project_col == project_rowid)
-        .where(level.annotation.name.in_(annotation_names))
-        .where(time_range.start <= level.time_col)
-    )
+    level = EVALUATOR_RESULT_LEVELS[evaluation_target]
+    stmt = stmt.where(time_range.start <= level.time_col)
     if time_range.end:
         stmt = stmt.where(level.time_col < time_range.end)
     return stmt

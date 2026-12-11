@@ -16,6 +16,7 @@ from phoenix.server.evaluators.results.distribution import (
     DistributionAccumulator,
     get_evaluator_distribution,
 )
+from phoenix.server.online_eval.derivation import ANNOTATION_IDENTIFIER_PREFIX
 from phoenix.server.types import DbSessionFactory
 from tests.unit._helpers import _add_project, _add_trace
 
@@ -157,7 +158,7 @@ async def test_decision_refusals_are_counted_apart_from_evaluated_results(
                     explanation=None,
                     metadata_=metadata,
                     annotator_kind="LLM",
-                    identifier="",
+                    identifier=ANNOTATION_IDENTIFIER_PREFIX,
                     source="API",
                     user_id=None,
                 )

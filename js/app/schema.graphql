@@ -2755,6 +2755,9 @@ type EvalWorkItemId {
   datasetEvaluatorId: Int!
 }
 
+"""The span, trace, or session that an evaluation judged."""
+union EvaluatedTarget = Span | Trace | ProjectSession
+
 """
 Online evaluation activity over a time range. Evaluations count when they complete, and lag runs from when an evaluation was queued to its result.
 """
@@ -3088,7 +3091,7 @@ type EvaluatorComparisonSummary {
   evaluator: ProjectEvaluator!
 
   """
-  The annotation name whose rows are compared: the selected output's, by default the evaluator's primary result. Any annotation stored under this name counts, whichever source wrote it.
+  The annotation name whose rows are compared: the selected output's, by default the evaluator's primary result. Only annotations an online evaluation wrote under this name count; those that people, the API, or SDKs wrote are left out.
   """
   annotationName: String!
 
@@ -5021,9 +5024,36 @@ type Project implements Node {
   spanAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
   traceAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
   sessionAnnotationScoreTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): AnnotationScoreTimeSeries!
-  spanAnnotationMetricsTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig, annotationName: String): AnnotationMetricsTimeSeries!
-  traceAnnotationMetricsTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig, annotationName: String): AnnotationMetricsTimeSeries!
-  sessionAnnotationMetricsTimeSeries(timeRange: TimeRange!, timeBinConfig: TimeBinConfig, annotationName: String): AnnotationMetricsTimeSeries!
+  spanAnnotationMetricsTimeSeries(
+    timeRange: TimeRange!
+    timeBinConfig: TimeBinConfig
+    annotationName: String
+
+    """
+    Count only annotations that an online evaluation wrote, leaving out those that people, the API, or SDKs wrote under the same name.
+    """
+    onlineEvaluationResultsOnly: Boolean! = false
+  ): AnnotationMetricsTimeSeries!
+  traceAnnotationMetricsTimeSeries(
+    timeRange: TimeRange!
+    timeBinConfig: TimeBinConfig
+    annotationName: String
+
+    """
+    Count only annotations that an online evaluation wrote, leaving out those that people, the API, or SDKs wrote under the same name.
+    """
+    onlineEvaluationResultsOnly: Boolean! = false
+  ): AnnotationMetricsTimeSeries!
+  sessionAnnotationMetricsTimeSeries(
+    timeRange: TimeRange!
+    timeBinConfig: TimeBinConfig
+    annotationName: String
+
+    """
+    Count only annotations that an online evaluation wrote, leaving out those that people, the API, or SDKs wrote under the same name.
+    """
+    onlineEvaluationResultsOnly: Boolean! = false
+  ): AnnotationMetricsTimeSeries!
 
   """
   Compare two outputs of this project's evaluators over one shared population: entities in the time range evaluated under both. Each side uses its evaluator's primary output unless annotationNameA or annotationNameB names another of its outputs, so both sides may be one evaluator. Returns coverage, a confusion matrix over binned labels, and agreement statistics. Time filtering follows the annotation metrics fields: spans and traces filter on trace start time, sessions on session start time.
@@ -5143,12 +5173,17 @@ type ProjectEvaluator implements Node {
   lag(timeRange: TimeRange): EvaluationLag
 
   """
-  Distribution of one of this evaluator's outputs over all annotated targets in range: the output written under annotationName, or the primary output when it is omitted. Spans and traces filter on trace start time; sessions on session start time. Uses the latest annotation per target and name across annotation identifiers.
+  Distribution of one of this evaluator's outputs over all annotated targets in range: the output written under annotationName, or the primary output when it is omitted. Spans and traces filter on trace start time; sessions on session start time. Uses the latest annotation per target and name that an online evaluation wrote; annotations that people, the API, or SDKs wrote under the same name are left out.
   """
   distribution(timeRange: TimeRange!, annotationName: String = null): EvaluatorDistribution!
 
   """
-  Score aggregates for each annotation this evaluator writes on the evaluated project: totals over the requested time range, totals over the previous window, and a binned mean-score series. An open-ended time range means "up to now" and requires an explicit previousTimeRange, since an open window has no duration to mirror backward; a closed range derives the previous window as the equal-length range before it when previousTimeRange is omitted. Loading is batched across the project's evaluators, so requesting this for a page of evaluators costs a fixed number of queries.
+  This evaluator's evaluations in the time range, newest first: each target it evaluated with the latest result an online evaluation wrote under each of its annotation names. Spans and traces are placed by trace start time, sessions by session start time, the same as distribution. Annotations that people, the API, or SDKs wrote under the same names are left out.
+  """
+  evaluations(timeRange: TimeRange!, first: Int!, after: String): ProjectEvaluatorEvaluationConnection!
+
+  """
+  Score aggregates for each annotation this evaluator writes on the evaluated project, counting only results an online evaluation wrote: totals over the requested time range, totals over the previous window, and a binned mean-score series. An open-ended time range means "up to now" and requires an explicit previousTimeRange, since an open window has no duration to mirror backward; a closed range derives the previous window as the equal-length range before it when previousTimeRange is omitted. Loading is batched across the project's evaluators, so requesting this for a page of evaluators costs a fixed number of queries.
   """
   annotationScoreMetrics(timeRange: TimeRange!, timeBinConfig: TimeBinConfig, previousTimeRange: TimeRange): [EvaluatorAnnotationScoreMetrics!]!
 
@@ -5207,6 +5242,50 @@ type ProjectEvaluatorEdge {
 
   """The item at the end of the edge"""
   node: ProjectEvaluator!
+}
+
+"""
+One target that a project evaluator evaluated, with the latest result it wrote under each of its annotation names.
+"""
+type ProjectEvaluatorEvaluation implements Node {
+  """The Globally Unique ID of this object"""
+  id: ID!
+
+  """The span, trace, or session judged."""
+  target: EvaluatedTarget!
+
+  """
+  When the evaluated trace or session started. A span is placed by its trace's start time. Evaluations are ordered and filtered by this time.
+  """
+  startTime: DateTime!
+
+  """
+  The latest result an online evaluation wrote under each of the evaluator's annotation names, the primary result first. Annotations that people, the API, or SDKs wrote under the same names are left out.
+  """
+  results: [Annotation!]!
+
+  """
+  The trace the evaluator wrote while it produced these results, in the evaluator's trace project. Null when tracing was off or the trace has been deleted.
+  """
+  evaluatorTrace: Trace
+}
+
+"""A connection to a list of items."""
+type ProjectEvaluatorEvaluationConnection {
+  """Pagination data for this connection"""
+  pageInfo: PageInfo!
+
+  """Contains the nodes in this connection"""
+  edges: [ProjectEvaluatorEvaluationEdge!]!
+}
+
+"""An edge in a connection."""
+type ProjectEvaluatorEvaluationEdge {
+  """A cursor for use in pagination"""
+  cursor: String!
+
+  """The item at the end of the edge"""
+  node: ProjectEvaluatorEvaluation!
 }
 
 type ProjectEvaluatorFailureSummary {
@@ -7274,7 +7353,7 @@ type Trace implements Node {
   costDetailSummaryEntries: [SpanCostDetailSummaryEntry!]!
 }
 
-type TraceAnnotation implements Node & AnnotationMetadataMixin {
+type TraceAnnotation implements Node & Annotation & AnnotationMetadataMixin {
   """The Globally Unique ID of this object"""
   id: ID!
 
@@ -7305,11 +7384,11 @@ type TraceAnnotation implements Node & AnnotationMetadataMixin {
   """
   explanation: String
 
-  """The identifier of the annotation."""
-  identifier: String!
-
   """The source of the annotation."""
   source: AnnotationSource!
+
+  """The identifier of the annotation."""
+  identifier: String!
 
   """The date and time when the annotation was created."""
   createdAt: DateTime!
@@ -7317,11 +7396,11 @@ type TraceAnnotation implements Node & AnnotationMetadataMixin {
   """The date and time when the annotation was last updated."""
   updatedAt: DateTime!
 
-  """The trace associated with the annotation."""
-  trace: Trace!
-
   """The user that produced the annotation."""
   user: User
+
+  """The trace associated with the annotation."""
+  trace: Trace!
 }
 
 enum TraceAnnotationColumn {

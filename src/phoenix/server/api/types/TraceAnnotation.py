@@ -10,7 +10,7 @@ from phoenix.db import models
 from phoenix.server.api.context import Context
 from phoenix.server.api.types.AnnotatorKind import AnnotatorKind
 
-from .Annotation import AnnotationMetadataMixin
+from .Annotation import Annotation
 from .AnnotationSource import AnnotationSource
 
 if TYPE_CHECKING:
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 
 @strawberry.type
-class TraceAnnotation(Node, AnnotationMetadataMixin):
+class TraceAnnotation(Node, Annotation):
     id: NodeID[int]
     db_record: strawberry.Private[Optional[models.TraceAnnotation]] = None
 
