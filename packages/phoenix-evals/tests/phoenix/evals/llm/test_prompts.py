@@ -1035,8 +1035,12 @@ class TestJsonCoercionKeepsStructuredVariables:
         mixed = PromptTemplate(template="{doc} / {doc!r}", template_format=TemplateFormat.F_STRING)
         assert mixed.render({"doc": {"a": 1}})[0]["content"] == "{'a': 1} / {'a': 1}"
 
-    def test_mustache_nested_dotted_lookup_inside_section_is_preserved(self) -> None:
+    @pytest.mark.parametrize(("section", "flag"), [("#", True), ("^", False)])
+    def test_mustache_nested_dotted_lookup_inside_section_is_preserved(
+        self, section: str, flag: bool
+    ) -> None:
         template = PromptTemplate(
-            template="{{doc}} {{#flag}}{{doc.t}}{{/flag}}", template_format=TemplateFormat.MUSTACHE
+            template="{{doc}} {{" + section + "flag}}{{doc.t}}{{/flag}}",
+            template_format=TemplateFormat.MUSTACHE,
         )
-        assert template.render({"doc": {"t": "hi"}, "flag": True})[0]["content"] == "{'t': 'hi'} hi"
+        assert template.render({"doc": {"t": "hi"}, "flag": flag})[0]["content"] == "{'t': 'hi'} hi"

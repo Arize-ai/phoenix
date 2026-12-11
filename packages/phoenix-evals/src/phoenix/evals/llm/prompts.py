@@ -388,7 +388,10 @@ class MustacheFormatter(TemplateFormatter):
                 is_section = isinstance(node, (_SectionNode, _InvertedNode))
                 if key and isinstance(key, str) and (is_section or ("." in key and key != ".")):
                     roots.add(key if key == "." else key.split(".")[0])
-                child = getattr(node, "parsed", None)
+                if isinstance(node, _InvertedNode):
+                    child = getattr(node, "parsed_section", None)
+                else:
+                    child = getattr(node, "parsed", None)
                 child_tree = getattr(child, "_parse_tree", None)
                 if isinstance(child_tree, list):
                     visit(child_tree)
