@@ -10,10 +10,10 @@ import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/EvaluatorInputMapping";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
+import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
-import { ProjectEvaluatorInputMappingDock } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
-import { ProjectEvaluatorInputMapping } from "@phoenix/pages/project/evaluators/ProjectEvaluatorInputMapping";
 import type { EvaluatorStoreInstance } from "@phoenix/store/evaluatorStore";
 
 vi.mock("@phoenix/components/evaluators/EvaluatorPathField", () => ({
@@ -123,7 +123,7 @@ describe("a project evaluator's mapping as its variables change", () => {
           <EvaluatorInputVariablesContext.Provider
             value={["question", "rubric"]}
           >
-            <ProjectEvaluatorInputMapping recordKind="span" />
+            <EvaluatorRecordInputMapping recordKind="span" />
           </EvaluatorInputVariablesContext.Provider>
         </EvaluatorStoreProvider>
       );
@@ -135,6 +135,51 @@ describe("a project evaluator's mapping as its variables change", () => {
       )
     ).toEqual(["question path mapping", "rubric path mapping"]);
     expect(container.querySelector("select")).toBeNull();
+  });
+
+  it("keeps a dataset evaluator's fixed text in a Text row, not a path", async () => {
+    let store: EvaluatorStoreInstance | null = null;
+    await act(async () => {
+      root.render(
+        <EvaluatorStoreProvider
+          initialState={{
+            evaluator: {
+              kind: "CODE",
+              globalName: "",
+              name: "",
+              description: "",
+              isBuiltin: false,
+              includeExplanation: false,
+              inputDescriptions: {},
+              inputMapping: {
+                pathMapping: { question: "input.question" },
+                literalMapping: { rubric: "Be strict about refunds" },
+              },
+            },
+          }}
+        >
+          {({ store: storeInstance }) => {
+            store = storeInstance;
+            return (
+              <EvaluatorInputVariablesContext.Provider
+                value={["question", "rubric"]}
+              >
+                <EvaluatorRecordInputMapping recordKind="dataset" />
+              </EvaluatorInputVariablesContext.Provider>
+            );
+          }}
+        </EvaluatorStoreProvider>
+      );
+    });
+
+    expect(container.querySelector("select")).not.toBeNull();
+    expect(
+      [...container.querySelectorAll("input")].map((input) => input.value)
+    ).toContain("Be strict about refunds");
+    expect(store!.getState().evaluator.inputMapping).toEqual({
+      pathMapping: { question: "input.question" },
+      literalMapping: { rubric: "Be strict about refunds" },
+    });
   });
 
   const renderDock = (
@@ -163,7 +208,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               <EvaluatorInputVariablesContext.Provider
                 value={declaredVariables}
               >
-                <ProjectEvaluatorInputMappingDock
+                <EvaluatorRecordInputMappingDock
                   recordKind="span"
                   evaluatorKind={evaluatorKind}
                 />
@@ -249,7 +294,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               <EvaluatorInputVariablesContext.Provider
                 value={["question", "rubric"]}
               >
-                <ProjectEvaluatorInputMapping
+                <EvaluatorRecordInputMapping
                   recordKind="span"
                   canDescribeInputs={canDescribeInputs}
                 />

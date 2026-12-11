@@ -34,7 +34,7 @@ import {
 import { CodeEvaluatorSourceEditor } from "@phoenix/components/evaluators/CodeEvaluatorSourceEditor";
 import { extractCodeEvaluatorVariables } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
-import { CodeEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/CodeEvaluatorInputVariablesProvider";
+import { EvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/EvaluatorInputVariablesProvider";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
 import { EvaluatorNameInput } from "@phoenix/components/evaluators/EvaluatorNameInput";
 import { PlaygroundInstanceModelControls } from "@phoenix/components/playground/model/PlaygroundInstanceModelControls";
@@ -601,11 +601,11 @@ function EvaluatorTaskEditorContent({
       {content}
     </LLMEvaluatorInputVariablesProvider>
   ) : (
-    <CodeEvaluatorInputVariablesProvider
+    <EvaluatorInputVariablesProvider
       variables={extractCodeEvaluatorVariables(code)}
     >
       {content}
-    </CodeEvaluatorInputVariablesProvider>
+    </EvaluatorInputVariablesProvider>
   );
 }
 

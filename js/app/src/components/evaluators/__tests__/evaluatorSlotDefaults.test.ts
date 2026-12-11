@@ -1,14 +1,14 @@
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { getSampleSessionEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSessionEvaluationContext";
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";
 import { getSampleTraceEvaluationContext } from "@phoenix/pages/project/evaluators/sampleTraceEvaluationContext";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 
 import { materializeEvaluatorContext } from "../evaluatorContext";
 import { resolveEvaluatorPath } from "../evaluatorPathCompletions";
 import type { EvaluatorSlotName } from "../evaluatorSlotDefaults";
 import {
-  EVALUATOR_SLOT_NAMES,
   getEvaluatorInputPlaceholder,
+  getEvaluatorSlotNames,
 } from "../evaluatorSlotDefaults";
 
 /**
@@ -82,7 +82,7 @@ describe("evaluator slot defaults", () => {
   // while the two agree, so the agreement is checked rather than assumed.
   it("binds what the record path it replaced bound", () => {
     for (const recordKind of RECORD_KINDS) {
-      for (const slotName of EVALUATOR_SLOT_NAMES) {
+      for (const slotName of getEvaluatorSlotNames(recordKind)) {
         const recordPath = RECORD_PATHS[recordKind][slotName];
         if (recordPath === undefined) {
           continue;
@@ -98,7 +98,7 @@ describe("evaluator slot defaults", () => {
   // that name as a path, so it has to be one the context actually holds.
   it("keeps every slot name a path the context actually holds", () => {
     for (const recordKind of RECORD_KINDS) {
-      for (const path of EVALUATOR_SLOT_NAMES) {
+      for (const path of getEvaluatorSlotNames(recordKind)) {
         expect(
           resolveEvaluatorPath({ source: sampleContextFor(recordKind), path })
         ).toMatchObject({ status: "resolved" });
@@ -112,6 +112,7 @@ describe("getEvaluatorInputPlaceholder", () => {
     expect(
       getEvaluatorInputPlaceholder({
         variableName: "output",
+        recordKind: "span",
         isRequired: true,
         literal: "pinned",
       })
@@ -119,6 +120,7 @@ describe("getEvaluatorInputPlaceholder", () => {
     expect(
       getEvaluatorInputPlaceholder({
         variableName: "threshold",
+        recordKind: "span",
         isRequired: false,
         literal: 0.5,
       })
@@ -128,6 +130,7 @@ describe("getEvaluatorInputPlaceholder", () => {
   it("keeps long text to one line", () => {
     const placeholder = getEvaluatorInputPlaceholder({
       variableName: "rubric",
+      recordKind: "span",
       isRequired: true,
       literal: "Grade the response. ".repeat(20),
     });
@@ -139,20 +142,40 @@ describe("getEvaluatorInputPlaceholder", () => {
     expect(
       getEvaluatorInputPlaceholder({
         variableName: "metadata",
+        recordKind: "span",
         isRequired: true,
       })
     ).toBe("metadata");
     expect(
       getEvaluatorInputPlaceholder({
         variableName: "context",
+        recordKind: "span",
         isRequired: true,
       })
     ).toBe("Required");
     expect(
       getEvaluatorInputPlaceholder({
         variableName: "threshold",
+        recordKind: "span",
         isRequired: false,
       })
     ).toBe("Optional");
+  });
+
+  it("names a dataset example's reference, which only an example carries", () => {
+    expect(
+      getEvaluatorInputPlaceholder({
+        variableName: "reference",
+        recordKind: "dataset",
+        isRequired: true,
+      })
+    ).toBe("reference");
+    expect(
+      getEvaluatorInputPlaceholder({
+        variableName: "reference",
+        recordKind: "span",
+        isRequired: true,
+      })
+    ).toBe("Required");
   });
 });

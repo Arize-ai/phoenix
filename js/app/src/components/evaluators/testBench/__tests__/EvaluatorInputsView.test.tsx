@@ -1,8 +1,6 @@
 /**
- * The inputs view renders what `materializeEvaluatorContext` produces, so this
- * only checks what reaches the view: a row per variable with its status,
- * source and value, and the record's context below them. What the materialization binds is pinned
- * where it lives.
+ * Tests what the inputs view renders. What `materializeEvaluatorContext`
+ * binds is tested in `evaluatorContext.test.ts`.
  */
 import { act, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,6 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installTestMatchMedia } from "@phoenix/__tests__/installTestMatchMedia";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
+import {
+  EvaluatorInputsView,
+  getEvaluatorRecordInputs,
+} from "@phoenix/components/evaluators/testBench/EvaluatorInputsView";
 import {
   type RecordedRunEntry,
   formatBulkTestLabel,
@@ -21,10 +23,6 @@ import {
 } from "@phoenix/components/evaluators/testBench/evaluatorTestBenchTypes";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import { ThemeProvider } from "@phoenix/contexts/ThemeContext";
-import {
-  EvaluatorInputsView,
-  getEvaluatorRecordInputs,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorBindingPreview";
 import { ProjectEvaluatorRecordInspector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordInspector";
 import { ProjectEvaluatorRecordTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorRecordTable";
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";

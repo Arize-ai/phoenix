@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ed1ecb70c2bc72d927ce368ee3f02b70>>
+ * @generated SignedSource<<82f88a3a06f4cc59a7b5d304fb4653be>>
  * @lightSyntaxTransform
  */
 
@@ -10,7 +10,7 @@
 import { ReaderFragment } from 'relay-runtime';
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 import { FragmentRefs } from "relay-runtime";
-export type AddEvaluatorMenu_llmEvaluatorTemplates$data = {
+export type AddDatasetEvaluatorMenu_llmEvaluatorTemplates$data = {
   readonly classificationEvaluatorConfigs: ReadonlyArray<{
     readonly choices: any;
     readonly description: string | null;
@@ -20,18 +20,18 @@ export type AddEvaluatorMenu_llmEvaluatorTemplates$data = {
     readonly name: string;
     readonly optimizationDirection: OptimizationDirection;
   }>;
-  readonly " $fragmentType": "AddEvaluatorMenu_llmEvaluatorTemplates";
+  readonly " $fragmentType": "AddDatasetEvaluatorMenu_llmEvaluatorTemplates";
 };
-export type AddEvaluatorMenu_llmEvaluatorTemplates$key = {
-  readonly " $data"?: AddEvaluatorMenu_llmEvaluatorTemplates$data;
-  readonly " $fragmentSpreads": FragmentRefs<"AddEvaluatorMenu_llmEvaluatorTemplates">;
+export type AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key = {
+  readonly " $data"?: AddDatasetEvaluatorMenu_llmEvaluatorTemplates$data;
+  readonly " $fragmentSpreads": FragmentRefs<"AddDatasetEvaluatorMenu_llmEvaluatorTemplates">;
 };
 
 const node: ReaderFragment = {
   "argumentDefinitions": [],
   "kind": "Fragment",
   "metadata": null,
-  "name": "AddEvaluatorMenu_llmEvaluatorTemplates",
+  "name": "AddDatasetEvaluatorMenu_llmEvaluatorTemplates",
   "selections": [
     {
       "alias": null,
@@ -147,6 +147,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "ab4324142cba205b07920998d083b81b";
+(node as any).hash = "9c74bf4e18f98bdceb7ca5ee4b8b4e92";
 
 export default node;

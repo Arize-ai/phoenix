@@ -23,6 +23,7 @@ import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluator
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import { getDefaultCodeEvaluatorSource } from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { EditCodeEvaluatorDialogContent } from "@phoenix/components/evaluators/EditCodeEvaluatorDialogContent";
+import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import {
   buildOutputConfigsInput,
   normalizeInputMapping,
@@ -80,7 +81,7 @@ export const CreateCodeDatasetEvaluatorSlideover = ({
       onOpenChange={handleOpenChange}
     >
       <ViewportModal size="fullscreen">
-        <Dialog>
+        <Dialog aria-label={getCreateEvaluatorTitle("code")}>
           {({ close }) => (
             <Suspense fallback={<Loading />}>
               <CreateCodeEvaluatorDialog
@@ -269,7 +270,6 @@ const CreateCodeEvaluatorDialog = ({
           onEvaluatorCreated?.(createdId);
           notifySuccess({
             title: "Evaluator created",
-            message: "The code evaluator has been added to the dataset.",
           });
           onDirtyChange?.(false);
           onClose();

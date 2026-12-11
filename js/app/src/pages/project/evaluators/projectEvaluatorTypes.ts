@@ -1,58 +1,11 @@
-import type { EvaluatorMappingDiagnostic } from "@phoenix/components/evaluators/evaluatorMappingDiagnostics";
-import { isEvaluatorSlotName } from "@phoenix/components/evaluators/evaluatorSlotDefaults";
 import type { AnnotationMetricLevel } from "@phoenix/pages/project/constants";
 import type { EvaluationTarget } from "@phoenix/pages/project/evaluators/__generated__/createProjectLlmEvaluatorMutation.graphql";
-import {
-  EVALUATOR_RECORD_KINDS,
-  getEvaluatorMetadataEntryNames,
-} from "@phoenix/pages/project/evaluators/evaluatorBoundVariables";
 import { DEFAULT_SPAN_FILTER_CONDITION } from "@phoenix/pages/project/spanFilterRootScopeConstants";
 import type {
   EvaluatorInputMapping,
-  EvaluatorRecordKind,
+  ProjectEvaluatorRecordKind,
 } from "@phoenix/types";
 import { assertUnreachable } from "@phoenix/typeUtils";
-
-/**
- * Drops each path whose variable also has a literal. The server applies the
- * literal over the path, so the literal is what the variable reads; a form
- * that shows the path would show a binding that never takes effect.
- */
-export function dropPathsShadowedByLiterals(
-  inputMapping: EvaluatorInputMapping
-): EvaluatorInputMapping {
-  const pathMapping = Object.fromEntries(
-    Object.entries(inputMapping.pathMapping).filter(
-      ([variable]) => !Object.hasOwn(inputMapping.literalMapping, variable)
-    )
-  );
-  return { ...inputMapping, pathMapping };
-}
-
-/**
- * Drops paths rooted at a `metadata` name the new record kind does not carry —
- * a path that matches nothing fails the evaluation server-side.
- */
-export function dropOtherRecordKindPathMappings(
-  inputMapping: EvaluatorInputMapping,
-  recordKind: ProjectEvaluatorRecordKind
-): EvaluatorInputMapping {
-  const ownNames = getEvaluatorMetadataEntryNames(recordKind);
-  const staleNames = EVALUATOR_RECORD_KINDS.filter(
-    (otherRecordKind) => otherRecordKind !== recordKind
-  )
-    .flatMap((otherRecordKind) => [
-      ...getEvaluatorMetadataEntryNames(otherRecordKind),
-    ])
-    .filter((name) => !ownNames.has(name));
-  const pathMapping = Object.fromEntries(
-    Object.entries(inputMapping.pathMapping).filter(
-      ([, path]) =>
-        !staleNames.some((name) => isPathRootedAt(path, `metadata.${name}`))
-    )
-  );
-  return { ...inputMapping, pathMapping };
-}
 
 /**
  * Whether two input mappings carry the same entries, ignoring key order.
@@ -80,15 +33,6 @@ function sortedEntriesJson(mapping: Record<string, unknown> | undefined) {
       x < y ? -1 : x > y ? 1 : 0
     )
   );
-}
-
-/** `metadata.turns` and `metadata.turns[0]` are rooted there; `metadata.turnsX` is not. */
-function isPathRootedAt(path: string, root: string): boolean {
-  if (!path.startsWith(root)) {
-    return false;
-  }
-  const next = path.charAt(root.length);
-  return next === "" || next === "." || next === "[";
 }
 
 /**
@@ -207,12 +151,6 @@ export const isProjectEvaluatorTarget = (
 ): value is ProjectEvaluatorTarget =>
   PROJECT_EVALUATOR_TARGETS.includes(value as ProjectEvaluatorTarget);
 
-/** A project evaluator runs on a record, never on a dataset example. */
-export type ProjectEvaluatorRecordKind = Exclude<
-  EvaluatorRecordKind,
-  "dataset"
->;
-
 export function toEvaluatorRecordKind(
   target: ProjectEvaluatorTarget
 ): ProjectEvaluatorRecordKind {
@@ -230,42 +168,4 @@ export function toEvaluatorRecordKind(
 
 export function toProjectEvaluatorSamplingFraction(percent: number): number {
   return Math.min(100, Math.max(0, percent)) / 100;
-}
-
-/**
- * One line naming what fails to bind and what that costs: an unresolved
- * required variable errors the evaluation of that record, so no annotation is
- * written. Shared by the collapsed-row error count and the inline preview rows.
- */
-export function formatMissingBindingMessage(
-  diagnostic: EvaluatorMappingDiagnostic,
-  recordKind: ProjectEvaluatorRecordKind
-): string {
-  const subject =
-    diagnostic.source === "path" ? diagnostic.path : diagnostic.variable;
-  return `${subject} does not exist on this ${recordKind}, so evaluation fails`;
-}
-
-/**
- * The required variables a mapping leaves with nothing to read on any record:
- * no path or text of their own, and no field of the same name to fall back to.
- * An evaluator saved like this fails every time it runs.
- */
-export function getUnboundRequiredVariables({
-  variables,
-  requiredVariables = variables,
-  inputMapping,
-}: {
-  variables: readonly string[];
-  requiredVariables?: readonly string[];
-  inputMapping: EvaluatorInputMapping;
-}): string[] {
-  const required = new Set(requiredVariables);
-  return variables.filter(
-    (variable) =>
-      required.has(variable) &&
-      !isEvaluatorSlotName(variable) &&
-      !inputMapping.pathMapping[variable] &&
-      !Object.hasOwn(inputMapping.literalMapping, variable)
-  );
 }

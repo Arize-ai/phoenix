@@ -87,7 +87,7 @@ export function EditCodeDatasetEvaluatorSlideover({
       onOpenChange={handleOpenChange}
     >
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit code evaluator on dataset">
+        <Dialog aria-label="Edit code evaluator">
           {({ close }) => (
             <Suspense
               fallback={

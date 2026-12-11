@@ -50,6 +50,12 @@ const DATASET_FIELD_CONFIG: EvaluatorMappingSourceFieldConfig<"dataset">[] = [
   },
 ];
 
+const fieldListCSS = css`
+  border: 1px solid var(--global-border-color-default);
+  border-radius: var(--global-rounding-small);
+  overflow: hidden;
+`;
+
 const editorContainerCSS = css`
   min-height: 60px;
   border-radius: var(--global-rounding-small);
@@ -97,19 +103,21 @@ function EvaluatorMappingSourceFields<TRecordKind extends EvaluatorRecordKind>({
 }) {
   const defaultExpandedKeys = fieldConfig.map(({ field }) => field as string);
   return (
-    <DisclosureGroup defaultExpandedKeys={defaultExpandedKeys}>
-      {fieldConfig.map(({ field, label, description }) => (
-        <EvaluatorMappingSourceFieldEditor
-          key={field as string}
-          field={field as string}
-          label={label}
-          description={description}
-          value={value[field] as Record<string, unknown>}
-          onChange={(newValue) => onFieldChange(field, newValue)}
-          editorKey={`${editorKeyPrefix}-${field as string}`}
-        />
-      ))}
-    </DisclosureGroup>
+    <div css={fieldListCSS}>
+      <DisclosureGroup defaultExpandedKeys={defaultExpandedKeys}>
+        {fieldConfig.map(({ field, label, description }) => (
+          <EvaluatorMappingSourceFieldEditor
+            key={field as string}
+            field={field as string}
+            label={label}
+            description={description}
+            value={value[field] as Record<string, unknown>}
+            onChange={(newValue) => onFieldChange(field, newValue)}
+            editorKey={`${editorKeyPrefix}-${field as string}`}
+          />
+        ))}
+      </DisclosureGroup>
+    </div>
   );
 }
 
@@ -142,8 +150,8 @@ function EvaluatorMappingSourceFieldEditor({
 
   return (
     <Disclosure id={field}>
-      <DisclosureTrigger>
-        <Text weight="heavy" size="S">
+      <DisclosureTrigger alignItems="baseline">
+        <Text weight="heavy" size="XS" fontFamily="mono">
           {label}
         </Text>
         <Text

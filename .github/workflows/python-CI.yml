@@ -148,7 +148,7 @@ jobs:
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
             evaluator_bound_variables:
-              - "js/app/src/pages/project/evaluators/evaluatorBoundVariables.ts"
+              - "js/app/src/components/evaluators/evaluatorBoundVariables.ts"
               - "src/phoenix/server/online_eval/bound_variables.py"
               - "scripts/ci/check_evaluator_bound_variables.py"
             evaluator_path_parity:
@@ -588,7 +588,7 @@ jobs:
             requirements/
             src/phoenix/
             packages/
-            js/app/src/pages/project/evaluators/
+            js/app/src/components/evaluators/
       - name: Set up Python ${{ matrix.py }}
         uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:

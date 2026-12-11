@@ -2,9 +2,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type * as ReactRelay from "react-relay";
 
+import { AddDatasetEvaluatorMenuContents } from "@phoenix/components/dataset/AddDatasetEvaluatorMenu";
 import { ThemeContext } from "@phoenix/contexts/ThemeContext";
-
-import { AddEvaluatorMenuContents } from "../AddEvaluatorMenu";
 
 vi.mock("react-relay", async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRelay>()),
@@ -14,7 +13,7 @@ vi.mock("react-relay", async (importOriginal) => ({
   }),
 }));
 
-describe("AddEvaluatorMenuContents", () => {
+describe("AddDatasetEvaluatorMenuContents", () => {
   let container: HTMLDivElement;
   let root: Root;
   beforeEach(() => {
@@ -46,13 +45,13 @@ describe("AddEvaluatorMenuContents", () => {
           }}
         >
           {/* The fragment ref is mocked away above. */}
-          <AddEvaluatorMenuContents query={{} as never} {...handlers} />
+          <AddDatasetEvaluatorMenuContents query={{} as never} {...handlers} />
         </ThemeContext.Provider>
       );
     });
     const item = Array.from(
       document.querySelectorAll('[role="menuitem"]')
-    ).find((el) => el.textContent?.includes("Create new decision evaluator"));
+    ).find((el) => el.textContent?.includes("New decision evaluator"));
     expect(item).toBeDefined();
     await act(async () => (item as HTMLElement).click());
     expect(handlers.onCreateDecisionEvaluator).toHaveBeenCalledOnce();

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<794f01db621f13f53213586bd93922a0>>
+ * @generated SignedSource<<8cdcc9025fd2734aa03625a6774076d1>>
  * @lightSyntaxTransform
  */
 
@@ -10,25 +10,25 @@
 import { ReaderFragment } from 'relay-runtime';
 export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 import { FragmentRefs } from "relay-runtime";
-export type AddEvaluatorMenu_codeEvaluatorTemplates$data = {
+export type AddDatasetEvaluatorMenu_codeEvaluatorTemplates$data = {
   readonly builtInEvaluators: ReadonlyArray<{
     readonly description: string | null;
     readonly id: string;
     readonly kind: EvaluatorKind;
     readonly name: string;
   }>;
-  readonly " $fragmentType": "AddEvaluatorMenu_codeEvaluatorTemplates";
+  readonly " $fragmentType": "AddDatasetEvaluatorMenu_codeEvaluatorTemplates";
 };
-export type AddEvaluatorMenu_codeEvaluatorTemplates$key = {
-  readonly " $data"?: AddEvaluatorMenu_codeEvaluatorTemplates$data;
-  readonly " $fragmentSpreads": FragmentRefs<"AddEvaluatorMenu_codeEvaluatorTemplates">;
+export type AddDatasetEvaluatorMenu_codeEvaluatorTemplates$key = {
+  readonly " $data"?: AddDatasetEvaluatorMenu_codeEvaluatorTemplates$data;
+  readonly " $fragmentSpreads": FragmentRefs<"AddDatasetEvaluatorMenu_codeEvaluatorTemplates">;
 };
 
 const node: ReaderFragment = {
   "argumentDefinitions": [],
   "kind": "Fragment",
   "metadata": null,
-  "name": "AddEvaluatorMenu_codeEvaluatorTemplates",
+  "name": "AddDatasetEvaluatorMenu_codeEvaluatorTemplates",
   "selections": [
     {
       "alias": null,
@@ -74,6 +74,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "840f576ed8c86c9583aac91526b1b0cb";
+(node as any).hash = "9e7943d620b3122b6651d1fb057c34ca";
 
 export default node;
