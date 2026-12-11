@@ -4,7 +4,7 @@ How the end-to-end suite runs in CI, how to read its log, and what an issue for 
 
 ## How it runs
 
-- `.github/workflows/playwright.yaml` has one test job, `e2e-test (<python>, <runner>)`, which runs `pnpm test:e2e` in `js/app`. The scan triages its scheduled run (weekdays at 16:00 UTC) and a manual dispatch, not its push or pull request runs.
+- `.github/workflows/playwright.yaml` has one test job, `e2e-test (<python>, <runner>)`, which runs `pnpm test:e2e` in `js/app`. The scan triages that job in the scheduled run (weekdays at 16:00 UTC) and in a manual dispatch. It leaves out push and pull request runs, which belong to their authors, and the workflow's other jobs, which run no tests.
 - **The nightly differs from a push or pull request run in two ways**, so it can fail on a commit whose other runs passed:
   - It adds the **Firefox** project; the others run Chromium only (`CI_PLAYWRIGHT_SKIP_FIREFOX`). WebKit never runs in CI.
   - It installs Python dependencies with `uv sync --upgrade --extra container`: the newest versions `pyproject.toml` allows, not `uv.lock`. A dependency released upstream can break it with no commit to blame. JavaScript dependencies always come from the lockfile.
@@ -26,7 +26,7 @@ Search the issues, open and closed and beyond `ci-failure`, for the server error
 
 ## The issue
 
-- The scan reads no test IDs from this log, so it tracks the job as a whole: write the key the kickoff gives (`Playwright Tests / e2e-test (…)`) in the Cells line exactly. While an issue with that key is open, later failures of the job start no triage, so list every failing test under Tests, as the summary names it without the line and column (`[firefox] › tests/playground.spec.ts › Playground › <title>`).
+- The kickoff gives this job a key (`Playwright Tests / e2e-test (…)`) for the Cells line. While an issue with that key is open, later failures of the job start no triage, so list every failing test under Tests, as the summary names it without the line and column (`[firefox] › tests/playground.spec.ts › Playground › <title>`).
 - Title: `[ci] `, the cause or the spec, and the project, e.g. `[ci] Playwright nightly: playground.spec.ts drag tests time out on Firefox`.
 - **deterministic**: failed all three attempts here and in each earlier run since some commit or upstream dependency release. **intermittent**: failed here but passed in earlier runs on the same code, or is listed as flaky in other runs; name the mechanism (a race between the UI and the server, a locator that matches before the page settles, state shared between parallel tests on one server).
 - No factory lane takes Playwright issues, so the issue is for a person. Reproduce, from `js/app` after `pnpm install` in `js/`: `CI=1 pnpm exec playwright test --project=<project> tests/<file>.spec.ts -g "<title>"`; `uv sync --upgrade --extra container` first reproduces the nightly's dependencies.

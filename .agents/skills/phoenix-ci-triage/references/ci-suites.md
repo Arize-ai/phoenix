@@ -2,7 +2,9 @@
 
 How the suites that run after a merge are set up, what each matrix cell is, what to read in a job's log, and how to run a failing test the way its cell does. Paths are relative to the repository root.
 
-The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`, of which the scan triages only the integration tests).
+The runs are the **Python All Platforms** nightly (`.github/workflows/python-all-platforms.yml`, weekdays at 19:00 UTC, the only place Windows, macOS and Python 3.15 run) and **Python CI** on a push to `main` (`.github/workflows/python-CI.yml`).
+
+**What the scan leaves out.** Of the nightly, only the `main` cells are triaged: a `version-*` cell tests another branch, which has its own open PR into `main`. Of Python CI, only the `Integration Tests` jobs are triaged.
 
 ## Reading a job's log
 

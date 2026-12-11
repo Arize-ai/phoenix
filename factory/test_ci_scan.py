@@ -243,10 +243,10 @@ def test_the_kickoff_names_the_reference_and_the_keys_to_write() -> None:
     arguments: dict[str, Any] = {"repo": REPO, "run": run, "open_issue_numbers": []}
     text = ci_scan.format_kickoff(failed_jobs=[with_ids], history_table="", **arguments)
     assert "reference for this workflow is `references/ci-suites.md`." in text
-    assert "write its key" not in text
+    assert "Keys of the jobs" not in text
     with_key = FailedJob(job_id=2, name="build", key="Python All Platforms / build")
     text = ci_scan.format_kickoff(failed_jobs=[with_key], history_table="", **arguments)
-    assert "write its key in the Cells line" in text
+    assert "Keys of the jobs the scan tracks as a whole" in text
     assert "- `Python All Platforms / build`" in text
 
 
@@ -383,19 +383,14 @@ def test_the_outcome_lists_a_job_not_wholly_tracked_to_triage(failed_job: Failed
     assert "These jobs also failed" not in text
 
 
-@pytest.mark.parametrize(
-    ("workflow", "other_workflow"),
-    [("Python All Platforms", "Python CI"), ("Python CI", "Python All Platforms")],
-)
-def test_the_outcome_gives_the_scope_of_its_own_workflow(
-    workflow: str, other_workflow: str
-) -> None:
+@pytest.mark.parametrize("workflow", sorted(SUITES))
+def test_the_outcome_limits_the_grader_to_the_listed_jobs(workflow: str) -> None:
     failed_job = FailedJob(job_id=11, name="Integration Tests (3.11)", test_ids=["a.py::test_a"])
     text = ci_scan.format_triage_outcome(
         repo=REPO, run={"id": 7, "name": workflow}, failed_jobs=[failed_job]
     )
-    assert f"({SUITES[workflow].scope})" in text
-    assert SUITES[other_workflow].scope not in text
+    assert "- 11: Integration Tests (3.11)" in text
+    assert "Only the listed jobs are in scope:" in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(

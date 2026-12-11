@@ -69,8 +69,6 @@ class Suite:
     events: tuple[str, ...]
     # A pattern searched for in a failed job's name; only the jobs it finds are triaged.
     jobs: str
-    # Why the run's other failed jobs are out of scope, for the outcome description.
-    scope: str
     # How the scan reads failing test IDs from a job's log: "pytest", or None when it can't,
     # in which case a failed job is tracked as a whole, by its `<workflow> / <job>` key.
     tests: Optional[str]
@@ -90,7 +88,6 @@ SUITES = {
     "Python All Platforms": Suite(
         events=("schedule", "workflow_dispatch"),
         jobs=rf"^[^()]+ \({SCANNED_BRANCH}(,[^()]*)?\)$",
-        scope=f"the nightly's `version-*` cells test other branches, not `{SCANNED_BRANCH}`",
         tests="pytest",
         rerun=True,
         reference="ci-suites.md",
@@ -102,7 +99,6 @@ SUITES = {
     "Python CI": Suite(
         events=("push",),
         jobs=r"^Integration Tests",
-        scope="only Python CI's `Integration Tests` jobs are triaged",
         tests="pytest",
         rerun=False,
         reference="ci-suites.md",
@@ -114,7 +110,6 @@ SUITES = {
     "Playwright Tests": Suite(
         events=("schedule", "workflow_dispatch"),
         jobs=r"^e2e-test",
-        scope="the workflow's other jobs run no tests",
         tests=None,
         rerun=True,
         reference="playwright.md",
@@ -161,8 +156,8 @@ TRIAGE_OUTCOME = (
     "something new, or a new issue per cause that names its tests, the listed cells they failed "
     "in, and the evidence for its classification. Infrastructure failures get no issue or "
     "comment.\n\n"
-    "Only the listed jobs are in scope ({scope}): no issue's Cells names another job, and no "
-    "comment is about one, even when the same test failed there."
+    "Only the listed jobs are in scope: no issue's Cells names another job, and no comment is "
+    "about one, even when the same test failed there."
 )
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
@@ -477,9 +472,8 @@ def format_kickoff(
     if keys := [failed_job.key for failed_job in to_triage if failed_job.key]:
         lines += [
             "",
-            "The scan reads no test IDs from this workflow's logs, so it tracks each of these "
-            "jobs as a whole. In an issue for one, write its key in the Cells line exactly as "
-            "it is here, so that later scans know the failure is tracked:",
+            "Keys of the jobs the scan tracks as a whole (the skill's issue template says "
+            "where a key goes):",
             *(f"- `{key}`" for key in keys),
         ]
     if tracked:
@@ -544,7 +538,6 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
         tracked=tracked_text,
         ci_failure_label=CI_FAILURE_LABEL,
         classification_labels=", ".join(CLASSIFICATION_LABELS),
-        scope=SUITES[run["name"]].scope,
     )
 
 

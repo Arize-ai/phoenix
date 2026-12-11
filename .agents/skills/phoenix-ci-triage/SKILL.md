@@ -33,7 +33,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
    A job that died before its tests ran (`Docker pull failed`, `setup-uv` or `uv sync` failing to download, `The runner has received a shutdown signal`, a cancelled step) is **infrastructure**. A job that ran pytest and failed a lint or type check step (`pyright`, `mypy` in the Phoenix Client, Evals and OTel jobs) is a deterministic break of that check, not a test failure: file it like one, naming the check and the first error.
 
-   Only the jobs the kickoff lists to triage are in scope. The run's other failed jobs were left out on purpose: the nightly's `version-*` cells test other branches, each with its own open PR into `main`, and of Python CI only `Integration Tests` is triaged. Don't triage them, list them in Cells, or comment about them, even when the same test failed there.
+   Only the jobs the kickoff lists to triage are in scope. The run's other failed jobs were left out on purpose; the run's reference says which and why. Don't triage them, list them in Cells, or comment about them, even when the same test failed there.
 
 2. **Look for what is already known.** For each failing test, search the issues, open and closed, beyond `ci-failure`: by test function name, by file, and by the error text. Someone may have filed it in their own words (#12746 and #17807 are examples), or a fix may be open or merged. If a fix merged after the run's commit, say so in a comment rather than filing. A `ci-failure` issue closed as not planned is one the `ci` lane found nothing to change for: if its test fails again, file a new issue that links it and says the failure came back, which is evidence the cause is in the code. An open issue that covers the cause gets a comment only if you have something new: another cell, another run, a different error, the culprit. Add `ci-failure` and the classification label to it if it lacks them.
 
@@ -67,7 +67,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 ## Failure
 
 - Tests: `<test ID>` (one per line, as the suite names it; a pytest ID with `/` path separators even when the log shows `\`)
-- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11); when the kickoff gives a job a key, `<workflow> / <job>`, write the key exactly, since that is how the scan knows the job is tracked>
+- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11); when the kickoff gives a job a key, `<workflow> / <job>`, write the key exactly as given: the scan read no test IDs for that job, and the key is how later scans know its failure is tracked>
 - Run: <run URL> at <short SHA>
 - Classification: deterministic | intermittent
 - Since: first failed in <run URL> at <short SHA>; last passed in <run URL> at <short SHA>  (or: failed in N of the last M runs of this cell)
