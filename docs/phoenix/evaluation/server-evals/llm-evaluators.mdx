@@ -2,6 +2,8 @@
 title: "LLM evaluators"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 An LLM evaluator sends a prompt to a model. The model selects one of the labels that you define, and can explain its choice. Attach an LLM evaluator to a [project](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) or to a [dataset](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
 
 ## Requirements
@@ -47,6 +49,8 @@ The evaluator runs the prompt version that its tag points to. The tag is also na
 - When you save a change to the prompt in the evaluator form, Phoenix saves a new version and moves the tag to it.
 - When you save a new version in the playground, the evaluator keeps its version. To move the tag, select it under **Tags (optional)** when you save.
 - If you delete the tag, the evaluator runs the newest version of the prompt.
+
+<Diagram name="tune-and-promote" title="Test prompt versions on a dataset, then move the tag" wide="680x224" narrow="340x540" />
 
 An edit to an evaluator applies in each project and dataset that uses it. For a project evaluator, the edit also applies to evaluations that wait in the [queue](/docs/phoenix/evaluation/project-evaluators/monitor#queue).
 

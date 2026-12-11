@@ -1,0 +1,151 @@
+/* Shared styles for docs diagrams. diagrams.mjs inlines this file into each
+   diagram when it builds, so a published diagram is one self-contained HTML file.
+   Colors are the docs' own tokens from docs/style.css, one set per theme. */
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap");
+
+:root {
+  --sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-theme="light"] {
+  /* Matches the docs page, so the browser keeps the iframe transparent. */
+  color-scheme: light;
+  --t1: #08090a;
+  --t2: #2b2d31;
+  --t3: #565a62;
+  --line: rgba(8, 9, 10, 0.18);
+  --line-soft: rgba(8, 9, 10, 0.08);
+  --surface: #f7f7f8;
+  --chip: #e9eaec;
+  --accent: #00769e;
+  --accent-soft: #e7f3fd;
+  --accent-line: rgba(0, 157, 210, 0.55);
+  --mark: #08090a;
+  --mark-line: rgba(8, 9, 10, 0.32);
+  --wait: #54300a;
+  --wait-soft: #fbeee0;
+  --wait-line: rgba(90, 50, 0, 0.3);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --t1: #ffffff;
+  --t2: #d5d7db;
+  --t3: #a1a4ab;
+  --line: rgba(194, 196, 234, 0.2);
+  --line-soft: rgba(194, 196, 234, 0.08);
+  --surface: #151616;
+  --chip: #1e2226;
+  --accent: #39c7ff;
+  --accent-soft: #122f3b;
+  --accent-line: rgba(57, 199, 255, 0.45);
+  --mark: #ffffff;
+  --mark-line: rgba(255, 255, 255, 0.35);
+  --wait: #ffc98a;
+  --wait-soft: #2a1b0a;
+  --wait-line: rgba(255, 201, 138, 0.35);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#stage > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+svg text {
+  font-family: var(--sans);
+  fill: var(--t1);
+}
+
+/* Type: four roles, no other sizes. */
+svg .label {
+  font-size: 14px;
+  font-weight: 500;
+}
+svg .body {
+  font-size: 13px;
+  fill: var(--t2);
+}
+svg .kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  fill: var(--t3);
+}
+svg .chip-text {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  fill: var(--t3);
+}
+
+/* Shapes. */
+svg .box {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+svg .rule {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+svg .chip {
+  fill: var(--chip);
+}
+
+/* The pause control. Animations that run longer than five seconds need one. */
+.toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--t3);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 0.2s;
+  display: grid;
+  place-items: center;
+}
+.toggle:hover,
+.toggle:focus-visible {
+  opacity: 1;
+  color: var(--t1);
+}
+.toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.toggle svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+:root[data-still] .toggle {
+  display: none;
+}
+
+.marker {
+  fill: var(--mark);
+}

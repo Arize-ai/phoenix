@@ -3,6 +3,8 @@ title: "Project evaluators"
 sidebarTitle: "Overview"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. Add them on the **Evaluators** tab of the project. Phoenix saves each result as an annotation.
 
 <Frame>
@@ -28,11 +30,15 @@ flowchart LR
 | Trace | One request, from the first step to the final answer. | `task-completed` checks that the agent did what the customer asked. |
 | Session | A whole conversation. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
 
+<Diagram name="evaluation-targets" title="What span, trace, and session evaluators read" wide="680x256" narrow="340x486" />
+
 A trace evaluator reads the request and the final answer, not the steps in between. To check one step, use a span evaluator. For the fields that each target can read, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
 
 ## Evaluation delay
 
 Phoenix evaluates a span shortly after it arrives. It cannot tell when a trace or a conversation is finished. Instead, it waits until no new activity arrives for a set time, the evaluation delay, and then evaluates once. The default is 5 minutes.
+
+<Diagram name="evaluation-delay" title="When project evaluators run on spans, traces, and sessions" wide="680x300" narrow="340x272" />
 
 Set the delay longer than the longest pause that you expect. For example, with the default, a support conversation that pauses for 10 minutes is evaluated during the pause. The messages after the pause are not evaluated.
 

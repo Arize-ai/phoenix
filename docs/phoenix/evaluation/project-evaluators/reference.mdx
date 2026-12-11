@@ -3,6 +3,8 @@ title: "Project evaluator reference"
 sidebarTitle: "Reference"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 ## Settings
 
 | Setting | API field | Values | Default | Editable |
@@ -20,6 +22,8 @@ sidebarTitle: "Reference"
 In the UI, a new span evaluator starts with the filter `parent_id is None`. In the API, the filter is empty unless you set it.
 
 Sampling selects the same data for every evaluator. With the same filter, the data that a 20% evaluator selects is a subset of the data that a 60% evaluator selects. As a result, you can compare evaluators on the same data.
+
+<Diagram name="sampling" title="How sampling selects the same data for every evaluator" wide="680x224" narrow="340x236" />
 
 ## Evaluator input
 
