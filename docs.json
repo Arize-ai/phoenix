@@ -185,23 +185,12 @@
                     "root": "docs/phoenix/evaluation/project-evaluators/overview",
                     "pages": [
                       "docs/phoenix/evaluation/project-evaluators/overview",
-                      "docs/phoenix/evaluation/project-evaluators/evaluation-targets",
                       "docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator",
-                      "docs/phoenix/evaluation/project-evaluators/decision-evaluators",
-                      "docs/phoenix/evaluation/project-evaluators/test-an-evaluator",
                       "docs/phoenix/evaluation/project-evaluators/monitor",
-                      "docs/phoenix/evaluation/project-evaluators/find-issues",
-                      "docs/phoenix/evaluation/project-evaluators/correlate-metrics",
-                      "docs/phoenix/evaluation/project-evaluators/manage-from-code",
                       "docs/phoenix/evaluation/project-evaluators/reference"
                     ]
                   },
-                  {
-                    "group": "Dataset evaluators",
-                    "pages": [
-                      "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators"
-                    ]
-                  }
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators"
                 ]
               },
               {
@@ -222,7 +211,6 @@
               {
                 "group": "Evaluate in CI",
                 "pages": [
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
                   "docs/phoenix/evaluation/integrations/pytest",
                   "docs/phoenix/evaluation/integrations/vitest-jest"
                 ]
@@ -1575,6 +1563,7 @@
           {
             "group": "12.2026",
             "pages": [
+              "docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions",
               "docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators"
             ]
           },
@@ -1927,6 +1916,10 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest",
+      "destination": "/docs/phoenix/evaluation/integrations/pytest"
+    },
     {
       "source": "/docs/phoenix/tracing/how-to-tracing",
       "destination": "/docs/phoenix/tracing/llm-traces"

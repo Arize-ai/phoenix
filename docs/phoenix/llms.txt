@@ -13,6 +13,7 @@
 
 - [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted, or run px setup on an existing app
 - [Observe](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript
+- [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the tracing quickstart project and find incorrect answers
 - [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
 
 ## Learn (Phoenix Academy)
@@ -52,7 +53,7 @@
 
 - [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests in Phoenix and choose assertions for code and model requirements.
 
-- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Manually evaluate captured runs, review judgments, and add useful cases to the test set.
+- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Judge new runs with a project evaluator, review the judgments, and add useful cases to the test set.
 
 ## Tracing
 
@@ -128,8 +129,8 @@
 
 ### Running Evals as Tests
 
-- [pytest Integration](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Write LLM evaluations as pytest tests that run in CI and record results to Phoenix
-- [Vitest / Jest Integration](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Write LLM evaluations as Vitest or Jest tests that gate CI and record results to Phoenix
+- [Evaluate in CI with pytest](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Record pytest tests as Phoenix experiments and fail CI on failed tests
+- [Evaluate in CI with Vitest and Jest](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Record Vitest or Jest tests as Phoenix experiments and fail CI on failed tests or acceptance criteria
 
 ### Tutorials
 
@@ -143,10 +144,14 @@
 
 ### Server-Side Evaluations
 
-- [Server Evals Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Attach evaluators to datasets so they run server-side on every Playground experiment
-- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Configure LLM-as-judge evaluators server-side
-- [Server Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Write custom Python or TypeScript evaluators that Phoenix runs in a managed sandbox
-- [Server Eval Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map span attributes to server-side evaluator input variables
+- [Server Evaluators Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Evaluators that Phoenix runs, attached to a project or a dataset
+- [Project Evaluators Overview](https://arize.com/docs/phoenix/evaluation/project-evaluators/overview): Evaluate new spans, traces, and sessions as they arrive in a project
+- [Add a Project Evaluator](https://arize.com/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): Choose an evaluator, set the target, filter, sampling, and evaluation delay, and map inputs
+- [Monitor Project Evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor): Queue stats, evaluator statuses, results, comparing two evaluators, and clearing the queue
+- [Project Evaluator Reference](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference): Settings, evaluator input fields, results, retries, permissions, server settings, API and CLI
+- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Evaluators that send a prompt to a model and save the label it selects
+- [Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Python or TypeScript evaluators that Phoenix runs in a sandbox
+- [Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map evaluator inputs to paths in span, trace, session, or dataset example fields
 
 ### Pre-built Evaluators — Individual Pages
 
@@ -203,10 +208,9 @@
 - [Run experiments in the UI](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): Run a prompt on a dataset from the Playground, then filter, compare, and review experiments
 - [Run experiments via the SDK](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): Run task functions against datasets with evaluators in code
 - [Using Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators): Configure code and LLM evaluators for experiments
-- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Attach evaluators to datasets for automatic scoring
+- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Evaluators that score playground experiments on a dataset
 - [Repetitions](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions): Run multiple iterations for statistical confidence
 - [Splits](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/splits): Organize datasets into train/test/validation splits
-- [Eval CI with pytest](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest): Run evals as pytest tests with arize-phoenix-client[pytest], recorded as experiments and gating CI
 - [Evaluate a Prompt Change in Code](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change): Compare two code-based prompts in an experiment with a deterministic evaluator and no LLM key
 - [Run Experiments in the Background](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background): Start Playground experiments that keep running after you close the browser
 
@@ -232,7 +236,8 @@
 ### How-to
 
 - [Configure AI Providers](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers): Set up LLM providers for playground
-- [Using the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Test variations, view traces, evaluate prompts
+- [Use the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Run, compare, and test prompts and decisions, over datasets and with evaluators
+- [Create a Decision](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision): Create, version, tag, and test a decision, and use it as an evaluator
 - [Create a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt): Save prompts with templates, parameters, tools
 - [Test a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/test-a-prompt): Test with dataset examples or custom inputs
 - [Tag a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt): Tag prompts for deployment control across environments
@@ -574,7 +579,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix Client Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/annotations): Attach span, session, and document annotations via @arizeai/phoenix-client
 - [Phoenix Client Datasets (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets): Create and inspect datasets via @arizeai/phoenix-client
 - [Phoenix Client Document Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/document-annotations): Log document-level annotations for RAG evaluation via @arizeai/phoenix-client
-- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Manage evaluator definitions and bind them to datasets and projects via @arizeai/phoenix-client
+- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Create evaluators and add them to projects and datasets via @arizeai/phoenix-client
 - [Phoenix Client Experiments (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments): Run experiments via @arizeai/phoenix-client
 - [Phoenix Client Model Providers (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers): List the model providers a Phoenix server allows with getModelProviders
 - [Phoenix Client Prompts (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/prompts): Manage prompts via @arizeai/phoenix-client
@@ -604,7 +609,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix OTEL Context Attributes (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/context-attributes): Propagate session, user, metadata, prompt template, and custom attributes in @arizeai/phoenix-otel
 - [Phoenix OTEL Manual Spans (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/manual-spans): Build raw spans, OpenInference attributes, and redaction with `OITracer`
 - [OpenInference Core (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-openinference-core): Semantic conventions and span utilities via @arizeai/openinference-core
-- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Fetch docs, manage traces, and run experiments from the terminal
+- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Query traces, datasets, experiments, and prompts, and manage evaluators from the terminal
 
 ### REST API
 
@@ -937,6 +942,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [11.23.2026: Breaking Change: Decision and Embedding Model Costs](https://arize.com/docs/phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs): Upgrade to Phoenix 22 cost tracking for decision and embedding spans; judge TypeScript evals with Gemini Decisions API
 - [11.25.2026: Two-Lane Experiment Compare](https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare): Compare experiments side by side against a pinned baseline and diagnose CLI connections with px setup doctor
 - [12.08.2026: Multi-Criteria Classification Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators): Judge several criteria in one TypeScript evaluator call, detect sentiment and language, and upload datasets with px
+- [Phoenix 23: Project Evaluators and Decisions](https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions): Run evaluators on new spans, traces, and sessions; save decisions; compare evaluators in the playground
 
 ### 2025
 
