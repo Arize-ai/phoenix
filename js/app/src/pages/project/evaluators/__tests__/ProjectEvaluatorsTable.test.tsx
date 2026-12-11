@@ -73,6 +73,7 @@ import type { EvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/pro
 import { getEvaluatorScoreWindow } from "@phoenix/pages/project/evaluators/projectEvaluatorScoreWindow";
 import { projectEvaluatorsLoaderGQL } from "@phoenix/pages/project/evaluators/projectEvaluatorsLoader";
 import { ProjectEvaluatorsTable } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsTable";
+import { ProjectEvaluatorsColumnSelector } from "@phoenix/pages/project/evaluators/ProjectEvaluatorsToolbar";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { fetchRelay } from "@phoenix/RelayEnvironment";
 
@@ -1061,6 +1062,105 @@ function readCostCells() {
     })
   );
 }
+
+describe("ProjectEvaluatorsTable column order", () => {
+  const SHOWN_COLUMN_IDS = ["status", "queue", "kind", "updatedAt"];
+
+  function storeTablePreferences({ columnOrder }: { columnOrder?: string[] }) {
+    localStorage.setItem(
+      PROJECT_EVALUATORS_TABLE_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          columnVisibility: Object.fromEntries(
+            HIDDEN_COLUMN_IDS.filter(
+              (columnId) => !SHOWN_COLUMN_IDS.includes(columnId)
+            ).map((columnId) => [columnId, false])
+          ),
+          ...(columnOrder ? { columnOrder } : {}),
+        },
+        version: 1,
+      })
+    );
+  }
+
+  async function readHeaderLabels() {
+    const stream = createStreamingMultipartResponse();
+    authFetchMock.mockResolvedValueOnce(stream.response);
+    await renderTable();
+    stream.sendPart(makeInitialPart({ root: "project", indexes: [1] }));
+    stream.sendPart(makeScoresPart({ indexes: [1], meanScore: 0.75 }));
+    stream.end();
+    await settle();
+    return [...container.querySelectorAll("thead th")].map((header) =>
+      (header.textContent ?? "").startsWith("results")
+        ? "results"
+        : header.textContent
+    );
+  }
+
+  it("leads with the name, status and results by default", async () => {
+    storeTablePreferences({});
+    expect(await readHeaderLabels()).toEqual([
+      "name",
+      "status",
+      "results",
+      "in queue",
+      "kind",
+      "last updated",
+    ]);
+  });
+
+  it("lists the columns in the Columns menu in the table's default order", async () => {
+    act(() => {
+      root.render(
+        <ThemeProvider themeMode="light">
+          <ProjectEvaluatorsTableProvider>
+            <ProjectEvaluatorsColumnSelector />
+          </ProjectEvaluatorsTableProvider>
+        </ThemeProvider>
+      );
+    });
+    await userEvent
+      .setup()
+      .click(container.querySelector("button") as HTMLButtonElement);
+    expect(
+      [...document.body.querySelectorAll("li")].map((row) => row.textContent)
+    ).toEqual([
+      "name",
+      "status",
+      "results",
+      "in queue",
+      "eval time share",
+      "lag p95",
+      "failure rate",
+      "kind",
+      "prompt / decision",
+      "model",
+      "total cost",
+      "avg cost / evaluation",
+      "language",
+      "sandbox",
+      "target",
+      "filter",
+      "sampling",
+      "last updated",
+    ]);
+  });
+
+  it("keeps an order the user saved before the default changed", async () => {
+    storeTablePreferences({
+      columnOrder: ["name", "status", "queue", "kind", "results", "updatedAt"],
+    });
+    expect(await readHeaderLabels()).toEqual([
+      "name",
+      "status",
+      "in queue",
+      "kind",
+      "results",
+      "last updated",
+    ]);
+  });
+});
 
 describe("ProjectEvaluatorsTable cost columns", () => {
   /** Rows of each kind; only the traced LLM and decision evaluators' costs are measured. */
