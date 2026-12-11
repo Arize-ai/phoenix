@@ -132,7 +132,7 @@ new DaytonaA11yUnavailableError(
 `DaytonaServiceUnavailableError`.`constructor`
 ## DaytonaAuthenticationError
 
-Authentication failed — missing or invalid credentials (HTTP 401).
+A Daytona service did not accept the request's credentials (HTTP 401).
 
 **Properties**:
 
@@ -151,6 +151,8 @@ Authentication failed — missing or invalid credentials (HTTP 401).
 - `statusCode?` _number_
     - _Inherited from_: `DaytonaError.statusCode`
 
+
+Usually the API key or token is missing, invalid or expired.
 
 **Extends:**
 

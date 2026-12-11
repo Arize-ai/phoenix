@@ -100,6 +100,10 @@ static fromDockerfile(path: string, options?: {
 
 Creates an Image from an existing Dockerfile.
 
+The Dockerfile's directory is the build context. Like Docker, files excluded by
+`<Dockerfile name>.dockerignore` next to the Dockerfile, or else by `.dockerignore` in the
+context, are not uploaded.
+
 **Parameters**:
 
 - `path` _string_ - The path to the Dockerfile.
@@ -210,7 +214,8 @@ Extends an image with arbitrary Dockerfile-like commands.
 **Parameters**:
 
 - `dockerfileCommands` _string\[\]_ - The commands to add to the Dockerfile.
-- `contextDir?` _string_ - The path to the context directory.
+- `contextDir?` _string_ - The path to the context directory. Files excluded by its
+    `.dockerignore` are not uploaded.
 - `options?` _###### strictContext?_ - `boolean`
 
 
@@ -413,6 +418,8 @@ Represents a context file to be added to the image.
 **Properties**:
 
 - `archivePath` _string_ - The path inside the archive file in object storage.
+- `dockerignorePath?` _string_ - The `.dockerignore` of the build context the source belongs to.
+    Entries it excludes are not uploaded.
 - `sourcePath` _string_ - The path to the source file or directory.
 ## PipInstallOptions
 

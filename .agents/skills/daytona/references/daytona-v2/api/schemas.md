@@ -937,6 +937,7 @@ API health and build identity.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
+| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
 | `created_at` | string (date-time) | Yes | When the image was created. |
@@ -1687,6 +1688,7 @@ The caller's regions.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `default_region_id` | string \| null | Yes | ID of the caller's default region: the project's default region, else the organization's, else the platform's. A client sends a create that names no region to this region's `api_base_url`. `null` when that region is not listed. |
+| `default_region_pinned` | boolean | Yes | Whether a create that names no region is placed in the default region. `true` when the project or organization sets one. `false`: the create is placed in a region that accepts automatic placement. |
 | `regions` | array of [Region](#region) | Yes | Every listed region in tree order: Earth first, then each region followed by the regions inside it. |
 
 ## RegionMultiplierList
@@ -2739,6 +2741,7 @@ CPU defaults for one included region.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
+| `automatic_placement` | boolean | Yes | Whether a create can be placed in this region without naming it: one that names no region (when no default region is pinned) or names a region that contains this one. `false`: only a create that names this region lands here. Not a health or capacity signal. |
 | `default_arch` | [CpuArchitecture](#cpuarchitecture) | Yes | Default CPU architecture for an unhinted create. |
 | `default_type` | string \| null | No | Default CPU type for an unhinted create, when configured. |
 | `id` | string | Yes | Region identifier. |
@@ -2826,6 +2829,7 @@ An image with its pagination cursor.
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `anonymous` | boolean | Yes | Whether the image has no permanent name. |
+| `base_image` | string \| null | No | The base image reference of the final stage of the Dockerfile, as written in its `FROM`. Null for an image that was not built from a Dockerfile, for a Dockerfile image built before this field existed, and for a base reference that the API does not store. |
 | `bytes` | integer (int64) \| null | No | The image size in bytes, or null until the build completes. |
 | `class` | string | Yes | The sandbox class supported by the image. |
 | `created_at` | string (date-time) | Yes | When the image was created. |

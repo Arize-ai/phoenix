@@ -2,6 +2,8 @@
 
 ## Contents
 
+- [SandboxMcpService](#sandboxmcpservice)
+- [AsyncSandboxMcpService](#asyncsandboxmcpservice)
 - [Sandbox](#sandbox)
 - [AsyncSandbox](#asyncsandbox)
 - [SandboxEventsConfig](#sandboxeventsconfig)
@@ -23,6 +25,72 @@
 - [SandboxWaitState](#sandboxwaitstate)
 - [SandboxClass](#sandboxclass)
 - [MacBootMode](#macbootmode)
+
+## SandboxMcpService
+
+```python
+class SandboxMcpService()
+```
+
+Create sandbox-scoped MCP connections for an agent framework.
+
+#### SandboxMcpService.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### SandboxMcpService.endpoint
+
+```python
+def endpoint(*, ttl_seconds: int | None = None) -> McpEndpoint
+```
+
+Mint a Sandbox MCP endpoint, optionally valid for up to 3,600 seconds.
+
+With no lifetime, the deployment's default applies (normally one hour).
+The sandbox's region must serve the Sandbox MCP at its toolbox URL
+plus `/mcp`; a region without it answers 403 or 404. Explicit `toolbox:exec` and `toolbox:fs` operations
+select all eight tools, without granting private preview ports or the
+bare `toolbox` wildcard. A token's operations decide which tools the
+agent sees; mint a token with either operation for a narrower agent.
+
+Call this again before `expires_at` for a longer run. Agent frameworks
+should set a tool-approval policy and the recommended 660-second client
+timeout; annotations alone do not enforce approval.
+
+## AsyncSandboxMcpService
+
+```python
+class AsyncSandboxMcpService()
+```
+
+Create sandbox-scoped MCP connections for an agent framework.
+
+#### AsyncSandboxMcpService.\_\_init\_\_
+
+```python
+def __init__() -> None
+```
+
+#### AsyncSandboxMcpService.endpoint
+
+```python
+async def endpoint(*, ttl_seconds: int | None = None) -> McpEndpoint
+```
+
+Mint a Sandbox MCP endpoint, optionally valid for up to 3,600 seconds.
+
+With no lifetime, the deployment's default applies (normally one hour).
+The sandbox's region must serve the Sandbox MCP at its toolbox URL
+plus `/mcp`; a region without it answers 403 or 404. Explicit `toolbox:exec` and `toolbox:fs` operations
+select all eight tools, without granting private preview ports or the
+bare `toolbox` wildcard. A token's operations decide which tools the
+agent sees; mint a token with either operation for a narrower agent.
+
+Call this again before `expires_at` for a longer run. Agent frameworks
+should set a tool-approval policy and the recommended 660-second client
+timeout; annotations alone do not enforce approval.
 
 ## Sandbox
 
@@ -907,6 +975,15 @@ def mac_boot_mode() -> Optional[MacBootMode]
 
 macOS only: how the sandbox resumed, as reported by the API, or None.
 
+#### Sandbox.mcp
+
+```python
+@property
+def mcp() -> SandboxMcpService
+```
+
+Sandbox MCP connections for agent frameworks.
+
 #### Sandbox.memory
 
 ```python
@@ -1522,6 +1599,15 @@ Docker Engine status inside the sandbox; see `AsyncDockerService`.
 @property
 def ports() -> AsyncPortsService
 ```
+
+#### AsyncSandbox.mcp
+
+```python
+@property
+def mcp() -> AsyncSandboxMcpService
+```
+
+Sandbox MCP connections for agent frameworks.
 
 #### AsyncSandbox.volumes
 

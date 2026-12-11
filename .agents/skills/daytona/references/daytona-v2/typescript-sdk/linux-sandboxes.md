@@ -55,7 +55,7 @@ const sandbox = await daytona.v2.create()
 | **Parameter** | **Description** |
 | --- | --- |
 | `cpuArch` | Sets the CPU architecture.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `amd64` or `arm64` |
-| `cpuType` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
+| `cpuType` | Sets the preferred CPU type and the CPU architecture, and the sandbox sees the processor features of that type on any host that runs it.<br />**Default:** the region's default CPU type when no CPU architecture is set, otherwise any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
 | `createTimeoutSeconds` | Sets how many seconds the sandbox has to reach running before it is deleted.<br />**Default:** `3600`<br />**Minimum:** `1`<br />**Maximum:** `86400`<br />**Value:** `-1` for the maximum |
 | `env` | Sets environment variables inside the sandbox.<br />**Format:** names of 1 to 256 letters, digits, and underscores that do not start with a digit, RLP_, or DAYTONA_, other than DAYTONA_API_URL, DAYTONA_OTEL_ENDPOINT, and DAYTONA_DOCKER_START, and values of at most 64 KiB |
 | `idempotencyKey` | Makes a retried create return the same sandbox.<br />**Default:** a key derived from name if set, otherwise a new key for each call<br />**Minimum:** 1 character<br />**Maximum:** 256 characters<br />**Format:** printable ASCII, with no leading or trailing space |
@@ -74,7 +74,7 @@ const sandbox = await daytona.v2.create()
 | `networkPolicy.allowCidrs` | Allows egress to IPv4 addresses or CIDR blocks, on any port.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** public IPv4 addresses or CIDR blocks |
 | `persistent` | Keeps the disk across stop and start, and the memory across pause and resume.<br />**Default:** `false` |
 | `ports` | Forwards inbound ports to the sandbox.<br />**Maximum:** 32 mappings<br />**Format:** objects with a port from `1` to `65535` and a proto of `tcp` or `udp`, which defaults to `tcp` |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `resources` | Sets the guaranteed and maximum CPU, memory, and disk of the sandbox. |
 | `resources.cpu` | Sets the guaranteed CPU in cores.<br />**Default:** one core per 8 GiB of guaranteed memory, at least `0.5`<br />**Minimum:** `0.125`<br />**Maximum:** the CPU limit |
 | `resources.memory` | Sets the guaranteed memory in GiB.<br />**Default:** `1`<br />**Minimum:** `0.5`<br />**Maximum:** the memory limit |
@@ -146,7 +146,7 @@ const sandbox = await daytona.v2.create({ cpuType: 'zen5' })
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `cpuType` | Sets the CPU type, which also sets the CPU architecture.<br />**Default:** any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
+| `cpuType` | Sets the preferred CPU type and the CPU architecture, and the sandbox sees the processor features of that type on any host that runs it.<br />**Default:** the region's default CPU type when no CPU architecture is set, otherwise any CPU type of the CPU architecture<br />**Format:** the ID of a [CPU type](#cpu-types) |
 
 ##### List CPU types
 
@@ -164,7 +164,7 @@ daytona cpu-type list --region us-east-ash-1
 
 | **Flag** | **Description** |
 | --- | --- |
-| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
+| `--region` | Checks availability in one region.<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 **API:**
 
@@ -180,7 +180,7 @@ curl 'https://api.daytona.com/cpu-catalog?region_ids=us-east-ash-1' \
 
 | **Field** | **Description** |
 | --- | --- |
-| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `us-east-iad-2` |
+| `region_ids` | Sets the regions to check availability in.<br />**Default:** every region that the answering workload cell hosts<br />**Maximum:** 64 region IDs<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 
 ## Resources
 

@@ -16,6 +16,7 @@ Use authentication to give each program the access of one project and no more. T
 - [Authenticate the SDK](#authenticate-the-sdk)
 - [Authenticate the CLI](#authenticate-the-cli)
 - [Authenticate API requests](#authenticate-api-requests)
+- [Credentials](#credentials)
 
 ## Get an API key
 
@@ -38,6 +39,11 @@ Environment variables are named values that a process inherits from the process 
 | **`DAYTONA_API_KEY`**     | Your Daytona API key. <br /> Required unless `DAYTONA_JWT_TOKEN` is set                     |
 | **`DAYTONA_JWT_TOKEN`**   | The OIDC token of a signed-in user instead of an API key, [exchanged](./api-keys.md#exchange-a-token) for a project token. <br /> Optional; needs `DAYTONA_PROJECT_ID` |
 | **`DAYTONA_PROJECT_ID`**  | The project a JWT is scoped to. <br /> Required with `DAYTONA_JWT_TOKEN`                   |
+| **`DAYTONA_ORG`**         | The organization ID or name that CLI commands act in, in place of the one saved in the profile. <br /> Optional; overridden by `--org` |
+| **`DAYTONA_PROJECT`**     | The project ID or name that CLI commands act in, in place of the one saved in the profile. <br /> Optional; overridden by `--project` |
+| **`DAYTONA_PROFILE`**     | The saved [CLI profile](#profiles) to use, which must exist. <br /> Optional; overridden by `--profile` |
+| **`DAYTONA_YES`**         | Confirms the CLI commands that ask first, as `--yes` does, when set to `1` or `true`. <br /> Optional |
+| **`DAYTONA_CONFIG_DIR`**  | The directory where the CLI keeps profiles, credentials, and settings. <br /> Optional; defaults to `$XDG_CONFIG_HOME/daytona`, then `~/.config/daytona` |
 
 **.env:**
 
@@ -94,7 +100,7 @@ const sandbox = await daytonaWithConfig.v2.create({ region: 'earth' })
 | `apiKey` | Sets the API key that authenticates the client.<br />**Default:** the DAYTONA_API_KEY environment variable |
 | `jwtToken` | Sets the OIDC token of a signed-in user in place of an API key.<br />**Default:** the DAYTONA_JWT_TOKEN environment variable |
 | `projectId` | Sets the project that the JWT is scoped to.<br />**Default:** the DAYTONA_PROJECT_ID environment variable |
-| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
+| `region` | Sets the region.<br />**Default:** the project's default region, then the organization's, then `earth`<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `requestTimeoutSeconds` | Sets the time limit of one request in seconds.<br />**Default:** `60`<br />**Value:** `0` for no limit |
 
 ### Close the client
@@ -211,3 +217,20 @@ Authenticate API requests to prove which caller sends each of them. A bearer tok
 curl 'https://api.daytona.com/sandboxes' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
+
+## Credentials
+
+Bearer credentials are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
+
+| **Credential**                                                                  | **Scope**                | **Description**                                                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| [**Project API key**](./api-keys.md)                                           | One project              | Authenticates the SDKs, the CLI, the API, and the toolbox within its scopes, until it expires or is revoked.                     |
+| [**Service account key**](./api-keys.md#create-a-service-account-key)          | One project              | A project API key that a service account owns, so it does not depend on the person who created it.                              |
+| [**Organization API key**](./api-keys.md#organization-api-keys)                | One organization         | Authenticates the requests at the level of an organization, such as audit logs and dedicated regions.                            |
+| **Session token**                                                               | One signed-in user       | Acts as its person in the dashboard and the CLI, and on the management requests that only a person may send.                     |
+| [**Platform token**](./api-keys.md#exchange-a-token)                           | One project or organization | A token of five minutes that a session token is exchanged for: a project token is accepted wherever a project API key is, and an organization token reads analytics. |
+| [**Sandbox access token**](./operations.md#create-an-access-token)             | One sandbox              | Grants only the toolbox, desktop, SSH, and lifecycle operations it was created with, for up to 24 hours.                         |
+| [**Preview token**](./preview.md#authenticate-requests)                        | One sandbox              | Opens the private preview URLs of the sandbox, sent in a header with each request.                                               |
+| [**Signed preview URL**](./preview.md#create-signed-preview-urls)              | One port of one sandbox  | Carries its own token in the address, so anyone with the link reaches the port until it expires or is revoked.                   |
+| [**Registration token**](./bring-your-own-compute.md#create-a-registration-token) | One BYOC region       | Lets a host join the region and receive credentials of its own.                                                                  |
+| [**Proxy token**](./bring-your-own-compute.md#create-a-proxy-token)            | One BYOC region          | Authenticates the proxy of the region to the platform.                                                                           |

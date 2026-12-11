@@ -62,7 +62,7 @@ const sandbox = await daytona.v2.create({
 | `networkPolicy.blockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with allowDomains, otherwise `false` |
 | `networkPolicy.allowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](#domain-allow-list-format) |
 | `networkPolicy.allowCidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format) |
-| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** url and credentialsSecret |
 | `networkPolicy.outboundProxy.url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `networkPolicy.outboundProxy.credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
@@ -165,7 +165,7 @@ const sandbox = await daytona.v2.create({
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentialsSecret |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** url and credentialsSecret |
 | `networkPolicy.outboundProxy.url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `networkPolicy.outboundProxy.credentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
@@ -269,7 +269,7 @@ console.log(updated.status) // pending until the sandbox applies it
 | **Parameter** | **Description** |
 | --- | --- |
 | `networkPolicy` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** blockAll, allowDomains, allowCidrs, and outboundProxy, as at [create](#create-sandboxes-with-network-restrictions) |
-| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
+| `networkPolicy.outboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** url and credentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
 | `ifMatch` | Sets the revision token of the policy that the update replaces.<br />**Required**<br />**Format:** the etag field of the last get or update |
 
 ### Reset network policy

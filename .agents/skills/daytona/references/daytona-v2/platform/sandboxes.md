@@ -105,6 +105,12 @@ Capacity is the hardware that is kept ready to run sandboxes, sold in tiers that
 | [**Preemptible**](../python-sdk/preemption.md#spot-sandboxes)   | ✓         | ✓           | ✗         | ✗       |
 | [**Reservation**](../python-sdk/macos-sandboxes.md#reserve-a-mac) | ✗       | ✗           | ✓         | ✗       |
 
+**On-demand** capacity is hardware held for the sandboxes placed on it, so an on-demand sandbox keeps its resources until it is deleted. It is the capacity of every Linux, Windows, and GPU sandbox that does not ask for another, and it is billed per second while the sandbox runs. A create lands on it whenever a host in the region has room.
+
+**Preemptible** capacity, known as spot capacity, is spare hardware sold at a lower price that the platform takes back from a running sandbox when on-demand sandboxes need it. A spot sandbox is reclaimed without warning, and newer spot sandboxes go before older ones. The capacity is chosen when the sandbox is created and never changes.
+
+**Reservation** capacity is the exclusive use of a whole Mac by one organization for a fixed period, so no other workload competes for it. A reservation is paid per 24-hour period when each period starts, whether sandboxes run on the Mac or not, and it can renew on its own. macOS sandboxes run only on reserved Macs, and a create can buy the reservation it needs.
+
 ### GPU models
 
 GPU models are the types of GPU, defined by their chip and memory. A model decides how fast a sandbox runs GPU work, such as training and inference, and how large a model fits in its memory.
@@ -140,15 +146,21 @@ Operating systems are the software that manages the processor, memory, files, an
 | [**macOS**](../python-sdk/macos-sandboxes.md)     | macOS                |
 | [**GPU**](./gpu-sandboxes.md)         | Linux                |
 
-### Base images
+### Kernel
 
-Base images are general-purpose images that combine an operating system with the language runtimes and command-line tools that programs call most often. One shared base gives every sandbox started from it the same tools.
+A kernel is the core of an operating system, which manages the processor, memory, and devices, and which every program calls for files, processes, and network access. A program that needs a kernel feature runs only on a kernel that was built with that feature.
 
-| **Base image**                             | **Contents**                                                                  |
-| ------------------------------------------ | ----------------------------------------------------------------------------- |
-| [**Linux**](../python-sdk/images.md#linux-base-image) | Debian 13, Python 3.12, curl, jq, ripgrep, tmux, and other command-line tools |
-| [**Windows**](../python-sdk/images.md#windows-images) | Windows Server 2022                                                           |
-| [**macOS**](../python-sdk/images.md#macos-images)     | macOS 26.6.2, Xcode 26.6, Homebrew, and Python 3.14                           |
+| **Sandbox**                            | **Kernel**                   |
+| -------------------------------------- | ---------------------------- |
+| [**Linux**](../python-sdk/linux-sandboxes.md)     | Linux 6.18                   |
+| [**Windows**](./windows-sandboxes.md) | Windows NT, build 20348      |
+| [**macOS**](../python-sdk/macos-sandboxes.md)     | XNU, Darwin 25               |
+
+**Linux** sandboxes run a Linux kernel of the 6.18 long-term series that belongs to each sandbox alone, and every Linux sandbox has the same one, whichever image it starts from. It runs containers and firewalls inside a sandbox without a virtual machine of their own. Nested virtual machines do not run, because the kernel gets no hardware virtualization from the host.
+
+**Windows** sandboxes run the Windows NT kernel of Windows Server 2022, the same kernel that Windows Server runs on a physical server. Programs built for Windows Server 2022 run on it unchanged. Every Windows sandbox starts with the kernel of the Windows base image, and an image captured from a Windows sandbox keeps the kernel it had.
+
+**macOS** sandboxes run XNU, the kernel of macOS, which macOS 26 ships as Darwin 25. It runs as a guest of Apple's Virtualization framework on Apple silicon, so programs built for macOS on Apple silicon run on it unchanged. Every macOS sandbox starts with the kernel of the macOS base image.
 
 ### Desktop
 
@@ -160,6 +172,16 @@ A desktop is the graphical interface of an operating system, operated with a mou
 | [**Windows**](./windows-sandboxes.md) | Remote desktop (RDP)    |
 | [**macOS**](../python-sdk/macos-sandboxes.md)     | VNC                     |
 | [**GPU**](./gpu-sandboxes.md)         |                         |
+
+### Base images
+
+Base images are general-purpose images that combine an operating system with the language runtimes and command-line tools that programs call most often. One shared base gives every sandbox started from it the same tools.
+
+| **Base image**                             | **Contents**                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| [**Linux**](../python-sdk/images.md#linux-base-image) | Debian 13, Python 3.12, curl, jq, ripgrep, tmux, and other command-line tools |
+| [**Windows**](../python-sdk/images.md#windows-images) | Windows Server 2022                                                           |
+| [**macOS**](../python-sdk/images.md#macos-images)     | macOS 26.6.2, Xcode 26.6, Homebrew, and Python 3.14                           |
 
 ## Resources
 
@@ -201,12 +223,15 @@ Storage is the disk space that a virtual machine reads and writes, on a disk of 
 | **Region** | **Multiplier** |
 | --- | --- |
 | **Earth** | 1.0× |
-| `└─` **United States** | 1.15× |
-| `   └─` **US East** | 1.75× |
-| `      ├─` **Ashburn** | 2.0× |
-| `      ├─` **Boston** | 2.0× |
-| `      ├─` **N. Virginia** | 2.0× |
-| `      └─` **N. Virginia 2** | 2.0× |
+| `├─` **United States** | 1.15× |
+| `│  └─` **US East** | 1.75× |
+| `│     ├─` **Ashburn** | 2.0× |
+| `│     ├─` **Boston** | 2.0× |
+| `│     ├─` **N. Virginia** | 2.0× |
+| `│     └─` **N. Virginia 2** | 2.0× |
+| `└─` **Europe** | 1.15× |
+| `   └─` **EU Central** | 1.75× |
+| `      └─` **Frankfurt** | 2.0× |
 
 ## Network
 

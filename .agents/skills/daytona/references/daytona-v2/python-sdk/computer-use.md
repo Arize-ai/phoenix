@@ -65,7 +65,8 @@ for name, process in result.status.items():
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `environment` | Sets the desktop environment of a Linux sandbox.<br />**Default:** the environment last selected by a start or restart, or `"xfce"`<br />**Value:** `"xfce"` or `"gnome"` |
+| `resolution` | Sets the desktop resolution of a Linux or Windows sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720 on Linux and 1024x768 on Windows<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
 
 ## Stop Computer Use
 
@@ -104,7 +105,8 @@ print(result.message, result.desktop)  # computer use restarted ready
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
+| `environment` | Sets the desktop environment of a Linux sandbox.<br />**Default:** the environment last selected by a start or restart, or `"xfce"`<br />**Value:** `"xfce"` or `"gnome"` |
+| `resolution` | Sets the desktop resolution of a Linux or Windows sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720 on Linux and 1024x768 on Windows<br />**Value:** 1024x768, 1280x720, or 1920x1080 |
 
 ## Get status
 
@@ -133,6 +135,9 @@ Get the status of the desktop to learn whether it accepts actions. A desktop mov
 | `raw_status`     | `rawStatus`     | `RawStatus`     | The status value the API returned.   |
 | `raw_desktop`    | `rawDesktop`    | `RawDesktop`    | The desktop value the API returned.  |
 | `cause.raw_code` | `cause.rawCode` | `Cause.RawCode` | The cause code the API returned.     |
+| `resolution`     | `resolution`    | `Resolution`    | The resolution the desktop runs at, or the one the next start uses. Absent on macOS. |
+| `environment`    | `environment`   | `Environment`   | The desktop environment of a Linux desktop, or the one the next start uses. |
+| `raw_environment` | `rawEnvironment` | `RawEnvironment` | The environment value the API returned. |
 
 ```python
 from daytona import Daytona

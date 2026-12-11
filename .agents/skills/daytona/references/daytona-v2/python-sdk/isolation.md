@@ -50,7 +50,7 @@ Network isolation is the control of the traffic that leaves a sandbox, called eg
 
 **Outbound:**
 
-**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves.
+**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves. Under any policy, a Linux or Windows sandbox has IPv4 connectivity only, and never reaches the cloud metadata service, private or link-local addresses, its host, or the other sandboxes on that host.
 
 ```python
 from daytona import Daytona
@@ -77,7 +77,7 @@ cidr_restricted = daytona.v2.create(
 | `network_policy.block_all` | Denies all egress that is not explicitly allowed.<br />**Default:** `True` with allow_domains, otherwise `False` |
 | `network_policy.allow_domains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format) |
 | `network_policy.allow_cidrs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `[]`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format) |
-| `network_policy.outbound_proxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** url and credentials_secret |
+| `network_policy.outbound_proxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** url and credentials_secret |
 | `network_policy.outbound_proxy.url` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `network_policy.outbound_proxy.credentials_secret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 

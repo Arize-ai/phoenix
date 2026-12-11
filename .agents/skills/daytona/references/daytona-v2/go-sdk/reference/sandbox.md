@@ -9,6 +9,8 @@
 - [GetSandboxOptions](#getsandboxoptions)
 - [ImageRef](#imageref)
 - [LifecyclePolicy](#lifecyclepolicy)
+- [MCPEndpoint](#mcpendpoint)
+- [MCPEndpointOptions](#mcpendpointoptions)
 - [MacBootMode](#macbootmode)
 - [PortAssignment](#portassignment)
 - [SandboxAccessToken](#sandboxaccesstoken)
@@ -451,6 +453,30 @@ func (s *Sandbox) Interpreter() *Interpreter
 ```
 
 Interpreter returns the sandbox's shared interpreter service.
+
+#### Sandbox.MCPEndpoint
+
+```go
+func (s *Sandbox) MCPEndpoint(ctx context.Context, opts *MCPEndpointOptions) (*MCPEndpoint, error)
+```
+
+MCPEndpoint mints a credential for the Sandbox MCP's eight process and file
+tools, granting only toolbox:exec and toolbox:fs, with no preview ports.
+Token operations decide which tools the agent sees: toolbox:exec grants the
+four process tools, and toolbox:fs grants the four file tools.
+It leaves this handle's authentication unchanged. Nil options or a zero
+TTL use the deployment default; other TTLs must be whole seconds in
+(0, 3600]. Invalid TTLs return ErrBadRequest before I/O.
+
+The sandbox's region must serve the Sandbox MCP at its toolbox URL plus
+/mcp; a region without it answers 403 or 404. This method
+mints a token, not a connection, and does not probe availability. Tokens
+cannot renew themselves or resume a paused sandbox. Call MCPEndpoint again
+before ExpiresAt for longer runs, and resume with your own credential first.
+
+Configure the MCP client with RecommendedTimeout (660 seconds) and an
+explicit approval policy for sandbox_exec, sandbox_process_kill,
+sandbox_write_file and sandbox_edit_file; annotations do not enforce approval.
 
 #### Sandbox.Metrics
 
@@ -1122,6 +1148,54 @@ type LifecyclePolicy struct {
 
 LifecyclePolicy is the observed timeout/idle policy. Nil durations mean not
 reported; a reported zero disables that expiry. Actions are open strings.
+
+## MCPEndpoint
+
+```go
+type MCPEndpoint struct {
+	// URL is the sandbox-scoped Streamable HTTP endpoint.
+	URL string
+	// Headers contains the sensitive Authorization bearer header.
+	Headers http.Header
+	// ExpiresAt is the delegated credential's expiration timestamp.
+	ExpiresAt time.Time
+	// RecommendedTimeout is the MCP client's recommended per-call ceiling.
+	RecommendedTimeout time.Duration
+}
+```
+
+MCPEndpoint contains the connection details for one sandbox's MCP server.
+String and GoString omit credentials; Headers must not be logged or shared.
+
+#### MCPEndpoint.GoString
+
+```go
+func (e MCPEndpoint) GoString() string
+```
+
+GoString returns a credential-free endpoint description.
+
+#### MCPEndpoint.String
+
+```go
+func (e MCPEndpoint) String() string
+```
+
+String returns a credential-free endpoint description.
+
+## MCPEndpointOptions
+
+```go
+type MCPEndpointOptions struct {
+	// TTL is a whole-second lifetime of at most one hour. Zero uses the
+	// deployment's default (one hour in production); negative, fractional
+	// and longer lifetimes return ErrBadRequest. Ask for a new endpoint
+	// before expiry for longer runs.
+	TTL time.Duration
+}
+```
+
+MCPEndpointOptions selects the lifetime of a Sandbox MCP credential.
 
 ## MacBootMode
 
