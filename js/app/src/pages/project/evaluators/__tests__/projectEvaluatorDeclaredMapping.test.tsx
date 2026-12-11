@@ -9,10 +9,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
 import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
+import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/useEvaluatorInputMappingControlsForm";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorStoreInstance } from "@phoenix/store/evaluatorStore";
 
@@ -27,10 +27,7 @@ function DeclaredMappingForm({
 }: {
   declaredVariables: string[];
 }) {
-  useEvaluatorInputMappingControlsForm({
-    pruneEmptyEntries: true,
-    declaredVariables,
-  });
+  useEvaluatorInputMappingControlsForm({ declaredVariables });
   return null;
 }
 
@@ -56,7 +53,10 @@ describe("a project evaluator's mapping as its variables change", () => {
     container.remove();
   });
 
-  const render = (declaredVariables: string[]) =>
+  const render = (
+    declaredVariables: string[],
+    literalMapping: Record<string, string> = {}
+  ) =>
     act(async () => {
       root.render(
         <EvaluatorStoreProvider
@@ -69,7 +69,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               isBuiltin: false,
               includeExplanation: false,
               inputDescriptions: {},
-              inputMapping: { pathMapping: STORED_PATHS, literalMapping: {} },
+              inputMapping: { pathMapping: STORED_PATHS, literalMapping },
             },
           }}
         >
@@ -103,41 +103,17 @@ describe("a project evaluator's mapping as its variables change", () => {
     );
   });
 
-  it("shows only declared variables as path-only mapping rows", async () => {
-    await act(async () => {
-      root.render(
-        <EvaluatorStoreProvider
-          initialState={{
-            evaluator: {
-              kind: "LLM",
-              globalName: "",
-              name: "",
-              description: "",
-              isBuiltin: false,
-              includeExplanation: false,
-              inputDescriptions: {},
-              inputMapping: { pathMapping: {}, literalMapping: {} },
-            },
-          }}
-        >
-          <EvaluatorInputVariablesContext.Provider
-            value={["question", "rubric"]}
-          >
-            <EvaluatorRecordInputMapping recordKind="span" />
-          </EvaluatorInputVariablesContext.Provider>
-        </EvaluatorStoreProvider>
-      );
+  it("drops a stored path that the variable's fixed text overrides", async () => {
+    const literalMapping = { input: "Where is my order?" };
+    await render(["context", "input"], literalMapping);
+    await render(["input"], literalMapping);
+    expect(store!.getState().evaluator.inputMapping).toEqual({
+      pathMapping: {},
+      literalMapping,
     });
-
-    expect(
-      [...container.querySelectorAll('input[aria-label$="path mapping"]')].map(
-        (input) => input.getAttribute("aria-label")
-      )
-    ).toEqual(["question path mapping", "rubric path mapping"]);
-    expect(container.querySelector("select")).toBeNull();
   });
 
-  it("keeps a dataset evaluator's fixed text in a Text row, not a path", async () => {
+  it("keeps a project evaluator's fixed text in a Text row, not a path", async () => {
     let store: EvaluatorStoreInstance | null = null;
     await act(async () => {
       root.render(
@@ -164,7 +140,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               <EvaluatorInputVariablesContext.Provider
                 value={["question", "rubric"]}
               >
-                <EvaluatorRecordInputMapping recordKind="dataset" />
+                <EvaluatorRecordInputMapping recordKind="span" />
               </EvaluatorInputVariablesContext.Provider>
             );
           }}

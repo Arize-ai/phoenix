@@ -184,6 +184,7 @@ export const ProjectDecisionEvaluatorFormSections = ({
         draft={draft}
         isDisabled={isDisabled}
         scoringDescription="Turn each answer into the score this evaluator records, and which answers are good."
+        sharedEvaluatorNote="Input mappings apply only to this project."
       />
       <ProjectEvaluatorAdvancedSection {...scopeProps} />
     </>
