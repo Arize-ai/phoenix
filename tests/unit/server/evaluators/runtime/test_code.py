@@ -323,7 +323,10 @@ class TestEvaluateSuccessPath:
                 language="PYTHON",
                 sandbox_session_manager=SandboxSessionManager(),
                 session_key="evaluator:monty-native-inputs",
-                timeout=1,
+                # No timeout: a deadline would also bound the first pydantic_monty import and
+                # the worker spawn, so a stall on a loaded runner fails a test about values.
+                # The backend's 30 s default still bounds a hang; deadlines are covered by
+                # test_code_timeout.py.
             )
 
             results = await runner.evaluate(
@@ -341,9 +344,9 @@ class TestEvaluateSuccessPath:
         finally:
             await runtime.aclose()
 
+        assert results[0]["error"] is None
         assert results[0]["label"] == "pass"
         assert results[0]["score"] == 1.0
-        assert results[0]["error"] is None
 
     async def test_returns_label_from_stdout(self) -> None:
         runner, _ = _make_runner(backend_stdout='"pass"')
