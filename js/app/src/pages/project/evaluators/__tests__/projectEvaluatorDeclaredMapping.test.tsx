@@ -53,7 +53,10 @@ describe("a project evaluator's mapping as its variables change", () => {
     container.remove();
   });
 
-  const render = (declaredVariables: string[]) =>
+  const render = (
+    declaredVariables: string[],
+    literalMapping: Record<string, string> = {}
+  ) =>
     act(async () => {
       root.render(
         <EvaluatorStoreProvider
@@ -66,7 +69,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               isBuiltin: false,
               includeExplanation: false,
               inputDescriptions: {},
-              inputMapping: { pathMapping: STORED_PATHS, literalMapping: {} },
+              inputMapping: { pathMapping: STORED_PATHS, literalMapping },
             },
           }}
         >
@@ -98,6 +101,16 @@ describe("a project evaluator's mapping as its variables change", () => {
     expect(store!.getState().evaluator.inputMapping.pathMapping).toEqual(
       STORED_PATHS
     );
+  });
+
+  it("drops a stored path that the variable's fixed text overrides", async () => {
+    const literalMapping = { input: "Where is my order?" };
+    await render(["context", "input"], literalMapping);
+    await render(["input"], literalMapping);
+    expect(store!.getState().evaluator.inputMapping).toEqual({
+      pathMapping: {},
+      literalMapping,
+    });
   });
 
   it("keeps a project evaluator's fixed text in a Text row, not a path", async () => {

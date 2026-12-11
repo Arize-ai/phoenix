@@ -5,6 +5,7 @@ import {
   escapeFieldNameForReactHookForm,
   unescapeFieldNameFromReactHookForm,
 } from "@phoenix/components/evaluators/fieldNameUtils";
+import { normalizeInputMapping } from "@phoenix/components/evaluators/utils";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorInputMapping as EvaluatorInputMappingValue } from "@phoenix/types";
 
@@ -53,7 +54,7 @@ export const useEvaluatorInputMappingControlsForm = ({
   // Initialize RHF from the store once. Subscribing this component to the same
   // mapping values it writes causes controlled input focus/caret churn.
   const initialInputMappingRef = useRef(
-    store.getState().evaluator.inputMapping
+    normalizeInputMapping(store.getState().evaluator.inputMapping)
   );
   const { pathMapping, literalMapping } = initialInputMappingRef.current;
   // Escape keys for react-hook-form to prevent dots from being interpreted as nested paths

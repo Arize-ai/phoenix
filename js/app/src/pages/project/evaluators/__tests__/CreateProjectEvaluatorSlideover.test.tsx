@@ -85,6 +85,8 @@ vi.mock(
       await import("@phoenix/contexts/PlaygroundContext");
     const { ProjectEvaluatorScopeFieldGroup } =
       await import("@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields");
+    const { EvaluatorNameInput } =
+      await import("@phoenix/components/evaluators/EvaluatorNameInput");
     type ScopeProps = ComponentProps<typeof ProjectEvaluatorScopeFieldGroup>;
     return {
       ...(await importOriginal<object>()),
@@ -99,12 +101,15 @@ vi.mock(
         onScopeChange,
         onFilterValidityChange,
       }: ScopeProps) => (
-        <ProjectEvaluatorScopeFieldGroup
-          projectId={projectId}
-          scope={scope}
-          onScopeChange={onScopeChange}
-          onFilterValidityChange={onFilterValidityChange}
-        />
+        <>
+          <EvaluatorNameInput />
+          <ProjectEvaluatorScopeFieldGroup
+            projectId={projectId}
+            scope={scope}
+            onScopeChange={onScopeChange}
+            onFilterValidityChange={onFilterValidityChange}
+          />
+        </>
       ),
     };
   }
@@ -308,6 +313,19 @@ describe("Creating a project evaluator that fails", () => {
     failure.error = error;
     await submit(creationMode);
     expect(failureBannerText()).toBe(banner);
+  });
+
+  it("a code evaluator with no name is not sent and its errors are flagged", async () => {
+    failure.error = null;
+    commitMutation.mockClear();
+    await submit({
+      ...codeCopy,
+      initialState: { ...codeCopy.initialState, copyName: "" },
+    });
+    expect(commitMutation).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain(
+      "Please fix the highlighted errors before submitting."
+    );
   });
 });
 
