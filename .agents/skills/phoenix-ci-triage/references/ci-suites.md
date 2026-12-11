@@ -12,8 +12,9 @@ In the log tail, note:
 
 - the `short test summary info` lines (`FAILED` / `ERROR` with the test ID and the error),
 - rerun markers (`RERUN`, or `R` in the progress line) and the `--randomly-seed` pytest printed,
-- pytest-timeout failures and faulthandler stack dumps, and `--durations` lines,
-- whether pytest started at all.
+- pytest-timeout failures and faulthandler stack dumps, and `--durations` lines.
+
+Infrastructure looks like `Docker pull failed`, `setup-uv` or `uv sync` failing to download, or `The runner has received a shutdown signal`, before pytest starts. The Phoenix Client, Evals and OTel jobs run `pyright` or `mypy` before pytest; a failure there is a break of that check, not infrastructure.
 
 ## Where each suite runs
 

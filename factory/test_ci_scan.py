@@ -243,10 +243,10 @@ def test_the_kickoff_names_the_reference_and_the_keys_to_write() -> None:
     arguments: dict[str, Any] = {"repo": REPO, "run": run, "open_issue_numbers": []}
     text = ci_scan.format_kickoff(failed_jobs=[with_ids], history_table="", **arguments)
     assert "reference for this workflow is `references/ci-suites.md`." in text
-    assert "Keys of the jobs" not in text
+    assert "Job keys" not in text
     with_key = FailedJob(job_id=2, name="build", key="Python All Platforms / build")
     text = ci_scan.format_kickoff(failed_jobs=[with_key], history_table="", **arguments)
-    assert "Keys of the jobs the scan tracks as a whole" in text
+    assert "Job keys, for the Cells line of each issue" in text
     assert "- `Python All Platforms / build`" in text
 
 

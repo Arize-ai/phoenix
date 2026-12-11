@@ -1,6 +1,6 @@
 ---
 name: phoenix-ci-triage
-description: Triage the failed jobs of a CI run on main (the Python All Platforms nightly, post-merge integration tests, the Playwright nightly, and the other workflows the factory's CI scan covers) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
+description: Triage the failed jobs of a CI run on main (the Python All Platforms nightly, post-merge integration tests, and the Playwright nightly) into ci-failure issues on Arize-ai/phoenix, each classified as deterministic or intermittent with evidence; infrastructure failures are reported without an issue. Use when asked to triage a failed CI run, explain why the nightly is red, or decide whether a test failure is a flake or a regression.
 license: Apache-2.0
 metadata:
   author: oss@arize.com
@@ -12,7 +12,7 @@ metadata:
 
 Turn the failed jobs of one CI run into GitHub issues. The factory runs this on `main`; it works the same on a feature branch. Every failing test ends up with exactly one open issue that says what failed, where, since when, and whether it is a deterministic break or an intermittent failure, with the evidence for that call. A maintainer, or a factory lane, fixes it from the issue without re-reading the logs. A job that failed for an infrastructure reason gets no issue: an issue is for a failure someone can fix in the code.
 
-The workflows the factory scans are the `SUITES` table in `factory/ci_scan.py`. Each has a reference here that says how its jobs run, what to read in their logs, how many times a failing test is retried, and how to reproduce a failure; the kickoff names the one for its run. For the **Python All Platforms** nightly and **Python CI** on a push to `main` it is [references/ci-suites.md](references/ci-suites.md), and for the **Playwright Tests** nightly [references/playwright.md](references/playwright.md). Read the run's reference before step 1. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
+Each workflow the factory scans (the `SUITES` table in `factory/ci_scan.py`) has a reference that says which of its jobs are triaged, how they run, what to read in their logs, how many times a failing test is retried, and how to reproduce a failure: [references/ci-suites.md](references/ci-suites.md) for the **Python All Platforms** nightly and **Python CI** on a push to `main`, [references/playwright.md](references/playwright.md) for the **Playwright Tests** nightly. Read the run's reference before step 1; the factory's kickoff message names it. A *cell* below is one job of a workflow's matrix. How intermittent failures have been fixed, and what evidence a fix needs, is in [references/fixing-intermittent.md](references/fixing-intermittent.md); the factory's `ci` lane follows it, and its categories are the ones to name in an issue's Cause section.
 
 Read the Phoenix source to understand a failure; the factory mounts it at `/workspace/phoenix` on `main`. Don't run it, build it or change it while triaging.
 
@@ -31,11 +31,11 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
 1. **Read each job's failure.** For every job the kickoff lists, read its log tail with `get_job_logs` (`job_id`, `return_content: true`, `tail_lines` of a few hundred; widen it when the summary is cut off). Note what the run's reference says to look for, the `##[error]` lines, and whether the tests started at all.
 
-   A job that died before its tests ran (`Docker pull failed`, `setup-uv` or `uv sync` failing to download, `The runner has received a shutdown signal`, a cancelled step) is **infrastructure**. A job that ran pytest and failed a lint or type check step (`pyright`, `mypy` in the Phoenix Client, Evals and OTel jobs) is a deterministic break of that check, not a test failure: file it like one, naming the check and the first error.
+   A job that died before its tests ran for a reason outside the code (a lost runner, a failed download or image pull, a cancelled step) is **infrastructure**; the reference lists the signs. A job that failed a lint or type check step is a deterministic break of that check, not infrastructure and not a test failure: file it like one, naming the check and the first error.
 
    Only the jobs the kickoff lists to triage are in scope. The run's other failed jobs were left out on purpose; the run's reference says which and why. Don't triage them, list them in Cells, or comment about them, even when the same test failed there.
 
-2. **Look for what is already known.** For each failing test, search the issues, open and closed, beyond `ci-failure`: by test function name, by file, and by the error text. Someone may have filed it in their own words (#12746 and #17807 are examples), or a fix may be open or merged. If a fix merged after the run's commit, say so in a comment rather than filing. A `ci-failure` issue closed as not planned is one the `ci` lane found nothing to change for: if its test fails again, file a new issue that links it and says the failure came back, which is evidence the cause is in the code. An open issue that covers the cause gets a comment only if you have something new: another cell, another run, a different error, the culprit. Add `ci-failure` and the classification label to it if it lacks them.
+2. **Look for what is already known.** For each failing test, search the issues, open and closed, beyond `ci-failure`: by test name, by file, and by the error text. Someone may have filed it in their own words (#12746 and #17807 are examples), or a fix may be open or merged. If a fix merged after the run's commit, say so in a comment rather than filing. A `ci-failure` issue closed as not planned is one the `ci` lane found nothing to change for: if its test fails again, file a new issue that links it and says the failure came back, which is evidence the cause is in the code. An open issue that covers the cause gets a comment only if you have something new: another cell, another run, a different error, the culprit. Add `ci-failure` and the classification label to it if it lacks them.
 
 3. **Find when it started.** The kickoff has a table of how each failed job ended in the earlier runs of the same workflow on the same branch. Use it, then go further with `actions_list` (`list_workflow_runs` for the workflow file on that branch, `list_workflow_jobs` for a run) and `get_job_logs` on earlier runs of the same cell:
    - **Red since run N, green before, on every run since:** a deterministic break that landed between the last green commit and the first red one. List the commits in that range with `list_commits` and read the ones that touch the failing code, its test, `uv.lock` or `pyproject.toml`. Find the PR behind the likely one (`search_pull_requests` with the commit SHA, or the `(#NNNN)` in its message).
@@ -44,7 +44,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 
 4. **Classify each failing test** as exactly one of:
    - **deterministic**: it fails every time in that cell for a reason the code or a dependency explains: a platform specific, a dependency change, or a regression from a merged PR. In a suite that retries a failing test (the reference says which do: a Python integration test gets 6 attempts, `--reruns 5`), a test that fails the job failed every attempt in the same environment, so treat it as deterministic in that cell unless the history shows it passing on the same commit.
-   - **intermittent**: it fails some runs and passes others with no relevant change, or the failure is timing-, order- or load-shaped (a timeout, an off-by-one-millisecond comparison, `PendingRollbackError` at teardown, a count that is one short, a wrong record from a shared mock). Name the suspected mechanism and its category from the list above.
+   - **intermittent**: it fails some runs and passes others with no relevant change, or the failure is timing-, order- or load-shaped (a timeout, an off-by-one-millisecond comparison, `PendingRollbackError` at teardown, a count that is one short, a wrong record from a shared mock). Name the suspected mechanism and its category (the template's Cause section lists them).
    - **infra**: the job failed outside the tests. No code change fixes it, so it gets no issue (step 5).
 
    When the evidence is thin, say which way you lean and why, and what would settle it (for example, "a rerun of the failed jobs would tell a flake from a regression"). Don't rerun anything yourself.
@@ -67,7 +67,7 @@ About 38 Python CI fixes from May 2025 to November 2026 set the priors:
 ## Failure
 
 - Tests: `<test ID>` (one per line, as the suite names it; a pytest ID with `/` path separators even when the log shows `\`)
-- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11); when the kickoff gives a job a key, `<workflow> / <job>`, write the key exactly as given: the scan read no test IDs for that job, and the key is how later scans know its failure is tracked>
+- Cells: <the listed jobs it failed in, e.g. Unit Tests (main, windows-latest, sqlite, 3.11), or each job's key when the kickoff gives one (see Job keys below)>
 - Run: <run URL> at <short SHA>
 - Classification: deterministic | intermittent
 - Since: first failed in <run URL> at <short SHA>; last passed in <run URL> at <short SHA>  (or: failed in N of the last M runs of this cell)
@@ -88,3 +88,5 @@ The command that runs the test the way the cell does (see the run's reference), 
 ```
 
 End the body with `cc @<login>` when a culprit PR is named.
+
+**Job keys.** For a suite whose logs the scan can't read test IDs from, the kickoff gives each job a key, `<workflow> / <job>`. While an open `ci-failure` issue contains a job's key, the scan counts that job's failures as tracked and starts no triage for it. So write the key in Cells exactly as given, and list every failing test under Tests: nobody triages the ones you leave out until the issue is closed.

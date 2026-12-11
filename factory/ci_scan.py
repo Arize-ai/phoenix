@@ -121,9 +121,9 @@ FAILED_CONCLUSIONS = {"failure", "timed_out"}
 CI_FAILURE_LABEL = "ci-failure"
 DETERMINISTIC_LABEL = "ci-deterministic"
 INTERMITTENT_LABEL = "ci-intermittent"
-# New issues with these labels get the `factory` label. dispatch.py sends a deterministic break
-# to the bug lane, which can reproduce it, and an intermittent one to the ci lane. An
-# infrastructure failure has no code to fix, so the agent files nothing for it.
+# New issues with these labels get the `factory` label, when the suite dispatches. dispatch.py
+# sends a deterministic break to the bug lane, which can reproduce it, and an intermittent one
+# to the ci lane. An infrastructure failure has no code to fix, so the agent files nothing for it.
 CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
@@ -245,9 +245,7 @@ def rerun_failed_jobs(*, repo: str, run_id: str) -> bool:
 
 
 def select_failed_jobs(*, workflow_name: str, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the failed jobs the workflow's `SUITES` entry names: the nightly's `main` cells,
-    or Python CI's integration tests. The nightly's `version-*` cells, its branch discovery
-    and its Slack job are left out, and so is every Python CI job but the integration tests."""
+    """Keep the failed jobs whose name the workflow's `SUITES` pattern finds."""
     pattern = re.compile(SUITES[workflow_name].jobs)
     return [
         job
@@ -472,15 +470,14 @@ def format_kickoff(
     if keys := [failed_job.key for failed_job in to_triage if failed_job.key]:
         lines += [
             "",
-            "Keys of the jobs the scan tracks as a whole (the skill's issue template says "
-            "where a key goes):",
+            "Job keys, for the Cells line of each issue (see Job keys in the skill):",
             *(f"- `{key}`" for key in keys),
         ]
     if tracked:
         lines += [
             "",
-            "These jobs also failed, but every failing test their logs name is already tracked "
-            "by an open ci-failure issue, so leave them alone:",
+            "These jobs also failed, but open ci-failure issues already track their failures, "
+            "so leave them alone:",
             *(format_job_line(failed_job) for failed_job in tracked),
         ]
     partly_tracked = [failed_job for failed_job in to_triage if failed_job.tracked_by]
@@ -526,8 +523,8 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
     tracked_text = ""
     if tracked:
         tracked_text = (
-            "\n\nThese jobs also failed, but open issues already track every failing test in "
-            "them, so the session was told to leave them alone:\n"
+            "\n\nThese jobs also failed, but open issues already track their failures, so the "
+            "session was told to leave them alone:\n"
             + "\n".join(format_job_line(failed_job) for failed_job in tracked)
         )
     return TRIAGE_OUTCOME.format(
