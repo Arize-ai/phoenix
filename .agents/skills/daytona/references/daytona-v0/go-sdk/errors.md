@@ -9,6 +9,7 @@
 - Constants
 - Variables
 - func ConvertAPIError
+- func ConvertAnalyticsError
 - func ConvertToolboxError
 - type DaytonaAuthenticationError
 - type DaytonaConflictError
@@ -67,6 +68,7 @@ if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netEr
 - [Constants](https://www.daytona.io/docs/en<#constants>)
 - [Variables](https://www.daytona.io/docs/en<#variables>)
 - [func ConvertAPIError\(err error, httpResp \*http.Response\) error](https://www.daytona.io/docs/en<#ConvertAPIError>)
+- [func ConvertAnalyticsError\(err error, httpResp \*http.Response\) error](https://www.daytona.io/docs/en<#ConvertAnalyticsError>)
 - [func ConvertToolboxError\(err error, httpResp \*http.Response\) error](https://www.daytona.io/docs/en<#ConvertToolboxError>)
 - [type DaytonaAuthenticationError](https://www.daytona.io/docs/en<#DaytonaAuthenticationError>)
   - [func NewDaytonaAuthenticationError\(message string, headers http.Header\) \*DaytonaAuthenticationError](https://www.daytona.io/docs/en<#NewDaytonaAuthenticationError>)
@@ -126,7 +128,10 @@ const (
 ```go
 var (
     // HTTP status-class sentinels. Names follow HTTP terminology.
-    ErrBadRequest          = &DaytonaError{StatusCode: http.StatusBadRequest}
+    ErrBadRequest = &DaytonaError{StatusCode: http.StatusBadRequest}
+    // ErrAuthentication matches HTTP 401: a Daytona service did not accept the
+    // request's credentials. Usually the API key or token is missing, invalid
+    // or expired.
     ErrAuthentication      = &DaytonaError{StatusCode: http.StatusUnauthorized}
     ErrForbidden           = &DaytonaError{StatusCode: http.StatusForbidden}
     ErrNotFound            = &DaytonaError{StatusCode: http.StatusNotFound}
@@ -196,6 +201,15 @@ func ConvertAPIError(err error, httpResp *http.Response) error
 ```
 
 ConvertAPIError converts an error returned by the generated api\-client\-go \(and an optional \`\*http.Response\`\) into a \`\*DaytonaError\`.
+
+<a name="ConvertAnalyticsError"></a>
+## func ConvertAnalyticsError
+
+```go
+func ConvertAnalyticsError(err error, httpResp *http.Response) error
+```
+
+ConvertAnalyticsError converts an error returned by the generated analytics\-api\-client\-go into a \`\*DaytonaError\`.
 
 <a name="ConvertToolboxError"></a>
 ## func ConvertToolboxError

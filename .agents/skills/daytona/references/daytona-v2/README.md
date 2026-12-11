@@ -371,6 +371,7 @@ Each SDK folder holds the same feature guides with examples in that language. Se
 | `api-keys.md` | Project and organization API keys |
 | `limits.md` | Sandbox, organization, and rate limits |
 | `bring-your-own-compute.md` | Regions whose sandboxes run on hosts in your own Kubernetes cluster |
+| `troubleshooting.md` | Error shape, error codes, and how to handle them |
 
 ## SDK Reference
 
@@ -387,6 +388,7 @@ Class and method reference, one file per module, in `./<lang>-sdk/reference/`:
 | `computer-use.md` | Desktop automation |
 | `ports.md` | Exposed ports and preview links |
 | `docker.md` | Docker Engine status |
+| `mcp.md` (Python), `sandbox-mcp.md` (TypeScript) | MCP endpoint of a sandbox |
 | `image.md` | Images and `ImageBuilder` |
 | `snapshot.md` | Snapshots |
 | `volume.md` | Volumes |
@@ -411,6 +413,7 @@ Python: [python-sdk/README.md](./python-sdk/README.md). TypeScript: [typescript-
 | [sandboxes.md](./platform/sandboxes.md) | Sandbox types, hardware, resources, regions, network, toolbox |
 | [gpu-sandboxes.md](./platform/gpu-sandboxes.md) | GPU sandboxes and checkpoints |
 | [windows-sandboxes.md](./platform/windows-sandboxes.md) | Windows sandboxes |
+| [mcp.md](./platform/mcp.md) | MCP server that gives AI agents sandbox tools |
 | [migrate-from-v0.md](./platform/migrate-from-v0.md) | Migration summary and v0 sandbox import |
 | [playground.md](./platform/playground.md) | Browser playground for the TypeScript SDK |
 | [sso.md](./platform/sso.md) | Single sign-on and directory sync |

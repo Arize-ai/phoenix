@@ -31,26 +31,26 @@ Use lifecycle actions to free the processor and memory of a sandbox between task
 
 A state is the condition of a sandbox at one point in its lifecycle, such as running or stopped. The state decides which requests the sandbox accepts and which actions can move it to another state.
 
-The state of a sandbox is the single condition that the platform records for it at each moment, from its creation to its deletion. Each move to another state has one trigger, either a request on the sandbox or the platform itself, as when a timeout elapses.
+The state of a sandbox is the single condition that the platform records for it at each moment, from its creation to its deletion. Each move to another state has one trigger, either a request on the sandbox or the platform itself, as when a timeout elapses. A sandbox in a resting state never runs again on its own, and a final state ends its lifecycle.
 
 Read the state of a sandbox before you act on it, and [wait for a state](#wait-for-state) when the next step needs one. A state read earlier can be out of date by the time the next request arrives.
 
 **Sandbox states:**
 
-| **State**        | **API status**                 | **Description**                                                                 |
-| ---------------- | ------------------------------ | ------------------------------------------------------------------------------- |
-| **`queued`**     | **`queued`**                   | The create request is recorded and waits for its image before it is published for placement. |
-| **`creating`**   | **`pending`**, **`assigned`**  | The sandbox waits for a host, and the host it is placed on prepares its image.  |
-| **`starting`**   | **`booting`**                  | The virtual machine is booting and will be ready to use.                                |
-| **`started`**    | **`running`**                  | The sandbox is running and ready to accept requests.                            |
-| **`pausing`**    | **`pausing`**                  | The sandbox is saving its memory and processes before it pauses.                |
-| **`paused`**     | **`paused`**                   | The memory, processes, and disk of a persistent sandbox are saved, and it accepts no requests. |
-| **`stopping`**   | **`stopping`**                 | The virtual machine is shutting down.                                                   |
-| **`stopped`**    | **`stopped`**                  | The virtual machine of a persistent sandbox is shut down, its disk is kept, and it accepts no requests. |
-| **`destroying`** | **`deleting`**                 | The sandbox is being deleted.                                                   |
-| **`destroyed`**  | **`deleted`**                  | The sandbox and its storage are removed.                                        |
-| **`error`**      | **`failed`**, **`lost`**       | The image build, create, or boot failed, or the host or virtual machine of the sandbox was lost. |
-| **`unknown`**    |                                | The SDK does not recognize the status the API reports.                          |
+| **State**        | **API status**                 | **Kind**    | **Description**                                                                 |
+| ---------------- | ------------------------------ | ----------- | ------------------------------------------------------------------------------- |
+| **`queued`**     | **`queued`**                   | In progress | The create request is recorded and waits for its image before it is published for placement. |
+| **`creating`**   | **`pending`**, **`assigned`**  | In progress | The sandbox waits for a host, and the host it is placed on prepares its image.  |
+| **`starting`**   | **`booting`**                  | In progress | The virtual machine is booting and will be ready to use.                        |
+| **`started`**    | **`running`**                  | Active      | The sandbox is running and ready to accept requests.                            |
+| **`pausing`**    | **`pausing`**                  | In progress | The sandbox is saving its memory and processes before it pauses.                |
+| **`paused`**     | **`paused`**                   | Resting     | The memory, processes, and disk of a persistent sandbox are saved, and it accepts no requests. It runs again only after a resume, a start, or a request that wakes it. |
+| **`stopping`**   | **`stopping`**                 | In progress | The virtual machine is shutting down.                                           |
+| **`stopped`**    | **`stopped`**                  | Resting     | The virtual machine of a persistent sandbox is shut down, its disk is kept, and it accepts no requests. It runs again only after a start or a request that wakes it. |
+| **`destroying`** | **`deleting`**                 | In progress | The sandbox is being deleted.                                                   |
+| **`destroyed`**  | **`deleted`**                  | Final       | The sandbox and its storage are removed.                                        |
+| **`error`**      | **`failed`**, **`lost`**       | Final       | The image build, create, or boot failed, or the host or virtual machine of the sandbox was lost. The sandbox refuses a start and a resume, and accepts only a delete. |
+| **`unknown`**    |                                |             | The SDK does not recognize the status the API reports, because the API can add statuses. |
 
 **State transitions:**
 
@@ -59,12 +59,13 @@ Read the state of a sandbox before you act on it, and [wait for a state](#wait-f
 | **`queued`**      | **`creating`**   | The image is ready and the create request is published for placement.             |
 | **`creating`**    | **`starting`**   | The host has prepared the image and boots the virtual machine.                             |
 | **`starting`**    | **`started`**    | The sandbox finishes booting and accepts requests.                                 |
-| **`started`**     | **`stopping`**   | A stop or a restart is requested, or a timeout with the stop action elapses.       |
+| **`started`**     | **`stopping`**   | A stop or a restart is requested, a timeout with the stop action elapses, or the platform [reclaims](./preemption.md#reclaim-outcomes) a persistent spot sandbox that runs Windows or has a volume attached. |
 | **`stopping`**    | **`stopped`**    | The virtual machine has shut down and the disk is kept.                                    |
-| **`started`**     | **`pausing`**    | A pause is requested, or a timeout with the pause action elapses.                  |
+| **`started`**     | **`pausing`**    | A pause is requested, a timeout with the pause action elapses, or the platform reclaims a persistent spot sandbox that runs Linux with no volume attached. |
 | **`pausing`**     | **`paused`**     | The memory and processes are saved.                                                |
+| **`paused`**      | **`stopping`**   | A stop is requested for a paused macOS sandbox, which discards its saved memory and keeps its disk. |
 | **`stopped`**, **`paused`** | **`creating`** | A start or a resume is requested.                                        |
-| **`creating`**, **`starting`**, **`started`** | **`destroying`** | A delete is requested, a timeout elapses, or the platform reclaims a spot sandbox. |
+| **`creating`**, **`starting`**, **`started`** | **`destroying`** | A delete is requested, a timeout elapses, or the platform reclaims an ephemeral spot sandbox. |
 | **`queued`**, **`creating`**, **`stopped`**, **`paused`**, **`error`** | **`destroyed`** | A delete is requested for a sandbox with no running virtual machine, so it skips **`destroying`**. |
 | **`started`**     | **`destroyed`**  | The virtual machine shuts down on its own.                                                 |
 | **`destroying`**  | **`destroyed`**  | The sandbox is removed and its resources are released.                             |
@@ -103,7 +104,7 @@ Stop a sandbox to shut down its operating system and free its processor and memo
 | ---------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | **Linux**        | ✓           | Boots from the kept disk, and discards the saved memory and processes of a paused sandbox                                     | None                                                                                                           |
 | **Windows**      | ✓           | Boots from the kept disk                                                                                                      | None                                                                                                           |
-| **macOS** | ✗ | Boots on any Mac of the organization that has room, discards the saved memory of a paused sandbox, and iCloud asks the user to sign in again after a move to a different Mac | A start with no reservation in the region buys one if [auto-reserve](./macos-sandboxes.md#auto-reserve) is on. A stopped sandbox does not keep [automatic renewal](./macos-sandboxes.md#automatic-renewal) going |
+| **macOS** | ✗ | Boots on any Mac of the organization that has room, and iCloud asks the user to sign in again after a move to a different Mac. A paused sandbox refuses a start, so resume it, or stop it first to discard its saved memory and keep its disk | A start with no reservation in the region buys one if [auto-reserve](./macos-sandboxes.md#auto-reserve) is on. A stopped sandbox does not keep [automatic renewal](./macos-sandboxes.md#automatic-renewal) going |
 
 1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
 2. Click the sandbox

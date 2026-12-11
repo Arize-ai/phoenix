@@ -89,16 +89,7 @@ curl 'https://api.daytona.com/projects/PROJECT_ID/api-keys' \
 
 ## Credentials
 
-Bearer credentials are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
-
-The bearer credentials of a project are its API keys and the session tokens of signed-in users. A session token acts as its person, and an API key acts as a program within the scopes it holds.
-
-Send an API key from a program, and a session token for management requests made on behalf of a person. For requests at the level of an organization, use an [organization API key](#organization-api-keys) instead.
-
-| **Credential** | **Description**                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **API KEY**    | A project API key created as described above. It authenticates SDK, toolbox, and sandbox requests, and the few management routes that accept it, such as [getting the current key](#get-current-api-key). This is the credential the SDKs and the `DAYTONA_API_KEY` variable carry. See [authentication](./authentication.md) for how to pass it to the SDKs, the CLI, and API requests.                                                                                             |
-| **OIDC TOKEN** | The session token of a signed-in user (an OIDC bearer JWT, the credential the dashboard uses). Management routes that act on behalf of a person require it and reject API keys with `401`: creating, listing, and revoking keys, service accounts, [organizations](./organizations.md), [projects](./projects.md), and [billing](../platform/billing.md). Obtain it by signing in with the dashboard or `daytona login`; the CLI commands in those sections use the saved session for you. |
+[Bearer credentials](./authentication.md#credentials) are tokens that grant access to any party that presents them with a request. Possession alone is enough to use one, so each must be kept secret.
 
 ## Scopes
 

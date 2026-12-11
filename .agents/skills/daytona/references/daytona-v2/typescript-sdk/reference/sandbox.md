@@ -3,6 +3,7 @@
 ## Contents
 
 - [Sandbox](#sandbox)
+- [SandboxMcpService](#sandboxmcpservice)
 - [UpdateEnvOptions](#updateenvoptions)
 - [SandboxEventsConfig](#sandboxeventsconfig)
 - [SandboxState](#sandboxstate)
@@ -570,6 +571,18 @@ for any other class and for a sandbox not resumed since it last booted.
 **Returns**:
 
 - `MacBootMode | undefined`
+
+#### mcp
+
+```ts
+get mcp(): SandboxMcpService;
+```
+
+Connection details for handing this sandbox to an agent's MCP client.
+
+**Returns**:
+
+- `SandboxMcpService`
 
 #### memory
 
@@ -1317,6 +1330,49 @@ reloads them); a batched read also replaces every field it carries.
 **Returns**:
 
 - `Promise<this>`
+
+***
+
+## SandboxMcpService
+
+Sandbox-scoped MCP connection helper; obtain it from sandbox.mcp.
+
+### Constructors
+
+#### Constructor
+
+```ts
+new SandboxMcpService(token: Internal, ...init: never[]): SandboxMcpService;
+```
+
+Built by the SDK: get it from a sandbox.
+
+**Parameters**:
+
+- `token` _Internal_
+- `...init: never[]`
+
+**Returns**:
+
+- `SandboxMcpService`
+
+### Methods
+
+#### endpoint()
+
+```ts
+endpoint(options: McpEndpointOptions = {}): Promise<McpEndpoint>;
+```
+
+Mint a new, restricted bearer; this does not contact or resume the MCP server.
+
+**Parameters**:
+
+- `options` _McpEndpointOptions = \{\}_
+
+**Returns**:
+
+- `Promise<McpEndpoint>`
 
 ***
 

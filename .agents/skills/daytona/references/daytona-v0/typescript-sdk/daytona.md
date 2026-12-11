@@ -238,7 +238,10 @@ delete(
 ): Promise<void>;
 ```
 
-Deletes a Sandbox.
+Requests deletion of a Sandbox and returns without waiting for it to be destroyed, unless `wait` is true.
+
+With the default `wait = false`, the Sandbox can still be returned by `get()` and `list()` for a short
+time after this resolves. Pass `wait = true` to resolve only once it reaches the 'destroyed' state.
 
 **Parameters**:
 
@@ -255,7 +258,9 @@ Deletes a Sandbox.
 
 ```ts
 const sandbox = await daytona.get('my-sandbox-id');
-await daytona.delete(sandbox);
+await daytona.delete(sandbox); // Returns once the deletion request is accepted
+// Or, to return once the Sandbox is destroyed:
+// await daytona.delete(sandbox, 60, true);
 ```
 
 #### fork()
@@ -319,7 +324,13 @@ console.log(`Sandbox state: ${sandbox.state}`);
 list(query?: ListSandboxesQuery): AsyncIterableIterator<Sandbox>;
 ```
 
-Iterates over Sandboxes matching the given query.
+Returns an async iterator over the Sandboxes matching the given query, fetching pages as it goes.
+The result is not an array or a Promise: consume it with `for await`, or collect it into an array
+with `Array.fromAsync` (Node.js 22+) or a `for await` loop.
+
+Before 0.180.0 this method returned `Promise<PaginatedSandboxes>` and took `(labels, page, limit)`;
+code that awaits it and reads `.items` must iterate instead.
+
 The iterator makes one additional request for each sandbox with more than 8 GPUs to fetch its nodes. A gang deleted
 between listing and fetching its node details is skipped.
 
@@ -332,12 +343,21 @@ between listing and fetching its node details is skipped.
 
 `AsyncIterableIterator`\<`Sandbox`\>
 
-**Example:**
+**Examples:**
 
 ```ts
 for await (const sandbox of daytona.list({ labels: { env: 'dev' } })) {
   console.log(sandbox.id)
 }
+```
+
+```ts
+// Collect every matching Sandbox into an array
+const sandboxes = await Array.fromAsync(daytona.list({ labels: { env: 'dev' } })) // Node.js 22+
+
+// Without Array.fromAsync
+const all: Sandbox[] = []
+for await (const sandbox of daytona.list()) all.push(sandbox)
 ```
 
 #### start()

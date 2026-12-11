@@ -21,6 +21,7 @@
 - [ComputerUseAccessibilityNode](#computeruseaccessibilitynode)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseClickOptions](#computeruseclickoptions)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailure](#computerusedesktopfailure)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseDesktopState](#computerusedesktopstate)
@@ -122,8 +123,11 @@ func (c *ComputerUse) Restart(
 ) (*ComputerUseRestartResult, error)
 ```
 
-Restart restarts the desktop at its current size, or the supplied resolution
-(Linux only), and returns only after the desktop is ready.
+Restart restarts the desktop and returns once it is ready. The options work
+as in Start and are kept for later starts; nil keeps the current selection.
+Use it to change a running desktop's settings. A concurrent restart with
+different settings returns ErrConflict. With a setting, Restart confirms it
+with one status read, as Start does.
 
 #### ComputerUse.Screen
 
@@ -139,8 +143,21 @@ Screen returns screenshot capture.
 func (c *ComputerUse) Start(ctx context.Context, opts *ComputerUseStartOptions) (*ComputerUseLifecycleResult, error)
 ```
 
-Start starts the desktop. Changing a running desktop's resolution returns
-ErrConflict; use Restart instead. Nil options retain the previous resolution.
+Start starts the desktop with the selected settings. Starting a running
+desktop with different settings returns ErrConflict; use Restart instead.
+A system layer without GNOME, macOS (either setting) and Windows (an
+environment, or a resolution on a console that cannot change it) return
+ErrUnsupportedOperation; too few resources for GNOME return ErrBadRequest.
+
+With a setting, Start then reads the status once and returns
+ErrUnsupportedOperation when the desktop does not run the requested
+settings, since a guest that predates resolution selection accepts the
+request and ignores it. A status without a resolution is checked against the
+first display, and one without an environment means xfce, the only
+environment of guests that predate the selection. A guest with resolution
+selection but not environment selection refuses an environment with
+ErrUnprocessableEntity. If the read fails, its error is returned although the
+start took effect; starting again with the same settings changes nothing.
 
 #### ComputerUse.Status
 
@@ -764,6 +781,27 @@ type ComputerUseClickOptions struct {
 
 ComputerUseClickOptions selects a mouse button and click count.
 
+## ComputerUseDesktopEnvironment
+
+```go
+type ComputerUseDesktopEnvironment string
+```
+
+ComputerUseDesktopEnvironment is a Linux desktop environment.
+
+```go
+const (
+	// ComputerUseEnvironmentUnknown preserves an unrecognized environment in
+	// ComputerUseStatus.RawEnvironment.
+	ComputerUseEnvironmentUnknown ComputerUseDesktopEnvironment = "unknown"
+	// ComputerUseEnvironmentXFCE is the XFCE desktop, the default.
+	ComputerUseEnvironmentXFCE ComputerUseDesktopEnvironment = "xfce"
+	// ComputerUseEnvironmentGNOME is the GNOME desktop. It needs a system layer
+	// with GNOME, at least 4 vCPUs and 8192 MiB.
+	ComputerUseEnvironmentGNOME ComputerUseDesktopEnvironment = "gnome"
+)
+```
+
 ## ComputerUseDesktopFailure
 
 ```go
@@ -1253,13 +1291,21 @@ ComputerUseScrollResult reports whether scrolling succeeded.
 
 ```go
 type ComputerUseStartOptions struct {
-	// Resolution defaults to the last started size, initially 1280x720.
-	// The server validates supported sizes. Only Linux supports this option.
+	// Resolution is the desktop size: 1024x768, 1280x720 or 1920x1080. Nil
+	// keeps the last selection, initially 1280x720 (1024x768 on Windows).
+	// macOS refuses it, as does a Windows console that cannot change it.
 	Resolution *ComputerUseResolution `json:"resolution,omitempty"`
+	// Environment is the Linux desktop environment, xfce or gnome. Empty keeps
+	// the last selection, initially xfce. GNOME needs a system layer with
+	// GNOME, a successful preflight, at least 4 vCPUs and 8192 MiB. Windows and
+	// macOS refuse it. ComputerUseEnvironmentUnknown is refused with
+	// ErrBadRequest before any request.
+	Environment ComputerUseDesktopEnvironment `json:"environment,omitempty"`
 }
 ```
 
-ComputerUseStartOptions selects the persistent desktop resolution.
+ComputerUseStartOptions selects the desktop settings, kept for later starts
+and restarts. A zero field keeps the last selection.
 
 ## ComputerUseStatus
 
@@ -1275,6 +1321,18 @@ type ComputerUseStatus struct {
 	RawDesktop string
 	// Cause is non-nil for failed sessions and may accompany unknown pairs.
 	Cause *ComputerUseDesktopFailure
+	// Resolution is the size the desktop runs at or, when it is not running,
+	// the one the next plain start or restart uses. Nil on macOS, on Windows
+	// until the console is known to support resolution changes (the first
+	// start or restart finds out), and from guests that predate it.
+	Resolution *ComputerUseResolution
+	// Environment is the running desktop's environment, otherwise the one the
+	// next start uses: the last selected, or xfce. Linux only; empty on
+	// Windows, macOS and from guests that predate it (which run xfce). An
+	// environment this release does not know is ComputerUseEnvironmentUnknown.
+	Environment ComputerUseDesktopEnvironment
+	// RawEnvironment is the environment verbatim; empty when absent.
+	RawEnvironment string
 	// ExtraFields preserves additional server fields.
 	ExtraFields map[string]JSONValue
 }
