@@ -45,7 +45,7 @@ Use SQLite unless the report is about PostgreSQL. For PostgreSQL, set `PHOENIX_S
 
 Put it in a scratch directory outside the checkout, such as `$(mktemp -d)/acceptance-<issue>/`, so it never joins the test suite and still exists for the rerun. Point it at the server through `PHOENIX_BASE_URL` or the port variables, never a hard-coded address, so it runs unchanged against both trees.
 
-- **For the UI**: use the `phoenix-ui-capture` skill and a browser tool such as `agent-browser`. Take the output path as an argument (`before.png` now, `after.png` later). End with a screenshot and `agent-browser get text body`, so the output can be quoted as text, then close the browser session. If no browser is available, exercise the behavior through the REST or GraphQL API, and report the UI steps as not verified.
+- **For the UI**: drive the page with the browser automation you have, and use the `phoenix-ui-capture` skill for the media. Take the output path as an argument (`before.png` now, `after.png` later). End with a screenshot and the page's visible text, so the output can be quoted, then close the browser session. If no browser is available, exercise the behavior through the REST or GraphQL API, and report the UI steps as not verified.
 - **For everything else**: a Python or shell script that drives the entry point and prints what it reads back.
 
 Seed the data the script needs inside the script, through the same public entry points a user would use. Don't write to the database directly.
