@@ -21,6 +21,10 @@ import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
+  useEvaluatorFormDirtyCheck,
+  type EvaluatorFormDirtyCheck,
+} from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
+import {
   buildInputSchemaInput,
   buildOutputConfigsInput,
   createLLMEvaluatorPayload,
@@ -55,10 +59,6 @@ import {
   type ProjectEvaluatorScope,
 } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import { ProjectLlmEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectLlmEvaluatorDialogContent";
-import {
-  useEvaluatorFormDirtyCheck,
-  type EvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { ProjectCodeEvaluatorDraftRegistration } from "@phoenix/pages/project/evaluators/useProjectCodeEvaluatorDraftRegistration";
 import {
   DEFAULT_DECISION_EVALUATOR_STORE_VALUES,

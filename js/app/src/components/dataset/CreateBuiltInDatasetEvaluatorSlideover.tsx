@@ -3,19 +3,17 @@ import { Suspense, useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
-import {
-  Dialog,
-  DialogContent,
-  Flex,
-  Loading,
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components";
+import { DialogContent, Flex, Loading } from "@phoenix/components";
 import type { ViewportModalOverlayProps } from "@phoenix/components";
 import type { CreateBuiltInDatasetEvaluatorSlideover_CreateDatasetBuiltinEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateBuiltInDatasetEvaluatorSlideover_CreateDatasetBuiltinEvaluatorMutation.graphql";
 import type { CreateBuiltInDatasetEvaluatorSlideover_evaluatorQuery } from "@phoenix/components/dataset/__generated__/CreateBuiltInDatasetEvaluatorSlideover_evaluatorQuery.graphql";
 import { EditBuiltInEvaluatorDialogContent } from "@phoenix/components/evaluators/EditBuiltInEvaluatorDialogContent";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
+import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import { useEvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   buildOutputConfigsInput,
   normalizeInputMapping,
@@ -47,55 +45,57 @@ export function CreateBuiltInDatasetEvaluatorSlideover({
   datasetId: string;
 } & Omit<ViewportModalOverlayProps, "children">) {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Add built-in evaluator">
-          {({ close }) => (
-            <DialogContent
-              css={css`
-                min-height: 300px;
-              `}
-            >
-              <Suspense
-                fallback={
-                  <Flex flex={1} alignItems="center">
-                    <Loading />
-                  </Flex>
-                }
-              >
-                {evaluatorId && (
-                  <EvaluatorPlaygroundProvider>
-                    <CreateBuiltInDatasetEvaluatorSlideoverContent
-                      evaluatorId={evaluatorId}
-                      onClose={close}
-                      onEvaluatorCreated={onEvaluatorCreated}
-                      datasetId={datasetId}
-                      updateConnectionIds={updateConnectionIds}
-                    />
-                  </EvaluatorPlaygroundProvider>
-                )}
-              </Suspense>
-            </DialogContent>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Add built-in evaluator" {...props}>
+      {(close, registerDirtyCheck) => (
+        <DialogContent
+          css={css`
+            min-height: 300px;
+          `}
+        >
+          <Suspense
+            fallback={
+              <Flex flex={1} alignItems="center">
+                <Loading />
+              </Flex>
+            }
+          >
+            {evaluatorId && (
+              <EvaluatorPlaygroundProvider>
+                <CreateBuiltInDatasetEvaluatorSlideoverContent
+                  evaluatorId={evaluatorId}
+                  onClose={close}
+                  registerDirtyCheck={registerDirtyCheck}
+                  onEvaluatorCreated={onEvaluatorCreated}
+                  datasetId={datasetId}
+                  updateConnectionIds={updateConnectionIds}
+                />
+              </EvaluatorPlaygroundProvider>
+            )}
+          </Suspense>
+        </DialogContent>
+      )}
+    </EvaluatorSlideover>
   );
 }
 
 function CreateBuiltInDatasetEvaluatorSlideoverContent({
   evaluatorId,
   onClose,
+  registerDirtyCheck,
   onEvaluatorCreated,
   datasetId,
   updateConnectionIds,
 }: {
   evaluatorId: string;
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
   datasetId: string;
   updateConnectionIds: string[];
 }) {
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+  });
   const notifySuccess = useNotifySuccess();
   const [error, setError] = useState<string | undefined>(undefined);
 
@@ -252,16 +252,19 @@ function CreateBuiltInDatasetEvaluatorSlideoverContent({
 
   return (
     <EvaluatorStoreProvider initialState={initialState}>
-      {({ store }) => (
-        <EditBuiltInEvaluatorDialogContent
-          onClose={onClose}
-          evaluatorInputSchema={evaluator.inputSchema}
-          onSubmit={() => onAddEvaluator(store)}
-          isSubmitting={isCreatingDatasetBuiltInEvaluator}
-          mode="create"
-          error={error}
-        />
-      )}
+      {({ store }) => {
+        trackStoreForDirtyCheck(store);
+        return (
+          <EditBuiltInEvaluatorDialogContent
+            onClose={onClose}
+            evaluatorInputSchema={evaluator.inputSchema}
+            onSubmit={() => onAddEvaluator(store)}
+            isSubmitting={isCreatingDatasetBuiltInEvaluator}
+            mode="create"
+            error={error}
+          />
+        );
+      }}
     </EvaluatorStoreProvider>
   );
 }

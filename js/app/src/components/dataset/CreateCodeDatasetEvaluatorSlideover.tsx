@@ -1,30 +1,25 @@
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/codeEvaluatorDraft";
-import { Dialog } from "@phoenix/components/core/dialog";
-import { Loading } from "@phoenix/components/core/loading";
 import type { ViewportModalOverlayProps } from "@phoenix/components/core/overlay";
-import {
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components/core/overlay";
 import type { CreateCodeDatasetEvaluatorSlideover_createDatasetCodeEvaluatorMutation } from "@phoenix/components/dataset/__generated__/CreateCodeDatasetEvaluatorSlideover_createDatasetCodeEvaluatorMutation.graphql";
 import type { CreateCodeDatasetEvaluatorSlideoverQuery } from "@phoenix/components/dataset/__generated__/CreateCodeDatasetEvaluatorSlideoverQuery.graphql";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
-import { getDefaultCodeEvaluatorSource } from "@phoenix/components/evaluators/codeEvaluatorUtils";
+import {
+  extractCodeEvaluatorVariables,
+  getDefaultCodeEvaluatorSource,
+} from "@phoenix/components/evaluators/codeEvaluatorUtils";
 import { EditCodeEvaluatorDialogContent } from "@phoenix/components/evaluators/EditCodeEvaluatorDialogContent";
 import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
 import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import {
+  buildInputSchemaInput,
   buildOutputConfigsInput,
   normalizeInputMapping,
 } from "@phoenix/components/evaluators/utils";
@@ -41,73 +36,36 @@ export const CreateCodeDatasetEvaluatorSlideover = ({
   datasetId,
   updateConnectionIds,
   onEvaluatorCreated,
-  onOpenChange,
-  isOpen,
   ...props
 }: {
   datasetId: string;
   updateConnectionIds?: string[];
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
 } & Omit<ViewportModalOverlayProps, "children">) => {
-  const isDirtyRef = useRef(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      isDirtyRef.current = false;
-    }
-  }, [isOpen]);
-
-  const handleOpenChange = useCallback(
-    (nextIsOpen: boolean) => {
-      if (!nextIsOpen && isDirtyRef.current) {
-        const confirmed = window.confirm(
-          "You have unsaved changes. Are you sure you want to close?"
-        );
-        if (!confirmed) return;
-      }
-      onOpenChange?.(nextIsOpen);
-    },
-    [onOpenChange]
-  );
-
-  const handleDirtyChange = useCallback((isDirty: boolean) => {
-    isDirtyRef.current = isDirty;
-  }, []);
-
   return (
-    <ViewportModalOverlay
-      {...props}
-      isOpen={isOpen}
-      onOpenChange={handleOpenChange}
-    >
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label={getCreateEvaluatorTitle("code")}>
-          {({ close }) => (
-            <Suspense fallback={<Loading />}>
-              <CreateCodeEvaluatorDialog
-                onClose={close}
-                onDirtyChange={handleDirtyChange}
-                datasetId={datasetId}
-                updateConnectionIds={updateConnectionIds}
-                onEvaluatorCreated={onEvaluatorCreated}
-              />
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title={getCreateEvaluatorTitle("code")} {...props}>
+      {(close, registerDirtyCheck) => (
+        <CreateCodeEvaluatorDialog
+          onClose={close}
+          registerDirtyCheck={registerDirtyCheck}
+          datasetId={datasetId}
+          updateConnectionIds={updateConnectionIds}
+          onEvaluatorCreated={onEvaluatorCreated}
+        />
+      )}
+    </EvaluatorSlideover>
   );
 };
 
 const CreateCodeEvaluatorDialog = ({
   onClose,
-  onDirtyChange,
+  registerDirtyCheck,
   datasetId,
   updateConnectionIds,
   onEvaluatorCreated,
 }: {
   onClose: () => void;
-  onDirtyChange?: (isDirty: boolean) => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onEvaluatorCreated?: (datasetEvaluatorId: string) => void;
@@ -226,7 +184,13 @@ const CreateCodeEvaluatorDialog = ({
   ): Promise<EvaluatorSubmitResult> => {
     setError(undefined);
     const {
-      evaluator: { globalName, name, description, inputMapping },
+      evaluator: {
+        globalName,
+        name,
+        description,
+        inputMapping,
+        inputDescriptions,
+      },
       outputConfigs,
     } = store.getState();
     const normalizedName = (globalName || name).trim();
@@ -262,6 +226,13 @@ const CreateCodeEvaluatorDialog = ({
             description: normalizedDescription,
             outputConfigs: buildOutputConfigsInput(outputConfigs),
             inputMapping: normalizedInputMapping,
+            inputSchema: buildInputSchemaInput({
+              variables: extractCodeEvaluatorVariables({
+                language: payload.language,
+                sourceCode: payload.sourceCode,
+              }),
+              inputDescriptions,
+            }),
           },
           connectionIds: updateConnectionIds ?? [],
         },
@@ -271,7 +242,6 @@ const CreateCodeEvaluatorDialog = ({
           notifySuccess({
             title: "Evaluator created",
           });
-          onDirtyChange?.(false);
           onClose();
           resolve({
             ok: true,
@@ -289,8 +259,7 @@ const CreateCodeEvaluatorDialog = ({
       {({ store }) => (
         <EditCodeEvaluatorDialogContent
           onSubmit={(payload) => onSubmit(store, payload)}
-          onCancel={onClose}
-          onDirtyChange={onDirtyChange}
+          registerDirtyCheck={registerDirtyCheck}
           isSubmitting={isCreatingDatasetCodeEvaluator}
           mode="create"
           error={error}

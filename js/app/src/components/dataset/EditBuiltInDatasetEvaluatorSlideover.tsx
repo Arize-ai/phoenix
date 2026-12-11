@@ -1,19 +1,17 @@
-import { Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { graphql, useLazyLoadQuery, useMutation } from "react-relay";
 import invariant from "tiny-invariant";
 
-import {
-  Dialog,
-  Flex,
-  Loading,
-  ViewportModal,
-  ViewportModalOverlay,
-} from "@phoenix/components";
 import type { ViewportModalOverlayProps } from "@phoenix/components";
 import type { EditBuiltInDatasetEvaluatorSlideover_datasetEvaluatorQuery } from "@phoenix/components/dataset/__generated__/EditBuiltInDatasetEvaluatorSlideover_datasetEvaluatorQuery.graphql";
 import type { EditBuiltInDatasetEvaluatorSlideover_UpdateDatasetBuiltinEvaluatorMutation } from "@phoenix/components/dataset/__generated__/EditBuiltInDatasetEvaluatorSlideover_UpdateDatasetBuiltinEvaluatorMutation.graphql";
 import { EditBuiltInEvaluatorDialogContent } from "@phoenix/components/evaluators/EditBuiltInEvaluatorDialogContent";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
+import {
+  EvaluatorSlideover,
+  type RegisterDirtyCheck,
+} from "@phoenix/components/evaluators/EvaluatorSlideover";
+import { useEvaluatorFormDirtyCheck } from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
 import {
   buildOutputConfigsInput,
   normalizeInputMapping,
@@ -47,50 +45,44 @@ export function EditBuiltInDatasetEvaluatorSlideover({
   ...props
 }: EditBuiltInDatasetEvaluatorSlideoverProps) {
   return (
-    <ViewportModalOverlay {...props}>
-      <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit built-in evaluator">
-          {({ close }) => (
-            <Suspense
-              fallback={
-                <Flex flex={1} alignItems="center">
-                  <Loading />
-                </Flex>
-              }
-            >
-              {datasetEvaluatorId && (
-                // TODO: remove playground provider
-                <EvaluatorPlaygroundProvider>
-                  <EditBuiltInDatasetEvaluatorSlideoverContent
-                    datasetEvaluatorId={datasetEvaluatorId}
-                    onClose={close}
-                    datasetId={datasetId}
-                    updateConnectionIds={updateConnectionIds}
-                    onUpdate={onUpdate}
-                  />
-                </EvaluatorPlaygroundProvider>
-              )}
-            </Suspense>
-          )}
-        </Dialog>
-      </ViewportModal>
-    </ViewportModalOverlay>
+    <EvaluatorSlideover title="Edit built-in evaluator" {...props}>
+      {(close, registerDirtyCheck) =>
+        datasetEvaluatorId && (
+          // TODO: remove playground provider
+          <EvaluatorPlaygroundProvider>
+            <EditBuiltInDatasetEvaluatorSlideoverContent
+              datasetEvaluatorId={datasetEvaluatorId}
+              onClose={close}
+              registerDirtyCheck={registerDirtyCheck}
+              datasetId={datasetId}
+              updateConnectionIds={updateConnectionIds}
+              onUpdate={onUpdate}
+            />
+          </EvaluatorPlaygroundProvider>
+        )
+      }
+    </EvaluatorSlideover>
   );
 }
 
 function EditBuiltInDatasetEvaluatorSlideoverContent({
   datasetEvaluatorId,
   onClose,
+  registerDirtyCheck,
   datasetId,
   updateConnectionIds,
   onUpdate,
 }: {
   datasetEvaluatorId: string;
   onClose: () => void;
+  registerDirtyCheck: RegisterDirtyCheck;
   datasetId: string;
   updateConnectionIds?: string[];
   onUpdate?: () => void;
 }) {
+  const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
+    registerDirtyCheck,
+  });
   const notifySuccess = useNotifySuccess();
   const [error, setError] = useState<string | undefined>(undefined);
 
@@ -296,16 +288,19 @@ function EditBuiltInDatasetEvaluatorSlideoverContent({
 
   return (
     <EvaluatorStoreProvider initialState={initialState}>
-      {({ store }) => (
-        <EditBuiltInEvaluatorDialogContent
-          onClose={onClose}
-          evaluatorInputSchema={evaluator.inputSchema}
-          onSubmit={() => onAddEvaluator(store)}
-          isSubmitting={isUpdatingDatasetBuiltinEvaluator}
-          mode="update"
-          error={error}
-        />
-      )}
+      {({ store }) => {
+        trackStoreForDirtyCheck(store);
+        return (
+          <EditBuiltInEvaluatorDialogContent
+            onClose={onClose}
+            evaluatorInputSchema={evaluator.inputSchema}
+            onSubmit={() => onAddEvaluator(store)}
+            isSubmitting={isUpdatingDatasetBuiltinEvaluator}
+            mode="update"
+            error={error}
+          />
+        );
+      }}
     </EvaluatorStoreProvider>
   );
 }

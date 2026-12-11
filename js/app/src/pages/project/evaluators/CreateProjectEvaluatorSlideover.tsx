@@ -13,6 +13,10 @@ import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
+  useEvaluatorFormDirtyCheck,
+  type EvaluatorFormDirtyCheck,
+} from "@phoenix/components/evaluators/useEvaluatorFormDirtyCheck";
+import {
   buildInputSchemaInput,
   createLLMEvaluatorPayload,
   getOutputConfigValidationErrors,
@@ -56,10 +60,6 @@ import {
 import { ProjectLlmEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectLlmEvaluatorDialogContent";
 import { refetchProjectEvaluators } from "@phoenix/pages/project/evaluators/refetchProjectEvaluators";
 import { useAttachProjectEvaluator } from "@phoenix/pages/project/evaluators/useAttachProjectEvaluator";
-import {
-  useEvaluatorFormDirtyCheck,
-  type EvaluatorFormDirtyCheck,
-} from "@phoenix/pages/project/evaluators/useEvaluatorFormDirtyCheck";
 import { useProjectEvaluatorAttachRegistration } from "@phoenix/pages/project/evaluators/useProjectEvaluatorAttachRegistration";
 import type { PlaygroundChatTemplate } from "@phoenix/store";
 import {
