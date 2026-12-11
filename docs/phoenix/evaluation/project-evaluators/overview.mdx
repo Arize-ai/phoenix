@@ -13,27 +13,28 @@ An evaluator runs only on data that arrives after you turn it on. To evaluate da
 
 ## Evaluation targets
 
-Each evaluator has one target: spans, traces, or sessions. A filter and a sampling rate select the data to evaluate.
+Each evaluator checks one kind of data: spans, traces, or sessions. A filter and a sampling rate select which ones.
 
-| Target | Start of evaluation | Evaluator input | Example for a support agent |
-| --- | --- | --- | --- |
-| Span | Shortly after the span arrives. | The span. | `correctness` checks each answer. |
-| Trace | After the trace has no new spans for the evaluation delay. | The input and output of the root span, and totals for the trace such as latency, cost, and span count. | `task-completed` checks that the agent did what the customer asked. |
-| Session | After the session has no new spans for the evaluation delay. | The first input and the last output of the session, and each turn. A turn is the input and output of one trace. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
+```mermaid
+flowchart LR
+  A["New span, trace, or session"] --> B{"Filter and sampling"}
+  B -- selected --> C["Evaluator"]
+  C --> D["Annotation"]
+```
 
-A trace evaluator cannot read the spans inside the trace. To evaluate one step, such as an LLM call or a tool call, use a span evaluator.
+| Target | Use it to check | Example for a support agent |
+| --- | --- | --- |
+| Span | One step, such as a model call or a tool call. | `correctness` checks each answer. |
+| Trace | One request, from the first step to the final answer. | `task-completed` checks that the agent did what the customer asked. |
+| Session | A whole conversation. | `user-friction` checks whether the customer's last message corrects or complains about the agent. |
+
+A trace evaluator reads the request and the final answer, not the steps in between. To check one step, use a span evaluator. For the fields that each target can read, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
 
 ## Evaluation delay
 
-Traces and sessions have no end signal. Phoenix evaluates a trace or session when it has no new spans for the evaluation delay. The default is 5 minutes.
+Phoenix evaluates a span shortly after it arrives. It cannot tell when a trace or a conversation is finished, so it waits until no new activity has arrived for a set time, the evaluation delay, and then evaluates once. The default is 5 minutes.
 
-1. A span arrives. The delay starts again.
-2. No span arrives for the delay. Phoenix applies the filter and the sampling rate.
-3. Phoenix evaluates the trace or session and saves the annotation.
-
-Each evaluator evaluates a trace or session once. Spans that arrive after the evaluation do not start a second evaluation.
-
-For example, with a delay of 5 minutes, a support conversation with a pause of 10 minutes is evaluated during the pause. The turns after the pause are not evaluated. To evaluate the complete session, set a delay that is longer than the longest pause.
+Set the delay longer than the longest pause that you expect. For example, with the default, a support conversation that pauses for 10 minutes is evaluated during the pause, and the messages after the pause are not evaluated.
 
 ## Cost
 
@@ -41,7 +42,7 @@ LLM and decision evaluators call a model for each evaluation, with the API keys 
 
 ## Evaluator traces
 
-By default, Phoenix traces each evaluation. Phoenix keeps these traces apart from the traces of your project, and project evaluators do not evaluate them. To see the traces, open the evaluator.
+Phoenix records a trace of each evaluation, so you can see what the evaluator read and why it gave its result. These traces are kept apart from the traces of your project. To see them, open the evaluator.
 
 ## Next steps
 

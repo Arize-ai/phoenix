@@ -13,7 +13,22 @@ An evaluator checks the quality of an output of your application, for example wh
 | [Dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) | In Phoenix, on experiments that you run from the playground. | Compare prompts and models on a dataset. |
 | [SDK evaluator](/docs/phoenix/evaluation/how-to-evals) | In your code, with the Python or TypeScript SDK. | Run evaluations in scripts, notebooks, and CI. |
 
-Project evaluators and dataset evaluators are server evaluators. You create them in Phoenix, and Phoenix runs them.
+Project evaluators and dataset evaluators are server evaluators: you create them in Phoenix, and Phoenix runs them. An SDK evaluator runs in your code and sends its results to Phoenix.
+
+```mermaid
+flowchart LR
+  subgraph code["Your code"]
+    S["SDK evaluator"]
+  end
+  subgraph px["Phoenix"]
+    P["Project evaluator"]
+    D["Dataset evaluator"]
+    A[("Annotations")]
+  end
+  S -- results --> A
+  P -- results --> A
+  D -- results --> A
+```
 
 ## Evaluator types
 
