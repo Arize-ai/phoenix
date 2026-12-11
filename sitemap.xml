@@ -13,6 +13,10 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/get-started/get-started-project-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/get-started/get-started-experiments</loc>
     <lastmod>2026-12-10T20:29:40+00:00</lastmod>
   </url>
@@ -177,6 +181,26 @@
     <lastmod>2026-02-20T20:30:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/project-evaluators/overview</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/project-evaluators/reference</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators</loc>
+    <lastmod>2026-02-15T00:07:42+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators</loc>
     <lastmod>2026-02-20T20:30:31+00:00</lastmod>
   </url>
@@ -187,10 +211,6 @@
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping</loc>
     <lastmod>2026-02-20T20:30:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators</loc>
-    <lastmod>2026-02-15T00:07:42+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/how-to-evals</loc>
@@ -227,10 +247,6 @@
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/how-to-evals/batch-evaluations</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
-  </url>
-  <url>
-    <loc>https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest</loc>
-    <lastmod>2026-06-26T03:13:19+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/integrations/pytest</loc>
@@ -431,6 +447,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt</loc>
@@ -1817,6 +1837,98 @@
     <lastmod>2026-08-05T22:19:26+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/datasets/list-datasets</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
@@ -1955,6 +2067,82 @@
   <url>
     <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-evaluations-for-an-experiment</loc>
     <lastmod>2026-05-03T19:50:00+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/traces/list-traces-for-a-project</loc>
@@ -2243,6 +2431,10 @@
   <url>
     <loc>https://arize.com/docs/phoenix/release-notes</loc>
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions</loc>
+    <lastmod>2026-12-11T22:11:28+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators</loc>
