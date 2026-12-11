@@ -6,6 +6,10 @@ import invariant from "tiny-invariant";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
+import {
+  CodeEvaluatorFormBanners,
+  UNAVAILABLE_SAVED_SANDBOX_MESSAGE,
+} from "@phoenix/components/evaluators/CodeEvaluatorFormBanners";
 import type { SandboxConfigOption } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import {
@@ -32,6 +36,7 @@ import {
   getOutputConfigValidationErrors,
   inferIncludeExplanationFromPrompt,
 } from "@phoenix/components/evaluators/utils";
+import { EVALUATOR_VALIDATION_MESSAGE } from "@phoenix/constants";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import { useNotifySuccess } from "@phoenix/contexts/NotificationContext";
 import {
@@ -641,7 +646,19 @@ function EditCodeProjectEvaluator({
     submitLabel: "update",
   };
   const [error, setError] = useState<string>();
-  const clearError = () => setError(undefined);
+  const [configError, setConfigError] = useState<string>();
+  const [showValidationError, setShowValidationError] = useState(false);
+  const clearError = () => {
+    setError(undefined);
+    setConfigError(undefined);
+  };
+  const selectedSandboxConfigId = sandboxConfigs.some(
+    (config) => config.id === sandboxConfigId && config.language === language
+  )
+    ? sandboxConfigId
+    : null;
+  const hasUnavailableSandboxSelection =
+    sandboxConfigId != null && selectedSandboxConfigId == null;
   // See the LLM edit path: the details page loader must re-run after a save.
   const { revalidate } = useRevalidator();
   const trackStoreForDirtyCheck = useEvaluatorFormDirtyCheck({
@@ -707,6 +724,7 @@ function EditCodeProjectEvaluator({
       return refusal;
     }
     const state = store.getState();
+    const isValid = await state.validateAll();
     const inputMappingChanged = !isSameInputMapping(
       state.evaluator.inputMapping,
       initialInputMapping
@@ -742,9 +760,13 @@ function EditCodeProjectEvaluator({
           : outputConfigErrors.length
             ? outputConfigErrors.join("\n")
             : undefined;
-    if (validationError) {
-      setError(validationError);
-      return { ok: false, error: validationError };
+    setShowValidationError(!isValid);
+    setConfigError(validationError);
+    if (!isValid || validationError) {
+      return {
+        ok: false,
+        error: validationError ?? EVALUATOR_VALIDATION_MESSAGE,
+      };
     }
     try {
       const response = await commitAsync(commitUpdate, {
@@ -813,8 +835,9 @@ function EditCodeProjectEvaluator({
                   language={language}
                   isLanguageDisabled
                   sandboxConfigs={sandboxConfigs}
-                  selectedSandboxConfigId={sandboxConfigId}
+                  selectedSandboxConfigId={selectedSandboxConfigId}
                   onSandboxChange={setSandboxConfigId}
+                  isSandboxRequired={false}
                   sourceCode={sourceCode}
                   onSourceCodeChange={setSourceCode}
                   onFieldChange={clearError}
@@ -828,7 +851,7 @@ function EditCodeProjectEvaluator({
               inlineCode={{
                 language,
                 sourceCode,
-                sandboxConfigId,
+                sandboxConfigId: selectedSandboxConfigId,
               }}
               scope={scope}
               onScopeChange={setScope}
@@ -836,6 +859,19 @@ function EditCodeProjectEvaluator({
               onFilterValidityChange={filterValidity.onFilterValidityChange}
               isSubmitting={isUpdating}
               error={error}
+              banner={
+                <CodeEvaluatorFormBanners
+                  showValidationError={showValidationError}
+                  configError={configError}
+                  hasNoSandboxConfigs={sandboxConfigs.length === 0}
+                  unavailableSandboxMessage={
+                    hasUnavailableSandboxSelection
+                      ? UNAVAILABLE_SAVED_SANDBOX_MESSAGE
+                      : undefined
+                  }
+                  sharedMappingScope="project"
+                />
+              }
               onFieldChange={clearError}
               onSubmit={() => void submitUpdate(store)}
             />

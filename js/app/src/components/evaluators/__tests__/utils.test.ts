@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import {
   buildInputSchemaInput,
   createLLMEvaluatorPayload,
-  dropPathsShadowedByLiterals,
   getInputDescriptionsFromSchema,
   normalizeInputMapping,
   toAnnotationConfigInput,
@@ -262,19 +261,5 @@ describe("getInputDescriptionsFromSchema", () => {
     expect(getInputDescriptionsFromSchema(null)).toEqual({});
     expect(getInputDescriptionsFromSchema("x")).toEqual({});
     expect(getInputDescriptionsFromSchema({ properties: [] })).toEqual({});
-  });
-});
-
-describe("dropPathsShadowedByLiterals", () => {
-  it("drops only the paths a literal overrides", () => {
-    expect(
-      dropPathsShadowedByLiterals({
-        pathMapping: { context: "metadata.name", input: "metadata.attributes" },
-        literalMapping: { context: "pinned" },
-      })
-    ).toEqual({
-      pathMapping: { input: "metadata.attributes" },
-      literalMapping: { context: "pinned" },
-    });
   });
 });

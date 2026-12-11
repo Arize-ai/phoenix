@@ -9,10 +9,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { EvaluatorInputVariablesContext } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/evaluatorInputVariablesContext";
 import { EvaluatorRecordInputMapping } from "@phoenix/components/evaluators/EvaluatorRecordInputMapping";
+import { useEvaluatorInputMappingControlsForm } from "@phoenix/components/evaluators/useEvaluatorInputMappingControlsForm";
 import { EvaluatorStoreProvider } from "@phoenix/contexts/EvaluatorContext";
 import type { EvaluatorStoreInstance } from "@phoenix/store/evaluatorStore";
 
@@ -27,10 +27,7 @@ function DeclaredMappingForm({
 }: {
   declaredVariables: string[];
 }) {
-  useEvaluatorInputMappingControlsForm({
-    pruneEmptyEntries: true,
-    declaredVariables,
-  });
+  useEvaluatorInputMappingControlsForm({ declaredVariables });
   return null;
 }
 
@@ -103,41 +100,7 @@ describe("a project evaluator's mapping as its variables change", () => {
     );
   });
 
-  it("shows only declared variables as path-only mapping rows", async () => {
-    await act(async () => {
-      root.render(
-        <EvaluatorStoreProvider
-          initialState={{
-            evaluator: {
-              kind: "LLM",
-              globalName: "",
-              name: "",
-              description: "",
-              isBuiltin: false,
-              includeExplanation: false,
-              inputDescriptions: {},
-              inputMapping: { pathMapping: {}, literalMapping: {} },
-            },
-          }}
-        >
-          <EvaluatorInputVariablesContext.Provider
-            value={["question", "rubric"]}
-          >
-            <EvaluatorRecordInputMapping recordKind="span" />
-          </EvaluatorInputVariablesContext.Provider>
-        </EvaluatorStoreProvider>
-      );
-    });
-
-    expect(
-      [...container.querySelectorAll('input[aria-label$="path mapping"]')].map(
-        (input) => input.getAttribute("aria-label")
-      )
-    ).toEqual(["question path mapping", "rubric path mapping"]);
-    expect(container.querySelector("select")).toBeNull();
-  });
-
-  it("keeps a dataset evaluator's fixed text in a Text row, not a path", async () => {
+  it("keeps a project evaluator's fixed text in a Text row, not a path", async () => {
     let store: EvaluatorStoreInstance | null = null;
     await act(async () => {
       root.render(
@@ -164,7 +127,7 @@ describe("a project evaluator's mapping as its variables change", () => {
               <EvaluatorInputVariablesContext.Provider
                 value={["question", "rubric"]}
               >
-                <EvaluatorRecordInputMapping recordKind="dataset" />
+                <EvaluatorRecordInputMapping recordKind="span" />
               </EvaluatorInputVariablesContext.Provider>
             );
           }}

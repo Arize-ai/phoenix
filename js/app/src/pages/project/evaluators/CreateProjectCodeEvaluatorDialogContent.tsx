@@ -7,9 +7,9 @@ import {
 } from "react-relay";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
-import { Alert, LinkButton } from "@phoenix/components";
 import { useTimeRange } from "@phoenix/components/datetime";
 import { CodeAuthoringFields } from "@phoenix/components/evaluators/CodeAuthoringFields";
+import { CodeEvaluatorFormBanners } from "@phoenix/components/evaluators/CodeEvaluatorFormBanners";
 import { mapSandboxConfigOptions } from "@phoenix/components/evaluators/CodeEvaluatorLanguageSandboxFields";
 import {
   getDefaultCodeEvaluatorSource,
@@ -29,6 +29,7 @@ import {
   buildOutputConfigsInput,
   getOutputConfigValidationErrors,
 } from "@phoenix/components/evaluators/utils";
+import { EVALUATOR_VALIDATION_MESSAGE } from "@phoenix/constants";
 import { EVALUATOR_FILTER_PARAM } from "@phoenix/constants/searchParams";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
 import { useFilterSearchParam } from "@phoenix/hooks";
@@ -142,6 +143,7 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
   const [validationMessage, setValidationMessage] = useState<
     string | undefined
   >();
+  const [showValidationError, setShowValidationError] = useState(false);
   const filterValidity = useProjectEvaluatorFilterValidity();
 
   const variables = extractCodeEvaluatorVariables({ language, sourceCode });
@@ -208,28 +210,27 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       return refusal;
     }
     const state = store.getState();
-    // Lets the name field show its own empty error beside the message below.
-    void state.validateAll();
+    const isValid = await state.validateAll();
     const name = state.evaluator.globalName.trim();
     const outputConfigErrors = getOutputConfigValidationErrors(
       state.outputConfigs
     );
-    const nextValidationMessage = !name
-      ? "Evaluator name is required."
-      : sourceCode.trim().length === 0
+    const nextValidationMessage =
+      sourceCode.trim().length === 0
         ? "Source code is required."
         : selectedSandboxConfigId == null
           ? "Please select a sandbox configuration."
           : outputConfigErrors.length
             ? outputConfigErrors.join("\n")
             : undefined;
-    if (nextValidationMessage || selectedSandboxConfigId == null) {
-      const message =
-        nextValidationMessage ?? "Please select a sandbox configuration.";
-      setValidationMessage(message);
-      return { ok: false, error: message };
+    setShowValidationError(!isValid);
+    setValidationMessage(nextValidationMessage);
+    if (!isValid || nextValidationMessage || selectedSandboxConfigId == null) {
+      return {
+        ok: false,
+        error: nextValidationMessage ?? EVALUATOR_VALIDATION_MESSAGE,
+      };
     }
-    setValidationMessage(undefined);
     try {
       const response = await commitAsync(createEvaluator, {
         input: {
@@ -297,38 +298,18 @@ export const CreateProjectCodeEvaluatorDialogContent = ({
       error={error}
       errorTitle="Failed to create evaluator"
       banner={
-        <>
-          {hasNoSandboxConfigs ? (
-            <Alert
-              variant="warning"
-              banner
-              extra={
-                <LinkButton size="S" to="/settings/sandboxes">
-                  Configure a sandbox
-                </LinkButton>
-              }
-            >
-              No sandboxes configured. Configure a sandbox before creating,
-              testing, or executing a code evaluator.
-            </Alert>
-          ) : null}
-          {isInitialSandboxUnavailable &&
-          selectedSandboxConfigId == null &&
-          !hasNoSandboxConfigs ? (
-            <Alert variant="warning" banner>
-              The original evaluator&apos;s sandbox is unavailable. Select a
-              sandbox before creating this evaluator.
-            </Alert>
-          ) : null}
-          {validationMessage ? (
-            <Alert
-              variant="danger"
-              title="Invalid code evaluator configuration"
-            >
-              {validationMessage}
-            </Alert>
-          ) : null}
-        </>
+        <CodeEvaluatorFormBanners
+          showValidationError={showValidationError}
+          configError={validationMessage}
+          hasNoSandboxConfigs={hasNoSandboxConfigs}
+          unavailableSandboxMessage={
+            isInitialSandboxUnavailable &&
+            selectedSandboxConfigId == null &&
+            !hasNoSandboxConfigs
+              ? "The original evaluator's sandbox is unavailable. Select a sandbox before creating this evaluator."
+              : undefined
+          }
+        />
       }
       renderInputVariables={(form) => (
         <EvaluatorInputVariablesProvider variables={variables}>

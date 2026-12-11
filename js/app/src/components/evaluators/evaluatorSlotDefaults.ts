@@ -40,32 +40,20 @@ export function isEvaluatorSlotName({
   );
 }
 
-const PLACEHOLDER_TEXT_LENGTH = 60;
-
 /**
  * What an evaluator input's empty path field shows: what the input reads while
- * no path is set. Saved text wins, since the server applies it over anything
- * else; then a default input's own field; otherwise nothing, which a required
- * input cannot run with.
+ * no path is set. A default input reads its own field; otherwise nothing,
+ * which a required input cannot run with.
  */
 export function getEvaluatorInputPlaceholder({
   variableName,
   recordKind,
   isRequired,
-  literal,
 }: {
   variableName: string;
   recordKind: EvaluatorRecordKind;
   isRequired: boolean;
-  /** Text saved for the input, if any. */
-  literal?: string | number | boolean;
 }): string {
-  if (literal !== undefined) {
-    const text = JSON.stringify(literal);
-    return text.length > PLACEHOLDER_TEXT_LENGTH
-      ? `${text.slice(0, PLACEHOLDER_TEXT_LENGTH - 1)}…`
-      : text;
-  }
   if (isEvaluatorSlotName({ name: variableName, recordKind })) {
     return variableName;
   }
