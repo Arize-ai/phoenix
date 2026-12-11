@@ -1,15 +1,44 @@
 ---
 title: "Get started with project evaluators"
 sidebarTitle: "Evaluate live traces"
-description: "Add an evaluator to a project and score new traces as they arrive."
 ---
 
-<Danger>
-**TODO [PHX-2194](https://linear.app/arize/issue/PHX-2194):** write this page (tutorial). It covers:
+Add a project evaluator that checks each new answer of your application for correctness. You need the `tracing-quickstart` project from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) and an OpenAI API key.
 
-- Before you start: a project with traces (link the tracing quickstart)
-- Add a gallery evaluator. Use the template's default filter and input mapping. Pick a template that needs no reference output.
-- Send new traffic and watch the first scores arrive. Existing traces are not scored.
-- Filter traces by the score and open one failing trace
-- Next steps: link Add a project evaluator and How project evaluators work
-</Danger>
+## Give Phoenix your OpenAI key
+
+The evaluator calls an OpenAI model from the Phoenix server. If `OPENAI_API_KEY` is not set where Phoenix runs, save the key on the **AI Providers** tab of **Settings**. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
+
+## Add the evaluator
+
+1. Open the `tracing-quickstart` project and select the **Evaluators** tab.
+2. Under **Response quality**, select **correctness**. The form for a new evaluator opens. Its span filter, `parent_id is None`, selects the root span of each trace.
+3. In **Evaluator Prompt**, open the model menu. Select **OpenAI**, then `gpt-5-mini`.
+4. Select **Test all**. The evaluator runs on the latest spans and shows a label and an explanation for each. Phoenix does not save these results.
+
+<Frame>
+  <img src="/docs/phoenix/get-started/images/test-evaluator.png" alt="Test results in the evaluator form: a correct or incorrect label, a score, and a short explanation for each recent span" />
+</Frame>
+
+5. Select **Create**.
+
+## Send new traces
+
+The evaluator runs only on traces that arrive after you create it. Run the code from [Make a call](/docs/phoenix/get-started/get-started-tracing#make-a-call) again.
+
+A few seconds later, the **Evaluators** tab shows the evaluator as **Healthy**. The **results** column shows the mean score: 1 for each correct answer and 0 for each incorrect answer.
+
+## Find incorrect answers
+
+1. Select the **Spans** tab.
+2. Replace the filter with `annotations['correctness'].label == 'incorrect'`.
+3. Select a span. Expand **Annotations** and select **Table** to read the explanation.
+
+<Frame>
+  <img src="/docs/phoenix/get-started/images/failing-span.png" alt="A span with a correctness annotation labeled incorrect, its explanation, and the question and answer that the evaluator judged" />
+</Frame>
+
+## Next steps
+
+- [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): targets, filters, sampling, and input mapping.
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluation targets, the evaluation delay, and cost.
