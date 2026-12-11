@@ -20,7 +20,7 @@ A job that failed before the tests ran is infrastructure: a lost runner, or `pnp
 
 ## Many failures are usually one cause
 
-When many tests fail across unrelated specs and projects, all with timeouts or missing elements, look for one cause on the server before reading any test. Read further up the log for `[WebServer]` lines with a Python traceback and its last line (an `OperationalError`, an `ExceptionGroup`, a worker that exited). In run 48102008245, 64 tests failed with UI timeouts while the server logged `OperationalError: no such table: ...` for every table: one cause, so one issue, not 64. Failures confined to one project usually belong to it: Firefox-only to a browser-specific timing, `app-frame`-only to the second server or the assistant.
+When many tests fail across unrelated specs and projects, all with timeouts or missing elements, look for one cause on the server before reading any test. A failed job's `Show test server exceptions` step, near the log's tail, prints the first distinct exceptions the servers raised; further up, the `[WebServer]` lines have each one's traceback. In run 48102008245, 64 tests failed with UI timeouts while the server logged `OperationalError: no such table: ...` for every table: one cause, so one issue, not 64. Failures confined to one project usually belong to it: Firefox-only to a browser-specific timing, `app-frame`-only to the second server or the assistant.
 
 Search the issues, open and closed and beyond `ci-failure`, for the server error's text and the failing spec's name before filing: the cause may already be filed in someone's own words.
 
