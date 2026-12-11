@@ -56,18 +56,46 @@ from dispatch import (
 )
 from log_scan import escape_slack, parse_timestamp, write_step_summary
 
-ALL_PLATFORMS_WORKFLOW = "Python All Platforms"
-PYTHON_CI_WORKFLOW = "Python CI"
-# The events whose runs test main: the nightly's schedule (or a maintainer's dispatch of it),
-# and a push to main for Python CI. A pull request's run never qualifies.
-SCANNED_EVENTS = {
-    ALL_PLATFORMS_WORKFLOW: {"schedule", "workflow_dispatch"},
-    PYTHON_CI_WORKFLOW: {"push"},
-}
 SCANNED_BRANCH = "main"
-# The only Python CI jobs the scan triages. Unit tests run on pull requests only; other jobs
-# (Phoenix Client, Evals, OTel, Doctests) run on a push when their paths change, unscanned.
-PYTHON_CI_JOB_PREFIX = "Integration Tests"
+
+
+@dataclass(frozen=True)
+class Suite:
+    """A workflow the scan triages. Plain values only: what differs between workflows is
+    data here and prose in the skill's references, not code."""
+
+    # The events whose runs test main. A pull request's run never qualifies.
+    events: tuple[str, ...]
+    # A pattern searched for in a failed job's name; only the jobs it finds are triaged.
+    jobs: str
+    # Why the run's other failed jobs are out of scope, for the outcome description.
+    scope: str
+    # Whether a run's failed jobs may be rerun once when one failed on infrastructure.
+    rerun: bool
+
+
+# Keyed by workflow name. factory-ci-scan.yml's `workflow_run.workflows` lists the same names.
+SUITES = {
+    # The nightly names every matrix job after its cell, with the branch under test first:
+    # `Unit Tests (main, windows-latest, sqlite, 3.11)`. Branch discovery and the Slack job
+    # have no cell. It runs on a schedule, or a maintainer's dispatch.
+    "Python All Platforms": Suite(
+        events=("schedule", "workflow_dispatch"),
+        jobs=rf"^[^()]+ \({SCANNED_BRANCH}(,[^()]*)?\)$",
+        scope=f"the nightly's `version-*` cells test other branches, not `{SCANNED_BRANCH}`",
+        rerun=True,
+    ),
+    # Unit tests run on pull requests only; other jobs (Phoenix Client, Evals, OTel, Doctests)
+    # run on a push when their paths change, unscanned. Not rerun: Python CI cancels the run
+    # in progress on its branch, so rerunning an older push's run could cancel the run of a
+    # newer merge, or be cancelled by one and never report back.
+    "Python CI": Suite(
+        events=("push",),
+        jobs=r"^Integration Tests",
+        scope="only Python CI's `Integration Tests` jobs are triaged",
+        rerun=False,
+    ),
+}
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
 
 CI_FAILURE_LABEL = "ci-failure"
@@ -111,20 +139,12 @@ TRIAGE_OUTCOME = (
     "Only the listed jobs are in scope ({scope}): no issue's Cells names another job, and no "
     "comment is about one, even when the same test failed there."
 )
-TRIAGE_SCOPE = {
-    ALL_PLATFORMS_WORKFLOW: f"the nightly's `version-*` cells test other branches, not "
-    f"`{SCANNED_BRANCH}`",
-    PYTHON_CI_WORKFLOW: f"only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs are triaged",
-}
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
 # which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
 INFRA_REPORT_PREFIX = "CI_TRIAGE_INFRA="
 MAX_INFRA_CAUSE_LENGTH = 200
 
-# `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
-# its cell, with the branch under test first.
-MATRIX_JOB_NAME_PATTERN = re.compile(r"^(?P<suite>[^()]+?) \((?P<cell>[^()]*)\)$")
 # A pytest `-ra` summary line, such as
 # `FAILED unit/server/test_retention.py::test_max_count_rule[postgresql-True] - assert ...`.
 # Windows separates the path with backslashes.
@@ -162,11 +182,11 @@ def find_run_problem(
     The scan triages failed runs; pass `conclusion="success"` to ask about a passed one.
     """
     workflow_name = run.get("name")
-    if workflow_name not in SCANNED_EVENTS:
-        return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SCANNED_EVENTS))}"
+    if workflow_name not in SUITES:
+        return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SUITES))}"
     if (run.get("head_repository") or {}).get("full_name") != repo:
         return "it ran on a fork's code"
-    if run.get("event") not in SCANNED_EVENTS[workflow_name]:
+    if run.get("event") not in SUITES[workflow_name].events:
         return f"it was triggered by {run.get('event')}"
     if run.get("head_branch") != SCANNED_BRANCH:
         return f"it ran on {run.get('head_branch')}, not {SCANNED_BRANCH}"
@@ -193,23 +213,16 @@ def rerun_failed_jobs(*, repo: str, run_id: str) -> bool:
     return True
 
 
-def read_matrix_branch(job_name: str) -> Optional[str]:
-    """Return the branch a nightly matrix job tested, from the first value in its name."""
-    if not (match := MATRIX_JOB_NAME_PATTERN.match(job_name)):
-        return None
-    return match.group("cell").split(",")[0].strip()
-
-
 def select_failed_jobs(*, workflow_name: str, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the failed jobs that test main: the nightly's `main` cells, or Python CI's
-    integration tests. The nightly's `version-*` cells, its branch discovery and its Slack
-    job are left out, and so is every Python CI job but the integration tests."""
-    failed_jobs = [job for job in jobs if job.get("conclusion") in FAILED_CONCLUSIONS]
-    if workflow_name == ALL_PLATFORMS_WORKFLOW:
-        return [job for job in failed_jobs if read_matrix_branch(job["name"]) == SCANNED_BRANCH]
-    if workflow_name == PYTHON_CI_WORKFLOW:
-        return [job for job in failed_jobs if job["name"].startswith(PYTHON_CI_JOB_PREFIX)]
-    return []
+    """Keep the failed jobs the workflow's `SUITES` entry names: the nightly's `main` cells,
+    or Python CI's integration tests. The nightly's `version-*` cells, its branch discovery
+    and its Slack job are left out, and so is every Python CI job but the integration tests."""
+    pattern = re.compile(SUITES[workflow_name].jobs)
+    return [
+        job
+        for job in jobs
+        if job.get("conclusion") in FAILED_CONCLUSIONS and pattern.search(job["name"])
+    ]
 
 
 def parse_failed_test_ids(log_text: str) -> list[str]:
@@ -445,7 +458,7 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
         tracked=tracked_text,
         ci_failure_label=CI_FAILURE_LABEL,
         classification_labels=", ".join(CLASSIFICATION_LABELS),
-        scope=TRIAGE_SCOPE[run["name"]],
+        scope=SUITES[run["name"]].scope,
     )
 
 
@@ -501,14 +514,14 @@ def rerun_once(*, repo: str, run: dict[str, Any], enabled: bool) -> str:
     """Rerun the failed jobs of a run that failed on infrastructure, and return what was done.
 
     At most one rerun per run: a second attempt that fails the same way is not a blip, and
-    each failed attempt starts another triage session. Only the nightly: Python CI cancels
-    the run in progress on its branch, so rerunning an older push's run could cancel the run
-    of a newer merge, or be cancelled by one and never report back.
+    each failed attempt starts another triage session. Only a workflow whose `SUITES` entry
+    allows it: a rerun of one that cancels the run in progress on its branch could cancel a
+    newer merge's run.
     """
     attempt = run.get("run_attempt", 1)
     if attempt > 1:
         return f"this was attempt {attempt}, so the failed jobs were not rerun again"
-    if run["name"] != ALL_PLATFORMS_WORKFLOW:
+    if not SUITES[run["name"]].rerun:
         return (
             f"{run['name']} runs are not rerun automatically, because a rerun can cancel a "
             "newer merge's run; rerun the failed jobs by hand if this is still the latest commit"

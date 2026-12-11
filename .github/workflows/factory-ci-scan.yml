@@ -1,25 +1,26 @@
 name: Factory CI Scan
 
-# When the Python All Platforms nightly, or Python CI on a push to main, fails, run the
-# ci-triage agent on the failed jobs that test main. It files or updates one ci-failure issue
-# per cause, and ci_scan.py labels the new deterministic and intermittent ones
-# `factory` as the factory's GitHub App, since a label applied by GITHUB_TOKEN would not start
-# factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
+# When a workflow in factory/ci_scan.py's SUITES table fails on main (the Python All Platforms
+# nightly, Python CI on a push), run the ci-triage agent on the failed jobs that test main. It
+# files or updates one ci-failure issue per cause, and ci_scan.py labels the new deterministic
+# and intermittent ones `factory` as the factory's GitHub App, since a label applied by
+# GITHUB_TOKEN would not start factory-dispatch.yml. When a job failed on infrastructure, ci_scan.py reruns the run's failed
 # jobs once, and this workflow runs again when that attempt ends: on a pass it only posts the
 # result to Slack.
 on:
   # Safe as a workflow_run trigger: the job checks out this repo's main, never the run's head,
-  # and passes the agent only the run's ID; the job's `if` and ci_scan.py both drop runs that
-  # aren't a schedule, dispatch or push on main of this repository.
+  # and passes the agent only the run's ID; the job's `if` drops a fork's runs, and ci_scan.py
+  # drops every run that isn't one of its SUITES entry's events on main of this repository.
   # zizmor: ignore[dangerous-triggers]
   workflow_run:
+    # The keys of SUITES in factory/ci_scan.py; a test fails when the two differ.
     workflows: [Python All Platforms, Python CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
       run_id:
-        description: ID of the failed Python All Platforms or Python CI run to triage
+        description: ID of the failed run to triage, of a workflow in ci_scan.py's SUITES
         required: true
       dispatch:
         description: Add the factory label to the issues the session files
@@ -44,11 +45,7 @@ jobs:
       ((github.event.workflow_run.conclusion == 'failure' ||
         (github.event.workflow_run.conclusion == 'success' &&
          github.event.workflow_run.run_attempt > 1)) &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       ((github.event.workflow_run.name == 'Python All Platforms' &&
-         github.event.workflow_run.event == 'schedule') ||
-        (github.event.workflow_run.name == 'Python CI' &&
-         github.event.workflow_run.event == 'push')))
+       github.event.workflow_run.head_repository.full_name == github.repository)
     # One triage at a time, so two scans never file the same failure twice. Set on the job, not
     # the workflow, so the completed runs the `if` skips don't join the group and replace a
     # scan that is waiting its turn. A passed rerun only posts to Slack, so it gets a group of

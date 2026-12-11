@@ -12,7 +12,9 @@ import ci_scan
 import dispatch
 import github_app
 import pytest
+import yaml
 from ci_scan import (
+    SUITES,
     FailedJob,
     find_run_problem,
     find_tracking_issue,
@@ -20,7 +22,6 @@ from ci_scan import (
     mark_tracked_tests,
     parse_failed_test_ids,
     parse_infra_report,
-    read_matrix_branch,
     select_dispatches,
     select_failed_jobs,
 )
@@ -68,18 +69,30 @@ def test_find_run_problem_rejects_other_runs(run: dict[str, Any], reason: str) -
     assert problem is not None and reason in problem
 
 
+def test_the_workflow_is_triggered_by_exactly_the_scanned_workflows() -> None:
+    workflow_path = dispatch.FACTORY_DIR.parent / ".github" / "workflows" / "factory-ci-scan.yml"
+    # PyYAML reads the `on` key as True.
+    triggers = yaml.safe_load(workflow_path.read_text())[True]
+    assert sorted(triggers["workflow_run"]["workflows"]) == sorted(SUITES)
+
+
 @pytest.mark.parametrize(
-    ("job_name", "branch"),
+    ("workflow_name", "job_name", "selected"),
     [
-        ("Unit Tests (main, windows-latest, sqlite, 3.11)", "main"),
-        ("Phoenix Client (version-cost-tracking, windows-latest, 3.14)", "version-cost-tracking"),
-        ("Integration Tests (main, ubuntu-latest, postgresql, 3.15)", "main"),
-        ("Discover Branches", None),
-        ("Slack Notification", None),
+        ("Python All Platforms", "Unit Tests (main, windows-latest, sqlite, 3.11)", True),
+        ("Python All Platforms", "Phoenix Client (main)", True),
+        ("Python All Platforms", "Phoenix Client (version-cost-tracking, windows, 3.14)", False),
+        ("Python All Platforms", "Unit Tests (maintenance, ubuntu-latest, sqlite, 3.15)", False),
+        ("Python All Platforms", "Discover Branches", False),
+        ("Python CI", "Integration Tests (3.11, sqlite, oss-4-core-runner)", True),
+        ("Python CI", "Unit Tests (main, ubuntu-latest, sqlite, 3.11)", False),
     ],
 )
-def test_read_matrix_branch(job_name: str, branch: str | None) -> None:
-    assert read_matrix_branch(job_name) == branch
+def test_select_failed_jobs_reads_the_suites_job_pattern(
+    workflow_name: str, job_name: str, selected: bool
+) -> None:
+    jobs = [{"name": job_name, "conclusion": "failure"}]
+    assert select_failed_jobs(workflow_name=workflow_name, jobs=jobs) == (jobs if selected else [])
 
 
 def test_select_failed_jobs_keeps_the_nightlys_failed_main_cells() -> None:
@@ -313,8 +326,8 @@ def test_the_outcome_gives_the_scope_of_its_own_workflow(
     text = ci_scan.format_triage_outcome(
         repo=REPO, run={"id": 7, "name": workflow}, failed_jobs=[failed_job]
     )
-    assert f"({ci_scan.TRIAGE_SCOPE[workflow]})" in text
-    assert ci_scan.TRIAGE_SCOPE[other_workflow] not in text
+    assert f"({SUITES[workflow].scope})" in text
+    assert SUITES[other_workflow].scope not in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
