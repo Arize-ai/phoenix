@@ -1,16 +1,50 @@
 ---
-title: "How project evaluators work"
+title: "Project evaluators"
 sidebarTitle: "Overview"
-description: "Project evaluators score new spans, traces, and sessions as they arrive in a project."
 ---
 
-<Danger>
-**TODO [PHX-1647](https://linear.app/arize/issue/PHX-1647):** write this page (explanation). It covers:
+Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. Add them on the **Evaluators** tab of the project. Phoenix saves each result as an annotation.
 
-- Project evaluators compared with dataset evaluators and SDK evaluators
-- Evaluation targets: span, trace, and session, and what each one sees
-- A record's path: filter, then sampling, then evaluation delay, then the queue, then an annotation
-- Each decision is made once. Later activity does not re-evaluate a record, and there is no backfill.
-- Evaluator traces and what they cost
-- Link the task pages in this group. Do not repeat them.
-</Danger>
+<Frame>
+  <img src="/docs/phoenix/evaluation/project-evaluators/images/evaluators-tab.png" alt="The Evaluators tab of a project, with queue stats and charts above a table of evaluators" />
+</Frame>
+
+An evaluator runs only on data that arrives after you turn it on. To evaluate data that is already in the project, use an [SDK evaluator](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces). To evaluate experiments, use a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators).
+
+## Evaluation targets
+
+Each evaluator has one target: spans, traces, or sessions. A filter and a sampling rate select the data to evaluate.
+
+| Target | Start of evaluation | Evaluator input |
+| --- | --- | --- |
+| Span | Shortly after the span arrives. | The span. |
+| Trace | After the trace has no new spans for the evaluation delay. | The input and output of the root span, and totals for the trace such as latency, cost, and span count. |
+| Session | After the session has no new spans for the evaluation delay. | The first input and the last output of the session, and each turn. A turn is the input and output of one trace. |
+
+A trace evaluator cannot read the spans inside the trace. To evaluate one step, such as an LLM call or a tool call, use a span evaluator.
+
+## Evaluation delay
+
+Traces and sessions have no end signal. Phoenix evaluates a trace or session when it has no new spans for the evaluation delay. The default is 5 minutes.
+
+1. A span arrives. The delay starts again.
+2. No span arrives for the delay. Phoenix applies the filter and the sampling rate.
+3. Phoenix evaluates the trace or session and saves the annotation.
+
+Each evaluator evaluates a trace or session once. Spans that arrive after the evaluation do not start a second evaluation.
+
+For example, with a delay of 5 minutes, a chat session with a pause of 10 minutes is evaluated during the pause. The turns after the pause are not evaluated. To evaluate the complete session, set a delay that is longer than the longest pause.
+
+## Cost
+
+LLM and decision evaluators call a model for each evaluation, with the API keys saved in Phoenix. To reduce the cost, narrow the filter or lower the sampling rate. The **Evaluators** tab shows the cost of each evaluator.
+
+## Evaluator traces
+
+By default, Phoenix traces each evaluation. Phoenix keeps these traces apart from the traces of your project, and project evaluators do not evaluate them. To see the traces, open the evaluator.
+
+## Next steps
+
+- [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator)
+- [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor)
+- [Reference](/docs/phoenix/evaluation/project-evaluators/reference)
