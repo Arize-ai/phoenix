@@ -4,15 +4,6 @@ description: "Record Harbor agent evaluations as Phoenix datasets, experiments, 
 keywords: ["harbor", "agent evaluation", "agent benchmark", "atif", "experiments"]
 ---
 
-<Danger>
-**TODO [PHX-2207](https://linear.app/arize/issue/PHX-2207):** list this page in the Evaluate in CI group too. It covers:
-
-- A "Run in CI" section that gates a CI job on Harbor results
-- An "Other ways to evaluate in CI" list that links the pytest and Vitest/Jest how-tos
-- A link to the Learn tutorial `learn/harbor-agent-tests`
-</Danger>
-
-
 [Harbor](https://harborframework.com/) runs AI agents against tasks in sandboxed environments. Its Phoenix plugin records those jobs as versioned datasets and experiments. You can compare agents, models, and repetitions in Phoenix, then open the trace behind an individual score.
 
 Harbor remains responsible for running agents and verifiers. Phoenix stores and displays the resulting tasks, runs, rewards, errors, and traces. The plugin does not rerun tasks or calculate a replacement reward.
@@ -58,6 +49,8 @@ Use the plugin when Harbor runs your benchmark and you want to:
 - keep completed results when a long job stops early.
 
 Omit the plugin when you want a Harbor-only job. Selecting the plugin makes Phoenix recording part of the job contract. A setup or result-write failure stops the job instead of continuing with unrecorded trials.
+
+To evaluate test cases that you write in code, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). For a step-by-step example, see [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests).
 
 <Info>
 The integration requires Python 3.12 or newer, Harbor 0.21.0 or newer, and Phoenix server 15.0 or newer.
