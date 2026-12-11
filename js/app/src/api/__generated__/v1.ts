@@ -16105,6 +16105,8 @@ export interface operations {
                 include_project_evaluator_trace_projects?: boolean;
                 /** @description Return only projects whose name contains this substring (case-insensitive). */
                 name_contains?: string | null;
+                /** @description Return only the project with exactly this name. */
+                name?: string | null;
             };
             header?: never;
             path?: never;
