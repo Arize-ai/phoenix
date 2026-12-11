@@ -107,3 +107,8 @@ Both `create_dataset` and `add_examples_to_dataset` return a `Dataset` object re
 | `updated_at` | When the dataset was last updated. |
 
 To compute how the upload changed the dataset, compare `example_count` (or the IDs in `examples`) against the previous version returned by `client.datasets.get_dataset(dataset="my-eval-dataset")` before the call.
+
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): run a task and evaluators over the new version in code.

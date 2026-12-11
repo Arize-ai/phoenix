@@ -130,14 +130,8 @@ In its simplest form, the support agent makes one OpenAI call per customer quest
 
 Open the `support-agent` project in Phoenix. It has one trace per question. Click a trace: the prompt, response, tokens, and latency are on its span. To trace your own code around the LLM call, wrap it with a [decorator](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#using-decorators) or [`traceChain`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel).
 
-## Learn more about traces
+## Next steps
 
-Other ways to read your traces:
-
-- **In code**, with [Extract data from spans](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans).
-- **From a coding agent**, with the [CLI](/docs/phoenix/integrations/developer-tools/cli) or [MCP](/docs/phoenix/integrations/mcp).
-- **By asking [PXI](/docs/phoenix/pxi)**, for example *"why did this trace fail?"*
-- **Across multi-turn conversations**, with [Sessions](/docs/phoenix/tracing/llm-traces/sessions).
-
-To go deeper on tracing, the [Tracing Tutorial](/docs/phoenix/tracing/tutorial) covers how to read spans, understand timing, and use trace data to debug and analyze your agent. The code on this page lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
-
+- [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators): add an evaluator that checks each new answer of the support agent.
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): the tabs of a project and what each one shows.
+- [Quickstart code](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts): the code on this page, ready to run.

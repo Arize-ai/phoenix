@@ -1616,3 +1616,8 @@ For SDKs with OpenInference Go auto-instrumentation (OpenAI Go, Anthropic Go), m
 For manual spans, attach image content using the indexed `llm.input_messages.{i}.message.contents.{j}.*` attributes from `github.com/Arize-ai/openinference/go/openinference-semantic-conventions`. The Python `openinference.instrumentation` message-builder helpers do not yet have a Go equivalent — refer to the [OpenInference spec](https://github.com/Arize-ai/openinference/blob/main/spec/semantic_conventions.md) for the full multimodal attribute taxonomy.
 </Tab>
 </Tabs>
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the spans that your code creates.
+- [Span kinds](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): the attributes that Phoenix expects on each kind of span.
