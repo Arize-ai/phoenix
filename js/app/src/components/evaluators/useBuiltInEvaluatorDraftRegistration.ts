@@ -78,7 +78,10 @@ export function useBuiltInEvaluatorDraftRegistration({
       if (draft.description !== before.description) {
         state.setEvaluatorDescription(draft.description);
       }
-      if (draft.inputMapping !== before.inputMapping) {
+      if (
+        JSON.stringify(draft.inputMapping) !==
+        JSON.stringify(before.inputMapping)
+      ) {
         reset(draft.inputMapping);
         // Replaced, not set, so the argument fields remount with the new mode.
         state.replaceInputMapping(draft.inputMapping);
