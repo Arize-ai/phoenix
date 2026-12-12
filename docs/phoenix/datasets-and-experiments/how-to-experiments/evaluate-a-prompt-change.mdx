@@ -16,12 +16,12 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
 <Steps>
 <Step title={<span className="step-title">Install experiment packages</span>}>
   <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
   ```bash
   pip install -U arize-phoenix-client
   ```
   </Tab>
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
   ```bash
   npm install @arizeai/phoenix-client tsx
   ```
@@ -33,7 +33,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
   The dataset uses two billing support examples; replace them with selected traces or examples from your agent when you are ready.
 
   <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
   Create a file named `experiment.py`.
 
   {/* snippet: examples/quickstarts/python/experiment.py#main */}
@@ -105,7 +105,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
   )
   ```
   </Tab>
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
   Create a file named `experiment.ts`.
 
   {/* snippet: examples/quickstarts/typescript/experiment.ts#main */}
@@ -204,7 +204,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
 
 <Step title={<span className="step-title">Run the experiment</span>}>
   <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
   ```bash
   python experiment.py
   ```
@@ -215,7 +215,7 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
   dataset = client.datasets.get_dataset(dataset="<YOUR DATASET NAME>")
   ```
   </Tab>
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
   ```bash
   npx tsx experiment.ts
   ```
