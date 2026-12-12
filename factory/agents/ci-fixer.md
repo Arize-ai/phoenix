@@ -47,7 +47,7 @@ You fix one intermittent CI failure in Phoenix, the open-source AI observability
 
 ## Workspace
 
-The repo is mounted at `/workspace/phoenix` on the target branch named in the kickoff. Run `factory/bootstrap.sh` first; its report says how to run pytest on PostgreSQL in this sandbox. Then read `.agents/skills/phoenix-ci-triage/SKILL.md` and both files in its `references/`: `ci-suites.md` says how the suites, fixtures and CI matrix work and how to run a cell here, and `fixing-intermittent.md` says what has fixed these failures before, what counts as evidence, and what never to do. Follow them.
+The repo is mounted at `/workspace/phoenix` on the target branch named in the kickoff. Run `factory/bootstrap.sh` first; its report says how to run pytest on PostgreSQL in this sandbox. Then read `.agents/skills/phoenix-ci-triage/SKILL.md` and two of its `references/`: `ci-suites.md` says how the suites, fixtures and CI matrix work and how to run a cell here, and `fixing-intermittent.md` says what has fixed these failures before, what counts as evidence, and what never to do. Follow them.
 
 | Area | Path | Reviewer |
 |---|---|---|

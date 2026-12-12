@@ -5,11 +5,12 @@
 #     "PyJWT[crypto]==2.15.1",
 # ]
 # ///
-"""Triage a failed Python CI run on main into `ci-failure` issues.
+"""Triage a failed CI run on main into `ci-failure` issues.
 
-Factory CI Scan runs this when the Python All Platforms nightly or a push-to-main Python CI
-run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
-left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
+Factory CI Scan runs this when a workflow in `SUITES` fails: the Python All Platforms nightly,
+a push-to-main Python CI run, or the Playwright nightly. It keeps the failed jobs that test
+`main` (the Python nightly's `version-*` cells are left to their branch's PR), reads their
+failing test IDs, where the workflow's log has them, to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
 reads the logs itself and files or updates one issue per cause with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
@@ -56,26 +57,73 @@ from dispatch import (
 )
 from log_scan import escape_slack, parse_timestamp, write_step_summary
 
-ALL_PLATFORMS_WORKFLOW = "Python All Platforms"
-PYTHON_CI_WORKFLOW = "Python CI"
-# The events whose runs test main: the nightly's schedule (or a maintainer's dispatch of it),
-# and a push to main for Python CI. A pull request's run never qualifies.
-SCANNED_EVENTS = {
-    ALL_PLATFORMS_WORKFLOW: {"schedule", "workflow_dispatch"},
-    PYTHON_CI_WORKFLOW: {"push"},
-}
 SCANNED_BRANCH = "main"
-# The only Python CI jobs the scan triages. Unit tests run on pull requests only; other jobs
-# (Phoenix Client, Evals, OTel, Doctests) run on a push when their paths change, unscanned.
-PYTHON_CI_JOB_PREFIX = "Integration Tests"
+
+
+@dataclass(frozen=True)
+class Suite:
+    """A workflow the scan triages. Plain values only: what differs between workflows is
+    data here and prose in the skill's references, not code."""
+
+    # The events whose runs test main. A pull request's run never qualifies.
+    events: tuple[str, ...]
+    # A pattern searched for in a failed job's name; only the jobs it finds are triaged.
+    jobs: str
+    # How the scan reads failing test IDs from a job's log: "pytest", or None when it can't,
+    # in which case a failed job is tracked as a whole, by its `<workflow> / <job>` key.
+    tests: Optional[str]
+    # Whether a run's failed jobs may be rerun once when one failed on infrastructure.
+    rerun: bool
+    # The file in the phoenix-ci-triage skill's references/ that explains the workflow's jobs.
+    reference: str
+    # Whether the new issues get the `factory` label, which starts a lane on each.
+    dispatch: bool = True
+
+
+# Keyed by workflow name. factory-ci-scan.yml's `workflow_run.workflows` lists the same names.
+SUITES = {
+    # The nightly names every matrix job after its cell, with the branch under test first:
+    # `Unit Tests (main, windows-latest, sqlite, 3.11)`. Branch discovery and the Slack job
+    # have no cell. It runs on a schedule, or a maintainer's dispatch.
+    "Python All Platforms": Suite(
+        events=("schedule", "workflow_dispatch"),
+        jobs=rf"^[^()]+ \({SCANNED_BRANCH}(,[^()]*)?\)$",
+        tests="pytest",
+        rerun=True,
+        reference="ci-suites.md",
+    ),
+    # Unit tests run on pull requests only; other jobs (Phoenix Client, Evals, OTel, Doctests)
+    # run on a push when their paths change, unscanned. Not rerun: Python CI cancels the run
+    # in progress on its branch, so rerunning an older push's run could cancel the run of a
+    # newer merge, or be cancelled by one and never report back.
+    "Python CI": Suite(
+        events=("push",),
+        jobs=r"^Integration Tests",
+        tests="pytest",
+        rerun=False,
+        reference="ci-suites.md",
+    ),
+    # The scheduled run adds Firefox and unlocked Python dependencies to what a push runs; a
+    # push run is left to its author. The job's log has no test IDs the scan reads, so the job
+    # is tracked as a whole. playwright.yaml has no concurrency group, so a rerun cancels
+    # nothing. No lane has been shown to run Playwright, so its issues are for people.
+    "Playwright Tests": Suite(
+        events=("schedule", "workflow_dispatch"),
+        jobs=r"^e2e-test",
+        tests=None,
+        rerun=True,
+        reference="playwright.md",
+        dispatch=False,
+    ),
+}
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
 
 CI_FAILURE_LABEL = "ci-failure"
 DETERMINISTIC_LABEL = "ci-deterministic"
 INTERMITTENT_LABEL = "ci-intermittent"
-# New issues with these labels get the `factory` label. dispatch.py sends a deterministic break
-# to the bug lane, which can reproduce it, and an intermittent one to the ci lane. An
-# infrastructure failure has no code to fix, so the agent files nothing for it.
+# New issues with these labels get the `factory` label, when the suite dispatches. dispatch.py
+# sends a deterministic break to the bug lane, which can reproduce it, and an intermittent one
+# to the ci lane. An infrastructure failure has no code to fix, so the agent files nothing for it.
 CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
@@ -108,29 +156,24 @@ TRIAGE_OUTCOME = (
     "something new, or a new issue per cause that names its tests, the listed cells they failed "
     "in, and the evidence for its classification. Infrastructure failures get no issue or "
     "comment.\n\n"
-    "Only the listed jobs are in scope ({scope}): no issue's Cells names another job, and no "
-    "comment is about one, even when the same test failed there."
+    "Only the listed jobs are in scope: no issue's Cells names another job, and no comment is "
+    "about one, even when the same test failed there."
 )
-TRIAGE_SCOPE = {
-    ALL_PLATFORMS_WORKFLOW: f"the nightly's `version-*` cells test other branches, not "
-    f"`{SCANNED_BRANCH}`",
-    PYTHON_CI_WORKFLOW: f"only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs are triaged",
-}
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
 # which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
 INFRA_REPORT_PREFIX = "CI_TRIAGE_INFRA="
 MAX_INFRA_CAUSE_LENGTH = 200
 
-# `Unit Tests (main, windows-latest, sqlite, 3.11)`: the nightly names every matrix job after
-# its cell, with the branch under test first.
-MATRIX_JOB_NAME_PATTERN = re.compile(r"^(?P<suite>[^()]+?) \((?P<cell>[^()]*)\)$")
 # A pytest `-ra` summary line, such as
 # `FAILED unit/server/test_retention.py::test_max_count_rule[postgresql-True] - assert ...`.
 # Windows separates the path with backslashes.
 FAILED_TEST_PATTERN = re.compile(
     r"(?:^|\s)(?:FAILED|ERROR) ((?:[\w.\-]+[/\\])*[\w.\-]+\.py::[\w.\-:]+(?:\[[^\]\s]*\])?)"
 )
+# A test ID as an issue names it, `unit/server/test_retention.py::test_max_count_rule`, up to
+# its parameters: a file path, then one or more `::name` parts.
+ISSUE_TEST_ID_PATTERN = re.compile(r"(?<![\w.\-/\\])(?:[\w.\-]+[/\\])*[\w.\-]+\.py(?:::\w+)+")
 
 
 @dataclass
@@ -141,17 +184,25 @@ class FailedJob:
     name: str
     test_ids: list[str] = field(default_factory=list)
     log_available: bool = True
-    # Test ID -> number of the open ci-failure issue that names it.
+    # `<workflow> / <job>`, set when the suite has no test IDs to read: an open issue that
+    # names the key tracks the whole job.
+    key: Optional[str] = None
+    # Test ID or key -> number of the open ci-failure issue that names it.
     tracked_by: dict[str, int] = field(default_factory=dict)
 
     @property
+    def dedup_ids(self) -> list[str]:
+        """What open issues must name for the job to be tracked: its key, or its test IDs."""
+        return [self.key] if self.key else self.test_ids
+
+    @property
     def untracked_test_ids(self) -> list[str]:
-        return [test_id for test_id in self.test_ids if test_id not in self.tracked_by]
+        return [dedup_id for dedup_id in self.dedup_ids if dedup_id not in self.tracked_by]
 
     @property
     def is_tracked(self) -> bool:
-        """True when the log names failing tests and an open issue covers every one."""
-        return bool(self.test_ids) and not self.untracked_test_ids
+        """True when an open issue covers the job's key, or every failing test its log names."""
+        return bool(self.dedup_ids) and not self.untracked_test_ids
 
 
 def find_run_problem(
@@ -162,11 +213,11 @@ def find_run_problem(
     The scan triages failed runs; pass `conclusion="success"` to ask about a passed one.
     """
     workflow_name = run.get("name")
-    if workflow_name not in SCANNED_EVENTS:
-        return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SCANNED_EVENTS))}"
+    if workflow_name not in SUITES:
+        return f"it is a {workflow_name!r} run, not {' or '.join(map(repr, SUITES))}"
     if (run.get("head_repository") or {}).get("full_name") != repo:
         return "it ran on a fork's code"
-    if run.get("event") not in SCANNED_EVENTS[workflow_name]:
+    if run.get("event") not in SUITES[workflow_name].events:
         return f"it was triggered by {run.get('event')}"
     if run.get("head_branch") != SCANNED_BRANCH:
         return f"it ran on {run.get('head_branch')}, not {SCANNED_BRANCH}"
@@ -193,23 +244,14 @@ def rerun_failed_jobs(*, repo: str, run_id: str) -> bool:
     return True
 
 
-def read_matrix_branch(job_name: str) -> Optional[str]:
-    """Return the branch a nightly matrix job tested, from the first value in its name."""
-    if not (match := MATRIX_JOB_NAME_PATTERN.match(job_name)):
-        return None
-    return match.group("cell").split(",")[0].strip()
-
-
 def select_failed_jobs(*, workflow_name: str, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Keep the failed jobs that test main: the nightly's `main` cells, or Python CI's
-    integration tests. The nightly's `version-*` cells, its branch discovery and its Slack
-    job are left out, and so is every Python CI job but the integration tests."""
-    failed_jobs = [job for job in jobs if job.get("conclusion") in FAILED_CONCLUSIONS]
-    if workflow_name == ALL_PLATFORMS_WORKFLOW:
-        return [job for job in failed_jobs if read_matrix_branch(job["name"]) == SCANNED_BRANCH]
-    if workflow_name == PYTHON_CI_WORKFLOW:
-        return [job for job in failed_jobs if job["name"].startswith(PYTHON_CI_JOB_PREFIX)]
-    return []
+    """Keep the failed jobs whose name the workflow's `SUITES` pattern finds."""
+    pattern = re.compile(SUITES[workflow_name].jobs)
+    return [
+        job
+        for job in jobs
+        if job.get("conclusion") in FAILED_CONCLUSIONS and pattern.search(job["name"])
+    ]
 
 
 def parse_failed_test_ids(log_text: str) -> list[str]:
@@ -230,20 +272,49 @@ def strip_parameters(test_id: str) -> str:
     return test_id.split("[", 1)[0]
 
 
-def find_tracking_issue(*, test_id: str, issues: list[dict[str, Any]]) -> Optional[int]:
-    """Return the oldest open issue whose title or body names the test, ignoring parameters."""
-    test_function = strip_parameters(test_id)
+def split_test_id(test_id: str) -> tuple[str, str]:
+    """`unit\\a.py::TestA::test_b[x]` -> (`unit/a.py`, `TestA::test_b`), parameters dropped."""
+    path, _, node = strip_parameters(test_id).partition("::")
+    return path.replace("\\", "/"), node
+
+
+def is_same_test(*, test_id: str, named: tuple[str, str]) -> bool:
+    """True when an ID an issue names is the failing test, whole: the same function or method,
+    and the same file, where either path may carry extra leading directories
+    (`tests/unit/a.py` names `unit/a.py`). `test_x` never matches `test_x_y`."""
+    path, node = split_test_id(test_id)
+    named_path, named_node = named
+    if node != named_node:
+        return False
+    return path == named_path or path.endswith(f"/{named_path}") or named_path.endswith(f"/{path}")
+
+
+def find_tracking_issue(
+    *, test_id: str, issues: list[dict[str, Any]], is_job_key: bool = False
+) -> Optional[int]:
+    """Return the oldest open issue whose title or body names the test by its whole ID,
+    ignoring parameters, or, for a job's key, contains the key."""
     for issue in sorted(issues, key=lambda issue: issue["number"]):
-        if test_function in issue["title"] or test_function in (issue.get("body") or ""):
+        text = f"{issue['title']}\n{issue.get('body') or ''}"
+        if is_job_key:
+            if test_id in text:
+                return int(issue["number"])
+        elif any(
+            is_same_test(test_id=test_id, named=split_test_id(match.group(0)))
+            for match in ISSUE_TEST_ID_PATTERN.finditer(text)
+        ):
             return int(issue["number"])
     return None
 
 
 def mark_tracked_tests(*, failed_jobs: list[FailedJob], issues: list[dict[str, Any]]) -> None:
     for failed_job in failed_jobs:
-        for test_id in failed_job.test_ids:
-            if (issue_number := find_tracking_issue(test_id=test_id, issues=issues)) is not None:
-                failed_job.tracked_by[test_id] = issue_number
+        for dedup_id in failed_job.dedup_ids:
+            issue_number = find_tracking_issue(
+                test_id=dedup_id, issues=issues, is_job_key=failed_job.key is not None
+            )
+            if issue_number is not None:
+                failed_job.tracked_by[dedup_id] = issue_number
 
 
 def select_dispatches(
@@ -293,6 +364,16 @@ def list_ci_failure_issues(*, repo: str) -> list[dict[str, Any]]:
 def read_failed_jobs(*, run_id: str, workflow_name: str) -> list[FailedJob]:
     failed_jobs = []
     for job in select_failed_jobs(workflow_name=workflow_name, jobs=list_run_jobs(run_id=run_id)):
+        if SUITES[workflow_name].tests is None:
+            # No test IDs to read, so no log to fetch: the job is tracked by its key.
+            failed_jobs.append(
+                FailedJob(
+                    job_id=job["databaseId"],
+                    name=job["name"],
+                    key=f"{workflow_name} / {job['name']}",
+                )
+            )
+            continue
         job_log = read_failed_job_log(job_id=job["databaseId"])
         failed_jobs.append(
             FailedJob(
@@ -380,14 +461,23 @@ def format_kickoff(
         f"({run['html_url']}), attempt {run.get('run_attempt', 1)}, triggered by "
         f"{run['event']} on {run['head_branch']} at commit {run['head_sha']}.",
         "",
+        f"The phoenix-ci-triage skill's reference for this workflow is "
+        f"`references/{SUITES[run['name']].reference}`.",
+        "",
         "Jobs to triage (job ID, name):",
         *(f"- {failed_job.job_id}: {failed_job.name}" for failed_job in to_triage),
     ]
+    if keys := [failed_job.key for failed_job in to_triage if failed_job.key]:
+        lines += [
+            "",
+            "Job keys, for the Cells line of each issue (see Job keys in the skill):",
+            *(f"- `{key}`" for key in keys),
+        ]
     if tracked:
         lines += [
             "",
-            "These jobs also failed, but every failing test their logs name is already tracked "
-            "by an open ci-failure issue, so leave them alone:",
+            "These jobs also failed, but open ci-failure issues already track their failures, "
+            "so leave them alone:",
             *(format_job_line(failed_job) for failed_job in tracked),
         ]
     partly_tracked = [failed_job for failed_job in to_triage if failed_job.tracked_by]
@@ -433,8 +523,8 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
     tracked_text = ""
     if tracked:
         tracked_text = (
-            "\n\nThese jobs also failed, but open issues already track every failing test in "
-            "them, so the session was told to leave them alone:\n"
+            "\n\nThese jobs also failed, but open issues already track their failures, so the "
+            "session was told to leave them alone:\n"
             + "\n".join(format_job_line(failed_job) for failed_job in tracked)
         )
     return TRIAGE_OUTCOME.format(
@@ -445,7 +535,6 @@ def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[F
         tracked=tracked_text,
         ci_failure_label=CI_FAILURE_LABEL,
         classification_labels=", ".join(CLASSIFICATION_LABELS),
-        scope=TRIAGE_SCOPE[run["name"]],
     )
 
 
@@ -501,14 +590,14 @@ def rerun_once(*, repo: str, run: dict[str, Any], enabled: bool) -> str:
     """Rerun the failed jobs of a run that failed on infrastructure, and return what was done.
 
     At most one rerun per run: a second attempt that fails the same way is not a blip, and
-    each failed attempt starts another triage session. Only the nightly: Python CI cancels
-    the run in progress on its branch, so rerunning an older push's run could cancel the run
-    of a newer merge, or be cancelled by one and never report back.
+    each failed attempt starts another triage session. Only a workflow whose `SUITES` entry
+    allows it: a rerun of one that cancels the run in progress on its branch could cancel a
+    newer merge's run.
     """
     attempt = run.get("run_attempt", 1)
     if attempt > 1:
         return f"this was attempt {attempt}, so the failed jobs were not rerun again"
-    if run["name"] != ALL_PLATFORMS_WORKFLOW:
+    if not SUITES[run["name"]].rerun:
         return (
             f"{run['name']} runs are not rerun automatically, because a rerun can cancel a "
             "newer merge's run; rerun the failed jobs by hand if this is still the latest commit"
@@ -635,7 +724,7 @@ def main() -> None:
             f"{test_id} (#{failed_job.tracked_by[test_id]})"
             if test_id in failed_job.tracked_by
             else test_id
-            for test_id in failed_job.test_ids
+            for test_id in failed_job.dedup_ids
         )
         log_note = "" if failed_job.log_available else " [log unavailable]"
         print(f"job {failed_job.job_id} {failed_job.name}{log_note}: {tests or 'no test IDs'}")
@@ -724,7 +813,7 @@ def main() -> None:
     )
     dispatch_numbers = (
         set()
-        if args.no_dispatch
+        if args.no_dispatch or not SUITES[run["name"]].dispatch
         else {
             issue["number"]
             for issue in select_dispatches(issues=touched_issues, session_start=session_start)
