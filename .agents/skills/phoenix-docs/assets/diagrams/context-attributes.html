@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spans created inside using_session get its session ID</title>
+<meta name="description" content="A using_session block with the session ID chat-42 opens and puts session.id into the OpenTelemetry context, which was empty. While the block is open, the agent runs and creates spans in order: the support-agent span, then the chat, get_order, and chat spans under it. When each span starts, the OpenInference tracer copies session.id from the context into the span. Auto-instrumentors use OpenInference tracers, so their spans get it too. At the end, every span in the block has session.id chat-42.">
+<meta name="diagram-wide" content="680x232">
+<meta name="diagram-narrow" content="340x324">
+<meta name="diagram-stills" content="0.6,1.6,3.4,8.3">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .name { font-size: 13px; fill: var(--t1); }
+  .code { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .bracket { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+  .attr { fill: var(--accent-soft); }
+  .attr-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+  .wire { fill: none; stroke: var(--line); stroke-width: 1; }
+  .wire-head { fill: none; stroke: var(--line); stroke-width: 1; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp } = Diagram;
+
+// Lines of the block, in the order the code runs. `at` is when the span is created.
+const CODE = 'with using_session("chat-42"):';
+const SPANS = [
+  { name: "support-agent", kind: "AGENT", depth: 1, at: 2.0 },
+  { name: "chat", kind: "LLM", depth: 2, at: 3.0 },
+  { name: "get_order", kind: "TOOL", depth: 2, at: 4.0 },
+  { name: "chat", kind: "LLM", depth: 2, at: 5.0 },
+];
+const OPEN = 1.0;
+const FLY = 0.6;
+const DURATION = 8.3;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const treeWidth = narrow ? width : 380;
+    const indent = narrow ? 20 : 24;
+    const rowHeight = 28;
+    const rowGap = 6;
+    const top = 38;
+    const inset = 8;
+    const lineY = (i) => top + i * (rowHeight + rowGap);
+    const treeBottom = lineY(SPANS.length + 1) - rowGap;
+    const attrText = "session.id chat-42";
+
+    const measure = ({ cls, text }) => {
+      const probe = el("text", { class: cls, x: -999, y: -999, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const attrWidth = Math.ceil(measure({ cls: "attr-text", text: attrText })) + 16;
+    const kindWidth = Math.ceil(Math.max(...SPANS.map((span) => measure({ cls: "chip-text", text: span.kind })))) + 16;
+
+    el("text", { class: "kicker", x: 0, y: 26, text: "SPANS, IN THE ORDER CREATED" }, svg);
+
+    const attrChip = ({ x, y, parent }) => {
+      const g = el("g", { transform: `translate(${x} ${y})` }, parent);
+      el("rect", { class: "attr", x: 0, y: 0, width: attrWidth, height: 16, rx: 4 }, g);
+      el("text", { class: "attr-text", x: 8, y: 11.5, text: attrText }, g);
+      return g;
+    };
+
+    // The code line and the bracket that marks the open block.
+    const code = el("text", { class: "code", x: 0, y: lineY(0) + 18, text: CODE }, svg);
+    const bracketX = 8;
+    const bracketTop = lineY(0) + rowHeight - 2;
+    const bracket = el("path", { class: "bracket", opacity: 0 }, svg);
+
+    const rows = SPANS.map((span, i) => {
+      const x = 0.5 + span.depth * indent;
+      const w = treeWidth - 0.5 - x;
+      const y = lineY(i + 1);
+      const g = el("g", { opacity: 0 }, svg);
+      const rect = el("rect", { class: "row", x, y, width: w, height: rowHeight, rx: 6 }, g);
+      el("rect", { class: "chip", x: x + inset, y: y + 6, width: kindWidth, height: 16, rx: 4 }, g);
+      el("text", { class: "chip-text", x: x + inset + kindWidth / 2, y: y + 17.5, "text-anchor": "middle", text: span.kind }, g);
+      el("text", { class: "name", x: x + inset + kindWidth + 10, y: y + 18, text: span.name }, g);
+      const slot = { x: treeWidth - inset - attrWidth, y: y + 6 };
+      return { span, y, g, rect, slot };
+    });
+
+    // The OpenTelemetry context, beside the tree or below it.
+    const panelW = attrWidth + 32;
+    const panelX = narrow ? width - panelW : treeWidth + 32;
+    // Narrow: the kicker sits left of the box, so the copies that rise from the box never cross it.
+    const boxH = 48;
+    const boxY = narrow ? treeBottom + 24 : 38;
+    const kicker = narrow ? { x: 0, y: boxY + boxH / 2 + 4 } : { x: panelX, y: 26 };
+    el("text", { class: "kicker", x: kicker.x, y: kicker.y, text: "CURRENT CONTEXT" }, svg);
+    el("rect", { class: "box", x: panelX + 0.5, y: boxY + 0.5, width: panelW - 1, height: boxH - 1, rx: 10 }, svg);
+    const source = { x: panelX + 16, y: boxY + 16 };
+    const emptyNode = el("g", {}, svg);
+    el("rect", { class: "chip", x: source.x, y: source.y, width: attrWidth, height: 16, rx: 4 }, emptyNode);
+    el("text", { class: "chip-text", x: source.x + 8, y: source.y + 11.5, text: "EMPTY" }, emptyNode);
+
+    // In the wide layout, a wire runs from the context down the gutter and into each span.
+    const wires = [];
+    let trunk = null;
+    const trunkX = source.x + attrWidth / 2;
+    if (!narrow) {
+      trunk = el("path", { class: "wire" }, svg);
+      rows.forEach((row) => {
+        const cy = row.y + rowHeight / 2;
+        const tip = treeWidth + 4;
+        const g = el("g", { opacity: 0 }, svg);
+        el("path", { class: "wire", d: `M${trunkX} ${cy} L${tip} ${cy}` }, g);
+        el("path", { class: "wire-head", d: `M${tip + 6} ${cy - 4} L${tip} ${cy} L${tip + 6} ${cy + 4}` }, g);
+        wires.push({ row, g });
+      });
+    }
+
+    const held = attrChip({ x: source.x, y: source.y, parent: svg });
+
+    // Wide: the note sits below the end of the trunk, so no wire runs through it.
+    const notes = ["OpenInference tracers copy the context", "into each span when it starts."];
+    const lastWireY = rows[rows.length - 1].y + rowHeight / 2;
+    const notesTop = narrow ? boxY + boxH + 26 : lastWireY + 22;
+    notes.forEach((text, j) => el("text", { class: "body", x: narrow ? 0 : panelX, y: notesTop + j * 17, text }, svg));
+
+    // Each span gets a copy that travels from the context to the span.
+    // Wide: down the gutter, then left into the row. Narrow: straight up into the row.
+    const copies = rows.map((row) => ({ row, chip: attrChip({ x: source.x, y: source.y, parent: svg }) }));
+    const corner = (row) => (narrow ? source : { x: source.x, y: row.slot.y });
+    const travel = ({ row, p }) => {
+      const bend = corner(row);
+      const first = Math.hypot(bend.x - source.x, bend.y - source.y);
+      const second = Math.hypot(row.slot.x - bend.x, row.slot.y - bend.y);
+      const split = first / (first + second);
+      if (p <= split) {
+        const q = split ? p / split : 1;
+        return { x: lerp(source.x, bend.x, q), y: lerp(source.y, bend.y, q) };
+      }
+      const q = (p - split) / (1 - split);
+      return { x: lerp(bend.x, row.slot.x, q), y: lerp(bend.y, row.slot.y, q) };
+    };
+
+    return (t) => {
+      const contextOn = seg(t, OPEN, OPEN + 0.3);
+      held.setAttribute("opacity", contextOn);
+      emptyNode.setAttribute("opacity", 1 - contextOn);
+      code.style.fill = t >= OPEN ? "var(--accent)" : "";
+
+      // The bracket grows with each span created in the block.
+      const created = rows.filter((row) => t >= row.span.at);
+      const bottom = created.length ? created[created.length - 1].y + rowHeight : bracketTop;
+      bracket.setAttribute("d", `M${bracketX} ${bracketTop} L${bracketX} ${bottom}`);
+      bracket.setAttribute("opacity", created.length ? 1 : 0);
+
+      rows.forEach((row) => {
+        row.g.setAttribute("opacity", seg(t, row.span.at, row.span.at + 0.3));
+        const flash = clamp(seg(t, row.span.at, row.span.at + 0.2) - seg(t, row.span.at + 0.7, row.span.at + 1.1));
+        row.rect.style.stroke = flash > 0 ? `color-mix(in srgb, var(--accent) ${Math.round(flash * 100)}%, var(--line))` : "";
+        row.rect.style.strokeWidth = flash > 0 ? 1 + flash * 0.5 : "";
+      });
+
+      if (trunk) {
+        const reached = created.length ? created[created.length - 1].y + rowHeight / 2 : null;
+        trunk.setAttribute("d", reached == null ? "" : `M${trunkX} ${boxY + boxH} L${trunkX} ${reached}`);
+        wires.forEach(({ row, g }) => g.setAttribute("opacity", seg(t, row.span.at, row.span.at + 0.3)));
+      }
+
+      copies.forEach(({ row, chip }) => {
+        const start = row.span.at + 0.15;
+        const { x, y } = travel({ row, p: ease(seg(t, start, start + FLY)) });
+        chip.setAttribute("transform", `translate(${x} ${y})`);
+        chip.setAttribute("opacity", t >= start ? 1 : 0);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

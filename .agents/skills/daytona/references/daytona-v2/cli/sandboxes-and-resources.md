@@ -93,6 +93,7 @@ __Commands__
 | Command | Description |
 | :------ | :---------- |
 | [`daytona image build`](#daytona-image-build) | Build an image from a Dockerfile context |
+| [`daytona image builds`](#daytona-image-builds) | List an image's builds |
 | [`daytona image capture`](#daytona-image-capture) | Capture a sandbox filesystem as an image |
 | [`daytona image create`](#daytona-image-create) | Import an image from a registry ref |
 | [`daytona image delete`](#daytona-image-delete) | Delete an image |
@@ -131,6 +132,33 @@ __Flags__
 | `--no-wait` |  | `bool` |  | return once the server accepts the operation instead of waiting for it to finish |
 | `--region` |  | `REGION` |  | region to build the image in (default: the project's, then the organization's, then the platform's) |
 | `--timeout` |  | `DURATION` | `10m` | how long to wait for the operation to finish (Go duration); the server keeps working after it |
+
+### daytona image builds
+
+List an image's builds
+
+List an image's builds by its img_… id or its name, newest first (GET /images/\{id\}/builds).
+Each build is one run of the image's Dockerfile on a dedicated builder; an image that was not built from a Dockerfile has no builds.
+CAUSE says who caused a failed build: build_command, build_deadline or image_too_large (the Dockerfile or the image), or platform (not charged); CHARGE is where the build's charge stands.
+
+```shell
+daytona image builds <id-or-name> [flags]
+```
+
+__Examples__
+
+```shell
+daytona image builds my-app
+daytona image builds img_123 --all -o json
+```
+
+__Flags__
+
+| Long | Short | Type | Default | Description |
+| :--- | :---- | :--- | :------ | :---------- |
+| `--all` |  | `bool` |  | follow every page until exhausted |
+| `--cursor` |  | `string` |  | opaque continuation token |
+| `--limit` |  | `int` | `100` | max items to return, 1 to 200 |
 
 ### daytona image capture
 
@@ -360,7 +388,7 @@ List regions
 
 List your regions, indenting each region under its parent.
 Columns are NAME, ID, PRICE MULTIPLIER and AVAILABLE.
-The region a create that names no region goes to is marked (default); JSON and YAML name it in default_region_id (null when it is not listed).
+When the project or organization sets a default region, a create that names no region goes there and the table marks it (default); otherwise such a create is placed in a region that accepts automatic placement and no row is marked. JSON and YAML carry default_region_id (null when that region is not listed) and default_region_pinned (whether creates that name no region go to it).
 AVAILABLE says whether a create can name the region; a create can still fail for lack of capacity.
 PRICE MULTIPLIER is the region's rate relative to the base price. It needs a login with read:billing in the selected organization, and shows - otherwise (null in JSON and YAML).
 

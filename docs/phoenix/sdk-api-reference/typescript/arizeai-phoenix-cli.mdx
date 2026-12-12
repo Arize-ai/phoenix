@@ -44,20 +44,20 @@ npx @arizeai/phoenix-cli
 ```bash
 # Configure your Phoenix instance
 export PHOENIX_ENDPOINT=http://localhost:6006
-export PHOENIX_PROJECT=my-project
-export PHOENIX_API_KEY=your-api-key  # if authentication is enabled
+export PHOENIX_PROJECT=coding-agent
+export PHOENIX_API_KEY=<your-api-key>  # if authentication is enabled
 
 # Fetch the most recent trace
 px trace list --limit 1
 
 # Fetch a specific trace by ID
-px trace get abc123def456
+px trace get <trace-id>
 
 # Fetch recent LLM spans
 px span list --span-kind LLM --limit 10
 
 # Export traces to a directory
-px trace list ./my-traces --limit 50
+px trace list ./traces --limit 50
 ```
 
 ## Environment Variables
@@ -82,8 +82,8 @@ Create a new profile.
 ```bash
 px profile create prod \
   --endpoint https://prod.phoenix.example.com \
-  --project main \
-  --api-key sk-xxx \
+  --project coding-agent \
+  --api-key <your-api-key> \
   --activate
 ```
 
@@ -163,8 +163,8 @@ px profile delete staging --yes  # skip confirmation
   "profiles": {
     "prod": {
       "endpoint": "https://prod.phoenix.example.com",
-      "apiKey": "...",
-      "project": "production"
+      "apiKey": "<your-api-key>",
+      "project": "coding-agent"
     }
   }
 }
@@ -186,7 +186,7 @@ For CI or non-interactive agents, pass flags instead of answering prompts:
 
 ```bash
 # Connection only — write .env.phoenix, no source changes
-px setup --no-input --endpoint http://localhost:6006 --project my-app
+px setup --no-input --endpoint http://localhost:6006 --project coding-agent
 
 # Instrument too — requires --agent when there's no TTY to choose one
 px setup --no-input --instrument --agent claude --yolo --language python --format raw
@@ -343,8 +343,8 @@ px project list --format raw  # JSON output for piping
 Fetch a single project by exact name. Output is a single record (not an array). On a name miss, the command exits with a failure code and writes a structured error to stderr in `--format json`/`raw`.
 
 ```bash
-px project get my-project
-px project get my-project --format raw --no-progress | jq -r '.id'  # Resolve name to ID
+px project get coding-agent
+px project get coding-agent --format raw --no-progress | jq -r '.id'  # Resolve name to ID
 ```
 
 | Option | Description | Default |
@@ -362,7 +362,7 @@ Fetch recent traces from the configured project. With `--format json` or `raw`, 
 
 ```bash
 px trace list --limit 10                          # Output to stdout
-px trace list ./my-traces --limit 10              # Save to directory
+px trace list ./traces --limit 10                 # Save to directory
 px trace list --last-n-minutes 60 --limit 20      # Filter by time
 px trace list --since 2026-01-13T10:00:00Z        # Since timestamp
 px trace list --error --last-n-minutes 60         # Only traces with an ERROR span
@@ -391,10 +391,10 @@ px trace list --format raw --no-progress | jq     # Pipe to jq
 Fetch a specific trace by ID.
 
 ```bash
-px trace get abc123def456
-px trace get abc123def456 --file trace.json                # Save to file
-px trace get abc123def456 --include-notes --format raw | jq # Include notes
-px trace get abc123def456 --format raw | jq                # Pipe to jq
+px trace get <trace-id>
+px trace get <trace-id> --file trace.json                # Save to file
+px trace get <trace-id> --include-notes --format raw | jq # Include notes
+px trace get <trace-id> --format raw | jq                # Pipe to jq
 ```
 
 | Option | Description | Default |
@@ -413,10 +413,10 @@ px trace get abc123def456 --format raw | jq                # Pipe to jq
 Create or update a trace annotation by OpenTelemetry trace ID. Passing `--identifier` upserts a specific annotation instance, so repeated calls with the same identifier overwrite rather than append — the key primitive for reversible, script-driven coding sessions.
 
 ```bash
-px trace annotate abc123def456 --name reviewer --label pass
-px trace annotate abc123def456 --name reviewer --score 0.9 --format raw --no-progress
-px trace annotate abc123def456 --name evaluator --label pass --annotator-kind LLM
-px trace annotate abc123def456 --name reviewer --explanation "needs follow-up"
+px trace annotate <trace-id> --name tests-pass --label pass
+px trace annotate <trace-id> --name tests-pass --score 1 --format raw --no-progress
+px trace annotate <trace-id> --name wasted-tool-calls --label yes --annotator-kind LLM
+px trace annotate <trace-id> --name reviewer --explanation "Changed the test instead of the refund code"
 ```
 
 | Option | Description | Default |
@@ -440,8 +440,8 @@ At least one of `--label`, `--score`, or `--explanation` is required.
 Add a free-text note to a trace by OpenTelemetry trace ID. Notes are a reserved annotation type: a trace can carry multiple notes, and passing `--identifier` upserts a specific note instead of appending.
 
 ```bash
-px trace add-note abc123def456 --text "needs follow-up"
-px trace add-note abc123def456 --text "agent triage complete" --format raw --no-progress
+px trace add-note <trace-id> --text "Ran the same test three times before reading the code"
+px trace add-note <trace-id> --text "Reviewed in agent triage" --format raw --no-progress
 ```
 
 | Option | Description | Default |
@@ -487,10 +487,10 @@ px span list --last-n-minutes 60 --limit 50                # Spans from last hou
 px span list --span-kind LLM --limit 10                    # Only LLM spans
 px span list --status-code ERROR --limit 20                # Only errored spans
 px span list --span-kind LLM TOOL --status-code OK         # Combine filters
-px span list --name chat_completion --limit 10             # Filter by span name
-px span list --trace-id abc123 --format raw | jq           # All spans for a trace
-px span list --attribute llm.model_name:gpt-4              # Filter by attribute
-px span list --attribute llm.model_name:gpt-4 --attribute user.role:admin  # AND filters
+px span list --name run_tests --limit 10                   # Filter by span name
+px span list --trace-id <trace-id> --format raw | jq       # All spans for a trace
+px span list --attribute llm.model_name:gpt-5-codex        # Filter by attribute
+px span list --attribute llm.model_name:gpt-5-codex --attribute metadata.repo:shopfront-api  # AND filters
 px span list --include-annotations --limit 10              # Include annotation scores
 px span list output.json --limit 100                       # Save to JSON file
 px span list --format raw --no-progress | jq               # Pipe to jq
@@ -521,10 +521,10 @@ px span list --format raw --no-progress | jq               # Pipe to jq
 Create or update a span annotation by OpenTelemetry span ID. As with `px trace annotate`, passing `--identifier` upserts a specific annotation instance so repeated calls overwrite rather than append.
 
 ```bash
-px span annotate 7e2f08cb43bbf521 --name reviewer --label pass
-px span annotate 7e2f08cb43bbf521 --name reviewer --score 0.9 --format raw --no-progress
-px span annotate 7e2f08cb43bbf521 --name checker --score 1 --annotator-kind CODE
-px span annotate 7e2f08cb43bbf521 --name reviewer --explanation "looks good"
+px span annotate <span-id> --name reviewer --label pass
+px span annotate <span-id> --name reviewer --score 0.9 --format raw --no-progress
+px span annotate <span-id> --name tests-pass --score 1 --annotator-kind CODE
+px span annotate <span-id> --name reviewer --explanation "Read the file before editing it"
 ```
 
 | Option | Description | Default |
@@ -548,8 +548,8 @@ At least one of `--label`, `--score`, or `--explanation` is required.
 Notes are a reserved annotation type. Unlike other annotations, notes are open-ended and multiple notes can be attached to the same span. Passing `--identifier` upserts a specific note instead of appending.
 
 ```bash
-px span add-note abc123def456 --text "Escalated: retrieval returned empty results"
-px span add-note abc123def456 --text "Reviewed by on-call" --format json
+px span add-note <span-id> --text "pytest hung; the agent retried with a 10 s timeout"
+px span add-note <span-id> --text "Reviewed by on-call" --format json
 ```
 
 | Option | Description | Default |
@@ -601,12 +601,12 @@ px session list --format raw --no-progress | jq              # Pipe to jq
 View a session's conversation flow, including all traces (turns) in the session.
 
 ```bash
-px session get my-chat-session-001                              # By session_id
-px session get UHJvamVjdFNlc3Npb24...                           # By GlobalID
-px session get my-chat-session-001 --include-annotations        # With annotations
-px session get my-chat-session-001 --include-notes              # With notes
-px session get my-chat-session-001 --file session.json          # Save to file
-px session get my-chat-session-001 --format raw | jq            # Pipe to jq
+px session get <session-id>                              # By session_id
+px session get <session-global-id>                       # By GlobalID
+px session get <session-id> --include-annotations        # With annotations
+px session get <session-id> --include-notes              # With notes
+px session get <session-id> --file session.json          # Save to file
+px session get <session-id> --format raw | jq            # Pipe to jq
 ```
 
 | Option | Description | Default |
@@ -625,10 +625,10 @@ px session get my-chat-session-001 --format raw | jq            # Pipe to jq
 Add or update an annotation on a session. Address the session by GlobalID or by user-provided `session_id`.
 
 ```bash
-px session annotate my-session-id --name correctness --label pass
-px session annotate my-session-id --name correctness --score 0.9 --format raw --no-progress
-px session annotate my-session-id --name groundedness --label pass --annotator-kind LLM
-px session annotate my-session-id --name correctness --explanation "needs follow-up"
+px session annotate <session-id> --name tests-pass --label pass
+px session annotate <session-id> --name tests-pass --score 1 --format raw --no-progress
+px session annotate <session-id> --name wasted-tool-calls --label no --annotator-kind LLM
+px session annotate <session-id> --name tests-pass --explanation "Passed after the user rejected the mutex version"
 ```
 
 | Option | Description | Default |
@@ -651,8 +651,8 @@ At least one of `--label`, `--score`, or `--explanation` is required.
 Add a free-text note to a session. Address the session by GlobalID or by user-provided `session_id`. A session can carry multiple notes; passing `--identifier` upserts a specific note instead of appending. Requires Phoenix server `>= 14.17.0`.
 
 ```bash
-px session add-note my-session-id --text "needs follow-up"
-px session add-note my-session-id --text "agent triage complete" --format raw --no-progress
+px session add-note <session-id> --text "User had to correct the batching design"
+px session add-note <session-id> --text "Reviewed in agent triage" --format raw --no-progress
 ```
 
 | Option | Description | Default |
@@ -697,12 +697,12 @@ px dataset list --format raw --no-progress | jq  # Pipe to jq
 Fetch examples from a dataset.
 
 ```bash
-px dataset get query_response                        # Fetch all examples
-px dataset get query_response --split train          # Filter by split
-px dataset get query_response --split train --split test  # Multiple splits
-px dataset get query_response --version <version-id> # Specific version
-px dataset get query_response --file dataset.json    # Save to file
-px dataset get query_response --format raw | jq '.examples[].input'
+px dataset get docs-assistant-qa                        # Fetch all examples
+px dataset get docs-assistant-qa --split train          # Filter by split
+px dataset get docs-assistant-qa --split train --split test  # Multiple splits
+px dataset get docs-assistant-qa --version <version-id> # Specific version
+px dataset get docs-assistant-qa --file dataset.json    # Save to file
+px dataset get docs-assistant-qa --format raw | jq '.examples[].input'
 ```
 
 | Option | Description | Default |
@@ -720,10 +720,10 @@ px dataset get query_response --format raw | jq '.examples[].input'
 Create a dataset from a CSV, JSONL, JSON, or Arrow file. With `--append`, add the examples to the dataset named by `--name`, and create it if needed. Rows identical to examples already in the dataset are skipped, so appending an unchanged file creates nothing, and the output says so. A file with no rows is refused instead of creating an empty dataset. A `.json` file must contain an array of row objects. An `.arrow` file must be in the Arrow IPC stream format. The command prints the dataset ID, the version ID, and the number of examples created, updated, and deleted. Progress output shows the row count and file size before the upload and the elapsed time after it.
 
 ```bash
-px dataset upload examples.csv --name qa --input-keys question --output-keys answer
-px dataset upload more.jsonl --name qa --input-keys question --output-keys answer --append
-px dataset upload rows.txt --name qa --input-keys question --file-format jsonl
-px dataset upload examples.csv --name qa --input-keys question --format raw --no-progress | jq .dataset_id
+px dataset upload examples.csv --name docs-assistant-qa --input-keys question --input-keys context --output-keys answer
+px dataset upload more.jsonl --name docs-assistant-qa --input-keys question --input-keys context --output-keys answer --append
+px dataset upload rows.txt --name docs-assistant-qa --input-keys question --file-format jsonl
+px dataset upload examples.csv --name docs-assistant-qa --input-keys question --format raw --no-progress | jq .dataset_id
 ```
 
 | Option | Description | Default |
@@ -754,12 +754,12 @@ px api graphql '{ datasetLabels(first: 50) { edges { node { id name } } pageInfo
 Use the returned `node.id` values with `--label`. If `hasNextPage` is true, repeat the query with `after: "<endCursor>"`.
 
 ```bash
-px dataset-labels list --dataset my-dataset
-px dataset-labels add --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
-px dataset-labels remove --dataset my-dataset --label RGF0YXNldExhYmVsOjE=
-px dataset-labels replace --dataset my-dataset --label RGF0YXNldExhYmVsOjE= --label RGF0YXNldExhYmVsOjI=
-px dataset-labels replace --dataset my-dataset --clear
-px dataset-labels list --dataset my-dataset --format raw --no-progress | jq '.[].name'
+px dataset-labels list --dataset docs-assistant-qa
+px dataset-labels add --dataset docs-assistant-qa --label <label-id>
+px dataset-labels remove --dataset docs-assistant-qa --label <label-id>
+px dataset-labels replace --dataset docs-assistant-qa --label <label-id> --label <other-label-id>
+px dataset-labels replace --dataset docs-assistant-qa --clear
+px dataset-labels list --dataset docs-assistant-qa --format raw --no-progress | jq '.[].name'
 ```
 
 Add and remove are idempotent. Removing an assignment preserves the global label and the dataset.
@@ -776,9 +776,9 @@ HTTP errors include the server's JSON or plain-text detail when available to ide
 List experiments for a dataset, optionally exporting full data to files.
 
 ```bash
-px experiment list --dataset my-dataset                 # List experiments
-px experiment list --dataset my-dataset --format json   # JSON output
-px experiment list --dataset my-dataset ./experiments   # Export to directory
+px experiment list --dataset docs-assistant-qa                 # List experiments
+px experiment list --dataset docs-assistant-qa --format json   # JSON output
+px experiment list --dataset docs-assistant-qa ./experiments   # Export to directory
 ```
 
 | Option | Description | Default |
@@ -796,9 +796,9 @@ px experiment list --dataset my-dataset ./experiments   # Export to directory
 Fetch a single experiment with all run data, including inputs, outputs, evaluations, and trace IDs.
 
 ```bash
-px experiment get RXhwZXJpbWVudDox
-px experiment get RXhwZXJpbWVudDox --file exp.json   # Save to file
-px experiment get RXhwZXJpbWVudDox --format json     # JSON output
+px experiment get <experiment-id>
+px experiment get <experiment-id> --file exp.json   # Save to file
+px experiment get <experiment-id> --format json     # JSON output
 ```
 
 | Option | Description | Default |
@@ -814,9 +814,9 @@ px experiment get RXhwZXJpbWVudDox --format json     # JSON output
 Export an experiment's runs as JSON or CSV, to stdout or a file.
 
 ```bash
-px experiment export RXhwZXJpbWVudDox                       # JSON to stdout
-px experiment export RXhwZXJpbWVudDox --format csv          # CSV to stdout
-px experiment export RXhwZXJpbWVudDox --format csv --output exp.csv   # Write to file
+px experiment export <experiment-id>                       # JSON to stdout
+px experiment export <experiment-id> --format csv          # CSV to stdout
+px experiment export <experiment-id> --format csv --output exp.csv   # Write to file
 ```
 
 | Option | Description | Default |
@@ -850,12 +850,12 @@ px prompt list --format raw --no-progress | jq  # Pipe to jq
 Create a prompt version from a JSON file, from message flags, or from both. If the prompt name already exists, the CLI adds the version as the new latest version. To print the existing latest version instead, pass `--if-not-exists`. The command prints the created or existing prompt version.
 
 ```bash
-px prompt create --name greeting --template 'Hello {{name}}'
-px prompt create --name qa --system 'You answer briefly.' --template '{{question}}' --param temperature=0.2
-px prompt create --name qa --model-provider ANTHROPIC --model-name claude-sonnet-5-5 --message 'user={{question}}' --param max_tokens=1024
-px prompt get qa --format json --no-progress > qa.json   # Edit qa.json, then save it as a new version
-px prompt create --name qa --file qa.json
-cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw --no-progress | jq -r '.id'
+px prompt create --name docs-assistant --template 'Documentation excerpts: {{context}} Question: {{question}}'
+px prompt create --name docs-assistant --system 'Answer only from the documentation excerpts.' --template 'Documentation excerpts: {{context}} Question: {{question}}' --param temperature=0.2
+px prompt create --name docs-assistant --model-provider ANTHROPIC --model-name claude-sonnet-5-5 --message 'user={{question}}' --param max_tokens=1024
+px prompt get docs-assistant --format json --no-progress > docs-assistant.json   # Edit the file, then save it as a new version
+px prompt create --name docs-assistant --file docs-assistant.json
+cat docs-assistant.json | px prompt create --name docs-assistant --file - --if-not-exists --format raw --no-progress | jq -r '.id'
 ```
 
 | Option | Description | Default |
@@ -865,7 +865,7 @@ cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw -
 | `--file <path>` | Prompt version JSON, such as the output of `px prompt get --format json`, or `-` for stdin | — |
 | `--system <text>` | System message, placed first | — |
 | `--messages-file <path>` | JSON array of messages, or `-` for stdin | — |
-| `--message <role=text>` | One message, such as `user=Hello`. You can use this flag more than one time | — |
+| `--message <role=text>` | One message, such as `user={{question}}`. You can use this flag more than one time | — |
 | `--template <text>` | User message, placed last | — |
 | `--template-file <path>` | Read the user message from a file, or from stdin with `-` | — |
 | `--model-provider <provider>` | Model provider, such as `OPENAI`, `ANTHROPIC`, or `GOOGLE` | The file's provider, then `OPENAI` |
@@ -884,7 +884,7 @@ cat qa.json | px prompt create --name qa --file - --if-not-exists --format raw -
 
 The CLI puts messages in this order: `--system`, `--messages-file`, each `--message`, then `--template`. Message flags replace the messages from `--file`. Other flags replace the matching fields from `--file`. Invocation parameters merge in this order: `--file`, `--invocation-parameters`, then each `--param`. If `--model-provider` changes to a provider with different parameters, for example from `ANTHROPIC` to `OPENAI`, the CLI drops the parameters from `--file`.
 
-The server validates the provider and the invocation parameters. For example, `ANTHROPIC` requires `max_tokens`. Pass at most one of `--template` or `--template-file`. Only one flag can read from stdin. Names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit, for example `my-prompt`.
+The server validates the provider and the invocation parameters. For example, `ANTHROPIC` requires `max_tokens`. Pass at most one of `--template` or `--template-file`. Only one flag can read from stdin. Names can contain only lowercase letters, digits, `-`, and `_`. They must start and end with a letter or digit, for example `docs-assistant`.
 
 ### `px prompt get <prompt_identifier>`
 
@@ -892,11 +892,11 @@ Show a Phoenix prompt.
  Supports multiple output formats including a `text` format optimized for piping to AI coding assistants.
 
 ```bash
-px prompt get my-assistant-prompt                    # Latest version (pretty)
-px prompt get my-assistant-prompt --tag production   # Get by tag
-px prompt get my-assistant-prompt --version abc123   # Specific version
-px prompt get my-assistant-prompt --format json      # JSON output
-px prompt get my-assistant-prompt --format text      # Plain text for piping
+px prompt get docs-assistant                         # Latest version (pretty)
+px prompt get docs-assistant --tag production        # Get by tag
+px prompt get docs-assistant --version <version-id>  # Specific version
+px prompt get docs-assistant --format json           # JSON output
+px prompt get docs-assistant --format text           # Plain text for piping
 ```
 
 | Option | Description | Default |
@@ -911,9 +911,201 @@ px prompt get my-assistant-prompt --format text      # Plain text for piping
 The `text` format outputs prompt content with XML-style role tags, ideal for piping to AI assistants:
 
 ```xml
-<system>You are a helpful assistant specialized in...</system>
-<user>{{user_input}}</user>
+<system>You are the documentation assistant for our developer platform. Answer only from the documentation excerpts...</system>
+<user>Documentation excerpts:
+{{context}}
+
+Question: {{question}}</user>
 ```
+
+### `px evaluator`
+
+Manage evaluators. An evaluator holds the prompt or the code that a [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview) or a [dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) runs. A change to an evaluator applies to every project evaluator and dataset evaluator that uses it.
+
+The `px evaluator`, `px project evaluator`, and `px dataset evaluator` commands need Phoenix server 23.0.0 or later. These commands and `px decision` take `--endpoint`, `--api-key`, `--format pretty|json|raw`, and `--no-progress`. A delete command runs only when `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true` is set, and asks for confirmation unless you pass `--yes`.
+
+| Command | Description |
+|---------|-------------|
+| `px evaluator list` | List evaluators, newest first. Filter with `--type llm\|code\|builtin`, `--name` (exact name), and `--limit`. |
+| `px evaluator get <evaluator-id>` | Show one evaluator. |
+| `px evaluator create` | Create an LLM or code evaluator. |
+| `px evaluator update <evaluator-id>` | Change an evaluator. Pass `--type`, which must match the evaluator. Only the flags that you pass change. |
+| `px evaluator delete <evaluator-id>` | Delete an LLM or code evaluator that no project evaluator or dataset evaluator uses. The prompt of an LLM evaluator stays. |
+| `px evaluator version list <evaluator-id>` | List the versions of a code evaluator, newest first. The first is the current version. |
+| `px evaluator version create <evaluator-id>` | Add a version of the code. If the code is the same as the current version, the command returns the current version with `was_created: false`. |
+| `px sandbox-config list` | List the sandboxes that code evaluators run in. Filter with `--language PYTHON\|TYPESCRIPT`. Use the `id` of a sandbox with `is_usable: true`. |
+
+```bash
+px evaluator list --name cites-policy --format raw --no-progress | jq -r '.[0].id'
+px evaluator create --type code --name response-length --file evaluator.py --language PYTHON \
+  --sandbox-config-id <sandbox-config-id> \
+  --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}' \
+  --output-configs '[{"type":"CONTINUOUS","name":"score","optimization_direction":"MAXIMIZE"}]'
+px evaluator version create <evaluator-id> --file evaluator.py \
+  --expected-current-version <current-version-id>
+```
+
+| Option | Description |
+|--------|-------------|
+| `--type <llm\|code>` | Required for `create` and `update`. |
+| `--name <name>` | Unique among evaluators. Required for `create`. |
+| `--prompt-version-id <id>` | LLM evaluators. The prompt version to run. Required for `create`. |
+| `--file <path>` or `--source-code <text>` | Code evaluators. The code. Required for `create` and `version create`. |
+| `--language <language>` | Code evaluators. `PYTHON` or `TYPESCRIPT`. Required for `create`. |
+| `--sandbox-config-id <id>` | Code evaluators. The sandbox. Required for `create`. `update --clear-sandbox-config` removes it. |
+| `--input-mapping <json>` | Code evaluators. `{"literal_mapping": {...}, "path_mapping": {...}}`. Required for `create`. |
+| `--output-configs <json>` | A JSON array with at least one output. Required for `create`. An LLM evaluator takes `CATEGORICAL` outputs only. |
+| `--description <text>` | A description. `update --clear-description` removes it. |
+| `--if-not-exists` | `create` only. If the name is in use, print that evaluator instead of failing. |
+| `--expected-current-version <id>` | `version create` only. Refuse if another version was added after this one. |
+
+`version create` also takes `--description`, `--sandbox-config-id`, `--input-mapping`, and `--output-configs`, and applies them with the new code.
+
+`px evaluator create` does not create decision evaluators. Create them in the Phoenix UI.
+
+A failed server request exits with code `1`. With `--format raw` or `json`, the error on stderr is JSON. It has `status`, `problem_code` (for example `already_exists`), `problem_reason` (for example `still_bound`), and `existing_id` for a name in use.
+
+### `px project evaluator`
+
+Manage the [project evaluators](/docs/phoenix/evaluation/project-evaluators/overview) of a project. `<project>` is a project name or ID.
+
+| Command | Description |
+|---------|-------------|
+| `px project evaluator list <project>` | List the project evaluators of a project. Limit the count with `--limit`. |
+| `px project evaluator get <project-evaluator-id>` | Show one project evaluator. |
+| `px project evaluator create <project>` | Add an evaluator to a project. |
+| `px project evaluator update <project-evaluator-id>` | Change a project evaluator. Only the flags that you pass change. |
+| `px project evaluator delete <project-evaluator-id>...` | Delete project evaluators and their traces. The evaluator, its prompt, and the annotations stay. For more than one ID, pass `--project`: all are deleted, or none. |
+
+To add an LLM project evaluator:
+
+1. Create the prompt with `px prompt create`. Pass `--tools-file` with a tool for each output: a function with the name of the output and a `label` parameter that lists the labels. The model answers by calling the tool. `px prompt create` cannot select a custom AI provider. For a custom provider, create the prompt in the UI or with a client.
+2. Create the evaluator with `px evaluator create --type llm`.
+3. Add the evaluator to the project with `px project evaluator create`.
+
+```bash
+cat > tools.json <<'EOF'
+{
+  "type": "tools",
+  "tools": [{
+    "type": "function",
+    "function": {
+      "name": "cites-policy",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "label": {"type": "string", "enum": ["yes", "no"]},
+          "explanation": {"type": "string"}
+        },
+        "required": ["label"]
+      }
+    }
+  }],
+  "tool_choice": {"type": "one_or_more"}
+}
+EOF
+
+PROMPT_VERSION_ID=$(px prompt create --name cites-policy-judge --model-name gpt-4o-mini \
+  --template 'Does this support reply cite the policy it relies on? Reply: {{output}}' --tools-file tools.json \
+  --format raw --no-progress | jq -r '.id')
+
+EVALUATOR_ID=$(px evaluator create --type llm --name cites-policy \
+  --prompt-version-id "$PROMPT_VERSION_ID" \
+  --output-configs '[{"type":"CATEGORICAL","name":"cites-policy","optimization_direction":"MAXIMIZE","values":[{"label":"yes","score":1},{"label":"no","score":0}]}]' \
+  --format raw --no-progress | jq -r '.id')
+
+px project evaluator create support-agent --name cites-policy --evaluator-id "$EVALUATOR_ID" \
+  --evaluation-target SPAN --sampling-rate 0.25 --filter-condition "span_kind == 'AGENT'"
+```
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--name <name>` | Lowercase letters, digits, `-`, and `_`, starting and ending with a letter or digit. Unique in the project. It is also the name of the annotations. Required for `create`. | |
+| `--evaluator-id <id>` | An LLM, code, or decision evaluator. Required for `create`. | |
+| `--evaluation-target <target>` | `SPAN`, `TRACE`, or `SESSION`. Required for `create`. You cannot change it later. | |
+| `--sampling-rate <number>` | 0 to 1. Required for `create`. | |
+| `--filter-condition <expr>` | A [filter expression](/docs/phoenix/tracing/how-to-tracing/filter-expressions) for the target. | Empty, which selects all data |
+| `--evaluation-delay-seconds <n>` | `TRACE` and `SESSION` only. 10 or more. | 300 |
+| `--input-mapping <json>` | A path or a fixed value for each input of the evaluator. | The mapping of the evaluator |
+| `--enabled`, `--disabled` | Turn the project evaluator on or off. Turning it off removes its queued evaluations. | On |
+| `--tracing`, `--no-tracing` | Save a trace of each evaluation, or only the annotations. Without traces, Phoenix does not measure the cost or the evaluation time. | On |
+| `--inherit-input-mapping` | `update` only. Remove the mapping, so the mapping of the evaluator applies. | |
+| `--default-evaluation-delay` | `update` only. Restore the default delay. | |
+
+- In the UI, a new span evaluator starts with the filter `parent_id is None`. The CLI does not set a filter: without `--filter-condition`, a span evaluator evaluates every span.
+- An LLM evaluator has no mapping of its own. A prompt variable under `input`, `output`, or `metadata` reads that path, such as `{{output}}` or `{{metadata.turns}}`.
+- For the name of each setting in the UI, see [Settings](/docs/phoenix/evaluation/project-evaluators/reference#settings).
+
+To delete an LLM project evaluator and the objects that it uses, delete in this order. Phoenix refuses to delete an evaluator that a project evaluator uses, and a prompt that an evaluator uses.
+
+```bash
+export PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true
+px project evaluator delete <project-evaluator-id> --yes
+px evaluator delete <evaluator-id> --yes
+px prompt delete cites-policy-judge --yes
+```
+
+#### Status
+
+`px project evaluator` does not show the status or the queue of a project evaluator. Read them with `px api graphql`, using the ID from `px project evaluator list`:
+
+```bash
+$ px api graphql '{ node(id: "<project-evaluator-id>") { ... on ProjectEvaluator {
+    name runSummary { status evaluatedCount failedCount queuedCount lastError } } } }' | \
+    jq '.data.node'
+{
+  "name": "cites-policy",
+  "runSummary": {
+    "status": "ERROR",
+    "evaluatedCount": 0,
+    "failedCount": 1,
+    "queuedCount": 0,
+    "lastError": "The server has no OpenAI API key. Ask an admin to add one, or choose another model."
+  }
+}
+```
+
+| `status` | Status on the **Evaluators** tab |
+|------------|----------------------------------|
+| `HEALTHY` | **Healthy** |
+| `STARTING` | **Queued** |
+| `NEVER_RUN` | **Waiting for spans**, **traces**, or **sessions**. If `runSummary.allArrivalsDeclined` is `true`: **No matching spans**, **traces**, or **sessions**. |
+| `DEGRADED` | **Degraded** |
+| `ERROR` | **Error**. For a code evaluator whose sandbox is off or deleted: **Blocked**. |
+| `DISABLED` | **Disabled** |
+
+For what each status means, see [Evaluator status](/docs/phoenix/evaluation/project-evaluators/monitor#evaluator-status).
+
+### `px dataset evaluator`
+
+Manage the [dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) of a dataset. A dataset evaluator runs on the experiments that you run on the dataset from the playground. `<dataset>` is a dataset name or ID.
+
+| Command | Description |
+|---------|-------------|
+| `px dataset evaluator list <dataset>` | List the dataset evaluators of a dataset. Limit the count with `--limit`. |
+| `px dataset evaluator get <dataset-evaluator-id>` | Show one dataset evaluator. |
+| `px dataset evaluator create <dataset>` | Add an evaluator to a dataset. Requires `--name`, `--evaluator-id`, and `--input-mapping`. The evaluator can be an LLM, code, built-in, or decision evaluator. |
+| `px dataset evaluator update <dataset-evaluator-id>` | Change a dataset evaluator. Only the flags that you pass change. |
+| `px dataset evaluator delete <dataset-evaluator-id>...` | Delete dataset evaluators and their traces. The evaluator and its prompt stay. For more than one ID, pass `--dataset`: all are deleted, or none. |
+
+```bash
+px dataset evaluator create support-agent-regression --name response-length --evaluator-id <evaluator-id> \
+  --input-mapping '{"literal_mapping":{},"path_mapping":{"output":"output"}}'
+```
+
+`--description` and `--output-configs` override the values of the evaluator for this dataset. `update --inherit-description` and `update --inherit-output-configs` remove the overrides.
+
+### `px decision`
+
+Read and delete saved [decisions](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision). A decision evaluator runs a decision. Create decisions in the Phoenix UI.
+
+| Command | Description |
+|---------|-------------|
+| `px decision list` | List decisions, newest first. Filter with `--name` (contains, any case), `--label` (name or ID, repeatable), and `--limit`. |
+| `px decision get <decision>` | Show the latest version of a decision, the version that `--tag <tag>` points to, or `--version <version-id>`. |
+| `px decision delete <decision>` | Delete a decision with its versions, tags, and labels. A decision that an evaluator runs is refused with `409`: delete the evaluator first. |
+
+`<decision>` is a decision name or ID.
 
 ### `px annotation-config list`
 
@@ -1024,8 +1216,8 @@ At least one field flag is required. Invalid input — including flags that don'
 Delete an annotation configuration by ID. Like all delete commands, this is disabled unless `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES=true` is set, and prompts for confirmation unless `--yes` is passed.
 
 ```bash
-px annotation-config delete QW5ub3RhdGlvbkNvbmZpZzoxMjM=          # Interactive confirmation
-px annotation-config delete QW5ub3RhdGlvbkNvbmZpZzoxMjM= --yes    # Skip the prompt (scripts/agents)
+px annotation-config delete <config-id>          # Interactive confirmation
+px annotation-config delete <config-id> --yes    # Skip the prompt (scripts/agents)
 ```
 
 | Option | Description | Default |
@@ -1138,7 +1330,9 @@ $ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } 
   "data": {
     "projects": {
       "edges": [
-        { "node": { "name": "default", "traceCount": 1482, "tokenCountTotal": 219083 } }
+        { "node": { "name": "coding-agent", "traceCount": 28, "tokenCountTotal": 122262 } },
+        { "node": { "name": "default", "traceCount": 0, "tokenCountTotal": 0 } },
+        { "node": { "name": "support-agent", "traceCount": 29, "tokenCountTotal": 66771 } }
       ]
     }
   }
@@ -1146,7 +1340,9 @@ $ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } 
 
 $ px api graphql '{ projects { edges { node { name traceCount } } } }' | \
     jq '.data.projects.edges[].node'
-{"name": "default", "traceCount": 1482}
+{"name": "coding-agent", "traceCount": 28}
+{"name": "default", "traceCount": 0}
+{"name": "support-agent", "traceCount": 29}
 ```
 
 Available fields: `id`, `name`, `traceCount`, `recordCount`, `tokenCountTotal`, `tokenCountPrompt`, `tokenCountCompletion`, `createdAt`, `updatedAt`.
@@ -1156,11 +1352,11 @@ Available fields: `id`, `name`, `traceCount`, `recordCount`, `tokenCountTotal`, 
 ```bash
 $ px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | \
     jq '.data.datasets.edges[].node'
-{"name": "eval-golden-set", "exampleCount": 120, "experimentCount": 4}
-{"name": "rag-test-cases", "exampleCount": 50, "experimentCount": 1}
+{"name": "docs-assistant-qa", "exampleCount": 24, "experimentCount": 2}
+{"name": "support-agent-regression", "exampleCount": 40, "experimentCount": 5}
 
 $ px api graphql '{ datasetCount }' | jq '.data.datasetCount'
-12
+2
 ```
 
 Available fields: `id`, `name`, `description`, `exampleCount`, `experimentCount`, `evaluatorCount`, `createdAt`, `updatedAt`.
@@ -1202,7 +1398,7 @@ $ px api graphql '{
     } } } } }
   }
 }' | jq '.data.datasets.edges[0].node.experiments.edges[0].node.runs.edges[].node'
-{"traceId": "b696d0ac...", "output": {"answer": "Moore's Law is..."}, "error": null, "latencyMs": 1006}
+{"traceId": "dde0b86b...", "output": {"answer": "The Team plan allows 600 requests per minute..."}, "error": null, "latencyMs": 1792.654}
 ```
 
 Available run fields: `traceId`, `output`, `error`, `latencyMs`, `startTime`, `endTime`.
@@ -1212,8 +1408,11 @@ Available run fields: `traceId`, `output`, `error`, `latencyMs`, `startTime`, `e
 ```bash
 $ px api graphql '{ evaluators { edges { node { name kind description isBuiltin } } } }' | \
     jq '.data.evaluators.edges[].node'
-{"name": "correctness", "kind": "LLM", "description": "Evaluates answer correctness", "isBuiltin": true}
+{"name": "cites-policy", "kind": "LLM", "description": null, "isBuiltin": false}
+{"name": "response-length", "kind": "CODE", "description": null, "isBuiltin": false}
 ```
+
+This query does not return built-in evaluators. For the status of a project evaluator, see [Status](#status).
 
 #### Instance summary
 
@@ -1221,27 +1420,29 @@ $ px api graphql '{ evaluators { edges { node { name kind description isBuiltin 
 $ px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
 {
   "data": {
-    "projectCount": 1,
-    "datasetCount": 12,
-    "promptCount": 3,
+    "projectCount": 3,
+    "datasetCount": 2,
+    "promptCount": 2,
     "evaluatorCount": 2
   }
 }
+```
 
 ## Output Formats
 
 **`pretty`** (default) — Human-readable tree view:
 
 ```
-┌─ Trace: abc123def456
+┌─ Trace: 0c0e5fcbd17469986606fee40da6d84b
 │
-│  Input: What is the weather in San Francisco?
-│  Output: The weather is currently sunny...
+│  Input: Wait, groceries are tax-exempt in Texas. Does compute_tax handle that?
+│  Output: No. compute_tax accepts category and checkout passes line.product.category (checkout.py:88), but the function never reads it, so groceries in TX are taxed at 6.25%. Fixing it needs a list of exempt ca…
 │
 │  Spans:
-│  └─ ✓ agent_run (CHAIN) - 1250ms
-│     ├─ ✓ llm_call (LLM) - 800ms
-│     └─ ✓ tool_execution (TOOL) - 400ms
+│  └─ ✓ coding_agent (AGENT) - 5166ms
+│     ├─ ✓ ChatCompletion (LLM) - 1832ms
+│     ├─ ✓ search_code (TOOL) - 191ms
+│     └─ ✓ ChatCompletion (LLM) - 3141ms
 └─
 ```
 
@@ -1253,32 +1454,32 @@ $ px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
 
 ```json
 {
-  "traceId": "abc123def456",
+  "traceId": "0c0e5fcbd17469986606fee40da6d84b",
   "spans": [
     {
-      "name": "chat_completion",
+      "name": "ChatCompletion",
       "context": {
-        "trace_id": "abc123def456",
-        "span_id": "span-1"
+        "trace_id": "0c0e5fcbd17469986606fee40da6d84b",
+        "span_id": "df344c319ef52de8"
       },
       "span_kind": "LLM",
-      "parent_id": null,
-      "start_time": "2026-01-17T10:00:00.000Z",
-      "end_time": "2026-01-17T10:00:01.250Z",
+      "parent_id": "50ff9a4f1b54b177",
+      "start_time": "2026-12-11T17:00:57.872365+00:00",
+      "end_time": "2026-12-11T17:01:01.013556+00:00",
       "status_code": "OK",
       "attributes": {
-        "llm.model_name": "gpt-4",
-        "llm.token_count.prompt": 512,
-        "llm.token_count.completion": 256,
-        "input.value": "What is the weather?",
-        "output.value": "The weather is sunny..."
+        "llm.model_name": "gpt-5-codex",
+        "llm.token_count.prompt": 605,
+        "llm.token_count.completion": 161,
+        "llm.output_messages.0.message.content": "No. compute_tax accepts category and checkout passes line.product.category...",
+        "session.id": "0c6b3e85-d1f4-47a2-9b3e-58f1a7c2d964"
       }
     }
   ],
   "rootSpan": { ... },
-  "startTime": "2026-01-17T10:00:00.000Z",
-  "endTime": "2026-01-17T10:00:01.250Z",
-  "duration": 1250,
+  "startTime": "2026-12-11T17:00:55.847Z",
+  "endTime": "2026-12-11T17:01:01.013Z",
+  "duration": 5166,
   "status": "OK"
 }
 ```
@@ -1329,31 +1530,31 @@ px trace list --error --limit 100 --format raw --no-progress | jq length
 ```bash
 # List all datasets
 px dataset list --format raw --no-progress | jq '.[].name'
-# Output: "query_response"
+# Output: "docs-assistant-qa"
 
 # List experiments for a dataset
-px experiment list --dataset query_response --format raw --no-progress | \
+px experiment list --dataset docs-assistant-qa --format raw --no-progress | \
   jq '.[] | {id, successful_run_count, failed_run_count}'
-# Output: {"id":"RXhwZXJpbWVudDox","successful_run_count":249,"failed_run_count":1}
+# Output: {"id":"RXhwZXJpbWVudDox","successful_run_count":23,"failed_run_count":1}
 
 # Export all experiment data for a dataset to a directory
-px experiment list --dataset query_response ./experiments/
+px experiment list --dataset docs-assistant-qa ./experiments/
 ```
 
 ### Analyze experiment results
 
 ```bash
-# Get input queries and latency from an experiment
-px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
-  jq '.[] | {query: .input.query, latency_ms, trace_id}'
+# Get input questions and latency from an experiment
+px experiment get <experiment-id> --format raw --no-progress | \
+  jq '.[] | {question: .input.question, latency_ms, trace_id}'
 
 # Find failed runs in an experiment
-px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
-  jq '.[] | select(.error != null) | {query: .input.query, error}'
-# Output: {"query":"looking for complex fodmap meal ideas","error":"peer closed connection..."}
+px experiment get <experiment-id> --format raw --no-progress | \
+  jq '.[] | select(.error != null) | {question: .input.question, error}'
+# Output: {"question":"How long are deployment logs kept?","error":"peer closed connection..."}
 
 # Calculate average latency across runs
-px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
+px experiment get <experiment-id> --format raw --no-progress | \
   jq '[.[].latency_ms] | add / length'
 ```
 
@@ -1364,13 +1565,13 @@ px experiment get RXhwZXJpbWVudDox --format raw --no-progress | \
 px prompt list --format raw --no-progress | jq '.[].name'
 
 # Get prompt template content
-px prompt get my-evaluator --format text --no-progress
+px prompt get docs-assistant --format text --no-progress
 
 # View prompt with all metadata
-px prompt get my-evaluator --format json --no-progress | jq '.template'
+px prompt get docs-assistant --format json --no-progress | jq '.template'
 
 # Get a specific tagged version
-px prompt get my-evaluator --tag production --format text --no-progress
+px prompt get docs-assistant --tag production --format text --no-progress
 ```
 
 ### Query the GraphQL API directly
@@ -1378,7 +1579,7 @@ px prompt get my-evaluator --tag production --format text --no-progress
 ```bash
 # Quick instance summary
 $ px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
-{"data": {"projectCount": 1, "datasetCount": 12, "promptCount": 3, "evaluatorCount": 2}}
+{"data": {"projectCount": 3, "datasetCount": 2, "promptCount": 2, "evaluatorCount": 2}}
 
 # Discover all available query fields
 $ px api graphql '{ __schema { queryType { fields { name } } } }' | \
@@ -1419,7 +1620,7 @@ The Phoenix CLI pairs well with AI coding assistants like Claude Code, Cursor, a
 Ask Claude Code:
 
 ```
-Use px to fetch the last 3 traces from my Phoenix project and analyze them for potential improvements
+Use px to fetch the last 3 traces from the coding-agent project and find the tool calls the agent did not need
 ```
 
 Claude Code will discover the CLI via `px --help` and fetch your traces for analysis.
@@ -1430,19 +1631,19 @@ Pipe your Phoenix prompts directly to Claude Code for analysis and optimization 
 
 ```bash
 # Get prompt optimization ideas
-px prompt get my-evaluator --format text --no-progress | claude -p "Review this prompt and suggest improvements for clarity and effectiveness"
+px prompt get cites-policy-judge --format text --no-progress | claude -p "Review this prompt and suggest improvements for clarity and effectiveness"
 
 # Analyze prompt for edge cases
-px prompt get my-assistant --format text --no-progress | claude -p "What edge cases might this prompt fail to handle?"
+px prompt get docs-assistant --format text --no-progress | claude -p "What edge cases might this prompt fail to handle?"
 
 # Generate test cases for a prompt
-px prompt get my-classifier --format text --no-progress | claude -p "Generate 5 diverse test inputs to evaluate this prompt"
+px prompt get docs-assistant --format text --no-progress | claude -p "Generate 5 diverse test inputs to evaluate this prompt"
 ```
 
 You can also ask Claude Code to work with your prompts interactively:
 
 ```
-Fetch my "correctness-evaluator" prompt from Phoenix and suggest how to make the rubric more specific
+Fetch the "cites-policy-judge" prompt from Phoenix and suggest how to make the rubric more specific
 ```
 
 ### Cursor / Windsurf
@@ -1450,20 +1651,20 @@ Fetch my "correctness-evaluator" prompt from Phoenix and suggest how to make the
 Run the CLI in the terminal and ask the AI to interpret:
 
 ```
-Fetch my recent Phoenix traces using px and explain what my agent is doing
+Fetch the recent coding-agent traces using px and explain why some runs end with failing tests
 ```
 
 For prompt work:
 
 ```
-List my Phoenix prompts with px and help me improve the system prompt for my assistant
+List my Phoenix prompts with px and help me improve the system prompt of docs-assistant
 ```
 
 ## Related
 
 <CardGroup cols={2}>
-  <Card title="Retrieve Traces via CLI" icon="terminal" href="/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli">
-    User guide for fetching traces from the command line
+  <Card title="Phoenix CLI" icon="terminal" href="/docs/phoenix/integrations/developer-tools/cli">
+    Install px and connect it to your coding agent
   </Card>
   <Card title="@arizeai/phoenix-client" icon="code" href="/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-client">
     TypeScript client for the Phoenix API

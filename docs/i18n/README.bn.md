@@ -309,7 +309,6 @@ Phoenix এমনভাবে তৈরি যাতে মানুষ ও AI �
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues)-এর মাধ্যমে বাগ রিপোর্ট করুন।
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix)-এ আমাদের ফলো করুন।
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220)-এ আমাদের ফলো করুন।
-- 🗺️ আমরা এরপর কোন দিকে যাচ্ছি তা জানতে আমাদের [রোডম্যাপ](https://github.com/orgs/Arize-ai/projects/45) দেখুন।
 - 🧑‍🏫 Arize-এর Learning Hubs-এ [Agents](http://arize.com/ai-agents/) ও [LLM Evaluations](https://arize.com/llm-evaluation) সম্পর্কে সবকিছু গভীরভাবে জানুন।
 
 ## ব্রেকিং পরিবর্তন

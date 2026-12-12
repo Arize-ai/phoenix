@@ -85,7 +85,7 @@ func main() {
 | `NetworkPolicy.BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false`<br />**Format:** a pointer to a bool |
 | `NetworkPolicy.AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](#network-allow-list-format) |
 | `NetworkPolicy.AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** a pointer to a list in the [domain allow list format](#domain-allow-list-format) |
-| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
+| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
 | `NetworkPolicy.OutboundProxy.URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `NetworkPolicy.OutboundProxy.CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
@@ -278,7 +278,7 @@ func main() {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
+| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
 | `NetworkPolicy.OutboundProxy.URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `NetworkPolicy.OutboundProxy.CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
@@ -436,7 +436,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `spec` | Sets the full new outbound network policy.<br />**Required**<br />**Format:** BlockAll, AllowCIDRs, AllowDomains, and OutboundProxy, as at [create](#create-sandboxes-with-network-restrictions) |
-| `spec.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
+| `spec.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Default:** no proxy, which removes the proxy of the current policy<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret, as in [route egress through a proxy](#route-egress-through-a-proxy) |
 | `IfMatch` | Sets the revision token of the policy that the update replaces.<br />**Required**<br />**Format:** the ETag field of the last get or update |
 
 ### Reset network policy

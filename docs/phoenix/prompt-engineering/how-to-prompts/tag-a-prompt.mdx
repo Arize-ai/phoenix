@@ -3,7 +3,9 @@ title: "Tag a prompt"
 description: Tag prompt versions to deploy prompts safely to different environments
 ---
 
-This guide shows how to tag prompt versions, so that you can deploy a specific version to an environment. For how versions and tags work, see [Prompt Version Tag](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#prompt-version-tag).
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Tag a prompt version to deploy that specific version to an environment. For how versions and tags work, see [Prompt Version Tag](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#prompt-version-tag).
 
 Phoenix keeps prompt versions in a linear history. This history is an audit trail of all changes. With it, you can:
 
@@ -13,9 +15,11 @@ Phoenix keeps prompt versions in a linear history. This history is an audit trai
 
 * Revert to a previous version if necessary.
 
-<Frame caption="">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/ddda4195-image.jpeg" alt="Prompt versions connected to development, staging, and production tags" />
-</Frame>
+Your code can pull a prompt by version ID, by tag, or as the latest version. A pull by version ID always returns the same version. A pull by tag returns the version that the tag points to now. A pull for the latest version returns the version that was saved last.
+
+<Diagram name="prompt-tags" title="What code gets when it pulls a prompt by version ID, by tag, or the latest version" wide="680x272" narrow="340x405" version="bdb0ecc3cb490639" />
+
+When you move a tag to a different version, the pull by tag returns the new version. When you save a new version, the pull for the latest version returns it. A tag does not move to a new version unless you add the tag to that version.
 
 ## Creating a Tag
 
@@ -23,10 +27,10 @@ To deploy a prompt to an environment (for example, staging), tag a specific vers
 
 Phoenix gives 3 default tags: **production**, **staging**, and **development**. You can also create your own tags.
 
-Each tag can have an optional description of its purpose. Tags are unique per prompt. Thus, one prompt cannot have two tags with the same name.
+Each tag can have an optional description of its purpose. Tags are unique per prompt. Thus, one prompt cannot have two tags with the same name. If you add a tag to a version, and another version of the prompt already has that tag, the tag moves to the version that you selected.
 
-<Frame caption="">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/76900b85-image.jpeg" alt="Creating a tag for a prompt version in Phoenix" />
+<Frame caption="Select a tag in the Tag Version menu to move it to the selected version">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/prompt-tag-version-menu-2026-12.webp" alt="Versions tab of the support-agent-system prompt with the Tag Version menu open. The production tag is selected, staging and development are not, and a New Tag button is below them" />
 </Frame>
 
 ## Creating a custom tag
@@ -39,8 +43,8 @@ When you create a custom tag, give:
 
 * An optional description of the tag's purpose.
 
-<Frame caption="Use custom tags to track releases or maybe just an arbitrary milestone">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/9a141b89-image.jpeg" alt="Phoenix prompt version with a custom tag" />
+<Frame caption="A custom tag marks the prompt version that shipped in a release">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/prompt-new-custom-tag-2026-12.webp" alt="New Prompt Tag dialog with the tag name release-2026-12 and the description Version shipped in the December release" />
 </Frame>
 
 ## Pulling a prompt by tag
@@ -111,7 +115,7 @@ If creation or tagging fails, the request saves no changes.
 
   </Tab>
 
-  <Tab title="Async Python">
+  <Tab title="Async Python" icon="python">
 
     ```python
     from phoenix.client import AsyncClient
@@ -167,7 +171,7 @@ Use the Phoenix client to create a tag, list tags, and get a prompt version by t
 
   </Tab> 
 
-  <Tab title ="Async Python">
+  <Tab title="Async Python" icon="python">
 
     ```python
     from phoenix.client import AsyncClient
@@ -195,4 +199,6 @@ Use the Phoenix client to create a tag, list tags, and get a prompt version by t
 
 </Tabs>
 
+## Next steps
 
+- [Using a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/using-a-prompt): get the tagged version in your code.

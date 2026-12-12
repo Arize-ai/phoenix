@@ -309,7 +309,6 @@ Phoenix کو اس طرح بنایا گیا ہے کہ اسے انسان اور AI
 - 🐞 [GitHub Issues](https://github.com/Arize-ai/phoenix/issues) کے ذریعے بگز رپورٹ کریں۔
 - 𝕏 [𝕏](https://twitter.com/ArizePhoenix) پر ہمیں فالو کریں۔
 - 💼 [LinkedIn](https://www.linkedin.com/showcase/113218220) پر ہمیں فالو کریں۔
-- 🗺️ یہ دیکھنے کے لیے کہ ہم آگے کس سمت جا رہے ہیں، ہمارا [روڈ میپ](https://github.com/orgs/Arize-ai/projects/45) دیکھیں۔
 - 🧑‍🏫 Arize کے لرننگ ہبز پر [ایجنٹس](http://arize.com/ai-agents/) اور [LLM ایویلیوایشنز](https://arize.com/llm-evaluation) کے بارے میں ہر چیز کا گہرائی سے مطالعہ کریں۔
 
 ## بریکنگ تبدیلیاں

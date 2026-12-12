@@ -1,6 +1,9 @@
 ---
 title: "Authentication"
 ---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
 By default Phoenix deploys with authentication disabled as you may be just trying Phoenix for the very first time or have Phoenix deployed in a VPC. However you might want to further protect access to your data via authentication. Below are the steps.
 
 
@@ -105,7 +108,7 @@ Only admins can manage phoenix users. They can add, delete, and reset the passwo
 
 ## Permissions
 
-This section outlines the specific actions that users can perform based on their assigned roles within the system: **Admin**, **Member**, and **Viewer**. The permission matrix is divided into two main categories:
+Each role allows a specific set of actions: **Admin**, **Member**, and **Viewer**. The permission matrix has two main categories:
 
 * Mutations: Operations that allow users to create, update, or delete data within the system.
 * Queries: Operations that enable users to retrieve or view data from the system.
@@ -223,7 +226,11 @@ When authentication is enabled, `401 Unauthorized` responses include a `WWW-Auth
 
 ## OAuth2 Authorization Server
 
-When authentication is enabled, Phoenix also acts as its own **OAuth2 authorization server** so that interactive clients — MCP clients like Claude Code and Cursor connecting to the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server), and the Phoenix CLI — can log in through the browser instead of handling long-lived API keys. The flow is standard authorization code with PKCE: clients register via [RFC 7591](https://www.rfc-editor.org/rfc/rfc7591) dynamic client registration, discover endpoints via [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) server metadata, and a token is minted only after a logged-in user approves the consent page. Tokens are audience-bound to the resource they were minted for and carry the permissions of the approving user.
+When authentication is enabled, Phoenix also acts as its own **OAuth2 authorization server** so that interactive clients — MCP clients like Claude Code and Cursor connecting to the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server), and the Phoenix CLI — can log in through the browser instead of handling long-lived API keys. The flow is standard authorization code with PKCE: clients discover endpoints via [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) server metadata, and a token is minted only after a logged-in user approves the consent page. MCP clients register via [RFC 7591](https://www.rfc-editor.org/rfc/rfc7591) dynamic client registration. The Phoenix CLI does not register: it uses the built-in `phoenix-cli` client. When a client names a resource, such as `/mcp`, its tokens are audience-bound to that resource. Tokens carry the permissions of the approving user.
+
+<Diagram name="mcp-oauth-flow" title="How an MCP client logs in to Phoenix through the browser" wide="680x448" narrow="340x470" version="1b784cc9a44b1a04" />
+
+An MCP client starts the flow when `POST /mcp` returns `401`. The client reads `/.well-known/oauth-protected-resource/mcp`, then `/.well-known/oauth-authorization-server`, then registers at `/oauth2/register` to get a `client_id`. Next, it opens `/oauth2/authorize` in the browser with a PKCE `code_challenge` and the `resource` indicator for `/mcp`. After you sign in and approve, Phoenix sends an authorization code to the registered redirect URI. The client exchanges the code and its `code_verifier` at `/oauth2/token` for an access token, then retries `POST /mcp` with that bearer token.
 
 <Note>
 Don't confuse this with [Configuring OAuth2 Identity Providers](#configuring-oauth2-identity-providers) below, where Phoenix is the *client* logging your users in against Google, Okta, etc. (`PHOENIX_OAUTH2_<IDP>_*` variables). Here Phoenix is the *server*, issuing its own tokens to MCP and CLI clients.
@@ -243,7 +250,7 @@ Registration alone grants no authority: an authorization code is delivered only 
 ## Password Recovery
 
 <Info>
-The password recovery methods described in this section apply when recovering a locally authenticated user's password. In order recover a password for a user logged in via a third-party identity provider such as Google, you will have to consult the documentation of these identity providers
+These password recovery methods apply only to a locally authenticated user's password. In order recover a password for a user logged in via a third-party identity provider such as Google, you will have to consult the documentation of these identity providers
 </Info>
 
 ### With SMTP (Simple Mail Transfer Protocol)

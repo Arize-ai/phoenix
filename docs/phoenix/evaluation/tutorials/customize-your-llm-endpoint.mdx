@@ -3,9 +3,9 @@ title: "Customize Your LLM Endpoint"
 ---
 Phoenix Evals gives you flexibility in how you configure the model that acts as a judge. You can use hosted models from common providers, connect to self-hosted or internal inference endpoints, and tune model behavior to match your evaluation needs.
 
-This guide builds on the previous page by showing how to run built-in eval templates using a custom-configured judge model. The evaluation logic stays the same, but the underlying model can be swapped or customized to fit your environment, cost constraints, or deployment requirements.
+You can run the same built-in eval templates from [Run evals with built-in eval templates](/docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals) with a custom-configured judge model. The evaluation logic stays the same, but the underlying model can be swapped or customized to fit your environment, cost constraints, or deployment requirements.
 
-The goal is to demonstrate that judge models are modular: once configured, the same built-in eval templates can be reused regardless of where the model is hosted.
+Judge models are modular: once configured, the same built-in eval templates can be reused regardless of where the model is hosted.
 
 At its core, an LLM-as-a-judge evaluation combines three things:
 
@@ -15,9 +15,9 @@ At its core, an LLM-as-a-judge evaluation combines three things:
 
 3. Your data: the examples being evaluated
 
-In this guide, we focus on configuring the judge model, then reusing the same built-in eval templates you’ve already seen.
+Here you change only the judge model. The built-in eval templates stay the same.
 
-Follow along with the following code assets: 
+The companion projects have runnable code: 
 
 <Columns cols={2}>
   <Card title="Python Tutorial" icon="python" href="https://github.com/Arize-ai/phoenix/blob/main/tutorials/quickstarts/agno_agent_for_evals.ipynb">
@@ -47,7 +47,7 @@ The same separation of responsibilities applies regardless of where the model is
 A minimal example of configuring a custom OpenAI-compatible endpoint looks like this:
 
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     ```python
     from phoenix.evals.llm import LLM
 
@@ -59,7 +59,7 @@ A minimal example of configuring a custom OpenAI-compatible endpoint looks like 
     ) 
     ```
   </Tab>
-    <Tab title="TypeScript">
+    <Tab title="TypeScript" icon="js">
     ```typescript
     import { createOpenAI } from "@ai-sdk/openai";
 
@@ -80,20 +80,20 @@ Once configured, this judge model can be used with built-in eval templates in ex
 
 Phoenix includes a set of built-in eval templates that cover common evaluation tasks such as relevance, correctness, faithfulness, summarization quality, and toxicity. These templates encode a predefined rubric, structured outputs, and defaults that work well for LLM-as-a-judge workflows.
 
-You can find all [built in templates](https://arize.com/docs/phoenix/evaluation/pre-built-metrics) here.
+For all built-in templates, see [Pre-built evaluators](/docs/phoenix/evaluation/pre-built-metrics).
 
 Built-in templates are a good choice when you want reliable signal quickly without designing a rubric from scratch, especially early in iteration or when establishing a baseline.
 
 The example below shows a minimal setup using the built-in Correctness eval template with a configured judge model:
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     ```python
     from phoenix.evals.metrics import CorrectnessEvaluator
 
     correctness_eval = CorrectnessEvaluator(llm=custom_llm)
     ```
   </Tab>
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
   ```typescript
   import { createCorrectnessEvaluator } from "@arizeai/phoenix-evals";
 
@@ -107,7 +107,7 @@ Once defined, built-in evaluators can be run on tabular data or trace-derived ex
 
 ## Running Evals on Phoenix Traces
 
-The workflow is the same as on [the previous page](/docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals#running-evals-on-phoenix-traces): export spans, prepare evaluator inputs, run evals, and log results back to Phoenix. Only the judge model configuration changes; the steps for running evals on traced data are unchanged. 
+The workflow is the same as for [built-in eval templates on traces](/docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals#running-evals-on-phoenix-traces): export spans, prepare evaluator inputs, run evals, and log results back to Phoenix. Only the judge model configuration changes; the steps for running evals on traced data are unchanged. 
 
 ---
 
@@ -125,8 +125,6 @@ For most evaluation tasks, categorical outputs are more reliable than numeric ra
 
 ## What’s Next
 
-You’ve now seen how to run built-in eval templates using both hosted and custom judge models. This allows you to adapt evaluation workflows to different providers and deployment environments while keeping evaluation logic consistent.
+You can now run built-in eval templates with both hosted and custom judge models. You can adapt evaluation workflows to different providers and deployment environments, and keep the evaluation logic consistent.
 
-In the next guide, we’ll move beyond built-in templates and show how to define a custom evaluator. This includes writing your own evaluation prompt, defining application-specific criteria, and tailoring outputs to your use case.
-
-Together, these guides show how to move from out-of-the-box evaluations to fully customized evals tailored to your application.
+Next, [customize your evaluation template](/docs/phoenix/evaluation/tutorials/customize-eval-template) to go beyond built-in templates: write your own evaluation prompt, define criteria specific to your application, and tailor the outputs to your use case.

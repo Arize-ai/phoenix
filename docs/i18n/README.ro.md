@@ -309,7 +309,6 @@ Alăturați-vă comunității noastre pentru a intra în legătură cu mii de de
 - 🐞 Raportați erori prin [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Urmăriți-ne pe [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Urmăriți-ne pe [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Consultați [roadmap-ul](https://github.com/orgs/Arize-ai/projects/45) nostru pentru a vedea încotro ne îndreptăm.
 - 🧑‍🏫 Aprofundați totul despre [agenți](http://arize.com/ai-agents/) și [evaluări LLM](https://arize.com/llm-evaluation) în Learning Hubs de la Arize.
 
 ## Modificări incompatibile

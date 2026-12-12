@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-10T13:09:26Z",
-  "models_sha256": "ca21798e9a613df26213f36871fa420995900f4d59cc2a8758ecde331c4c2999",
+  "generated_at": "2026-12-11T13:08:37Z",
+  "models_sha256": "8f7f894c2483fefbfa315ea7aedfa36105f2d966d5c1899870bc0bb54a62b721",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -13362,6 +13362,50 @@
       ]
     },
     {
+      "name": "gemini/gemini-transcribe-1",
+      "name_pattern": "gemini-transcribe-1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.25e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.25e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
+      "name": "gemini/gemini-transcribe-live-1",
+      "name_pattern": "gemini-transcribe-live-1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.000015,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
       "name": "gemini/gemma-3-27b-it",
       "name_pattern": "gemma-3-27b-it",
       "source": "litellm",
@@ -16394,6 +16438,29 @@
         },
         {
           "base_rate": 1.2e-8,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
+      "name": "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+      "name_pattern": "deepseek-ai/DeepSeek-V4\\.1-Flash-1017-spot",
+      "source": "litellm",
+      "provider": "together",
+      "token_prices": [
+        {
+          "base_rate": 2e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 8e-7,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 4e-9,
           "is_prompt": true,
           "token_type": "cache_read"
         }

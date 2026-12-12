@@ -15,6 +15,7 @@
 - [ImageBuilder](#imagebuilder)
 - [ImageRef](#imageref)
 - [ImageBuildLimits](#imagebuildlimits)
+- [ImageBuild](#imagebuild)
 - [Image](#image)
 - [DockerfileImageSource](#dockerfileimagesource)
 - [UnknownImageSource](#unknownimagesource)
@@ -24,6 +25,9 @@
 - [BuildLogsCallback](#buildlogscallback)
 - [BuildLogEventCallback](#buildlogeventcallback)
 - [ImageStatus](#imagestatus)
+- [ImageBuildStatus](#imagebuildstatus)
+- [ImageBuildCause](#imagebuildcause)
+- [ImageBuildChargeStatus](#imagebuildchargestatus)
 - [ArtifactRetention](#artifactretention)
 - [ImageSource](#imagesource)
 
@@ -194,6 +198,18 @@ def iter(*,
          platform: Optional[Literal['true', 'false', 'any']] = None) -> Iterator[Image]
 ```
 
+#### ImagesService.iter\_builds
+
+```python
+def iter_builds(image: str,
+                /,
+                *,
+                cursor: Optional[str] = None,
+                limit: Optional[int] = None) -> Iterator[ImageBuild]
+```
+
+Every build of an image, newest first, reading page by page.
+
 #### ImagesService.list
 
 ```python
@@ -219,6 +235,22 @@ platform images (the default one, if the deployment has one, carries
 `default=True`), and `"any"` lists both. A deployment may publish
 no platform images, or no default: then create from an image you
 register with `pull` or `build`.
+
+#### ImagesService.list\_builds
+
+```python
+def list_builds(image: str,
+                /,
+                *,
+                cursor: Optional[str] = None,
+                limit: Optional[int] = None) -> ListResult[ImageBuild]
+```
+
+One page of an image's builds, by the image's ID or name, newest first.
+
+Each build is one run of the image's Dockerfile on a dedicated builder.
+An image that was not built from a Dockerfile has no builds. An image
+that does not exist raises `NotFoundError`.
 
 #### ImagesService.promote
 
@@ -497,6 +529,34 @@ async def iter(*,
                platform: Optional[Literal['true', 'false', 'any']] = None) -> AsyncIterator[Image]
 ```
 
+#### AsyncImagesService.list\_builds
+
+```python
+async def list_builds(image: str,
+                      /,
+                      *,
+                      cursor: Optional[str] = None,
+                      limit: Optional[int] = None) -> ListResult[ImageBuild]
+```
+
+One page of an image's builds, by the image's ID or name, newest first.
+
+Each build is one run of the image's Dockerfile on a dedicated builder.
+An image that was not built from a Dockerfile has no builds. An image
+that does not exist raises `NotFoundError`.
+
+#### AsyncImagesService.iter\_builds
+
+```python
+async def iter_builds(image: str,
+                      /,
+                      *,
+                      cursor: Optional[str] = None,
+                      limit: Optional[int] = None) -> AsyncIterator[ImageBuild]
+```
+
+Every build of an image, newest first, reading page by page.
+
 ## BuildLogFollowResult
 
 ```python
@@ -742,6 +802,43 @@ class ImageBuildLimits()
 
 - `concurrent` _UsageLimit_
 
+## ImageBuild
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ImageBuild()
+```
+
+One build of an image: one run of its Dockerfile on a dedicated builder.
+
+`status`, `cause` and `charge_status` hold the values this release
+knows, or `"unknown"`; the wire value is kept on the `raw_*` sibling.
+`cause` and `error` are set only for a failed build; `ended_at` and
+`billable` are `None` while the build runs. `duration_seconds` is how
+long the build ran, or, while it runs, the time elapsed so far. A build
+that failed because of the platform is not charged.
+
+**Attributes**:
+
+- `id` _str_
+- `image_id` _str_
+- `status` _ImageBuildStatus_
+- `raw_status` _str_
+- `cpu` _float_
+- `memory_mib` _int_
+- `region` _str_
+- `started_at` _datetime_
+- `duration_seconds` _int_
+- `charge_status` _ImageBuildChargeStatus_
+- `raw_charge_status` _str_
+- `created_at` _datetime_
+- `updated_at` _datetime_
+- `cause` _Optional\[ImageBuildCause\] = None_
+- `raw_cause` _Optional\[str\] = None_
+- `error` _Optional\[str\] = None_
+- `ended_at` _Optional\[datetime\] = None_
+- `billable` _Optional\[bool\] = None_
+
 ## Image
 
 ```python
@@ -774,6 +871,7 @@ class Image()
 - `default` _bool = False_
 - `deprecated` _bool = False_
 - `disk_mib` _Optional\[int\] = None_
+- `last_build` _Optional\[ImageBuild\] = None_
 
 ## DockerfileImageSource
 
@@ -844,6 +942,24 @@ Receives each typed `BuildLogEvent`; may return an awaitable, awaited before the
 
 ```python
 ImageStatus = Union[Literal['pending', 'building', 'ready', 'failed'], str]
+```
+
+## ImageBuildStatus
+
+```python
+ImageBuildStatus = Literal['running', 'succeeded', 'failed', 'unknown']
+```
+
+## ImageBuildCause
+
+```python
+ImageBuildCause = Literal['build_command', 'build_deadline', 'image_too_large', 'platform', 'unknown']
+```
+
+## ImageBuildChargeStatus
+
+```python
+ImageBuildChargeStatus = Literal['pending', 'sent', 'dry_run', 'off', 'not_billable', 'failed', 'reversed', 'unknown']
 ```
 
 ## ArtifactRetention

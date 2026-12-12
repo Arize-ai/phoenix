@@ -16,6 +16,10 @@ A user's role controls their access via the UI as well as through the APIs.
 
 ## User Management
 
+<Frame caption="Administrators add users and change their roles in Settings → Users">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-users-2026-12.webp" alt="Users settings page with five users. admin and alice have the admin role, bob and carol have the member role and dave has the viewer role. Each row shows the API key count and authentication method" />
+</Frame>
+
 | Action | Admin | Member | Viewer |
 | --- | :---: | :---: | :---: |
 | Create User | ✅ Yes | No | No |
@@ -90,3 +94,7 @@ Sandbox configurations can store provider API keys and environment variables, so
 
   Treat environment variables mounted in sandboxes as visible to all admins and members. Do not store secrets in them that should be restricted from members.
 </Warning>
+
+## Next steps
+
+- [API keys](/docs/phoenix/settings/api-keys): create keys for users and for services.

@@ -12,6 +12,7 @@ Use the CLI to manage sandboxes from a terminal or a shell script. Run any comma
 
 - [Install the Daytona CLI](#install-the-daytona-cli)
 - [Sections](#sections)
+- [Output](#output)
 - [daytona](#daytona)
 
 ## Install the Daytona CLI
@@ -61,7 +62,137 @@ The reference groups commands into the following sections. Global flags that app
 | [Login and context](./login-and-context.md) | [`daytona login`](./login-and-context.md#daytona-login), [`daytona logout`](./login-and-context.md#daytona-logout), [`daytona profile`](./login-and-context.md#daytona-profile), [`daytona whoami`](./login-and-context.md#daytona-whoami) |
 | [Sandboxes and resources](./sandboxes-and-resources.md) | [`daytona cpu-type`](./sandboxes-and-resources.md#daytona-cpu-type), [`daytona image`](./sandboxes-and-resources.md#daytona-image), [`daytona mac-model`](./sandboxes-and-resources.md#daytona-mac-model), [`daytona region`](./sandboxes-and-resources.md#daytona-region), [`daytona reservation`](./sandboxes-and-resources.md#daytona-reservation), [`daytona sandbox`](./sandboxes-and-resources.md#daytona-sandbox), [`daytona snapshot`](./sandboxes-and-resources.md#daytona-snapshot), [`daytona volume`](./sandboxes-and-resources.md#daytona-volume) |
 | [Organization management](./organization-management.md) | [`daytona audit`](./organization-management.md#daytona-audit), [`daytona billing`](./organization-management.md#daytona-billing), [`daytona invite`](./organization-management.md#daytona-invite), [`daytona key`](./organization-management.md#daytona-key), [`daytona member`](./organization-management.md#daytona-member), [`daytona org`](./organization-management.md#daytona-org), [`daytona org-key`](./organization-management.md#daytona-org-key), [`daytona project`](./organization-management.md#daytona-project), [`daytona registry`](./organization-management.md#daytona-registry), [`daytona role`](./organization-management.md#daytona-role), [`daytona secret`](./organization-management.md#daytona-secret), [`daytona service-account`](./organization-management.md#daytona-service-account) |
-| [Other](./other.md) | [`daytona completion`](./other.md#daytona-completion), [`daytona config`](./other.md#daytona-config), [`daytona docs`](./other.md#daytona-docs), [`daytona upgrade`](./other.md#daytona-upgrade), [`daytona version`](./other.md#daytona-version) |
+| [Other](./other.md) | [`daytona completion`](./other.md#daytona-completion), [`daytona config`](./other.md#daytona-config), [`daytona docs`](./other.md#daytona-docs), [`daytona mcp`](./other.md#daytona-mcp), [`daytona upgrade`](./other.md#daytona-upgrade), [`daytona version`](./other.md#daytona-version) |
+
+## Output
+
+Output is the text that a command-line tool writes for a person to read or for another program to parse. A tool that writes structured data gives a script fields to read, instead of the columns of a table to match.
+
+### Output formats
+
+Output formats are the encodings that a command-line tool writes its results in. A tool that checks where its output goes can print a table at a terminal and structured data into a pipe or a file.
+
+| **Format** | **ID**  | **Description**                                                              |
+| ---------- | ------- | ---------------------------------------------------------------------------- |
+| **Table**  | `table` | Prints columns for a person to read, the default at a terminal.              |
+| **JSON**   | `json`  | Prints one JSON document, the default when the output is not a terminal.     |
+| **YAML**   | `yaml`  | Prints the same data as JSON in YAML, also selected by `yml`.                |
+
+**CLI:**
+
+```bash
+# A table at a terminal
+daytona sandbox list
+
+# JSON when the output goes to a pipe
+daytona sandbox list | jq -r '.items[].id'
+
+# A table when the output goes to a pipe
+daytona sandbox list --output table | less
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--output` | Sets the format of the output.<br />**Default:** `table` at a terminal, otherwise `json`<br />**Value:** `table`, `json`, `yaml`, `yml` |
+
+### Lists
+
+A list is a response that holds a set of items, returned one page at a time when the set is large. Each page carries a cursor, an opaque token that the next request sends to continue where the page ended.
+
+| **Field**       | **ID**        | **Description**                                                                          |
+| --------------- | ------------- | ---------------------------------------------------------------------------------------- |
+| **Items**       | `items`       | Holds the items of the page as an array, which is empty when nothing matches.            |
+| **Next cursor** | `next_cursor` | Continues the list on the next page, and is left out on the last page.                   |
+| **Incomplete**  | `incomplete`  | Is true when a region failed to answer and its items are missing from the page.          |
+| **Errors**      | `errors`      | Holds the region, status, code, and message of each region that failed to answer.        |
+
+**CLI:**
+
+```bash
+# First page of 50 sandboxes
+daytona sandbox list --limit 50
+
+# Next page, from the next_cursor of the page before
+daytona sandbox list --limit 50 --cursor NEXT_CURSOR
+
+# Every page, as one list
+daytona sandbox list --all
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--all` | Reads every page and prints the items as one list. |
+| `--cursor` | Continues from a previous page.<br />**Format:** the next_cursor of the previous page |
+| `--limit` | Sets the maximum number of items on one page.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
+
+### Acknowledgements
+
+An acknowledgement is the short answer of a command that leaves no resource to print, such as a delete. It names the resource the command acted on and the action as a true value, so a script can check the result.
+
+| **Identifier** | **ID**       | **Description**                                                                   |
+| -------------- | ------------ | --------------------------------------------------------------------------------- |
+| **Reference**  | `ref`        | Repeats the ID or name given to an image, snapshot, or volume delete.             |
+| **ID**         | `id`         | Holds the ID of the resource, for the commands that no other row names.           |
+| **User ID**    | `user_id`    | Holds the ID of the user that a member or project member remove acted on.         |
+| **Name**       | `name`       | Holds the name of the secret that a secret delete acted on.                       |
+| **Host**       | `host`       | Holds the host of the registry that a registry delete acted on.                   |
+| **Project ID** | `project_id` | Holds the ID of the project whose budget a budget remove acted on.                |
+| **Organization ID** | `org_id` | Holds the ID of the organization whose billing setting a delete acted on.        |
+
+**CLI:**
+
+```bash
+# Prints {"ref": "data", "deleted": true}
+daytona volume delete data --yes --output json
+```
+
+| **Flag** | **Description** |
+| --- | --- |
+| `--yes` | Confirms a command that asks first, which a run without a terminal refuses without it.<br />**Default:** the DAYTONA_YES environment variable |
+
+### Exit status
+
+An exit status is the number that a process returns to the program that started it when it ends. Zero means success, and every other number names a kind of failure that a script can branch on. A tool that writes structured output can write the error of a failure as structured data too.
+
+| **Exit status** | **Description**                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| **0**           | The command succeeded.                                                                            |
+| **1**           | The command failed for a reason that no other status names.                                       |
+| **2**           | The command was used wrongly, such as a missing argument, an unknown flag, or a missing `--yes`.  |
+| **3**           | The credential is missing, invalid, or expired.                                                   |
+| **4**           | The credential does not have the permission that the command needs.                               |
+| **5**           | The resource does not exist.                                                                      |
+| **6**           | The request conflicts with the state of the resource.                                             |
+| **7**           | Some regions or items failed, and the output holds the results of the rest.                       |
+| **8**           | A wait timed out, and the work on the server goes on.                                             |
+| **127**         | The command that sandbox exec runs could not start.                                               |
+| **130**         | The command was interrupted, or a confirmation prompt was answered no.                            |
+| **143**         | The command was terminated.                                                                       |
+
+| **Error field** | **ID**    | **Description**                                                                         |
+| ----------- | ------------- | --------------------------------------------------------------------------------------- |
+| **Exit status** | `exit_code` | Repeats the exit status of the command, in the object written to standard error with JSON or YAML output. |
+| **Code**    | `code`        | Holds the error code that the server returned, when it returned one.                    |
+| **Message** | `message`     | Describes the error.                                                                    |
+| **Source**  | `source`      | Names where the error comes from: `CLI`, `PROCESS`, `SSH`, or the service, such as `DAYTONA_API`. |
+| **Trace ID** | `trace_id`   | Identifies the request in the logs of the server, when the server returned one.         |
+| **Hint**    | `hint`        | Suggests how to fix the error, when the command has a suggestion.                       |
+
+**CLI:**
+
+```bash
+# Branch on the exit status
+daytona sandbox get SANDBOX_ID --output json > sandbox.json
+case $? in
+  0) echo "found" ;;
+  5) echo "no such sandbox" ;;
+  *) echo "failed" ;;
+esac
+
+# sandbox exec exits with the exit status of the command it runs
+daytona sandbox exec SANDBOX_ID -- python -c 'import sys; sys.exit(3)'
+echo $?
+```
 
 ## daytona
 

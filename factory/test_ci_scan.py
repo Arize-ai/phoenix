@@ -1,5 +1,6 @@
 """Tests for ci_scan.py's pure functions and its session's credentials."""
 
+import io
 import json
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -230,6 +231,7 @@ def test_the_triage_session_gets_only_its_own_vault(
         run={"id": 7, "name": "Python All Platforms"},
         github_token="test-token",
         kickoff_text="kickoff",
+        outcome_text="outcome",
         budget_cents=100,
     )
 
@@ -243,6 +245,76 @@ def test_the_triage_session_gets_only_its_own_vault(
         "lane": "ci-triage",
         "run": "7",
     }
+    assert request["initial_events"][1]["description"] == "outcome"
+    assert request["initial_events"][1]["rubric"]["content"] == ci_scan.RUBRIC_PATH.read_text()
+
+
+def test_the_outcome_lists_the_jobs_to_triage_and_the_tracked_ones() -> None:
+    run = {"id": 7, "name": "Python All Platforms"}
+    untracked = FailedJob(
+        job_id=11,
+        name="Unit Tests (main, windows-latest, sqlite, 3.11)",
+        test_ids=["tests/unit/test_a.py::test_a"],
+    )
+    tracked = FailedJob(
+        job_id=12,
+        name="Unit Tests (main, macos-latest, sqlite, 3.11)",
+        test_ids=["tests/unit/test_b.py::test_b"],
+        tracked_by={"tests/unit/test_b.py::test_b": 201},
+    )
+
+    text = ci_scan.format_triage_outcome(repo=REPO, run=run, failed_jobs=[untracked, tracked])
+
+    to_triage, _, rest = text.partition("These jobs also failed")
+    assert "- 11: Unit Tests (main, windows-latest, sqlite, 3.11)\n" in to_triage
+    assert "- 12:" not in to_triage
+    assert "- 12: Unit Tests (main, macos-latest, sqlite, 3.11) (tracked by #201)" in rest
+
+    text = ci_scan.format_triage_outcome(repo=REPO, run=run, failed_jobs=[untracked])
+    assert "These jobs also failed" not in text
+    assert "- 11: Unit Tests (main, windows-latest, sqlite, 3.11)\n" in text
+
+
+@pytest.mark.parametrize(
+    "failed_job",
+    [
+        pytest.param(
+            FailedJob(
+                job_id=13,
+                name="Unit Tests (main, ubuntu-latest, postgresql, 3.11)",
+                test_ids=["tests/unit/test_a.py::test_a", "tests/unit/test_c.py::test_c"],
+                tracked_by={"tests/unit/test_a.py::test_a": 201},
+            ),
+            id="partly tracked",
+        ),
+        pytest.param(
+            FailedJob(job_id=13, name="Unit Tests (main, ubuntu-latest, postgresql, 3.11)"),
+            id="no test IDs",
+        ),
+    ],
+)
+def test_the_outcome_lists_a_job_not_wholly_tracked_to_triage(failed_job: FailedJob) -> None:
+    text = ci_scan.format_triage_outcome(
+        repo=REPO, run={"id": 7, "name": "Python All Platforms"}, failed_jobs=[failed_job]
+    )
+    assert "- 13: Unit Tests (main, ubuntu-latest, postgresql, 3.11)\n" in text
+    assert "tracked by" not in text
+    assert "These jobs also failed" not in text
+
+
+@pytest.mark.parametrize(
+    ("workflow", "other_workflow"),
+    [("Python All Platforms", "Python CI"), ("Python CI", "Python All Platforms")],
+)
+def test_the_outcome_gives_the_scope_of_its_own_workflow(
+    workflow: str, other_workflow: str
+) -> None:
+    failed_job = FailedJob(job_id=11, name="Integration Tests (3.11)", test_ids=["a.py::test_a"])
+    text = ci_scan.format_triage_outcome(
+        repo=REPO, run={"id": 7, "name": workflow}, failed_jobs=[failed_job]
+    )
+    assert f"({ci_scan.TRIAGE_SCOPE[workflow]})" in text
+    assert ci_scan.TRIAGE_SCOPE[other_workflow] not in text
 
 
 def test_the_triage_token_writes_issues_only_and_both_mcp_credentials(
@@ -312,6 +384,38 @@ def test_parse_infra_report_keeps_only_listed_jobs_and_one_short_line() -> None:
 )
 def test_parse_infra_report_ignores_a_missing_empty_or_malformed_line(text: str) -> None:
     assert parse_infra_report(text=text, job_ids={11}) == {}
+
+
+SLACK_RUN = {
+    "html_url": "https://github.com/Arize-ai/phoenix/actions/runs/7",
+    "name": "Python All Platforms",
+    "id": 7,
+}
+
+
+def test_post_to_slack_prints_the_message_it_posted(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    urlopen = Mock(return_value=io.BytesIO(b'{"ok": true, "ts": "1765300000.000100"}'))
+    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
+
+    ci_scan.post_to_slack(token="xoxb-test", channel="C123", run=SLACK_RUN, lines=["• passed."])
+
+    assert json.loads(urlopen.call_args.args[0].data)["channel"] == "C123"
+    assert "posted to Slack channel C123, message ts 1765300000.000100" in capsys.readouterr().out
+
+
+def test_post_to_slack_reports_a_failed_post_on_stderr(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    urlopen = Mock(return_value=io.BytesIO(b'{"ok": false, "error": "channel_not_found"}'))
+    monkeypatch.setattr(ci_scan.urllib.request, "urlopen", urlopen)
+
+    ci_scan.post_to_slack(token="xoxb-test", channel="C123", run=SLACK_RUN, lines=["• passed."])
+
+    captured = capsys.readouterr()
+    assert "Slack chat.postMessage failed: channel_not_found" in captured.err
+    assert "posted to Slack" not in captured.out
 
 
 @pytest.mark.parametrize(

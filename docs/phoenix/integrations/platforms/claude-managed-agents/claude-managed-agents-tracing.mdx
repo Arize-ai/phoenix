@@ -7,12 +7,12 @@ keywords: ['claude managed agents', 'claude platform', 'anthropic', 'claude', 'o
 import StartPhoenix from "../../../../snippets/start-phoenix.mdx";
 import PhoenixAuthNote from "../../../../snippets/phoenix-auth-note.mdx";
 
-[Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) runs your agent loop on Anthropic's servers and executes its tools in a sandbox that Anthropic hosts. The Claude Platform can [export OpenTelemetry traces](https://platform.claude.com/docs/en/manage-claude/opentelemetry) of each session, using the [OpenTelemetry GenAI semantic conventions](/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions). Phoenix converts those spans to OpenInference when they arrive. You can then inspect every agent turn, model request, and tool use in a session, with prompts, responses, and token usage.
+[Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) runs your agent loop on Anthropic's servers and executes its tools in a sandbox that Anthropic hosts. The Claude Platform can [export OpenTelemetry traces](https://platform.claude.com/docs/en/manage-claude/opentelemetry) of each session, using the [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/). Phoenix converts those spans to OpenInference when they arrive. You can then inspect every agent turn, model request, and tool use in a session, with prompts, responses, and token usage.
 
 OpenTelemetry export from the Claude API is now in public beta. Span names and attributes can change during the beta.
 
 <Note>
-This page covers Anthropic's hosted Claude Managed Agents product. For the Claude Agent SDK, see [Claude Agent SDK for Python](/docs/phoenix/integrations/python/claude-agent-sdk) and [Claude Agent SDK for TypeScript](/docs/phoenix/integrations/typescript/claude-agent-sdk).
+Claude Managed Agents is Anthropic's hosted agent product. For the Claude Agent SDK, see [Claude Agent SDK for Python](/docs/phoenix/integrations/python/claude-agent-sdk) and [Claude Agent SDK for TypeScript](/docs/phoenix/integrations/typescript/claude-agent-sdk).
 </Note>
 
 There are two complementary ways to send spans to Phoenix, and most applications use both:
@@ -67,7 +67,7 @@ An admin can also add a destination with Anthropic's [Admin API or CLI](https://
 
 ## Install
 
-The rest of this page traces a Managed Agents session from your application. You register an OpenTelemetry tracer provider that exports to Phoenix, then run the session inside one of your own spans. The Claude SDK sends the trace context of that span with each request. The API's spans then nest under it, and the whole session appears as one trace.
+To trace a Managed Agents session from your application, you register an OpenTelemetry tracer provider that exports to Phoenix, then run the session inside one of your own spans. The Claude SDK sends the trace context of that span with each request. The API's spans then nest under it, and the whole session appears as one trace.
 
 <CodeGroup>
 
@@ -752,7 +752,7 @@ The Console's **Delivery** column for your destination also shows **Healthy** on
 
 ## What Phoenix captures
 
-The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix converts them to OpenInference attributes on ingestion. See [Translating semantic conventions](/docs/phoenix/tracing/concepts-tracing/translating-conventions).
+The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix converts them to OpenInference attributes on ingestion.
 
 | Span | From | What it shows in Phoenix |
 |---|---|---|
@@ -765,7 +765,7 @@ The SDK and the API mark their spans with `gen_ai.*` attributes, and Phoenix con
 | `anthropic.session.outcome_evaluation` | API | A grader evaluation of an [outcome](https://platform.claude.com/docs/en/managed-agents/outcomes) |
 | `anthropic.environment.work` | SDK | One work item that a [self-hosted sandbox](https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk#trace-a-self-hosted-sandbox)'s worker ran, with the worker's tool spans and requests inside it |
 
-No span shows a custom tool that your application runs without a tool runner, a multiagent or advisor tool, or a tool use that the permission policy or your application denied. Add your own `TOOL` span for a custom tool, as in the [cookbook](/docs/phoenix/cookbook/tracing/claude-managed-agents-guide).
+No span shows a custom tool that your application runs without a tool runner, a multiagent or advisor tool, or a tool use that the permission policy or your application denied. Add your own `TOOL` span for a custom tool with [manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument).
 
 Phoenix groups a session's spans into a [session](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions) by `gen_ai.conversation.id`, which holds the session thread ID, so each Managed Agents thread is one session in the **Sessions** tab. Select it to read the thread as a conversation. If you set the SDK's `conversation_id` option, the SDK's spans carry your ID in `gen_ai.conversation.id`, so they form a session of their own, apart from the API's spans. To find every span of a multiagent session across all its threads, filter on `anthropic.session.id`. A turn that starts because an agent on another thread replied or finished has no parent, so it's the root of a trace of its own.
 
@@ -795,26 +795,14 @@ Phoenix groups a session's spans into a [session](/docs/phoenix/tracing/how-to-t
 <CardGroup>
   <Card
     horizontal
-    icon="book-open"
+    icon="book"
     href="https://platform.claude.com/docs/en/manage-claude/opentelemetry"
     title="Export OpenTelemetry traces from the Claude API"
   />
   <Card
     horizontal
-    icon="book-open"
+    icon="book"
     href="https://platform.claude.com/docs/en/managed-agents/overview"
     title="Claude Managed Agents documentation"
-  />
-  <Card
-    horizontal
-    icon="graduation-cap"
-    href="/docs/phoenix/cookbook/tracing/claude-managed-agents-guide"
-    title="Trace and Evaluate Claude Managed Agents"
-  />
-  <Card
-    horizontal
-    icon="arrows-rotate"
-    href="/docs/phoenix/tracing/concepts-tracing/translating-conventions"
-    title="Translating semantic conventions"
   />
 </CardGroup>

@@ -1,200 +1,242 @@
 ---
-title: "Setup Sessions"
-description: How to track sessions across multiple traces
+title: "Set up sessions"
+sidebarTitle: "Set up sessions"
+description: "Add a session ID to every trace of a conversation, so that Phoenix groups the traces into one session."
 ---
 
-<Info>
-If you are using LangChain, you can use LangChain's native threads to track sessions! See [https://docs.smith.langchain.com/old/monitoring/faq/threads](https://docs.smith.langchain.com/old/monitoring/faq/threads)
+import Diagram from "/docs/snippets/diagram.mdx";
 
-</Info>
+Each turn of a conversation is its own trace. A session groups the traces of one conversation or thread, so you can read the conversation as one unit. You can then find the turn where a conversation went wrong, see the cost and tokens of each conversation, and evaluate or annotate whole conversations. For what Phoenix shows for a session, see [Sessions](/docs/phoenix/tracing/llm-traces/sessions).
 
-<Frame caption="Evals in the Phoenix UI">
-  <iframe src="https://cdn.iframe.ly/NJZJ9td" allowFullScreen width={1000} height={400} allow="encrypted-media *;"></iframe>
-</Frame>
+The steps add sessions to the `support-agent` app from [Set up tracing](/docs/phoenix/get-started/get-started-tracing). Your app must already send traces to Phoenix.
 
-A `Session` is a sequence of traces representing a single session (e.g. a session or a thread). Each response is represented as its own trace, but these traces are linked together by being part of the same session.
+## Step 1: Choose a session ID
 
-To associate traces together, you need to pass in a special metadata key where the value is the unique identifier for that thread.
+The session ID is the `session.id` span attribute. Phoenix puts all traces that have the same session ID into one session.
 
-## Example Notebooks
+Use the ID that your app already keeps for the conversation, such as a thread ID, a chat ID, or a ticket ID. A good session ID:
 
+- Stays the same for every turn of the conversation.
+- Is different for each conversation. Phoenix does not separate session IDs by project, so do not use the same ID in two projects.
+- Is a string that is not empty. Phoenix removes spaces at the start and the end.
 
-| Use Case                         | Language | Links                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| :-------------------------------- | :------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenAI tracing with Sessions     | Python   | [<img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/213b0a4a-v1.svg" alt="Open in Google Colab"/>](https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/tracing/openai_sessions_tutorial.ipynb) [<img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/a1e76274-v1.svg" alt="View the notebook on GitHub"/>](https://github.com/Arize-ai/phoenix/blob/main/tutorials/tracing/openai_sessions_tutorial.ipynb)                  |
-| LlamaIndex tracing with Sessions | Python   | [<img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/213b0a4a-v1.svg" alt="Open in Google Colab" />](https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/tracing/project_sessions_llama_index_query_engine.ipynb) [<img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/a1e76274-v1.svg" alt="View the notebook on GitHub" />](https://github.com/Arize-ai/phoenix/blob/main/tutorials/tracing/project_sessions_llama_index_query_engine.ipynb) |
-| OpenAI tracing with Sessions     | TS/JS    | [<img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/a1e76274-v1.svg" alt="View the notebook on GitHub" />](https://github.com/Arize-ai/phoenix/blob/main/js/examples/notebooks/tracing_openai_sessions_tutorial.ipynb)                                                                                                                                                                                                                    |
+Do not use these values as session IDs:
 
+| Value | Result |
+| --- | --- |
+| A new UUID for each request | Each turn becomes a different session. |
+| A fixed value, such as `default` | Unrelated conversations merge into one session. |
+| The user ID | All conversations of a user merge into one session. Set the user ID separately, in step 3. |
+| An email address or other personal data | The ID shows in the UI, in exports, and in filters. |
 
-## Logging Conversations
+## Step 2: Attach the session ID to each turn
 
-Below is an example of logging conversations:
+Run each turn inside a session context. The context holds the session ID while the code for the turn runs.
 
 <Tabs>
-
   <Tab title="Python" icon="python">
-
-    First make sure you have the required dependencies installed
-
     ```bash
-    pip install "arize-phoenix-otel>=0.16.0"
+    pip install -U arize-phoenix-otel openai openinference-instrumentation-openai
     ```
-
-    <Note>
-    Requires `arize-phoenix-otel` **0.16.0 or later** for `using_session` and `SpanAttributes` to be importable directly from `phoenix.otel`. On older versions, import them from `openinference.instrumentation` and `openinference.semconv.trace`.
-    </Note>
-
-    Below is an example of how to propagate session IDs to auto-instrumented spans.
 
     ```python
-    import uuid
+    from openai import OpenAI
+    from phoenix.otel import register, using_session
 
-    import openai
-    from phoenix.otel import SpanAttributes, using_session
-    from opentelemetry import trace
-
-    client = openai.Client()
-    session_id = str(uuid.uuid4())
-
-    tracer = trace.get_tracer(__name__)
-
-    @tracer.start_as_current_span(name="agent", attributes={SpanAttributes.OPENINFERENCE_SPAN_KIND: "agent"})
-    def assistant(
-      messages: list[dict],
-      session_id: str = str,
-    ):
-      current_span = trace.get_current_span()
-      current_span.set_attribute(SpanAttributes.SESSION_ID, session_id)
-      current_span.set_attribute(SpanAttributes.INPUT_VALUE, messages[-1].get('content'))
-
-      # Propagate the session_id down to spans crated by the OpenAI instrumentation
-      # This is not strictly necessary, but it helps to correlate the spans to the same session
-      with using_session(session_id):
-          response = client.chat.completions.create(
-          model="gpt-4o-mini",
-          messages=[{"role": "system", "content": "You are a helpful assistant."}] + messages,
-      ).choices[0].message
-
-      current_span.set_attribute(SpanAttributes.OUTPUT_VALUE, response.content)
-      return response
-
-    messages = [
-      {"role": "user", "content": "hi! im bob"}
-    ]
-    response = assistant(
-      messages,
-      session_id=session_id,
+    tracer_provider = register(
+        project_name="support-agent",
+        protocol="http/protobuf",
+        auto_instrument=True,
     )
-    messages = messages + [
-      response,
-      {"role": "user", "content": "what's my name?"}
-    ]
-    response = assistant(
-      messages,
-      session_id=session_id,
+    tracer = tracer_provider.get_tracer(__name__)
+    client = OpenAI()
+
+    SYSTEM_PROMPT = (
+        "You are a customer support agent for an online store. Answer the customer's question."
     )
+
+
+    def answer_turn(
+        *, conversation_id: str, history: list[dict[str, str]], question: str
+    ) -> str:
+        with using_session(conversation_id):
+            with tracer.start_as_current_span(
+                "support-agent", openinference_span_kind="agent"
+            ) as span:
+                span.set_input(question)
+                history.append({"role": "user", "content": question})
+                response = client.chat.completions.create(
+                    model="gpt-5-mini",
+                    messages=[{"role": "system", "content": SYSTEM_PROMPT}, *history],
+                )
+                reply = response.choices[0].message.content or ""
+                history.append({"role": "assistant", "content": reply})
+                span.set_output(reply)
+                return reply
     ```
 
+    `using_session` also works as a decorator.
   </Tab>
 
   <Tab title="TypeScript" icon="js">
-
-    The easiest way to add sessions to your application is to install `@arizeai/phoenix-otel`
-
-    ```javascript
-    npm install @arizeai/phoenix-otel
+    ```bash
+    npm install openai @arizeai/phoenix-otel @arizeai/openinference-instrumentation-openai
     ```
 
-    You now can use either the `session.id` semantic attribute or the `setSession` utility function from `phoenix-otel` to associate traces with a particular session:
+    Use the `instrumentation.ts` file from [Set up tracing](/docs/phoenix/get-started/get-started-tracing). Then put this in `app.ts`:
 
-    ```javascript
+    ```typescript
+    import "./instrumentation";
     import OpenAI from "openai";
-    import { context, trace, setSession } from "@arizeai/phoenix-otel";
+    import { context, setSession, traceAgent } from "@arizeai/phoenix-otel";
+    import { provider } from "./instrumentation";
 
-    const tracer = trace.getTracer("agent");
+    const client = new OpenAI();
 
-    const client = new OpenAI({
-      apiKey: process.env["OPENAI_API_KEY"], // This is the default and can be omitted
-    });
+    const SYSTEM_PROMPT =
+      "You are a customer support agent for an online store. Answer the customer's question.";
 
-    async function assistant(params: {
-      messages: { role: string; content: string }[];
-      sessionId: string;
-    }) {
-      return tracer.startActiveSpan("agent", async (span) => {
-        span.setAttribute("openinference.span.kind", "agent");
-        span.setAttribute("session.id", params.sessionId);
-        span.setAttribute(
-          "input.value",
-          params.messages[params.messages.length - 1].content,
-        );
-        try {
-          // This is not strictly necessary but it helps propagate the session ID
-          // to all child spans
-          return context.with(
-            setSession(context.active(), { sessionId: params.sessionId }),
-            async () => {
-              // Calls within this block will generate spans with the session ID set
-              const chatCompletion = await client.chat.completions.create({
-                messages: params.messages,
-                model: "gpt-4o-mini",
-              });
-              const response = chatCompletion.choices[0].message;
-              span.setAttribute("output.value", response.content);
-              span.end();
-              return response;
-            },
-          );
-        } catch (error) {
-          span.recordException(error as Error);
-          throw error;
-        }
-      });
+    type ChatMessage = { role: "user" | "assistant"; content: string };
+
+    // The messages of the one conversation in this example.
+    const history: ChatMessage[] = [];
+
+    const supportAgent = traceAgent(
+      async (question: string): Promise<string> => {
+        history.push({ role: "user", content: question });
+        const completion = await client.chat.completions.create({
+          model: "gpt-5-mini",
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...history],
+        });
+        const reply = completion.choices[0].message.content ?? "";
+        history.push({ role: "assistant", content: reply });
+        return reply;
+      },
+      { name: "support-agent" },
+    );
+
+    function answerTurn({
+      conversationId,
+      question,
+    }: {
+      conversationId: string;
+      question: string;
+    }): Promise<string> {
+      return context.with(
+        setSession(context.active(), { sessionId: conversationId }),
+        () => supportAgent(question),
+      );
     }
-
-    const sessionId = crypto.randomUUID();
-
-    let messages = [{ role: "user", content: "hi! im Tim" }];
-
-    const res = await assistant({
-      messages,
-      sessionId: sessionId,
-    });
-
-    messages = [res, { role: "assistant", content: "What is my name?" }];
-
-    await assistant({
-      messages,
-      sessionId: sessionId,
-    });
     ```
 
+    `traceAgent` records the question as the span input and the reply as the span output.
   </Tab>
-
 </Tabs>
 
-## Viewing Sessions
+The OpenInference tracer copies the session ID from the context into each span when the span starts. The auto-instrumented OpenAI span gets it too, so you do not set it on each span.
 
-You can view the sessions for a given project by clicking on the "Sessions" tab in the project. You will see a list of all the recent sessions as well as some analytics. You can search the content of the messages to narrow down the list.
+<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x232" narrow="340x324" version="f5ac3be4fe5e902b" />
 
-<Frame caption="View all the sessions under a project">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/ca93711f-image.jpeg" alt="Phoenix sessions list with grouped conversation traces" />
+- Start the root span of the turn inside the context. A span that starts before the context opens, or after it closes, does not get the session ID.
+- Set the input and the output of the root span. The session view shows them as the messages of each turn.
+- Use one session ID for all spans of a trace. If the spans of a trace have different session IDs, Phoenix uses the first one that it receives.
+
+<Note>
+  Some instrumentations set the session ID from other values:
+
+  - The LangChain instrumentation reads `session_id`, `thread_id`, or `conversation_id` from the run metadata.
+  - For spans that use the OpenTelemetry GenAI conventions, Phoenix reads `gen_ai.conversation.id` as the session ID.
+</Note>
+
+## Step 3: Add the user ID (optional)
+
+Add the ID of the customer with the same mechanism. Phoenix shows the first `user.id` of a session in the **user** column, and you can filter sessions by it. One user can have many sessions.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    Import `using_user` from `phoenix.otel`, and open it with `using_session`:
+
+    ```python
+    with using_session(conversation_id), using_user(customer_id):
+        ...
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    Import `setUser` from `@arizeai/phoenix-otel`, and add it to the context of the turn:
+
+    ```typescript
+    const turnContext = setUser(
+      setSession(context.active(), { sessionId: conversationId }),
+      { userId: customerId },
+    );
+    return context.with(turnContext, () => supportAgent(question));
+    ```
+  </Tab>
+</Tabs>
+
+`customer_id` and `customerId` are your app's ID for the customer.
+
+## Step 4: Send a conversation and find its session
+
+Send two or more turns with the same session ID. In this conversation, the last question makes sense only with the turns before it.
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    conversation_id = "conv_7f3a9c2e"  # In your app, the ID of the chat thread.
+    history: list[dict[str, str]] = []
+
+    for question in [
+        "Where is my order #48213? The tracking page hasn't updated in four days.",
+        "Can you send it to my work address instead?",
+        "When will it arrive there?",
+    ]:
+        answer_turn(conversation_id=conversation_id, history=history, question=question)
+    ```
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    const conversationId = "conv_7f3a9c2e"; // In your app, the ID of the chat thread.
+
+    for (const question of [
+      "Where is my order #48213? The tracking page hasn't updated in four days.",
+      "Can you send it to my work address instead?",
+      "When will it arrive there?",
+    ]) {
+      await answerTurn({ conversationId, question });
+    }
+    await provider.shutdown();
+    ```
+  </Tab>
+</Tabs>
+
+Open the `support-agent` project and select **Sessions**. The conversation is one row. Its **total traces** is 3, one trace for each turn. The row also shows the first input, the last output, and the tokens, cost, and latency of the whole conversation.
+
+<Frame caption="The Sessions tab of a project, one row for each conversation">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/setup-tracing/sessions-list-2026-12.webp" alt="The Sessions tab of the support-agent project: each row is a conversation with its session ID, first input, last output, p50 latency, total tokens, total cost, and total traces" />
 </Frame>
 
-You can then click into a given session. This will open the history of a particular session. If the sessions contain input / output, you will see a chatbot-like UI where you can see the a history of inputs and outputs.
+Select the session ID to open the session. **Turns** shows the input and the output of each turn, in order. From each turn, you can open its trace to see the spans.
 
-<Frame caption="Session details view">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/8afa6160-image.jpeg" alt="Phoenix session detail displaying the conversation and its traces" />
+<Frame caption="A three-turn conversation in the Turns view of a session">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/setup-tracing/session-detail-2026-12.webp" alt="A session with 3 turns. The list on the left shows each turn with its tokens, cost, and latency. On the right, Turn 01 and Turn 02 show the customer's message, the agent's answer, and a link to the trace of each turn." />
 </Frame>
 
-Each trace in a session is one turn of the conversation. A turn fails when its root span has the status `ERROR`. Phoenix shows an error indicator next to the turn in the turn list and above the turn's output. Phoenix also shows the error message. The message is the status message of the root span. If the status message is empty, the message is the one from the first `exception` event that has a message. If the span has no output, Phoenix shows the error message in place of the output.
+A turn fails when its root span has the status `ERROR`. Phoenix shows an error indicator next to the turn in the turn list and above the turn's output. Phoenix also shows the error message. The message is the status message of the root span. If the status message is empty, the message is the one from the first `exception` event that has a message. If the span has no output, Phoenix shows the error message in place of the output.
 
-## How to track sessions with LangChain
+If each turn is a different row, the turns have different session IDs. If **Sessions** is empty, no span has a session ID. Make sure that the spans start inside the session context.
 
-For LangChain, in order to log runs as part of the same thread you need to pass a special metadata key to the run. The key value is the unique identifier for that conversation. The key name should be one of:
+## Step 5: Use the session
 
-* `session_id`
+- **Evaluate conversations.** [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) with the **Session** target. It scores a conversation when no new turn arrives for the [evaluation delay](/docs/phoenix/evaluation/project-evaluators/overview#evaluation-delay).
+- **Annotate conversations.** Open a session and select **Annotate**. See [Annotate in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui).
+- **Filter sessions.** Use a [session filter](/docs/phoenix/tracing/how-to-tracing/filter-expressions#session-filters), such as `num_traces > 5`, `user.id == 'cust_1042'`, or `'refund' in any_input`.
 
-* `thread_id`
+## Next steps
 
-* `conversation_id`.
+- [Sessions](/docs/phoenix/tracing/llm-traces/sessions): what a session is and what Phoenix shows for it.
+- [Follow a conversation with sessions](/docs/phoenix/learn/sessions): a lesson that reads one conversation and checks its follow-up answers.
+- [Tracing tutorial: sessions](/docs/phoenix/tracing/tutorial/sessions): add sessions to a support agent, then evaluate whole conversations in code.
+- [Add attributes, metadata, and users](/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans): the other context attributes, such as metadata and tags.

@@ -117,7 +117,7 @@ Daytona.list rather than constructing directly.
 - `axiosInstance` _AxiosInstance_
 - `sandboxApi` _SandboxApi_ - API client for Sandbox operations
 - `getAnalyticsApiUrl` _\(\) =\> Promise\<string\>_
-- `subscriptionManager` _EventSubscriptionManager_ - Event subscription manager for real-time updates
+- `subscriptionManager` _EventSubscriptionManager_ - Event subscription manager used while waiting for state changes
 - `requestTimeoutMs?` _number_
 
 
@@ -278,11 +278,11 @@ Creates an SSH access token for the sandbox.
 delete(timeout?: number, wait?: boolean): Promise<void>;
 ```
 
-Deletes the Sandbox.
+Requests deletion of the Sandbox and returns without waiting for it to be destroyed, unless `wait` is true.
 
-By default this returns as soon as the deletion request is accepted (matching
-historical behavior). Pass `wait = true` to block until the Sandbox reaches
-the 'destroyed' state.
+By default this returns as soon as the deletion request is accepted, so the Sandbox can still be
+returned by `get()` and `list()` for a short time. Pass `wait = true` to block until the Sandbox
+reaches the 'destroyed' state.
 
 **Parameters**:
 
@@ -295,6 +295,17 @@ the 'destroyed' state.
 **Returns**:
 
 - `Promise<void>`
+
+**Example:**
+
+```ts
+const daytona = new Daytona()
+const sandbox = await daytona.create()
+// ... use sandbox ...
+await sandbox.delete() // Returns once the deletion request is accepted
+// Or, to return once the Sandbox is destroyed:
+// await sandbox.delete(60, true)
+```
 
 #### downloadUrl()
 
@@ -388,6 +399,11 @@ getMetrics(start?: Date, end?: Date): Promise<SandboxMetrics[]>;
 
 Gets historical time-series resource usage metrics for the Sandbox.
 
+When the deployment runs a dedicated Analytics API, metrics are fetched from it directly;
+otherwise they are fetched through the control-plane telemetry proxy. For the current usage of
+a running Sandbox, use getMetricsLatest, which reads the live sample from the Sandbox
+daemon and does not go through the Analytics API.
+
 **Parameters**:
 
 - `start?` _Date_ - Start of the time range. Defaults to the Sandbox creation time.
@@ -397,6 +413,14 @@ Gets historical time-series resource usage metrics for the Sandbox.
 **Returns**:
 
 - `Promise<SandboxMetrics[]>` - Time-ordered usage samples over the requested range.
+
+**Throws**:
+
+- `DaytonaNotFoundError` - If the Sandbox was not found, for example because it has been deleted. Retrying does not help.
+
+- `DaytonaRateLimitError` - If the request was rate limited, for example its access check on a burst of first calls across many Sandboxes. Retry after the delay in the `retry-after` response header (`error.headers`).
+
+- `DaytonaAuthenticationError` - If the API key or token was not accepted.
 
 **Example:**
 
@@ -416,7 +440,8 @@ getMetricsLatest(): Promise<SandboxMetrics>;
 Gets the most recent resource usage sample directly from the sandbox daemon.
 
 Unlike getMetrics, which returns aggregated historical samples, this returns the
-single current reading without going through the telemetry backend.
+single current reading without going through the telemetry backend, so it is the reliable
+call for the current CPU, memory and disk usage of a running sandbox.
 
 **Returns**:
 
@@ -1063,16 +1088,26 @@ updateNetworkSettings(settings: UpdateSandboxNetworkSettings): Promise<void>;
 ```
 
 Updates outbound network policy for this sandbox on the runner (for example block all traffic,
-restore general internet access, or apply a CIDR allow list) without stopping the sandbox.
+restore general internet access, or apply a CIDR allow list) without stopping the sandbox, and/or replaces or
+removes its outbound proxy URL.
 
-This maps to the same mechanism as creating a sandbox with `networkBlockAll` / `networkAllowList` /
-`domainAllowList`: the runner applies iptables rules to the sandbox container.
+For `networkBlockAll` / `networkAllowList` / `domainAllowList` this maps to the same mechanism as creating a
+sandbox with them: the runner applies iptables rules to the sandbox container.
 
 **Parameters**:
 
-- `settings` _UpdateSandboxNetworkSettings_ - At least one of `networkBlockAll`, `networkAllowList` or
-    `domainAllowList` must be set.
+- `settings` _UpdateSandboxNetworkSettings_ - At least one of `networkBlockAll`, `networkAllowList`,
+    `domainAllowList` or `outboundProxyUrl` must be set.
     Set `networkBlockAll` to `false` to restore outbound access after a block (and clear a stored allow list).
+    Set `outboundProxyUrl` to a new URL to replace the proxy of a sandbox created with one, for example to rotate
+    its credentials, or to an empty string to remove it (the sandbox then egresses directly). Removal is permanent
+    for the sandbox, so to switch proxies pass the new URL instead. A proxy cannot be added to a sandbox created
+    without one. On supported runners a running sandbox switches without a restart; otherwise, and for a stopped
+    or archived sandbox, the new URL is used from the next start. It can be combined with the other settings; such
+    a call is not atomic: if it fails, the other settings may or may not have been applied. Retrying the same call
+    is safe.
+    A blank (whitespace-only) value is refused. While the runner applies the new URL, other changes to the sandbox
+    may be refused with a conflict (409); retry them.
 
 
 **Returns**:
@@ -1088,6 +1123,8 @@ await sandbox.updateNetworkSettings({ networkBlockAll: true });
 await sandbox.updateNetworkSettings({ networkBlockAll: false });
 // Allow only specific domains
 await sandbox.updateNetworkSettings({ domainAllowList: 'example.com,*.daytona.io' });
+// Rotate the proxy credentials
+await sandbox.updateNetworkSettings({ outboundProxyUrl: 'http://user:new-pass@proxy.example.com:3128' });
 ```
 
 #### updateSecrets()

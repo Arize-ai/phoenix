@@ -4,16 +4,17 @@
 
 ## Overview
 
-- [Main page](https://arize.com/docs/phoenix): Install Phoenix and choose a deployment option
+- [Main page](https://arize.com/docs/phoenix): What Phoenix is: the practices it adds to an agent (trace, evaluate, datasets, experiments, CI tests), its integrations, and where it runs
 - [Production Guide](https://arize.com/docs/phoenix/production-guide): Deploy Phoenix in production with best practices for scale and reliability
 - [PXI Agent](https://arize.com/docs/phoenix/pxi): Hand investigations to Phoenix Intelligence, the built-in AI agent that inspects traces, iterates prompts, and runs experiments
 - [PXI Advanced](https://arize.com/docs/phoenix/pxi-advanced): PXI's skills, conversations, terminal client, permissions, model providers, and configuration
 
 ## Quick Start
 
-- [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted, or run px setup on an existing app
-- [Observe](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript
-- [Evaluate](https://arize.com/docs/phoenix/get-started/get-started-evaluations): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
+- [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted
+- [Set up tracing](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript, by hand or with px setup and your coding agent
+- [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the support-agent project and find incorrect answers
+- [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
 
 ## Learn (Phoenix Academy)
 
@@ -50,13 +51,12 @@
 
 - [Decide whether a change is ready](https://arize.com/docs/phoenix/learn/ship-decision): Review experiment evidence and coverage gaps, then record a release decision and next action.
 
-- [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests in Phoenix and choose assertions for code and model requirements.
+- [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests or repeated Harbor agent trials in Phoenix and choose what fails CI.
 
-- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Manually evaluate captured runs, review judgments, and add useful cases to the test set.
+- [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Judge new runs with a project evaluator, review the judgments, and add useful cases to the test set.
 
 ## Tracing
 
-- [How to: Tracing](https://arize.com/docs/phoenix/tracing/how-to-tracing): Index of tracing guides — setup, metadata, annotations, import/export, advanced config
 
 ### Tutorial
 
@@ -67,7 +67,7 @@
 
 ### Core Concepts
 
-- [LLM Traces](https://arize.com/docs/phoenix/tracing/llm-traces): Understand how traces and spans model LLM calls, tool execution, and retrieval
+- [Observe your agent](https://arize.com/docs/phoenix/tracing/llm-traces): Understand how traces and spans model LLM calls, tool execution, and retrieval
 - [Projects](https://arize.com/docs/phoenix/tracing/llm-traces/projects): Organize traces by environment, application, or team
 - [Sessions](https://arize.com/docs/phoenix/tracing/llm-traces/sessions): Group related traces into multi-turn conversational sessions
 - [Annotating Traces](https://arize.com/docs/phoenix/tracing/llm-traces/how-to-annotate-traces): Attach feedback, labels, and scores to traces for quality tracking
@@ -75,17 +75,14 @@
 
 ### Setup
 
-- [Setup Tracing](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing): Configure Phoenix to receive traces via OpenTelemetry
+- [Instrument your agent](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing): Configure Phoenix to receive traces via OpenTelemetry
 - [Instrument Your App](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument): Use OpenInference decorators and manual span creation
-- [Setup Projects](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects): Create projects to organize traces
-- [Setup Sessions](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions): Configure multi-turn session tracking
-- [Setup Using Phoenix OTEL](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel): Simplified OpenTelemetry setup with phoenix.otel
+- [Set up sessions](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions): Add a session ID to every trace of a conversation, so Phoenix groups the traces into one session
+- [Configure telemetry](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel): Simplified OpenTelemetry setup with phoenix.otel
 
 ### Metadata & Annotations
 
-- [Add Metadata](https://arize.com/docs/phoenix/tracing/how-to-tracing/add-metadata): Enrich traces with custom attributes and tags
 - [Customize Spans](https://arize.com/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans): Add session IDs, user IDs, metadata via OTel context
-- [Prompt Templates](https://arize.com/docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables): Capture prompt templates and variables in traces
 - [Annotate Traces](https://arize.com/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations): Add scores, labels, human feedback, LLM evaluations
 - [Annotating Auto-Instrumented Spans](https://arize.com/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-auto-instrumented-spans): Add annotations to spans generated by auto-instrumentation libraries
 - [Annotating in the UI](https://arize.com/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui): Use the Phoenix web UI to label and score traces manually
@@ -100,13 +97,13 @@
 - [Extract Data from Spans](https://arize.com/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans): Export spans to a dataframe with SpanQuery; filter syntax is documented in Filter Expressions
 - [Importing Traces](https://arize.com/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-existing-traces): Import traces from external sources
 - [Import ATIF Trajectories](https://arize.com/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories): Upload agent trajectories in ATIF format and visualize them as Phoenix traces
-- [Retrieve Traces via CLI](https://arize.com/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/retrieve-traces-via-cli): Query traces from the command line
 
 ### Advanced Tracing
 
 - [Cost Tracking](https://arize.com/docs/phoenix/tracing/how-to-tracing/cost-tracking): Monitor LLM token usage and cost trends
 - [Filter Expressions](https://arize.com/docs/phoenix/tracing/how-to-tracing/filter-expressions): Filter spans and sessions with Python-style expressions — operators, attribute and annotation access, session aggregates
 - [Advanced Configuration](https://arize.com/docs/phoenix/tracing/how-to-tracing/advanced): Configure batching, gRPC transport, custom instrumentation, and performance tuning
+- [Construct Shareable URLs](https://arize.com/docs/phoenix/tracing/how-to-tracing/advanced/constructing-urls): Link to projects, traces, spans, and sessions by project name or OpenTelemetry ID with redirect URLs
 - [Masking Span Attributes](https://arize.com/docs/phoenix/tracing/how-to-tracing/advanced/masking-span-attributes): Hide sensitive data in traces via environment variables
 - [Modifying Spans](https://arize.com/docs/phoenix/tracing/how-to-tracing/advanced/modifying-spans): Use SpanProcessors to filter or enrich spans
 - [Multimodal Tracing](https://arize.com/docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing): Capture image, audio, and multimodal data in traces
@@ -129,12 +126,13 @@
 - [Code Evaluators (SDK)](https://arize.com/docs/phoenix/evaluation/how-to-evals/code-evaluators): Deterministic evaluation with Python or TypeScript
 - [Code Evaluator Output Shapes](https://arize.com/docs/phoenix/evaluation/how-to-evals/code-evaluator-output-shapes): Return scores, labels, multiple outputs, or explanations from a code evaluator
 - [Batch Evaluations](https://arize.com/docs/phoenix/evaluation/how-to-evals/batch-evaluations): Run evaluations at scale with automatic concurrency
-- [Using Evals with Phoenix](https://arize.com/docs/phoenix/evaluation/how-to-evals/using-evals-with-phoenix): Run evals on traces, datasets, or custom data sources
 
 ### Running Evals as Tests
 
-- [pytest Integration](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Write LLM evaluations as pytest tests that run in CI and record results to Phoenix
-- [Vitest / Jest Integration](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Write LLM evaluations as Vitest or Jest tests that gate CI and record results to Phoenix
+- [Evaluate in CI](https://arize.com/docs/phoenix/evaluation/integrations/overview): Compare pytest, Vitest and Jest, Harbor, and SDK experiments for evaluating in CI, and how pass@1 and pass@k score agents
+- [Evaluate in CI with pytest](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Record pytest tests as Phoenix experiments and fail CI on failed tests
+- [Evaluate in CI with Vitest and Jest](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Record Vitest or Jest tests as Phoenix experiments and fail CI on failed tests or acceptance criteria
+- [Evaluate agents in CI with Harbor](https://arize.com/docs/phoenix/evaluation/integrations/harbor-ci): Run Harbor tasks with k trials per task on each pull request, record every trial in Phoenix, and fail CI on pass@1 or pass@k
 
 ### Tutorials
 
@@ -142,19 +140,22 @@
 - [Customize Eval Template](https://arize.com/docs/phoenix/evaluation/tutorials/customize-eval-template): Design custom evaluator templates
 - [Custom LLM Endpoint](https://arize.com/docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint): Configure custom or self-hosted model endpoints
 
-### Pre-Built Metrics
+### Pre-built Evaluators
 
-- [Pre-Built Metrics](https://arize.com/docs/phoenix/evaluation/pre-built-metrics): Pick a pre-built LLM or code evaluator — faithfulness, hallucination, toxicity, retrieval relevance, tool calling
+- [Pre-built Evaluators](https://arize.com/docs/phoenix/evaluation/pre-built-metrics): Pick a pre-built LLM or code evaluator — faithfulness, hallucination, toxicity, retrieval relevance, tool calling
 
 ### Server-Side Evaluations
 
-- [Server Evals Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Attach evaluators to datasets so they run server-side on every Playground experiment
-- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Configure LLM-as-judge evaluators server-side
-- [Server Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Write custom Python or TypeScript evaluators that Phoenix runs in a managed sandbox
-- [Server Eval Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map span attributes to server-side evaluator input variables
-- [Server Pre-Built Metrics](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics): Pick a server-side code or LLM metric — contains, exact match, regex, distances, tool calling
+- [Server Evaluators Overview](https://arize.com/docs/phoenix/evaluation/server-evals/overview): Evaluators that Phoenix runs, attached to a project or a dataset
+- [Project Evaluators Overview](https://arize.com/docs/phoenix/evaluation/project-evaluators/overview): Evaluate new spans, traces, and sessions as they arrive in a project
+- [Add a Project Evaluator](https://arize.com/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator): Choose an evaluator, set the target, filter, sampling, and evaluation delay, and map inputs
+- [Monitor Project Evaluators](https://arize.com/docs/phoenix/evaluation/project-evaluators/monitor): Queue stats, evaluator statuses, results, comparing two evaluators, and clearing the queue
+- [Project Evaluator Reference](https://arize.com/docs/phoenix/evaluation/project-evaluators/reference): Settings, evaluator input fields, results, retries, permissions, server settings, API and CLI
+- [LLM Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/llm-evaluators): Evaluators that send a prompt to a model and save the label it selects
+- [Code Evaluators](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators): Python or TypeScript evaluators that Phoenix runs in a sandbox
+- [Input Mapping](https://arize.com/docs/phoenix/evaluation/server-evals/input-mapping): Map evaluator inputs to paths in span, trace, session, or dataset example fields
 
-### Pre-Built Metrics — Individual Pages
+### Pre-built Evaluators — Individual Pages
 
 - [Completeness](https://arize.com/docs/phoenix/evaluation/pre-built-metrics/completeness): Evaluate whether every active user request in a conversation was actually completed
 - [Conciseness](https://arize.com/docs/phoenix/evaluation/pre-built-metrics/conciseness): Evaluate whether LLM responses are concise and free of unnecessary content
@@ -175,17 +176,6 @@
 - [Toxicity](https://arize.com/docs/phoenix/evaluation/pre-built-metrics/toxicity): Detect toxic, harmful, or offensive content in LLM responses
 - [User Friction](https://arize.com/docs/phoenix/evaluation/pre-built-metrics/user-friction): Detect when a user expresses friction or frustration with an assistant's preceding response
 
-### Server-Side Pre-Built Metrics — Individual Pages
-
-- [Contains](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/contains): Check whether a text contains one or more specified words
-- [Server Correctness](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/correctness): Score answer correctness server-side with a Phoenix-managed judge model
-- [Server Exact Match](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/exact-match): Check whether two strings are identical, server-side
-- [JSON Distance](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance): Measure the number of structural differences between two JSON values
-- [Levenshtein Distance](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/levenshtein-distance): Measure the edit distance between two strings
-- [Regex Match](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/regex): Check whether a text matches a regular expression pattern
-- [Server Tool Invocation](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-invocation): Score tool-call arguments and formatting server-side with a Phoenix-managed judge model
-- [Server Tool Selection](https://arize.com/docs/phoenix/evaluation/server-evals/pre-built-metrics/tool-selection): Score tool choice server-side with a Phoenix-managed judge model
-
 ### Server-Side Code Evaluators — Examples
 
 - [JSON Distance Code Evaluator](https://arize.com/docs/phoenix/evaluation/server-evals/code-evaluators/json-distance): Count structural differences between output JSON and a reference to score structured output quality
@@ -198,8 +188,8 @@
 
 ## Datasets & Experiments
 
+- [Experiments](https://arize.com/docs/phoenix/datasets-and-experiments/overview-datasets): What datasets and experiments are, and how to run experiments in the UI, via the SDK, or via Harbor
 - [How to: Datasets](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-datasets): Index of dataset guides — create, update, export, and link examples to spans
-- [How to: Experiments](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments): Index of experiment guides — run tasks, attach evaluators, repetitions, and splits
 
 ### Tutorial
 
@@ -210,7 +200,6 @@
 
 ### Datasets
 
-- [Datasets Overview](https://arize.com/docs/phoenix/datasets-and-experiments/overview-datasets): Understand datasets as versioned collections of examples with inputs and expected outputs
 - [Creating Datasets](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-datasets/creating-datasets): Build from traces, code, CSV, or curated examples
 - [Updating Datasets](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-datasets/updating-datasets): Diff and update existing dataset examples using stable IDs with example_id_key
 - [Exporting Datasets](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-datasets/exporting-datasets): Export datasets in JSONL and CSV formats
@@ -218,18 +207,17 @@
 
 ### Experiments
 
-- [Run Experiments](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): Run task functions against datasets with evaluators
+- [Run experiments in the UI](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): Run a prompt on a dataset from the Playground, then filter, compare, and review experiments
+- [Run experiments via the SDK](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): Run task functions against datasets with evaluators in code
 - [Using Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/using-evaluators): Configure code and LLM evaluators for experiments
-- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Attach evaluators to datasets for automatic scoring
+- [Dataset Evaluators](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): Evaluators that score playground experiments on a dataset
 - [Repetitions](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/repetitions): Run multiple iterations for statistical confidence
 - [Splits](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/splits): Organize datasets into train/test/validation splits
-- [Eval CI with pytest](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/eval-ci-with-pytest): Run evals as pytest tests with arize-phoenix-client[pytest], recorded as experiments and gating CI
 - [Evaluate a Prompt Change in Code](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change): Compare two code-based prompts in an experiment with a deterministic evaluator and no LLM key
 - [Run Experiments in the Background](https://arize.com/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-background): Start Playground experiments that keep running after you close the browser
 
 ## Prompt Engineering
 
-- [How to: Prompts](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts): Index of prompt guides — create, test, tag, load, and configure providers
 
 ### Tutorial
 
@@ -241,8 +229,8 @@
 
 ### Overview
 
-- [Prompts Overview](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts): Understand prompt templates, invocation parameters, tool definitions, and response formats
-- [Prompt Management](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts/prompt-management): Version, store, deploy, and track prompt changes
+- [Prompts Overview](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts):Understand prompt templates, invocation parameters, tool definitions, and response formats
+- [Prompt management](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts/prompt-management): Version, store, deploy, and track prompt changes
 - [Prompt Playground](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground): Interactive testing with variations, models, and tools
 - [Span Replay](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts/span-replay): Replay LLM calls with different prompts to debug failures
 - [Prompts in Code](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts/prompts-in-code): Sync prompts via SDK across applications
@@ -250,7 +238,8 @@
 ### How-to
 
 - [Configure AI Providers](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers): Set up LLM providers for playground
-- [Using the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Test variations, view traces, evaluate prompts
+- [Use the Playground](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): Run, compare, and test prompts and decisions, over datasets and with evaluators
+- [Create a Decision](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision): Create, version, tag, and test a decision, and use it as an evaluator
 - [Create a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt): Save prompts with templates, parameters, tools
 - [Test a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/test-a-prompt): Test with dataset examples or custom inputs
 - [Tag a Prompt](https://arize.com/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt): Tag prompts for deployment control across environments
@@ -410,7 +399,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Evaluation Integrations
 
-- [Harbor](https://arize.com/docs/phoenix/integrations/evaluation-integrations/harbor): Record Harbor agent benchmarks as Phoenix experiments with rewards, infrastructure status, and ATIF traces
+- [Run experiments via Harbor](https://arize.com/docs/phoenix/integrations/evaluation-integrations/harbor): Record Harbor agent benchmarks as Phoenix experiments with rewards, infrastructure status, and ATIF traces
 - [Cleanlab](https://arize.com/docs/phoenix/integrations/evaluation-integrations/cleanlab): Use Cleanlab TLM confidence scores to flag untrustworthy LLM outputs in Phoenix
 - [MLflow](https://arize.com/docs/phoenix/integrations/evaluation-integrations/mlflow): Use Phoenix evaluators as MLflow scorers for GenAI evaluation workflows
 - [Ragas](https://arize.com/docs/phoenix/integrations/evaluation-integrations/ragas): Evaluate agents and RAG pipelines using Ragas metrics alongside Phoenix tracing
@@ -538,42 +527,30 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Tracing
 
-- [What Are Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths and spans model units of work
-- [How Tracing Works](https://arize.com/docs/phoenix/tracing/concepts-tracing/how-tracing-works): Learn how Phoenix collects traces via OpenTelemetry and processes them
-- [Annotations Concepts](https://arize.com/docs/phoenix/tracing/concepts-tracing/annotations-concepts): Understand how scores, labels, and feedback attach to traces as quality signals
-- [Translating Conventions](https://arize.com/docs/phoenix/tracing/concepts-tracing/translating-conventions): Map framework-specific conventions to Phoenix's trace structure
-- [Tracing FAQs](https://arize.com/docs/phoenix/tracing/concepts-tracing/faqs-tracing): Troubleshoot trace collection, local vs remote setup, and common configuration issues
+- [Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths, how spans model units of work, and why each span has a span kind
+- [How tracing works](https://arize.com/docs/phoenix/tracing/concepts-tracing/how-tracing-works): Learn how Phoenix collects traces via OpenTelemetry and processes them
+- [Annotations](https://arize.com/docs/phoenix/tracing/concepts-tracing/annotations-concepts): Understand how scores, labels, and feedback attach to traces as quality signals
+- [Tracing FAQ](https://arize.com/docs/phoenix/tracing/concepts-tracing/faqs-tracing): Troubleshoot trace collection, local vs remote setup, and common configuration issues
 
 ### OpenTelemetry & OpenInference
 
-- [OTel & OpenInference Overview](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/overview): How Phoenix tracing builds on the OpenTelemetry and OpenInference open standards
-- [Signals, Spans, Traces, and Sessions](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/signals): Understand the data shapes OpenTelemetry produces and how they form a trace tree
-- [Tracing Resource](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/resource): Set service name, environment, and attributes that route spans to your project
-- [Exporter and OTLP](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/exporter): Ship spans out of your app over OTLP via gRPC or HTTP
-- [Span Processor](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-processor): Choose between BatchSpanProcessor and SimpleSpanProcessor and tune span batching
-- [Tracer Provider and Tracer](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/tracer-provider): Configure the central OpenTelemetry tracing object and handle shutdown on Lambda and Node.js
-- [phoenix.otel Helpers](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/phoenix-otel-helpers): Collapse OpenTelemetry setup into one register() call with arize-phoenix-otel
-- [OpenInference Semantic Conventions](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/semantic-conventions): Standardized span attribute names that make AI trace data portable across tools and languages
-- [OpenInference Span Kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): Set openinference.span.kind and the per-kind attributes for the twelve span kinds, from LLM and Tool to the decision-model DECISION kind
-- [Instrumentation Approaches](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/instrumentation-approaches): Compare auto, manual, and hybrid instrumentation and the custom span processor pattern
-- [OpenInference Context Managers](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-managers): Attach session IDs, user IDs, metadata, tags, and prompt templates to spans in scope
-- [Context Propagation](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/context-propagation): Carry trace context across async boundaries, threads, and microservices
-- [Trace Sampling](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/sampling): Reduce telemetry volume with head and tail sampling without losing visibility
-- [OpenTelemetry Collector](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/otel-collector): Receive, process, and export spans through an optional intermediate collector service
+- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): The agent span kinds (LLM, CHAIN, AGENT, TOOL, RETRIEVER, EMBEDDING, RERANKER, GUARDRAIL, EVALUATOR, PROMPT, DECISION, UNKNOWN): what each is for, its attributes, an example span, and Python and TypeScript code that creates it
 
 ### Prompts
 
-- [Prompts Concepts](https://arize.com/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts): Understand prompt templates, versioning, tagging, and invocation parameters
+- [Prompts Concepts](https://arize.com/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts):Understand prompt templates, versioning, tagging, and invocation parameters
 - [Context Engineering](https://arize.com/docs/phoenix/prompt-engineering/concepts-prompts/context-engineering-basics): Structure and optimize the context window for better LLM outputs
 
 ### Datasets
 
-- [Datasets Concepts](https://arize.com/docs/phoenix/datasets-and-experiments/concepts-datasets): Understand how datasets organize examples with inputs and expected outputs for testing
+- [Datasets](https://arize.com/docs/phoenix/datasets-and-experiments/concepts-datasets): Understand how datasets organize examples with inputs and expected outputs for testing
 
 ### Evaluation
 
-- [LLM as a Judge](https://arize.com/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge): LLM-based evaluation best practices
-- [Decision Models as a Judge](https://arize.com/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge): Use decision models as classification judges that return labels and probabilities, not explanations
+- [Evaluators](https://arize.com/docs/phoenix/evaluation/concepts-evals/evaluators): What an evaluator is, the kinds of evaluators, and the scores they return
+- [LLM as a judge](https://arize.com/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge): LLM-based evaluation best practices
+- [Code evaluators](https://arize.com/docs/phoenix/evaluation/concepts-evals/code-evaluators): When to score outputs with deterministic code instead of a judge model
+- [Decision as a judge](https://arize.com/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge): Use decision models as classification judges that return labels and probabilities, not explanations
 
 ## Resources
 
@@ -604,7 +581,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix Client Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/annotations): Attach span, session, and document annotations via @arizeai/phoenix-client
 - [Phoenix Client Datasets (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/datasets): Create and inspect datasets via @arizeai/phoenix-client
 - [Phoenix Client Document Annotations (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/document-annotations): Log document-level annotations for RAG evaluation via @arizeai/phoenix-client
-- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Manage evaluator definitions and bind them to datasets and projects via @arizeai/phoenix-client
+- [Phoenix Client Evaluators (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/evaluators): Create evaluators and add them to projects and datasets via @arizeai/phoenix-client
 - [Phoenix Client Experiments (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments): Run experiments via @arizeai/phoenix-client
 - [Phoenix Client Model Providers (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/model-providers): List the model providers a Phoenix server allows with getModelProviders
 - [Phoenix Client Prompts (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/prompts): Manage prompts via @arizeai/phoenix-client
@@ -634,7 +611,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Phoenix OTEL Context Attributes (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/context-attributes): Propagate session, user, metadata, prompt template, and custom attributes in @arizeai/phoenix-otel
 - [Phoenix OTEL Manual Spans (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-otel/manual-spans): Build raw spans, OpenInference attributes, and redaction with `OITracer`
 - [OpenInference Core (TS)](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-openinference-core): Semantic conventions and span utilities via @arizeai/openinference-core
-- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Fetch docs, manage traces, and run experiments from the terminal
+- [Phoenix CLI](https://arize.com/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli): Query traces, datasets, experiments, and prompts, and manage evaluators from the terminal
 
 ### REST API
 
@@ -719,6 +696,32 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Apply A Label To A Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/apply-a-label-to-a-dataset): PUT /v1/datasets/{dataset_identifier}/labels/{label_id} — apply a single label to a dataset (idempotent)
 - [Remove A Label From A Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/dataset-labels/remove-a-label-from-a-dataset): DELETE /v1/datasets/{dataset_identifier}/labels/{label_id} — remove a single label from a dataset (idempotent)
 
+### REST API — Decisions
+
+- [List Decisions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decisions): GET /v1/decisions — retrieve a paginated list of saved decisions, newest first, optionally filtered by name or label
+- [Create A Decision Or Add A Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-or-add-a-version): POST /v1/decisions — create a decision with its initial version
+- [Get A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision): GET /v1/decisions/{decision_identifier} — retrieve a decision's name, description, and metadata by GlobalID or name
+- [Update A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision): PATCH /v1/decisions/{decision_identifier} — update a decision's description and/or metadata by GlobalID or name
+- [Delete A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision): DELETE /v1/decisions/{decision_identifier} — delete a decision with all its versions, tags, and labels, by GlobalID or name
+- [Clone A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/clone-a-decision): POST /v1/decisions/{decision_identifier}/clones — create a new decision that copies a decision's version history, by GlobalID or name
+- [List Decision Versions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-versions): GET /v1/decisions/{decision_identifier}/versions — retrieve a paginated list of a decision's versions, newest first
+- [Create A Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-version): POST /v1/decisions/{decision_identifier}/versions — add a version to an existing decision, by GlobalID or name
+- [Get The Latest Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-the-latest-decision-version): GET /v1/decisions/{decision_identifier}/latest — retrieve the most recent version of a decision, by GlobalID or name
+- [Get A Decision Version By Tag](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-tag): GET /v1/decisions/{decision_identifier}/tags/{tag_name} — retrieve the version of a decision that a tag, such as `production`, points to
+- [Get A Decision Version By ID](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-version-by-id): GET /v1/decision_versions/{decision_version_id} — retrieve a specific decision version by its GlobalID
+- [List Decision Version Tags](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-version-tags): GET /v1/decision_versions/{decision_version_id}/tags — retrieve a paginated list of the tags that point to a decision version
+- [Tag A Decision Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/tag-a-decision-version): POST /v1/decision_versions/{decision_version_id}/tags — point a tag at a decision version
+- [Delete A Decision Version Tag](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-version-tag): DELETE /v1/decision_versions/{decision_version_id}/tags/{tag_name} — delete a tag by name
+- [List Decision Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-decision-labels): GET /v1/decision_labels — retrieve a paginated list of decision labels, newest first
+- [Create A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/create-a-decision-label): POST /v1/decision_labels — create a decision label
+- [Get A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/get-a-decision-label): GET /v1/decision_labels/{decision_label_id} — retrieve a decision label by its GlobalID
+- [Update A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/update-a-decision-label): PATCH /v1/decision_labels/{decision_label_id} — update a decision label's name, color, and/or description
+- [Delete A Decision Label](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/delete-a-decision-label): DELETE /v1/decision_labels/{decision_label_id} — delete a decision label
+- [List A Decision's Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/list-a-decisions-labels): GET /v1/decisions/{decision_identifier}/labels — retrieve the labels applied to a decision, by GlobalID or name
+- [Replace A Decision's Labels](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/replace-a-decisions-labels): PUT /v1/decisions/{decision_identifier}/labels — replace a decision's labels
+- [Apply A Label To A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/apply-a-label-to-a-decision): PUT /v1/decisions/{decision_identifier}/labels/{decision_label_id} — apply a label to a decision
+- [Remove A Label From A Decision](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/decisions/remove-a-label-from-a-decision): DELETE /v1/decisions/{decision_identifier}/labels/{decision_label_id} — remove a label from a decision without deleting the label
+
 ### REST API — Experiments
 
 - [List Experiments By Dataset](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/list-experiments-by-dataset): GET /v1/datasets/{dataset_id}/experiments — list experiments tied to a dataset
@@ -737,6 +740,28 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Create Or Update Evaluation For An Experiment Run](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/create-or-update-evaluation-for-an-experiment-run): POST /v1/experiment_evaluations — upsert an evaluator score on an experiment run
 - [Get Incomplete Evaluations For An Experiment](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/experiments/get-incomplete-evaluations-for-an-experiment): GET /v1/experiments/{experiment_id}/incomplete-evaluations — list runs still missing a given evaluator's score
 
+### REST API — Evaluators
+
+- [Get Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluators): GET /v1/evaluators — list evaluator definitions, newest first, whether or not anything binds them
+- [Create Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-evaluator): POST /v1/evaluators — create an evaluator definition that nothing binds yet
+- [Get Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-evaluator): GET /v1/evaluators/{evaluator_id} — read a definition, including its current code or the prompt version it runs
+- [Patch Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-evaluator): PATCH /v1/evaluators/{evaluator_id} — edit a definition; the change applies to every binding that references it
+- [Delete Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-evaluator): DELETE /v1/evaluators/{evaluator_id} — delete a definition that nothing binds; a missing evaluator is ignored
+- [List Code Evaluator Versions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/list-code-evaluator-versions): GET /v1/evaluators/{evaluator_id}/versions — list a code evaluator's versions, newest first
+- [Create Code Evaluator Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-code-evaluator-version): POST /v1/evaluators/{evaluator_id}/versions — append immutable code, returning 200 when it matches the current version
+- [Create Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-project-evaluator): POST /v1/projects/{project_identifier}/evaluators — bind an existing LLM, code, or decision evaluator definition to a project
+- [Get Project Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluators): GET /v1/projects/{project_identifier}/evaluators — list evaluator bindings in a project
+- [Delete Project Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluators): DELETE /v1/projects/{project_identifier}/evaluators — delete up to 1000 of a project's bindings in one transaction
+- [Get Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-project-evaluator): GET /v1/project_evaluators/{project_evaluator_id} — fetch binding settings
+- [Patch Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-project-evaluator): PATCH /v1/project_evaluators/{project_evaluator_id} — update only binding settings
+- [Delete Project Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-project-evaluator): DELETE /v1/project_evaluators/{project_evaluator_id} — delete a binding; a missing binding is ignored
+- [Create Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/create-dataset-evaluator): POST /v1/datasets/{dataset_identifier}/evaluators — bind an existing evaluator definition to a dataset
+- [Get Dataset Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluators): GET /v1/datasets/{dataset_identifier}/evaluators — list dataset bindings with their stored overrides and an opaque pagination cursor
+- [Delete Dataset Evaluators](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluators): DELETE /v1/datasets/{dataset_identifier}/evaluators — delete up to 1000 of a dataset's bindings in one transaction
+- [Get Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/get-dataset-evaluator): GET /v1/dataset_evaluators/{dataset_evaluator_id} — fetch binding settings
+- [Patch Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/patch-dataset-evaluator): PATCH /v1/dataset_evaluators/{dataset_evaluator_id} — update only the binding
+- [Delete Dataset Evaluator](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/evaluators/delete-dataset-evaluator): DELETE /v1/dataset_evaluators/{dataset_evaluator_id} — delete a binding; a missing binding is ignored
+
 ### REST API — Projects
 
 - [List All Projects](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/projects/list-all-projects): GET /v1/projects — paginate projects in the workspace
@@ -750,6 +775,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [List All Prompts](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-all-prompts): GET /v1/prompts — paginate all prompts
 - [Create A New Prompt](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-a-new-prompt): POST /v1/prompts — create a prompt or push a new prompt version
 - [Delete A Prompt](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/delete-a-prompt): DELETE /v1/prompts/{prompt_identifier} — delete a prompt and all of its versions
+- [Clone A Prompt](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/clone-a-prompt): POST /v1/prompts/{prompt_identifier}/clone — copy a prompt and all of its versions, without tags, under a new name
 - [List Prompt Versions](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/list-prompt-versions): GET /v1/prompts/{prompt_identifier}/versions — paginate versions of a prompt
 - [Create Prompt Version](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/create-prompt-version): POST /v1/prompts/{prompt_identifier}/versions — add a version, with optional tags, to an existing prompt
 - [Get Prompt Version By ID](https://arize.com/docs/phoenix/sdk-api-reference/rest-api/api-reference/prompts/get-prompt-version-by-id): GET /v1/prompt_versions/{prompt_version_id} — fetch a specific prompt version
@@ -836,45 +862,6 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [Encryption](https://arize.com/docs/phoenix/self-hosting/advanced/encryption): Configure TLS/HTTPS, encryption at rest, and application-level encryption of secrets
 - [Self-Hosting FAQs](https://arize.com/docs/phoenix/self-hosting/misc/frequently-asked-questions): Troubleshoot common self-hosting issues
 
-## Cookbooks
-
-- [Cookbook Index](https://arize.com/docs/phoenix/cookbook): Browse worked examples across agents, evaluation, tracing, prompts, and experiments
-
-### Individual Cookbook Pages
-
-- [Agent Workflow Patterns](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns): Compare router, chaining, and parallel agent workflow patterns and trace each in Phoenix
-- [AutoGen Cookbook](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/autogen): Trace and evaluate AutoGen multi-agent conversations end-to-end
-- [CrewAI Cookbook](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/crewai): Trace and evaluate collaborative CrewAI agent crews
-- [Google GenAI SDK Cookbook (Manual Orchestration)](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/google-genai-sdk-manual-orchestration): Hand-orchestrate Gemini tool-calling loops and trace each step in Phoenix
-- [LangGraph Cookbook](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/langgraph): Trace and evaluate graph-based LangGraph agents
-- [OpenAI Agents Cookbook](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/openai-agents): Trace and evaluate OpenAI Agents SDK handoffs, tools, and guardrails
-- [Smolagents Cookbook](https://arize.com/docs/phoenix/cookbook/agent-workflow-patterns/smolagents): Trace and evaluate tool-using Hugging Face smolagents
-- [Run Repetition Experiments on Customer Review Evals](https://arize.com/docs/phoenix/cookbook/ai-engineering-workflows/analyzing-customer-review-evals-with-repetition-experiments): Use repetitions to reduce variance and validate improvements in LLM eval experiments
-- [Iterative Evaluation & Experimentation Workflow (Python)](https://arize.com/docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-python): Walk one Python app from first traces through evals to comparative experiments
-- [Iterative Evaluation & Experimentation Workflow (TypeScript)](https://arize.com/docs/phoenix/cookbook/ai-engineering-workflows/iterative-evaluation-and-experimentation-workflow-typescript): Walk one TypeScript app from first traces through evals to comparative experiments
-- [Comparing LlamaIndex Query Engines with a Pairwise Evaluator](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/comparing-llamaindex-query-engines-with-a-pairwise-evaluator): Pick between LlamaIndex query engines using a head-to-head LLM judge
-- [More Dataset & Experiment Cookbooks](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/cookbooks): Index of notebook examples for datasets, experiments, and pairwise comparison
-- [Experiment with a Customer Support Agent](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/experiment-with-a-customer-support-agent): Build a support agent, then iterate on it with dataset-backed experiments
-- [Prompt Template Iteration for a Summarization Service](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/summarization): Compare summarization prompt templates on a news dataset with ROUGE and LLM judges
-- [Text2SQL Experiments](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/text2sql): Build a text-to-SQL system and measure query accuracy across prompt and model changes
-- [Why Public Benchmarks Lie: Building Your Own Eval Harness](https://arize.com/docs/phoenix/cookbook/datasets-and-experiments/building-your-own-eval-harness): Build a domain-specific eval harness and compare models on your own data and metric instead of public benchmarks
-- [Code Readability Evaluation](https://arize.com/docs/phoenix/cookbook/evaluation/code-readability-evaluation): Classify code as readable or unreadable using benchmark datasets with ground-truth labels
-- [Creating a Custom LLM Evaluator with a Benchmark Dataset](https://arize.com/docs/phoenix/cookbook/evaluation/creating-a-custom-llm-evaluator-with-a-benchmark-dataset): Build an LLM-as-a-Judge evaluator and validate it against a labeled benchmark
-- [Evaluate a Talk-to-Your-Data Agent](https://arize.com/docs/phoenix/cookbook/evaluation/evaluate-an-agent): Score router choices, tool calls, and answers for a data-querying agent
-- [Trace-level Evaluation: Beyond Input/Output Checks](https://arize.com/docs/phoenix/cookbook/evaluation/trace-level-evaluation): Evaluate an agent's intermediate reasoning, tool selection, and decision path — not just its final answer
-- [Session-level Evaluation: Scoring the Whole Conversation](https://arize.com/docs/phoenix/cookbook/evaluation/session-level-evaluation): Evaluate a multi-turn session as a whole — coherence, goal completion, and frustration that turn-by-turn checks miss
-- [OpenAI Agents SDK Cookbook](https://arize.com/docs/phoenix/cookbook/evaluation/openai-agents-sdk-cookbook): Instrument an OpenAI Agents SDK app and evaluate its handoffs and tool calls
-- [Aligning LLM Evals with Human Feedback (TypeScript)](https://arize.com/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/aligning-llm-evals-with-human-annotations-typescript): Tune a custom Mastra-agent evaluator until it agrees with human annotations
-- [Using Human Annotations for Eval Driven Development](https://arize.com/docs/phoenix/cookbook/human-in-the-loop-workflows-annotations/using-human-annotations-for-eval-driven-development): Turn human annotations into evaluators and experiments that measurably improve your system
-- [Agentic RAG Tracing](https://arize.com/docs/phoenix/cookbook/tracing/agentic-rag-tracing): Build and trace an agentic RAG system using LlamaIndex's ReAct agent with vector and SQL query tools
-- [Trace and Evaluate Claude Managed Agents](https://arize.com/docs/phoenix/cookbook/tracing/claude-managed-agents-guide): Trace and evaluate a Claude Managed Agents issue-triage workflow
-- [Identifying High-Signal Traces](https://arize.com/docs/phoenix/cookbook/tracing/identify-high-signal-traces): Surface anomalies, latency outliers, and failure clusters worth investigating across millions of production traces
-- [OpenInference Best Practices](https://arize.com/docs/phoenix/cookbook/tracing/openinference-best-practices): Enrich auto-instrumented traces with LLM, tool, agent, chain, and session attributes using OpenInference span kinds
-- [More Tracing Cookbooks](https://arize.com/docs/phoenix/cookbook/tracing/cookbooks): Index of notebook examples for instrumenting and troubleshooting LLM applications
-- [Generating Synthetic Datasets for LLM Evaluators & Agents](https://arize.com/docs/phoenix/cookbook/tracing/generating-synthetic-datasets-for-llm-evaluators-and-agents): Generate synthetic test cases to seed evaluator benchmarks and agent experiments
-- [Product Recommendation Agent: Google Agent Engine & LangGraph](https://arize.com/docs/phoenix/cookbook/tracing/product-recommendation-agent-google-agent-engine-and-langgraph): Deploy a LangGraph agent on Google Agent Engine and trace it in Phoenix
-- [Structured Data Extraction](https://arize.com/docs/phoenix/cookbook/tracing/structured-data-extraction): Trace and evaluate schema-constrained extraction from unstructured text
-
 ## Release Notes
 
 - [Release Notes Index](https://arize.com/docs/phoenix/release-notes): Browse all Phoenix release notes by date
@@ -958,6 +945,7 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 - [11.23.2026: Breaking Change: Decision and Embedding Model Costs](https://arize.com/docs/phoenix/release-notes/11-2026/11-23-2026-decision-and-embedding-model-costs): Upgrade to Phoenix 22 cost tracking for decision and embedding spans; judge TypeScript evals with Gemini Decisions API
 - [11.25.2026: Two-Lane Experiment Compare](https://arize.com/docs/phoenix/release-notes/11-2026/11-25-2026-two-lane-experiment-compare): Compare experiments side by side against a pinned baseline and diagnose CLI connections with px setup doctor
 - [12.08.2026: Multi-Criteria Classification Evaluators](https://arize.com/docs/phoenix/release-notes/12-2026/12-08-2026-multi-criteria-classification-evaluators): Judge several criteria in one TypeScript evaluator call, detect sentiment and language, and upload datasets with px
+- [Phoenix 23: Project Evaluators and Decisions](https://arize.com/docs/phoenix/release-notes/12-2026/phoenix-23-project-evaluators-and-decisions): Run evaluators on new spans, traces, and sessions; save decisions; compare evaluators in the playground
 
 ### 2025
 

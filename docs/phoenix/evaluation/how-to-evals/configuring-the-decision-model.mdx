@@ -1,11 +1,11 @@
 ---
 title: "Configuring the Decision Model"
-sidebarTitle: "Configuring the Decision Model"
+sidebarTitle: "Configure the decision model"
 ---
 
-Classification evaluators can use a **decision model** as the judge instead of a language model. A decision model answers a typed choice question directly, returning a label with per-label probabilities (and a confidence when the provider reports one) but no explanation. See [Decision Models as a Judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) for the concept.
+Classification evaluators can use a **decision model** as the judge instead of a language model. A decision model answers a typed choice question directly, returning a label with per-label probabilities (and a confidence when the provider reports one) but no explanation. See [Decision as a judge](/docs/phoenix/evaluation/concepts-evals/decision-models-as-a-judge) for the concept.
 
-This page covers how to configure a decision model. For language-model judges, see [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
+To configure a language-model judge instead, see [Configuring the LLM](/docs/phoenix/evaluation/how-to-evals/configuring-the-llm).
 
 ## Python Configuration
 
@@ -215,7 +215,8 @@ TypeScript passes telemetry to the AI SDK and enables it by default. Configure [
 
 Phoenix prices DECISION spans using Decision model prices. In **Settings > Models**, choose **Decision** for prices you want to apply to these spans. See [Cost Tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking#decision-spans) for the token and model attributes Phoenix uses.
 
-## SDK references
+## Next steps
 
-- [Python evals package](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals)
-- [TypeScript classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#decision-models)
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [arize-phoenix-evals](/docs/phoenix/sdk-api-reference/python/arize-phoenix-evals): the Python reference for `arize-phoenix-evals`.
+- [Classification](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-evals/classification#decision-models): decision models in `@arizeai/phoenix-evals`.

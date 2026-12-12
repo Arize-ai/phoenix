@@ -23,6 +23,7 @@ from phoenix.db.types.db_helper_types import UNDEFINED
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.prompts import (
     PromptTemplateType,
+    normalize_invocation_parameters_for_write,
 )
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.helpers.prompt_version_tags import upsert_prompt_version_tag
@@ -78,6 +79,16 @@ class CreatePromptRequestBody(V1RoutesBaseModel):
 
 
 class CreatePromptResponseBody(ResponseBody[PromptVersion]):
+    pass
+
+
+class ClonePromptRequestBody(V1RoutesBaseModel):
+    name: Identifier
+    description: Optional[str] = None
+    metadata: Optional[dict[str, Any]] = None
+
+
+class ClonePromptResponseBody(ResponseBody[Prompt]):
     pass
 
 
@@ -842,6 +853,96 @@ async def delete_prompt_version_tag(
             raise HTTPException(404)
         await session.delete(tag)
     return None
+
+
+@router.post(
+    "/prompts/{prompt_identifier}/clone",
+    dependencies=[Depends(is_not_locked)],
+    operation_id="clonePrompt",
+    summary="Clone a prompt",
+    description=(
+        "Clone a prompt and all of its versions. Tags are not copied. "
+        "Returns 409 if a prompt with the given name already exists."
+    ),
+    response_description="The cloned prompt",
+    status_code=201,
+    responses=_errors([404, 409, 422]),
+    response_model_by_alias=True,
+    response_model_exclude_defaults=True,
+    response_model_exclude_unset=True,
+)
+async def clone_prompt(
+    request: Request,
+    request_body: ClonePromptRequestBody,
+    prompt_identifier: str = Path(
+        description="The identifier of the prompt to clone, i.e. name or ID."
+    ),
+) -> ClonePromptResponseBody:
+    identifier = _parse_prompt_identifier(prompt_identifier)
+    if isinstance(identifier, _PromptId):
+        where_clause = models.Prompt.id == int(identifier)
+    elif isinstance(identifier, Identifier):
+        where_clause = models.Prompt.name == identifier
+    else:
+        assert_never(identifier)
+
+    async with request.app.state.db() as session:
+        result = await session.execute(
+            select(models.Prompt)
+            .options(joinedload(models.Prompt.prompt_versions))
+            .where(where_clause)
+        )
+        source_prompt = result.unique().scalar_one_or_none()
+        if source_prompt is None:
+            raise HTTPException(status_code=404, detail="Prompt not found")
+
+        description = (
+            request_body.description.strip() if request_body.description is not None else None
+        )
+        if "description" not in request_body.model_fields_set:
+            description = source_prompt.description
+        metadata = request_body.metadata or {}
+        if "metadata" not in request_body.model_fields_set:
+            metadata = source_prompt.metadata_
+
+        cloned_prompt = models.Prompt(
+            name=request_body.name,
+            source_prompt_id=source_prompt.id,
+            description=description,
+            metadata_=metadata,
+            prompt_versions=[
+                models.PromptVersion(
+                    # Copies keep their original authors, as the GraphQL clonePrompt mutation does.
+                    user_id=version.user_id,
+                    description=version.description,
+                    template_type=version.template_type,
+                    template_format=version.template_format,
+                    template=version.template,
+                    invocation_parameters=normalize_invocation_parameters_for_write(
+                        version.invocation_parameters
+                    ),
+                    tools=version.tools,
+                    response_format=version.response_format,
+                    model_provider=version.model_provider,
+                    model_name=version.model_name,
+                    custom_provider_id=version.custom_provider_id,
+                    metadata_=version.metadata_,
+                )
+                # Copy in id order so the clone's latest version is the source's latest.
+                for version in sorted(source_prompt.prompt_versions, key=lambda version: version.id)
+            ],
+        )
+        session.add(cloned_prompt)
+        try:
+            await session.flush()
+        except (PostgreSQLIntegrityError, SQLiteIntegrityError):
+            raise HTTPException(
+                status_code=409,
+                detail=f"A prompt named '{request_body.name}' already exists",
+            )
+
+        data = Prompt.from_orm_prompt(cloned_prompt)
+    return ClonePromptResponseBody(data=data)
 
 
 @router.patch(

@@ -1,6 +1,6 @@
 ---
 title: "Pairwise Evaluator"
-sidebarTitle: "Pairwise Evaluator"
+sidebarTitle: "Pairwise"
 description: "Blind LLM-judge head-to-head comparison of the model output against a reference answer."
 ---
 
@@ -351,3 +351,8 @@ Costs 2× the API calls, but each example's verdict is independent of the underl
 
 - **Multi-criterion judging** — ask the judge to score on several axes (correctness, conciseness, format) and combine the per-axis verdicts. Return a structured `explanation` so the trace shows the breakdown.
 - **Embedding-based pairwise** — replace the LLM call with cosine similarity between `output` and `reference` using OpenAI embeddings or [scikit-learn](/docs/phoenix/evaluation/server-evals/code-evaluators/scikit-learn). Cheaper and deterministic, but it won't catch semantic equivalence the way an LLM judge can on free-text answers.
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix from this code.
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the evaluator to a dataset to evaluate each experiment.

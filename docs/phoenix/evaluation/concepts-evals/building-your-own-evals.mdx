@@ -2,18 +2,20 @@
 title: "Custom Task Evaluation"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 
 ## Customize Your Own Eval Templates
 
 The LLM Evals library is designed to support the building of any custom Eval templates.
 
-<Frame>
-    ![Evaluation flow from a selected span and prompt template through an LLM judge to a result](https://storage.googleapis.com/arize-phoenix-assets/assets/images/How_Do_Evals_Work_Diagram.png)
-</Frame>
+An eval template has variables. The evaluator fills them with values from each record, such as the input and output of a span. The judge LLM reads the rendered prompt and returns a label and an explanation. The evaluator's choices map the label to a score. When you log the result to Phoenix, it becomes an annotation on the span.
+
+<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="94bbdfc50d464464" />
 
 ## Steps to Building Your Own Eval
 
-Follow the following steps to easily build your own Eval with Phoenix
+To build your own eval with Phoenix, follow these steps:
 
 ### 1. Choose a Metric
 
@@ -103,14 +105,10 @@ tone_evaluator = ClassificationEvaluator(
 
 
 results_df = await async_evaluate_dataframe(
-    dataframe=data,
+    dataframe=df,
     evaluators=[tone_evaluator],
 )
 results_df.head()
 ```
-
-<Frame>
-    ![Evaluation examples comparing reference labels with LLM-generated labels](https://storage.googleapis.com/arize-phoenix-assets/assets/images/concepts-evals-datasets.png)
-</Frame>
 
 First, you need to run the eval across your golden dataset. Then you can **generate metrics** (overall accuracy, precision, recall, F1, etc.) to determine the benchmark. It is important to look at more than just overall accuracy.

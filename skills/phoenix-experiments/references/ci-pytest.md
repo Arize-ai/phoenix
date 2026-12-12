@@ -7,8 +7,6 @@ Write evals as ordinary `pytest` tests that record to Phoenix as experiments and
 - Each pytest run becomes an experiment.
 - Each assert outcome becomes a `pass` annotation.
 
-Requires `arize-phoenix-client>=2.10.0`, the version that introduced `@pytest.mark.phoenix`.
-
 ## When to use the plugin instead of `run_experiment`
 
 Use the pytest plugin when each case needs different logic, when you want a hard `assert` gate, or when you already use pytest and want to keep fixtures, `parametrize`, `-k`, `pytest-xdist`, and `pytest-asyncio`. Prefer `run_experiment` for large datasets where every example is scored the same way.
@@ -16,9 +14,9 @@ Use the pytest plugin when each case needs different logic, when you want a hard
 ## Install
 
 ```bash
-pip install "arize-phoenix-client[pytest]>=2.10.0" pytest
+pip install "arize-phoenix-client[pytest]" pytest
 # Add the evals extra if evaluators use arize-phoenix-evals:
-pip install "arize-phoenix-client[pytest,evals]>=2.10.0" pytest
+pip install "arize-phoenix-client[pytest,evals]" pytest
 ```
 
 pytest discovers the plugin through its entry point, so you don't need a `conftest.py`.
@@ -167,7 +165,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "arize-phoenix-client[pytest,evals]>=2.10.0" pytest
+      - run: pip install "arize-phoenix-client[pytest,evals]" pytest
       - name: Run eval suite
         env:
           PHOENIX_ENDPOINT: ${{ secrets.PHOENIX_ENDPOINT }}

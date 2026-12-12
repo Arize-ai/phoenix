@@ -4,32 +4,38 @@ description: Track and analyze multi-turn conversations
 ---
 
 <Frame caption="Track multi-turn conversations with a chatbot or assistant using sessions">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/sessions.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Filtering the sessions of the support-agent project to conversations with three or more turns, reading one conversation, and opening the trace of its last turn" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/llm-traces/sessions.mp4" type="video/mp4" />
+    Filtering the sessions of the support-agent project to conversations with three or more turns, reading one conversation, and opening the trace of its last turn
+  </video>
 </Frame>
 
-Sessions enable tracking and organizing related traces across multi-turn conversations with your AI application. When building conversational AI, maintaining context between interactions is critical - Sessions make this possible from an observability perspective.
+A session is the set of traces from one conversation or thread with your AI application. Each turn, a user message and the application's reply, is one trace. Phoenix puts traces into the same session when their spans have the same `session.id` attribute. A turn often depends on the turns before it, such as "When will it arrive?" after a question about an order, so a problem can show only when you read the whole conversation.
 
-With Sessions in Phoenix, you can:
+With sessions in Phoenix, you can:
 
-* Track the entire history of a conversation in a single thread
+* Read the history of a conversation as one thread, with the input and output of each turn
 
-* View conversations in a chatbot-like UI showing inputs and outputs of each turn
+* Find the turn where a conversation went wrong, and open its trace
 
-* Search through sessions to find specific interactions
+* Search and filter sessions, for example by number of turns, by user, or by content
 
-* Track token usage and latency per conversation
+* Track the tokens, cost, and latency of each conversation
 
-This feature is particularly valuable for applications where context builds over time, like chatbots, virtual assistants, or any other multi-turn interaction. By tagging spans with a consistent session ID, you create a connected view that reveals how your application performs across an entire user journey.
+* Evaluate and annotate whole conversations, not only single turns
 
-## Next Steps
+Sessions are most useful for applications where context builds over time, like chatbots, support agents, and other multi-turn assistants.
 
-<CardGroup cols={2}>
-  <Card title="Setup Sessions" icon="gear" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions">
-    Configure session tracking in your application
-  </Card>
-  <Card title="Setup Projects" icon="folder" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-projects">
-    Organize traces into separate projects
-  </Card>
-</CardGroup>
+## How Phoenix builds a session
 
+* **Session ID.** Phoenix reads `session.id` from any span of a trace. If the spans of a trace have different session IDs, Phoenix uses the first one that it receives. Session IDs are unique in a Phoenix instance, not in each project.
+* **Turns.** The session view shows the input and the output of each trace's root span as the messages of a turn. The sessions list shows the first input and the last output of the session.
+* **User.** A session can also have a user. Phoenix shows the first `user.id` that it finds in the session's spans. One user can have many sessions.
+* **Rollups.** Token counts and costs of a session are sums over all of its traces.
 
+## Next steps
+
+- [Set up sessions](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions): add a session ID to the traces of each conversation.
+- [Follow a conversation with sessions](/docs/phoenix/learn/sessions): a lesson that reads one conversation and checks its follow-up answers.
+- [Tracing tutorial: sessions](/docs/phoenix/tracing/tutorial/sessions): add sessions to a support agent and evaluate whole conversations.
+- [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): evaluate whole conversations with a session evaluator.

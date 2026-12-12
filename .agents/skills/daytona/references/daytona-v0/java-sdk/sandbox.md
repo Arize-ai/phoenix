@@ -4,8 +4,9 @@
 Represents a Daytona Sandbox instance.
 
 Exposes lifecycle controls and operation facades for process execution, file-system access,
-and Git. State changes are streamed over WebSocket by default with polling as a safety net,
-or observed by polling only when the deprecated polling mode is enabled.
+and Git. While a lifecycle call waits for a state change it subscribes to this Sandbox's
+state events over WebSocket (connecting on first use) with polling as a safety net, or
+observes the state by polling only when the deprecated polling mode is enabled.
 
 **Properties**:
 
@@ -149,11 +150,11 @@ Waits until Sandbox reaches `stopped` (or `destroyed`) state.
 public void delete()
 ```
 
-Deletes this Sandbox.
+Requests deletion of this Sandbox and returns without waiting for it to be destroyed.
 
-Fires the delete API call and returns immediately without waiting for the
-Sandbox to reach the `destroyed` state. Use `#delete(long, boolean)`
-with `wait=true` to block until destruction completes.
+Returns as soon as the deletion request is accepted, so the Sandbox can still be
+returned by `get` and `list` for a short time. Use `#delete(long, boolean)`
+with `wait=true` to block until the Sandbox reaches the `destroyed` state.
 
 **Throws**:
 
@@ -164,9 +165,9 @@ with `wait=true` to block until destruction completes.
 public void delete(long timeoutSeconds)
 ```
 
-Deletes this Sandbox.
+Requests deletion of this Sandbox and returns without waiting for it to be destroyed.
 
-Fires the delete API call and returns immediately. Use
+Returns as soon as the deletion request is accepted. Use
 `#delete(long, boolean)` with `wait=true` to block until destroyed.
 
 **Parameters**:
@@ -313,11 +314,28 @@ value via `#getAutoDestroyAt()`.
 public void updateNetworkSettings(UpdateSandboxNetworkSettings settings)
 ```
 
-Updates outbound network policy on the runner (block all, restore access, or CIDR allow list).
+Updates outbound network policy on the runner (block all, restore access, or CIDR allow list),
+and/or replaces or removes the Sandbox's outbound proxy URL.
+
+Set `outboundProxyUrl` to a new URL to replace the proxy of a Sandbox created with one,
+for example to rotate its credentials, or to an empty string to remove it (the Sandbox then
+egresses directly). Removal is permanent for the Sandbox, so to switch proxies send the new URL
+instead. A proxy cannot be added to a Sandbox created without one. On supported runners a running
+Sandbox switches without a restart; otherwise, and for a stopped or archived Sandbox, the new URL
+is used from the next start. It can be combined with the other settings; such a call is not
+atomic: if it fails, the other settings may or may not have been applied. Retrying the same call
+is safe.
+A blank (whitespace-only) value is refused. While the runner applies the new URL, other changes
+to the Sandbox may be refused with a conflict; retry them.
+```java
+// Rotate the proxy credentials
+sandbox.updateNetworkSettings(new UpdateSandboxNetworkSettings()
+.outboundProxyUrl("http://user:new-pass@proxy.example.com:3128"));
+```
 
 **Parameters**:
 
-- `settings` _UpdateSandboxNetworkSettings_ - request body; at least one of networkBlockAll or networkAllowList must be set
+- `settings` _UpdateSandboxNetworkSettings_ - request body; at least one of networkBlockAll, networkAllowList, domainAllowList or outboundProxyUrl must be set
 
 **Throws**:
 
@@ -400,7 +418,10 @@ Samples are returned ordered ascending by timestamp.
 
 **Throws**:
 
-- `DaytonaException` - if the request fails
+- `DaytonaNotFoundException` - if the sandbox was not found, for example because it has been deleted; retrying does not help
+- `DaytonaRateLimitException` - if the request was rate limited, for example its access check on a burst of first calls across many sandboxes; retry after the delay in the `retry-after` header (`DaytonaException#getHeaders()`)
+- `DaytonaAuthenticationException` - if the API key or token was not accepted
+- `DaytonaException` - if the request fails for another reason
 
 #### getWorkDir()
 ```java

@@ -5,7 +5,9 @@ description: "Configure server-managed AI providers for shared use across the Ph
 
 Custom providers let you store provider credentials and routing settings on the server and reuse them across the playground and prompt versions. This is ideal for shared environments where you want a single, managed configuration instead of per-browser API keys or ephemeral routing fields.
 
-![Custom provider configuration in Phoenix](https://storage.googleapis.com/arize-phoenix-assets/assets/images/custom-provider-config.png)
+<Frame caption="A custom provider stores the SDK, credentials and base URL of a provider on the server">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-custom-provider-dialog-2026-12.webp" alt="Create Custom Provider dialog with the provider name llm-gateway, a description, the OpenAI SDK, the Responses API type, a masked API key and the base URL https://llm-gateway.example.com/v1" />
+</Frame>
 
 ## Creating a Custom Provider
 
@@ -193,3 +195,8 @@ Once configured, custom providers appear in model selection menus in the Playgro
 *   Prompt versions saved with a custom provider will use that provider's configuration.
 
 For more details on using providers in the Playground, see [Configure AI Providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers).
+
+## Next steps
+
+- [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground): select the provider in the model menu and run a prompt.
+- [LLM evaluators](/docs/phoenix/evaluation/server-evals/llm-evaluators): use the provider for the judge model of an evaluator.

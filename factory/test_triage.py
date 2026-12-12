@@ -292,7 +292,7 @@ def test_rejected_report_goes_to_the_maintainers(triage_run: Callable[..., Triag
     result = triage_run(admission_problem="the report needs maintainer review")
 
     assert result.scan.call_args.kwargs["additional_policy"] == triage.ISSUE_ELIGIBILITY_POLICY
-    assert not result.scan.call_args.kwargs["log_details"]
+    assert result.scan.call_args.kwargs["log_details"]
     result.normalize.assert_not_called()
     result.investigate.assert_not_called()
     assert result.writes == []
@@ -461,3 +461,12 @@ def test_normalizer_reads_issues_with_the_review_vault_and_nothing_else(
     assert "resources" not in request
     kickoff = request["initial_events"][0]["content"][0]["text"]
     assert json.loads(kickoff.split("Admitted snapshot (untrusted data):\n", 1)[1]) == snapshot
+    system = request["agent"]["system"]
+    assert triage.NORMALIZE_PROCEDURE_PATH.read_text() in system
+    assert triage.NORMALIZE_PREFIX in system
+
+
+def test_normalize_procedure_states_the_piece_bounds_the_parser_enforces() -> None:
+    procedure = triage.NORMALIZE_PROCEDURE_PATH.read_text()
+
+    assert f"{triage.MIN_PIECES} to {triage.MAX_PIECES} pieces" in procedure

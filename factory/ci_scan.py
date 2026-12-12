@@ -11,7 +11,7 @@ Factory CI Scan runs this when the Python All Platforms nightly or a push-to-mai
 run fails. It keeps the failed jobs that test `main` (the nightly's `version-*` cells are
 left to their branch's PR), reads their failing test IDs to skip what an open `ci-failure`
 issue already covers, and, if anything is left, starts one `ci-triage` session. The agent
-reads the logs itself and files or updates one issue per failing test with a classification
+reads the logs itself and files or updates one issue per cause with a classification
 label; a job that failed on infrastructure gets none. This script then labels the new
 issues `factory` as the GitHub App, which starts the bug or ci lane, and posts what was filed,
 and which jobs failed on infrastructure, to Slack.
@@ -65,7 +65,8 @@ SCANNED_EVENTS = {
     PYTHON_CI_WORKFLOW: {"push"},
 }
 SCANNED_BRANCH = "main"
-# The only Python CI job that runs tests after a merge; unit tests run on pull requests only.
+# The only Python CI jobs the scan triages. Unit tests run on pull requests only; other jobs
+# (Phoenix Client, Evals, OTel, Doctests) run on a push when their paths change, unscanned.
 PYTHON_CI_JOB_PREFIX = "Integration Tests"
 FAILED_CONCLUSIONS = {"failure", "timed_out"}
 
@@ -96,14 +97,25 @@ SESSION_PERMISSIONS = {
 # The token this script labels issues `factory` with. It is never written to a vault.
 LABELING_PERMISSIONS = {"issues": "write"}
 RUBRIC_PATH = FACTORY_DIR / "rubrics" / "ci-triage.md"
+# The grader reads this description and the rubric, but not the kickoff, the transcript or
+# the final message, so the jobs the session was given are listed here too.
 TRIAGE_OUTCOME = (
-    "Every test failure in the listed jobs of run {run_id} that no open issue already tracks "
-    "has exactly one open issue in {repo} labeled {ci_failure_label} and one of "
-    "{classification_labels}: a comment on the existing issue when one covers its cause, "
-    "otherwise a new issue per failing test that names the test and the cells it failed in, "
-    "and gives the classification with its evidence. Infrastructure failures have no issue; "
-    "the final message names them."
+    "{workflow} run {run_id} in {repo} has been triaged. The session was given these failed "
+    "jobs (job ID, name):\n{jobs}{tracked}\n\n"
+    "Every failing test or failed check in the listed jobs, except an infrastructure failure, "
+    "is covered by exactly one open issue labeled {ci_failure_label} and one of "
+    "{classification_labels}: an existing issue for the same cause, commented on only with "
+    "something new, or a new issue per cause that names its tests, the listed cells they failed "
+    "in, and the evidence for its classification. Infrastructure failures get no issue or "
+    "comment.\n\n"
+    "Only the listed jobs are in scope ({scope}): no issue's Cells names another job, and no "
+    "comment is about one, even when the same test failed there."
 )
+TRIAGE_SCOPE = {
+    ALL_PLATFORMS_WORKFLOW: f"the nightly's `version-*` cells test other branches, not "
+    f"`{SCANNED_BRANCH}`",
+    PYTHON_CI_WORKFLOW: f"only Python CI's `{PYTHON_CI_JOB_PREFIX}` jobs are triaged",
+}
 
 # The line of the agent's final message that lists the jobs that failed on infrastructure,
 # which get no issue: `CI_TRIAGE_INFRA=[{"job_id": 123, "cause": "..."}]`.
@@ -376,12 +388,7 @@ def format_kickoff(
             "",
             "These jobs also failed, but every failing test their logs name is already tracked "
             "by an open ci-failure issue, so leave them alone:",
-            *(
-                f"- {failed_job.job_id}: {failed_job.name} (tracked by "
-                + ", ".join(f"#{number}" for number in sorted(set(failed_job.tracked_by.values())))
-                + ")"
-                for failed_job in tracked
-            ),
+            *(format_job_line(failed_job) for failed_job in tracked),
         ]
     partly_tracked = [failed_job for failed_job in to_triage if failed_job.tracked_by]
     if partly_tracked:
@@ -409,6 +416,39 @@ def format_kickoff(
     return "\n".join(lines)
 
 
+def format_job_line(failed_job: FailedJob) -> str:
+    """`- 123: Unit Tests (main, ...)`, with the issues that track it when every test is."""
+    line = f"- {failed_job.job_id}: {failed_job.name}"
+    if failed_job.is_tracked:
+        numbers = sorted(set(failed_job.tracked_by.values()))
+        line += " (tracked by " + ", ".join(f"#{number}" for number in numbers) + ")"
+    return line
+
+
+def format_triage_outcome(*, repo: str, run: dict[str, Any], failed_jobs: list[FailedJob]) -> str:
+    """Write the outcome description: the task as the grader sees it, with the jobs to triage
+    and the jobs to leave alone, since the grader doesn't see the kickoff."""
+    to_triage = [failed_job for failed_job in failed_jobs if not failed_job.is_tracked]
+    tracked = [failed_job for failed_job in failed_jobs if failed_job.is_tracked]
+    tracked_text = ""
+    if tracked:
+        tracked_text = (
+            "\n\nThese jobs also failed, but open issues already track every failing test in "
+            "them, so the session was told to leave them alone:\n"
+            + "\n".join(format_job_line(failed_job) for failed_job in tracked)
+        )
+    return TRIAGE_OUTCOME.format(
+        workflow=run["name"],
+        run_id=run["id"],
+        repo=repo,
+        jobs="\n".join(format_job_line(failed_job) for failed_job in to_triage),
+        tracked=tracked_text,
+        ci_failure_label=CI_FAILURE_LABEL,
+        classification_labels=", ".join(CLASSIFICATION_LABELS),
+        scope=TRIAGE_SCOPE[run["name"]],
+    )
+
+
 def start_triage_session(
     *,
     client: anthropic.Anthropic,
@@ -416,6 +456,7 @@ def start_triage_session(
     run: dict[str, Any],
     github_token: str,
     kickoff_text: str,
+    outcome_text: str,
     budget_cents: int,
 ) -> str:
     lock = json.loads(LOCK_FILE_PATH.read_text())
@@ -447,12 +488,7 @@ def start_triage_session(
             {"type": "user.message", "content": [{"type": "text", "text": kickoff_text}]},
             {
                 "type": "user.define_outcome",
-                "description": TRIAGE_OUTCOME.format(
-                    run_id=run["id"],
-                    repo=repo,
-                    ci_failure_label=CI_FAILURE_LABEL,
-                    classification_labels=", ".join(CLASSIFICATION_LABELS),
-                ),
+                "description": outcome_text,
                 "rubric": {"type": "text", "content": RUBRIC_PATH.read_text()},
                 "max_iterations": 2,
             },
@@ -536,9 +572,12 @@ def post_to_slack(*, token: str, channel: str, run: dict[str, Any], lines: list[
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=30) as response:
-        # chat.postMessage answers 200 even on failure; the error is in the body.
-        if not (body := json.load(response)).get("ok"):
-            print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+        body = json.load(response)
+    # chat.postMessage answers 200 even on failure; the error is in the body.
+    if not body.get("ok"):
+        print(f"Slack chat.postMessage failed: {body.get('error')}", file=sys.stderr)
+        return
+    print(f"posted to Slack channel {channel}, message ts {body.get('ts')}")
 
 
 def main() -> None:
@@ -564,7 +603,7 @@ def main() -> None:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print the jobs and the kickoff message, and start nothing",
+        help="Print the jobs, the kickoff message and the outcome description, and start nothing",
     )
     args = parser.parse_args()
 
@@ -624,9 +663,12 @@ def main() -> None:
             job_names=job_names,
         ),
     )
+    outcome_text = format_triage_outcome(repo=args.repo, run=run, failed_jobs=failed_jobs)
     if args.dry_run:
         print("dry run: would start a ci-triage session with this kickoff message:\n")
         print(kickoff_text)
+        print("\nand this outcome description, which the grader sees:\n")
+        print(outcome_text)
         summary.append("\nDry run: no session started.\n")
         write_step_summary(summary)
         return
@@ -646,6 +688,7 @@ def main() -> None:
         run=run,
         github_token=app_token.refresh(),
         kickoff_text=kickoff_text,
+        outcome_text=outcome_text,
         budget_cents=args.budget_cents,
     )
     print(f"session_id={session_id}")

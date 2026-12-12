@@ -8,8 +8,8 @@
       "sourceType": "github"
     },
     "daytona": {
-      "commit": "8188f86e21362eec49250ece96a49d9cd73107ea",
-      "computedHash": "d1f1ba40686af7e10272f7dfe8f6568a32fa153353d75ad2814636f32ff63f6e",
+      "commit": "bb89d79f887abee9545fd7bbad0f8253bad77734",
+      "computedHash": "5b93ecc8b27a53d53ae4e12eb4c0b58683b2e376e984ada1c3bcaa8ba0dfa07b",
       "skillPath": "skills/daytona/SKILL.md",
       "source": "daytona/skills",
       "sourceType": "github"
