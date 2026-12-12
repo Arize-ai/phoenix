@@ -4,7 +4,7 @@ description: Run open-source triage on Arize-ai/phoenix issues — classify type
 license: Apache-2.0
 metadata:
   author: oss@arize.com
-  version: "4.3.0"
+  version: "4.4.0"
   internal: true
 ---
 
@@ -33,6 +33,12 @@ Between stages 4 and 5, check whether the issue **already shipped** — see
 does, and it changes both the size and the gate.
 
 Never close an issue, never touch a pull request, never run git.
+
+Before stage 1, an issue from outside the team can be **normalized**: checked
+for a duplicate, typed, and split when it holds independent pieces of work. The
+procedure and the decision it returns are in
+[references/normalize.md](references/normalize.md). Follow it when asked to
+normalize an issue, or to test how normalization decides on a set of issues.
 
 ## Gate policies
 
