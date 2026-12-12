@@ -1,4 +1,8 @@
-import { createClient, type PhoenixClient } from "@arizeai/phoenix-client";
+import {
+  createClient,
+  HttpError,
+  type PhoenixClient,
+} from "@arizeai/phoenix-client";
 
 import { createOAuthFetch, hasOAuthCredentials } from "./authFetch";
 import type { PhoenixConfig } from "./config";
@@ -185,6 +189,10 @@ export async function resolveDatasetId({
 
     return datasets[0].id;
   } catch (error) {
+    // Network and HTTP failures keep their type, so the exit code and the server's reason survive.
+    if (error instanceof TypeError || error instanceof HttpError) {
+      throw error;
+    }
     throw new Error(
       `Failed to resolve dataset "${datasetIdentifier}": ${error instanceof Error ? error.message : String(error)}`
     );

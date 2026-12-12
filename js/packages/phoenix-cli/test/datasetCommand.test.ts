@@ -1219,3 +1219,447 @@ describe("dataset upload", () => {
     expect(typeof result.num_created_examples).toBe("number");
   });
 });
+
+describe("dataset export", () => {
+  const CSV_BODY = "id,input,output\n1,q,a\n";
+  const JSONL_BODY = '{"input":"q","output":"a"}\n';
+
+  it("defaults to the JSONL endpoint and writes the body verbatim to stdout", async () => {
+    const captured: { id?: string; count: number } = { count: 0 };
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ params, response }) => {
+        captured.count += 1;
+        captured.id = params.id;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.count).toBe(1);
+    expect(captured.id).toBe(DATASET_ID);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("hits the CSV endpoint with --format csv (case-insensitive)", async () => {
+    const captured = { count: 0 };
+    mock.server.use(
+      http.get("/v1/datasets/{id}/csv", ({ response }) => {
+        captured.count += 1;
+        return response(200).text(CSV_BODY);
+      })
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--format", "CSV", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.count).toBe(1);
+    expect(stdout).toHaveBeenCalledWith(CSV_BODY);
+  });
+
+  it("routes --format openai-ft to the nested jsonl endpoint", async () => {
+    const captured = { count: 0 };
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl/openai_ft", ({ response }) => {
+        captured.count += 1;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--format", "openai-ft", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.count).toBe(1);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("routes --format openai-evals to the nested jsonl endpoint", async () => {
+    const captured = { count: 0 };
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl/openai_evals", ({ response }) => {
+        captured.count += 1;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--format", "openai-evals", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.count).toBe(1);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("treats an empty dataset (200 with an empty body) as a successful empty export", async () => {
+    // An empty dataset version returns 200 with no body; openapi-fetch reports
+    // that as data: undefined, which must not be mistaken for a failure.
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text("")
+      )
+    );
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(stdout).toHaveBeenCalledWith("");
+    expect(io.stderr).not.toHaveBeenCalled();
+  });
+
+  it("propagates --version as the version_id query param", async () => {
+    const captured: { versionId?: string | null } = {};
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) =>
+        response(200).json({ data: [datasetVersion("v7")], next_cursor: null })
+      ),
+      http.get("/v1/datasets/{id}/csv", ({ request, response }) => {
+        captured.versionId = new URL(request.url).searchParams.get(
+          "version_id"
+        );
+        return response(200).text(CSV_BODY);
+      })
+    );
+    captureCliOutput();
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      [
+        "export",
+        DATASET_ID,
+        "--format",
+        "csv",
+        "--version",
+        "v7",
+        ...BASE_ARGS,
+      ],
+      { from: "user" }
+    );
+
+    expect(captured.versionId).toBe("v7");
+  });
+
+  it("writes to a file with --output and prints nothing to stdout", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/csv", ({ response }) =>
+        response(200).text(CSV_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "px-dataset-export-"));
+    const outPath = path.join(dir, "out.csv");
+
+    try {
+      await createDatasetCommand().parseAsync(
+        [
+          "export",
+          DATASET_ID,
+          "--format",
+          "csv",
+          "--output",
+          outPath,
+          ...BASE_ARGS,
+        ],
+        { from: "user" }
+      );
+
+      expect(fs.readFileSync(outPath, "utf-8")).toBe(CSV_BODY);
+      expect(stdout).not.toHaveBeenCalled();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits INVALID_ARGUMENT on an unsupported --format", async () => {
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", DATASET_ID, "--format", "xml", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.INVALID_ARGUMENT);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "Supported formats: csv, jsonl, openai-evals, openai-ft"
+    );
+  });
+
+  it("exits FAILURE when the dataset does not exist", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(404).text("Dataset not found")
+      )
+    );
+    const io = captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(["export", DATASET_ID, ...BASE_ARGS], {
+        from: "user",
+      })
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.FAILURE);
+    // The client throws on a 404 before the body is read; the server's reason still shows.
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "Error exporting dataset: Dataset not found (HTTP 404)"
+    );
+  });
+
+  it("shows the server's JSON reason for a rejected request", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", () =>
+        HttpResponse.json(
+          { detail: "Invalid dataset ID format: abc123" },
+          { status: 422 }
+        )
+      )
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(["export", DATASET_ID, ...BASE_ARGS], {
+        from: "user",
+      })
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      "Invalid dataset ID format: abc123 (HTTP 422)"
+    );
+  });
+
+  it("treats a GlobalID from the UI as an ID, not a name", async () => {
+    const globalId = Buffer.from("Dataset:103").toString("base64");
+    const captured: { id?: string } = {};
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ params, response }) => {
+        captured.id = params.id;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    captureCliOutput();
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", globalId, ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(captured.id).toBe(globalId);
+  });
+
+  it("rejects a --version that is not one of the dataset's versions", async () => {
+    let exported = false;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) =>
+        response(200).json({ data: [datasetVersion("v1")], next_cursor: null })
+      ),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) => {
+        exported = true;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", DATASET_ID, "--version", "v9", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.FAILURE}`);
+
+    expect(exported).toBe(false);
+    expect(String(io.stderr.mock.calls[0]?.[0])).toContain(
+      `Version "v9" not found in dataset "${DATASET_ID}"`
+    );
+  });
+
+  it("stops paging versions that never end and lets the export run", async () => {
+    let pages = 0;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) => {
+        pages += 1;
+        return response(200).json({ data: [], next_cursor: `cursor-${pages}` });
+      }),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--version", "v1", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(pages).toBe(100);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("stops paging versions when the server repeats a cursor", async () => {
+    let pages = 0;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/versions", ({ response }) => {
+        pages += 1;
+        return response(200).json({ data: [], next_cursor: "same" });
+      }),
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--version", "v1", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(pages).toBe(2);
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+  });
+
+  it("shows the server's reason when name resolution is rejected", async () => {
+    mock.server.use(
+      http.get("/v1/datasets", () =>
+        HttpResponse.json({ detail: "Invalid API key" }, { status: 401 })
+      )
+    );
+    const io = captureCliOutput();
+    mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", "my-dataset", ...BASE_ARGS],
+        { from: "user" }
+      )
+    ).rejects.toThrow("process.exit:");
+
+    expect(String(io.stderr.mock.calls.at(-1)?.[0])).toContain(
+      "Invalid API key (HTTP 401)"
+    );
+  });
+
+  it("treats --output - as stdout", async () => {
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) =>
+        response(200).text(JSONL_BODY)
+      )
+    );
+    captureCliOutput();
+    const stdout = vi
+      .spyOn(process.stdout, "write")
+      .mockImplementation(() => true);
+
+    await createDatasetCommand().parseAsync(
+      ["export", DATASET_ID, "--output", "-", ...BASE_ARGS],
+      { from: "user" }
+    );
+
+    expect(stdout).toHaveBeenCalledWith(JSONL_BODY);
+    expect(fs.existsSync("-")).toBe(false);
+  });
+
+  it("rejects an --output path it cannot write before downloading", async () => {
+    let requested = false;
+    mock.server.use(
+      http.get("/v1/datasets/{id}/jsonl", ({ response }) => {
+        requested = true;
+        return response(200).text(JSONL_BODY);
+      })
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "px-dataset-export-"));
+    try {
+      for (const [output, message] of [
+        [
+          path.join(dir, "missing", "out.jsonl"),
+          "--output directory does not exist",
+        ],
+        [dir, "is a directory"],
+      ]) {
+        const io = captureCliOutput();
+        mockProcessExit();
+        await expect(
+          createDatasetCommand().parseAsync(
+            ["export", DATASET_ID, "--output", output, ...BASE_ARGS],
+            { from: "user" }
+          )
+        ).rejects.toThrow(`process.exit:${ExitCode.INVALID_ARGUMENT}`);
+        expect(String(io.stderr.mock.calls.at(-1)?.[0])).toContain(message);
+      }
+      expect(requested).toBe(false);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits NETWORK_ERROR when name resolution cannot reach the server", async () => {
+    mock.server.use(http.get("/v1/datasets", () => HttpResponse.error()));
+    captureCliOutput();
+    const exitSpy = mockProcessExit();
+
+    await expect(
+      createDatasetCommand().parseAsync(
+        ["export", "my-dataset", ...BASE_ARGS],
+        {
+          from: "user",
+        }
+      )
+    ).rejects.toThrow(`process.exit:${ExitCode.NETWORK_ERROR}`);
+
+    expect(exitSpy).toHaveBeenCalledWith(ExitCode.NETWORK_ERROR);
+  });
+});
+
+function datasetVersion(versionId: string) {
+  return {
+    version_id: versionId,
+    description: null,
+    metadata: {},
+    created_at: "2026-01-01T00:00:00Z",
+  };
+}
