@@ -1,3 +1,4 @@
+import secrets
 from abc import ABC
 from collections.abc import Awaitable, Callable, Collection, Iterator
 from contextlib import contextmanager
@@ -93,7 +94,9 @@ class BearerTokenAuthBackend(HasTokenStore, AuthenticationBackend):
                 return None
             if (
                 (admin_secret := get_env_phoenix_admin_secret())
-                and token == admin_secret.get_secret_value()
+                and secrets.compare_digest(
+                    token.encode("utf-8"), admin_secret.get_secret_value().encode("utf-8")
+                )
                 and config.SYSTEM_USER_ID is not None
             ):
                 return AuthCredentials(), PhoenixSystemUser(UserId(config.SYSTEM_USER_ID))
@@ -167,7 +170,9 @@ class ApiKeyInterceptor(HasTokenStore, AsyncServerInterceptor):
                     break
                 if (
                     (admin_secret := get_env_phoenix_admin_secret())
-                    and token == admin_secret.get_secret_value()
+                    and secrets.compare_digest(
+                        token.encode("utf-8"), admin_secret.get_secret_value().encode("utf-8")
+                    )
                     and config.SYSTEM_USER_ID is not None
                 ):
                     return await method(request_or_iterator, context)
