@@ -1128,35 +1128,52 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
   outline-offset: 2px;
 }
 
-/* A parts list: one row per kind of source, numbered like the balloons in the
-   diagram above it. The rows share hairlines, like the rows of a table. */
+#content .px-home-reasons ul {
+  display: grid;
+  counter-reset: reason;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  column-gap: 1.75rem;
+  list-style: none;
+  padding: 0;
+}
+
+#content .px-home-reasons ul > li {
+  counter-increment: reason;
+  position: relative;
+  margin: 0;
+  padding-block: 1rem;
+  border-top: 1px solid var(--px-line-strong);
+  color: var(--px-t2);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+#content .px-home-reasons ul > li::before {
+  content: counter(reason, decimal-leading-zero);
+  position: absolute;
+  inset: 1.125rem auto auto 0;
+  background: none;
+  color: var(--px-accent);
+  font: 500 0.75rem/1.25rem var(--px-font-mono);
+}
+
+#content .px-home-reasons strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--px-t1);
+}
+
+/* One scrolling row of integrations per kind of source. */
 .px-home-parts {
   margin: 0.5rem 0;
 }
 
 .px-home-parts__row {
   display: grid;
-  grid-template-columns: 1.5rem 1fr;
-  align-items: center;
   row-gap: 0.5rem;
   padding: 0.75rem 0;
-  border-top: 1px solid var(--px-line);
-}
-
-.px-home-parts__row:last-of-type {
-  border-bottom: 1px solid var(--px-line);
-}
-
-.px-home-parts__balloon {
-  display: grid;
-  place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 1px solid var(--px-line-strong);
-  border-radius: var(--px-radius-pill);
-  font-family: var(--px-font-mono);
-  font-size: 0.625rem;
-  color: var(--px-t3);
 }
 
 .px-home-parts .px-home-parts__label {
@@ -1173,7 +1190,6 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
    pauses it; the copy is hidden from assistive technology and the tab order.
    With reduced motion, the copy goes away and the list wraps. */
 .px-home-parts__viewport {
-  grid-column: 2;
   overflow: hidden;
   mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
 }
@@ -1203,8 +1219,8 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
 .px-home-parts__items {
   display: flex;
   flex: none;
-  gap: 0.3125rem;
-  padding-right: 0.3125rem;
+  gap: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1232,32 +1248,38 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
   align-items: center;
   gap: 0.5rem;
   height: 2rem;
-  padding: 0 0.5rem 0 0.25rem;
-  border: 1px solid var(--px-line);
-  border-radius: var(--px-radius-md);
-  background: var(--px-surface);
+  padding: 0 0.25rem;
+  border: 0;
   color: var(--px-t1);
   font-size: 0.8125rem;
   font-weight: 400;
   text-decoration: none;
-  transition: border-color 120ms ease;
 }
 
 #content .px-home-parts a.px-home-part.px-home-part:hover {
-  border-color: var(--px-accent-line);
   color: var(--px-t1);
+  text-decoration: underline;
+  text-decoration-color: var(--px-line);
+  text-underline-offset: 0.25em;
 }
 
-/* The card art is a 16:9 dark panel with the mark in the middle. The key
-   shows only the middle, at a size where the mark fills it. */
+.px-home-part__name {
+  white-space: nowrap;
+}
+
+.px-home-parts--deploy {
+  margin-block: 1rem;
+}
+
+/* The card art is a 16:9 dark panel with a white mark in the middle. The key
+   shows only the middle, and a blend mode drops the panel so the mark sits
+   on the page by itself. */
 .px-home-part__mark {
   position: relative;
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.25rem;
+  height: 1.25rem;
   overflow: hidden;
-  border-radius: var(--px-radius-sm);
-  background: #151616;
 }
 
 .px-home-part__mark img {
@@ -1266,10 +1288,17 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
   left: 50%;
   width: auto;
   max-width: none;
-  height: 190%;
+  height: 160%;
   margin: 0;
   border-radius: 0;
   transform: translate(-50%, -50%);
+  filter: invert(1) brightness(1.1);
+  mix-blend-mode: multiply;
+}
+
+html.dark .px-home-part__mark img {
+  filter: invert(1) brightness(1.1) invert(1);
+  mix-blend-mode: screen;
 }
 
 #content .px-home-parts a.px-home-parts__more {
@@ -1304,9 +1333,6 @@ html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover 
     font-size: 1.5rem;
   }
 
-  .px-home-parts__viewport {
-    grid-column: 1 / -1;
-  }
 }
 
 /* A <Diagram> renders four iframes (two themes, two layouts) and Mintlify wraps

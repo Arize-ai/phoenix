@@ -34,10 +34,12 @@ Space is part of the design. A diagram that is correct but cramped looks unfinis
 - **Edges.** The ground is transparent, so content can start at the left edge of the canvas and line up with the page text. Use the same left edge for every column of content, and the same margin on the right. Put a 1 px stroke at x = 0.5 so that it is not cut.
 - **Gutters.** Keep at least 24 px between containers that sit side by side. A connector in a gutter is at least 20 px long and uses `--line`, not the faintest token. Its arrowhead stops 4 px from the target, and every connector in the diagram ends the same way.
 - **Size to content.** A container is as large as its content and padding, and no larger. Containers in one row share their top and bottom edges. A kicker sits about 10 px above its container.
+- **Balanced columns.** When containers in one row hold different amounts of content, make each as tall as the tallest one, and share the extra height among its cells, so each cell grows and the gaps between cells stay the same size in every container. Don't widen the gaps, and don't leave the extra height under the last cell. A one-line cell, such as a footer row, keeps its height. A connector between two of them meets both at their shared vertical center.
 - **No dead zones.** Do not leave an empty quadrant or a container with an empty half. If the layout leaves a hole, move or resize a container, or reduce the declared height.
 - **Short connectors.** Each connector has a clear start and end and touches what it connects. Do not route a long line through empty space to go back to an earlier container. Change the layout so that the flow reads left to right or top to bottom.
 - **Grid lines stop at text.** A grid line, a playhead or a lifeline never runs through a label. Break the line around the text.
 - **Sequences.** Order the lifelines so that each message joins two lifelines that are next to each other. If a participant takes part in only one phase, draw its lifeline only in that phase. Then messages in the other phases do not cross it.
+- **Marks.** Logos and icons have one size in the whole diagram: about 14 px high, in a fixed-width slot, in `--t2`, monochrome. A wide logo fits the slot width instead. Each mark has its name as a `<title>`, so a reader can find out what it is. Put each item in one place only: if a column lists a surface, no other column lists it again.
 - **Narrow layout.** The same rules apply at 340 px. Stack the containers at full width. Do not draw lines along the edge of the canvas.
 
 ## Borders and emphasis
@@ -56,10 +58,22 @@ Space is part of the design. A diagram that is correct but cramped looks unfinis
 ## Motion
 
 - Motion shows cause and effect: a playhead moves, a delay fills, a scope moves to the next target. Do not animate for decoration.
-- One loop of 8 to 12 seconds, then a hold of about 2.5 seconds on the last frame. The last frame shows the complete idea, because readers with reduced motion see only that frame.
+- Aim for 8 to 12 seconds, then hold the last frame for about 2.5 seconds. Allow more time for a workflow with retries or multiple passes. The last frame shows the complete idea, because readers with reduced motion see only that frame.
 - A moving item follows a gutter or a connector. It never passes over text or another chip, even for a moment. Plan its path when you plan the layout.
 - `update(t)` must be a pure function of `t`. Do not use timers, CSS transitions, or state kept between frames. Stills then match what readers see.
 - The runtime adds a 26 px pause control in the top-right corner. It scales with the drawing when the docs column is narrower than the declared width (about 528 px at a 1280 px window). Keep the top-right 30 × 30 px of each layout empty, kickers included, and move content down in a layout where it would overlap.
+
+### Loops with return paths
+
+Use [the AI engineering ring](../assets/diagrams/ai-engineering-ring.html) as a reference when a workflow can return to a previous step before it completes a lap.
+
+- Make the route readable while paused. Give the two phases distinct headings and align the divider with parallel cuts in the ring. Mirror the cuts so their widths match.
+- Use flat fills for the top and side faces. Keep blocks stationary. If a dot grid helps show the drawing plane, use one pattern across the canvas and keep the labels legible.
+- Measure the space between a return arrow and the visible inner rim after projection. A smaller ellipse leaves less space at the top and bottom than at the sides. Offset each point along the rim's normal and aim the arrowhead along the final segment.
+- Hold each step long enough to read its name. The ring uses 0.6 seconds. Highlight all visible faces and the corresponding label. Keep the number legible against the active fill.
+- Light the direction markers in order. Trace the route to the next step and keep the completed path visible. On a retry, fade only the part that the agent repeats.
+- Show the effect of finishing a lap. In the ring, the deployment label lights at the crossing, then the agent gains a layer and its performance meter advances.
+- Review both themes and layouts in the docs column. Capture the start, a handoff, each retry, the deployment, and the final hold. Watch a complete replay to check that the trace resets and the labels stay still.
 
 ## Accessibility
 

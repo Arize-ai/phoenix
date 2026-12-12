@@ -6,25 +6,24 @@ sidebarTitle: "Welcome"
 import Diagram from "/docs/snippets/diagram.mdx";
 
 <div className="px-home-hero">
-  <p className="px-home-hero__headline">Build a better agent using best practices.</p>
-  <p className="px-home-hero__lead">Phoenix is an open-source platform to trace, evaluate, and test AI agents. Trace each run of your agent. Evaluate the live traffic, and save the runs that fail as dataset examples. Try a fix in an experiment, test it in CI, and ship it. Continuous evaluation, and feedback from your users and agents, keep your agent improving.</p>
+  <p className="px-home-hero__headline">Build better agents using best practices.</p>
+  <p className="px-home-hero__lead">Phoenix is an open-source platform to trace, evaluate, and test AI agents. Trace every agent run, and score it with evaluators, human annotation, and user feedback. Save the runs that fail as dataset examples, then run an experiment to evaluate a change to your agent on them. Ship the change when it passes. The evaluators keep scoring new traffic, so you see whether each change helped.</p>
   <div className="px-home-hero__actions">
     <a className="px-home-button px-home-button--primary" href="/docs/phoenix/get-started">Start Phoenix</a>
-    <a className="px-home-button" href="/docs/phoenix/integrations/developer-tools/coding-agents">Connect your coding agent</a>
+    <a className="px-home-button" href="/docs/phoenix/self-hosting">Self-host Phoenix</a>
   </div>
 </div>
 
-<Diagram name="agent-lifecycle" title="The agent lifecycle in Phoenix: production and development" wide="680x260" narrow="340x660" version="827d1dd2d130c1a3" />
+<Diagram name="ai-engineering-ring" title="The AI engineering loop in Phoenix" wide="680x336" narrow="340x528" version="9935531754e0370f" />
 
-## Send traces from your stack
+## Send traces from your agent
 
-Phoenix collects traces over OpenTelemetry. Add the OpenInference instrumentor for your framework or model provider, in Python, TypeScript, Java, Go, or .NET, and your agent sends each run to Phoenix as a trace. Coding agents and harnesses such as Claude Code, Codex, and Cursor send each turn through tracing hooks. As the traces arrive, project evaluators score them, so the problematic traces stand out. Save those traces as dataset examples, test a fix in an experiment, and ship the change that makes your agent better.
+Add the [OpenInference](/docs/phoenix/resources/openinference) instrumentor for your framework or model provider in Python, TypeScript, Java, Go, or .NET. Each agent run appears in Phoenix as a [trace](/docs/phoenix/tracing/llm-traces). For coding agents such as Claude Code, Codex, and Cursor, use tracing hooks to capture each turn.
 
-<Diagram name="home-trace-sources" title="How traces and evaluations in Phoenix feed improvements back to your agent" wide="680x377" narrow="340x677" version="bf93c1ecdd150a80" />
+<Diagram name="agent-connect" title="How your agents connect to Phoenix, and what Phoenix provides" wide="680x339" narrow="340x797" version="103c1e6ac0b5be6e" />
 
 <div className="px-home-parts">
   <div className="px-home-parts__row">
-    <span className="px-home-parts__balloon" aria-hidden="true">1</span>
     <p className="px-home-parts__label">Agent frameworks</p>
     <div className="px-home-parts__viewport">
     <div className="px-home-parts__marquee">
@@ -156,7 +155,6 @@ Phoenix collects traces over OpenTelemetry. Add the OpenInference instrumentor f
     </div>
   </div>
   <div className="px-home-parts__row">
-    <span className="px-home-parts__balloon" aria-hidden="true">2</span>
     <p className="px-home-parts__label">Model providers</p>
     <div className="px-home-parts__viewport">
     <div className="px-home-parts__marquee px-home-parts__marquee--reverse">
@@ -264,7 +262,6 @@ Phoenix collects traces over OpenTelemetry. Add the OpenInference instrumentor f
     </div>
   </div>
   <div className="px-home-parts__row">
-    <span className="px-home-parts__balloon" aria-hidden="true">3</span>
     <p className="px-home-parts__label">Coding agents and app builders</p>
     <div className="px-home-parts__viewport">
     <div className="px-home-parts__marquee">
@@ -368,7 +365,7 @@ Phoenix collects traces over OpenTelemetry. Add the OpenInference instrumentor f
 
 ## What you can do with Phoenix
 
-Start with tracing. Add evaluators, datasets, and tests when you need them.
+Start with tracing. Add evaluations and experiments when you need them.
 
 <div className="px-home-features">
 
@@ -383,9 +380,9 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
       </video>
     </Frame>
 
-    A trace records one run of your application step by step: model calls, retrieval, tool calls, and your own code. Use traces to find where a run went wrong and where its time and tokens went. Phoenix receives traces over OpenTelemetry (OTLP), with auto-instrumentation for popular frameworks, model providers, and languages.
+    A trace records one run of your agent step by step: model calls, retrievals, tool calls, and your own code. Open a trace to find the step where a run went wrong, and where its time and tokens went.
 
-    Phoenix groups the traces of one conversation into a session, and adds up the token cost of each trace, session, and project.
+    Phoenix groups the traces of one conversation into a [session](/docs/phoenix/tracing/llm-traces/sessions), so you can follow a multi-turn conversation from start to end. It also adds up the token cost of each trace, session, and project.
 
     - [Set up tracing](/docs/phoenix/get-started/get-started-tracing)
     - [Observe your agent](/docs/phoenix/tracing/llm-traces)
@@ -396,9 +393,14 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
 
   <Tab title="Evaluation" icon="scale-balanced">
 
-    <Diagram name="project-evaluator-annotations" title="Project evaluators save annotations on new traffic, and you monitor the annotations" wide="680x428" narrow="340x630" version="214cc9541a183ae6" />
+    <Frame caption="A project evaluator is added to a support agent, then its annotations arrive on new traces, its failures are filtered, and its score is charted over time">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="In the support-agent project, the Evaluators tab lists LLM and code project evaluators. Add evaluator offers new LLM, code, and decision evaluators and a gallery of built-in evaluators. The built-in correctness evaluator is customized: its target changes between span, trace, and session, its sampling goes to 25%, and its span filter adds metadata['channel'] == 'chat'. On the Traces tab, a new trace gets a correctness span annotation and then a concise-answer trace annotation, with the judge's label and explanation. On the Spans tab, the filter annotations['correctness'].label == 'incorrect' lists the failed replies. The page of the correctness evaluator charts its mean score over the last hour." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/project-evaluators-walkthrough.mp4" type="video/mp4" />
+        A built-in correctness evaluator is added to the support-agent project with a target, a filter, and a sampling rate. New traces get its annotations, a filter lists the incorrect replies, and the evaluator page charts its score over time.
+      </video>
+    </Frame>
 
-    Add project evaluators on the **Evaluators** tab of a project. Each one is an LLM, code, or decision evaluator. It checks spans, traces, or sessions, and its filter and sampling rate select which ones. When new data arrives, each evaluator saves its result as an annotation on the span, trace, or session. An annotation has a label, a score, or both. To find failures, filter the **Spans**, **Traces**, or **Sessions** tab by an annotation. To follow each score over time, open the **Metrics** tab of the project.
+    A project evaluator scores new spans, traces, or sessions as they arrive. It can be an LLM, code, built-in, or decision evaluator, and its filter and sampling rate choose what it scores. It saves each result as an [annotation](/docs/phoenix/tracing/concepts-tracing/annotations-concepts): a label, a score, or both. People add annotations too. Reviewers label traces in the UI with [human annotation](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui), and your application logs [user feedback](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback), such as a thumbs-down, on the span that produced the answer. Filter spans, traces, or sessions by any annotation to find the failures, and follow each score over time on the page of its evaluator or on the **Metrics** tab of the project.
 
     - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators)
     - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview)
@@ -413,7 +415,7 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
       <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments-2026-12.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
     </Frame>
 
-    An experiment runs one version of your application over every example in a dataset and evaluates each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
+    A dataset holds the examples that your agent must handle, such as the traces that failed in production. An experiment runs one version of your agent over every example and evaluates each output. Compare two experiments to see how much a change to your agent moved each score, and which examples it fixed or broke.
 
     - [Run experiments](/docs/phoenix/get-started/get-started-experiments)
     - [Experiments overview](/docs/phoenix/datasets-and-experiments/overview-datasets)
@@ -430,7 +432,7 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
       </video>
     </Frame>
 
-    The playground runs prompt versions side by side over a dataset and evaluates each answer with the dataset's evaluators. Each saved change is a new version, and a tag such as `production` marks the version your application loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
+    The playground runs prompt versions side by side over a dataset, and the dataset evaluators score each answer. Each saved change to a prompt is a new version, and a tag such as `production` marks the version that your agent loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
 
     - [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground)
     - [Tag a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt)
@@ -438,13 +440,13 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
 
   </Tab>
 
-  <Tab title="CI tests" icon="list-check">
+  <Tab title="Evaluation tests" icon="list-check">
 
     <Frame caption="Six test runs of a support agent, recorded as experiments">
       <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs-2026-12.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
     </Frame>
 
-    Run your evaluations in CI on each code change. Write them as pytest, Vitest, or Jest tests, or test an agent with [Harbor](https://harborframework.com/). Harbor runs each task several times in a fresh sandbox and grades the files, data, and services that the agent left behind. Phoenix records each run as an experiment, so you see whether a change raised or lowered the scores. A failed test, or a pass rate below your threshold, fails the CI job.
+    Write your evaluations as tests and run them whenever you change your agent: on your laptop, on a schedule, or in CI before you ship. Write the tests with pytest, Vitest, or Jest, or run your agent on tasks with [Harbor](https://harborframework.com/). Harbor runs each task several times in a fresh sandbox and grades the files, data, and services that the agent left behind. Phoenix records each test run as an experiment, so you see whether a change raised or lowered the scores. A failed test, or a pass rate below your threshold, fails the CI job.
 
     - [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview)
     - [pytest](/docs/phoenix/evaluation/integrations/pytest)
@@ -455,14 +457,14 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
 
   <Tab title="Agents" icon="robot">
 
-    <Frame caption="PXI finding what a support agent's failed answers have in common">
-      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the support-agent project, a user asks PXI which answers failed correctness. PXI runs two queries, then reports 28 incorrect answers from 13 questions in three patterns and suggests a fix." width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-investigates-16x10.mp4" type="video/mp4" />
-        PXI answers a question about the failed answers of a support agent
+    <Frame caption="PXI finding what a support agent's failed answers have in common, then saving the policy failures to a dataset">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the traces of the support-desk project, a user asks PXI which answers failed correctness and what they have in common. PXI queries the traces, then reports that 14 of 44 answers failed: 8 policy answers skipped the search_policy tool, and 6 order answers contradicted the lookup_order result. It suggests a next step. The user asks PXI to save the 8 policy failures to a new dataset. PXI shows the script that it will run and asks for approval. The user accepts, and PXI creates the dataset with 8 examples." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-failed-answers-walkthrough.mp4" type="video/mp4" />
+        PXI finds what the failed answers of a support agent have in common, then saves the policy failures to a dataset after the user approves
       </video>
     </Frame>
 
-    PXI, the agent built into Phoenix, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the MCP server built into Phoenix, or install the `px` CLI. The MCP server can do everything that the Phoenix REST API can do.
+    [PXI](/docs/phoenix/pxi), the in-app agent, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the [MCP server](/docs/phoenix/integrations/mcp) built into Phoenix, or install the [`px` CLI](/docs/phoenix/integrations/developer-tools/cli). The MCP server can do everything that the Phoenix REST API can do.
 
     - [Use PXI](/docs/phoenix/pxi)
     - [Connect your coding agent](/docs/phoenix/integrations/developer-tools/coding-agents)
@@ -474,44 +476,92 @@ Start with tracing. Add evaluators, datasets, and tests when you need them.
 
 </div>
 
-## Run Phoenix where your data lives
+## Run Phoenix Anywhere
 
-Phoenix is one container with a SQLite or PostgreSQL database. Every feature is free to self-host, including single sign-on, roles, and data retention policies. Your data stays on your infrastructure, and Phoenix can run without internet access.
+Phoenix is a container-based service that stores its data in a SQL database, SQLite or PostgreSQL. Run it on your laptop, in Docker, or on Kubernetes. Every feature is free to [self-host](/docs/phoenix/self-hosting), including single sign-on, roles, and data retention policies. Your data stays on your infrastructure, and Phoenix can run without internet access.
 
-<div className="px-home-parts">
-  <div className="px-home-parts__items">
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/docker">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/docker.avif" alt="" /></span>
-      <span className="px-home-part__name">Docker</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/kubernetes.avif" alt="" /></span>
-      <span className="px-home-part__name">Kubernetes</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes-helm">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/helm.avif" alt="" /></span>
-      <span className="px-home-part__name">Helm</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/aws.avif" alt="" /></span>
-      <span className="px-home-part__name">AWS</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/azure">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" alt="" /></span>
-      <span className="px-home-part__name">Azure</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/google-cloud-run">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/googlecloud.avif" alt="" /></span>
-      <span className="px-home-part__name">Cloud Run</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/railway">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/railway.avif" alt="" /></span>
-      <span className="px-home-part__name">Railway</span>
-    </a>
-    <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/render">
-      <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/render.avif" alt="" /></span>
-      <span className="px-home-part__name">Render</span>
-    </a>
+<div className="px-home-parts px-home-parts--deploy">
+  <div className="px-home-parts__row">
+    <div className="px-home-parts__viewport">
+    <div className="px-home-parts__marquee">
+      <div className="px-home-parts__items">
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/terminal">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/python.avif" alt="" /></span>
+          <span className="px-home-part__name">Python</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/docker">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/docker.avif" alt="" /></span>
+          <span className="px-home-part__name">Docker</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/kubernetes.avif" alt="" /></span>
+          <span className="px-home-part__name">Kubernetes</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes-helm">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/helm.avif" alt="" /></span>
+          <span className="px-home-part__name">Helm</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/aws.avif" alt="" /></span>
+          <span className="px-home-part__name">AWS</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/azure">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" alt="" /></span>
+          <span className="px-home-part__name">Azure</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/google-cloud-run">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/googlecloud.avif" alt="" /></span>
+          <span className="px-home-part__name">Cloud Run</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/railway">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/railway.avif" alt="" /></span>
+          <span className="px-home-part__name">Railway</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/render">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/render.avif" alt="" /></span>
+          <span className="px-home-part__name">Render</span>
+        </a>
+      </div>
+      <div className="px-home-parts__items px-home-parts__items--copy" aria-hidden="true">
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/terminal" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/python.avif" alt="" /></span>
+          <span className="px-home-part__name">Python</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/docker" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/docker.avif" alt="" /></span>
+          <span className="px-home-part__name">Docker</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/kubernetes.avif" alt="" /></span>
+          <span className="px-home-part__name">Kubernetes</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes-helm" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/helm.avif" alt="" /></span>
+          <span className="px-home-part__name">Helm</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/aws.avif" alt="" /></span>
+          <span className="px-home-part__name">AWS</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/azure" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" alt="" /></span>
+          <span className="px-home-part__name">Azure</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/google-cloud-run" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/googlecloud.avif" alt="" /></span>
+          <span className="px-home-part__name">Cloud Run</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/railway" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/railway.avif" alt="" /></span>
+          <span className="px-home-part__name">Railway</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/render" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/render.avif" alt="" /></span>
+          <span className="px-home-part__name">Render</span>
+        </a>
+      </div>
+    </div>
+    </div>
   </div>
 </div>
 
@@ -529,9 +579,26 @@ For a managed platform, use Arize AX. It reads the same OpenTelemetry and OpenIn
   </Card>
 </CardGroup>
 
+## Why Arize Phoenix?
+
+Phoenix is built and backed by [Arize AI](https://arize.com/phoenix/), a leader in agent observability and tracing. The same team created and maintains [OpenInference](/docs/phoenix/resources/openinference).
+
+<div className="px-home-reasons">
+
+- **Fully open source** Read the [full source](https://github.com/Arize-ai/phoenix) to understand Phoenix end to end, fork it under [ELv2](/docs/phoenix/self-hosting/license), and [contribute fixes](https://github.com/Arize-ai/phoenix/blob/main/CONTRIBUTING.md).
+- **Vendor agnostic** Switch [model providers or agent frameworks](/docs/phoenix/integrations) without changing your observability platform.
+- **Free to self-host** [Run all of Phoenix](/docs/phoenix/self-hosting) on your own infrastructure with no license servers or feature gates.
+- **Built for coding agents** Connect [Claude Code, Codex, or Cursor](/docs/phoenix/integrations/developer-tools/coding-agents) to Phoenix to inspect a failed trace, propose a fix, and test it on real examples.
+- **Your data stays under your control** Choose [where to store your traces](/docs/phoenix/self-hosting/security/privacy) and [how long to keep them](/docs/phoenix/settings/data-retention).
+- **Built on open standards** Keep your existing [OpenTelemetry instrumentation](/docs/phoenix/tracing/llm-traces) when you adopt Phoenix.
+- **Async trace uploads** With [batching enabled](/docs/phoenix/production-guide#enable-batch-processing), your agents keep running while traces upload in the background.
+- **Always shipping** We continually ship [new versions and integrations](/docs/phoenix/release-notes) so you can adopt new models and frameworks as they emerge.
+
+</div>
+
 ## Learn the workflow
 
-Phoenix Academy follows Wonder Toys, a shopping assistant agent, from its first trace to a tested change. Or go straight to a quickstart.
+Phoenix Academy follows Wonder Toys, a shopping assistant agent, from its first trace to a tested change that is ready to ship. Or go straight to a quickstart.
 
 <CardGroup cols={2}>
   <Card title="Phoenix Academy" icon="graduation-cap" href="/docs/phoenix/learn" horizontal>
@@ -544,6 +611,6 @@ Phoenix Academy follows Wonder Toys, a shopping assistant agent, from its first 
     Add a project evaluator to new traffic
   </Card>
   <Card title="Run experiments" icon="flask" href="/docs/phoenix/get-started/get-started-experiments" horizontal>
-    Compare two versions on one dataset
+    Compare two versions of your agent on one dataset
   </Card>
 </CardGroup>
