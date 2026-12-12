@@ -3,9 +3,14 @@ title: "How tracing works"
 
 ---
 
-<Frame caption="The phoenix server is collector of traces over OTLP">
-  <img src="https://storage.googleapis.com/arize-assets/phoenix/assets/images/deployment.png" alt="Instrumented LLM applications send OpenTelemetry traces to the Phoenix server" />
-</Frame>
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Your application creates a span for each operation, and exports each span to the Phoenix server over OTLP after the span ends.
+
+<Diagram name="otlp-export" title="How spans travel from your app to Phoenix over OTLP" wide="680x252" narrow="340x552" version="5af8960c0b9074a4" />
+
+A span is open while its operation runs. A parent span ends after its child spans, so Phoenix usually receives the child spans before the root span.
+
 ## Instrumentation
 
 In order for an application to emit traces for analysis, the application must be **instrumented**. Your application can be **manually** instrumented or be **automatically** instrumented.\
@@ -22,7 +27,7 @@ The Phoenix server is a collector and a UI that helps you troubleshoot your appl
 
 ## OpenTelemetry Protocol
 
-OpenTelemetry Protocol (or OTLP for short) is the means by which traces arrive from your application to the Phoenix collector. Phoenix currently supports OTLP over HTTP.
+OpenTelemetry Protocol (or OTLP for short) is the means by which traces arrive from your application to the Phoenix collector. Phoenix supports OTLP over HTTP and OTLP over gRPC. By default, Phoenix receives OTLP over HTTP on port 6006 at `/v1/traces`, and OTLP over gRPC on port 4317.
 
 ## Next steps
 

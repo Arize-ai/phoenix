@@ -3,6 +3,8 @@ title: "Prompts"
 description: What a Phoenix prompt contains, and how templates, versions, tags, formats, tools, and response formats fit together.
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 ## Prompt
 
 In general use, a prompt is the content you send to an LLM, such as the text you send to OpenAI's gpt-4. Phoenix expands this definition. In Phoenix, a **prompt** is everything that you need to invoke an LLM:
@@ -39,15 +41,15 @@ Each time you save a prompt in Phoenix, Phoenix saves a snapshot of it as a **pr
 
 For each prompt version, Phoenix records the author and the date when the version was saved.
 
-Git tracks changes to code with commit SHAs. In the same way, Phoenix tracks each change to a **prompt** with a `prompt_id`.
+Git tracks changes to code with commit SHAs. In the same way, Phoenix tracks each change to a **prompt** with a prompt version ID (`prompt_version_id`).
 
-<Frame caption="Prompt version tags">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/prompt_version_tags.png" alt="A prompt has multiple versions that can be assigned environment tags" />
-</Frame>
+Your code can pull a prompt version by its ID, by a tag, or as the latest version of the prompt. A pull by version ID always returns the same version. A pull for the latest version returns the version that was saved last.
+
+<Diagram name="prompt-tags" title="What code gets when it pulls a prompt by version ID, by tag, or the latest version" wide="680x272" narrow="340x405" version="65ad36809cabca89" />
 
 ## Prompt Version Tag
 
-A prompt version **tag** is a label on a specific prompt version. Tags let you control when and where a prompt version is deployed. A tag marks a version as important, and the tagged version does not change. Because of this, you can refer to it later with confidence.
+A prompt version **tag** is a label on a specific prompt version. Tags let you control when and where a prompt version is deployed. A tag points to one version of a prompt at a time. You can move the tag to a different version, and a pull by that tag then returns the new version. The content of a prompt version does not change after Phoenix saves it. Because of this, you can refer to a tagged version with confidence.
 
 Applications often move through different environments before they go live, for example:
 

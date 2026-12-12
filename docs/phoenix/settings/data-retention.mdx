@@ -1,6 +1,9 @@
 ---
 title: "Data Retention"
 ---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
 By default Phoenix will store and preserve all your data and data retention is entirely under your control. However in production environments there might be good reasons to purge older data.
 
 Similar to data retention being infinite by default, Phoenix also does not gate the deletion of the data. If you no longer need certain projects, traces, datasets, experiments, or prompts, you can delete these resources through the UI as well as through the REST API.
@@ -9,9 +12,9 @@ Similar to data retention being infinite by default, Phoenix also does not gate 
 
 In Phoenix 9.0 or greater you can automatically purge traces from projects by configuring a retention policy. Retention policies can be either time based or trace count based.
 
-<Frame caption="A retention policy starts deleting traces that are outside of the retention window">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/654ba32c-image.jpeg" alt="Retention windows determine which traces are kept and deleted during scheduled sweeps" />
-</Frame>
+<Diagram name="data-retention" title="The retention sweep checks every hour and deletes traces on the policy's schedule" wide="680x296" narrow="340x308" version="401cee317b1269d4" />
+
+A background sweep checks the retention policies at the start of every hour, in UTC. A policy deletes traces only at an hour that its schedule matches. Between those hours, traces that are past the limit stay in the database. When a policy runs, it deletes the traces that its rule matches, in batches of up to 1,000 traces. A max days rule matches traces whose start time is older than that number of days. The diagram shows the `Default` policy with an example rule of 30 days.
 
 By default Phoenix comes with 1 project retention policy called `Default`. Every project in your instance is associated with this retention policy unless specified otherwise. The `Default` policy also specifies 0 days, which is equal to "Indefinite" retention.
 
@@ -42,8 +45,8 @@ docker run -e PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=30 arizephoenix/phoenix
 **Important Notes:**
 - This setting only affects the default retention policy that applies to all projects
 - Individual projects can still override this setting through the Phoenix UI
-- Changes to this environment variable will update the default policy for new projects but won't affect existing project-specific policies
-- The cleanup runs on a scheduled basis (weekly by default) as configured in the retention policy
+- Phoenix reads this variable only when it creates the `Default` policy, at the first start with a new database. Later changes to the variable have no effect. To change an existing `Default` policy, edit it in the Phoenix UI
+- The cleanup runs on the schedule of the retention policy. The `Default` policy schedule is `0 0 * * 0`: every Sunday at 00:00 UTC
 
 <Frame caption="By default phoenix retains all the data you send it">
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/2a8882f0-image.jpeg" alt="Phoenix project retention policy settings and storage usage" />
@@ -59,7 +62,7 @@ A policy is made up of:
 
 * **name** - a human friendly name for others to understand it (e.g. "one week")
 * **rule** - number of max days and or number of traces that will cause traces to be purged
-* **schedule** - a CRON schedule for when the policy will be enforced. It's recommended to do it during non-business hours for the least amount of disruption (if there is any)
+* **schedule** - a CRON schedule for when the policy will be enforced. The schedule is in UTC. The minute field must be `0`, and the day-of-month and month fields must be `*`. It's recommended to do it during non-business hours for the least amount of disruption (if there is any)
 
 Once you have created a policy you can go to the project config and associate the policy to the project. You must be an admin to perform this action.
 

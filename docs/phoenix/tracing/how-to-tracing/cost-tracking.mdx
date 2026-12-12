@@ -2,7 +2,9 @@
 title: "Cost Tracking"
 ---
 
-Phoenix allows you to track token-based costs for LLM, decision-model, and embedding runs automatically. The costs are calculated from token counts and model pricing data, then rolled up to the trace and project level for comprehensive cost analysis.
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Phoenix allows you to track token-based costs for LLM, decision-model, and embedding runs automatically. The costs are calculated from token counts and model pricing data, then rolled up to trace, session, experiment, and project costs.
 
 In most cases it is simplest to let Phoenix handle cost calculation using its built-in model pricing table. When custom pricing is required, you can create custom cost configurations in Settings > Models.
 
@@ -150,6 +152,10 @@ For models with complex pricing structures, you can configure detailed token pri
 * **Provider Matching**: Match models by provider to avoid naming conflicts
 
 ## Viewing cost data
+
+Phoenix calculates the cost of each LLM, decision, and embedding span when it ingests the span, and stores it. For each token type, such as Prompt and Completion, Phoenix multiplies the token count by the model price for that type. The span cost is the sum of these values. Other spans, such as agent and tool spans, have no cost of their own. Trace, session, experiment, and project costs are sums of the stored span costs, so a span cost counts in all of them as soon as Phoenix stores it.
+
+<Diagram name="cost-rollup" title="How span costs add up to trace, session, and project costs" wide="680x256" narrow="340x494" version="77ac50f7e3b9fdbc" />
 
 Once configured, Phoenix automatically displays cost information throughout the interface:
 

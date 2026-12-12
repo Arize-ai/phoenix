@@ -138,7 +138,7 @@ Pull a prompt by version ID to get the content of a prompt at a specific point i
     import { getPrompt } from "@arizeai/phoenix-client/prompts";
 
     const promptByVersionId = await getPrompt({ prompt: { versionId: "b5678" } })
-    // ^ the latest version of the prompt with Id "a1234"
+    // ^ the prompt version with ID "b5678"
     ```
 
   </Tab>
@@ -180,7 +180,7 @@ Pull a prompt by tag to use a specific prompt version automatically in an enviro
     import { getPrompt } from "@arizeai/phoenix-client/prompts";
 
     const promptByTag = await getPrompt({ prompt: { tag: "staging", name: "my-prompt" } });
-    // ^ the specific prompt version tagged "production", for prompt "my-prompt"
+    // ^ the specific prompt version tagged "staging", for prompt "my-prompt"
     ```
 
   </Tab>

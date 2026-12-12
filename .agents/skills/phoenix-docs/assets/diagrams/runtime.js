@@ -53,9 +53,16 @@
   const PAUSE_ICON = '<svg viewBox="0 0 12 12"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
   const PLAY_ICON = '<svg viewBox="0 0 12 12"><path d="M3 1.6v8.8a.6.6 0 0 0 .9.5l7-4.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5z"/></svg>';
 
-  // Waits for the fonts, so text measured in build() has its final width.
+  // A face starts to load only when text uses it, and build() measures text
+  // before any is drawn, so document.fonts.ready alone resolves too early.
+  // Loading each face first gives measured text its final width.
+  const FACES = ['400 13px "Geist"', '500 13px "Geist"', '400 11px "Geist Mono"', '500 11px "Geist Mono"'];
+
   function start(options) {
-    document.fonts.ready.then(() => init(options));
+    Promise.all(FACES.map((face) => document.fonts.load(face)))
+      .catch(() => [])
+      .then(() => document.fonts.ready)
+      .then(() => init(options));
   }
 
   function init({ duration, hold = 2.5, build }) {

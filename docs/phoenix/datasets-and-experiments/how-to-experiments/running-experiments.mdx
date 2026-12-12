@@ -3,6 +3,8 @@ title: "Run experiments via the SDK"
 description: "Run a task and evaluators against a dataset in code with the Phoenix client, in Python or TypeScript."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 Run an experiment in code: load a dataset, define a task and evaluators, and run the task on every example. Phoenix records the outputs and scores as an experiment on the dataset.
 
 ## Setup
@@ -343,7 +345,9 @@ await resumeExperiment({
 
 When a resume replaces an errored run, the run keeps its ID, but any LLM or code evaluations attached to it are discarded, since they were scored against the failed output, and your evaluators score the run again on the new output. Human annotations on the run are kept. This behavior requires a Phoenix server of 20.21.3 or later.
 
-If every task finished but some evaluations are missing or failed, use `resume_evaluation` instead. It matches each evaluator to existing evaluations by name and runs it only on the runs that do not yet have a successful one, which makes it the cheapest way to add a new evaluator to a finished experiment or to retry after an evaluator outage. By contrast, `evaluate_experiment` scores every run again and overwrites any evaluation of the same name.
+If every task finished but some evaluations are missing or failed, use `resume_evaluation` instead. It matches each evaluator to existing evaluations by name and runs it only on the runs that do not yet have a successful one, which makes it the cheapest way to add a new evaluator to a finished experiment or to retry after an evaluator outage. `resume_evaluation` skips runs that have a task error. To run a failed task again, use `resume_experiment`. By contrast, `evaluate_experiment` scores every run again, including runs that have a task error, and overwrites any evaluation of the same name. It does not run the task, so a missing run stays missing.
+
+<Diagram name="experiment-resume" title="Which runs and evaluations resume_experiment, resume_evaluation, and evaluate_experiment touch" wide="680x262" narrow="340x534" version="65bc13717b4fe087" />
 
 <Tabs>
 <Tab title="Python" icon="python">

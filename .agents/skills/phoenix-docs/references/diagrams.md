@@ -26,10 +26,38 @@ The diagram reads as part of the page, not as a picture placed on it.
 6. **Real vocabulary.** Use the product terms in [terminology.md](terminology.md) and the shapes that the app uses: a tree of span rows with kind chips, an annotation chip, a tag. Use the same numbers and defaults as the page.
 7. **Sized for the column.** The wide layout is 680 px wide and shows at 1:1 in the docs column. The narrow layout is 340 px wide, for phones. Text is never scaled below its role size. Each diagram declares both sizes.
 
+## Layout
+
+Space is part of the design. A diagram that is correct but cramped looks unfinished next to the page text.
+
+- **Padding.** Keep at least 16 px between content and the edge of a container, on every side. A row keeps 16 px at its sides and is about 28 px high, like the span rows in the app. A chip keeps at least 8 px on each side of its text. Size chips and columns from the text that they hold: measure it with `getComputedTextLength()`, and use the widest value that the shape holds at any time. Never use a fixed width for text that changes.
+- **Edges.** The ground is transparent, so content can start at the left edge of the canvas and line up with the page text. Use the same left edge for every column of content, and the same margin on the right. Put a 1 px stroke at x = 0.5 so that it is not cut.
+- **Gutters.** Keep at least 24 px between containers that sit side by side. A connector in a gutter is at least 20 px long and uses `--line`, not the faintest token. Its arrowhead stops 4 px from the target, and every connector in the diagram ends the same way.
+- **Size to content.** A container is as large as its content and padding, and no larger. Containers in one row share their top and bottom edges. A kicker sits about 10 px above its container.
+- **No dead zones.** Do not leave an empty quadrant or a container with an empty half. If the layout leaves a hole, move or resize a container, or reduce the declared height.
+- **Short connectors.** Each connector has a clear start and end and touches what it connects. Do not route a long line through empty space to go back to an earlier container. Change the layout so that the flow reads left to right or top to bottom.
+- **Grid lines stop at text.** A grid line, a playhead or a lifeline never runs through a label. Break the line around the text.
+- **Sequences.** Order the lifelines so that each message joins two lifelines that are next to each other. If a participant takes part in only one phase, draw its lifeline only in that phase. Then messages in the other phases do not cross it.
+- **Narrow layout.** The same rules apply at 340 px. Stack the containers at full width. Do not draw lines along the edge of the canvas.
+
+## Borders and emphasis
+
+- **One border per shape.** Do not draw a stroked shape just inside another stroked shape. Inner parts, such as rows, cells and slots, use a fill and no stroke. Use a fill that is one step from the container, such as `--chip` on a `--surface` box, or no fill. A `--surface` row in a `--surface` box cannot be seen. Put the stroke on the container or on the row, not on both. If the rows have strokes, do not draw a box around them: use a kicker above the rows.
+- **Mark the active item by changing its color.** Change its fill to the accent tint and its text to accent, or change its existing stroke to accent. Do not add an outline around it. When two parts of one item are active, mark the item once.
+- **Light strokes.** A container stroke is 1 px. An accent stroke is at most 1.5 px.
+- **No dividers inside an item.** Use space to separate the parts of a cell or a chip, and to separate a header from its rows.
+- **Opaque fills on lines.** A tinted fill is translucent, so a line behind it shows through. Put a `--surface` fill under a tinted shape that sits on a line.
+- **Matching corners.** A container has a radius of about 10, a row or a cell about 6, and a chip about 4. A nested shape has the outer radius minus its inset, so the corners stay parallel.
+- **A small amount of accent.** At most about three items are accent at the same time. If more items are accent, the reader cannot see which one is important. Accent is for the item that is active now. A fixed reference, such as a cutoff line or an axis, is gray in every frame.
+- **Dimmed, not hidden.** An item that is not active yet uses an opacity of at least 0.4, so that it stays readable in the dark theme.
+- **Both ends of a move.** When something moves from one item to another, mark the item that it leaves and the item that it goes to, including an empty slot or a placeholder.
+- **Check the dark theme.** `--line-soft` almost disappears on the dark page. Use `--line` for every line or region that a reader must see, and use `--line-soft` only for quiet borders next to a `--surface` fill.
+
 ## Motion
 
 - Motion shows cause and effect: a playhead moves, a delay fills, a scope moves to the next target. Do not animate for decoration.
 - One loop of 8 to 12 seconds, then a hold of about 2.5 seconds on the last frame. The last frame shows the complete idea, because readers with reduced motion see only that frame.
+- A moving item follows a gutter or a connector. It never passes over text or another chip, even for a moment. Plan its path when you plan the layout.
 - `update(t)` must be a pure function of `t`. Do not use timers, CSS transitions, or state kept between frames. Stills then match what readers see.
 - The runtime adds a pause control in the top-right corner. Keep that corner empty, and move content down in a layout where it would overlap.
 
@@ -61,10 +89,13 @@ A diagram declares itself in its `<head>`:
 
 `build({ svg, width, height, layout })` draws the shapes for the layout, `wide` or `narrow`, and returns `update(t)`. Start from the existing diagram that is closest to the new one.
 
+- `Diagram.start` loads the fonts before it calls `build`, so `getComputedTextLength()` in `build` returns the final width.
+- `base.css` styles the type roles with `svg .<role>` selectors, such as `svg .chip-text`. A class that recolors one of these roles needs a selector at least that specific, such as `svg .moving .chip-text`. If it is less specific, the color does not change and no error shows.
+
 ## Add a diagram
 
 1. Write `assets/diagrams/<name>.html`. Use a kebab-case name for the idea, not for the page: `evaluation-delay`, not `overview-diagram-2`.
-2. Run `node scripts/diagrams.mjs stills <name>`. It prints a review sheet with each theme, each layout, and each time in `diagram-stills`. Check each still against the rules above. Look for text that overlaps, text that is cut off, and content under the pause control.
+2. Run `node scripts/diagrams.mjs stills <name>`. It prints a review sheet with each theme, each layout, and each time in `diagram-stills`. Check each still against the rules above: Design, Layout, and Borders and emphasis. Look for text that overlaps or is cut off, content under the pause control, text that touches an edge, empty areas, and borders inside borders. Also run `stills <name> --at <times>` for frames during motion, because a moving item can cover text that the stills do not show.
 3. Run `node scripts/diagrams.mjs push <name>`. A new path is safe to upload from a branch, because no live page uses it yet.
 4. Run `node scripts/diagrams.mjs embed <name>` and paste its two lines into the page: the import after the frontmatter, and the `<Diagram>` tag where the diagram goes.
 5. Check the page on the local docs server in both themes, at desktop width and at phone width.
