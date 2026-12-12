@@ -249,12 +249,20 @@
     <lastmod>2026-01-27T22:36:31+00:00</lastmod>
   </url>
   <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/integrations/overview</loc>
+    <lastmod>2026-12-12T10:37:42+00:00</lastmod>
+  </url>
+  <url>
     <loc>https://arize.com/docs/phoenix/evaluation/integrations/pytest</loc>
     <lastmod>2026-06-27T16:31:23+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest</loc>
     <lastmod>2026-06-27T16:31:23+00:00</lastmod>
+  </url>
+  <url>
+    <loc>https://arize.com/docs/phoenix/evaluation/integrations/harbor-ci</loc>
+    <lastmod>2026-12-12T10:37:42+00:00</lastmod>
   </url>
   <url>
     <loc>https://arize.com/docs/phoenix/evaluation/pre-built-metrics</loc>
