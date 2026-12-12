@@ -9,6 +9,7 @@ from strawberry.dataloader import AbstractCache, DataLoader
 from typing_extensions import TypeAlias
 
 from phoenix.db import models
+from phoenix.db.helpers import is_wrapping_llm_span
 from phoenix.server.api.dataloaders.cache import TwoTierCache
 from phoenix.server.api.dataloaders.types import CostBreakdown, SpanCostSummary
 from phoenix.server.api.input_types.TimeRange import TimeRange
@@ -127,6 +128,9 @@ def _get_stmt(
         )
         .select_from(models.Trace)
         .join(models.SpanCost, models.Trace.id == models.SpanCost.trace_rowid)
+        .join(models.Span, models.Span.id == models.SpanCost.span_rowid)
+        # A wrapping LLM span repeats its LLM child's cost (#17856).
+        .where(~is_wrapping_llm_span())
         .where(models.Trace.project_rowid.in_(project_rowids))
         .group_by(models.Trace.project_rowid)
     )
@@ -138,7 +142,7 @@ def _get_stmt(
 
     if filter_condition:
         sf = SpanFilter(filter_condition)
-        stmt = sf(stmt.join_from(models.SpanCost, models.Span))
+        stmt = sf(stmt)
 
     if session_filter_condition:
         filtered_session_rowids = get_filtered_session_rowids_subquery(

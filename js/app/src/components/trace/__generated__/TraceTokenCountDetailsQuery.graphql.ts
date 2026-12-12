@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<66f6de5fdd31687492c79088172620be>>
+ * @generated SignedSource<<8c868c618c4659bafaac04d1fbd223e8>>
  * @lightSyntaxTransform
  */
 
@@ -14,14 +14,14 @@ export type TraceTokenCountDetailsQuery$variables = {
 export type TraceTokenCountDetailsQuery$data = {
   readonly node: {
     readonly __typename: "Trace";
-    readonly costDetailSummaryEntries: ReadonlyArray<{
-      readonly isPrompt: boolean;
-      readonly tokenType: string;
-      readonly value: {
-        readonly tokens: number | null;
-      };
-    }>;
     readonly rootSpan: {
+      readonly cumulativeCostDetailSummaryEntries: ReadonlyArray<{
+        readonly isPrompt: boolean;
+        readonly tokenType: string;
+        readonly value: {
+          readonly tokens: number | null;
+        };
+      }>;
       readonly cumulativeTokenCountCompletion: number | null;
       readonly cumulativeTokenCountPrompt: number | null;
     } | null;
@@ -77,7 +77,7 @@ v5 = {
   "args": null,
   "concreteType": "SpanCostDetailSummaryEntry",
   "kind": "LinkedField",
-  "name": "costDetailSummaryEntries",
+  "name": "cumulativeCostDetailSummaryEntries",
   "plural": true,
   "selections": [
     {
@@ -150,11 +150,11 @@ return {
                 "plural": false,
                 "selections": [
                   (v3/*:: as any*/),
-                  (v4/*:: as any*/)
+                  (v4/*:: as any*/),
+                  (v5/*:: as any*/)
                 ],
                 "storageKey": null
-              },
-              (v5/*:: as any*/)
+              }
             ],
             "type": "Trace",
             "abstractKey": null
@@ -194,11 +194,11 @@ return {
                 "selections": [
                   (v3/*:: as any*/),
                   (v4/*:: as any*/),
+                  (v5/*:: as any*/),
                   (v6/*:: as any*/)
                 ],
                 "storageKey": null
-              },
-              (v5/*:: as any*/)
+              }
             ],
             "type": "Trace",
             "abstractKey": null
@@ -210,16 +210,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "2bbabae3886d6f4ab54e142c3e6dbe83",
+    "cacheID": "5d7c03a62aea5ffa229aaab185c75a51",
     "id": null,
     "metadata": {},
     "name": "TraceTokenCountDetailsQuery",
     "operationKind": "query",
-    "text": "query TraceTokenCountDetailsQuery(\n  $nodeId: ID!\n) {\n  node(id: $nodeId) {\n    __typename\n    ... on Trace {\n      rootSpan {\n        cumulativeTokenCountPrompt\n        cumulativeTokenCountCompletion\n        id\n      }\n      costDetailSummaryEntries {\n        tokenType\n        isPrompt\n        value {\n          tokens\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query TraceTokenCountDetailsQuery(\n  $nodeId: ID!\n) {\n  node(id: $nodeId) {\n    __typename\n    ... on Trace {\n      rootSpan {\n        cumulativeTokenCountPrompt\n        cumulativeTokenCountCompletion\n        cumulativeCostDetailSummaryEntries {\n          tokenType\n          isPrompt\n          value {\n            tokens\n          }\n        }\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e5db20a0ad1678586935beb2f41120c7";
+(node as any).hash = "5728157a1293be12ffd5c092cac3858c";
 
 export default node;
