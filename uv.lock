@@ -950,7 +950,7 @@ dev = [
 
 [[package]]
 name = "arize-phoenix-evals"
-version = "4.0.0"
+version = "5.0.0"
 source = { editable = "packages/phoenix-evals" }
 dependencies = [
     { name = "jsonpath-ng" },
