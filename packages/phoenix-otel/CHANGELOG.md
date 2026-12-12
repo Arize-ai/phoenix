@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.17.4](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.3...arize-phoenix-otel-v0.17.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* **otel:** forward batch configuration options in BatchSpanProcessor ([#18520](https://github.com/Arize-ai/phoenix/issues/18520)) ([fe85fae](https://github.com/Arize-ai/phoenix/commit/fe85faee319f79b3f31f28c71bed8c49b50aec3f))
+* **otel:** keep IPv6 brackets in the inferred gRPC collector endpoint ([#17820](https://github.com/Arize-ai/phoenix/issues/17820)) ([a676b54](https://github.com/Arize-ai/phoenix/commit/a676b5429ff826cab12726f5a63998c51f7bb85c))
+* **otel:** normalize scheme-less collector endpoint from environment ([#18546](https://github.com/Arize-ai/phoenix/issues/18546)) ([f545e42](https://github.com/Arize-ai/phoenix/commit/f545e42fc0b38503fa5653c1ef949567eb4c3cbe))
+* **phoenix-otel:** treat empty process env values as unset ([#17429](https://github.com/Arize-ai/phoenix/issues/17429)) ([86b9b5d](https://github.com/Arize-ai/phoenix/commit/86b9b5d9640d28fcb57eaefc34ca2dd85779d09c))
+
+
+### Documentation
+
+* remove roadmap links from READMEs ([#18685](https://github.com/Arize-ai/phoenix/issues/18685)) ([ab46816](https://github.com/Arize-ai/phoenix/commit/ab46816e11e878f5b5838b64cd9abdc4b0bef5bf))
+* remove Slack community links from READMEs ([#18109](https://github.com/Arize-ai/phoenix/issues/18109)) ([02ed180](https://github.com/Arize-ai/phoenix/commit/02ed1808d9fb82263e85479e6ae80310883fcc2b))
+
 ## [0.17.3](https://github.com/Arize-ai/phoenix/compare/arize-phoenix-otel-v0.17.2...arize-phoenix-otel-v0.17.3) (2026-11-06)
 
 
