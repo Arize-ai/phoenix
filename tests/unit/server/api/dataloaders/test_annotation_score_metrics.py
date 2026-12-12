@@ -25,6 +25,7 @@ from phoenix.server.dml_event import (
     SpanDeleteEvent,
 )
 from phoenix.server.dml_event_handler import DmlEventHandler
+from phoenix.server.online_eval.derivation import ANNOTATION_IDENTIFIER_PREFIX
 from phoenix.server.types import DbSessionFactory, LastUpdatedAt
 
 from ...._helpers import _add_project, _add_span, _add_trace
@@ -78,7 +79,7 @@ async def _seed(db: DbSessionFactory, seed: int) -> int:
             metadata_={},
             annotator_kind="LLM",
             source="API",
-            identifier=token_hex(4),
+            identifier=f"{ANNOTATION_IDENTIFIER_PREFIX}{token_hex(4)}",
         )
 
     async with db() as session:
@@ -338,7 +339,7 @@ def _span_annotation(
         metadata_={},
         annotator_kind="CODE",
         source="API",
-        identifier=token_hex(4),
+        identifier=f"{ANNOTATION_IDENTIFIER_PREFIX}{token_hex(4)}",
     )
 
 

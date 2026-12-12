@@ -215,6 +215,11 @@ type ProjectAnnotationMetricPanelProps = ProjectMetricViewProps & {
   title?: string;
   /** Panel subtitle; the shared annotation-chart description when omitted. */
   subtitle?: string;
+  /**
+   * Chart only the annotations an online evaluation wrote, leaving out those
+   * that people, the API, or SDKs wrote under the same name.
+   */
+  onlineEvaluationResultsOnly?: boolean;
 };
 
 /**
@@ -567,6 +572,7 @@ function useSessionAnnotationMetricTimeRangeNames(
 
 type ProjectAnnotationMetricsQueryProps = ProjectMetricViewProps & {
   annotationName: string;
+  onlineEvaluationResultsOnly?: boolean;
 };
 
 type ProjectAnnotationMetricsSeriesLoaderProps =
@@ -625,6 +631,7 @@ function useSpanAnnotationMetricsSeries(
         $annotationName: String!
         $timeRange: TimeRange!
         $timeBinConfig: TimeBinConfig!
+        $onlineEvaluationResultsOnly: Boolean!
       ) {
         project: node(id: $projectId) {
           ... on Project {
@@ -634,6 +641,7 @@ function useSpanAnnotationMetricsSeries(
               annotationName: $annotationName
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: $onlineEvaluationResultsOnly
             ) {
               data {
                 timestamp
@@ -677,6 +685,7 @@ function useTraceAnnotationMetricsSeries(
         $annotationName: String!
         $timeRange: TimeRange!
         $timeBinConfig: TimeBinConfig!
+        $onlineEvaluationResultsOnly: Boolean!
       ) {
         project: node(id: $projectId) {
           ... on Project {
@@ -686,6 +695,7 @@ function useTraceAnnotationMetricsSeries(
               annotationName: $annotationName
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: $onlineEvaluationResultsOnly
             ) {
               data {
                 timestamp
@@ -729,6 +739,7 @@ function useSessionAnnotationMetricsSeries(
         $annotationName: String!
         $timeRange: TimeRange!
         $timeBinConfig: TimeBinConfig!
+        $onlineEvaluationResultsOnly: Boolean!
       ) {
         project: node(id: $projectId) {
           ... on Project {
@@ -738,6 +749,7 @@ function useSessionAnnotationMetricsSeries(
               annotationName: $annotationName
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: $onlineEvaluationResultsOnly
             ) {
               data {
                 timestamp
@@ -775,6 +787,7 @@ function getQueryVariables({
   timeRange,
   scale,
   utcOffsetMinutes,
+  onlineEvaluationResultsOnly = false,
 }: ProjectAnnotationMetricsQueryProps & {
   scale: TimeBinScale;
   utcOffsetMinutes: number;
@@ -783,6 +796,7 @@ function getQueryVariables({
     ...getTimeRangeQueryVariables({ projectId, timeRange }),
     annotationName,
     timeBinConfig: { scale, utcOffsetMinutes },
+    onlineEvaluationResultsOnly,
   };
 }
 

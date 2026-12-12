@@ -265,6 +265,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameA
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isSpan) {
               data {
                 timestamp
@@ -282,6 +283,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameB
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isSpan) {
               data {
                 timestamp
@@ -299,6 +301,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameA
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isTrace) {
               data {
                 timestamp
@@ -316,6 +319,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameB
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isTrace) {
               data {
                 timestamp
@@ -333,6 +337,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameA
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isSession) {
               data {
                 timestamp
@@ -350,6 +355,7 @@ function ProjectEvaluatorCompareTimeSeriesChart({
               annotationName: $annotationNameB
               timeRange: $timeRange
               timeBinConfig: $timeBinConfig
+              onlineEvaluationResultsOnly: true
             ) @include(if: $isSession) {
               data {
                 timestamp

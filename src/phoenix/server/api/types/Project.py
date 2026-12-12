@@ -117,6 +117,7 @@ from phoenix.server.evaluators.results.annotations import (
     evaluator_annotation_rows,
     latest_evaluator_annotations,
     result_annotation,
+    written_by_online_evaluation,
 )
 from phoenix.server.evaluators.results.comparison import (
     ComparisonAccumulator,
@@ -2620,6 +2621,15 @@ class Project(Node):
         time_range: TimeRange,
         time_bin_config: Optional[TimeBinConfig] = UNSET,
         annotation_name: Optional[str] = UNSET,
+        online_evaluation_results_only: Annotated[
+            bool,
+            strawberry.argument(
+                description=(
+                    "Count only annotations that an online evaluation wrote, leaving out "
+                    "those that people, the API, or SDKs wrote under the same name."
+                )
+            ),
+        ] = False,
     ) -> "AnnotationMetricsTimeSeries":
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         bucket = time_bins.truncate(info.context.db.dialect, models.Trace.start_time)
@@ -2651,6 +2661,8 @@ class Project(Node):
         )
         if isinstance(annotation_name, str):
             stmt = stmt.where(models.SpanAnnotation.name == annotation_name)
+        if online_evaluation_results_only:
+            stmt = stmt.where(written_by_online_evaluation(models.SpanAnnotation))
         return await _annotation_metrics_time_series(
             db=info.context.db,
             stmt=stmt,
@@ -2666,6 +2678,15 @@ class Project(Node):
         time_range: TimeRange,
         time_bin_config: Optional[TimeBinConfig] = UNSET,
         annotation_name: Optional[str] = UNSET,
+        online_evaluation_results_only: Annotated[
+            bool,
+            strawberry.argument(
+                description=(
+                    "Count only annotations that an online evaluation wrote, leaving out "
+                    "those that people, the API, or SDKs wrote under the same name."
+                )
+            ),
+        ] = False,
     ) -> "AnnotationMetricsTimeSeries":
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         bucket = time_bins.truncate(info.context.db.dialect, models.Trace.start_time)
@@ -2692,6 +2713,8 @@ class Project(Node):
         )
         if isinstance(annotation_name, str):
             stmt = stmt.where(models.TraceAnnotation.name == annotation_name)
+        if online_evaluation_results_only:
+            stmt = stmt.where(written_by_online_evaluation(models.TraceAnnotation))
         return await _annotation_metrics_time_series(
             db=info.context.db,
             stmt=stmt,
@@ -2707,6 +2730,15 @@ class Project(Node):
         time_range: TimeRange,
         time_bin_config: Optional[TimeBinConfig] = UNSET,
         annotation_name: Optional[str] = UNSET,
+        online_evaluation_results_only: Annotated[
+            bool,
+            strawberry.argument(
+                description=(
+                    "Count only annotations that an online evaluation wrote, leaving out "
+                    "those that people, the API, or SDKs wrote under the same name."
+                )
+            ),
+        ] = False,
     ) -> "AnnotationMetricsTimeSeries":
         time_bins = TimeBucketSpec.from_config(time_bin_config)
         # Match `session_annotation_score_time_series` in this file: assign each
@@ -2736,6 +2768,8 @@ class Project(Node):
         )
         if isinstance(annotation_name, str):
             stmt = stmt.where(models.ProjectSessionAnnotation.name == annotation_name)
+        if online_evaluation_results_only:
+            stmt = stmt.where(written_by_online_evaluation(models.ProjectSessionAnnotation))
         return await _annotation_metrics_time_series(
             db=info.context.db,
             stmt=stmt,
@@ -3236,10 +3270,10 @@ def _evaluator_comparison_stmts(
     The pair statement yields one row per entity annotated under both names in
     range — (label_a, score_a, label_b, score_b) — deduplicating
     multiple annotation identifiers per (entity, name) to the most recently
-    updated. Rows are selected by annotation name alone, whichever source
-    wrote them. The coverage statement counts entities grouped by which names
-    annotated them, and the total statement counts the traces or sessions in the
-    project and range: traces for span and trace targets, sessions for sessions.
+    updated. Only rows an online evaluation wrote are selected. The coverage
+    statement counts entities grouped by which names annotated them, and the total
+    statement counts the traces or sessions in the project and range: traces for span
+    and trace targets, sessions for sessions.
     """
     level = EVALUATOR_RESULT_LEVELS.get(evaluation_target)
     if level is None:

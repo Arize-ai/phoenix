@@ -287,24 +287,28 @@ function ProjectEvaluatorDetailsPageContent({
         >
           <TabList>
             <Tab id="overview">Overview</Tab>
+            <Tab id="evaluations">Evaluations</Tab>
+            <Tab id="metrics">Metrics</Tab>
+            <Tab id="traces">Traces</Tab>
             {isCodeEvaluator && (
               <Tab id="versions">
                 Versions <Counter variant="quiet" count={versionCount} />
               </Tab>
             )}
-            <Tab id="traces">Traces</Tab>
-            <Tab id="metrics">Metrics</Tab>
           </TabList>
           <LazyTabPanel id="overview">
             <Outlet context={outletContext} />
           </LazyTabPanel>
-          {isCodeEvaluator && (
-            <LazyTabPanel id="versions">
-              <Suspense fallback={<CodeDatasetEvaluatorVersionsSkeleton />}>
-                <Outlet context={outletContext} />
-              </Suspense>
-            </LazyTabPanel>
-          )}
+          <LazyTabPanel id="evaluations">
+            <Suspense fallback={<TableSkeleton isSelectable rowCount="fill" />}>
+              <Outlet context={outletContext} />
+            </Suspense>
+          </LazyTabPanel>
+          <LazyTabPanel id="metrics">
+            <Suspense fallback={<Loading />}>
+              <Outlet context={outletContext} />
+            </Suspense>
+          </LazyTabPanel>
           <LazyTabPanel id="traces">
             <Suspense
               fallback={
@@ -314,11 +318,13 @@ function ProjectEvaluatorDetailsPageContent({
               <Outlet context={outletContext} />
             </Suspense>
           </LazyTabPanel>
-          <LazyTabPanel id="metrics">
-            <Suspense fallback={<Loading />}>
-              <Outlet context={outletContext} />
-            </Suspense>
-          </LazyTabPanel>
+          {isCodeEvaluator && (
+            <LazyTabPanel id="versions">
+              <Suspense fallback={<CodeDatasetEvaluatorVersionsSkeleton />}>
+                <Outlet context={outletContext} />
+              </Suspense>
+            </LazyTabPanel>
+          )}
         </Tabs>
       </ErrorBoundary>
     </main>

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1db9618a8542d863484e55bddee5aca5>>
+ * @generated SignedSource<<9ad11f2c2eee9ac1453cf76794a7cfc1>>
  * @lightSyntaxTransform
  */
 
@@ -164,25 +164,31 @@ v8 = [
   }
 ],
 v9 = {
+  "kind": "Literal",
+  "name": "onlineEvaluationResultsOnly",
+  "value": true
+},
+v10 = {
   "kind": "Variable",
   "name": "timeBinConfig",
   "variableName": "timeBinConfig"
 },
-v10 = {
+v11 = {
   "kind": "Variable",
   "name": "timeRange",
   "variableName": "timeRange"
 },
-v11 = [
+v12 = [
   {
     "kind": "Variable",
     "name": "annotationName",
     "variableName": "annotationNameA"
   },
   (v9/*:: as any*/),
-  (v10/*:: as any*/)
+  (v10/*:: as any*/),
+  (v11/*:: as any*/)
 ],
-v12 = [
+v13 = [
   {
     "alias": null,
     "args": null,
@@ -252,16 +258,17 @@ v12 = [
     "storageKey": null
   }
 ],
-v13 = [
+v14 = [
   {
     "kind": "Variable",
     "name": "annotationName",
     "variableName": "annotationNameB"
   },
   (v9/*:: as any*/),
-  (v10/*:: as any*/)
+  (v10/*:: as any*/),
+  (v11/*:: as any*/)
 ],
-v14 = {
+v15 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -271,22 +278,22 @@ v14 = {
       "selections": [
         {
           "alias": "spanA",
-          "args": (v11/*:: as any*/),
+          "args": (v12/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "spanAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         },
         {
           "alias": "spanB",
-          "args": (v13/*:: as any*/),
+          "args": (v14/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "spanAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         }
       ]
@@ -298,22 +305,22 @@ v14 = {
       "selections": [
         {
           "alias": "traceA",
-          "args": (v11/*:: as any*/),
+          "args": (v12/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "traceAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         },
         {
           "alias": "traceB",
-          "args": (v13/*:: as any*/),
+          "args": (v14/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "traceAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         }
       ]
@@ -325,22 +332,22 @@ v14 = {
       "selections": [
         {
           "alias": "sessionA",
-          "args": (v11/*:: as any*/),
+          "args": (v12/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "sessionAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         },
         {
           "alias": "sessionB",
-          "args": (v13/*:: as any*/),
+          "args": (v14/*:: as any*/),
           "concreteType": "AnnotationMetricsTimeSeries",
           "kind": "LinkedField",
           "name": "sessionAnnotationMetricsTimeSeries",
           "plural": false,
-          "selections": (v12/*:: as any*/),
+          "selections": (v13/*:: as any*/),
           "storageKey": null
         }
       ]
@@ -373,7 +380,7 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v14/*:: as any*/)
+          (v15/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -411,7 +418,7 @@ return {
             "name": "__typename",
             "storageKey": null
           },
-          (v14/*:: as any*/),
+          (v15/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -425,16 +432,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "fe0484a2cf97fc4884ff6856c22da378",
+    "cacheID": "cdd132771a7ce989e2573e31b6b7e174",
     "id": null,
     "metadata": {},
     "name": "ProjectEvaluatorCompareTimeSeriesQuery",
     "operationKind": "query",
-    "text": "query ProjectEvaluatorCompareTimeSeriesQuery(\n  $projectId: ID!\n  $annotationNameA: String!\n  $annotationNameB: String!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $isSpan: Boolean!\n  $isTrace: Boolean!\n  $isSession: Boolean!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      spanA: spanAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isSpan) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      spanB: spanAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isSpan) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      traceA: traceAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isTrace) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      traceB: traceAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isTrace) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      sessionA: sessionAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isSession) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      sessionB: sessionAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig) @include(if: $isSession) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ProjectEvaluatorCompareTimeSeriesQuery(\n  $projectId: ID!\n  $annotationNameA: String!\n  $annotationNameB: String!\n  $timeRange: TimeRange!\n  $timeBinConfig: TimeBinConfig!\n  $isSpan: Boolean!\n  $isTrace: Boolean!\n  $isSession: Boolean!\n) {\n  project: node(id: $projectId) {\n    __typename\n    ... on Project {\n      spanA: spanAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isSpan) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      spanB: spanAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isSpan) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      traceA: traceAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isTrace) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      traceB: traceAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isTrace) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      sessionA: sessionAnnotationMetricsTimeSeries(annotationName: $annotationNameA, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isSession) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n      sessionB: sessionAnnotationMetricsTimeSeries(annotationName: $annotationNameB, timeRange: $timeRange, timeBinConfig: $timeBinConfig, onlineEvaluationResultsOnly: true) @include(if: $isSession) {\n        data {\n          timestamp\n          annotationSummaries {\n            name\n            meanScore\n            labelFractions {\n              label\n              fraction\n            }\n          }\n        }\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e5df1a208bc92741f90a539462d145f6";
+(node as any).hash = "ab5d63cb55eaf4633d35a32ee2bcd146";
 
 export default node;

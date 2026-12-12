@@ -144,6 +144,10 @@ from phoenix.server.api.types.pagination import (
 )
 from phoenix.server.api.types.PlaygroundModel import PlaygroundModel
 from phoenix.server.api.types.Project import Project, project_evaluator_connection
+from phoenix.server.api.types.ProjectEvaluatorEvaluation import (
+    ProjectEvaluatorEvaluation,
+    load_project_evaluator_evaluation,
+)
 from phoenix.server.api.types.ProjectKind import ProjectKind
 from phoenix.server.api.types.ProjectSession import ProjectSession
 from phoenix.server.api.types.ProjectTraceRetentionPolicy import ProjectTraceRetentionPolicy
@@ -1192,6 +1196,8 @@ class Query:
             if backend_type not in SANDBOX_BACKEND_TYPES:
                 raise NotFound(f"Unknown sandbox backend type: {backend_type}")
             return SandboxProvider(id=backend_type)
+        if type_name == ProjectEvaluatorEvaluation.__name__:
+            return await load_project_evaluator_evaluation(info, global_id.node_id)
         try:
             node_id = int(global_id.node_id)
         except ValueError:

@@ -2,9 +2,10 @@
 annotation name, the summary over the window and the binned mean-score series over it,
 from one scan.
 
-The values are those of `AnnotationSummaryDataLoader` and of the series loader this one
-replaced, which read the same rows in two statements: the aggregates below are theirs,
-over the same per-entity rows, in the same order.
+Only results an online evaluation wrote count, so annotations that people, the API, or
+SDKs wrote under an evaluator's name are left out. Over those rows, the aggregates are
+those of `AnnotationSummaryDataLoader` and of the series loader this one replaced, in
+the same order.
 """
 
 from collections import defaultdict
@@ -38,6 +39,7 @@ from phoenix.db.helpers import SupportedSQLDialect
 from phoenix.server.api.dataloaders.cache import TwoTierCache
 from phoenix.server.api.input_types.TimeBinConfig import TimeBucketSpec
 from phoenix.server.api.types.AnnotationSummary import AnnotationSummary
+from phoenix.server.evaluators.results.annotations import written_by_online_evaluation
 from phoenix.server.types import DbSessionFactory
 
 Kind: TypeAlias = Literal["span", "trace", "session"]
@@ -216,6 +218,7 @@ def get_stmt(
             case((in_series, time_bins.truncate(dialect, series_time)), else_=None).label("bucket"),
         )
         .where(annotation_model.name.in_(annotation_names))
+        .where(written_by_online_evaluation(annotation_model))
         .where(or_(annotation_model.score.is_not(None), annotation_model.label.is_not(None)))
         .where(lower_bound)
         .where(or_(in_summary, in_series))

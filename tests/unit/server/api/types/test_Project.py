@@ -36,6 +36,7 @@ from phoenix.server.api.input_types.TimeBinConfig import TimeBinConfig, TimeBinS
 from phoenix.server.api.input_types.TimeRange import TimeRange
 from phoenix.server.api.types.pagination import Cursor, CursorSortColumn, CursorSortColumnDataType
 from phoenix.server.api.types.Project import Project
+from phoenix.server.online_eval.derivation import ANNOTATION_IDENTIFIER_PREFIX
 from phoenix.server.sandbox.sync import sync_languages
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.dsl import SpanFilter
@@ -7893,6 +7894,89 @@ class TestAnnotationMetricsTimeSeries:
                 for point in metrics["data"]
             ] == [["mixed"], ["mixed"], []]
 
+    async def test_annotation_metrics_time_series_can_count_only_online_evaluation_results(
+        self,
+        _annotation_metrics_data: models.Project,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        hour_three = datetime.fromisoformat("2024-01-01T03:10:00+00:00")
+        async with db() as session:
+            project = await session.get(models.Project, _annotation_metrics_data.id)
+            assert project is not None
+            project_session = await _add_project_session(session, project, start_time=hour_three)
+            trace = await _add_trace(session, project, project_session, start_time=hour_three)
+            span = await _add_span(session, trace, start_time=hour_three)
+            for model, parent_id_field, parent_id in (
+                (models.SpanAnnotation, "span_rowid", span.id),
+                (models.TraceAnnotation, "trace_rowid", trace.id),
+                (models.ProjectSessionAnnotation, "project_session_id", project_session.id),
+            ):
+                session.add(
+                    model(
+                        **{parent_id_field: parent_id},
+                        name="mixed",
+                        label="pass",
+                        score=1.0,
+                        explanation=None,
+                        metadata_={},
+                        annotator_kind="CODE",
+                        identifier=f"{ANNOTATION_IDENTIFIER_PREFIX}0123456789abcdef",
+                        source="API",
+                        user_id=None,
+                    )
+                )
+        query = """
+            query($id: ID!, $timeRange: TimeRange!, $timeBinConfig: TimeBinConfig) {
+                node(id: $id) {
+                    ... on Project {
+                        span: spanAnnotationMetricsTimeSeries(
+                            annotationName: "mixed"
+                            timeRange: $timeRange
+                            timeBinConfig: $timeBinConfig
+                            onlineEvaluationResultsOnly: true
+                        ) { ...metrics }
+                        trace: traceAnnotationMetricsTimeSeries(
+                            annotationName: "mixed"
+                            timeRange: $timeRange
+                            timeBinConfig: $timeBinConfig
+                            onlineEvaluationResultsOnly: true
+                        ) { ...metrics }
+                        session: sessionAnnotationMetricsTimeSeries(
+                            annotationName: "mixed"
+                            timeRange: $timeRange
+                            timeBinConfig: $timeBinConfig
+                            onlineEvaluationResultsOnly: true
+                        ) { ...metrics }
+                    }
+                }
+            }
+
+            fragment metrics on AnnotationMetricsTimeSeries {
+                data {
+                    annotationSummaries { name count meanScore }
+                }
+            }
+        """
+        response = await gql_client.execute(
+            query=query,
+            variables={
+                "id": str(GlobalID(type_name="Project", node_id=str(_annotation_metrics_data.id))),
+                "timeRange": {
+                    "start": "2024-01-01T01:00:00+00:00",
+                    "end": "2024-01-01T04:00:00+00:00",
+                },
+                "timeBinConfig": {"scale": "HOUR", "utcOffsetMinutes": 0},
+            },
+        )
+        assert not response.errors
+        assert response.data is not None
+        for level in ("span", "trace", "session"):
+            # The human annotations in hours one and two are left out.
+            assert [
+                point["annotationSummaries"] for point in response.data["node"][level]["data"]
+            ] == [[], [], [{"name": "mixed", "count": 1, "meanScore": pytest.approx(1.0)}]]
+
     async def test_annotation_metric_names_are_chartable_and_time_range_scoped(
         self,
         db: DbSessionFactory,
@@ -9164,7 +9248,7 @@ class TestEvaluatorComparison:
                     explanation=None,
                     metadata_={},
                     annotator_kind="CODE",
-                    identifier=identifier,
+                    identifier=f"{ANNOTATION_IDENTIFIER_PREFIX}{identifier}",
                     source="API",
                     user_id=None,
                     updated_at=updated_at or in_range,
@@ -9226,7 +9310,7 @@ class TestEvaluatorComparison:
                     explanation=None,
                     metadata_={},
                     annotator_kind="CODE",
-                    identifier="",
+                    identifier=ANNOTATION_IDENTIFIER_PREFIX,
                     source="API",
                     user_id=None,
                 )
@@ -9492,7 +9576,7 @@ class TestEvaluatorComparison:
                         metadata_={},
                         annotator_kind="CODE",
                         source="API",
-                        identifier="",
+                        identifier=ANNOTATION_IDENTIFIER_PREFIX,
                         user_id=None,
                     )
                     annotation: (
@@ -9731,7 +9815,7 @@ class TestEvaluatorComparison:
                     metadata_={},
                     annotator_kind="CODE",
                     source="API",
-                    identifier="",
+                    identifier=ANNOTATION_IDENTIFIER_PREFIX,
                     user_id=None,
                 )
             )
@@ -9747,3 +9831,48 @@ class TestEvaluatorComparison:
         assert response.data["evaluatorA"]["distribution"]["evaluatedCount"] == 6
         assert response.data["evaluatorB"]["distribution"]["evaluatedCount"] == 1
         assert response.data["evaluatorB"]["distribution"]["meanScore"] == pytest.approx(0.7)
+
+    async def test_annotations_not_written_by_an_online_evaluation_are_left_out(
+        self,
+        _comparison_data: dict[str, Any],
+        gql_client: AsyncGraphQLClient,
+        db: DbSessionFactory,
+    ) -> None:
+        ids = _comparison_data
+        async with db() as session:
+            project = await session.get(models.Project, ids["project"])
+            assert project is not None
+            trace = await _add_trace(
+                session, project, start_time=datetime.fromisoformat("2024-01-01T01:30:00+00:00")
+            )
+            span = await _add_span(session, trace)
+            session.add_all(
+                [
+                    models.SpanAnnotation(
+                        span_rowid=span.id,
+                        name=name,
+                        label=label,
+                        score=score,
+                        explanation=None,
+                        metadata_={},
+                        annotator_kind="HUMAN",
+                        source="APP",
+                        identifier="",
+                        user_id=None,
+                    )
+                    for name, label, score in [
+                        ("toxicity", None, 0.9),
+                        ("correctness", "fail", 0.0),
+                    ]
+                ]
+            )
+        response = await gql_client.execute(
+            query=self.QUERY, variables=self._variables(ids, "toxicity", "correctness")
+        )
+        assert not response.errors
+        assert response.data is not None
+        comparison = response.data["node"]["evaluatorComparison"]
+        assert comparison["coverage"]["evaluatedByBoth"] == 5
+        assert comparison["populationSize"] == 4
+        assert response.data["evaluatorA"]["distribution"]["evaluatedCount"] == 6
+        assert response.data["evaluatorB"]["distribution"]["evaluatedCount"] == 6
