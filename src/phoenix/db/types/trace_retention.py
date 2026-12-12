@@ -5,7 +5,6 @@ from typing import Annotated, Iterable, Literal, Optional, Union
 
 import sqlalchemy as sa
 from pydantic import AfterValidator, BaseModel, Field, RootModel
-from sqlalchemy import func
 from sqlalchemy.sql.roles import InElementRole
 
 from phoenix.utilities import hour_of_week
@@ -14,37 +13,68 @@ from phoenix.utilities import hour_of_week
 class _MaxDays(BaseModel):
     max_days: Annotated[float, Field(ge=0)]
 
-    @property
-    def max_days_filter(self) -> sa.ColumnElement[bool]:
+    def _max_days_cutoff(self, now: Optional[datetime] = None) -> Optional[datetime]:
         if self.max_days <= 0:
+            return None
+        return (now or datetime.now(timezone.utc)) - timedelta(days=self.max_days)
+
+    def _max_days_filter(self, now: Optional[datetime] = None) -> sa.ColumnElement[bool]:
+        cutoff = self._max_days_cutoff(now)
+        if cutoff is None:
             return sa.literal(False)
         from phoenix.db.models import Trace
 
-        return Trace.start_time < datetime.now(timezone.utc) - timedelta(days=self.max_days)
+        return Trace.start_time < cutoff
+
+    @property
+    def max_days_filter(self) -> sa.ColumnElement[bool]:
+        return self._max_days_filter()
 
 
 class _MaxCount(BaseModel):
     max_count: Annotated[int, Field(ge=0)]
 
-    def max_count_filter(
+    def _max_count_cutoff_query(
         self,
-        project_rowids: Union[Iterable[int], InElementRole],
-    ) -> sa.ColumnElement[bool]:
+        project_rowid: int,
+        *,
+        min_start_time: Optional[datetime] = None,
+    ) -> Optional[sa.Select[datetime, int]]:
         if self.max_count <= 0:
-            return sa.literal(False)
+            return None
         from phoenix.db.models import Trace
 
-        ranked = (
-            sa.select(
-                Trace.id,
-                func.row_number()
-                .over(partition_by=Trace.project_rowid, order_by=Trace.start_time.desc())
-                .label("rn"),
-            )
-            .where(Trace.project_rowid.in_(project_rowids))
-            .cte("ranked")
+        stmt = (
+            sa.select(Trace.start_time, Trace.id)
+            .where(Trace.project_rowid == project_rowid)
+            .order_by(Trace.start_time.desc(), Trace.id.desc())
+            .offset(self.max_count)
+            .limit(1)
         )
-        return Trace.id.in_(sa.select(ranked.c.id).where(ranked.c.rn > self.max_count))
+        if min_start_time is not None:
+            stmt = stmt.where(Trace.start_time >= min_start_time)
+        return stmt
+
+    def _max_count_cutoff_filter(
+        self,
+        project_rowid: int,
+        cutoff: Optional[tuple[datetime, int]],
+    ) -> Optional[sa.ColumnElement[bool]]:
+        if self.max_count <= 0 or cutoff is None:
+            return None
+        from phoenix.db.models import Trace
+
+        cutoff_start_time, cutoff_id = cutoff
+        # Explicit start_time <= cutoff_start_time enables an index range scan on
+        # ix_traces_project_rowid_start_time while id breaks ties deterministically.
+        return sa.and_(
+            Trace.project_rowid == project_rowid,
+            Trace.start_time <= cutoff_start_time,
+            sa.or_(
+                Trace.start_time < cutoff_start_time,
+                Trace.id <= cutoff_id,
+            ),
+        )
 
 
 class MaxDaysRule(_MaxDays, BaseModel):
@@ -68,11 +98,18 @@ class MaxCountRule(_MaxCount, BaseModel):
     def __bool__(self) -> bool:
         return self.max_count > 0
 
-    def deletion_filter(
+    def cutoff_query(
         self,
-        project_rowids: Union[Iterable[int], InElementRole],
-    ) -> sa.ColumnElement[bool]:
-        return self.max_count_filter(project_rowids)
+        project_rowid: int,
+    ) -> Optional[sa.Select[datetime, int]]:
+        return self._max_count_cutoff_query(project_rowid)
+
+    def cutoff_deletion_filter(
+        self,
+        project_rowid: int,
+        cutoff: Optional[tuple[datetime, int]],
+    ) -> Optional[sa.ColumnElement[bool]]:
+        return self._max_count_cutoff_filter(project_rowid, cutoff)
 
 
 class MaxDaysOrCountRule(_MaxDays, _MaxCount, BaseModel):
@@ -81,16 +118,31 @@ class MaxDaysOrCountRule(_MaxDays, _MaxCount, BaseModel):
     def __bool__(self) -> bool:
         return self.max_days > 0 or self.max_count > 0
 
-    def deletion_filter(
+    def cutoff_query(
         self,
-        project_rowids: Union[Iterable[int], InElementRole],
-    ) -> sa.ColumnElement[bool]:
+        project_rowid: int,
+        *,
+        now: Optional[datetime] = None,
+    ) -> Optional[sa.Select[datetime, int]]:
+        return self._max_count_cutoff_query(
+            project_rowid,
+            min_start_time=self._max_days_cutoff(now),
+        )
+
+    def cutoff_deletion_filter(
+        self,
+        project_rowid: int,
+        cutoff: Optional[tuple[datetime, int]],
+        *,
+        now: Optional[datetime] = None,
+    ) -> Optional[sa.ColumnElement[bool]]:
+        if (count_filter := self._max_count_cutoff_filter(project_rowid, cutoff)) is not None:
+            return count_filter
+        if self.max_days <= 0:
+            return None
         from phoenix.db.models import Trace
 
-        return sa.and_(
-            Trace.project_rowid.in_(project_rowids),
-            sa.or_(self.max_days_filter, self.max_count_filter(project_rowids)),
-        )
+        return sa.and_(Trace.project_rowid == project_rowid, self._max_days_filter(now))
 
 
 class TraceRetentionRule(RootModel[Union[MaxDaysRule, MaxCountRule, MaxDaysOrCountRule]]):
@@ -100,16 +152,6 @@ class TraceRetentionRule(RootModel[Union[MaxDaysRule, MaxCountRule, MaxDaysOrCou
 
     def __bool__(self) -> bool:
         return bool(self.root)
-
-    def deletion_filter(
-        self,
-        project_rowids: Union[Iterable[int], InElementRole],
-    ) -> sa.ColumnElement[bool]:
-        """Return a deletion filter restricted to the specified projects.
-
-        A no-op rule (e.g. max_days == 0) matches no trace.
-        """
-        return self.root.deletion_filter(project_rowids)
 
 
 def _time_of_next_run(
