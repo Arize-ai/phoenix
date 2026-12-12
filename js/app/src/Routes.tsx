@@ -129,7 +129,7 @@ import {
   ExperimentDetailPage,
   ExperimentsPage,
   ForgotPasswordPage,
-  homeLoader,
+  HomePage,
   LoggedOutPage,
   LoginPage,
   NewCodeProjectEvaluatorPage,
@@ -556,7 +556,7 @@ export const appRouteObjects = createRoutesFromElements(
           />
           <Route path="*" />
         </Route>
-        <Route index loader={homeLoader} />
+        <Route index element={<HomePage />} />
         <Route
           path="/projects"
           handle={{
