@@ -3,10 +3,13 @@
 from pydantic import TypeAdapter
 
 from .phoenix_types import (
+    MCP_APP_RESOURCE_URI_PREFIX,
+    MCP_APPS_DATA_PART_TYPE,
     AgentErrorData,
     AssistantMessageMetadataUsage,
     AssistantMessageMetadataUsageCacheTokenDetails,
     AssistantMessageMetadataUsageTokens,
+    McpAppData,
     MessageMetadata,
     PhoenixAssistantMessageMetadata,
     PhoenixMessageMetadata,
@@ -67,6 +70,9 @@ PhoenixUIMessageAdapter = TypeAdapter(PhoenixUIMessage)
 __all__ = [
     "EditPermission",
     "AgentErrorData",
+    "MCP_APP_RESOURCE_URI_PREFIX",
+    "MCP_APPS_DATA_PART_TYPE",
+    "McpAppData",
     "AssistantMessageMetadataUsage",
     "AssistantMessageMetadataUsageCacheTokenDetails",
     "AssistantMessageMetadataUsageTokens",

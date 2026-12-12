@@ -1,7 +1,7 @@
 """Phoenix-specific UI message types persisted by agent sessions."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, StringConstraints, TypeAdapter, model_validator
 from typing_extensions import assert_never
@@ -75,8 +75,32 @@ class AgentErrorData(CamelBaseModel):
     error_text: str
 
 
+MCP_APPS_DATA_PART_TYPE = "data-mcp-apps"
+"""Data part pydantic-ai streams for calls to MCP tools that declare an MCP Apps UI resource."""
+
+MCP_APP_RESOURCE_URI_PREFIX = "ui://"
+"""Scheme of the MCP Apps (SEP-1865) resources a tool renders with."""
+
+
+class McpAppData(CamelBaseModel):
+    """Payload of the ``data-mcp-apps`` part pydantic-ai streams for a call to an
+    MCP tool that declares an MCP Apps UI resource (``_meta.ui.resourceUri``).
+
+    The part's ``id`` is the tool call ID, which pairs it with its tool part.
+    """
+
+    resource_uri: Annotated[str, StringConstraints(pattern=f"^{MCP_APP_RESOURCE_URI_PREFIX}")]
+    tool_input: dict[str, Any]
+    result: dict[str, Any]
+    """The MCP ``CallToolResult`` in wire format, with base64 binary data dropped."""
+    server_id: str | None = None
+    """The ID of the toolset that ran the tool, which routes the app's requests."""
+    server_hash: str | None = None
+
+
 _DATA_PART_PAYLOAD_TYPES: dict[str, type[CamelBaseModel]] = {
     "data-error": AgentErrorData,
+    MCP_APPS_DATA_PART_TYPE: McpAppData,
 }
 """Payload schemas for the data part types allowed in persisted messages."""
 
