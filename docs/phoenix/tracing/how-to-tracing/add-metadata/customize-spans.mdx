@@ -8,7 +8,7 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 In order to customize spans that are created via auto-instrumentation, The Otel Context can be used to set span attributes created during a block of code (think child spans or spans under that block of code). Our [`openinference`](https://github.com/Arize-ai/openinference/tree/main) packages offer convenient tools to write and read from the OTel Context. Phoenix re-exports those helpers directly from `arize-phoenix-otel` (Python, >=0.16.0) and `@arizeai/phoenix-otel` (TypeScript), so you can register tracing and manage context attributes from the same package. The benefit of this approach is that OpenInference auto [instrumentors](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation) will pass (e.g. inherit) these attributes to all spans underneath a parent trace.
 
-<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x276" narrow="340x412" version="fdffc10222e62189" />
+<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x232" narrow="340x324" version="f5ac3be4fe5e902b" />
 
 An OpenInference tracer copies the context attributes into a span when the span starts. Spans that start before the block opens, or after it closes, do not get the attributes.
 

@@ -135,7 +135,7 @@ Run each turn inside a session context. The context holds the session ID while t
 
 The OpenInference tracer copies the session ID from the context into each span when the span starts. The auto-instrumented OpenAI span gets it too, so you do not set it on each span.
 
-<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x276" narrow="340x412" version="fdffc10222e62189" />
+<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x232" narrow="340x324" version="f5ac3be4fe5e902b" />
 
 - Start the root span of the turn inside the context. A span that starts before the context opens, or after it closes, does not get the session ID.
 - Set the input and the output of the root span. The session view shows them as the messages of each turn.
