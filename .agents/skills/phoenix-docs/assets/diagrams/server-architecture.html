@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How requests flow through a self-hosted Phoenix server</title>
+<meta name="description" content="Four kinds of clients connect to a Phoenix server inside your VPC. Every request passes an authentication check first, and users sign in through your identity provider, with OpenID Connect or LDAP. Your agent sends spans over OTLP, by HTTP to port 6006 at /v1/traces or by gRPC to port 4317. The Python and TypeScript clients and the px CLI call the REST API at /v1. Coding agents such as Claude Code, Cursor, and Codex connect to the MCP server at /mcp. The browser loads the Phoenix UI, which calls GraphQL at /graphql. Behind the APIs are the services: span ingestion, the core services, agents, and evaluators. They use three shared parts: SQLAlchemy, which reads and writes the database; sandboxes, which run code for agents and code evaluators; and LLM clients, which call your AI providers. The database is SQLite by default, or PostgreSQL, inside your VPC. Identity providers, hosted sandboxes, and AI providers are outside your VPC.">
+<meta name="diagram-wide" content="680x524">
+<meta name="diagram-narrow" content="340x750">
+<meta name="diagram-stills" content="1.0,3.4,5.6,7.6,9.6,12.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.2; }
+  .arrow { fill: var(--line); }
+  .row { fill: var(--chip); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .icon { fill: var(--t2); }
+  .boundary { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 5 4; }
+  .band { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .dot { fill: var(--accent); }
+  .node { outline: none; cursor: default; }
+  .node.is-lit .box,
+  .node.is-hover .box,
+  .node:focus-visible .box { fill: var(--accent-soft); stroke: var(--accent-line); }
+  .node.is-lit .row,
+  .node.is-hover .row,
+  .node:focus-visible .row { fill: var(--accent-soft); }
+  .node.is-lit .band,
+  .node.is-hover .band,
+  .node:focus-visible .band { stroke: var(--accent-line); }
+  svg .node.is-lit .label,
+  svg .node.is-lit .name,
+  svg .node.is-lit .kicker,
+  svg .node.is-hover .label,
+  svg .node.is-hover .name,
+  svg .node.is-hover .kicker,
+  svg .node:focus-visible .label,
+  svg .node:focus-visible .name,
+  svg .node:focus-visible .kicker { fill: var(--accent); }
+  .node.is-lit .icon,
+  .node.is-hover .icon,
+  .node:focus-visible .icon { fill: var(--accent); }
+  .tip {
+    position: absolute;
+    box-sizing: border-box;
+    max-width: 248px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--t2);
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .tip b { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 500; color: var(--t1); }
+  .tip code { font-family: var(--mono); font-size: 12px; color: var(--t1); }
+  :root[data-still] .tip { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, lerp } = Diagram;
+
+// Monochrome brand marks, drawn in the docs ink. Most paths come from the Phoenix app's icons; the rest come from Simple Icons.
+const ICONS = {"claude":{"box":[0,0,32,32],"paths":["M6.23896 21.3391L12.4972 17.8277L12.6024 17.5227L12.4972 17.353H12.1922L11.1463 17.2886L7.5705 17.192L4.46929 17.0631L1.46473 16.902L0.708756 16.7409L3.05176e-05 15.8067L0.0730515 15.3407L0.708756 14.9133L1.61936 14.9928L3.63171 15.1302L6.65131 15.3385L8.84191 15.4674L12.087 15.8046H12.6024L12.6755 15.5962L12.4994 15.4674L12.3619 15.3385L9.23708 13.2209L5.85453 10.9831L4.08272 9.69451L3.12486 9.04162L2.64164 8.42954L2.43332 7.0937L3.30312 6.13585L4.47144 6.21531L4.76996 6.29477L5.95332 7.20538L8.4811 9.16189L11.782 11.593L12.2653 11.9946L12.4586 11.8572L12.4822 11.7605L12.2653 11.3976L10.4698 8.1525L8.55412 4.85155L7.70151 3.4835L7.476 2.6631C7.39654 2.32591 7.33855 2.04243 7.33855 1.69665L8.32862 0.352224L8.87627 0.176117L10.1971 0.352224L10.7533 0.835446L11.5737 2.71249L12.9031 5.66766L14.9649 9.68591L15.5684 10.8779L15.8905 11.9818L16.0108 12.3189H16.2191V12.1257L16.3888 9.86202L16.7023 7.08296L17.0073 3.50712L17.1125 2.49988L17.6108 1.29289L18.6008 0.64001L19.374 1.0094L20.0097 1.92001L19.9216 2.50846L19.5437 4.96538L18.8027 8.81397L18.3195 11.3911H18.6008L18.923 11.069L20.2266 9.338L22.4172 6.59974L23.3837 5.51303L24.5112 4.31249L25.2349 3.74122H26.603L27.6102 5.23813L27.1592 6.78444L25.7504 8.57128L24.582 10.0854L22.9069 12.3404L21.861 14.1444L21.9576 14.2883L22.2067 14.2647L25.9909 13.4593L28.0355 13.0899L30.4752 12.6711L31.5791 13.1866L31.6994 13.7106L31.2655 14.7823L28.6561 15.4266L25.5957 16.0387L21.0384 17.1168L20.9826 17.1576L21.047 17.2371L23.1002 17.4303L23.9786 17.4776H26.1284L30.1316 17.7761L31.1775 18.4677L31.8046 19.3138L31.6994 19.9581L30.0886 20.7785L27.9152 20.2631L22.8424 19.0561L21.1029 18.6223H20.8623V18.7662L22.312 20.1836L24.9686 22.5826L28.2953 25.6752L28.465 26.4397L28.0376 27.0432L27.5866 26.9788L24.6637 24.7796L23.5361 23.7895L20.9826 21.6397H20.8129V21.8652L21.4014 22.7265L24.509 27.3976L24.6701 28.8301L24.4446 29.2961L23.6392 29.5775L22.7544 29.4164L20.9353 26.8628L19.0583 23.9871L17.5442 21.4099L17.3595 21.5152L16.4661 31.1388L16.0473 31.6306L15.0808 32L14.2755 31.3879L13.8481 30.3979L14.2755 28.4414L14.7909 25.8878L15.2097 23.8583L15.5877 21.3369L15.8132 20.4993L15.7982 20.4435L15.6135 20.4671L13.7128 23.0765L10.822 26.9831L8.5348 29.4314L7.98714 29.6483L7.03788 29.1565L7.12594 28.2781L7.65641 27.4964L10.822 23.4695L12.7313 20.974L13.9641 19.5329L13.9555 19.3246H13.8824L5.47439 24.7839L3.97748 24.9772L3.33319 24.3737L3.41265 23.3836L3.71761 23.0615L6.2454 21.3219L6.23681 21.3305L6.23896 21.3391Z"],"evenodd":false},"cursor":{"box":[0,0,24,24],"paths":["M22.106 5.68L12.5.135a.998.998 0 00-.998 0L1.893 5.68a.84.84 0 00-.419.726v11.186c0 .3.16.577.42.727l9.607 5.547a.999.999 0 00.998 0l9.608-5.547a.84.84 0 00.42-.727V6.407a.84.84 0 00-.42-.726zm-.603 1.176L12.228 22.92c-.063.108-.228.064-.228-.061V12.34a.59.59 0 00-.295-.51l-9.11-5.26c-.107-.062-.063-.228.062-.228h18.55c.264 0 .428.286.296.514z"],"evenodd":true},"openai":{"box":[0,0,32,32],"paths":["M28.7324 13.1125C29.0653 12.1254 29.1808 11.0779 29.0707 10.042C28.9607 9.00611 28.6279 8.00628 28.0951 7.11112C26.4724 4.32445 23.2124 2.88979 20.0284 3.56445C19.3232 2.78365 18.4607 2.161 17.4975 1.73746C16.5344 1.31393 15.4925 1.0991 14.4404 1.10712C11.1858 1.10045 8.29776 3.16845 7.29642 6.22445C6.26716 6.43049 5.29347 6.85303 4.43995 7.46403C3.58643 8.07504 2.87258 8.86055 2.34575 9.76845C1.54946 11.1208 1.20914 12.6934 1.37504 14.254C1.54094 15.8145 2.20427 17.2804 3.26709 18.4351C2.93377 19.4223 2.81803 20.4699 2.92781 21.5061C3.03759 22.5422 3.3703 23.5424 3.90309 24.4378C5.52575 27.2245 8.78575 28.6578 11.9698 27.9845C12.6747 28.7651 13.5371 29.3876 14.5 29.8109C15.4629 30.2342 16.5046 30.4488 17.5564 30.4405C20.8138 30.4485 23.7031 28.3791 24.7044 25.3205C25.7344 25.1145 26.7087 24.6917 27.5628 24.0802C28.4168 23.4687 29.1309 22.6825 29.6578 21.7738C30.4525 20.4215 30.7918 18.8496 30.6254 17.29C30.459 15.7303 29.7959 14.2653 28.7338 13.1111L28.7324 13.1125ZM17.5578 28.5231C16.2572 28.5263 14.9962 28.0765 13.9911 27.2511C14.0364 27.2271 14.1151 27.1845 14.1671 27.1525L20.0871 23.7791C20.2348 23.6967 20.3578 23.5761 20.4431 23.43C20.5285 23.2839 20.5731 23.1176 20.5724 22.9485V14.7138L23.0751 16.1391C23.1018 16.1525 23.1191 16.1778 23.1231 16.2058V23.0258C23.1191 26.0578 20.6298 28.5165 17.5578 28.5231ZM5.58842 23.4805C4.93592 22.3705 4.7005 21.0643 4.92442 19.7965C4.96709 19.8231 5.04442 19.8698 5.09909 19.9005L11.0191 23.2738C11.3191 23.4471 11.6911 23.4471 11.9924 23.2738L19.2191 19.1565V22.0071C19.2197 22.0218 19.2167 22.0363 19.2104 22.0495C19.2042 22.0628 19.1948 22.0743 19.1831 22.0831L13.1991 25.4911C10.5338 27.0058 7.12975 26.1045 5.58975 23.4778L5.58842 23.4805ZM4.02976 10.7285C4.68481 9.61112 5.71106 8.75898 6.92976 8.32045L6.92709 8.52179V15.2685C6.92627 15.4378 6.97086 15.6044 7.05621 15.7507C7.14157 15.897 7.26457 16.0178 7.41242 16.1005L14.6391 20.2165L12.1378 21.6431C12.1254 21.6511 12.1112 21.6558 12.0966 21.657C12.0819 21.6581 12.0672 21.6557 12.0538 21.6498L6.06842 18.2378C3.40842 16.7178 2.49642 13.3605 4.02842 10.7311L4.02976 10.7285ZM24.5858 15.4485L17.3591 11.3311L19.8604 9.90712C19.8727 9.89897 19.8868 9.89397 19.9014 9.89258C19.9161 9.89118 19.9308 9.89343 19.9444 9.89912L25.9298 13.3085C28.5938 14.8285 29.5071 18.1911 27.9684 20.8191C27.3128 21.9358 26.2874 22.788 25.0698 23.2285V16.2805C25.0706 16.1114 25.0262 15.9452 24.941 15.7991C24.8559 15.653 24.7333 15.5324 24.5858 15.4498V15.4485ZM27.0751 11.7511C27.0169 11.7157 26.9582 11.681 26.8991 11.6471L20.9791 8.27379C20.8312 8.18874 20.6637 8.14397 20.4931 8.14397C20.3225 8.14397 20.1549 8.18874 20.0071 8.27379L12.7804 12.3911V9.54045C12.7798 9.52582 12.7828 9.51126 12.7891 9.49803C12.7953 9.48479 12.8047 9.47327 12.8164 9.46445L18.7991 6.05779C21.4658 4.54179 24.8724 5.44445 26.4084 8.07512C27.0578 9.18579 27.2951 10.4871 27.0751 11.7511ZM11.4204 16.8311L8.91776 15.4071C8.90469 15.4007 8.89345 15.3911 8.88506 15.3793C8.87667 15.3674 8.87141 15.3536 8.86976 15.3391V8.51912C8.87109 5.48312 11.3671 3.02312 14.4444 3.02579C15.7458 3.02579 17.0044 3.47645 18.0058 4.29779C17.9604 4.32179 17.8831 4.36445 17.8311 4.39512L11.9111 7.76845C11.7631 7.85073 11.6399 7.9712 11.5543 8.1173C11.4687 8.2634 11.4238 8.42979 11.4244 8.59912L11.4204 16.8298V16.8311ZM12.7804 13.9405L15.9991 12.1071L19.2178 13.9405V17.6071L15.9991 19.4405L12.7791 17.6071V13.9405H12.7804Z"],"evenodd":true},"anthropic":{"box":[0,0,32,32],"paths":["M18.2835 6L26.4963 26.5994H31L22.7873 6H18.2835Z","M8.75587 18.4479L11.566 11.2087L14.3762 18.4479H8.75587ZM9.21147 6L1 26.5994H5.59136L7.27074 22.2735H15.8616L17.5407 26.5994H22.132L13.9206 6H9.21147Z"],"evenodd":false},"gemini":{"box":[0,0,24,24],"paths":["M12 24A14.304 14.304 0 000 12 14.304 14.304 0 0012 0a14.305 14.305 0 0012 12 14.305 14.305 0 00-12 12"],"evenodd":false},"google":{"box":[0,0,24,24],"paths":["M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"],"evenodd":false},"sqlite":{"box":[0,0,24,24],"paths":["M21.678.521c-1.032-.92-2.28-.55-3.513.544a8.71 8.71 0 0 0-.547.535c-2.109 2.237-4.066 6.38-4.674 9.544.237.48.422 1.093.544 1.561a13.044 13.044 0 0 1 .164.703s-.019-.071-.096-.296l-.05-.146a1.689 1.689 0 0 0-.033-.08c-.138-.32-.518-.995-.686-1.289-.143.423-.27.818-.376 1.176.484.884.778 2.4.778 2.4s-.025-.099-.147-.442c-.107-.303-.644-1.244-.772-1.464-.217.804-.304 1.346-.226 1.478.152.256.296.698.422 1.186.286 1.1.485 2.44.485 2.44l.017.224a22.41 22.41 0 0 0 .056 2.748c.095 1.146.273 2.13.5 2.657l.155-.084c-.334-1.038-.47-2.399-.41-3.967.09-2.398.642-5.29 1.661-8.304 1.723-4.55 4.113-8.201 6.3-9.945-1.993 1.8-4.692 7.63-5.5 9.788-.904 2.416-1.545 4.684-1.931 6.857.666-2.037 2.821-2.912 2.821-2.912s1.057-1.304 2.292-3.166c-.74.169-1.955.458-2.362.629-.6.251-.762.337-.762.337s1.945-1.184 3.613-1.72C21.695 7.9 24.195 2.767 21.678.521m-18.573.543A1.842 1.842 0 0 0 1.27 2.9v16.608a1.84 1.84 0 0 0 1.835 1.834h9.418a22.953 22.953 0 0 1-.052-2.707c-.006-.062-.011-.141-.016-.2a27.01 27.01 0 0 0-.473-2.378c-.121-.47-.275-.898-.369-1.057-.116-.197-.098-.31-.097-.432 0-.12.015-.245.037-.386a9.98 9.98 0 0 1 .234-1.045l.217-.028c-.017-.035-.014-.065-.031-.097l-.041-.381a32.8 32.8 0 0 1 .382-1.194l.2-.019c-.008-.016-.01-.038-.018-.053l-.043-.316c.63-3.28 2.587-7.443 4.8-9.791.066-.069.133-.128.198-.194Z"],"evenodd":false},"postgresql":{"box":[0,0,24,24],"paths":["M23.5594 14.7228a.5269.5269 0 0 0-.0563-.1191c-.139-.2632-.4768-.3418-1.0074-.2321-1.6533.3411-2.2935.1312-2.5256-.0191 1.342-2.0482 2.445-4.522 3.0411-6.8297.2714-1.0507.7982-3.5237.1222-4.7316a1.5641 1.5641 0 0 0-.1509-.235C21.6931.9086 19.8007.0248 17.5099.0005c-1.4947-.0158-2.7705.3461-3.1161.4794a9.449 9.449 0 0 0-.5159-.0816 8.044 8.044 0 0 0-1.3114-.1278c-1.1822-.0184-2.2038.2642-3.0498.8406-.8573-.3211-4.7888-1.645-7.2219.0788C.9359 2.1526.3086 3.8733.4302 6.3043c.0409.818.5069 3.334 1.2423 5.7436.4598 1.5065.9387 2.7019 1.4334 3.582.553.9942 1.1259 1.5933 1.7143 1.7895.4474.1491 1.1327.1441 1.8581-.7279.8012-.9635 1.5903-1.8258 1.9446-2.2069.4351.2355.9064.3625 1.39.3772a.0569.0569 0 0 0 .0004.0041 11.0312 11.0312 0 0 0-.2472.3054c-.3389.4302-.4094.5197-1.5002.7443-.3102.064-1.1344.2339-1.1464.8115-.0025.1224.0329.2309.0919.3268.2269.4231.9216.6097 1.015.6331 1.3345.3335 2.5044.092 3.3714-.6787-.017 2.231.0775 4.4174.3454 5.0874.2212.5529.7618 1.9045 2.4692 1.9043.2505 0 .5263-.0291.8296-.0941 1.7819-.3821 2.5557-1.1696 2.855-2.9059.1503-.8707.4016-2.8753.5388-4.1012.0169-.0703.0357-.1207.057-.1362.0007-.0005.0697-.0471.4272.0307a.3673.3673 0 0 0 .0443.0068l.2539.0223.0149.001c.8468.0384 1.9114-.1426 2.5312-.4308.6438-.2988 1.8057-1.0323 1.5951-1.6698zM2.371 11.8765c-.7435-2.4358-1.1779-4.8851-1.2123-5.5719-.1086-2.1714.4171-3.6829 1.5623-4.4927 1.8367-1.2986 4.8398-.5408 6.108-.13-.0032.0032-.0066.0061-.0098.0094-2.0238 2.044-1.9758 5.536-1.9708 5.7495-.0002.0823.0066.1989.0162.3593.0348.5873.0996 1.6804-.0735 2.9184-.1609 1.1504.1937 2.2764.9728 3.0892.0806.0841.1648.1631.2518.2374-.3468.3714-1.1004 1.1926-1.9025 2.1576-.5677.6825-.9597.5517-1.0886.5087-.3919-.1307-.813-.5871-1.2381-1.3223-.4796-.839-.9635-2.0317-1.4155-3.5126zm6.0072 5.0871c-.1711-.0428-.3271-.1132-.4322-.1772.0889-.0394.2374-.0902.4833-.1409 1.2833-.2641 1.4815-.4506 1.9143-1.0002.0992-.126.2116-.2687.3673-.4426a.3549.3549 0 0 0 .0737-.1298c.1708-.1513.2724-.1099.4369-.0417.156.0646.3078.26.3695.4752.0291.1016.0619.2945-.0452.4444-.9043 1.2658-2.2216 1.2494-3.1676 1.0128zm2.094-3.988-.0525.141c-.133.3566-.2567.6881-.3334 1.003-.6674-.0021-1.3168-.2872-1.8105-.8024-.6279-.6551-.9131-1.5664-.7825-2.5004.1828-1.3079.1153-2.4468.079-3.0586-.005-.0857-.0095-.1607-.0122-.2199.2957-.2621 1.6659-.9962 2.6429-.7724.4459.1022.7176.4057.8305.928.5846 2.7038.0774 3.8307-.3302 4.7363-.084.1866-.1633.3629-.2311.5454zm7.3637 4.5725c-.0169.1768-.0358.376-.0618.5959l-.146.4383a.3547.3547 0 0 0-.0182.1077c-.0059.4747-.054.6489-.115.8693-.0634.2292-.1353.4891-.1794 1.0575-.11 1.4143-.8782 2.2267-2.4172 2.5565-1.5155.3251-1.7843-.4968-2.0212-1.2217a6.5824 6.5824 0 0 0-.0769-.2266c-.2154-.5858-.1911-1.4119-.1574-2.5551.0165-.5612-.0249-1.9013-.3302-2.6462.0044-.2932.0106-.5909.019-.8918a.3529.3529 0 0 0-.0153-.1126 1.4927 1.4927 0 0 0-.0439-.208c-.1226-.4283-.4213-.7866-.7797-.9351-.1424-.059-.4038-.1672-.7178-.0869.067-.276.1831-.5875.309-.9249l.0529-.142c.0595-.16.134-.3257.213-.5012.4265-.9476 1.0106-2.2453.3766-5.1772-.2374-1.0981-1.0304-1.6343-2.2324-1.5098-.7207.0746-1.3799.3654-1.7088.5321a5.6716 5.6716 0 0 0-.1958.1041c.0918-1.1064.4386-3.1741 1.7357-4.4823a4.0306 4.0306 0 0 1 .3033-.276.3532.3532 0 0 0 .1447-.0644c.7524-.5706 1.6945-.8506 2.802-.8325.4091.0067.8017.0339 1.1742.081 1.939.3544 3.2439 1.4468 4.0359 2.3827.8143.9623 1.2552 1.9315 1.4312 2.4543-1.3232-.1346-2.2234.1268-2.6797.779-.9926 1.4189.543 4.1729 1.2811 5.4964.1353.2426.2522.4522.2889.5413.2403.5825.5515.9713.7787 1.2552.0696.087.1372.1714.1885.245-.4008.1155-1.1208.3825-1.0552 1.717-.0123.1563-.0423.4469-.0834.8148-.0461.2077-.0702.4603-.0994.7662zm.8905-1.6211c-.0405-.8316.2691-.9185.5967-1.0105a2.8566 2.8566 0 0 0 .135-.0406 1.202 1.202 0 0 0 .1342.103c.5703.3765 1.5823.4213 3.0068.1344-.2016.1769-.5189.3994-.9533.6011-.4098.1903-1.0957.333-1.7473.3636-.7197.0336-1.0859-.0807-1.1721-.151zm.5695-9.2712c-.0059.3508-.0542.6692-.1054 1.0017-.055.3576-.112.7274-.1264 1.1762-.0142.4368.0404.8909.0932 1.3301.1066.887.216 1.8003-.2075 2.7014a3.5272 3.5272 0 0 1-.1876-.3856c-.0527-.1276-.1669-.3326-.3251-.6162-.6156-1.1041-2.0574-3.6896-1.3193-4.7446.3795-.5427 1.3408-.5661 2.1781-.463zm.2284 7.0137a12.3762 12.3762 0 0 0-.0853-.1074l-.0355-.0444c.7262-1.1995.5842-2.3862.4578-3.4385-.0519-.4318-.1009-.8396-.0885-1.2226.0129-.4061.0666-.7543.1185-1.0911.0639-.415.1288-.8443.1109-1.3505.0134-.0531.0188-.1158.0118-.1902-.0457-.4855-.5999-1.938-1.7294-3.253-.6076-.7073-1.4896-1.4972-2.6889-2.0395.5251-.1066 1.2328-.2035 2.0244-.1859 2.0515.0456 3.6746.8135 4.8242 2.2824a.908.908 0 0 1 .0667.1002c.7231 1.3556-.2762 6.2751-2.9867 10.5405zm-8.8166-6.1162c-.025.1794-.3089.4225-.6211.4225a.5821.5821 0 0 1-.0809-.0056c-.1873-.026-.3765-.144-.5059-.3156-.0458-.0605-.1203-.178-.1055-.2844.0055-.0401.0261-.0985.0925-.1488.1182-.0894.3518-.1226.6096-.0867.3163.0441.6426.1938.6113.4186zm7.9305-.4114c.0111.0792-.049.201-.1531.3102-.0683.0717-.212.1961-.4079.2232a.5456.5456 0 0 1-.075.0052c-.2935 0-.5414-.2344-.5607-.3717-.024-.1765.2641-.3106.5611-.352.297-.0414.6111.0088.6356.1851z"],"evenodd":false},"microsoft":{"box":[0,0,24,24],"paths":["M1 1h10.5v10.5H1zM12.5 1H23v10.5H12.5zM1 12.5h10.5V23H1zM12.5 12.5H23V23H12.5z"],"evenodd":false},"okta":{"box":[0,0,24,24],"paths":["M12 0C5.389 0 0 5.35 0 12s5.35 12 12 12 12-5.35 12-12S18.611 0 12 0zm0 18c-3.325 0-6-2.675-6-6s2.675-6 6-6 6 2.675 6 6-2.675 6-6 6z"],"evenodd":false},"keycloak":{"box":[0,0,24,24],"paths":["m18.742 1.182-12.493.002C4.155 4.784 2.079 8.393 0 12.002c2.071 3.612 4.162 7.214 6.252 10.816l12.49-.004 3.089-5.404h2.158v-.002H24L23.996 6.59h-2.168zM8.327 4.792h2.081l1.04 1.8-3.12 5.413 3.117 5.403-1.035 1.81H8.327a2047.566 2047.566 0 0 0-4.168-7.204C5.547 9.606 6.937 7.2 8.327 4.792Zm6.241 0 2.086.003c1.393 2.405 2.78 4.813 4.166 7.222l-4.167 7.2h-2.08c-.382-.562-1.038-1.808-1.038-1.808l3.123-5.405-3.124-5.413z"],"evenodd":false},"e2b":{"box":[-1,0,28,28],"paths":["M21.8458 19.3029C21.6671 19.3029 21.5555 19.4963 21.6448 19.6511L23.5141 22.889C23.6175 23.0681 23.4528 23.2828 23.253 23.2293L17.5836 21.7101C17.3359 21.6437 17.0813 21.7907 17.0149 22.0384L15.4958 27.7079C15.4422 27.9077 15.1739 27.943 15.0705 27.7639L13.2008 24.5254C13.1115 24.3707 12.8881 24.3707 12.7987 24.5254L10.929 27.7639C10.8256 27.943 10.5573 27.9077 10.5038 27.7079L8.9846 22.0384C8.91824 21.7907 8.66365 21.6437 8.41597 21.7101L2.74652 23.2293C2.54675 23.2828 2.38199 23.0681 2.4854 22.889L4.35472 19.6511C4.44406 19.4963 4.33238 19.3029 4.15368 19.3029L0.415222 19.3028C0.208406 19.3028 0.104834 19.0528 0.251077 18.9066L4.40145 14.7563C4.58277 14.5749 4.58277 14.281 4.40145 14.0997L0.251079 9.94927C0.104837 9.80302 0.208414 9.55297 0.415232 9.55297L4.15328 9.55302C4.33198 9.55302 4.44368 9.35957 4.35433 9.20481L2.4854 5.96763C2.38199 5.78852 2.54676 5.5738 2.74652 5.62733L8.41597 7.14652C8.66365 7.21288 8.91824 7.0659 8.98461 6.81822L10.5038 1.14869C10.5573 0.948918 10.8256 0.913592 10.929 1.0927L12.7987 4.33116C12.8881 4.48593 13.1114 4.48593 13.2008 4.33116L15.0705 1.0927C15.1739 0.913592 15.4422 0.948917 15.4957 1.14869L17.0149 6.81822C17.0813 7.0659 17.3359 7.21288 17.5835 7.14652L23.253 5.62733C23.4528 5.5738 23.6175 5.78852 23.5141 5.96763L21.6452 9.20481C21.5558 9.35957 21.6675 9.55302 21.8462 9.55302L25.5844 9.55297C25.7912 9.55297 25.8948 9.80302 25.7486 9.94927L21.5982 14.0997C21.4169 14.281 21.4169 14.5749 21.5982 14.7563L25.7486 18.9066C25.8948 19.0528 25.7912 19.3028 25.5844 19.3028L21.8458 19.3029ZM20.419 10.404C20.5869 10.236 20.4241 9.9541 20.1947 10.0156L15.1461 11.3684C14.8984 11.4348 14.6438 11.2878 14.5775 11.0401L13.224 5.98888C13.1625 5.75947 12.837 5.75947 12.7755 5.98888L11.422 11.0401C11.3557 11.2878 11.1011 11.4348 10.8534 11.3684L5.80496 10.0156C5.57555 9.95414 5.41278 10.2361 5.58072 10.404L9.27643 14.0997C9.45774 14.281 9.45774 14.575 9.27643 14.7563L5.57985 18.4528C5.41191 18.6208 5.57467 18.9027 5.80409 18.8412L10.8534 17.4882C11.1011 17.4218 11.3557 17.5688 11.422 17.8165L12.7755 22.8677C12.837 23.0972 13.1625 23.0972 13.224 22.8677L14.5775 17.8165C14.6439 17.5688 14.8984 17.4218 15.1461 17.4882L20.1956 18.8413C20.425 18.9027 20.5878 18.6208 20.4198 18.4529L16.7232 14.7563C16.5419 14.575 16.5419 14.281 16.7232 14.0997L20.419 10.404Z"],"evenodd":true},"daytona":{"box":[0,-0.5,27,27],"paths":["M 1.412 17.375 L 11.078 17.375 L 11.078 20.423 L 1.412 20.423 Z M 14.39 6.707 L 25.436 6.707 L 25.436 9.755 L 14.39 9.755 Z M 8.591 7.647 L 16.792 0.103 L 19.135 2.259 L 10.935 9.802 Z","M 8.642 15.267 L 2.343 9.473 L 0 11.628 L 6.298 17.422 Z M 16.927 19.53 L 10.288 25.637 L 7.944 23.482 L 14.584 17.375 Z M 16.876 11.911 L 24.296 18.736 L 26.639 16.58 L 19.219 9.755 Z M 8.591 4.421 L 8.591 11.787 L 5.277 11.787 L 5.277 4.421 Z","M 20.19 15.089 L 20.19 24.233 L 16.877 24.233 L 16.877 15.089 Z"],"evenodd":false},"modal":{"box":[0,-46,192,192],"paths":["M77.5378 2.08333L95.5795 33.3333L58.293 97.9167C57.5482 99.2031 56.1732 100 54.6836 100H21.0065C20.2617 100 19.5482 99.8021 18.9232 99.4427C18.2982 99.0833 17.7722 98.5625 17.3972 97.9167L0.558594 68.75C-0.186198 67.4635 -0.186198 65.875 0.558594 64.5833L36.6472 2.08333C37.0169 1.4375 37.5482 0.91667 38.1732 0.557295C38.7982 0.19792 39.5117 0 40.2565 0H73.9336C75.4232 0 76.7982 0.796875 77.543 2.08333H77.5378ZM190.605 64.5833L154.517 2.08333C154.147 1.4375 153.616 0.91667 152.991 0.557295C152.366 0.19792 151.652 0 150.908 0H117.23C115.741 0 114.366 0.796875 113.621 2.08333L95.5795 33.3333L132.866 97.9167C133.611 99.2031 134.986 100 136.475 100H170.152C170.897 100 171.611 99.8021 172.236 99.4427C172.861 99.0833 173.387 98.5625 173.762 97.9167L190.6 68.75C191.345 67.4635 191.345 65.875 190.6 64.5833H190.605Z","M57.0948 33.3333H95.5844L77.5427 2.08333C76.7979 0.796875 75.4229 0 73.9333 0H40.2562C39.5114 0 38.7979 0.19792 38.1729 0.557295L57.0948 33.3333Z","M57.0951 33.3333L38.1732 0.557312C37.5482 0.916687 37.0222 1.43752 36.6472 2.08335L0.558594 64.5834C-0.186198 65.875 -0.186198 67.4583 0.558594 68.75L17.3972 97.9167C17.767 98.5625 18.2982 99.0833 18.9232 99.4427L57.0899 33.3333H57.0951Z","M95.5796 33.3334H57.09L18.9233 99.4427C19.5483 99.8021 20.2619 100 21.0067 100H54.6838C56.1734 100 57.5483 99.2032 58.2931 97.9167L95.5796 33.3334Z","M190.606 68.75C190.976 68.1042 191.163 67.3854 191.163 66.6667H153.319L134.397 99.4427C135.022 99.8021 135.736 100 136.481 100H170.158C171.647 100 173.022 99.2031 173.767 97.9167L190.606 68.75Z","M117.23 0C116.486 0 115.772 0.19792 115.147 0.557295L153.314 66.6667H191.157C191.157 65.9479 190.97 65.2292 190.6 64.5833L154.517 2.08333C153.772 0.796875 152.397 0 150.907 0H117.225H117.23Z","M134.392 99.4427L153.314 66.6667L115.147 0.557312C114.522 0.916687 113.996 1.43752 113.621 2.08335L95.5796 33.3333L132.866 97.9167C133.236 98.5625 133.767 99.0833 134.392 99.4427Z"],"evenodd":false},"vercel":{"box":[0,-17,256,256],"paths":["M128 0L256 221.705H0Z"],"evenodd":false}};
+
+// What each part does. The page text says the same; these are for readers who hover.
+const NODES = {
+  app: { label: "Your agent", body: "OpenTelemetry", tip: "Your instrumented agent or application. Its OpenTelemetry exporter sends spans to Phoenix over OTLP." },
+  sdk: { label: "SDKs and CLI", body: "Python, TS, px", tip: "The Python and TypeScript clients and the <code>px</code> CLI. They manage datasets, experiments, prompts, and annotations through the REST API." },
+  coding: { label: "Coding agents", icons: ["claude", "cursor", "openai"], tip: "Claude Code, Cursor, Codex, and other MCP clients. They connect to the MCP server to query and change your Phoenix data." },
+  browser: { label: "Browser", body: "Phoenix UI", tip: "The Phoenix UI. Phoenix serves it on port 6006, and it reads and writes data through GraphQL." },
+  auth: { name: "AUTH", title: "Authentication", tip: "When authentication is on, each request needs an API key or a user session. Users sign in with a password, through an OpenID Connect identity provider, or with LDAP." },
+  otlp: { name: "OTLP", detail: "HTTP · gRPC", tip: "Receives spans over HTTP at <code>/v1/traces</code> on port 6006, or over gRPC on port 4317." },
+  rest: { name: "REST", detail: "/v1", tip: "The versioned REST API at <code>/v1</code> on port 6006." },
+  mcp: { name: "MCP", detail: "/mcp", tip: "The Model Context Protocol server at <code>/mcp</code>. It is on by default." },
+  graphql: { name: "GraphQL", detail: "/graphql", tip: "The API at <code>/graphql</code> that the Phoenix UI uses to read and write data and to run the playground." },
+  queue: { name: "Span ingestion", tip: "Holds incoming spans in a queue and writes them to the database in batches, so ingestion does not wait on each write." },
+  core: { name: "Core services", tip: "Projects, traces, sessions, datasets, experiments, prompts, and annotations. Every API reads and writes data through them." },
+  agents: { name: "Agents", tip: "PXI and other agent sessions. They call models through the LLM clients and run code in sandboxes." },
+  evals: { name: "Evaluators", tip: "Project evaluators and server evaluators. LLM evaluators call models through the LLM clients. Code evaluators run in sandboxes." },
+  orm: { name: "SQLAlchemy", tip: "The data layer. The same queries run on SQLite and on PostgreSQL." },
+  sandbox: { name: "Sandboxes", tip: "Run code for agents and for code evaluators. Local sandboxes run inside your deployment. Hosted sandboxes run the code at a provider." },
+  llm: { name: "LLM clients", tip: "Call your AI providers for the playground, for agents, and for LLM evaluators." },
+  db: { label: "Database", body: "SQLite or PostgreSQL", icons: ["sqlite", "postgresql"], rows: [{ name: "SQLite", icon: "sqlite" }, { name: "PostgreSQL", icon: "postgresql" }], tip: "SQLite by default, in <code>PHOENIX_WORKING_DIR</code>. Set <code>PHOENIX_SQL_DATABASE_URL</code> to use PostgreSQL 14 or later." },
+  identity: { name: "Identity providers", icons: ["google", "microsoft", "okta", "keycloak"], tip: "Google, Microsoft Entra ID, Okta, Keycloak, AWS Cognito, and other OpenID Connect providers, or an LDAP directory. Users sign in through them when authentication is on." },
+  hosted: { name: "Hosted sandboxes", icons: ["e2b", "daytona", "modal", "vercel"], tip: "E2B, Daytona, Modal, and Vercel. Phoenix uses them only after an administrator configures a hosted provider in Settings." },
+  ai: { name: "AI providers", icons: ["openai", "anthropic", "gemini"], tip: "OpenAI, Anthropic, Google, and other model APIs. Phoenix calls them with the credentials that you configure, so your network must allow these outbound calls." },
+};
+
+// Six requests, one after the other. Inside the server there are no arrows: any API can use any service, and any service can use any shared part.
+const FLOWS = [
+  ["browser", "auth", "identity"],
+  ["app", "otlp", "queue", "orm", "db"],
+  ["sdk", "rest", "core"],
+  ["coding", "mcp", "core"],
+  ["browser", "graphql", "llm", "ai"],
+  ["agents", "sandbox", "hosted"],
+];
+const CLIENTS = ["app", "sdk", "coding", "browser"];
+const APIS = ["otlp", "rest", "mcp", "graphql"];
+const SERVICES = ["queue", "core", "agents", "evals"];
+const OUTSIDE = ["identity", "hosted", "ai"];
+const START = 0.3;
+const DWELL = 0.22;
+const TRAVEL = 0.34;
+const FLOW_GAP = 0.28;
+const LIT_TAIL = 0.2;
+
+/** When each flow reaches each node, and when the dot is on each connector. */
+function scheduleFlows() {
+  let cursor = START;
+  return FLOWS.map((nodes) => {
+    const visits = [];
+    const moves = [];
+    nodes.forEach((id, i) => {
+      visits.push({ id, at: cursor });
+      cursor += DWELL;
+      if (i < nodes.length - 1) {
+        moves.push({ from: id, to: nodes[i + 1], start: cursor, end: cursor + TRAVEL });
+        cursor += TRAVEL;
+      }
+    });
+    visits.forEach((visit, i) => {
+      visit.until = (visits[i + 1]?.at ?? cursor) + LIT_TAIL;
+    });
+    cursor += FLOW_GAP;
+    return { visits, moves };
+  });
+}
+const SCHEDULE = scheduleFlows();
+const DURATION = SCHEDULE.at(-1).moves.at(-1).end + DWELL + LIT_TAIL + 0.3;
+
+const PAD = 16;
+const GAP = 24;
+const ROW_HEIGHT = 28;
+const ROW_GAP = 8;
+const TALL_ROW = 46;
+const KICKER_ROOM = 36;
+const ARROW = 6;
+const ICON_SIZE = 16;
+const ICON_GAP = 10;
+const SMALL_ICON = 14;
+const SMALL_ICON_GAP = 8;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // The nodes are focusable for their tooltips, so the drawing is a group, not one image.
+    svg.setAttribute("role", "group");
+
+    const measure = ({ cls, text }) => {
+      const probe = el("text", { class: cls, x: -999, y: -999, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const chipNeed = (id) => measure({ cls: "name", text: NODES[id].name }) + measure({ cls: "chip-text", text: NODES[id].detail }) + 8 + 24;
+    const iconsWidth = ({ count, size, gap }) => count * (size + gap) - gap;
+    const tallRowNeed = (id) => Math.max(measure({ cls: "name", text: NODES[id].name }), iconsWidth({ count: NODES[id].icons.length, size: SMALL_ICON, gap: SMALL_ICON_GAP })) + 24;
+    // A connector between two shapes runs down the middle of the span that they share.
+    const sharedX = (a, b) => (Math.max(a.x, b.x) + Math.min(a.x + a.w, b.x + b.w)) / 2;
+
+    const geometry = {};
+    const connectors = {};
+    const addConnector = ({ keys, x, y1, y2 }) => keys.forEach((key) => (connectors[key] = { x, y1, y2 }));
+    const kickers = [];
+    let frame;
+
+    if (!narrow) {
+      // Four columns, one per client and its API. The services and the shared parts use the same columns.
+      const columnNeeds = [0, 1, 2, 3].map((i) =>
+        Math.ceil(Math.max(
+          measure({ cls: "label", text: NODES[CLIENTS[i]].label }) + 2 * PAD,
+          chipNeed(APIS[i]),
+          measure({ cls: "name", text: NODES[SERVICES[i]].name }) + 2 * PAD,
+        )),
+      );
+      const left = 40;
+      const spare = Math.max(0, width - 2 * left - 3 * GAP - columnNeeds.reduce((a, b) => a + b, 0));
+      const columns = [];
+      let cursorX = left;
+      columnNeeds.forEach((need) => {
+        const w = need + spare / 4;
+        columns.push({ x: cursorX, w, cx: cursorX + w / 2, right: cursorX + w });
+        cursorX += w + GAP;
+      });
+
+      const clientY = 36;
+      const clientHeight = 64;
+      const vpcY = clientY + clientHeight + 32;
+      const serverY = vpcY + 34;
+      const bandY = serverY + 34;
+      const chipY = bandY + 8;
+      const bandBottom = chipY + ROW_HEIGHT + 8;
+      const serviceY = bandBottom + KICKER_ROOM;
+      const sharedY = serviceY + ROW_HEIGHT + KICKER_ROOM;
+      const serverBottom = sharedY + ROW_HEIGHT + PAD;
+      const notchY = serverBottom + PAD;
+      const outsideY = notchY + GAP;
+      const outsideHeight = TALL_ROW + 2 * PAD;
+      const vpcBottom = outsideY + outsideHeight + PAD;
+
+      CLIENTS.forEach((id, i) => (geometry[id] = { x: columns[i].x, y: clientY, w: columns[i].w, h: clientHeight, kind: "box" }));
+      geometry.auth = { x: 32, y: bandY, w: width - 64, h: bandBottom - bandY, kind: "band" };
+      APIS.forEach((id, i) => (geometry[id] = { x: columns[i].x, y: chipY, w: columns[i].w, h: ROW_HEIGHT, kind: "row", detail: true }));
+      SERVICES.forEach((id, i) => (geometry[id] = { x: columns[i].x, y: serviceY, w: columns[i].w, h: ROW_HEIGHT, kind: "row" }));
+      geometry.orm = { x: columns[0].x, y: sharedY, w: columns[1].right - columns[0].x, h: ROW_HEIGHT, kind: "row" };
+      geometry.sandbox = { x: columns[2].x, y: sharedY, w: columns[2].w, h: ROW_HEIGHT, kind: "row" };
+      geometry.llm = { x: columns[3].x, y: sharedY, w: columns[3].w, h: ROW_HEIGHT, kind: "row" };
+
+      // The sign-in connector runs down the gutter between the second and third columns, which every row leaves open.
+      const channelX = columns[1].right + GAP / 2;
+      const rowNeeds = OUTSIDE.map(tallRowNeed);
+      const identityX = channelX - rowNeeds[0] / 2;
+      const outsideX = identityX - PAD;
+      const notchX = outsideX - GAP;
+      const outsideRight = width - PAD;
+      const restSpare = outsideRight - PAD - (identityX + rowNeeds[0] + ROW_GAP) - ROW_GAP - rowNeeds[1] - rowNeeds[2];
+      if (restSpare < 0) console.warn(`server-architecture: outside rows overflow by ${-restSpare}px`);
+      geometry.db = { x: PAD, y: outsideY, w: notchX - 2 * PAD, h: outsideHeight, kind: "box" };
+      geometry.outside = { x: outsideX, y: outsideY, w: outsideRight - outsideX, h: outsideHeight, kind: "container" };
+      let rowX = identityX;
+      OUTSIDE.forEach((id, i) => {
+        const w = rowNeeds[i] + (i === 0 ? 0 : Math.max(0, restSpare) / 2);
+        geometry[id] = { x: rowX, y: outsideY + PAD, w, h: TALL_ROW, kind: "row", tall: true };
+        rowX += w + ROW_GAP;
+      });
+
+      CLIENTS.forEach((id, i) => addConnector({ keys: [`${id}>${APIS[i]}`, `${id}>auth`], x: columns[i].cx, y1: clientY + clientHeight, y2: bandY }));
+      addConnector({ keys: ["auth>identity"], x: channelX, y1: bandBottom, y2: outsideY });
+      addConnector({ keys: ["orm>db"], x: sharedX(geometry.orm, geometry.db), y1: sharedY + ROW_HEIGHT, y2: outsideY });
+      addConnector({ keys: ["sandbox>hosted"], x: sharedX(geometry.sandbox, geometry.hosted), y1: sharedY + ROW_HEIGHT, y2: outsideY });
+      addConnector({ keys: ["llm>ai"], x: sharedX(geometry.llm, geometry.ai), y1: sharedY + ROW_HEIGHT, y2: outsideY });
+
+      kickers.push({ text: "CLIENTS", x: columns[0].x, y: clientY - 10 });
+      kickers.push({ text: "SERVICES", x: columns[0].x, y: serviceY - 10 });
+      kickers.push({ text: "SHARED", x: columns[0].x, y: sharedY - 10 });
+      frame = { vpcY, vpcBottom, notchX, notchY, serverY, serverBottom };
+    } else {
+      // Two columns: clients, APIs, and services sit in 2 × 2 grids, and connectors join only the layers that a boundary separates.
+      const half = (width - GAP) / 2;
+      const clientHeight = 56;
+      const clientRows = [36, 36 + clientHeight + PAD];
+      const clientBottom = clientRows[1] + clientHeight;
+      const vpcY = clientBottom + 32;
+      const serverY = vpcY + 34;
+      const bandY = serverY + 34;
+      const chipW = (width - 80 - ROW_GAP) / 2;
+      const chipRows = [bandY + 8, bandY + 8 + ROW_HEIGHT + ROW_GAP];
+      const bandBottom = chipRows[1] + ROW_HEIGHT + 8;
+      const cellW = (width - 64 - ROW_GAP) / 2;
+      const serviceRows = [bandBottom + KICKER_ROOM, bandBottom + KICKER_ROOM + ROW_HEIGHT + ROW_GAP];
+      const sharedRows = [serviceRows[1] + ROW_HEIGHT + KICKER_ROOM, serviceRows[1] + ROW_HEIGHT + KICKER_ROOM + ROW_HEIGHT + ROW_GAP];
+      const serverBottom = sharedRows[1] + ROW_HEIGHT + PAD;
+      const notchY = serverBottom + PAD;
+      const outsideY = notchY + GAP;
+      const outsideHeight = 2 * PAD + OUTSIDE.length * ROW_HEIGHT + (OUTSIDE.length - 1) * ROW_GAP;
+      const vpcBottom = outsideY + outsideHeight + PAD;
+      const dbRowNeed = Math.max(...NODES.db.rows.map(({ name }) => measure({ cls: "name", text: name }))) + SMALL_ICON + 6;
+      const dbWidth = Math.ceil(Math.max(measure({ cls: "label", text: NODES.db.label }) + 2 * PAD, dbRowNeed + 2 * PAD));
+      const notchX = PAD + dbWidth + PAD;
+      const outsideX = notchX + GAP;
+
+      CLIENTS.forEach((id, i) => (geometry[id] = { x: (i % 2) * (half + GAP), y: clientRows[Math.floor(i / 2)], w: half, h: clientHeight, kind: "box" }));
+      geometry.auth = { x: 32, y: bandY, w: width - 64, h: bandBottom - bandY, kind: "band" };
+      APIS.forEach((id, i) => (geometry[id] = { x: 40 + (i % 2) * (chipW + ROW_GAP), y: chipRows[Math.floor(i / 2)], w: chipW, h: ROW_HEIGHT, kind: "row", detail: chipNeed(id) <= chipW }));
+      SERVICES.forEach((id, i) => (geometry[id] = { x: 32 + (i % 2) * (cellW + ROW_GAP), y: serviceRows[Math.floor(i / 2)], w: cellW, h: ROW_HEIGHT, kind: "row" }));
+      geometry.sandbox = { x: 32, y: sharedRows[0], w: cellW, h: ROW_HEIGHT, kind: "row" };
+      geometry.llm = { x: 32 + cellW + ROW_GAP, y: sharedRows[0], w: cellW, h: ROW_HEIGHT, kind: "row" };
+      geometry.orm = { x: 32, y: sharedRows[1], w: width - 64, h: ROW_HEIGHT, kind: "row" };
+      geometry.db = { x: PAD, y: outsideY, w: dbWidth, h: outsideHeight, kind: "box", stacked: true };
+      geometry.outside = { x: outsideX, y: outsideY, w: width - outsideX, h: outsideHeight, kind: "container" };
+      OUTSIDE.forEach((id, i) => {
+        geometry[id] = { x: outsideX + PAD, y: outsideY + PAD + i * (ROW_HEIGHT + ROW_GAP), w: width - outsideX - 2 * PAD, h: ROW_HEIGHT, kind: "row" };
+      });
+
+      addConnector({ keys: [...CLIENTS.map((id, i) => `${id}>${APIS[i]}`), ...CLIENTS.map((id) => `${id}>auth`)], x: width / 2, y1: clientBottom, y2: bandY });
+      addConnector({ keys: ["orm>db"], x: geometry.db.x + geometry.db.w / 2, y1: sharedRows[1] + ROW_HEIGHT, y2: outsideY });
+      addConnector({ keys: ["auth>identity", "sandbox>hosted", "llm>ai"], x: outsideX + (width - outsideX) / 2, y1: serverBottom, y2: outsideY });
+
+      kickers.push({ text: "CLIENTS", x: 0, y: clientRows[0] - 10 });
+      kickers.push({ text: "SERVICES", x: 32, y: serviceRows[0] - 10 });
+      kickers.push({ text: "SHARED", x: 32, y: sharedRows[0] - 10 });
+      frame = { vpcY, vpcBottom, notchX, notchY, serverY, serverBottom };
+    }
+
+    // The VPC holds the server and the database. The notch leaves the services that Phoenix calls outside it.
+    const { vpcY, vpcBottom, notchX, notchY, serverY, serverBottom } = frame;
+    const r = 10;
+    const right = width - 0.5;
+    const top = vpcY + 0.5;
+    const bottom = vpcBottom - 0.5;
+    const notch = notchX + 0.5;
+    el("path", {
+      class: "boundary",
+      d: [
+        `M${0.5 + r} ${top}`,
+        `H${right - r}`,
+        `Q${right} ${top} ${right} ${top + r}`,
+        `V${notchY - r}`,
+        `Q${right} ${notchY} ${right - r} ${notchY}`,
+        `H${notch + r}`,
+        `Q${notch} ${notchY} ${notch} ${notchY + r}`,
+        `V${bottom - r}`,
+        `Q${notch} ${bottom} ${notch - r} ${bottom}`,
+        `H${0.5 + r}`,
+        `Q0.5 ${bottom} 0.5 ${bottom - r}`,
+        `V${top + r}`,
+        `Q0.5 ${top} ${0.5 + r} ${top}`,
+        "Z",
+      ].join(" "),
+    }, svg);
+    kickers.push({ text: "YOUR VPC", x: 0, y: vpcY - 10 });
+    // In the wide layout the first connector passes close to the kicker, so the kicker is shorter there.
+    kickers.push({ text: narrow ? "PHOENIX SERVER" : "PHOENIX", x: PAD, y: serverY - 10 });
+    el("rect", { class: "box", x: PAD + 0.5, y: serverY + 0.5, width: width - 2 * PAD - 1, height: serverBottom - serverY - 1, rx: 10 }, svg);
+    kickers.forEach(({ text, x, y }) => el("text", { class: "kicker", x, y, text }, svg));
+
+    Object.values(connectors).forEach(({ x, y1, y2 }) => {
+      const tip = y2 - 4;
+      el("line", { class: "flow", x1: x, y1: y1 + 4, x2: x, y2: tip - ARROW }, svg);
+      el("path", { class: "arrow", d: `M${x} ${tip} L${x - 3.5} ${tip - ARROW} L${x + 3.5} ${tip - ARROW} Z` }, svg);
+    });
+
+    // The tooltip is HTML so that it can wrap; it stays inside the frame.
+    const stage = document.getElementById("stage");
+    const tooltip = document.createElement("div");
+    tooltip.className = "tip";
+    tooltip.setAttribute("aria-hidden", "true");
+    stage.appendChild(tooltip);
+    const titleOf = (id) => NODES[id].title ?? NODES[id].label ?? NODES[id].name;
+    const showTip = ({ id, node }) => {
+      tooltip.innerHTML = `<b>${titleOf(id)}</b>${NODES[id].tip}`;
+      tooltip.style.visibility = "visible";
+      const stageBox = stage.getBoundingClientRect();
+      const nodeBox = node.getBoundingClientRect();
+      const tipWidth = tooltip.offsetWidth;
+      const tipHeight = tooltip.offsetHeight;
+      const left = Math.min(Math.max(nodeBox.left - stageBox.left + nodeBox.width / 2 - tipWidth / 2, 0), stageBox.width - tipWidth);
+      const below = nodeBox.bottom - stageBox.top + 6;
+      const above = nodeBox.top - stageBox.top - tipHeight - 6;
+      const tipTop = below + tipHeight <= stageBox.height ? below : Math.max(above, 0);
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${tipTop}px`;
+    };
+    const hideTip = () => {
+      tooltip.style.visibility = "hidden";
+    };
+
+    const drawIcons = ({ names, x, y, parent, size = ICON_SIZE, gap = ICON_GAP }) => {
+      names.forEach((name, i) => {
+        const { box: [minX, minY, boxWidth], paths, evenodd } = ICONS[name];
+        const g = el("g", { transform: `translate(${x + i * (size + gap)} ${y}) scale(${size / boxWidth}) translate(${-minX} ${-minY})` }, parent);
+        paths.forEach((d) => el("path", { class: "icon", d, "fill-rule": evenodd ? "evenodd" : "nonzero" }, g));
+      });
+    };
+
+    const nodes = {};
+    Object.entries(geometry).forEach(([id, shape]) => {
+      const { x, y, w, h, kind } = shape;
+      if (kind === "container") {
+        el("rect", { class: "box", x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1, rx: 10 }, svg);
+        return;
+      }
+      const spec = NODES[id];
+      const plainTip = spec.tip.replace(/<[^>]+>/g, "");
+      const g = el("g", { class: "node", tabindex: 0, role: "img", "aria-label": `${titleOf(id)}. ${plainTip}` }, svg);
+      if (kind === "band") {
+        // The band has a transparent hit area, so hovering anywhere in its padding shows the tooltip.
+        el("rect", { x, y: y - 24, width: w, height: h + 24, fill: "transparent" }, g);
+        el("rect", { class: "band", x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1, rx: 6 }, g);
+        el("text", { class: "kicker", x, y: y - 10, text: spec.name }, g);
+      } else if (kind === "box") {
+        el("rect", { class: "box", x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1, rx: 10 }, g);
+        if (shape.stacked) {
+          // The narrow database lists its engines as lines, not rows, so the box stays narrow enough for the notch.
+          const textTop = y + (h - 104) / 2;
+          el("text", { class: "label", x: x + PAD, y: textTop + 25, text: spec.label }, g);
+          spec.rows.forEach(({ name, icon }, i) => {
+            const baseline = textTop + 58 + i * 28;
+            drawIcons({ names: [icon], x: x + PAD, y: baseline - 11.5, parent: g, size: SMALL_ICON });
+            el("text", { class: "name", x: x + PAD + SMALL_ICON + 6, y: baseline, text: name }, g);
+          });
+        } else if (id === "db") {
+          // The database names its two engines in text and marks them with their logos beside the label.
+          const textTop = y + (h - 64) / 2;
+          el("text", { class: "label", x: x + PAD, y: textTop + 25, text: spec.label }, g);
+          const logos = iconsWidth({ count: spec.icons.length, size: ICON_SIZE, gap: 8 });
+          drawIcons({ names: spec.icons, x: x + w - PAD - logos, y: textTop + 12, parent: g, gap: 8 });
+          el("text", { class: "body", x: x + PAD, y: textTop + 45, text: spec.body }, g);
+        } else if (spec.icons) {
+          el("text", { class: "label", x: x + PAD, y: y + 25, text: spec.label }, g);
+          drawIcons({ names: spec.icons, x: x + PAD, y: y + 33, parent: g });
+        } else {
+          el("text", { class: "label", x: x + PAD, y: y + 25, text: spec.label }, g);
+          el("text", { class: "body", x: x + PAD, y: y + 45, text: spec.body }, g);
+        }
+      } else {
+        el("rect", { class: "row", x, y, width: w, height: h, rx: 6 }, g);
+        if (shape.tall) {
+          el("text", { class: "name", x: x + w / 2, y: y + 19, "text-anchor": "middle", text: spec.name }, g);
+          const logos = iconsWidth({ count: spec.icons.length, size: SMALL_ICON, gap: SMALL_ICON_GAP });
+          drawIcons({ names: spec.icons, x: x + (w - logos) / 2, y: y + 25, parent: g, size: SMALL_ICON, gap: SMALL_ICON_GAP });
+        } else if (shape.detail) {
+          el("text", { class: "name", x: x + 12, y: y + 18.5, text: spec.name }, g);
+          el("text", { class: "chip-text", x: x + w - 12, y: y + 18, "text-anchor": "end", text: spec.detail }, g);
+        } else {
+          el("text", { class: "name", x: x + w / 2, y: y + 18.5, "text-anchor": "middle", text: spec.name }, g);
+        }
+      }
+      const show = () => {
+        g.classList.add("is-hover");
+        showTip({ id, node: g });
+      };
+      const hide = () => {
+        g.classList.remove("is-hover");
+        hideTip();
+      };
+      g.addEventListener("pointerenter", show);
+      g.addEventListener("pointerleave", hide);
+      g.addEventListener("focus", show);
+      g.addEventListener("blur", hide);
+      nodes[id] = g;
+    });
+
+    const dot = el("circle", { class: "dot", r: 3.5, opacity: 0 }, svg);
+
+    return (t) => {
+      const lit = new Set();
+      let moving = null;
+      SCHEDULE.forEach(({ visits, moves }) => {
+        visits.forEach(({ id, at, until }) => {
+          if (t >= at && t < until) lit.add(id);
+        });
+        moves.forEach((move) => {
+          if (t >= move.start && t < move.end) moving = move;
+        });
+      });
+      Object.entries(nodes).forEach(([id, g]) => g.classList.toggle("is-lit", lit.has(id)));
+      const path = moving && connectors[`${moving.from}>${moving.to}`];
+      if (path) {
+        const p = seg(t, moving.start, moving.end);
+        dot.setAttribute("cx", path.x);
+        dot.setAttribute("cy", lerp(path.y1 + 4, path.y2 - 4, p));
+        dot.setAttribute("opacity", 1);
+      } else {
+        dot.setAttribute("opacity", 0);
+      }
+    };
+  },
+});
+</script>
+</body>
+</html>
