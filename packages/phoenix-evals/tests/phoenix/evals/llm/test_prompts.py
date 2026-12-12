@@ -82,7 +82,7 @@ class TestMustacheFormatterExtractVariablesWithTypes:
 
 
 # ---------------------------------------------------------------------------
-# extract_variables_with_types — FStringFormatter (all string)
+# extract_variables_with_types — FStringFormatter
 # ---------------------------------------------------------------------------
 
 
@@ -96,6 +96,31 @@ class TestFStringFormatterExtractVariablesWithTypes:
         formatter = FStringFormatter()
         result = formatter.extract_variables_with_types("No variables here")
         assert result == {}
+
+    @pytest.mark.parametrize(
+        "spec", [".2f", "03d", ".0%", ",", "_", "+", "=5", "x", "#o", "e", "g", "n"]
+    )
+    def test_spec_that_needs_a_non_string_value_is_section(self, spec: str) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types(f"Value: {{x:{spec}}}")
+        assert result == {"x": "section"}
+
+    @pytest.mark.parametrize("spec", [">5", "5", "^10", "*<8", "05", ".3", "s", ">{width}"])
+    def test_spec_that_applies_to_strings_stays_string(self, spec: str) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types(f"Value: {{x:{spec}}}")
+        assert result["x"] == "string"
+
+    @pytest.mark.parametrize(
+        "template",
+        ["{x} {x:.1f}", "{x:.1f} {x}", "{x:>5} {x:.1f}", "{x:.1f} {x:>5}"],
+    )
+    def test_section_wins_when_field_is_used_with_and_without_numeric_spec(
+        self, template: str
+    ) -> None:
+        formatter = FStringFormatter()
+        result = formatter.extract_variables_with_types(template)
+        assert result == {"x": "section"}
 
 
 # ---------------------------------------------------------------------------

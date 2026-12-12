@@ -2662,3 +2662,113 @@ class TestLLMEvaluatorStructuredInputEndToEnd:
         template = "User: {{user.name}}"
         rendered = self._render_prompt(template, {"user": {"name": "Alice"}})
         assert rendered == "User: Alice"
+
+
+class TestFStringFormatSpecEvaluatorInputs:
+    """An f-string field with a format spec receives the caller's value, not a string copy."""
+
+    @pytest.mark.parametrize(
+        "template,eval_input,expected_prompt",
+        [
+            pytest.param(
+                "Similarity: {similarity:.2f}",
+                {"similarity": 0.87654},
+                "Similarity: 0.88",
+                id="float with precision",
+            ),
+            pytest.param(
+                "Turn {turn:03d}",
+                {"turn": 7},
+                "Turn 007",
+                id="zero-padded int",
+            ),
+            pytest.param(
+                "Share: {share:.0%} of {total}",
+                {"share": 0.25, "total": 40},
+                "Share: 25% of 40",
+                id="percent next to a plain field",
+            ),
+        ],
+    )
+    def test_classification_prompt_applies_numeric_format_spec(
+        self, template: str, eval_input: Dict[str, Any], expected_prompt: str
+    ) -> None:
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(wraps=llm.generate_classifications)
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=llm,
+            prompt_template=PromptTemplate(template=template, template_format="f-string"),
+            choices={"good": 1.0, "bad": 0.0},
+        )
+
+        [score] = evaluator.evaluate(eval_input)
+
+        assert score.label == "good"
+        assert score.score == 1.0
+        prompt = llm.generate_classifications.call_args.kwargs["prompt"]
+        assert prompt[0]["content"] == expected_prompt
+
+    def test_field_without_format_spec_is_still_json_serialised(self) -> None:
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(wraps=llm.generate_classifications)
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=llm,
+            prompt_template=PromptTemplate(
+                template="Score {score:.1f} for {context}", template_format="f-string"
+            ),
+            choices=["good", "bad"],
+        )
+
+        evaluator.evaluate({"score": 0.5, "context": {"key": "val"}})
+
+        prompt = llm.generate_classifications.call_args.kwargs["prompt"]
+        assert prompt[0]["content"] == 'Score 0.5 for {"key": "val"}'
+
+    @staticmethod
+    def _evaluate_and_get_prompt(template: str, eval_input: Dict[str, Any]) -> str:
+        llm = MockLLM()
+        llm.generate_classifications = MagicMock(wraps=llm.generate_classifications)
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=llm,
+            prompt_template=PromptTemplate(template=template, template_format="f-string"),
+            choices=["good", "bad"],
+        )
+        evaluator.evaluate(eval_input)
+        content = llm.generate_classifications.call_args.kwargs["prompt"][0]["content"]
+        assert isinstance(content, str)
+        return content
+
+    def test_field_used_with_and_without_numeric_spec_keeps_raw_value(self) -> None:
+        prompt = self._evaluate_and_get_prompt("{x:.1f} and {x}", {"x": 0.5})
+        assert prompt == "0.5 and 0.5"
+
+    @pytest.mark.parametrize(
+        "template,value,expected_prompt",
+        [
+            pytest.param("|{x:>5}|", None, "| null|", id="right-aligned None"),
+            pytest.param("|{x:>5}|", True, "| true|", id="right-aligned bool"),
+            pytest.param("|{x:5}|", 7, "|7    |", id="width-only int"),
+            pytest.param("|{x:>12}|", {"k": 1}, '|    {"k": 1}|', id="right-aligned dict"),
+        ],
+    )
+    def test_width_only_spec_still_formats_json_string(
+        self, template: str, value: Any, expected_prompt: str
+    ) -> None:
+        assert self._evaluate_and_get_prompt(template, {"x": value}) == expected_prompt
+
+    def test_width_only_spec_field_is_described_as_string(self) -> None:
+        evaluator = ClassificationEvaluator(
+            name="judge",
+            llm=MockLLM(),
+            prompt_template=PromptTemplate(template="|{x:>5}|", template_format="f-string"),
+            choices=["good", "bad"],
+        )
+        assert evaluator.describe()["input_schema"]["properties"]["x"]["type"] == "string"
+
+    @pytest.mark.parametrize("value", [None, {"k": 1}, [1, 2]])
+    def test_non_numeric_value_under_numeric_spec_raises_type_error(self, value: Any) -> None:
+        with pytest.raises(TypeError, match=r"unsupported format string passed to"):
+            self._evaluate_and_get_prompt("Score: {x:.2f}", {"x": value})
