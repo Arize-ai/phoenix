@@ -358,11 +358,17 @@ html.dark :focus-visible {
 
 [data-layout-item='navbar-primary'],
 #topbar-cta-button {
-  background: var(--px-accent-bg);
-  color: var(--px-on-accent);
+  background: var(--px-t1);
+  color: var(--px-bg);
   border: 0;
   border-radius: var(--px-radius-pill);
   font-weight: 500;
+}
+
+html.dark [data-layout-item='navbar-primary'],
+html.dark #topbar-cta-button {
+  background: var(--px-accent-bg);
+  color: var(--px-on-accent);
 }
 
 /* Inactive tabs are muted; the active tab is full-strength text over Mintlify's
@@ -375,6 +381,16 @@ html.dark :focus-visible {
 #navbar .nav-tabs-item:hover,
 #navbar .nav-tabs-item[data-active] {
   color: var(--px-t1);
+}
+
+/* The nav highlights follow the primary button: ink in light mode, cyan in
+   dark mode. */
+#navbar .nav-tabs-item[data-active] > div {
+  background: var(--px-t1);
+}
+
+html.dark #navbar .nav-tabs-item[data-active] > div {
+  background: var(--px-accent);
 }
 
 /* The global ring is drawn around the whole full-height tab, which boxes the
@@ -615,10 +631,15 @@ li[role='tab']:focus-visible {
 }
 
 :is(#sidebar-content, #mobile-nav) li[data-active] > a {
-  background: var(--px-accent-soft);
-  color: var(--px-accent);
+  background: var(--px-fill-hover);
+  color: var(--px-t1);
   font-weight: 500;
   text-shadow: none;
+}
+
+html.dark :is(#sidebar-content, #mobile-nav) li[data-active] > a {
+  background: var(--px-accent-soft);
+  color: var(--px-accent);
 }
 
 /* Quickstart, Coding Agents, and PXI are groups only so they can expand; keyed
@@ -1019,4 +1040,283 @@ table {
    columns overflows the content column. Wide tables get a smaller minimum. */
 #content table:has(th:nth-child(5)) :is(th, td) {
   min-width: 7.5rem;
+}
+
+/* --- Home page ----------------------------------------------------------- */
+/* The hero, the parts lists of integrations and deployments, and the buttons
+   on docs/phoenix.mdx. Each part is a link with a small dark key that crops the
+   card art to its mark, like a key on a keypad. Selectors that Mintlify's prose
+   or `dark:` utilities also style are doubled, as in Surfaces. */
+
+.px-home-hero {
+  margin: 0.5rem 0 1.75rem;
+}
+
+.px-home-hero .px-home-hero__headline {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--px-t1);
+}
+
+.px-home-hero .px-home-hero__lead {
+  margin: 0;
+  max-width: 38rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--px-t2);
+}
+
+.px-home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+#content .px-home-hero a.px-home-button.px-home-button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--px-line-strong);
+  border-radius: var(--px-radius-md);
+  background: var(--px-bg);
+  color: var(--px-t1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+#content .px-home-hero a.px-home-button.px-home-button:hover {
+  border-color: var(--px-t3);
+  color: var(--px-t1);
+}
+
+/* Light mode: an ink button, like the header's primary pill. Saturated cyan
+   with black text read as too loud on white. Dark mode keeps the cyan. */
+#content .px-home-hero a.px-home-button.px-home-button--primary {
+  border-color: var(--px-t1);
+  background: var(--px-t1);
+  color: var(--px-bg);
+}
+
+#content .px-home-hero a.px-home-button.px-home-button--primary:hover {
+  border-color: var(--px-accent);
+  background: var(--px-accent);
+  color: var(--px-bg);
+}
+
+html.dark #content .px-home-hero a.px-home-button.px-home-button--primary {
+  border-color: var(--px-accent-bg);
+  background: var(--px-accent-bg);
+  color: var(--px-on-accent);
+}
+
+html.dark #content .px-home-hero a.px-home-button.px-home-button--primary:hover {
+  border-color: var(--px-accent);
+  background: var(--px-accent);
+  color: var(--px-on-accent);
+}
+
+#content .px-home-hero a.px-home-button:focus-visible,
+#content .px-home-parts a.px-home-part:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: 2px;
+}
+
+/* A parts list: one row per kind of source, numbered like the balloons in the
+   diagram above it. The rows share hairlines, like the rows of a table. */
+.px-home-parts {
+  margin: 0.5rem 0;
+}
+
+.px-home-parts__row {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  align-items: center;
+  row-gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--px-line);
+}
+
+.px-home-parts__row:last-of-type {
+  border-bottom: 1px solid var(--px-line);
+}
+
+.px-home-parts__balloon {
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid var(--px-line-strong);
+  border-radius: var(--px-radius-pill);
+  font-family: var(--px-font-mono);
+  font-size: 0.625rem;
+  color: var(--px-t3);
+}
+
+.px-home-parts .px-home-parts__label {
+  margin: 0;
+  font-family: var(--px-font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--px-t3);
+}
+
+/* Each row scrolls sideways in a loop. The track holds the list twice and
+   moves by half its width, so the loop has no seam. Hover or keyboard focus
+   pauses it; the copy is hidden from assistive technology and the tab order.
+   With reduced motion, the copy goes away and the list wraps. */
+.px-home-parts__viewport {
+  grid-column: 2;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent);
+}
+
+.px-home-parts__marquee {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  animation: px-home-marquee 60s linear infinite;
+}
+
+.px-home-parts__marquee--reverse {
+  animation-direction: reverse;
+}
+
+.px-home-parts__row:hover .px-home-parts__marquee,
+.px-home-parts__row:focus-within .px-home-parts__marquee {
+  animation-play-state: paused;
+}
+
+@keyframes px-home-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.px-home-parts__items {
+  display: flex;
+  flex: none;
+  gap: 0.3125rem;
+  padding-right: 0.3125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .px-home-parts__marquee {
+    width: auto;
+    animation: none;
+  }
+
+  .px-home-parts__viewport {
+    mask-image: none;
+  }
+
+  .px-home-parts__items {
+    flex-wrap: wrap;
+    flex: 1;
+  }
+
+  .px-home-parts__items--copy {
+    display: none;
+  }
+}
+
+#content .px-home-parts a.px-home-part.px-home-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.5rem 0 0.25rem;
+  border: 1px solid var(--px-line);
+  border-radius: var(--px-radius-md);
+  background: var(--px-surface);
+  color: var(--px-t1);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+
+#content .px-home-parts a.px-home-part.px-home-part:hover {
+  border-color: var(--px-accent-line);
+  color: var(--px-t1);
+}
+
+/* The card art is a 16:9 dark panel with the mark in the middle. The key
+   shows only the middle, at a size where the mark fills it. */
+.px-home-part__mark {
+  position: relative;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: var(--px-radius-sm);
+  background: #151616;
+}
+
+.px-home-part__mark img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 190%;
+  margin: 0;
+  border-radius: 0;
+  transform: translate(-50%, -50%);
+}
+
+#content .px-home-parts a.px-home-parts__more {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+}
+
+#content .px-home-parts a.px-home-parts__more::after {
+  content: " \2192";
+}
+
+/* The feature tabs stack their panels in one grid cell, so the tallest panel
+   sets the height and switching tabs does not move the sections below. The
+   inactive panels keep Mintlify's `hidden` class; here they are invisible
+   instead of removed, which also hides them from assistive technology. */
+.px-home-features .tabs > [data-component-part='tabs-list'] + div {
+  display: grid;
+}
+
+.px-home-features [data-component-part='tab-content'] {
+  grid-area: 1 / 1;
+}
+
+.px-home-features [data-component-part='tab-content'].hidden {
+  display: block;
+  visibility: hidden;
+}
+
+@media (max-width: 639px) {
+  .px-home-hero .px-home-hero__headline {
+    font-size: 1.5rem;
+  }
+
+  .px-home-parts__viewport {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A <Diagram> renders four iframes (two themes, two layouts) and Mintlify wraps
+   each in a div with 20px margins. Only one iframe shows, but the empty wrappers
+   kept their margins and left a gap of about 60px under every diagram. The
+   margin moves to the iframe, which has none when it is hidden. */
+div.justify-center:has(> iframe[src*='/docs-diagrams/']) {
+  margin-block: 0;
+}
+
+div.justify-center > iframe[src*='/docs-diagrams/'] {
+  margin-block: 1.25rem;
 }

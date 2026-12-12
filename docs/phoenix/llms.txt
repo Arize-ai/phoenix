@@ -4,7 +4,7 @@
 
 ## Overview
 
-- [Main page](https://arize.com/docs/phoenix): Install Phoenix and choose a deployment option
+- [Main page](https://arize.com/docs/phoenix): What Phoenix is: the practices it adds to an agent (trace, evaluate, datasets, experiments, CI tests), its integrations, and where it runs
 - [Production Guide](https://arize.com/docs/phoenix/production-guide): Deploy Phoenix in production with best practices for scale and reliability
 - [PXI Agent](https://arize.com/docs/phoenix/pxi): Hand investigations to Phoenix Intelligence, the built-in AI agent that inspects traces, iterates prompts, and runs experiments
 - [PXI Advanced](https://arize.com/docs/phoenix/pxi-advanced): PXI's skills, conversations, terminal client, permissions, model providers, and configuration
