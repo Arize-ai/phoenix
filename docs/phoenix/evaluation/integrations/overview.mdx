@@ -18,7 +18,7 @@ Phoenix supports four ways to evaluate in CI. All four record experiments. They 
 | **What fails CI** | An `assert` | An `expect` or an acceptance criterion | A gate script on the verifier rewards, such as pass@1 | Your script, from the evaluation results |
 | **Determinism** | Code checks are deterministic. An LLM judge is not. | The same as pytest | The verifier is code that inspects the sandbox. Repeated trials measure the variation of the agent. | Depends on the evaluators |
 | **Where it runs** | The CI runner | The CI runner | A fresh sandbox per trial, on Docker or a cloud sandbox such as Daytona, E2B, or Modal | Your code |
-| **What Phoenix records** | An experiment per test run, a `pass` annotation, and the annotations the test logs | An experiment per suite run, a `pass` annotation, and the annotations the test logs | An experiment per agent configuration, `reward` and `infra_ok` evaluations, and a trace per trial | An experiment with outputs, evaluations, and traces |
+| **What Phoenix records** | An experiment per run of the tests, a `pass` annotation, and the annotations the test logs | An experiment per suite run, a `pass` annotation, and the annotations the test logs | An experiment per agent configuration, `reward` and `infra_ok` evaluations, and a trace per trial | An experiment with outputs, evaluations, and traces |
 | **Use it when** | Your app is in Python and each case is an input and an expected result | Your app is in TypeScript | You test an agent that acts on an environment, or you compare agents and models | You have a dataset and compare versions of a task outside a test runner |
 
 ## Test agents with Harbor

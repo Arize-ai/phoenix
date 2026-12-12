@@ -6,9 +6,9 @@ Ensuring the reliability and accuracy of LLM-generated responses is a critical c
 
 [Cleanlab TLM](https://cleanlab.ai/tlm/) is a tool that estimates the trustworthiness of an LLM response. It provides a confidence score that helps detect hallucinations, ambiguous responses, and potential misinterpretations. This enables teams to flag unreliable outputs and improve the robustness of their AI systems.
 
-This guide demonstrates how to integrate Cleanlab’s Trustworthy Language Model (TLM) with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging TLM for automated data quality assessment and Phoenix for response analysis, you can build more robust and trustworthy AI applications.
+Use Cleanlab’s Trustworthy Language Model (TLM) with Phoenix to systematically identify and improve low-quality LLM responses. By leveraging TLM for automated data quality assessment and Phoenix for response analysis, you can build more robust and trustworthy AI applications.
 
-Specifically, this tutorial will walk through:
+The workflow has three parts:
 
 * Evaluating LLM-generated responses for trustworthiness.
 
@@ -94,7 +94,7 @@ client.spans.log_span_annotations_dataframe(
 )
 ```
 
-Check out the full tutorial here:
+The complete code is in this notebook:
 
 <Card horizontal icon="python" href="https://colab.research.google.com/github/Arize-ai/phoenix/blob/main/tutorials/integrations/evaluating_traces_cleanlabTLM.ipynb" >
   Google Colab

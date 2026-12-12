@@ -527,14 +527,14 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Tracing
 
-- [Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths and spans model units of work
+- [Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths, how spans model units of work, and why each span has a span kind
 - [How tracing works](https://arize.com/docs/phoenix/tracing/concepts-tracing/how-tracing-works): Learn how Phoenix collects traces via OpenTelemetry and processes them
 - [Annotations](https://arize.com/docs/phoenix/tracing/concepts-tracing/annotations-concepts): Understand how scores, labels, and feedback attach to traces as quality signals
 - [Tracing FAQ](https://arize.com/docs/phoenix/tracing/concepts-tracing/faqs-tracing): Troubleshoot trace collection, local vs remote setup, and common configuration issues
 
 ### OpenTelemetry & OpenInference
 
-- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): Set openinference.span.kind and the per-kind attributes for the twelve span kinds, from LLM and Tool to the decision-model DECISION kind
+- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): The agent span kinds (LLM, CHAIN, AGENT, TOOL, RETRIEVER, EMBEDDING, RERANKER, GUARDRAIL, EVALUATOR, PROMPT, DECISION, UNKNOWN): what each is for, its attributes, an example span, and Python and TypeScript code that creates it
 
 ### Prompts
 

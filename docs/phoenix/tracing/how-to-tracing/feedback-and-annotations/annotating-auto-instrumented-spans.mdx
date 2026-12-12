@@ -115,28 +115,6 @@ with capture_span_context() as capture:
         )
 ```
 
-#### Working with Multiple Span Types
-
-You can filter spans based on their attributes:
-
-```python
-with capture_span_context() as capture:
-    # Make LLM call (auto-instrumented)
-    response = llm.invoke("Generate a summary")
-
-    span_contexts = capture.get_span_contexts()
-
-    # Filter for specific span types
-    llm_spans = [
-        ctx for ctx in span_contexts
-        if hasattr(ctx, 'attributes')
-    ]
-
-    # Apply different feedback logic to different span types
-    for span_context in llm_spans:
-        apply_llm_feedback(span_context)
-```
-
 ## Next steps
 
 - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview): let an evaluator annotate new traces for you.

@@ -7,7 +7,7 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 In [Capture your first agent run](/docs/phoenix/learn/capture-first-run), you enabled auto instrumentation to record model and tool calls. Now you'll add a span of your own so you can choose which work it covers and what it records.
 
-This is [manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#2-as-a-with-clause-to-trace-specific-code-blocks). We'll use an **agent span** to keep a complete request, its result, and the calls behind it together, making the interaction easier to review and evaluate.
+This is [manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#2-as-a-with-clause-to-trace-specific-code-blocks). We'll use an **[agent span](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#agent)** to keep a complete request, its result, and the calls behind it together, making the interaction easier to review and evaluate.
 
 We'll practice in the app you're already running by adding a **Wonder Toys** span above LangGraph's existing steps.
 
@@ -15,7 +15,7 @@ We'll practice in the app you're already running by adding a **Wonder Toys** spa
 
 ## Before you start
 
-To follow the exercise, continue with your setup from the previous lesson:
+To follow the exercise, continue with your setup from [Capture your first agent run](/docs/phoenix/learn/capture-first-run):
 
 - Keep the same Phoenix instance running.
 - Work in the same `no-observability/langchain-py` folder.
@@ -33,7 +33,7 @@ We'll use a [**context manager**](/docs/phoenix/tracing/how-to-tracing/setup-tra
 
 In our practice app, the reply arrives in pieces, so we'll collect the text before recording the output. The short example below shows the tracing code used in the full function:
 
-```python title="Tracing pattern used in this lesson" wrap
+```python title="Tracing pattern for the agent span" wrap
 with _tracer.start_as_current_span(
     "Wonder Toys", openinference_span_kind="agent"
 ) as root_span:
@@ -198,7 +198,7 @@ Your new trace should now have a **Wonder Toys** span above **LangGraph**. In Ph
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-first-trace-2026-12.webp" alt="Phoenix trace with the Wonder Toys agent span selected on the left and the shopper's request and answer visible under Input and Output on the right." />
 </Frame>
 
-You've completed this lesson when the **Wonder Toys** span shows the request and answer, with the recorded calls beneath it. Status **OK** means execution completed; it doesn't tell you whether the answer was correct.
+You're done when the **Wonder Toys** span shows the request and answer, with the recorded calls beneath it. Status **OK** means execution completed; it doesn't tell you whether the answer was correct.
 
 For your own agent, put the span around the work you want to inspect, record its input and complete result, and check the recorded calls in Phoenix.
 

@@ -3,7 +3,9 @@ title: "What is Arize Phoenix?"
 sidebarTitle: "Welcome"
 ---
 
-Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. Your app sends traces to Phoenix, a detailed record of each run, so you can see exactly what happened. Evaluators check the outputs to find failures and regressions. You iterate on your prompts with real production examples, and experiments compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. Your application sends traces to Phoenix. A trace is a detailed record of one run, so you can see exactly what happened. Evaluators check the outputs to find failures and regressions. You iterate on your prompts with real production examples, and experiments compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
 
 Phoenix is built by [Arize AI](https://www.arize.com) and the open-source community. It is built on top of OpenTelemetry and is powered by [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. See [Integrations](/docs/phoenix/integrations) for details.
 
@@ -41,18 +43,13 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
   <Tab title="Evaluation" icon="scale-balanced">
 
-    <Frame caption="New traces of a support agent, evaluated by its project evaluators, at six times speed">
-      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="New traces from the support-agent project arrive at the top of the traces table, and their response-length, cites-policy, and correctness scores fill in a few seconds later" width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/evaluate-live-traffic-16x10.mp4" type="video/mp4" />
-        New traces from the support-agent project arrive and are evaluated by its project evaluators
-      </video>
-    </Frame>
+    <Diagram name="project-evaluator-annotations" title="Project evaluators save annotations on new traffic, and you monitor the annotations" wide="680x428" narrow="340x630" version="214cc9541a183ae6" />
 
-    Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. They can be LLM, code, or decision evaluators. Phoenix saves each result as an annotation, so you can filter for the answers that failed and follow each score over time.
+    Add project evaluators on the **Evaluators** tab of a project. Each one is an LLM, code, or decision evaluator. It checks spans, traces, or sessions, and its filter and sampling rate select which ones. When new data arrives, each evaluator saves its result as an annotation on the span, trace, or session. An annotation has a label, a score, or both. To find failures, filter the **Spans**, **Traces**, or **Sessions** tab by an annotation. To follow each score over time, open the **Metrics** tab of the project.
 
     - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators)
     - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview)
-    - [Evaluation overview](/docs/phoenix/evaluation/llm-evals)
+    - [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor)
 
   </Tab>
 
@@ -93,10 +90,12 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
       <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs-2026-12.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
     </Frame>
 
-    Run your evaluations as pytest, Vitest, or Jest tests in CI. Phoenix records each test run as an experiment on a dataset, so you see whether a change raised or lowered the scores. A failed test fails the CI job.
+    Run your evaluations in CI on each code change. Write them as pytest, Vitest, or Jest tests, or test an agent with [Harbor](https://harborframework.com/). Harbor runs each task several times in a fresh sandbox and grades the files, data, and services that the agent left behind. Phoenix records each run as an experiment, so you see whether a change raised or lowered the scores. A failed test, or a pass rate below your threshold, fails the CI job.
 
+    - [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview)
     - [pytest](/docs/phoenix/evaluation/integrations/pytest)
     - [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest)
+    - [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci)
 
   </Tab>
 

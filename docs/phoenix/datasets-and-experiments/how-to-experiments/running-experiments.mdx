@@ -11,7 +11,7 @@ To run evaluations as tests in CI, use [pytest](/docs/phoenix/evaluation/integra
 
 ## Setup
 
-Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. For this example we will use the OpenAI instrumentor to trace the LLM calls.
+Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. The example uses the OpenAI instrumentor to trace the LLM calls.
 
 <Tabs>
 <Tab title="Python" icon="python">
@@ -102,7 +102,7 @@ def task(x):
     return ...
 ```
 
-For our example here, we'll ask an LLM to build SQL queries based on our question, which we'll run on a database and obtain a set of results:
+The example task asks an LLM to build a SQL query from the question, then runs the query on a database to get a set of results:
 
 **Set Up Database**
 

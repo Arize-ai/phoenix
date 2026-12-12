@@ -13,7 +13,7 @@ Harbor remains responsible for running agents and verifiers. Phoenix stores and 
 Recording a job in Phoenix gives you four things:
 
 - **An experiment per agent configuration.** A job that runs three agent and model combinations produces three experiments on one dataset, so you can compare them with each other and with earlier jobs.
-- **Rewards as annotations.** Each verifier reward becomes a named score on the run it belongs to, next to an `infra_ok` score that tells a failed agent apart from a broken sandbox.
+- **Rewards as experiment evaluations.** Each verifier reward becomes a named score on the run it belongs to, next to an `infra_ok` score that tells a failed agent apart from a broken sandbox.
 - **A trace for every trial.** The plugin converts the agent's ATIF trajectory into a span tree of LLM calls, tool calls, and subagents, with no tracing code inside the sandbox.
 - **Efficiency next to reward.** Traces carry token counts, so each experiment shows tokens and cost beside its scores. When two agents pass every task, compare tokens, cost, and iterations to see which one did less work to get there.
 
@@ -36,14 +36,12 @@ The reward grades what the agent left behind in the sandbox, not what it said it
 
 An agent can pass a task once and fail it the next time. To measure that, run each task several times with Harbor's `-k` option (`n_attempts` in a job file). Each trial is a run in Phoenix, numbered as a repetition of the task's example.
 
-<Diagram name="harbor-pass-at-k" title="How Harbor runs k trials per task and scores each agent with pass@1 and pass@3" wide="680x276" narrow="340x528" version="6d9ee1921b907fca" />
-
 With a binary `reward`, two numbers summarize the job for each agent:
 
 - **pass@1** is the share of all trials whose reward is 1. In Phoenix, it is the mean `reward` of the experiment.
 - **pass@k** is the share of tasks that passed in at least one of their k trials.
 
-In the diagram, claude-code has the higher pass@1 (0.67 against 0.50), and codex has the higher pass@3 (1.00 against 0.75). To fail CI on these values, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci).
+The two numbers can rank agents in a different order. For an example job, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview#test-agents-with-harbor). To fail CI on these values, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci).
 
 ## When to use the plugin
 
@@ -60,7 +58,7 @@ Omit the plugin when you want a Harbor-only job. Selecting the plugin makes Phoe
 To run Harbor jobs on each pull request and gate on pass@1 or pass@k, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To evaluate test cases that you write in code, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview). For a step-by-step example, see [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests).
 
 <Info>
-The integration requires Python 3.12 or newer, Harbor 0.21.0 or newer, and Phoenix server 15.0 or newer.
+The integration requires Python 3.12 to 3.14, Harbor 0.21.0 or newer, and Phoenix server 15.0 or newer.
 </Info>
 
 ## Install and run

@@ -108,7 +108,7 @@ Only admins can manage phoenix users. They can add, delete, and reset the passwo
 
 ## Permissions
 
-This section outlines the specific actions that users can perform based on their assigned roles within the system: **Admin**, **Member**, and **Viewer**. The permission matrix is divided into two main categories:
+Each role allows a specific set of actions: **Admin**, **Member**, and **Viewer**. The permission matrix has two main categories:
 
 * Mutations: Operations that allow users to create, update, or delete data within the system.
 * Queries: Operations that enable users to retrieve or view data from the system.
@@ -250,7 +250,7 @@ Registration alone grants no authority: an authorization code is delivered only 
 ## Password Recovery
 
 <Info>
-The password recovery methods described in this section apply when recovering a locally authenticated user's password. In order recover a password for a user logged in via a third-party identity provider such as Google, you will have to consult the documentation of these identity providers
+These password recovery methods apply only to a locally authenticated user's password. In order recover a password for a user logged in via a third-party identity provider such as Google, you will have to consult the documentation of these identity providers
 </Info>
 
 ### With SMTP (Simple Mail Transfer Protocol)

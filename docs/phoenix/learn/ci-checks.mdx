@@ -45,7 +45,7 @@ The pytest path checks the purchase tool. The Harbor path checks that the agent 
 
     - `log_output` records the saved order.
     - `log_evaluation` records the `ordered_items_match` score and explanation.
-    - `assert` decides whether the test passes. A failed assertion fails pytest and records a `pass=False` annotation.
+    - `assert` decides whether the test passes. A failed assertion fails pytest and records a `pass` annotation with the label `fail` and a score of 0.
 
     From the Wonder Toys repository root, run:
 
@@ -120,7 +120,7 @@ The pytest path checks the purchase tool. The Harbor path checks that the agent 
 
     The mean `reward` of the experiment is its **pass@1**: the share of trials that saved the correct order. A purchase must work every time, so this requirement needs pass@1 = 1.00: all 3 trials pass. If one trial fails, open its trace to see what the agent did differently.
 
-    `harbor run` finishes without an error when a trial fails, so CI needs a gate. Copy the gate script from [Gate on pass@1 and pass@k](/docs/phoenix/evaluation/integrations/harbor-ci#gate-on-pass1-and-passk) to `scripts/check_harbor_job.py`, then run it on the job:
+    `harbor run` finishes without an error when a trial fails, so CI needs a gate. Copy the gate script from [Gate on pass@1 and pass@k](/docs/phoenix/evaluation/integrations/harbor-ci#gate-on-pass@1-and-pass@k) to `scripts/check_harbor_job.py`, then run it on the job:
 
     ```bash
     python3 scripts/check_harbor_job.py academy/harbor/jobs/purchase-ci --min-pass-at-1 1.0
@@ -196,7 +196,7 @@ The purchase example uses a code evaluator, but an LLM judge can also be part of
 - Apply the validated budget judge and record its labels and explanations.
 - Assert the acceptance rule from your release requirements. Decide how failures, `needs_review`, and execution errors affect that rule.
 
-Use repetitions when needed to understand variation. These tests make model API calls and need the provider credentials used in the earlier judge lesson.
+Use repetitions when needed to understand variation. These tests make model API calls and need the provider credentials that your [LLM judge](/docs/phoenix/learn/llm-judge) uses.
 
 Phoenix's [inline evaluation example](/docs/phoenix/evaluation/integrations/pytest#evaluators) shows how to record an evaluator result and assert on it. Evaluators attached to the test marker record evidence; they don't automatically fail the test. An explicit assertion makes the requirement enforceable.
 

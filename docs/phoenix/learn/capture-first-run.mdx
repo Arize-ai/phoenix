@@ -19,7 +19,7 @@ For the Wonder Toys walkthrough, you'll need:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) to run Phoenix and the Python backend.
 - An [Anthropic API key](https://console.anthropic.com/) for the default model. An OpenAI alternative is shown in Step 2.
 
-For this walkthrough, we'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/python/langchain/langchain-tracing), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
+We'll use the [LangChain Python version of Wonder Toys](/docs/phoenix/integrations/python/langchain/langchain-tracing), though Phoenix also supports [other frameworks](/docs/phoenix/integrations). Keep 2 terminals open: one for Phoenix and one for the app.
 
 ## Step 1: Start Phoenix
 
@@ -62,8 +62,8 @@ LangChain will record the model calls in Step 3. The [Anthropic setting](https:/
 
 Keep working in `no-observability/langchain-py`; the file paths below start from this folder.
 
-<Accordion title="Use OpenAI for this lesson instead">
-  You can use OpenAI for this lesson if you prefer. Later lessons use Anthropic, so keep the default model if you want to follow those commands unchanged.
+<Accordion title="Use OpenAI instead">
+  You can use OpenAI here if you prefer. Later steps in Phoenix Academy use Anthropic, so keep the default model if you want to follow those commands unchanged.
 
   You can use [ChatOpenAI](https://docs.langchain.com/oss/python/integrations/chat/openai) with the same LangChain instrumentation. Add `langchain-openai` to `backend/requirements.txt`, then replace the Anthropic key in `.env.local` with your [OpenAI API key](https://platform.openai.com/api-keys):
 
@@ -137,7 +137,7 @@ With the app configured, let's enable [**auto instrumentation**](/docs/phoenix/i
   </Tab>
 </Tabs>
 
-We chose `tracing.py` and `_tracer_provider` for these lessons; the next lesson reuses those names.
+Keep the names `tracing.py` and `_tracer_provider`. You'll reuse them when you [add an agent span](/docs/phoenix/learn/add-context-to-traces).
 
 ## Step 4: Send a shopping request
 
@@ -176,7 +176,7 @@ In Phoenix:
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/capture-model-span-input-2026-12.webp" alt="Phoenix trace with ChatAnthropic selected in the span tree and the shopper's dinosaur toy request under Info and Input on the right." />
 </Frame>
 
-You've completed this lesson when you can find your request in a model span and inspect the recorded calls.
+You're done when you can find your request in a model span and inspect the recorded calls.
 
 ## Next: Make the complete interaction easier to review
 

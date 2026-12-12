@@ -189,11 +189,10 @@ In air-gapped environments, you can still use the Playground by:
 
 ## Network Policies (Kubernetes)
 
-This section is an operator reference for restricting the network footprint of a
-self-hosted Phoenix deployment on Kubernetes. It describes the hardening
-principles behind a well-scoped policy and provides copy-ready
-[Cilium](https://cilium.io/) `CiliumNetworkPolicy` manifests you can adapt to
-your own cluster.
+Network policies restrict the network footprint of a self-hosted Phoenix
+deployment on Kubernetes. A well-scoped policy follows the hardening principles
+below. Copy-ready [Cilium](https://cilium.io/) `CiliumNetworkPolicy` manifests
+follow, which you can adapt to your own cluster.
 
 Network policy is an infrastructure-level control that complements the
 application-level controls — provider allowlists, HTTP proxies, and CSRF

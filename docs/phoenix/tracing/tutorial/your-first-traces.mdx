@@ -13,11 +13,11 @@ When building agents and LLM applications, it's hard to see what's actually goin
 - Where is all the latency coming from - is it the model, the retrieval, or something else?
 - The user got a wrong answer, but which step in the pipeline failed?
 
-In this tutorial, with just a few additional lines of code, you'll be able to monitor every LLM call, tool execution, and retrieval operation that powers your agents. You'll learn how to debug, monitor, and analyze your agents more effectively and efficiently, transforming them from personal projects to production-ready applications.
+With a few additional lines of code, you can monitor every LLM call, tool execution, and retrieval operation that powers your agents. You'll learn how to debug, monitor, and analyze your agents more effectively and efficiently, transforming them from personal projects to production-ready applications.
 
 **Follow along with code**
 
-Throughout the tutorial we will include key code snippets, but to see the full implementation, check out the companion projects below.
+The steps show key code snippets. The companion projects have the full implementation.
 
 <Columns cols={2}>
   <Card title="TypeScript Tutorial" icon="js" href="https://github.com/Arize-ai/phoenix/tree/main/js/examples/apps/tracing-tutorial">
@@ -31,7 +31,7 @@ Throughout the tutorial we will include key code snippets, but to see the full i
 
 # SupportBot
 
-Our sample support agent for this tutorial:
+SupportBot is a sample support agent. It:
 
 1. **Classifies** incoming queries (order status vs. FAQ)
 2. **Routes** to the appropriate handler:
@@ -380,7 +380,7 @@ The generation span shows the retrieved context in the system prompt, so you can
 A single user request might trigger multiple LLM calls, tool executions, and retrievals. Let's allocate all of these under one parent span, so all operations for one request are nested together. Click on the parent span and see the entire execution tree: classification, tool calls, retrieval, generation, all in one view, with timing relationships visible at a glance.
 
 <Info>
-  See the entire agent with grouped tracing [here](https://github.com/Arize-ai/phoenix/tree/main/js/examples/apps/tracing-tutorial/support-agent.ts).
+  See the [entire agent with grouped tracing](https://github.com/Arize-ai/phoenix/tree/main/js/examples/apps/tracing-tutorial/support-agent.ts).
 </Info>
 
 To see all operations for a single request as one trace, wrap them in a parent span using the OpenTelemetry API:
@@ -560,7 +560,7 @@ Hi there! I checked on your order with the ID ORD-99999, but it seems that I cou
 
 # Summary
 
-Congratulations! In this tutorial, you learned how to:
+You can now:
 
 - **Trace LLM calls** - Capture inputs, outputs, tokens, and latency automatically once tracing is registered
 - **Trace tool calls** - See tool decisions, parameters, and responses as child spans
@@ -572,7 +572,7 @@ Congratulations! In this tutorial, you learned how to:
 
 You can see inside your application now - every LLM call, tool execution, and retrieval is visible. We spent some time manually analyzing traces. But how can we **automate** this analysis, over thousands of traces? How can we store this analysis in Phoenix, so that we can build **metrics** that measure our application?
 
-In the [next chapter](/docs/phoenix/tracing/tutorial/annotations-and-evaluations), you'll learn to:
+Next, in [Annotations and evaluation](/docs/phoenix/tracing/tutorial/annotations-and-evaluations), you'll learn to:
 
 - Annotate traces to mark quality issues
 - Capture user feedback (thumbs up/down) and attach it to traces

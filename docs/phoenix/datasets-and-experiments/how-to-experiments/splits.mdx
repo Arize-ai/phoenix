@@ -4,9 +4,6 @@ description: >-
   How to run experiments over select splits of your dataset for targeted
   experimentation
 ---
-<Success>
-dataset splits are available in `arize-phoenix` [12.7.0](https://github.com/Arize-ai/phoenix/releases/tag/arize-phoenix-v12.7.0).
-</Success>
 
 Often we want to run an experiment over just a subset of our entire dataset. These subsets of dataset examples are called "splits." Common splits include:
 
@@ -16,13 +13,11 @@ Often we want to run an experiment over just a subset of our entire dataset. The
 
 Running experiments over splits rather than entire datasets produces evaluation metrics that better capture the performance of your agent, workflow, or prompt on the particular type of data you care about.
 
-### Configuring Splits
+## Create and assign splits
 
-Experiments can be run over previously configured splits either via the Python or JavaScript clients or via the Phoenix playground.
+### Create a split
 
-#### Creating Splits
-
-Splits can be created in the UI on the dataset page, assigned when you upload a dataset, or managed programmatically with the TypeScript client (see [Managing Splits Programmatically](#managing-splits-programmatically)).
+Splits can be created in the UI on the dataset page, assigned when you upload a dataset, or managed programmatically with the TypeScript client (see [Manage splits in code](#manage-splits-in-code)).
 
 When inspecting the dataset in the UI you will see a splits column along with a splits filter.
 
@@ -36,7 +31,7 @@ To create a split, select examples in the table, then select **Assign to splits*
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-create-2026-12.webp" alt="The Create Split dialog for 3 selected examples, with the name edge-cases, a description, and color swatches" />
 </Frame>
 
-#### Assigning Splits
+### Assign examples to a split
 
 To assign examples to a split, select the examples, then select **Assign to splits**. Select a split to add the selected examples to it. Select a checked split to remove the examples from it.
 
@@ -44,7 +39,7 @@ To assign examples to a split, select the examples, then select **Assign to spli
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-assign-2026-12.webp" alt="Three selected examples in the support-questions dataset and the Assign to splits menu with the train split checked" />
 </Frame>
 
-#### Managing Splits Programmatically
+### Manage splits in code
 
 <Tabs>
 <Tab title="Python" icon="python">
@@ -94,13 +89,15 @@ See [Datasets in the TypeScript client](/docs/phoenix/sdk-api-reference/typescri
 </Tab>
 </Tabs>
 
-### Using splits
+## Run an experiment on a split
+
+You can run an experiment on a split from the Playground or with the Python or TypeScript client.
 
 The rest of this example uses the `support-questions` dataset. It has 6 examples in the test split and 14 examples in the train split.
 
 <Tabs>
 <Tab title="UI">
-Experiments can be ran over dataset splits from the playground UI. With dataset splits, the dataset selector UI now shows the dataset with the ability to select all examples or to select from a set of splits
+In the Playground, the dataset menu lists All examples and each split of the dataset.
 
 <Frame>
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/playground-dataset-split-select-2026-12.webp" alt="The playground dataset menu with the support-questions dataset open on its splits: All examples, test, and train" />
@@ -168,7 +165,7 @@ runExperiment({
 </Tab>
 </Tabs>
 
-### Comparing Experiments on Splits
+## Compare experiments on splits
 
 Splits as a property are mutable, meaning you can add or remove examples from splits at any time. However, for consistent experiment comparison, experiment runs are snapshotted at the time of execution. The association between experiment runs and the splits they were executed against is immutable, ensuring that comparisons remain accurate even if split assignments change later.
 
@@ -176,13 +173,13 @@ The comparisons between experiments will always consult the snapshot of the base
 
 For example, if you run an experiment on the "train" split when it contains 14 examples (with specific example IDs), those same 14 example IDs are what will be retrieved and compared in any future experiment comparisons. Even if you later add more examples to the "train" split or remove some examples, the comparison will still only include the original 14 examples that were part of the base experiment's snapshot.
 
-When comparing experiments run on splits we will now see this new overlap states where a experiment comparison either doesn't contain those example IDs:
+If the compared experiment did not run on the examples of the base experiment, its column shows No Run for each example:
 
 <Frame>
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-compare-no-overlap-2026-12.webp" alt="An experiment comparison where the base experiment ran on the train split and the compared experiment ran on the test split, so the compared column shows No Run for each example" />
 </Frame>
 
-Or the expected state when there is an overlap:
+If the experiments share examples, both columns show runs:
 
 <Frame>
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-compare-overlap-2026-12.webp" alt="An experiment comparison where the base experiment ran on the test split and the compared experiment ran on all examples, so both columns show runs for each example" />
@@ -190,4 +187,6 @@ Or the expected state when there is an overlap:
 
 ## Next steps
 
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): run a task and evaluators on a dataset.
+- [Create datasets](/docs/phoenix/datasets-and-experiments/how-to-datasets/creating-datasets): add examples from a file, a dataframe, or traced spans.
 - [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.

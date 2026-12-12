@@ -7,7 +7,7 @@ keywords: ["open webui", "openwebui", "opentelemetry", "otlp", "tracing", "phoen
 [Open WebUI](https://openwebui.com/) supports OpenTelemetry export for its backend services. Point its OTLP exporter at Phoenix to see backend spans for each request — no code changes required.
 
 <Note>
-This page covers Open WebUI's built-in backend telemetry. It captures service spans such as FastAPI routes, database calls, Redis calls, and outbound HTTP requests. It is not a full LLM conversation tracing integration by itself. See [Add richer LLM traces](#add-richer-llm-traces).
+Open WebUI's built-in backend telemetry captures service spans such as FastAPI routes, database calls, Redis calls, and outbound HTTP requests. It is not a full LLM conversation tracing integration by itself. See [Add richer LLM traces](#add-richer-llm-traces).
 </Note>
 
 ## Prerequisites
@@ -89,8 +89,8 @@ Open WebUI's built-in OpenTelemetry instrumentation includes spans for:
 Open WebUI's built-in telemetry is useful for backend operations, but it doesn't include the full prompt, response, token, tool, and model metadata you expect from LLM observability. For richer LLM traces, instrument the model-provider path that Open WebUI calls:
 
 - If Open WebUI sends traffic through an OpenAI-compatible gateway or provider, instrument that gateway or provider path with the matching [OpenInference integration](/docs/phoenix/integrations).
-- If you maintain a custom Open WebUI Pipeline or filter, emit OpenTelemetry spans that follow [OpenInference semantic conventions](https://github.com/Arize-ai/openinference/tree/main/spec) and export them to Phoenix.
-- If Open WebUI calls a local model server such as vLLM, combine this page with [vLLM tracing](/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing).
+- If you maintain a custom Open WebUI Pipeline or filter, emit OpenTelemetry spans that follow [OpenInference semantic conventions](https://openinf.dev/spec/) and export them to Phoenix.
+- If Open WebUI calls a local model server such as vLLM, also set up [vLLM tracing](/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing).
 
 ## Troubleshooting
 

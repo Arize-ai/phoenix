@@ -5,9 +5,9 @@ description: Attach built-in, vendor-specific tools from OpenAI, Anthropic, Goog
 
 Attach a provider tool to a Phoenix prompt so that the model can use a capability that the provider hosts, for example web search, file search, code execution, grounding, or computer use.
 
-A provider tool (also called a *vendor-specific* or *raw* tool) is an opaque JSON payload. Phoenix sends it to the provider without changes. A function tool is a normalized, portable definition that works with all providers. For the difference, see [Tools](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#tools) in the concepts guide.
+A provider tool (also called a *vendor-specific* or *raw* tool) is an opaque JSON payload. Phoenix sends it to the provider without changes. A function tool is a normalized, portable definition that works with all providers. For the difference, see [Tools](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#tools).
 
-This page tells you when to use a provider tool and how to add one in the Playground. It also gives the JSON shape for each supported provider.
+You add a provider tool in the Playground. Each supported provider has its own JSON shape.
 
 ## Supported provider tools
 
@@ -49,7 +49,7 @@ When you save the tool, Phoenix examines the JSON. If the JSON matches the funct
 ## Anthropic — built-in tools
 
 <Info>
-**Source of truth:** the [Anthropic tool reference](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference) and the tool pages linked below. The JSON shapes on this page are the same as in those docs. When Anthropic releases a new version, copy the exact payload from the Anthropic page.
+**Source of truth:** the [Anthropic tool reference](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference) and the tool pages linked below. The JSON shapes here are the same as in the Anthropic docs. When Anthropic releases a new version, copy the exact payload from the Anthropic page.
 </Info>
 
 The Anthropic Messages API has hosted (server-executed) tools and client-executed tools. Phoenix sends each tool as opaque JSON. To attach an Anthropic tool to a prompt, paste its definition into the Playground. This works for current and future Anthropic tools. For the full list and the `type`-string versioning rules, see the [Anthropic tool reference](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference).

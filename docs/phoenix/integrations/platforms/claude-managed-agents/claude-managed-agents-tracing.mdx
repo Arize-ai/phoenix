@@ -12,7 +12,7 @@ import PhoenixAuthNote from "../../../../snippets/phoenix-auth-note.mdx";
 OpenTelemetry export from the Claude API is now in public beta. Span names and attributes can change during the beta.
 
 <Note>
-This page covers Anthropic's hosted Claude Managed Agents product. For the Claude Agent SDK, see [Claude Agent SDK for Python](/docs/phoenix/integrations/python/claude-agent-sdk) and [Claude Agent SDK for TypeScript](/docs/phoenix/integrations/typescript/claude-agent-sdk).
+Claude Managed Agents is Anthropic's hosted agent product. For the Claude Agent SDK, see [Claude Agent SDK for Python](/docs/phoenix/integrations/python/claude-agent-sdk) and [Claude Agent SDK for TypeScript](/docs/phoenix/integrations/typescript/claude-agent-sdk).
 </Note>
 
 There are two complementary ways to send spans to Phoenix, and most applications use both:
@@ -67,7 +67,7 @@ An admin can also add a destination with Anthropic's [Admin API or CLI](https://
 
 ## Install
 
-The rest of this page traces a Managed Agents session from your application. You register an OpenTelemetry tracer provider that exports to Phoenix, then run the session inside one of your own spans. The Claude SDK sends the trace context of that span with each request. The API's spans then nest under it, and the whole session appears as one trace.
+To trace a Managed Agents session from your application, you register an OpenTelemetry tracer provider that exports to Phoenix, then run the session inside one of your own spans. The Claude SDK sends the trace context of that span with each request. The API's spans then nest under it, and the whole session appears as one trace.
 
 <CodeGroup>
 

@@ -34,6 +34,13 @@ Use for how-to guides and reference.
 - Write warnings before the step they apply to.
 - No idioms, no "please", no "simply/just/easily".
 
+## Voice (all pages)
+
+Teach the subject, not the document. Do not describe the page, guide, section, or tutorial ("This page lists…", "In this guide, you'll…", "This section covers…", "On this page, we'll focus on…"). Start with the idea or the task itself: what it is, why it matters, and what to do. Link to another page by what the reader gets there, not by "see this page".
+
+- Not: "This page lists the OpenInference span kinds and the attributes of each."
+- Yes: "Each span has a kind that says what the step did: a model call, a tool call, a retrieval. The kind sets the icon and the details view that Phoenix shows."
+
 ## Terminology
 
 Use the product terms in [references/terminology.md](references/terminology.md). For example, write "project evaluator", not "online eval".

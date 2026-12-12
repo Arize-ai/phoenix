@@ -218,8 +218,9 @@ html.dark {
    Cards are also anchors, so they stay excluded. The link is told apart from
    body text by weight and the underline, not by hue, so it passes WCAG 1.4.1
    without a bright colour; hover brings the accent in. Callouts keep their own
-   `[&_a]:text-current!`, which is meant to win here. */
-#content a:not(.card) {
+   `[&_a]:text-current!`, which is meant to win here. Heading anchors
+   (`.anchor-link`) are icon buttons, not prose, so they get no underline. */
+#content a:not(.card):not(.anchor-link) {
   color: var(--px-t1);
   font-weight: 500;
   border-bottom: 1px solid var(--px-accent-line);
@@ -227,7 +228,7 @@ html.dark {
   transition: border-color 120ms ease, color 120ms ease;
 }
 
-#content a:not(.card):hover {
+#content a:not(.card):not(.anchor-link):hover {
   color: var(--px-accent);
   border-bottom-color: currentColor;
 }
@@ -284,9 +285,47 @@ html.dark :focus-visible {
   height: 2rem;
 }
 
+/* Desktop header: a compact logo row over a short tab row (52 + 40 px instead
+   of 64 + 48). Mintlify sizes the sticky sidebar from
+   `--mintlify-slot-header-height`, so setting it keeps the sidebar flush; the
+   table of contents hard-codes 9.5rem (header + 2.5rem), so it is reset from
+   the same variable. Controls in the logo row shrink to match. */
 @media (min-width: 1024px) {
+  :root {
+    --px-header-row: 3.25rem;
+    --px-tabs-row: 2.5rem;
+    --topbar-tabs-height: var(--px-tabs-row);
+    --mintlify-slot-header-height: calc(var(--px-header-row) + var(--px-tabs-row));
+  }
+
+  #navbar .h-16 {
+    height: var(--px-header-row);
+  }
+
+  #navbar div:has(> .nav-tabs) {
+    height: var(--px-tabs-row);
+  }
+
+  #navbar .nav-tabs {
+    column-gap: 1.25rem;
+  }
+
   #navbar .nav-logo {
-    height: 2.375rem;
+    height: 1.875rem;
+  }
+
+  #search-bar-entry {
+    height: 2rem;
+  }
+
+  #navbar .product-selector--desktop,
+  #navbar .product-selector--desktop button {
+    height: 1.75rem;
+  }
+
+  #content-side-layout.sticky {
+    top: calc(var(--mintlify-slot-header-height) + 2.5rem);
+    height: calc(100vh - var(--mintlify-slot-header-height) - 2.5rem);
   }
 }
 
@@ -336,6 +375,27 @@ html.dark :focus-visible {
 #navbar .nav-tabs-item:hover,
 #navbar .nav-tabs-item[data-active] {
   color: var(--px-t1);
+}
+
+/* The global ring is drawn around the whole full-height tab, which boxes the
+   label and its accent bar. Inset it and round it so it hugs the label. */
+#navbar .nav-tabs-item:focus-visible {
+  outline-offset: -6px;
+  border-radius: var(--px-radius-md);
+}
+
+/* Mintlify focuses the tab that a `#tab-id` link opens, so the ring also shows
+   on page load. Keep it inside the tab and rounded, not a square box. The
+   padding gives the ring room around the label; the negative margin cancels
+   it, so the tabs do not move. */
+li[role='tab'] {
+  padding-inline: 8px;
+  margin-inline: -8px;
+}
+
+li[role='tab']:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--px-radius-md);
 }
 
 [data-layout-item='banner'] {
@@ -636,12 +696,59 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   background-color: currentColor;
 }
 
+/* Code-group tabs are a segmented control: a flat recessed track with the
+   selected option lifted onto a lighter fill. No borders: the fills alone carry
+   the state, which reads as "pick one" rather than as page tabs. Mintlify draws
+   the active underline as an extra child of the tab and paints hover on the
+   label; both are reset so the segment itself carries the state. */
+.code-group [role='tablist'] {
+  flex: 0 0 auto;
+  width: max-content;
+  align-self: center;
+  gap: 2px;
+  margin: 8px 0 8px 12px;
+  padding: 2px;
+  background: var(--px-fill);
+  border-radius: var(--px-radius-md);
+}
+
 .code-group [role='tab'] {
+  margin: 0 !important;
+  padding: 0 10px;
+  height: 22px;
   color: var(--px-t3);
+  border-radius: var(--px-radius-sm);
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.code-group [role='tab'] > div:first-child {
+  padding: 0;
+  background: transparent !important;
+  color: inherit !important;
+}
+
+.code-group [role='tab'] > div:not(:first-child) {
+  display: none;
+}
+
+.code-group [role='tab']:hover {
+  color: var(--px-t1);
 }
 
 .code-group [role='tab'][aria-selected='true'] {
   color: var(--px-t1);
+  background: var(--px-bg);
+}
+
+/* In dark mode the page ground is darker than the code surface, so the lifted
+   segment takes a lighter fill instead. */
+html.dark .code-group [role='tab'][aria-selected='true'] {
+  background: var(--px-fill-hover);
+}
+
+.code-group [role='tab']:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: 1px;
 }
 
 /* --- Surfaces ------------------------------------------------------------ */
@@ -894,4 +1001,13 @@ table {
     font-weight: 500;
     color: var(--primary);
     text-decoration: none;
+}
+
+/* An attribute or field name in the first column must not break mid-word
+   (`llm.token_count.prompt_de` / `tails.*`). Mintlify wraps tables in a
+   horizontal scroll area, so a long name widens the column or scrolls. */
+#content td:first-child code {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }

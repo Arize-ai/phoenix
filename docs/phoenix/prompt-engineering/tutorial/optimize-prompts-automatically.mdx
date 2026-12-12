@@ -5,21 +5,17 @@ description: "Use Prompt Learning to generate an optimized prompt version from e
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-In Part 3, you fixed one error type by hand. Six other error types remain. To fix each one by hand takes much time.
+In Part 3, you fixed one error type by hand. Six other error types remain. Fixing each one by hand is slow.
 
 In this part, you use the Prompt Learning SDK to generate a new prompt version from your experiment results. At the end, you have Version 5 of the `support-classifier` prompt and you know its accuracy on the dataset.
 
 <Info>
-  **Follow along with code**: This guide has a companion notebook with runnable code examples. Find it [here](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb), and go to Part 4: Optimize Prompts Automatically.
+  **Follow along with code**: The [companion notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb) has runnable code examples. Go to Part 4: Optimize Prompts Automatically.
 </Info>
 
 ## What is Prompt Learning?
 
 Prompt Learning uses the feedback from your evaluations to write a better prompt. An LLM reads the original prompt, the outputs, and the feedback. Then it writes a new prompt.
-
-```
-Initial Prompt → Generate Outputs → Evaluate Results → Optimize Prompt → Repeat
-```
 
 <Diagram name="prompt-learning-loop" title="How Prompt Learning writes a new prompt version from experiment feedback" wide="680x446" narrow="340x884" version="0ca4da5c89995c3e" />
 
@@ -204,5 +200,5 @@ You did these tasks:
 
 For more on prompts, see:
 
-- [Prompts overview](https://arize.com/docs/phoenix/prompt-engineering/overview-prompts)
-- [Prompts concepts](https://arize.com/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts)
+- [Prompts overview](/docs/phoenix/prompt-engineering/overview-prompts)
+- [Prompts concepts](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts)
