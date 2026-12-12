@@ -9,13 +9,7 @@ description: Building a RAG pipeline and evaluating it with Phoenix Evals.
     <iframe width="100%" height="420" className="aspect-video" src="https://www.youtube.com/embed/LrMguHcbpO8" title="Evaluate RAG" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 </Frame>
 
-In this tutorial we will look into building a RAG pipeline and evaluating it with Phoenix Evals.
-
-It has the following sections:
-
-1. Understanding Retrieval Augmented Generation (RAG).
-2. Building RAG (with the help of a framework such as LlamaIndex).
-3. Evaluating RAG with Phoenix Evals.
+To evaluate a RAG pipeline, you first need to understand how RAG works. Then you build a pipeline with a framework such as LlamaIndex, and evaluate it with Phoenix Evals.
 
 ## Retrieval Augmented Generation (RAG)
 
@@ -24,10 +18,6 @@ LLMs are trained on vast amounts of data, but these will not include your specif
 In RAG, your data is loaded and prepared for queries. This process is called indexing. User queries act on this index, which filters your data down to the most relevant context. This context and your query then are sent to the LLM along with a prompt, and the LLM provides a response.
 
 RAG is a critical component for building applications such as chatbots or agents and you will want to know RAG techniques on how to get data into your application.
-
-<Frame>
-    <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/RAG_Pipeline.png" alt="Retrieval pipeline combining document sources, an index, a user query, and an LLM response" />
-</Frame>
 
 ## Stages within RAG
 
@@ -65,7 +55,7 @@ from llama_index.llms import OpenAI
 from llama_index.node_parser import SimpleNodeParser
 ```
 
-During this tutorial, we will capture all the data we need to evaluate our RAG pipeline using Phoenix Tracing. To enable this, simply start the phoenix application and instrument LlamaIndex.
+Phoenix Tracing captures all the data you need to evaluate the RAG pipeline. To enable it, start the Phoenix application and instrument LlamaIndex.
 
 ```python
 px.launch_app()
@@ -84,7 +74,7 @@ tracer_provider.add_span_processor(SimpleSpanProcessor(OTLPSpanExporter(endpoint
 LlamaIndexInstrumentor().instrument(tracer_provider=tracer_provider)
 ```
 
-For this tutorial we will be using OpenAI for creating synthetic data as well as for evaluation.
+OpenAI creates the synthetic data and runs the evaluation.
 
 ```python
 if not (openai_api_key := os.getenv("OPENAI_API_KEY")):
@@ -212,7 +202,7 @@ In a RAG system, evaluation focuses on two critical aspects:
 
 For the evaluation of a RAG system, it's essential to have queries that can fetch the correct context and subsequently generate an appropriate response.
 
-For this tutorial, let's use Phoenix's `LLM` and `AsyncExecutor` to help us create the question-context pairs.
+Use Phoenix's `LLM` and `AsyncExecutor` to create the question-context pairs.
 
 First, let's create a dataframe of all the document chunks that we have indexed.
 
@@ -663,6 +653,6 @@ phoenix URL http://localhost:6006/
 
 ## Conclusion
 
-We have explored how to build and evaluate a RAG pipeline using LlamaIndex and Phoenix, with a specific focus on evaluating the retrieval system and generated responses within the pipelines.
+You can now build a RAG pipeline with LlamaIndex and evaluate it with Phoenix, both its retrieval system and its generated responses.
 
-Phoenix offers a variety of other evaluations that can be used to assess the performance of your LLM Application. For more details, see the [LLM Evals](/docs/phoenix/evaluation/llm-evals) documentation.
+Phoenix offers a variety of other evaluations that can be used to assess the performance of your LLM Application. For more details, see [LLM Evals](/docs/phoenix/evaluation/llm-evals).

@@ -3,49 +3,26 @@ title: "Capture Multimodal Traces"
 description: "Phoenix supports displaying images that are included in LLM traces."
 ---
 
-
-
-<Frame>
-      <img src="https://arize.com/wp-content/uploads/2024/08/multimodal_gallery.gif" alt="Viewing multimodal trace content in the Phoenix gallery"/>
-</Frame>
-
 ## To view images in Phoenix
 
 1. [Connect to a Phoenix instance](/docs/phoenix/get-started)
 
 2. Instrument your application
 
-3. Include either a base64 UTF-8 encoded image or an image url in the call made to your LLM
+3. Include a base64-encoded image or an image URL in the call to your LLM.
 
 ## Example
 
 ```bash
-pip install -q "arize-phoenix>=4.29.0" openinference-instrumentation-openai openai
+pip install -q arize-phoenix openinference-instrumentation-openai openai
 ```
 
+Start Phoenix with `phoenix serve`. For a deployed Phoenix, set `PHOENIX_COLLECTOR_ENDPOINT` and `PHOENIX_API_KEY`.
+
 ```python
-# Check if PHOENIX_API_KEY is present in the environment variables.
-# If it is, we'll connect to that remote instance. If it's not, we'll start a local one.
-# See /docs/phoenix/sdk-api-reference#environment-variables for more information.
-
-# Launch Phoenix
-import os
-if "PHOENIX_API_KEY" in os.environ:
-    os.environ["PHOENIX_CLIENT_HEADERS"] = f"api_key={os.environ['PHOENIX_API_KEY']}"
-    os.environ["PHOENIX_COLLECTOR_ENDPOINT"] = "https://your-phoenix.example.com"
-
-else:
-    import phoenix as px
-
-    px.launch_app().view()
-
-# Connect to Phoenix
 from phoenix.otel import register
-tracer_provider = register()
 
-# Instrument OpenAI calls in your application
-from openinference.instrumentation.openai import OpenAIInstrumentor
-OpenAIInstrumentor().instrument(tracer_provider=tracer_provider, skip_dep_check=True)
+register(auto_instrument=True)
 
 # Make a call to OpenAI with an image provided
 from openai import OpenAI
@@ -62,7 +39,7 @@ response = client.chat.completions.create(
         {
           "type": "image_url",
           "image_url": {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Meadow_boardwalk_4574.jpg/1280px-Meadow_boardwalk_4574.jpg",
           },
         },
       ],
@@ -74,8 +51,8 @@ response = client.chat.completions.create(
 
 You should see your image appear in Phoenix:
 
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/cd6e069b-image.jpeg" alt="Phoenix trace detail displaying an image passed to an OpenAI model" />
+<Frame caption="The LLM span shows the image from the user message, next to the question and the model's answer.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/advanced/multimodal-image-span-2026-12.webp" alt="A ChatCompletion span in Phoenix: the user message asks What's in this image? and shows a photo of a wooden boardwalk through tall grass, and the assistant message describes the photo" />
 </Frame>
 
 ## Next steps

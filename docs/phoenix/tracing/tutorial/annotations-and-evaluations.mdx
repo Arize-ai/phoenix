@@ -7,15 +7,15 @@ Our support agent is running, and traces are flowing into Phoenix. We can see ev
 
 Users are still complaining. Some responses are helpful, others are completely wrong. We need a way to measure quality - not just observe activity.
 
-In this chapter, you'll learn to
+To measure quality, you'll learn to:
 
-- **Annotate traces with human feedback**. This let's you label your traces, figuring out where you need to improve.
-- **Capture user reactions from your application**. When user's complain, attach that feedback to your data and use it to improve.
+- **Annotate traces with human feedback**. Labels show you where the agent needs to improve.
+- **Capture user reactions from your application**. When users complain, attach that feedback to your data and use it to improve.
 - **Run automated LLM-as-Judge evaluations to find patterns in what's failing**. Scale your analysis over thousands of traces using an LLM, so that you can build confident and data-driven analysis of what improvements need to be made.
 
 **Follow along with code**
 
-Throughout the tutorial we will include key code snippets, but to see the full implementation, check out the companion projects below.
+The steps show key code snippets. The companion projects have the full implementation.
 
 <Columns cols={2}>
   <Card title="TypeScript Tutorial" icon="js" href="https://github.com/Arize-ai/phoenix/tree/main/js/examples/apps/tracing-tutorial">
@@ -27,17 +27,24 @@ Throughout the tutorial we will include key code snippets, but to see the full i
   </Card>
 </Columns>
 
-# 2.1 Human Annotations in the UI
+## 2.1 Human Annotations in the UI
 
 Before automating anything, we need to know what "good" actually looks like. Is a one-sentence answer better than a detailed paragraph? Should the agent apologize when it can't help? These depend on our users, our brand, and our use case.
 
 Human annotation is how we build that understanding. By manually reviewing traces and marking them as good, bad, or somewhere in between, we create **ground truth** - the gold standard that everything else gets measured against. We'll also start noticing patterns: maybe the agent struggles with multi-part questions, or gets confused when users reference previous messages.
 
-## Create Annotation Config
+For how annotations work, see [Annotations](/docs/phoenix/tracing/concepts-tracing/annotations-concepts).
+
+### Create Annotation Config
 
 Navigate to **Settings → Annotations** in Phoenix to create annotation types. We'll create a simple config for us to label our support agent helpfulness.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/config.mp4" />
+<Frame caption="Create the helpfulness annotation config with the categories helpful and unhelpful.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Create a categorical annotation config named helpfulness in Phoenix settings" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/config.mp4" type="video/mp4" />
+    In Settings, Annotations, create a categorical config named helpfulness with the values helpful (1) and unhelpful (0).
+  </video>
+</Frame>
 
 Here's a breakdown of the different annotation configurations.
 
@@ -47,15 +54,20 @@ Here's a breakdown of the different annotation configurations.
 | Continuous  | 1-5 scale, 0-100%       | Numeric scores               |
 | Freeform    | Any text                | Open-ended notes             |
 
-## Annotate in the UI
+### Annotate in the UI
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/annotations.mp4" />
-
-Open a trace → click **Annotate** → fill out the form.
+<Frame caption="Annotate the ORD-99999 trace as unhelpful and add an explanation.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Annotate a support agent trace as unhelpful in Phoenix and add an explanation" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/annotations.mp4" type="video/mp4" />
+    Open the ORD-99999 trace, select Annotate this span, set helpfulness to unhelpful, add an explanation and save.
+  </video>
+</Frame>
 
 Once we've annotated traces, we can filter by annotation values, export to datasets, and compare across annotators. Even 50 well-annotated traces teach you more about failure modes than weeks of guessing.
 
-# 2.2 Programmatic Annotations (User Feedback)
+For all the ways to annotate, see [Annotate traces](/docs/phoenix/tracing/llm-traces/how-to-annotate-traces).
+
+## 2.2 Programmatic Annotations (User Feedback)
 
 Manual annotation gives you ground truth, but it doesn't scale. We can review maybe 50 traces a day, but your agent is handling thousands of conversations.
 
@@ -63,7 +75,7 @@ Sometimes, our users are already telling you what's working. Every thumbs up, th
 
 Let's simulate a thumbs up/thumbs down feature, and then store that as annotations to our traces in Phoenix. This will give us metrics on how satified our users are.
 
-## Get the Span ID from Running Code
+### Get the Span ID from Running Code
 
 To attach feedback to a trace, you need the span ID. Here's how to capture it:
 
@@ -116,7 +128,7 @@ To attach feedback to a trace, you need the span ID. Here's how to capture it:
 
 In a web application, you'd return the `spanId` to your frontend along with the response, then send it back when the user clicks thumbs up/down.
 
-## Log Feedback via Phoenix Client
+### Log Feedback via Phoenix Client
 
 Install the Phoenix client:
 
@@ -187,9 +199,7 @@ Then log annotations:
   </Tab>
 </Tabs>
 
-Run the support agent, where we let you give feedback on the traces and push annotations to Phoenix:
-
-After the agent generates responses, you'll be prompted to rate each one:
+Run the support agent. After it generates its responses, it asks you to rate each one:
 
 - Enter `y` for thumbs-up (good response)
 - Enter `n` for thumbs-down (bad response)
@@ -197,13 +207,15 @@ After the agent generates responses, you'll be prompted to rate each one:
 
 Your feedback is sent to Phoenix as annotations. Check the **Annotations** tab on each trace to see your ratings.
 
-# 2.3 LLM-as-Judge Evaluations
+## 2.3 LLM-as-Judge Evaluations
 
 We've collected user feedback and identified which responses were unhelpful. Now we need to understand _why_ they failed. Was the tool call returning errors? Was the retrieval pulling irrelevant context?
 
 Instead of manually clicking through each unhelpful trace, you can automate this analysis. We'll create two evaluators - one for our `lookupOrderStatus` tool, and the other for FAQ retrieval relevance. These evaluators annotate the child spans, so when you click into an unhelpful trace, you can immediately see what went wrong.
 
-## Install the Phoenix Evals Package
+For how an LLM judge works, see [LLM as a judge](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge).
+
+### Install the Phoenix Evals Package
 
 <Tabs>
   <Tab title="TypeScript" icon="js">
@@ -219,7 +231,7 @@ Instead of manually clicking through each unhelpful trace, you can automate this
   </Tab>
 </Tabs>
 
-## Tool Result Evaluator
+### Tool Result Evaluator
 
 Did the tool call succeed or return an error? This is a simple code-based check:
 
@@ -299,7 +311,7 @@ Did the tool call succeed or return an error? This is a simple code-based check:
   </Tab>
 </Tabs>
 
-## Retrieval Relevance Evaluator
+### Retrieval Relevance Evaluator
 
 Was the retrieved context actually relevant to the question?
 
@@ -435,8 +447,8 @@ for (const span of llmSpans) {
   </Tab>
 </Tabs>
 
-## Log Evaluations to Phoenix
-The full evaluation script in the tutorial handles both evaluators.
+### Log Evaluations to Phoenix
+The full evaluation script in the companion project handles both evaluators.
 
 
 <Tabs>
@@ -462,7 +474,7 @@ The full evaluation script in the tutorial handles both evaluators.
 </Tabs>
 
 
-## Run the Evaluation Script
+### Run the Evaluation Script
 
 <Columns cols={2}>
   <Card title="Complete TypeScript Tutorial" icon="js" href="https://github.com/Arize-ai/phoenix/tree/main/js/examples/apps/tracing-tutorial/evaluate-traces.ts">
@@ -481,7 +493,7 @@ This will:
    - Retrieval spans: relevant vs. irrelevant (LLM-based)
 3. Log results back as annotations on the child spans
 
-## The Debugging Workflow
+### The Debugging Workflow
 
 Now you have a complete debugging workflow:
 
@@ -494,11 +506,16 @@ Now you have a complete debugging workflow:
 
 This tells you exactly _why_ a trace failed, not just _that_ it failed.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/evals-vew.mp4" />
+<Frame caption="The ORD-99999 trace: the ai.toolCall span has the annotation tool_result = error, because the order is not in the database.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the unhelpful ORD-99999 trace in Phoenix and read the tool_result annotation on its tool span" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/evals-vew.mp4" type="video/mp4" />
+    Open the ORD-99999 trace, select the ai.toolCall span, and show its annotations as a table.
+  </video>
+</Frame>
 
 For this example, we see that the agent gives an unhelpful answer to the user regarding their order number. We can quickly check the tool span to see that the order number ORD-99999 simply isn't in the order database! Automated evals make it really fast to pinpoint root cause errors for our annotations, because they can dive deep into the trace and span data much faster than humans can!
 
-# Summary
+## Summary
 
 Congratulations! You now have a complete quality feedback loop:
 
@@ -515,12 +532,12 @@ This is the debugging workflow that actually scales! Instead of manually reviewi
 - Use automated evaluation to diagnose them
 - Use trace details to understand the root cause
 
-# Next Steps
+## Next Steps
 
 Your traces are now annotated with both human feedback and automated evaluations. You can identify which responses failed and diagnose why.
 
 But there's still a missing piece: real customer support isn't just single queries, but full conversations between SupportBot and the customer. "What's my order status?" followed by "When will it arrive?" followed by "Can I change the address?"
 
-In the next chapter, you'll learn to track multi-turn conversations as **sessions**, giving you visibility into the full customer journey, not just isolated queries.
+Next, you'll learn to track multi-turn conversations as **sessions**, giving you visibility into the full customer journey, not just isolated queries.
 
 [**Continue to Chapter 3: Sessions →**](/docs/phoenix/tracing/tutorial/sessions)

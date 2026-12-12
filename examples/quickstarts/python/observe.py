@@ -5,6 +5,8 @@ from phoenix.otel import register
 
 register(
     project_name="support-agent",
+    endpoint="http://localhost:6006/v1/traces",
+    # api_key="<your-api-key>",  # only if Phoenix has authentication on
     protocol="http/protobuf",
     auto_instrument=True,
 )

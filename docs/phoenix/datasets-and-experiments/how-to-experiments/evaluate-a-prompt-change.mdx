@@ -5,7 +5,7 @@ description: >-
   a baseline prompt against an edited one.
 ---
 
-[Run experiments](/docs/phoenix/get-started/get-started-experiments) scores two prompts with an LLM judge in one short script. This page is the longer code walkthrough: a deterministic code evaluator instead of a judge, examples with ids and metadata, and a dataset you built from traces in the UI. The examples are billing-support replies. It needs a running Phoenix and no model key.
+[Run experiments](/docs/phoenix/get-started/get-started-experiments) scores two prompts with an LLM judge in one short script. For a fuller test, use a deterministic code evaluator instead of a judge, examples with ids and metadata, and a dataset you built from traces in the UI. The examples here are billing-support replies. You need a running Phoenix and no model key.
 
 You define two tasks, a baseline and an edited prompt, score both with one deterministic evaluator, and read the difference. The code lives in [examples/quickstarts](https://github.com/Arize-ai/phoenix/tree/main/examples/quickstarts), ready to run.
 
@@ -236,8 +236,8 @@ The script creates its own dataset, so you can run it without traces in Phoenix.
 
   <Frame caption="Side-by-side experiment comparison">
     <img
-      src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/get-started/evaluations-compare-score-delta.png"
-      alt="Phoenix experiment comparison view showing a baseline support response scoring 0 and an edited response scoring 1"
+      src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/compare-score-delta-2026-12.webp"
+      alt="An experiment comparison on the support-questions dataset where the baseline response is labeled incorrect with a score of 0 and the with-policy response is labeled correct with a score of 1, an increase of 1.00"
     />
   </Frame>
 </Step>

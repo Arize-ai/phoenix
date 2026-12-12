@@ -13,10 +13,6 @@ Add an evaluator from the **Evaluators** tab of a project. A new evaluator is on
 
 Select **Add evaluator**, then select one of these options.
 
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/add-evaluator-menu.webp" alt="The Add evaluator menu, with options to browse the gallery and to create or copy LLM, code, and decision evaluators" />
-</Frame>
-
 | Option | Description |
 | --- | --- |
 | **Browse eval gallery** | LLM evaluator templates for common checks. A template sets the target and a filter. |
@@ -35,7 +31,7 @@ The name is also the name of the annotation that holds the results. Use lowercas
 The scope is the target, the sampling, the evaluation delay, and the filter.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-scope.webp" alt="The form for a new LLM evaluator, task-completed, on traces, with the Target, Sampling, Evaluation delay, and Trace filter fields beside test results for recent traces" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-scope-2026-12.webp" alt="The form for a new LLM evaluator, task-completed-sampled, with the Trace target, 25% sampling, a 120-second evaluation delay, and the trace filter num_spans >= 3, beside test results for the 10 most recent traces" />
 </Frame>
 
 | Field | Description |
@@ -54,7 +50,7 @@ Set the evaluation delay longer than the longest pause that you expect in a trac
 Map each input of the evaluator to a field of the span, trace, or session. The section is **Map Prompt Variables** for an LLM evaluator and **Input Mapping** for a code or decision evaluator. If you do not map `input`, `output`, or `metadata`, the evaluator reads the field of the same name.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-input-mapping.webp" alt="The Map Prompt Variables section of the user-friction evaluator, with conversation and user_message mapped to paths on the session, and their values for a support conversation" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/project-evaluators/evaluator-form-input-mapping-2026-12.webp" alt="The Map Prompt Variables section of the user-friction session evaluator, with conversation mapped to metadata.turns[:-1] and user_message to metadata.turns[-1].input, and their resolved values for a session that the test labels friction" />
 </Frame>
 
 For the fields of each target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input). For the path syntax, see [Input mapping](/docs/phoenix/evaluation/server-evals/input-mapping).

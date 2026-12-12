@@ -13,18 +13,18 @@ The evaluator calls an OpenAI model from the Phoenix server. If `OPENAI_API_KEY`
 
 1. Open the `support-agent` project and select the **Evaluators** tab.
 2. Under **Response quality**, select **correctness**. The form for a new evaluator opens. Its span filter, `parent_id is None`, selects the root span of each trace.
-3. In **Evaluator Prompt**, open the model menu. Select **OpenAI**, then `gpt-5-mini`.
+3. In **Evaluator Prompt**, open the model menu. Select **OpenAI**. Type `gpt-5-mini` in the search field, then select it.
 4. Select **Test all**. The evaluator runs on the latest spans and shows a label and an explanation for each. Phoenix does not save these results.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/test-evaluator.webp" alt="Test results in the evaluator form: each of the eight customer questions with a correct or incorrect label, a score, and a short explanation" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/test-evaluator-2026-12.webp" alt="The form for the correctness evaluator with the span filter parent_id is None and the model gpt-5-mini. The test results for the eight customer questions show a correct or incorrect label, a score, and a short explanation for each" />
 </Frame>
 
 5. Select **Create**.
 
 ## Send new traces
 
-The evaluator runs only on traces that arrive after you create it. Run the code from [Answer customer questions](/docs/phoenix/get-started/get-started-tracing#answer-customer-questions) again.
+The evaluator runs only on traces that arrive after you create it. [Run the support agent](/docs/phoenix/get-started/get-started-tracing#run-the-support-agent) again.
 
 A few seconds later, the **Evaluators** tab shows the evaluator as **Healthy**. The **results** column shows the mean score: 1 for each correct answer and 0 for each incorrect answer.
 
@@ -36,7 +36,7 @@ A few seconds later, the **Evaluators** tab shows the evaluator as **Healthy**. 
 4. To read a long explanation in full, select **Wrap each row over as many lines as it needs**, the icon to the left of **List**.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/failing-span.webp" alt="An incorrect answer: the correctness annotation and its explanation above the customer's question and the agent's answer, which claims a refund the agent cannot issue" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/get-started/failing-span-2026-12.webp" alt="An incorrect answer in the Annotations table: the correctness label incorrect, with a score of 0 and the explanation that the answer claims a refund that the agent cannot issue. Below it are the customer's question about order #51877 and the agent's answer that it refunded the second charge" />
 </Frame>
 
 ## Next steps

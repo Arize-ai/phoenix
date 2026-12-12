@@ -6,7 +6,7 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 Phoenix is a containerized application that collects and analyzes traces from your LLM applications. You run one Phoenix server in your own network. It serves the web UI and four APIs, and it stores its data in a SQL database. Each kind of client uses its own API:
 
-<Diagram name="server-architecture" title="How requests flow through a self-hosted Phoenix server" wide="680x524" narrow="340x750" version="c1a5daf2e75449e3" />
+<Diagram name="server-architecture" title="How requests flow through a self-hosted Phoenix server" wide="680x524" narrow="340x750" version="5138677abe944e55" />
 
 Hover over or focus a part of the diagram to see what it does.
 
@@ -92,8 +92,8 @@ Share a single database while isolating data using PostgreSQL schemas:
 
 ```mermaid
 flowchart LR
-    P1[Phoenix Team A] -->|schema_a| DB[(PostgreSQL)]
-    P2[Phoenix Team B] -->|schema_b| DB
+    P1["Phoenix Team A (schema_a)"] --> DB[(PostgreSQL)]
+    P2["Phoenix Team B (schema_b)"] --> DB
 ```
 
 Configure with [PHOENIX_SQL_DATABASE_SCHEMA](/docs/phoenix/self-hosting/configuration#environment-variables). See [PostgreSQL schemas](https://www.postgresql.org/docs/current/ddl-schemas.html) for more details.
@@ -111,7 +111,7 @@ Phoenix's lightweight footprint supports various deployment patterns:
 
 ## Future: Resource Tags
 
-Resource tags for fine-grained access control within a single tenant are planned for later in 2026. This will enable permissions scoped to specific projects, datasets, or experiments.
+Resource tags for fine-grained access control within a single tenant are planned. They will scope permissions to specific projects, datasets, or experiments.
 
 <Info>
 Follow [GitHub issue #10504](https://github.com/Arize-ai/phoenix/issues/10504) for updates on group-based multi-tenancy.

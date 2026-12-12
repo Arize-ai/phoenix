@@ -3,63 +3,419 @@ title: "What is Arize Phoenix?"
 sidebarTitle: "Welcome"
 ---
 
-Phoenix helps you understand and improve AI applications by giving you a workflow for debugging and iteration. Your app sends traces to Phoenix, a detailed record of each run, so you can see exactly what happened. Evaluators check the outputs to find failures and regressions. You iterate on your prompts with real production examples, and experiments compare changes on the same inputs. Together, these tools help you move from inspecting individual runs to improving quality with evidence.
+import Diagram from "/docs/snippets/diagram.mdx";
 
-Phoenix is built by [Arize AI](https://www.arize.com) and the open-source community. It is built on top of OpenTelemetry and is powered by [OpenInference](https://github.com/Arize-ai/openinference) instrumentation. See [Integrations](/docs/phoenix/integrations) for details.
+<div className="px-home-hero">
+  <p className="px-home-hero__headline">Build better agents using best practices.</p>
+  <p className="px-home-hero__lead">Phoenix is an open-source platform to trace, evaluate, and improve AI agents. Trace every agent run, and score it with evaluators, human annotation, and user feedback. Save the runs that fail as dataset examples, then run an experiment to evaluate a change to your agent on them. Ship the change when it passes. The evaluators keep scoring new traffic, so you see whether each change helped.</p>
+  <div className="px-home-hero__actions">
+    <a className="px-home-button px-home-button--primary" href="/docs/phoenix/get-started">Start Phoenix</a>
+    <a className="px-home-button" href="/docs/phoenix/self-hosting">Self-host Phoenix</a>
+  </div>
+</div>
 
-In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform built on the same open standards. Learn more about Arize AX and how the two platforms compare:
+<Diagram name="ai-engineering-ring" title="The AI engineering loop in Phoenix" wide="680x336" narrow="340x528" version="9935531754e0370f" />
 
-<CardGroup cols={2}>
-  <Card title="Arize AX" icon="cloud" href="https://arize.com/products/ax?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=home" horizontal arrow>
-    A managed enterprise platform from Arize
-  </Card>
-  <Card title="Arize Phoenix or Arize AX" icon="scale-balanced" href="/docs/phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize" horizontal>
-    How the two platforms compare and how to choose
-  </Card>
-</CardGroup>
+## Send traces from your agent
 
-## Features
+Add the [OpenInference](/docs/phoenix/resources/openinference) instrumentor for your framework or model provider in Python, TypeScript, Java, Go, or .NET. Each agent run appears in Phoenix as a [trace](/docs/phoenix/tracing/llm-traces). For coding agents such as Claude Code, Codex, and Cursor, use tracing hooks to capture each turn.
+
+<Diagram name="agent-connect" title="How your agents connect to Phoenix, and what Phoenix provides" wide="680x339" narrow="340x797" version="103c1e6ac0b5be6e" />
+
+<div className="px-home-parts">
+  <div className="px-home-parts__row">
+    <p className="px-home-parts__label">Agent frameworks</p>
+    <div className="px-home-parts__viewport">
+    <div className="px-home-parts__marquee">
+      <div className="px-home-parts__items">
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/langgraph">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langgraph.avif" alt="" /></span>
+          <span className="px-home-part__name">LangGraph</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/claude-agent-sdk">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude.avif" alt="" /></span>
+          <span className="px-home-part__name">Claude Agent SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenAI Agents SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/vercel">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vercel.avif" alt="" /></span>
+          <span className="px-home-part__name">Vercel AI SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/mastra">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mastra.avif" alt="" /></span>
+          <span className="px-home-part__name">Mastra</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/llamaindex">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/llamaindex.avif" alt="" /></span>
+          <span className="px-home-part__name">LlamaIndex</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/langchain">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" alt="" /></span>
+          <span className="px-home-part__name">LangChain</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/crewai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/crewai.avif" alt="" /></span>
+          <span className="px-home-part__name">CrewAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/google-adk">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" alt="" /></span>
+          <span className="px-home-part__name">Google ADK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/pydantic">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/pydantic.avif" alt="" /></span>
+          <span className="px-home-part__name">Pydantic AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/dspy">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dspy.avif" alt="" /></span>
+          <span className="px-home-part__name">DSPy</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/microsoft-agent-framework">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/microsoft.avif" alt="" /></span>
+          <span className="px-home-part__name">Microsoft Agent Framework</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/bedrock-agentcore">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/agentcore.avif" alt="" /></span>
+          <span className="px-home-part__name">Bedrock AgentCore</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/livekit-agents">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/livekit.avif" alt="" /></span>
+          <span className="px-home-part__name">LiveKit Agents</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/pipecat">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/pipecat.avif" alt="" /></span>
+          <span className="px-home-part__name">Pipecat</span>
+        </a>
+      </div>
+      <div className="px-home-parts__items px-home-parts__items--copy" aria-hidden="true">
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/langgraph" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langgraph.avif" alt="" /></span>
+          <span className="px-home-part__name">LangGraph</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/claude-agent-sdk" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claude.avif" alt="" /></span>
+          <span className="px-home-part__name">Claude Agent SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openai/openai-agents-sdk-tracing" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenAI Agents SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/vercel" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vercel.avif" alt="" /></span>
+          <span className="px-home-part__name">Vercel AI SDK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/typescript/mastra" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mastra.avif" alt="" /></span>
+          <span className="px-home-part__name">Mastra</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/llamaindex" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/llamaindex.avif" alt="" /></span>
+          <span className="px-home-part__name">LlamaIndex</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/langchain" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langchain.avif" alt="" /></span>
+          <span className="px-home-part__name">LangChain</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/crewai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/crewai.avif" alt="" /></span>
+          <span className="px-home-part__name">CrewAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/google-adk" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/adk.avif" alt="" /></span>
+          <span className="px-home-part__name">Google ADK</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/pydantic" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/pydantic.avif" alt="" /></span>
+          <span className="px-home-part__name">Pydantic AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/dspy" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dspy.avif" alt="" /></span>
+          <span className="px-home-part__name">DSPy</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/microsoft-agent-framework" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/microsoft.avif" alt="" /></span>
+          <span className="px-home-part__name">Microsoft Agent Framework</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/bedrock-agentcore" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/agentcore.avif" alt="" /></span>
+          <span className="px-home-part__name">Bedrock AgentCore</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/livekit-agents" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/livekit.avif" alt="" /></span>
+          <span className="px-home-part__name">LiveKit Agents</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/python/pipecat" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/pipecat.avif" alt="" /></span>
+          <span className="px-home-part__name">Pipecat</span>
+        </a>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div className="px-home-parts__row">
+    <p className="px-home-parts__label">Model providers</p>
+    <div className="px-home-parts__viewport">
+    <div className="px-home-parts__marquee px-home-parts__marquee--reverse">
+      <div className="px-home-parts__items">
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/anthropic">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" alt="" /></span>
+          <span className="px-home-part__name">Anthropic</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock.avif" alt="" /></span>
+          <span className="px-home-part__name">Amazon Bedrock</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/google-gen-ai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini.avif" alt="" /></span>
+          <span className="px-home-part__name">Google Gemini</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/vertexai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai.avif" alt="" /></span>
+          <span className="px-home-part__name">Vertex AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/mistralai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral.avif" alt="" /></span>
+          <span className="px-home-part__name">Mistral AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/groq">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/groq.avif" alt="" /></span>
+          <span className="px-home-part__name">Groq</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/xai">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/xai.avif" alt="" /></span>
+          <span className="px-home-part__name">xAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/ollama">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama.avif" alt="" /></span>
+          <span className="px-home-part__name">Ollama</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/vllm">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vllm.avif" alt="" /></span>
+          <span className="px-home-part__name">vLLM</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" alt="" /></span>
+          <span className="px-home-part__name">LiteLLM</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openrouter.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenRouter</span>
+        </a>
+      </div>
+      <div className="px-home-parts__items px-home-parts__items--copy" aria-hidden="true">
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openai.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/anthropic" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/anthropic.avif" alt="" /></span>
+          <span className="px-home-part__name">Anthropic</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/amazon-bedrock" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/bedrock.avif" alt="" /></span>
+          <span className="px-home-part__name">Amazon Bedrock</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/google-gen-ai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/gemini.avif" alt="" /></span>
+          <span className="px-home-part__name">Google Gemini</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/vertexai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vertexai.avif" alt="" /></span>
+          <span className="px-home-part__name">Vertex AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/mistralai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/mistral.avif" alt="" /></span>
+          <span className="px-home-part__name">Mistral AI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/groq" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/groq.avif" alt="" /></span>
+          <span className="px-home-part__name">Groq</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/xai" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/xai.avif" alt="" /></span>
+          <span className="px-home-part__name">xAI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/ollama" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/ollama.avif" alt="" /></span>
+          <span className="px-home-part__name">Ollama</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/vllm" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/vllm.avif" alt="" /></span>
+          <span className="px-home-part__name">vLLM</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/litellm/litellm-tracing" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/litellm.avif" alt="" /></span>
+          <span className="px-home-part__name">LiteLLM</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/llm-providers/openrouter/openrouter-broadcast" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openrouter.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenRouter</span>
+        </a>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div className="px-home-parts__row">
+    <p className="px-home-parts__label">Coding agents and app builders</p>
+    <div className="px-home-parts__viewport">
+    <div className="px-home-parts__marquee">
+      <div className="px-home-parts__items">
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/claude-code">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claudecode.avif" alt="" /></span>
+          <span className="px-home-part__name">Claude Code</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/codex">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/codex.avif" alt="" /></span>
+          <span className="px-home-part__name">Codex</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/cursor">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/cursor.avif" alt="" /></span>
+          <span className="px-home-part__name">Cursor</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/copilot">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/githubcopilot.avif" alt="" /></span>
+          <span className="px-home-part__name">GitHub Copilot</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/gemini">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/geminicli.avif" alt="" /></span>
+          <span className="px-home-part__name">Gemini CLI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/opencode">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/opencode.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenCode</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/n8n">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/n8n.avif" alt="" /></span>
+          <span className="px-home-part__name">n8n</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/dify">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dify.avif" alt="" /></span>
+          <span className="px-home-part__name">Dify</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/flowise">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/flowise.avif" alt="" /></span>
+          <span className="px-home-part__name">Flowise</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/langflow">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langflow.avif" alt="" /></span>
+          <span className="px-home-part__name">Langflow</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/openwebui">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openwebui.avif" alt="" /></span>
+          <span className="px-home-part__name">Open WebUI</span>
+        </a>
+      </div>
+      <div className="px-home-parts__items px-home-parts__items--copy" aria-hidden="true">
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/claude-code" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/claudecode.avif" alt="" /></span>
+          <span className="px-home-part__name">Claude Code</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/codex" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/codex.avif" alt="" /></span>
+          <span className="px-home-part__name">Codex</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/cursor" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/cursor.avif" alt="" /></span>
+          <span className="px-home-part__name">Cursor</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/copilot" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/githubcopilot.avif" alt="" /></span>
+          <span className="px-home-part__name">GitHub Copilot</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/gemini" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/geminicli.avif" alt="" /></span>
+          <span className="px-home-part__name">Gemini CLI</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/coding-agents/opencode" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/opencode.avif" alt="" /></span>
+          <span className="px-home-part__name">OpenCode</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/n8n" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/n8n.avif" alt="" /></span>
+          <span className="px-home-part__name">n8n</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/dify" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/dify.avif" alt="" /></span>
+          <span className="px-home-part__name">Dify</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/flowise" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/flowise.avif" alt="" /></span>
+          <span className="px-home-part__name">Flowise</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/langflow" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/langflow.avif" alt="" /></span>
+          <span className="px-home-part__name">Langflow</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/integrations/platforms/openwebui" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/openwebui.avif" alt="" /></span>
+          <span className="px-home-part__name">Open WebUI</span>
+        </a>
+      </div>
+    </div>
+    </div>
+  </div>
+  <a className="px-home-parts__more" href="/docs/phoenix/integrations">And more integrations</a>
+</div>
+
+## What you can do with Phoenix
+
+Start with tracing. Add evaluations and experiments when you need them.
+
+<div className="px-home-features">
 
 <Tabs>
 
   <Tab title="Tracing" icon="telescope">
 
-    <Frame caption="Tracing in Phoenix">
-      <video src="https://storage.googleapis.com/arize-assets/phoenix/assets/videos/tracing_realtime.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop playsInline />
+    <Frame caption="One run of a support agent, step by step">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="A trace from the support-agent project opens from the traces table. Its span tree shows the model calls and tool calls of the run. The issue_refund tool span shows a PaymentGatewayTimeout error, and the last model call shows the messages that the agent sent." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/trace-a-run.mp4" type="video/mp4" />
+        A trace of a support agent opens from the traces table, then a failed tool call and a model call are selected
+      </video>
     </Frame>
 
-    A trace records one run of your application step by step: model calls, retrieval, tool calls, and your own code. Use traces to find where a run went wrong and where its time and tokens went. Phoenix receives traces over OpenTelemetry (OTLP), with auto-instrumentation for popular frameworks, model providers, and languages.
+    A trace records one run of your agent step by step: model calls, retrievals, tool calls, and your own code. Open a trace to find the step where a run went wrong, and where its time and tokens went.
+
+    Phoenix groups the traces of one conversation into a [session](/docs/phoenix/tracing/llm-traces/sessions), so you can follow a multi-turn conversation from start to end. It also adds up the token cost of each trace, session, and project.
 
     - [Set up tracing](/docs/phoenix/get-started/get-started-tracing)
     - [Observe your agent](/docs/phoenix/tracing/llm-traces)
-    - [Integrations](/docs/phoenix/integrations)
+    - [Sessions](/docs/phoenix/tracing/llm-traces/sessions)
+    - [Cost tracking](/docs/phoenix/tracing/how-to-tracing/cost-tracking)
 
   </Tab>
 
   <Tab title="Evaluation" icon="scale-balanced">
 
-    <Frame caption="New traces of a support agent, evaluated by its project evaluators, at six times speed">
-      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="New traces from the support-agent project arrive at the top of the traces table, and their response-length, cites-policy, and correctness scores fill in a few seconds later" width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/evaluate-live-traffic.mp4" type="video/mp4" />
-        New traces from the support-agent project arrive and are evaluated by its project evaluators
+    <Frame caption="A project evaluator is added to a support agent, then its annotations arrive on new traces, its failures are filtered, and its score is charted over time">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="In the support-agent project, the Evaluators tab lists LLM and code project evaluators. Add evaluator offers new LLM, code, and decision evaluators and a gallery of built-in evaluators. The built-in correctness evaluator is customized: its target changes between span, trace, and session, its sampling goes to 25%, and its span filter adds metadata['channel'] == 'chat'. On the Traces tab, a new trace gets a correctness span annotation and then a concise-answer trace annotation, with the judge's label and explanation. On the Spans tab, the filter annotations['correctness'].label == 'incorrect' lists the failed replies. The page of the correctness evaluator charts its mean score over the last hour." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/project-evaluators-walkthrough.mp4" type="video/mp4" />
+        A built-in correctness evaluator is added to the support-agent project with a target, a filter, and a sampling rate. New traces get its annotations, a filter lists the incorrect replies, and the evaluator page charts its score over time.
       </video>
     </Frame>
 
-    Project evaluators evaluate new spans, traces, and sessions as they arrive in a project. They can be LLM, code, or decision evaluators. Phoenix saves each result as an annotation, so you can filter for the answers that failed and follow each score over time.
+    A project evaluator scores new spans, traces, or sessions as they arrive. It can be an LLM, code, built-in, or decision evaluator, and its filter and sampling rate choose what it scores. It saves each result as an [annotation](/docs/phoenix/tracing/concepts-tracing/annotations-concepts): a label, a score, or both. People add annotations too. Reviewers label traces in the UI with [human annotation](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui), and your application logs [user feedback](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback), such as a thumbs-down, on the span that produced the answer. Filter spans, traces, or sessions by any annotation to find the failures, and follow each score over time on the page of its evaluator or on the **Metrics** tab of the project.
 
     - [Evaluate live traces](/docs/phoenix/get-started/get-started-project-evaluators)
     - [Project evaluators](/docs/phoenix/evaluation/project-evaluators/overview)
-    - [Evaluation overview](/docs/phoenix/evaluation/llm-evals)
+    - [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor)
+    - [Annotate in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui) or [log user feedback](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback)
 
   </Tab>
 
   <Tab title="Experiments" icon="flask">
 
     <Frame caption="Two versions of a docs assistant's prompt, compared on the same dataset">
-      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments-2026-12.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
     </Frame>
 
-    An experiment runs one version of your application over every example in a dataset and evaluates each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
+    A dataset holds the examples that your agent must handle, such as the traces that failed in production. An experiment runs one version of your agent over every example and evaluates each output. Compare two experiments to see how much a change to your agent moved each score, and which examples it fixed or broke.
 
     - [Run experiments](/docs/phoenix/get-started/get-started-experiments)
     - [Experiments overview](/docs/phoenix/datasets-and-experiments/overview-datasets)
@@ -76,7 +432,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
       </video>
     </Frame>
 
-    The playground runs prompt versions side by side over a dataset and evaluates each answer with the dataset's evaluators. Each saved change is a new version, and a tag such as `production` marks the version your application loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
+    The playground runs prompt versions side by side over a dataset, and the dataset evaluators score each answer. Each saved change to a prompt is a new version, and a tag such as `production` marks the version that your agent loads. Decisions, typed questions that a decision model answers, run in the same playground with versions and tags.
 
     - [Use the playground](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground)
     - [Tag a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/tag-a-prompt)
@@ -84,29 +440,31 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
   </Tab>
 
-  <Tab title="CI tests" icon="list-check">
+  <Tab title="Evaluation tests" icon="list-check">
 
     <Frame caption="Six test runs of a support agent, recorded as experiments">
-      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs-2026-12.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
     </Frame>
 
-    Run your evaluations as pytest, Vitest, or Jest tests in CI. Phoenix records each test run as an experiment on a dataset, so you see whether a change raised or lowered the scores. A failed test fails the CI job.
+    Write your evaluations as tests and run them whenever you change your agent: on your laptop, on a schedule, or in CI before you ship. Write the tests with pytest, Vitest, or Jest, or run your agent on tasks with [Harbor](https://harborframework.com/). Harbor runs each task several times in a fresh sandbox and grades the files, data, and services that the agent left behind. Phoenix records each test run as an experiment, so you see whether a change raised or lowered the scores. A failed test, or a pass rate below your threshold, fails the CI job.
 
+    - [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview)
     - [pytest](/docs/phoenix/evaluation/integrations/pytest)
     - [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest)
+    - [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci)
 
   </Tab>
 
   <Tab title="Agents" icon="robot">
 
-    <Frame caption="PXI finding what a support agent's failed answers have in common">
-      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the support-agent project, a user asks PXI which answers failed correctness. PXI runs two queries, then reports 28 incorrect answers from 13 questions in three patterns and suggests a fix." width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-investigates.mp4" type="video/mp4" />
-        PXI answers a question about the failed answers of a support agent
+    <Frame caption="PXI finding what a support agent's failed answers have in common, then saving the policy failures to a dataset">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the traces of the support-desk project, a user asks PXI which answers failed correctness and what they have in common. PXI queries the traces, then reports that 14 of 44 answers failed: 8 policy answers skipped the search_policy tool, and 6 order answers contradicted the lookup_order result. It suggests a next step. The user asks PXI to save the 8 policy failures to a new dataset. PXI shows the script that it will run and asks for approval. The user accepts, and PXI creates the dataset with 8 examples." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-failed-answers-walkthrough.mp4" type="video/mp4" />
+        PXI finds what the failed answers of a support agent have in common, then saves the policy failures to a dataset after the user approves
       </video>
     </Frame>
 
-    PXI, the agent built into Phoenix, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the MCP server built into Phoenix, or install the `px` CLI.
+    [PXI](/docs/phoenix/pxi), the in-app agent, reads the page you are on and queries your traces, datasets, and experiments for you. By default, it asks for your approval before it changes anything. To give your coding agent the same data, connect it to the [MCP server](/docs/phoenix/integrations/mcp) built into Phoenix, or install the [`px` CLI](/docs/phoenix/integrations/developer-tools/cli). The MCP server can do everything that the Phoenix REST API can do.
 
     - [Use PXI](/docs/phoenix/pxi)
     - [Connect your coding agent](/docs/phoenix/integrations/developer-tools/coding-agents)
@@ -116,8 +474,143 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
 </Tabs>
 
-## Next steps
+</div>
 
-- [Start Phoenix](/docs/phoenix/get-started): run Phoenix, then follow the quickstarts for tracing, project evaluators, and experiments.
-- [Integrations](/docs/phoenix/integrations): auto-instrumentation for your framework or model provider.
-- [PXI](/docs/phoenix/pxi): ask the agent built into Phoenix to debug traces and iterate on prompts.
+## Run Phoenix Anywhere
+
+Phoenix is a container-based service that stores its data in a SQL database, SQLite or PostgreSQL. Run it on your laptop, in Docker, or on Kubernetes. Every feature is free to [self-host](/docs/phoenix/self-hosting), including single sign-on, roles, and data retention policies. Your data stays on your infrastructure, and Phoenix can run without internet access.
+
+<div className="px-home-parts px-home-parts--deploy">
+  <div className="px-home-parts__row">
+    <div className="px-home-parts__viewport">
+    <div className="px-home-parts__marquee">
+      <div className="px-home-parts__items">
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/terminal">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/python.avif" alt="" /></span>
+          <span className="px-home-part__name">Python</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/docker">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/docker.avif" alt="" /></span>
+          <span className="px-home-part__name">Docker</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/kubernetes.avif" alt="" /></span>
+          <span className="px-home-part__name">Kubernetes</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes-helm">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/helm.avif" alt="" /></span>
+          <span className="px-home-part__name">Helm</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/aws.avif" alt="" /></span>
+          <span className="px-home-part__name">AWS</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/azure">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" alt="" /></span>
+          <span className="px-home-part__name">Azure</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/google-cloud-run">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/googlecloud.avif" alt="" /></span>
+          <span className="px-home-part__name">Cloud Run</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/railway">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/railway.avif" alt="" /></span>
+          <span className="px-home-part__name">Railway</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/render">
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/render.avif" alt="" /></span>
+          <span className="px-home-part__name">Render</span>
+        </a>
+      </div>
+      <div className="px-home-parts__items px-home-parts__items--copy" aria-hidden="true">
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/terminal" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/python.avif" alt="" /></span>
+          <span className="px-home-part__name">Python</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/docker" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/docker.avif" alt="" /></span>
+          <span className="px-home-part__name">Docker</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/kubernetes.avif" alt="" /></span>
+          <span className="px-home-part__name">Kubernetes</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/kubernetes-helm" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/helm.avif" alt="" /></span>
+          <span className="px-home-part__name">Helm</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/aws-with-cloudformation" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/aws.avif" alt="" /></span>
+          <span className="px-home-part__name">AWS</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/azure" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/azure.avif" alt="" /></span>
+          <span className="px-home-part__name">Azure</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/google-cloud-run" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/googlecloud.avif" alt="" /></span>
+          <span className="px-home-part__name">Cloud Run</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/railway" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/railway.avif" alt="" /></span>
+          <span className="px-home-part__name">Railway</span>
+        </a>
+        <a className="px-home-part" href="/docs/phoenix/self-hosting/deployment-options/render" tabIndex={-1}>
+          <span className="px-home-part__mark"><img noZoom src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/docs-cards/integrations/render.avif" alt="" /></span>
+          <span className="px-home-part__name">Render</span>
+        </a>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+For a managed platform, use Arize AX. It reads the same OpenTelemetry and OpenInference data, so your instrumentation stays the same.
+
+<CardGroup cols={3}>
+  <Card title="Self-host Phoenix" icon="server" href="/docs/phoenix/self-hosting">
+    Deploy, configure, and secure your own instance
+  </Card>
+  <Card title="Arize AX" icon="cloud" href="https://arize.com/products/ax?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=home" arrow>
+    A managed enterprise platform from Arize
+  </Card>
+  <Card title="Arize Phoenix or Arize AX" icon="scale-balanced" href="/docs/phoenix/resources/frequently-asked-questions/what-is-the-difference-between-phoenix-and-arize">
+    How the two platforms compare and how to choose
+  </Card>
+</CardGroup>
+
+## Why Arize Phoenix?
+
+Phoenix is built and backed by [Arize AI](https://arize.com/phoenix/), a leader in agent observability and tracing. The same team created and maintains [OpenInference](/docs/phoenix/resources/openinference).
+
+<div className="px-home-reasons">
+
+- **Fully open source** Read the [full source](https://github.com/Arize-ai/phoenix) to understand Phoenix end to end, fork it under [ELv2](/docs/phoenix/self-hosting/license), and [contribute fixes](https://github.com/Arize-ai/phoenix/blob/main/CONTRIBUTING.md).
+- **Vendor agnostic** Switch [model providers or agent frameworks](/docs/phoenix/integrations) without changing your observability platform.
+- **Free to self-host** [Run all of Phoenix](/docs/phoenix/self-hosting) on your own infrastructure with no license servers or feature gates.
+- **Built for coding agents** Connect [Claude Code, Codex, or Cursor](/docs/phoenix/integrations/developer-tools/coding-agents) to Phoenix to inspect a failed trace, propose a fix, and test it on real examples.
+- **Your data stays under your control** Choose [where to store your traces](/docs/phoenix/self-hosting/security/privacy) and [how long to keep them](/docs/phoenix/settings/data-retention).
+- **Built on open standards** Keep your existing [OpenTelemetry instrumentation](/docs/phoenix/tracing/llm-traces) when you adopt Phoenix.
+- **Async trace uploads** With [batching enabled](/docs/phoenix/production-guide#enable-batch-processing), your agents keep running while traces upload in the background.
+- **Always shipping** We continually ship [new versions and integrations](/docs/phoenix/release-notes) so you can adopt new models and frameworks as they emerge.
+
+</div>
+
+## Learn the workflow
+
+Phoenix Academy follows Wonder Toys, a shopping assistant agent, from its first trace to a tested change that is ready to ship. Or go straight to a quickstart.
+
+<CardGroup cols={2}>
+  <Card title="Phoenix Academy" icon="graduation-cap" href="/docs/phoenix/learn" horizontal>
+    Improve an agent, one stage at a time
+  </Card>
+  <Card title="Set up tracing" icon="telescope" href="/docs/phoenix/get-started/get-started-tracing" horizontal>
+    Send your first traces to Phoenix
+  </Card>
+  <Card title="Evaluate live traces" icon="scale-balanced" href="/docs/phoenix/get-started/get-started-project-evaluators" horizontal>
+    Add a project evaluator to new traffic
+  </Card>
+  <Card title="Run experiments" icon="flask" href="/docs/phoenix/get-started/get-started-experiments" horizontal>
+    Compare two versions of your agent on one dataset
+  </Card>
+</CardGroup>

@@ -1,0 +1,51 @@
+---
+title: "Evaluate in CI"
+sidebarTitle: "Overview"
+description: "Compare pytest, Vitest and Jest, Harbor, and SDK experiments for evaluating an LLM application or agent on each code change."
+keywords: ["ci", "continuous integration", "pytest", "vitest", "jest", "harbor", "pass@k", "agent evaluation"]
+---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+Continuous integration (CI) runs your evaluations on each code change and fails the job when a requirement breaks. Phoenix records each run as an experiment on a dataset, so you can open the case that failed and its trace.
+
+Phoenix supports four ways to evaluate in CI. All four record experiments. They differ in what they test and in what decides the CI result.
+
+| | [pytest](/docs/phoenix/evaluation/integrations/pytest) | [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest) | [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci) | [SDK experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments) |
+| --- | --- | --- | --- | --- |
+| **What it tests** | A Python function, prompt, or agent call, one test case at a time | The same, in TypeScript | An agent's completed work: the files, data, and services it changed | One task on every example of a dataset |
+| **A test case is** | A marked pytest test | A `px.test` | A task: an instruction, an environment, and tests | A dataset example |
+| **What fails CI** | An `assert` | An `expect` or an acceptance criterion | A gate script on the verifier rewards, such as pass@1 | Your script, from the evaluation results |
+| **Determinism** | Code checks are deterministic. An LLM judge is not. | The same as pytest | The verifier is code that inspects the sandbox. Repeated trials measure the variation of the agent. | Depends on the evaluators |
+| **Where it runs** | The CI runner | The CI runner | A fresh sandbox per trial, on Docker or a cloud sandbox such as Daytona, E2B, or Modal | Your code |
+| **What Phoenix records** | An experiment per run of the tests, a `pass` annotation, and the annotations the test logs | An experiment per suite run, a `pass` annotation, and the annotations the test logs | An experiment per agent configuration, `reward` and `infra_ok` evaluations, and a trace per trial | An experiment with outputs, evaluations, and traces |
+| **Use it when** | Your app is in Python and each case is an input and an expected result | Your app is in TypeScript | You test an agent that acts on an environment, or you compare agents and models | You have a dataset and compare versions of a task outside a test runner |
+
+## Test agents with Harbor
+
+An agent that edits code, runs commands, or changes data is hard to check with an assertion on its reply. The reply can claim a fix that did not happen. [Harbor](https://harborframework.com/) checks the result instead.
+
+- **The verifier grades the final state.** Each trial runs in a fresh sandbox. Harbor copies the task's tests into the sandbox only after the agent stops, so the agent cannot see or change them. The verifier runs the tests and writes a reward, such as 1 when they pass and 0 when they fail.
+- **Trials repeat.** The same agent can pass a task once and fail it the next time. Harbor runs each task k times (`-k` or `n_attempts`), so a score is a rate, not one lucky run.
+- **Phoenix records every trial.** The [Phoenix plugin](/docs/phoenix/integrations/evaluation-integrations/harbor) records each agent configuration as an experiment, each trial as a run with its rewards, and the agent's steps as a trace.
+
+Two numbers summarize a job with binary rewards. pass@1 is the share of all trials that passed: how reliable the agent is. pass@k is the share of tasks that at least one of their k trials passed: what the agent can solve with retries.
+
+<Diagram name="harbor-pass-at-k" title="How Harbor runs k trials per task and scores each agent with pass@1 and pass@3" wide="680x276" narrow="340x528" version="6d9ee1921b907fca" />
+
+In this job, two agents each run four tasks three times. claude-code passes 8 of its 12 trials, so its pass@1 is 0.67. It never passes `patch-cve`, so its pass@3 is 0.75. codex passes only 6 of 12 trials, a pass@1 of 0.50, but it passes every task at least once, a pass@3 of 1.00. pass@1 ranks claude-code first, and pass@3 ranks codex first. Gate CI on pass@1 for behavior you rely on, and track pass@k for harder tasks that you still improve.
+
+To run this in CI, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci).
+
+## What the approaches share
+
+- **The test decides, Phoenix records.** An assertion, an acceptance criterion, or a gate script fails the CI job. A low score in Phoenix does not fail CI by itself.
+- **One dataset per suite.** Each run adds an experiment to the same dataset, so you can compare the experiments of two commits.
+- **Repetitions.** pytest and Vitest take `repetitions`, and Harbor takes `-k`. Use 3 or more when an LLM produces the output or the score.
+
+## Next steps
+
+- [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): record pytest tests as experiments.
+- [Evaluate in CI with Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest): record TypeScript tests as experiments.
+- [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci): run sandboxed agent tasks and gate on pass@1 and pass@k.
+- [Run experiments via the SDK](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments): run a task and evaluators on a dataset in code.

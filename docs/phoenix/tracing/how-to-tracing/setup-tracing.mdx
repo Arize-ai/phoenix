@@ -1,59 +1,62 @@
 ---
 title: "Instrument your agent"
 sidebarTitle: "Overview"
-description: "Configure tracing for your application"
+description: "Send traces from your agent to Phoenix: register the exporter, create spans with instrumentors or tracing helpers, and group traces into projects and sessions."
 ---
 
-import AgentAssistedOnboarding from "../../../snippets/agent-assisted-onboarding.mdx";
+An instrumented agent sends one trace to Phoenix for each run. A trace is a tree of spans, and each span records one operation, such as a model call, a tool call, or a document retrieval. The [span kind](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds) of a span says which operation it is, so Phoenix shows the right details for it: messages and token counts for an LLM span, documents for a retriever span.
 
-Get started sending traces to Phoenix from your application. Choose the approach that best fits your needs.
+To instrument your agent, do two things:
 
-<AgentAssistedOnboarding />
+1. Register an exporter that sends spans to Phoenix.
+2. Create the spans, with an instrumentor for your framework or with tracing helpers in your own code.
 
-## Quick Start
+## Register the exporter
 
-The fastest way to get started is using the Phoenix OTEL wrapper, which provides sensible defaults and automatic configuration.
+`phoenix-otel` registers an OpenTelemetry tracer provider with Phoenix defaults. It reads the endpoint, API key, and project name from environment variables, and sends spans to Phoenix over OTLP. Set it up yourself, or let your coding agent do it.
 
 <CardGroup cols={2}>
-  <Card title="Python Setup" icon="python" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel">
-    Use `phoenix.otel` for automatic configuration with Phoenix-aware defaults
+  <Card title="Set up phoenix-otel" icon="plug" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel">
+    Install and register `arize-phoenix-otel` in Python or `@arizeai/phoenix-otel` in TypeScript
   </Card>
-  <Card title="TypeScript Setup" icon="js" href="/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-otel">
-    Use `@arizeai/phoenix-otel` to trace your Node.js applications
+  <Card title="Set up with your coding agent" icon="robot" href="/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup">
+    Run `px setup` to hand the instrumentation to your coding agent, and wait for the first trace
   </Card>
 </CardGroup>
 
----
+## Create spans
 
-## Instrumentation Methods
+An instrumentor creates spans for each call that your framework or model provider makes, with the span kind and attributes already set. For your own functions, such as a tool or the agent loop, use the tracing helpers and set the span kind yourself. Most agents use both. Coding agents such as Claude Code and Codex need no code: tracing hooks send each turn as a trace.
 
-Choose how you want to instrument your code:
-
-<CardGroup cols={2}>
-  <Card title="Auto Instrumentation" icon="wand-magic-sparkles" href="/docs/phoenix/integrations">
-    Automatically capture traces from popular frameworks and LLM providers with zero code changes
+<CardGroup cols={3}>
+  <Card title="Instrumentors" icon="wand-magic-sparkles" href="/docs/phoenix/integrations">
+    Trace a framework or model provider with its OpenInference instrumentor, and no changes to your code
   </Card>
-  <Card title="Tracing Helpers" icon="at" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument">
-    Use decorators and helpers to easily trace specific methods or code blocks in Python
+  <Card title="Tracing helpers" icon="at" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument">
+    Trace your own functions and code blocks with decorators and context managers in Python and TypeScript
+  </Card>
+  <Card title="Coding agents" icon="terminal" href="/docs/phoenix/integrations#coding-agents">
+    Trace each turn, tool call, and token cost of Claude Code, Codex, Cursor, and other coding agents
   </Card>
 </CardGroup>
 
----
+When you create a span yourself, pick the kind that matches the operation: `AGENT` for a run of the agent loop, `LLM` for a model call, `TOOL` for a tool call, `RETRIEVER` for a document search, and `CHAIN` for a step that ties others together. [Span kinds](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds) lists every kind, the operation it records, its attributes, and an example span.
 
-## Organization
+## Organize traces
 
-Organize your traces for better visibility and analysis:
+Projects keep the traces of each agent or environment apart. Sessions group the traces of one conversation, so you can follow it turn by turn.
 
 <CardGroup cols={2}>
   <Card title="Projects" icon="folder" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#send-traces-to-a-project">
-    Group traces by application or environment using projects
+    Send the traces of each agent or environment to its own project
   </Card>
   <Card title="Sessions" icon="messages" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions">
-    Track multi-turn conversations by grouping related traces into sessions
+    Group the traces of a multi-turn conversation into a session
   </Card>
 </CardGroup>
 
 ## Next steps
 
-- [Configure telemetry](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel): connect your application to Phoenix with Phoenix-aware defaults.
+- [Span kinds](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): the operations that a span can record, with an example of each.
 - [How tracing works](/docs/phoenix/tracing/concepts-tracing/how-tracing-works): instrumentation, the exporter, the collector, and OTLP.
+- [Integrations](/docs/phoenix/integrations): every framework, model provider, and coding agent that Phoenix traces.

@@ -15,7 +15,7 @@ A dataset is a versioned collection of examples. Each example has `inputs` and, 
 
 An experiment runs one version of your application on every example in a dataset and records its outputs and evaluation scores.
 
-<Diagram name="experiment-loop" title="How an experiment runs the task on every dataset example, then the evaluators on every run" wide="680x242" narrow="340x518" version="d2b034bb355f8edb" />
+<Diagram name="experiment-loop" title="How an experiment runs the task on every dataset example, then the evaluators on every run" wide="680x242" narrow="340x518" version="c7adea7b725c78f9" />
 
 When you run an experiment with the Phoenix client, the task first runs on every example: it reads the input and returns an output. When all task runs finish, each evaluator runs on each task run. An evaluator can read the output, the reference output, the input, and the example metadata, and it records a score. A score is a result, not a pass: an output that does not match its reference output also gets a score. An experiment that you run in the UI evaluates each run when its task run succeeds.
 

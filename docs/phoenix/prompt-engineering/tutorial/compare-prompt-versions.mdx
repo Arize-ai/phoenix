@@ -6,7 +6,7 @@ description: Create two new prompt versions, run each one on the dataset, and co
 In this part, you create two new versions of the `support-classifier` prompt. Version 3 adds a new instruction. Version 4 also changes the model and its parameters. At the end, you know how much each change improves accuracy.
 
 <Info>
-**Follow along with code**: This guide has a companion notebook with runnable code examples. Find it [here](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb), and go to Part 3: Compare Prompt Versions.
+**Follow along with code**: The [companion notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb) has runnable code examples. Go to Part 3: Compare Prompt Versions.
 </Info>
 
 ## Build Two New Prompt Versions
@@ -15,7 +15,7 @@ In [Test Prompts at Scale](/docs/phoenix/prompt-engineering/tutorial/test-prompt
 
 ### Edit Prompt Template (Version 3)
 
-The prompt template is the text that goes to the LLM. In [Test Prompts at Scale](/docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale), 30 of 71 errors had the `broad_vs_specific` error type. This is the instruction that you wrote to fix these errors:
+The prompt template is the text that goes to the LLM. In [Test Prompts at Scale](/docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale), 30 of the incorrect classifications had the `broad_vs_specific` error type. This is the instruction that you wrote to fix these errors:
 
 ```text
 When classifying user queries, always prefer the most specific applicable category over a broader one. If a query mentions a clear, concrete action or object (e.g., subscription downgrade, invoice, profile name), classify it under that specific intent rather than a general one (e.g., Billing Inquiry, General Feedback).
@@ -25,8 +25,11 @@ Add the instruction to the prompt and save it as a new version.
 
 <Tabs>
   <Tab title="UI" icon="browser">
-    <Frame caption="">
-      <iframe src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/added_broad_vs_specific_instruction.mp4" allowFullScreen style={{ width: '100%', height: '420px' }} allow="encrypted-media *;" className="aspect-video"></iframe>
+    <Frame caption="Add the instruction to the system message, then save it as a new version with a description">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the support-classifier prompt in the Playground, adding the broad_vs_specific instruction to the end of the system message, and saving version 3 with the description Added broad_vs_specific rule" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/add-instruction-new-version.mp4" type="video/mp4" />
+        Opening the support-classifier prompt in the Playground, adding the broad_vs_specific instruction to the end of the system message, and saving version 3 with the description Added broad_vs_specific rule
+      </video>
     </Frame>
   </Tab>
 
@@ -113,14 +116,17 @@ Create Version 4 with these changes to the model and parameters:
 
 | Parameter | Current | New | Description |
 |-----------|---------|-----|-------------|
-| **Model** | `gpt-4o-mini` | `gpt-4.1-mini` | Costs more, but gives better reasoning and classification accuracy. |
+| **Model** | `gpt-5.1` | `gpt-4.1-mini` | Costs less than `gpt-5.1`. With the new parameters, it gives the highest accuracy of the versions compared. |
 | **Temperature** | `1.0` | `0.3` | Makes the outputs more consistent. This is good for classification. |
 | **Top-p** | `1.0` | `0.8` | Makes the model select tokens that have a higher probability. The predictions become more stable. |
 
 <Tabs>
   <Tab title="UI" icon="browser">
-    <Frame caption="Edit prompt parameters">
-      <iframe src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/prompt_params.mp4" allowFullScreen style={{ width: '100%', height: '420px' }} allow="encrypted-media *;" className="aspect-video"></iframe>
+    <Frame caption="Select the model, set the temperature and top P, then save the prompt as a new version">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the support-classifier prompt in the Playground, selecting gpt-4.1-mini, setting temperature to 0.3 and top P to 0.8 in the model parameters, and saving version 4" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/edit-model-parameters.mp4" type="video/mp4" />
+        Opening the support-classifier prompt in the Playground, selecting gpt-4.1-mini, setting temperature to 0.3 and top P to 0.8 in the model parameters, and saving version 4
+      </video>
     </Frame>
   </Tab>
 
@@ -211,8 +217,8 @@ VERSION_3 = "REPLACE WITH VERSION 3 ID"
 VERSION_4 = "REPLACE WITH VERSION 4 ID"
 
 # Get prompt versions
-prompt_v1 = px_client.prompts.get(prompt_version_id=VERSION_3)
-prompt_v2 = px_client.prompts.get(prompt_version_id=VERSION_4)
+prompt_v3 = px_client.prompts.get(prompt_version_id=VERSION_3)
+prompt_v4 = px_client.prompts.get(prompt_version_id=VERSION_4)
 
 # Define task factory
 def create_task(prompt):
@@ -231,7 +237,7 @@ def create_task(prompt):
 # Run experiment with Version 3
 experiment_v3 = await async_run_experiment(
     dataset=support_query_dataset,
-    task=create_task(prompt_v1),
+    task=create_task(prompt_v3),
     evaluators=[ground_truth_evaluator, output_evaluator],
     ## evaluator code in Test Prompts at Scale
     experiment_name="support-classifier-v3",
@@ -240,7 +246,7 @@ experiment_v3 = await async_run_experiment(
 # Run experiment with Version 4
 experiment_v4 = await async_run_experiment(
     dataset=support_query_dataset,
-    task=create_task(prompt_v2),
+    task=create_task(prompt_v4),
     evaluators=[ground_truth_evaluator, output_evaluator],
     ## evaluator code in Test Prompts at Scale
     experiment_name="support-classifier-v4",
@@ -251,47 +257,67 @@ experiment_v4 = await async_run_experiment(
   </Tab>
 
   <Tab title="TypeScript" icon="js">
+In the Phoenix UI, open the `support-classifier` prompt. Copy the version IDs of Version 3 and Version 4.
+
 ```typescript
-import { getPrompt, createPrompt, promptVersion } from "@arizeai/phoenix-client/prompts";
+import OpenAI from "openai";
+import { getPrompt, toSDK } from "@arizeai/phoenix-client/prompts";
+import { runExperiment } from "@arizeai/phoenix-client/experiments";
 
-// 1. New Instruction
-const broadVsSpecificInstruction = `When classifying user queries, always prefer the most specific applicable category over a broader one...`;
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// 2. Get existing prompt
-const existing = await getPrompt({
-  prompt: { name: "support-classifier" },
+// Get prompt versions by the IDs copied from the Phoenix UI
+const promptV3 = await getPrompt({
+  prompt: { versionId: "REPLACE_WITH_VERSION_3_ID" },
+});
+const promptV4 = await getPrompt({
+  prompt: { versionId: "REPLACE_WITH_VERSION_4_ID" },
 });
 
-// 3. Modify the template
-const messages = existing.template.messages;
-const originalText = messages[0]?.content?.[0]?.text || "";
-const newText = originalText + broadVsSpecificInstruction;
+// Define task factory
+function createTask(prompt: NonNullable<typeof promptV3>) {
+  return async (input: { input: { query: string } }) => {
+    const openAIParams = toSDK({
+      prompt,
+      sdk: "openai",
+      variables: { query: input.input.query },
+    });
+    const response = await openai.chat.completions.create({
+      ...openAIParams,
+      model: prompt.model_name,
+    });
+    return response.choices[0]?.message?.content || "";
+  };
+}
 
-const newMessages = [
-  { role: "system", content: [{ type: "text", text: newText }] },
-  { role: "user", content: [{ type: "text", text: "{{query}}" }] },
-];
+if (!promptV3 || !promptV4) throw new Error("Prompt version not found");
 
-// 4. Create new version (same name = new version on existing prompt)
-const newVersion = await createPrompt({
-  name: "support-classifier",
-  version: promptVersion({
-    description: "Added broad_vs_specific instruction",
-    modelProvider: "OPENAI",
-    modelName: existing.model_name,
-    template: newMessages,
-    templateFormat: "MUSTACHE",
-    invocationParameters: { temperature: 1, top_p: 1 },
-  }),
+// Run experiment with Version 3
+// evaluator code in Test Prompts at Scale
+await runExperiment({
+  dataset: { datasetName: "support-query-dataset" },
+  task: createTask(promptV3),
+  evaluators: [groundTruthEvaluator, analysisEvaluator],
+  experimentName: "support-classifier-v3",
 });
+
+// Run experiment with Version 4
+await runExperiment({
+  dataset: { datasetName: "support-query-dataset" },
+  task: createTask(promptV4),
+  evaluators: [groundTruthEvaluator, analysisEvaluator],
+  experimentName: "support-classifier-v4",
+});
+
+// See experiments in Phoenix UI
 ```
   </Tab>
 </Tabs>
 
 Open the support query dataset and click the **Experiments** tab to see the results.
 
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/Screenshot%202025-12-04%20at%201.51.02%E2%80%AFPM.png" alt="Experiment results comparison" />
+<Frame caption="The Experiments tab compares the scores of the baseline, Version 3 and Version 4 experiments">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/tutorial/experiments-list-v3-v4-2026-12.webp" alt="Experiments tab of support-query-dataset with three experiments. The ground_truth_evaluator and output_evaluator scores are 0.53 for the baseline, 0.61 for support-classifier-v3 and 0.74 for support-classifier-v4, and the score chart rises from left to right" />
 </Frame>
 
 With the new instruction, accuracy is **61%**. With the new instruction, new parameters, and the **gpt-4.1-mini** model, accuracy is **74%**.

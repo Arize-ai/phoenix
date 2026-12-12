@@ -33,7 +33,7 @@ The following environment variables will control how your phoenix server runs.
 
 * **PHOENIX\_HOST:** The bind address for the Phoenix HTTP, gRPC, and Prometheus listeners. Defaults to `127.0.0.1` (`::` in the Docker image and Helm chart). When `PHOENIX_ENABLE_AUTH` is unset, non-loopback addresses enable authentication automatically.
 
-* **PHOENIX\_HOST\_ROOT\_PATH:** The root path prefix for your application. If provided, allows Phoenix to run behind a reverse proxy at the specified subpath. See an example [here](https://github.com/Arize-ai/phoenix/tree/main/examples/reverse-proxy).
+* **PHOENIX\_HOST\_ROOT\_PATH:** The root path prefix for your application. If provided, allows Phoenix to run behind a reverse proxy at the specified subpath. For an example, see the [reverse proxy example](https://github.com/Arize-ai/phoenix/tree/main/examples/reverse-proxy).
 
 * **PHOENIX\_WORKING\_DIR:** The directory in which to save, load, and export data. This directory must be accessible by both the Phoenix server and the notebook environment. Defaults to `~/.phoenix/`
 

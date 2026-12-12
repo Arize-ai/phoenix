@@ -125,6 +125,8 @@ function remoteObjects() {
   }
   const objects = new Map();
   for (const object of JSON.parse(proc.stdout || "[]")) {
+    // The bucket keeps old generations, and the listing includes them.
+    if (object.noncurrent_time) continue;
     const rel = object.name.slice(PREFIX.length + 1);
     if (!rel.endsWith(".html")) continue;
     const meta = object.custom_fields ?? object.metadata ?? {};

@@ -1,29 +1,28 @@
 ---
 title: "How tracing works"
-
 ---
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
 Your application creates a span for each operation, and exports each span to the Phoenix server over OTLP after the span ends.
 
-<Diagram name="otlp-export" title="How spans travel from your app to Phoenix over OTLP" wide="680x252" narrow="340x552" version="5af8960c0b9074a4" />
+<Diagram name="otlp-export" title="How spans travel from your app to Phoenix over OTLP" wide="680x252" narrow="340x552" version="65b38a266508a06e" />
 
 A span is open while its operation runs. A parent span ends after its child spans, so Phoenix usually receives the child spans before the root span.
 
 ## Instrumentation
 
-In order for an application to emit traces for analysis, the application must be **instrumented**. Your application can be **manually** instrumented or be **automatically** instrumented.\
-\
-With phoenix, there a set of plugins (**instrumentors**) that can be added to your application's startup process that perform auto-instrumentation. These plugins collect spans for your application and export them for collection and visualization. For phoenix, all the instrumentors are managed via a single repository called [OpenInference](https://github.com/Arize-ai/openinference). The comprehensive list of instrumentors can be found in the how-to guide.
+An application must be instrumented to emit traces. You can instrument it automatically, manually, or both.
+
+Auto-instrumentation uses instrumentors: plugins that you add at startup. They create spans for the libraries that you use. The [OpenInference](https://github.com/Arize-ai/openinference) instrumentors cover the common LLM frameworks and SDKs. See [Integrations](/docs/phoenix/integrations) for the full list.
 
 ## Exporter
 
-An exporter takes the spans created via **instrumentation** and exports them to a **collector**. In simple terms, it just sends the data to the Phoenix. When using Phoenix, most of this is completely done under the hood when you call instrument on an instrumentor.
+An exporter sends the spans that instrumentation creates to a collector. `register()` in the Phoenix OTel packages configures the exporter for you.
 
 ## Collector
 
-The Phoenix server is a collector and a UI that helps you troubleshoot your application in real time. When you run or run phoenix (e.x. **px.launch\_app()**, container), Phoenix starts receiving spans from any application(s) that is exporting spans to it.
+The Phoenix server is the collector and the UI. When Phoenix runs, for example as `phoenix serve` or in a container, it receives spans from every application that exports to it.
 
 ## OpenTelemetry Protocol
 

@@ -28,7 +28,7 @@ You don't need the CLI when your agent has the MCP server. Add it if you also wa
 
 ## Example prompts
 
-Instrument an app:
+To instrument an app, run [`px setup`](/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup) in its directory. It hands the task to your agent and waits until the first trace arrives. Or ask your agent directly:
 
 ```text
 Use the Phoenix tracing skill to instrument this application. First inspect the codebase and identify the LLM providers, frameworks, package manager, and existing OpenTelemetry setup. Then propose the Phoenix instrumentation plan before changing code.
@@ -37,10 +37,10 @@ Use the Phoenix tracing skill to instrument this application. First inspect the 
 Run the [experiments quickstart](/docs/phoenix/get-started/get-started-experiments) end to end:
 
 ```text
-Download https://storage.googleapis.com/arize-phoenix-assets/assets/images/arize-docs-images/evaluate/travel-support.csv and create a Phoenix dataset called "travel-support" from it, mapping the question column to input and expected_answer to output. Then write an LLM-as-a-judge evaluator that scores whether a reply answers the question and matches the expected answer. Run an experiment over the dataset with a travel support prompt, and tell me which examples scored lowest and why.
+Follow https://arize.com/docs/phoenix/get-started/get-started-experiments. Create its dataset, run the baseline and with-policy experiments, and compare their scores.
 ```
 
-Every example scores 0 on that first run: the prompt knows nothing about this airline. Then reply *Add the Basic fare policy to the prompt, rerun the experiment, and compare the scores.*
+The baseline scores 0 on every example because its prompt does not know the store's policy. The run with the policy scores 1.
 
 ## Find your Phoenix endpoint
 

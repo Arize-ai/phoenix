@@ -4,15 +4,15 @@
 
 ## Overview
 
-- [Main page](https://arize.com/docs/phoenix): Install Phoenix and choose a deployment option
+- [Main page](https://arize.com/docs/phoenix): What Phoenix is: the practices it adds to an agent (trace, evaluate, datasets, experiments, CI tests), its integrations, and where it runs
 - [Production Guide](https://arize.com/docs/phoenix/production-guide): Deploy Phoenix in production with best practices for scale and reliability
 - [PXI Agent](https://arize.com/docs/phoenix/pxi): Hand investigations to Phoenix Intelligence, the built-in AI agent that inspects traces, iterates prompts, and runs experiments
 - [PXI Advanced](https://arize.com/docs/phoenix/pxi-advanced): PXI's skills, conversations, terminal client, permissions, model providers, and configuration
 
 ## Quick Start
 
-- [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted, or run px setup on an existing app
-- [Observe](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript
+- [Start Phoenix](https://arize.com/docs/phoenix/get-started): Run Phoenix locally, in a container, or self-hosted
+- [Set up tracing](https://arize.com/docs/phoenix/get-started/get-started-tracing): Trace a model call and send it to Phoenix, in Python or TypeScript, by hand or with px setup and your coding agent
 - [Evaluate live traces](https://arize.com/docs/phoenix/get-started/get-started-project-evaluators): Add a project evaluator to the support-agent project and find incorrect answers
 - [Run experiments](https://arize.com/docs/phoenix/get-started/get-started-experiments): Build a dataset, write an LLM judge, and compare two prompt runs as experiments, in Python or TypeScript
 
@@ -51,7 +51,7 @@
 
 - [Decide whether a change is ready](https://arize.com/docs/phoenix/learn/ship-decision): Review experiment evidence and coverage gaps, then record a release decision and next action.
 
-- [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests in Phoenix and choose assertions for code and model requirements.
+- [Add critical checks to CI](https://arize.com/docs/phoenix/learn/ci-checks): Record pytest evaluation tests or repeated Harbor agent trials in Phoenix and choose what fails CI.
 
 - [Evaluate new runs and update tests](https://arize.com/docs/phoenix/learn/production-evals): Judge new runs with a project evaluator, review the judgments, and add useful cases to the test set.
 
@@ -77,7 +77,7 @@
 
 - [Instrument your agent](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing): Configure Phoenix to receive traces via OpenTelemetry
 - [Instrument Your App](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument): Use OpenInference decorators and manual span creation
-- [Setup Sessions](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions): Configure multi-turn session tracking
+- [Set up sessions](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions): Add a session ID to every trace of a conversation, so Phoenix groups the traces into one session
 - [Configure telemetry](https://arize.com/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel): Simplified OpenTelemetry setup with phoenix.otel
 
 ### Metadata & Annotations
@@ -129,8 +129,10 @@
 
 ### Running Evals as Tests
 
+- [Evaluate in CI](https://arize.com/docs/phoenix/evaluation/integrations/overview): Compare pytest, Vitest and Jest, Harbor, and SDK experiments for evaluating in CI, and how pass@1 and pass@k score agents
 - [Evaluate in CI with pytest](https://arize.com/docs/phoenix/evaluation/integrations/pytest): Record pytest tests as Phoenix experiments and fail CI on failed tests
 - [Evaluate in CI with Vitest and Jest](https://arize.com/docs/phoenix/evaluation/integrations/vitest-jest): Record Vitest or Jest tests as Phoenix experiments and fail CI on failed tests or acceptance criteria
+- [Evaluate agents in CI with Harbor](https://arize.com/docs/phoenix/evaluation/integrations/harbor-ci): Run Harbor tasks with k trials per task on each pull request, record every trial in Phoenix, and fail CI on pass@1 or pass@k
 
 ### Tutorials
 
@@ -525,14 +527,14 @@ For an agent working with Phoenix: the px CLI needs only a shell and PHOENIX_END
 
 ### Tracing
 
-- [Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths and spans model units of work
+- [Traces](https://arize.com/docs/phoenix/tracing/concepts-tracing/what-are-traces): Understand how traces model request paths, how spans model units of work, and why each span has a span kind
 - [How tracing works](https://arize.com/docs/phoenix/tracing/concepts-tracing/how-tracing-works): Learn how Phoenix collects traces via OpenTelemetry and processes them
 - [Annotations](https://arize.com/docs/phoenix/tracing/concepts-tracing/annotations-concepts): Understand how scores, labels, and feedback attach to traces as quality signals
 - [Tracing FAQ](https://arize.com/docs/phoenix/tracing/concepts-tracing/faqs-tracing): Troubleshoot trace collection, local vs remote setup, and common configuration issues
 
 ### OpenTelemetry & OpenInference
 
-- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): Set openinference.span.kind and the per-kind attributes for the twelve span kinds, from LLM and Tool to the decision-model DECISION kind
+- [Span kinds](https://arize.com/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds): The agent span kinds (LLM, CHAIN, AGENT, TOOL, RETRIEVER, EMBEDDING, RERANKER, GUARDRAIL, EVALUATOR, PROMPT, DECISION, UNKNOWN): what each is for, its attributes, an example span, and Python and TypeScript code that creates it
 
 ### Prompts
 

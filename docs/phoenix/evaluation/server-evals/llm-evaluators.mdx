@@ -15,10 +15,10 @@ An LLM evaluator sends a prompt to a model. The model selects one of the labels 
 
 On the **Evaluators** tab of a project or a dataset, select **Add evaluator**. For the options of each menu, see [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator#choose-an-evaluator) and [Add a dataset evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#add-a-dataset-evaluator).
 
-In this example, a `correctness` evaluator grades the answers of a docs assistant. It compares each answer with the reference answer of the dataset example.
+In this example, a `correctness` evaluator grades the replies of a support agent. It compares each reply with the expected answer of the dataset example.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/llm-evaluator-form.webp" alt="The LLM evaluator form for a correctness evaluator: its name, its model, and a prompt that uses the variables input.question, reference.answer, and answer" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/llm-evaluator-form-2026-12.webp" alt="The LLM evaluator form for a correctness evaluator on the support-questions dataset: the model llm-gateway gpt-4o-mini, and a prompt that uses input.question, reference.expected_answer, and output, beside test results that label each example correct or incorrect" />
 </Frame>
 
 | Field | Description |
@@ -35,7 +35,7 @@ In this example, a `correctness` evaluator grades the answers of a docs assistan
 
 - `{{input}}`, `{{output}}`, and `{{metadata}}` read the fields with the same name. A dataset evaluator also has `{{reference}}`, the output of the dataset example.
 - A variable can read a nested field, for example `{{input.question}}` in Mustache or `{input.question}` in F-String. This variable needs no mapping.
-- Map each other variable to a field. For example, map `answer` to `output.messages[0].content`.
+- Map each other variable to a field. For example, map `reply` to `output.messages[0].content`.
 - A variable that names a whole object or list, such as `{{output}}`, shows in the prompt as JSON.
 
 For the fields of each project target, see [Evaluator input](/docs/phoenix/evaluation/project-evaluators/reference#evaluator-input).
@@ -50,7 +50,7 @@ The evaluator runs the prompt version that its tag points to. The tag is also na
 - When you save a new version in the playground, the evaluator keeps its version. To move the tag, select it under **Tags (optional)** when you save.
 - If you delete the tag, the evaluator runs the newest version of the prompt.
 
-<Diagram name="tune-and-promote" title="Test prompt versions on a dataset, then move the tag" wide="680x224" narrow="340x540" version="ffe1a56b4c530511" />
+<Diagram name="tune-and-promote" title="Test prompt versions on a dataset, then move the tag" wide="680x224" narrow="340x540" version="5ef347cfa8ea56fc" />
 
 An edit to an evaluator applies in each project and dataset that uses it. For a project evaluator, the edit also applies to evaluations that wait in the [queue](/docs/phoenix/evaluation/project-evaluators/monitor#queue).
 

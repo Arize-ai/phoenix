@@ -1,17 +1,16 @@
 ---
-title: Metrics Dashboard
+title: Metrics dashboard
 sidebarTitle: "Dashboards"
 description: Each Phoenix project comes with a pre-defined metrics dashboard
 ---
 
-To access the dashboard in a space, navigate to "Dashboards" in the sidebar, then choose your project from the dropdown at the top of the page.
+Each project has a dashboard. Open **Dashboards** and select the project.
 
-{/* TODO: replace the placeholder URL below with the uploaded image URL (upload to the arize-phoenix-assets GCS bucket under assets/images/) */}
 <Frame caption="The pre-defined metrics dashboard for a Phoenix project">
-  ![Phoenix metrics dashboard showing traces over time and trace latency percentiles](https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/ui/phoenix_dashboard.jpg)
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/llm-traces/dashboard-2026-12.webp" alt="The Dashboards page with the support-agent project selected for the last 7 days: charts of traces over time with errors in red, trace latency percentiles, cost by prompt and completion, and top models by cost." />
 </Frame>
 
-Traces that are sent to a project are automatically indexed for metrics. This lets you quickly identify areas of poor performance. Each dashboard by default includes:
+Phoenix indexes the traces of a project for metrics. The default dashboard includes:
 
 - **Traces** over time
 - **Trace Latency** percentiles
@@ -25,7 +24,7 @@ Traces that are sent to a project are automatically indexed for metrics. This le
 - **LLM spans with errors** over time
 - **Tool span counts** over time
 - **Tool spans with errors** over time
-- **Average Span annotation scores**
+- **Average span annotation scores**
 - **Average trace annotation scores**
 - **Average session annotation scores**
 

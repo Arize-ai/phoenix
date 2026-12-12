@@ -11,11 +11,11 @@ The LLM Evals library is designed to support the building of any custom Eval tem
 
 An eval template has variables. The evaluator fills them with values from each record, such as the input and output of a span. The judge LLM reads the rendered prompt and returns a label and an explanation. The evaluator's choices map the label to a score. When you log the result to Phoenix, it becomes an annotation on the span.
 
-<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="d927acae9d39b335" />
+<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="94bbdfc50d464464" />
 
 ## Steps to Building Your Own Eval
 
-Follow the following steps to easily build your own Eval with Phoenix
+To build your own eval with Phoenix, follow these steps:
 
 ### 1. Choose a Metric
 
@@ -110,9 +110,5 @@ results_df = await async_evaluate_dataframe(
 )
 results_df.head()
 ```
-
-<Frame>
-    ![Evaluation examples comparing reference labels with LLM-generated labels](https://storage.googleapis.com/arize-phoenix-assets/assets/images/concepts-evals-datasets.png)
-</Frame>
 
 First, you need to run the eval across your golden dataset. Then you can **generate metrics** (overall accuracy, precision, recall, F1, etc.) to determine the benchmark. It is important to look at more than just overall accuracy.

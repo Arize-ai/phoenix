@@ -6,7 +6,7 @@ description: "Trace Temporal workflows, activities, and the LLM calls inside the
 [Temporal](https://temporal.io/) is a durable execution platform for long-running workflows. Temporal's Python SDK emits OpenTelemetry spans for client calls, workflows, and activities. Send those spans to Phoenix, then use an [OpenInference instrumentor](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation) inside your activities to capture LLM calls in the same trace.
 
 <Note>
-  This page uses Temporal's built-in OpenTelemetry support plus OpenInference LLM instrumentation. It isn't a Temporal-specific OpenInference instrumentor.
+  Temporal's built-in OpenTelemetry support works with OpenInference LLM instrumentation. There is no Temporal-specific OpenInference instrumentor.
 </Note>
 
 ## Install

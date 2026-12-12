@@ -16,6 +16,36 @@
 #              { url, title, href } swaps only <Card>s whose attributes match the
 #              regexes. At most one entry may match a <Card>; `cards.py status`
 #              reports overlaps. Tables stay alphabetical.
+# palette      a banner's colors, a name from [palettes]. Without it, the page key picks
+#              one, so banners rotate through the palettes and a page keeps its own.
+
+# --- Palettes: color roles for banners, all docs tokens from docs/style.css --------
+# graphite is the cards' own palette (card_design.py). `cards.py` rejects a color
+# that is not a docs token and a role that does not stand out from the ground.
+
+[palettes.deep]
+ground = "#00769E"
+ink = "#F7F7F8"
+secondary = "#C9CBD0"
+guide = "#009DD2"
+raised = "#009DD2"
+focal = "#08090A"
+
+[palettes.graphite]
+ground = "#151616"
+ink = "#F7F7F8"
+secondary = "#A1A4AB"
+guide = "#565A62"
+raised = "#2B2D31"
+focal = "#39C7FF"
+
+[palettes.paper]
+ground = "#F7F7F8"
+ink = "#08090A"
+secondary = "#7C8088"
+guide = "#C9CBD0"
+raised = "#E4E5E8"
+focal = "#00769E"
 
 # --- Integrations: brand marks, alone or with one qualifier ---------------------
 

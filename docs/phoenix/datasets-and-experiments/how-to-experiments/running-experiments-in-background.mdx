@@ -9,7 +9,7 @@ background experiments are available in `arize-phoenix` [14.0.0](https://github.
 
 Experiments that iterate over large datasets or call slow models can take a while. Tying them to a browser tab is fragile — close the laptop, lose the work. When you run an experiment from the Phoenix Playground, Phoenix executes it on the server as a **background job**, so you can close the tab, navigate away, or even restart the server and the experiment keeps going until every example has been evaluated.
 
-This page walks through starting, monitoring, stopping, and resuming these background jobs from the UI, and how to query their state via the API.
+You can start, monitor, stop, and resume these background jobs from the UI, and query their state via the API.
 
 ## How Background Jobs Work
 
@@ -36,14 +36,16 @@ From the Playground, configure your prompt, model, and dataset as usual (see [Ru
 ## Monitoring Running Experiments
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/experiments-background-jobs-table.png" alt="Experiments table with job status badges (completed, stopped, error, N/A) and job progress columns"/>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/experiments-background-jobs-2026-12.webp" alt="The experiments table of the support-questions dataset with job status badges (Completed, Stopped, Error) and a job progress column that shows runs done out of 20"/>
 </Frame>
 
-Open the experiments table for your dataset to see everything that's in flight. Relevant columns:
+Open the experiments table for your dataset to see everything that's in flight. The **job status** and **job progress** columns are hidden by default. To show them, select **Columns**, then select **experiment job**. Relevant columns:
 
-* **Job status** — Running, Completed, Stopped, or Error.
-* **Job progress** — number of completed runs out of the total expected.
-* **Error rate** — percentage of runs that errored out.
+* **job status** — Running, Completed, Stopped, or Error. An experiment that has no job, such as an experiment that you run with an SDK, shows N/A.
+* **job progress** — number of completed runs out of the total expected.
+* **error rate** — percentage of runs that errored out.
+
+Next to the experiment name, an icon shows the Running, Stopped, or Error status.
 
 The table polls for updates while any experiment is running, so you don't need to refresh the page. To see the full error log for a single experiment, open its action menu and choose **View details** — the slideover lists every error the job has recorded, with timestamps and the task or evaluator the error came from.
 
@@ -54,7 +56,7 @@ Stop and Resume live on the three-dot action menu next to each experiment in the
 From the action menu on an experiment row:
 
 * **Stop** — pauses the job. In-flight LLM calls are allowed to finish; no new work is dispatched. Only appears while status is `RUNNING`.
-* **Resume** — restarts a stopped or errored job. Phoenix re-queries the database for incomplete task runs and missing evaluations, so only outstanding work is executed. Already-completed runs are not re-run. Appears for any non-running job.
+* **Resume** — restarts a stopped or errored job. Phoenix re-queries the database for incomplete task runs and missing evaluations, so only outstanding work is executed. Already-completed runs are not re-run. Appears for a stopped or errored job, and for a completed job that has failed or missing runs or evaluations.
 
 Resume is also useful when you want to:
 

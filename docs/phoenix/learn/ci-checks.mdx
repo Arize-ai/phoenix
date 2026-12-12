@@ -1,22 +1,19 @@
 ---
 title: "Add critical checks to CI"
-description: "Run evaluation tests on code changes, choose which results fail CI, and inspect recorded runs in Phoenix."
+description: "Run evaluation tests or repeated Harbor agent trials on code changes, choose which results fail CI, and inspect recorded runs in Phoenix."
 ---
-
-{/* video: TODO */}
 
 Your [release decision](/docs/phoenix/learn/ship-decision) describes the version you reviewed. A later change can break behavior that passed today. Continuous integration (**CI**) runs tests when code changes so you can catch those regressions during review.
 
-Phoenix's [pytest integration](/docs/phoenix/evaluation/integrations/pytest) supports both code checks and LLM evaluations. You'll record a [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) purchase check as a Phoenix experiment, inspect what makes it pass or fail, and see how the same approach applies to your budget judge.
+You'll run a [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) purchase check on each change in one of two ways. The pytest path runs the [code check from an earlier lesson](/docs/phoenix/learn/code-checks) as an evaluation test. The Harbor path runs the [purchase task](/docs/phoenix/learn/harbor-agent-tests) three times, each time in a fresh sandbox. Both paths record their results as Phoenix experiments.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-ci-light-78ea92f148f0.svg" alt="A code change runs evaluation tests. Assertions determine the check result, and Phoenix records marked tests for inspection." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-ci-dark-7c45eba9175c.svg" alt="A code change runs evaluation tests. Assertions determine the check result, and Phoenix records marked tests for inspection." />
-</Frame>
 
 ## Before you start
 
-Use your Wonder Toys checkout with Python 3.11, `uv`, and a running [Phoenix instance](/docs/phoenix/learn/capture-first-run#step-1-start-phoenix). The purchase example uses the [code check from the earlier lesson](/docs/phoenix/learn/code-checks) and makes no model API calls.
+Use your clone of the Wonder Toys repository (`project-rosetta-stone`), `uv`, and a running [Phoenix instance](/docs/phoenix/learn/capture-first-run#step-1-start-phoenix).
+
+- **pytest path:** Python 3.11. The test makes no model API calls.
+- **Harbor path:** Python 3.12, Docker, and the [Anthropic API key configured earlier](/docs/phoenix/learn/capture-first-run#step-2-set-up-wonder-toys). The agent makes model API calls in each trial. Finish [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests) first.
 
 ## Step 1: Choose the requirement CI should enforce
 
@@ -25,70 +22,169 @@ Start with a requirement from your release decision that must keep working after
 - **Application outcome:** The saved product IDs and quantities match the confirmed cart. Use a code evaluator to compare them.
 - **Answer quality:** A recommendation respects the shopper's budget. Use the validated LLM judge from [Write and validate an LLM judge](/docs/phoenix/learn/llm-judge).
 
-Either can become an evaluation test. The test must state what result is acceptable; a recorded score alone doesn't fail CI.
+Either can become a check. The check must state what result is acceptable; a recorded score alone doesn't fail CI.
 
-For the hands-on example, use the saved-order requirement. The supplied test calls the real purchase tool in a fresh process, checks its saved order, and asserts that the check passed.
+For the hands-on example, use the saved-order requirement. Then choose how CI runs it:
 
-## Step 2: Run and record the evaluation test
+| | pytest path | Harbor path |
+| --- | --- | --- |
+| **What runs** | The purchase tool, called directly in a fresh process | The whole agent, on the shopper's request, in a fresh sandbox |
+| **What it checks** | The saved order, with a code evaluator | The saved order, with the task's verifier |
+| **Repeats** | Once | 3 trials |
+| **What fails CI** | A failed `assert` | A gate on pass@1, the share of trials that passed |
 
-Open the supplied [purchase evaluation test](https://github.com/Arize-ai/project-rosetta-stone/blob/main/academy/evaluations/ci/test_purchase_outcome.py). It uses `@pytest.mark.phoenix(dataset="wonder-toys-ci")` to record the test in Phoenix:
+The pytest path checks the purchase tool. The Harbor path checks that the agent completes the purchase, and repeats it because the agent can act differently each time.
 
-- `log_output` records the saved order.
-- `log_evaluation` records the `ordered_items_match` score and explanation.
-- `assert` decides whether the test passes. A failed assertion fails pytest and records a `pass=False` annotation.
+## Step 2: Run and record the check
 
-From the Wonder Toys repository root, run:
+<Tabs>
+  <Tab title="pytest" icon="python">
+    Open the supplied [purchase evaluation test](https://github.com/Arize-ai/project-rosetta-stone/blob/main/academy/evaluations/ci/test_purchase_outcome.py). It uses `@pytest.mark.phoenix(dataset="wonder-toys-ci")` to record the test in Phoenix:
 
-```bash
-PHOENIX_ENDPOINT=http://localhost:6006 \
-uv run --python 3.11 \
-  --with-requirements phoenix/langchain-py/backend/requirements.txt \
-  --with 'arize-phoenix-client[pytest]' \
-  --with 'arize-phoenix-evals>=3.9.5' \
-  --with pytest \
-  python -m pytest academy/evaluations/ci -q
-```
+    - `log_output` records the saved order.
+    - `log_evaluation` records the `ordered_items_match` score and explanation.
+    - `assert` decides whether the test passes. A failed assertion fails pytest and records a `pass` annotation with the label `fail` and a score of 0.
 
-Replace the endpoint with your Phoenix address. Set `PHOENIX_API_KEY` if that instance requires authentication.
+    From the Wonder Toys repository root, run:
 
-After the command finishes, open **Datasets & Experiments → wonder-toys-ci → Experiments** in Phoenix. Select the latest experiment and inspect both the evaluator result and the test's `pass` annotation.
+    ```bash
+    PHOENIX_ENDPOINT=http://localhost:6006 \
+    uv run --python 3.11 \
+      --with-requirements phoenix/langchain-py/backend/requirements.txt \
+      --with 'arize-phoenix-client[pytest]' \
+      --with arize-phoenix-evals \
+      --with pytest \
+      python -m pytest academy/evaluations/ci -q
+    ```
 
-<Frame caption="The purchase evaluation and pytest assertion are recorded on the same run in Phoenix.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-ci-phoenix-88087c59717b.png" alt="Phoenix experiment for the actual local pytest purchase test, showing its saved order, ordered_items_match evaluation, and passing assertion." />
-</Frame>
+    Replace the endpoint with your Phoenix address. Set `PHOENIX_API_KEY` if that instance requires authentication.
 
-<Accordion title="What about the application and evaluator unit tests?">
-  The separate [unit test suite](https://github.com/Arize-ai/project-rosetta-stone/tree/main/academy/evaluations/tests) checks known evaluator mistakes and application behavior. The workflow runs these alongside the recorded evaluation test:
+    After the command finishes, open **Datasets & Experiments → wonder-toys-ci → Experiments** in Phoenix. Select the latest experiment and inspect both the evaluator result and the test's `pass` annotation.
 
-  ```bash
-  uv run --python 3.11 \
-    --with-requirements phoenix/langchain-py/backend/requirements.txt \
-    --with 'arize-phoenix-evals>=3.9.5' \
-    --with pytest \
-    python -m pytest academy/evaluations/tests -q
-  ```
+    <Frame caption="The purchase evaluation and pytest assertion are recorded on the same run in Phoenix.">
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/ci-checks-phoenix-2026-12.webp" alt="Example run details for the pytest purchase test, with ordered_items_match and pass annotations both at 1.00 above the saved order" />
+    </Frame>
 
-  <Frame caption="Recorded local unit-test output. This suite is separate from the marked test recorded in Phoenix.">
-    <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-ci-result-light-ed96f35fb1f3.svg" alt="Recorded local pytest output showing 23 passing unit tests." />
-    <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-ci-result-dark-47e688636dc3.svg" alt="Recorded local pytest output showing 23 passing unit tests." />
-  </Frame>
-</Accordion>
+    <Accordion title="What about the application and evaluator unit tests?">
+      The separate [unit test suite](https://github.com/Arize-ai/project-rosetta-stone/tree/main/academy/evaluations/tests) checks known evaluator mistakes and application behavior. The workflow runs these alongside the recorded evaluation test:
+
+      ```bash
+      uv run --python 3.11 \
+        --with-requirements phoenix/langchain-py/backend/requirements.txt \
+        --with arize-phoenix-evals \
+        --with pytest \
+        python -m pytest academy/evaluations/tests -q
+      ```
+
+      The suite is separate from the marked test that Phoenix records. Expected output:
+
+      ```text
+      .......................                         [100%]
+      23 passed in 0.80s
+      ```
+    </Accordion>
+  </Tab>
+  <Tab title="Harbor" icon="box">
+    The purchase task from [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests) already has a verifier that checks the saved order. Now run it 3 times. Each trial starts from a fresh sandbox, so the results don't affect each other.
+
+    From the Wonder Toys repository root, prepare the application files:
+
+    ```bash
+    uv run --python 3.12 python -m academy.harbor.prepare
+    ```
+
+    Then run 3 trials with the Phoenix plugin:
+
+    ```bash
+    export ANTHROPIC_API_KEY=<your-anthropic-key>
+    PYTHONPATH=. PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006 \
+    uv run --python 3.12 --with 'arize-phoenix-client[harbor]' \
+      harbor run -p academy/harbor/purchase-confirmed \
+      -a academy.harbor.adapter:WonderToysAgent \
+      -k 3 --job-name purchase-ci --jobs-dir academy/harbor/jobs \
+      --artifact /app/order-state.json \
+      --plugin arize-phoenix \
+      --plugin-kwarg experiment_name=wonder-toys-purchase-ci \
+      --yes
+    ```
+
+    - `-k 3` runs 3 trials of the task.
+    - `academy.harbor.adapter:WonderToysAgent` runs the existing Wonder Toys agent, like the helper in the earlier lesson.
+    - `--job-name purchase-ci` saves the job in `academy/harbor/jobs/purchase-ci/`. Harbor resumes a job that has the same name, so use a new name to start a new run.
+
+    Replace the endpoint with your Phoenix address. Set `PHOENIX_API_KEY` if that instance requires authentication.
+
+    In Phoenix, open the `harbor-task/phoenix-academy/purchase-confirmed` dataset and select the `wonder-toys-purchase-ci` experiment. It has 3 runs, one for each trial. For each run, read `infra_ok` first and then `reward`, as in the earlier lesson.
+
+    The mean `reward` of the experiment is its **pass@1**: the share of trials that saved the correct order. A purchase must work every time, so this requirement needs pass@1 = 1.00: all 3 trials pass. If one trial fails, open its trace to see what the agent did differently.
+
+    `harbor run` finishes without an error when a trial fails, so CI needs a gate. Copy the gate script from [Gate on pass@1 and pass@k](/docs/phoenix/evaluation/integrations/harbor-ci#gate-on-pass@1-and-pass@k) to `scripts/check_harbor_job.py`, then run it on the job:
+
+    ```bash
+    python3 scripts/check_harbor_job.py academy/harbor/jobs/purchase-ci --min-pass-at-1 1.0
+    ```
+
+    The script prints pass@1 and pass@3 and exits with code 1 when pass@1 is below 1.00.
+  </Tab>
+</Tabs>
 
 ## Step 3: Repeat those checks on pull requests
 
-The local run gives you a working test. Open the supplied [GitHub Actions workflow](https://github.com/Arize-ai/project-rosetta-stone/blob/main/.github/workflows/academy-checks.yml) to see how it runs on code changes:
+<Tabs>
+  <Tab title="pytest" icon="python">
+    The local run gives you a working test. Open the supplied [GitHub Actions workflow](https://github.com/Arize-ai/project-rosetta-stone/blob/main/.github/workflows/academy-checks.yml) to see how it runs on code changes:
 
-- **Trigger:** A pull request changes `academy/**`, `phoenix/langchain-py/**`, the shared evaluation files, or the workflow itself.
-- **Execution:** It runs the unit suite and the marked purchase evaluation test.
-- **Result:** A failed test produces a failed workflow check. When recording is configured, Phoenix also receives the marked run.
+    - **Trigger:** A pull request changes `academy/**`, `phoenix/langchain-py/**`, the shared evaluation files, or the workflow itself.
+    - **Execution:** It runs the unit suite and the marked purchase evaluation test.
+    - **Result:** A failed test produces a failed workflow check. When recording is configured, Phoenix also receives the marked run.
 
-These checks cover the supplied [`phoenix/langchain-py`](https://github.com/Arize-ai/project-rosetta-stone/tree/main/phoenix/langchain-py) backend. To cover your practice app in `no-observability/langchain-py`, update both the tests and the workflow's `paths`.
+    These checks cover the supplied [`phoenix/langchain-py`](https://github.com/Arize-ai/project-rosetta-stone/tree/main/phoenix/langchain-py) backend. To cover your practice app in `no-observability/langchain-py`, update both the tests and the workflow's `paths`.
 
-Add the workflow under `.github/workflows/` in your repository and configure [`PHOENIX_ENDPOINT`](/docs/phoenix/sdk-api-reference#environment-variables) and, if needed, `PHOENIX_API_KEY` as [repository secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions). The runner must be able to reach that endpoint; its `localhost` is the runner itself.
+    Add the workflow under `.github/workflows/` in your repository and configure [`PHOENIX_ENDPOINT`](/docs/phoenix/sdk-api-reference#environment-variables) and, if needed, `PHOENIX_API_KEY` as [repository secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions). The runner must be able to reach that endpoint; its `localhost` is the runner itself.
 
-Without a configured endpoint, this workflow sets [`PHOENIX_TEST_TRACKING=0`](/docs/phoenix/evaluation/integrations/pytest#environment-variables). The tests still run and can fail CI, but nothing is sent to Phoenix. Upload problems are reported as warnings; test assertions determine the CI result.
+    Without a configured endpoint, this workflow sets [`PHOENIX_TEST_TRACKING=0`](/docs/phoenix/evaluation/integrations/pytest#environment-variables). The tests still run and can fail CI, but nothing is sent to Phoenix. Upload problems are reported as warnings; test assertions determine the CI result.
 
-After pushing a matching pull request, inspect **Phoenix Academy checks** and its `purchase-checks` job in the [**Checks** tab](https://docs.github.com/en/pull-requests/reference/status-checks#checks). Confirm the tests run and, when recording is enabled, that the experiment appears in Phoenix.
+    After pushing a matching pull request, inspect **Phoenix Academy checks** and its `purchase-checks` job in the [**Checks** tab](https://docs.github.com/en/pull-requests/reference/status-checks#checks). Confirm the tests run and, when recording is enabled, that the experiment appears in Phoenix.
+  </Tab>
+  <Tab title="Harbor" icon="box">
+    The supplied workflow runs only the pytest checks. To add the Harbor path, add this job to the `jobs:` section of the [workflow](https://github.com/Arize-ai/project-rosetta-stone/blob/main/.github/workflows/academy-checks.yml). It runs the commands from Step 2 with a new job name for each workflow run, then the gate:
+
+    ```yaml
+      purchase-harbor:
+        runs-on: ubuntu-latest
+        env:
+          HARBOR_JOB: purchase-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        steps:
+          - uses: actions/checkout@v4
+          - uses: actions/setup-python@v5
+            with:
+              python-version: "3.12"
+          - run: python -m pip install uv
+          - run: uv run --python 3.12 python -m academy.harbor.prepare
+          - name: Run the purchase task 3 times
+            env:
+              PYTHONPATH: .
+              ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+              PHOENIX_COLLECTOR_ENDPOINT: ${{ secrets.PHOENIX_ENDPOINT }}
+              PHOENIX_API_KEY: ${{ secrets.PHOENIX_API_KEY }}
+            run: >-
+              uv run --python 3.12 --with 'arize-phoenix-client[harbor]'
+              harbor run -p academy/harbor/purchase-confirmed
+              -a academy.harbor.adapter:WonderToysAgent
+              -k 3 --job-name "$HARBOR_JOB" --jobs-dir academy/harbor/jobs
+              --artifact /app/order-state.json
+              --plugin arize-phoenix --yes
+          - name: Require every trial to pass
+            run: python scripts/check_harbor_job.py "academy/harbor/jobs/$HARBOR_JOB" --min-pass-at-1 1.0
+    ```
+
+    Add `ANTHROPIC_API_KEY`, `PHOENIX_ENDPOINT`, and, if needed, `PHOENIX_API_KEY` as [repository secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions). GitHub-hosted Ubuntu runners have Docker, so Harbor builds the sandbox on the runner.
+
+    Unlike the pytest path, the Phoenix plugin stops the Harbor job when Phoenix is not reachable, and the CI check fails. Configure the endpoint before you add this job. Each run of the job makes model API calls for 3 trials.
+
+    Each workflow run adds one experiment to the `harbor-task/phoenix-academy/purchase-confirmed` dataset. Its default name starts with the job name, such as `purchase-ci-<run ID>-1`.
+  </Tab>
+</Tabs>
 
 ## Step 4: Apply the same pattern to model evaluations
 
@@ -98,8 +194,10 @@ The purchase example uses a code evaluator, but an LLM judge can also be part of
 - Apply the validated budget judge and record its labels and explanations.
 - Assert the acceptance rule from your release requirements. Decide how failures, `needs_review`, and execution errors affect that rule.
 
-Use repetitions when needed to understand variation. These tests make model API calls and need the provider credentials used in the earlier judge lesson.
+Use repetitions when needed to understand variation. These tests make model API calls and need the provider credentials that your [LLM judge](/docs/phoenix/learn/llm-judge) uses.
 
 Phoenix's [inline evaluation example](/docs/phoenix/evaluation/integrations/pytest#evaluators) shows how to record an evaluator result and assert on it. Evaluators attached to the test marker record evidence; they don't automatically fail the test. An explicit assertion makes the requirement enforceable.
+
+A Harbor verifier can also call a judge, but then the reward is no longer a deterministic check of the saved state. Keep the saved-order checks in the verifier, and record the judge as a separate reward key.
 
 CI repeats known requirements. In [Evaluate new runs and update tests](/docs/phoenix/learn/production-evals), you'll review requests your test set didn't cover and use them to improve the next set of checks.

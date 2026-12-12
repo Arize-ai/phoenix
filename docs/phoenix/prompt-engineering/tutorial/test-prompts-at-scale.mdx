@@ -15,7 +15,7 @@ You do these tasks:
 4. Analyze the results to find the most frequent error type.
 
 <Info>
-**Follow along with code**: This guide has a companion notebook with runnable code examples. Find it [here](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb), and go to Part 2: Test Prompts at Scale.
+**Follow along with code**: The [companion notebook](https://github.com/Arize-ai/phoenix/blob/main/tutorials/prompts/phoenix_prompt_tutorial.ipynb) has runnable code examples. Go to Part 2: Test Prompts at Scale.
 </Info>
 
 <Steps>
@@ -24,14 +24,18 @@ You do these tasks:
 
     <Tabs>
       <Tab title="UI" icon="browser">
-    1. Download `support_queries.csv` [here](https://storage.googleapis.com/arize-phoenix-assets/assets/images/support_queries.csv).
-    2. Go to **Datasets and Experiments**. Click **Create Dataset** and upload the file.
-    3. For **Input keys**, select `query`. This is the input column.
-    4. For **Output keys**, select `ground_truth`. This is the correct output.
-    5. Click **Create Dataset**. Open the new dataset.
+    1. Download [`support_queries.csv`](https://storage.googleapis.com/arize-phoenix-assets/assets/images/support_queries.csv).
+    2. Go to **Datasets & Experiments**. Click **New Dataset** and upload the file.
+    3. Name the dataset `support-query-dataset`.
+    4. Make sure that `query` is in **INPUT**. This is the input column. Phoenix puts a column named `query` there automatically.
+    5. Drag `ground_truth` to **OUTPUT**. This is the correct output.
+    6. Click **Create Dataset**. Open the new dataset.
 
-        <Frame caption="Upload dataset to Phoenix">
-          <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/upload_dataset.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+        <Frame caption="Upload the CSV file, assign query as the input and ground_truth as the output, and create the dataset">
+          <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Uploading support_queries.csv in the Create Dataset dialog, naming the dataset support-query-dataset, moving the ground_truth column to the output, and opening the new dataset with 154 examples" width="100%" style={{ aspectRatio: '16 / 10' }}>
+            <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/upload-dataset.mp4" type="video/mp4" />
+            Uploading support_queries.csv in the Create Dataset dialog, naming the dataset support-query-dataset, moving the ground_truth column to the output, and opening the new dataset with 154 examples
+          </video>
         </Frame>
       </Tab>
 
@@ -285,7 +289,7 @@ You do these tasks:
   <Step title={<span className="step-title">Analyze Experiment Results</span>}>
     Find the most frequent type of error in the results.
 
-    Go to **Datasets and Experiments** and open the support query dataset. The experiment shows in the dataset.
+    Go to **Datasets & Experiments** and open the support query dataset. The experiment shows in the dataset.
 
     The `ground_truth_evaluator` score is 0.53. This means that 53% of the classifications match the ground truth.
 

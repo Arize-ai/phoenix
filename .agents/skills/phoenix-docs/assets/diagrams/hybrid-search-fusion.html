@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a staged hybrid search fuses dense and sparse results, then selects</title>
+<meta name="description" content="A hybrid search for sports runs two prefetch queries, each with candidate_limit 12. The dense query ranks documents by meaning: 99, 157, 33, 66, 90, 12, 8, 175, 51, 140, 3, 77. The sparse query ranks documents by exact words: 33, 99, 157, 90, 68, 66, 41, 120, 23, 5, 188, 61. Reciprocal Rank Fusion merges the two lists into 12 fused candidates, and a document near the top of either list ranks higher: 99, 33, 157, 90, 66, 68, 12, 8, 41, 175, 120, 51. The qdrant_hybrid_retrieval span records these candidates. Then select_results keeps the first 6, result_limit: 99, 33, 157, 90, 66, 68. The select_results span records these results.">
+<meta name="diagram-wide" content="680x332">
+<meta name="diagram-narrow" content="340x422">
+<meta name="diagram-stills" content="0.4,3.2,7.6,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .slot { fill: var(--line-soft); }
+  .flow { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: var(--t3); }
+  .doc { fill: var(--chip); }
+  .doc-active { fill: var(--accent-soft); }
+  .doc-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t2); }
+  svg .doc-text.active-text { fill: var(--accent); }
+  .span-kicker { font-family: var(--mono); font-size: 11px; fill: var(--t3); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg } = Diagram;
+
+const DENSE = [99, 157, 33, 66, 90, 12, 8, 175, 51, 140, 3, 77];
+const SPARSE = [33, 99, 157, 90, 68, 66, 41, 120, 23, 5, 188, 61];
+const FUSED = [99, 33, 157, 90, 66, 68, 12, 8, 41, 175, 120, 51];
+const RESULT_LIMIT = 6;
+
+const FUSE_START = 0.6;
+const FUSE_STEP = 0.45;
+const SELECT_START = FUSE_START + FUSED.length * FUSE_STEP + 0.6;
+const SELECT_STEP = 0.3;
+const DIM_AT = SELECT_START + RESULT_LIMIT * SELECT_STEP + 0.2;
+const DURATION = DIM_AT + 1.2;
+
+const PAD = 16;
+const KICKER_GAP = 10;
+const ARROW_GAP = 4;
+const CHIP_H = 22;
+const ROW_GAP = 8;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // Content starts 10 px down, so the pause control in the top-right corner never covers it.
+    svg = el("g", { transform: "translate(0 10)" }, svg);
+    const text = (attrs, parent = svg) => el("text", attrs, parent);
+    const chipW = narrow ? 36 : 40;
+    const queryCols = narrow ? 3 : 6;
+    const fusedCols = narrow ? 6 : 12;
+    const queryGutter = 24;
+    const queryW = (width - queryGutter) / 2;
+    const boxH = (rows) => PAD + rows * CHIP_H + (rows - 1) * ROW_GAP + PAD;
+
+    const box = {};
+    box.dense = { x: 0, y: 26, w: queryW, h: boxH(12 / queryCols) };
+    box.sparse = { x: queryW + queryGutter, y: 26, w: queryW, h: box.dense.h };
+    box.fused = { x: 0, y: box.dense.y + box.dense.h + 52, w: width, h: boxH(12 / fusedCols) };
+    const fusedGap = (width - 2 * PAD - fusedCols * chipW) / (fusedCols - 1);
+    const resultsW = narrow ? width : 2 * PAD + RESULT_LIMIT * chipW + (RESULT_LIMIT - 1) * fusedGap;
+    box.results = { x: 0, y: box.fused.y + box.fused.h + 50, w: resultsW, h: boxH(1) };
+
+    const frame = (b, kicker, cls = "kicker") => {
+      text({ class: cls, x: b.x, y: b.y - KICKER_GAP, text: kicker });
+      el("rect", { class: "box", x: b.x + 0.5, y: b.y + 0.5, width: b.w - 1, height: b.h - 1, rx: 10 }, svg);
+    };
+    const slotAt = (b, cols, i) => {
+      const gap = (b.w - 2 * PAD - cols * chipW) / (cols - 1);
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      return { x: b.x + PAD + col * (chipW + gap), y: b.y + PAD + row * (CHIP_H + ROW_GAP) };
+    };
+    // A document chip: gray, or accent while it is the one that moves.
+    const doc = ({ x, y }, id, shown = true) => {
+      const g = el("g", { opacity: shown ? 1 : 0 }, svg);
+      const fill = el("rect", { class: "doc", x, y, width: chipW, height: CHIP_H, rx: 4 }, g);
+      const label = text({ class: "doc-text", x: x + chipW / 2, y: y + 14.5, "text-anchor": "middle", text: String(id) }, g);
+      return { g, fill, label };
+    };
+    const hole = ({ x, y }) => el("rect", { class: "slot", x, y, width: chipW, height: CHIP_H, rx: 4 }, svg);
+    const activate = (chip, on) => {
+      chip.fill.setAttribute("class", on ? "doc-active" : "doc");
+      chip.label.classList.toggle("active-text", on);
+    };
+
+    frame(box.dense, narrow ? "DENSE QUERY" : "DENSE QUERY · BY MEANING");
+    frame(box.sparse, narrow ? "SPARSE QUERY" : "SPARSE QUERY · BY EXACT WORDS");
+    const dense = DENSE.map((id, i) => doc(slotAt(box.dense, queryCols, i), id));
+    const sparse = SPARSE.map((id, i) => doc(slotAt(box.sparse, queryCols, i), id));
+
+    frame(box.fused, "qdrant_hybrid_retrieval", "span-kicker");
+    FUSED.forEach((_, i) => hole(slotAt(box.fused, fusedCols, i)));
+    const fused = FUSED.map((id, i) => doc(slotAt(box.fused, fusedCols, i), id, false));
+
+    frame(box.results, "select_results", "span-kicker");
+    const resultSlot = (i) => (narrow ? slotAt(box.results, fusedCols, i) : slotAt(box.fused, fusedCols, i));
+    const results = FUSED.slice(0, RESULT_LIMIT).map((id, i) => {
+      const { x } = resultSlot(i);
+      const at = { x, y: box.results.y + PAD };
+      hole(at);
+      return doc(at, id, false);
+    });
+
+    // Connectors: the two query lists merge into one arrow, then the fused list feeds the selection.
+    const path = (points, withArrow = true) => {
+      el("path", { class: "flow", d: "M" + points.map((point) => point.join(" ")).join(" L") }, svg);
+      if (!withArrow) return;
+      const [x1, y1] = points[points.length - 2];
+      const [x2, y2] = points[points.length - 1];
+      const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      el("path", { class: "arrow", d: "M0 0 L-7 -4 L-7 4 Z", transform: `translate(${x2} ${y2}) rotate(${angle})` }, svg);
+    };
+    const queryBottom = box.dense.y + box.dense.h + ARROW_GAP;
+    const joinY = queryBottom + 14;
+    const mergeX = narrow ? box.sparse.x + 56 : width / 2;
+    const denseX = narrow ? box.dense.x + box.dense.w - 24 : box.dense.x + box.dense.w - 28;
+    const sparseX = narrow ? mergeX : box.sparse.x + 28;
+    path([[denseX, queryBottom], [denseX, joinY], [mergeX, joinY]], false);
+    path([[sparseX, queryBottom], [sparseX, joinY], [mergeX, joinY]], false);
+    path([[mergeX, joinY], [mergeX, box.fused.y - ARROW_GAP]]);
+    text({ class: "chip-text", x: mergeX + 10, y: (joinY + box.fused.y) / 2 + 6, text: "RRF" });
+    const selectX = box.results.x + box.results.w - 28;
+    path([[selectX, box.fused.y + box.fused.h + ARROW_GAP], [selectX, box.results.y - ARROW_GAP]]);
+    text({
+      class: "chip-text",
+      x: narrow ? selectX - 10 : selectX + 10,
+      y: (box.fused.y + box.fused.h + box.results.y) / 2 + 4,
+      "text-anchor": narrow ? "end" : "start",
+      text: `result_limit=${RESULT_LIMIT}`,
+    });
+
+    return (t) => {
+      dense.forEach((chip) => activate(chip, false));
+      sparse.forEach((chip) => activate(chip, false));
+
+      // Fusion: the candidates appear in rank order; each one marks where it came from.
+      FUSED.forEach((id, i) => {
+        const start = FUSE_START + i * FUSE_STEP;
+        const shown = seg(t, start, start + 0.2);
+        fused[i].g.setAttribute("opacity", shown);
+        const live = t >= start && t < start + FUSE_STEP;
+        activate(fused[i], live);
+        if (live) {
+          const d = DENSE.indexOf(id);
+          const s = SPARSE.indexOf(id);
+          if (d >= 0) activate(dense[d], true);
+          if (s >= 0) activate(sparse[s], true);
+        }
+      });
+
+      // Selection: the first result_limit candidates are kept, the rest are dimmed.
+      results.forEach((chip, i) => {
+        const start = SELECT_START + i * SELECT_STEP;
+        chip.g.setAttribute("opacity", seg(t, start, start + 0.15));
+        const live = t >= start && t < start + SELECT_STEP;
+        activate(chip, live);
+        if (live) activate(fused[i], true);
+      });
+      const dim = seg(t, DIM_AT, DIM_AT + 0.5);
+      fused.slice(RESULT_LIMIT).forEach((chip) => {
+        if (t >= DIM_AT) chip.g.setAttribute("opacity", 1 - 0.55 * dim);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

@@ -157,7 +157,7 @@ client.spans.get_spans_dataframe(query=query)
 
 ### How to Explode Attributes
 
-In addition to the document content, if we also want to explode the document score, we can simply add the `document.score` attribute to the `.explode()` method alongside `document.content` as follows. Keyword arguments are necessary to name the output columns, and in this example we name the output columns as `context` and `score`. (Python's double-asterisk unpacking idiom can be used to specify arbitrary output names containing spaces or symbols. See [here](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans#arbitrary-output-column-names) for an example.)
+In addition to the document content, if we also want to explode the document score, we can simply add the `document.score` attribute to the `.explode()` method alongside `document.content` as follows. Keyword arguments are necessary to name the output columns, and in this example we name the output columns as `context` and `score`. (Python's double-asterisk unpacking idiom can be used to specify arbitrary output names containing spaces or symbols. For an example, see [Arbitrary output column names](#arbitrary-output-column-names).)
 
 ```python
 query = SpanQuery().explode(
@@ -220,7 +220,7 @@ query = SpanQuery().select(**{
 
 #### Concatenating
 
-The document contents can also be concatenated together. The query below concatenates the list of `document.content` with (double newlines), which is the default separator. Keyword arguments are necessary to name the output columns, and in this example we name the output column as `context`. (Python's double-asterisk unpacking idiom can be used to specify arbitrary output names containing spaces or symbols. See [here](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/extract-data-from-spans#arbitrary-output-column-names) for an example.)
+The document contents can also be concatenated together. The query below concatenates the list of `document.content` with (double newlines), which is the default separator. Keyword arguments are necessary to name the output columns, and in this example we name the output column as `context`. (Python's double-asterisk unpacking idiom can be used to specify arbitrary output names containing spaces or symbols. For an example, see [Arbitrary output column names](#arbitrary-output-column-names).)
 
 ```python
 query = SpanQuery().concat(

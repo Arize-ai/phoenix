@@ -6,28 +6,11 @@ description: Use the phoenix client to capture end-user feedback
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-<Info>
-This assumes annotations as of `arize-phoenix>=9.0.0`.
+Collect feedback from the users of your application and log it to Phoenix as span annotations.
 
-</Info>
-
-<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="1cba0658be3de651" />
+<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="41fd3f8bbf743447" />
 
 The frontend sends a question to the backend. The backend runs a traced call and exports its spans to Phoenix. While the root span of the call is active, the backend reads its span ID from OpenTelemetry and returns it with the answer. Later, the user rates the answer, and the frontend sends the feedback back with the same span ID. The backend logs the feedback to Phoenix as a span annotation. Phoenix attaches the annotation to the span that has that span ID.
-
-When building LLM applications, it is important to collect feedback to understand how your app is performing in production. Phoenix lets you attach feedback to spans and traces in the form of annotations.
-
-Annotations come from a few different sources:
-
-* Human Annotators
-
-* End users of your application
-
-* LLMs-as-Judges
-
-* Basic code checks
-
-You can use the Phoenix SDK and API to attach feedback to a span.
 
 Phoenix expects feedback to be in the form of an **annotation.** Annotations consist of these fields:
 

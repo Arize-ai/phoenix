@@ -1,14 +1,17 @@
 ---
 title: "Annotations"
-
 ---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+An annotation is a label, score, or explanation attached to a span, trace, session, or document. Annotations record feedback from people, evaluators, and agents, so you can filter traces by quality and carry that quality into datasets.
 
 ## Annotation Types
 
 Depending on what you want to do with your annotations, you may want to configure a rubric for what your annotation represents - e.g. is it a **category**, number with a range (**continuous**), or **freeform**.
 
 * Annotation type:
-   * **Categorical:** Predefined labels for selection. (e.x. 👍 or 👎)
+   * **Categorical:** Predefined labels for selection. (e.g. 👍 or 👎)
    * **Continuous:** a score across a specified range. (e.g. confidence score 0-100)
    * **Freeform:** Open-ended text comments. (e.g. "correct")
 * Optimize the direction based on your goal:
@@ -16,15 +19,11 @@ Depending on what you want to do with your annotations, you may want to configur
    * **Minimize:** lower scores are better. (e.g. toxicity)
    * **None:** direction optimization does not apply. (e.g. refusal)
 
-<Frame caption="Different types of annotations change the way human annotators provide feedback">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/annotation-types.png" alt="Annotation types include continuous values, categories, and free-form text" />
-</Frame>
-
 See [Annotate Traces](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations) for more details.
 
 ## Annotation Targets
 
-Phoenix supports annotating different annotation targets to capture different levels of LLM application performance. The core annotation types include:
+You can annotate four targets:
 
 * **Span Annotations**: Applied to individual spans within a trace, providing granular feedback about specific components
 * **Trace Annotations**: Applied to a whole trace
@@ -45,17 +44,17 @@ These annotations can come from different sources:
 * **Decision** models, which select one of a fixed set of answers
 * AI **agents**
 
-Phoenix also supports specialized evaluation metrics for retrieval systems, including NDCG, Precision@K, and Hit Rate, making it particularly useful for evaluating search and retrieval components of LLM applications.
+Phoenix also supports specialized evaluation metrics for retrieval systems, including NDCG, Precision@K, and Hit Rate.
 
 ## Feedback from End-users
 
-Human feedback allows you to understand how your users are experiencing your application and helps draw attention to problematic traces. Phoenix makes it easy to collect feedback for traces and view it in the context of the trace, as well as filter all your traces based on the feedback annotations you send. Before anything else, you want to know if your users or customers are happy with your product. This can be as straightforward as adding :thumbsup: :thumbsdown: buttons to your application, and logging the result as annotations.
+Human feedback allows you to understand how your users are experiencing your application and helps draw attention to problematic traces. Phoenix shows feedback in the context of the trace, and you can filter traces by the feedback annotations that you send. A simple start is to add thumbs-up and thumbs-down buttons to your application and log each click as an annotation.
 
-For more information on how to wire up your application to collect feedback from your users, see [here](../how-to-tracing/feedback-and-annotations).
+To collect feedback from your users, see [User feedback](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/capture-feedback).
 
 ## Evaluations from LLMs
 
-When you have large amounts of data it can be immensely efficient and valuable to leverage LLM judges via `evals` to produce labels and scores to annotate your traces with. Phoenix's evals library as well as other third-party eval libraries can be leveraged to annotate your spans with evaluations. For details see [Running Evals on Traces](../how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces) to:
+When you have large amounts of data it can be immensely efficient and valuable to leverage LLM judges via `evals` to produce labels and scores to annotate your traces with. Phoenix's evals library as well as other third-party eval libraries can be leveraged to annotate your spans with evaluations. For details see [Running Evals on Traces](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/evaluating-phoenix-traces) to:
 
 * Generate evaluation results
 * Add evaluation results to spans
@@ -76,9 +75,9 @@ Sometimes you need to rely on human annotators to attach feedback to specific tr
 
 Annotations can help you share valuable insight about how your application is performing. However making these insights actionable can be difficult. With Phoenix, the annotations you add to your trace data is propagated to datasets so that you can use the annotations during experimentation.
 
-<Frame caption="A span's attributes as well as annotations are propagated to example metadata">
-  <img src="https://storage.googleapis.com/arize-assets/phoenix/assets/images/span_to_dataset_example.png" alt="Span inputs, outputs, and annotations combine into a dataset example" />
-</Frame>
+When you add a span to a dataset, the span input becomes the example input and the span output becomes the example output. The span annotations, grouped by name, go into the example metadata, with span fields such as `span_kind` and `span_id`.
+
+<Diagram name="span-to-dataset-example" title="How a span and its annotations become a dataset example" wide="680x294" narrow="340x600" version="029d3b21df281827" />
 
 ### Track Improvements during Experimentation
 
@@ -105,20 +104,20 @@ Phoenix supports five annotator kinds: Human, LLM, Code, Decision, and Agent. `D
 | **Human** | Manual review | Expert judgment and quality assurance | High accuracy, nuanced understanding | Manual QA, edge cases, subjective evaluation |
 | **LLM** | Language model output | Scalable evaluation of application responses | Fast, scalable, consistent across examples | Large-scale output scoring, pattern review |
 | **Code** | Programmatic evaluators | Automated assessment based on rules/metrics | Objective, repeatable, useful in experiments | Model benchmarking, regression testing |
+| **Decision** | Decision model | Pick one of a fixed set of answers | Returns a probability for each label | Routing, classification |
+| **Agent** | AI agent | Findings an agent records while it investigates | Explains its reasoning in context | Agent-led trace review |
 
 ### Annotation Source
 
 Phoenix provides two interfaces for annotations: API and APP. The API interface via the REST clients enables automated feedback collection at scale, such as collecting thumbs up/down from end-users in production, providing real-time insights into LLM system performance. The APP interface via the UI offers an efficient workflow for human annotators with hotkey support and structured configurations, making it practical to create high-quality training sets for LLMs.
 
-The combination of these interfaces creates a powerful feedback loop: human annotations through the APP interface help train and calibrate LLM evaluators, which can then be deployed at scale via the API. This cycle of human oversight and automated evaluation helps identify the most valuable examples for review while maintaining quality at scale.
+The two interfaces work together. Human annotations from the APP help you calibrate LLM evaluators, which you can then run at scale through the API.
 
 ### Annotation Configuration
 
-Annotation configurations in Phoenix are designed to maximize efficiency for human annotators. The system allows you to define the structure of annotations (categorical or continuous values, with appropriate bounds and options) and pair these with keyboard shortcuts (hotkeys) to enable rapid annotation.
+An annotation config defines the structure of an annotation: categorical labels, a continuous range with bounds, or freeform text. Every annotator who uses the config gives feedback in the same shape.
 
-For example, a categorical annotation might be configured with specific labels that can be quickly assigned using number keys, while a continuous annotation might use arrow keys for fine-grained scoring. This combination of structured configurations and hotkey support allows annotators to provide feedback quickly, significantly reducing the effort required for manual annotation tasks.
-
-The primary goal is to streamline the annotation workflow, enabling human annotators to process large volumes of data efficiently while maintaining quality and consistency in their feedback.
+The annotation form has keyboard shortcuts. Press `E` to open the form and `Cmd+Enter` (`Ctrl+Enter` on Windows and Linux) to save. A continuous field also takes the arrow keys.
 
 ## Next steps
 

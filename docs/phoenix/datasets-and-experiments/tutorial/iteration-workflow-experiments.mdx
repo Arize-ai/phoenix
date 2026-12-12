@@ -62,7 +62,9 @@ const improvedExperiment = await runExperiment({
 
 With the improved prompt, the evaluator scores should be higher compared to the initial experiment, indicating better actionability and helpfulness.
 
-![Improved Agent Experiment with LLM as a Judge Evals](https://storage.googleapis.com/arize-phoenix-assets/assets/images/python_experiment_quickstart_improved_prompt.png)
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/tutorial/improved-support-agent-experiments-2026-12.webp" alt="The Experiments tab of support-ticket-queries: the improved support agent experiment has a call_actionability_judge score of 1.00, against 0.66 for the support agent experiment, and the annotation score chart rises from #2 to #3" />
+</Frame>
 
 # Comparing Experiments
 
@@ -80,7 +82,7 @@ The experiment comparison view allows you to:
 - Understand the tradeoffs between different quality dimensions
 
 <Frame caption="Compare Experiments">
-  <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/python_experiment_quickstart_compare_experiments.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+  <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/datasets-and-experiments/tutorial/compare-experiments.mp4" controls muted playsInline preload="metadata" width="100%" aria-label="On the Experiments tab, the support agent and improved support agent experiments are selected and compared. The comparison shows the two outputs side by side, with a row that the improved agent changed from incorrect to correct, then the List view with tokens, latency, cost, and scores for each example." />
 </Frame>
 
 # Next Steps

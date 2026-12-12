@@ -5,11 +5,11 @@ sidebarTitle: "Vitest and Jest"
 
 The Phoenix client runs your evaluations as Vitest or Jest tests and records them in Phoenix. Each run of a suite is an experiment. A failed test or a failed acceptance criterion fails the CI job.
 
-For Python, see [pytest](/docs/phoenix/evaluation/integrations/pytest). To test agents in sandboxed tasks, see [Harbor](/docs/phoenix/integrations/evaluation-integrations/harbor). To run one task and the same evaluators on all examples of a dataset, use [`runExperiment`](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments).
+For Python, see [pytest](/docs/phoenix/evaluation/integrations/pytest). To test an agent's work in sandboxed tasks with k trials per task, see [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To run one task and the same evaluators on all examples of a dataset, use [`runExperiment`](/docs/phoenix/sdk-api-reference/typescript/packages/phoenix-client/experiments). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview).
 
 ## Requirements
 
-- `@arizeai/phoenix-client` 6.11.1 or later
+- `@arizeai/phoenix-client`
 - Vitest 1 or later, or Jest 27 or later
 - Phoenix server 15.0.0 or later
 
@@ -276,3 +276,4 @@ For the reporter settings, see the [TypeScript reference](/docs/phoenix/sdk-api-
 
 - [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the status and results of the evaluators on your live traffic.
 - [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): the same tests in Python.
+- [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci): sandboxed agent tasks, gated on pass@1 and pass@k.

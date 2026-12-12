@@ -8,7 +8,7 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 In order to customize spans that are created via auto-instrumentation, The Otel Context can be used to set span attributes created during a block of code (think child spans or spans under that block of code). Our [`openinference`](https://github.com/Arize-ai/openinference/tree/main) packages offer convenient tools to write and read from the OTel Context. Phoenix re-exports those helpers directly from `arize-phoenix-otel` (Python, >=0.16.0) and `@arizeai/phoenix-otel` (TypeScript), so you can register tracing and manage context attributes from the same package. The benefit of this approach is that OpenInference auto [instrumentors](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation) will pass (e.g. inherit) these attributes to all spans underneath a parent trace.
 
-<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x276" narrow="340x412" version="bfe96ea7a8666afc" />
+<Diagram name="context-attributes" title="Spans created inside using_session get its session ID" wide="680x276" narrow="340x412" version="fdffc10222e62189" />
 
 An OpenInference tracer copies the context attributes into a span when the span starts. Spans that start before the block opens, or after it closes, do not get the attributes.
 
@@ -37,12 +37,8 @@ Supported Context Attributes include:
   <Tab title="Python" icon="python">
 
     ```bash
-    pip install "arize-phoenix-otel>=0.16.0"
+    pip install arize-phoenix-otel
     ```
-
-    <Note>
-    Requires `arize-phoenix-otel` **0.16.0 or later** to import the context managers directly from `phoenix.otel`. On older versions, import them from `openinference.instrumentation` instead.
-    </Note>
 
   </Tab>
 
@@ -454,7 +450,7 @@ Supported Context Attributes include:
     )
     ```
 
-    You can also use `setAttributes` in conjunction with the [OpenInference Semantic Conventions](https://github.com/Arize-ai/openinference/blob/main/spec/semantic_conventions.md) to set OpenInference attributes manually.
+    You can also use `setAttributes` in conjunction with the [OpenInference Semantic Conventions](https://openinf.dev/spec/attributes/semantic-conventions.html) to set OpenInference attributes manually.
 
     ```javascript
     import { context, setAttributes } from "@arizeai/phoenix-otel"
@@ -502,38 +498,6 @@ Supported Context Attributes include:
   </Tab>
 
 </Tabs>
-
-### Span Processing
-
-In Python, `register()` uses the `SimpleSpanProcessor` by default. In TypeScript, `register()` uses a batch span processor by default. A `SimpleSpanProcessor` exports each span when the span ends. This means that if you create 5 spans, each span is exported before your code continues after that span ends. This can be helpful in scenarios where you do not want to risk losing a batch, or if you’re experimenting with OpenTelemetry in development. However, it also comes with potentially significant overhead, especially if spans are being exported over a network - each time a span ends, it is sent over a network before your app’s execution can continue.
-
-The `BatchSpanProcessor` processes spans in batches before they are exported. This is usually the right processor to use for an application in production but it does mean spans may take some time to show up in Phoenix.
-
-<Diagram name="span-processors" title="When span processors export spans, and what is lost when the process exits" wide="680x296" narrow="340x270" version="7291d80c2f05c960" />
-
-The `BatchSpanProcessor` puts each span in a queue when the span ends. By default, it exports the queue within 5 seconds, or sooner when 512 spans are in the queue. Spans that are still in the queue when the process exits are lost. To export them, call `shutdown()` on the tracer provider before the process exits. In Python, the tracer provider calls `shutdown()` at a normal interpreter exit.
-
-In production we recommend the `BatchSpanProcessor` over `SimpleSpanProcessor` when deployed and the `SimpleSpanProcessor` when developing.
-
-#### BatchSpanProcessor Example - Using arize-phoenix-otel library
-
-```python
-from phoenix.otel import register
-
-# configure the Phoenix tracer for batch processing
-tracer_provider = register(
-  project_name="my-llm-app", # Default is 'default'
-  batch=True, # Default is 'False'
-)
-```
-
-#### BatchSpanProcessor Example - Using OTel library
-
-```python
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcessor
-
-tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint)))
-```
 
 ## Next steps
 

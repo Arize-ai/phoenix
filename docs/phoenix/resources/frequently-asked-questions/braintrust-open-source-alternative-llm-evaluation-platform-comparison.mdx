@@ -9,34 +9,35 @@ Braintrust is a proprietary LLM-observability platform that often hits road-bloc
 
 **Top Differences (TL;DR)**
 
-| Open source                                     | OSS                         | Closed source          |
+|                                                 | Arize Phoenix               | Braintrust             |
 | :---------------------------------------------- | :-------------------------- | ---------------------- |
+| Source                                          | Open source                 | Closed source          |
 | [1-click self-host](/docs/phoenix/self-hosting) | Single Docker               | Enterprise-only hybrid |
 | LLM Evaluation Library                          | OSS Pipeline Library and UI | UI Centric Workflows   |
 
 ### BrainTrust versus Arize Phoenix Versus Arize AX: Feature Comparison
 
-| Open source                                                                                                 | Arize Phoenix | Arize AX   | BrainTrust    |
+| Feature                                                                                                     | Arize Phoenix | Arize AX   | BrainTrust    |
 | :---------------------------------------------------------------------------------------------------------- | :------------ | :--------- | :------------ |
-| 1-command self-host                                                                                         | ✅             | ✅          | ❌             |
+| 1-command self-host                                                                                         | ✅             | ✅          | ➖             |
 | Free                                                                                                        | ✅             | Free Tier  | Free Tier     |
 | [Tracing & graphs](/docs/phoenix/tracing/llm-traces)                                                        | ✅             | ✅          | ✅             |
-| [Multi-agent graphs](/docs/phoenix/integrations)                                                            | ✅             | ✅          | ❌             |
+| [Multi-agent graphs](/docs/phoenix/integrations)                                                            | ✅             | ✅          | ➖             |
 | [Session support](/docs/phoenix/tracing/llm-traces/sessions)                                                | ✅             | ✅          | ✅             |
-| [Token / cost tracking](https://arize.com/docs/ax/observe/dashboards/token-counting?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                        | ✅             | ✅          | ❌             |
-| [Auto-instrumentation](/docs/phoenix/get-started/get-started-tracing)                                                  | ✅             | ✅          | ❌             |
+| [Token / cost tracking](https://arize.com/docs/ax/observe/dashboards/token-counting?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                        | ✅             | ✅          | ➖             |
+| [Auto-instrumentation](/docs/phoenix/get-started/get-started-tracing)                                                  | ✅             | ✅          | ➖             |
 | [Multi-modal support](/docs/phoenix/tracing/how-to-tracing/advanced/multimodal-tracing)                     | ✅             | ✅          | ✅             |
-| [Custom metrics builder](https://arize.com/docs/ax/observe/projects/custom-metrics-api?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                              | ✅             | ✅          | ❌             |
-| [Custom dashboards](https://arize.com/docs/ax/observe/dashboards?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                                           | 🔸 built-in   | ✅ advanced | ❌             |
-| [Monitoring & alerting](https://arize.com/docs/ax/observe/production-monitoring?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                            | ❌             | ✅ full     | ❌             |
+| [Custom metrics builder](https://arize.com/docs/ax/observe/projects/custom-metrics-api?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                              | ✅             | ✅          | ➖             |
+| [Custom dashboards](https://arize.com/docs/ax/observe/dashboards?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                                           | 🔸 built-in   | ✅ advanced | ➖             |
+| [Monitoring & alerting](https://arize.com/docs/ax/observe/production-monitoring?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                            | ➖             | ✅ full     | ➖             |
 | [Offline evals](https://arize.com/docs/ax/evaluate/run-evals-on-experiments?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                                        | ✅             | ✅          | ✅             |
-| [Online evals](https://arize.com/docs/ax/evaluate/online-evals?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison) (debuggable)                                | ❌             | ✅          | ⚠️ limited    |
-| [Online Playground Evals](https://arize.com/docs/ax/evaluate/create-evaluators?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                             | Coming Soon   | ✅          | ✅             |
-| [Annotation queues](https://arize.com/docs/ax/evaluate/human-review?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison#labeling-queues)                        | ❌             | ✅          | ❌             |
-| AI-powered search & analytics                                                                               | ❌             | ✅          | ❌             |
-| [AI Copilot](https://arize.com/docs/ax/alyx?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                                                                | ❌             | ✅          | ❌             |
+| [Project evaluators (online evaluation)](/docs/phoenix/evaluation/project-evaluators/overview)                | ✅             | ✅          | ⚠️ limited    |
+| [Evaluators in the playground](https://arize.com/docs/ax/evaluate/create-evaluators?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                             | ✅             | ✅          | ✅             |
+| [Annotation queues](https://arize.com/docs/ax/evaluate/human-review?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison#labeling-queues)                        | ➖             | ✅          | ➖             |
+| AI-powered search & analytics                                                                               | ✅             | ✅          | ➖             |
+| [AI Copilot](https://arize.com/docs/ax/alyx?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison) ([PXI](/docs/phoenix/pxi) in Phoenix)                                                            | ✅             | ✅          | ✅             |
 | [Enterprise SSO & RBAC](https://arize.com/trust-center/)                                                    | ✅             | ✅          | ⚠️ SOC-2 only |
-| HIPAA / [on-prem](https://arize.com/docs/ax/selfhosting/info/on-premise-overview?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                           | –             | ✅          | ❌             |
+| HIPAA / [on-prem](https://arize.com/docs/ax/selfhosting/info/on-premise-overview?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=braintrust-open-source-alternative-llm-evaluation-platform-comparison)                           | –             | ✅          | ➖             |
 
 ## Key Differences
 
@@ -97,7 +98,7 @@ Phoenix deploys with one Docker command and is free/unlimited to run on-prem or 
 
 Phoenix ships OpenInference—an OTel-compatible auto-instrumentation layer that captures every prompt, tool call and agent step with sub-second latency. Braintrust has 5 instrumentation options supported versus Arize AX & Phoenix who have 50+ instrumentations.
 
-Arize AX and Phoenix are the leaders in agent tracing solutions. Brainstrust does not trace agents today. Braintrust accepts OTel spans but has no auto-instrumentors or semantic conventions; most teams embed an SDK or proxy into their code, adding dev effort and potential latency.
+Arize AX and Phoenix are the leaders in agent tracing solutions. Braintrust does not trace agents today. Braintrust accepts OTel spans but has no auto-instrumentors or semantic conventions; most teams embed an SDK or proxy into their code, adding dev effort and potential latency.
 
 ### Evaluation (Offline & Online)
 
@@ -107,7 +108,7 @@ The Phoenix Evaluation library is tested against public datasets and is communit
 
 ### Human-in-the-Loop
 
-Phoenix and Arize AX include annotation queues that let reviewers label any trace or dataset and auto-recompute metrics. Braintrust lacks queues; “Review” mode is manual and disconnected from evals
+Arize AX includes annotation queues that let reviewers label any trace or dataset. Phoenix supports human annotation on spans, traces, and sessions in the UI and API. Braintrust's human review lets a team assign and track review work, and its review scores feed experiments and datasets.
 
 ### Agent Evaluation
 
@@ -127,7 +128,7 @@ Phoenix and AX have released extensive Agent evaluation including path evaluatio
 
 One of the most fundamental differences is Phoenix’s open-source nature versus Braintrust’s proprietary approach. Phoenix is fully open source, meaning teams can inspect the code, customize the platform, and self-host it on their own infrastructure without licensing fees. This openness provides transparency and control that many organizations value. In contrast, Braintrust is a closed-source platform, which limits users’ ability to customize or extend it.
 
-Moreover, Phoenix is built on open standards like OpenTelemetry and OpenInference for trace instrumentation. From day one, Phoenix and Arize AX have embraced open standards and open standards, ensuring compatibility with a wide range of tools and preventing vendor lock-in. Braintrust relies on its own SDK/proxy approach for logging, and does not offer the same degree of open extensibility. Its proprietary design means that while it can be integrated into apps, it ties you into Braintrust’s way of operating (and can introduce an LLM proxy layer for logging that some teams see as a potential point of latency or risk).
+Moreover, Phoenix is built on open standards like OpenTelemetry and OpenInference for trace instrumentation. From day one, Phoenix and Arize AX have embraced open standards, ensuring compatibility with a wide range of tools and preventing vendor lock-in. Braintrust relies on its own SDK/proxy approach for logging, and does not offer the same degree of open extensibility. Its proprietary design means that while it can be integrated into apps, it ties you into Braintrust’s way of operating (and can introduce an LLM proxy layer for logging that some teams see as a potential point of latency or risk).
 
 Teams that prioritize transparency, community-driven development, and long-term flexibility often prefer an open solution like Phoenix.
 
@@ -138,4 +139,4 @@ Teams that prioritize transparency, community-driven development, and long-term 
 
 ## Next steps
 
-- [Start Phoenix](/docs/phoenix/get-started): run Phoenix and send it your first trace.
+- [Start Phoenix](/docs/phoenix/get-started): run Phoenix locally, in a container, or on your own infrastructure.

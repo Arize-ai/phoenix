@@ -12,11 +12,11 @@ Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-awar
 ## Installation
 
 ```sh
-pip install "arize-phoenix-otel>=0.16.0"
+pip install arize-phoenix-otel
 ```
 
 <Note>
-Starting in **0.16.0**, `phoenix.otel` re-exports the OpenInference context managers and semantic conventions, so manual instrumentation no longer requires separately installing `openinference-instrumentation` or `openinference-semantic-conventions`. On older versions, import them from `openinference.instrumentation` and `openinference.semconv.trace` instead.
+`phoenix.otel` re-exports the OpenInference context managers and semantic conventions, so manual instrumentation doesn't require separately installing `openinference-instrumentation` or `openinference-semantic-conventions`.
 </Note>
 
 <Note>
@@ -90,7 +90,7 @@ tracer_provider = register(protocol="http/protobuf")
 
 `register`, `TracerProvider`, `SimpleSpanProcessor`, and `BatchSpanProcessor` pick the OTLP transport once, from the endpoint as written.
 
-<Diagram name="otlp-protocol-selection" title="How register picks HTTP or gRPC from the collector endpoint" wide="680x410" narrow="340x486" version="ea4c5105264ee645" />
+<Diagram name="otlp-protocol-selection" title="How register picks HTTP or gRPC from the collector endpoint" wide="680x410" narrow="340x486" version="8b7146a9de38569d" />
 
 The first rule that matches applies:
 
@@ -159,7 +159,7 @@ with using_session(session_id="abc-123"):
 ```
 
 <Info>
-Requires `arize-phoenix-otel>=0.16.0`. Lower-level helpers (`get_llm_attributes`, `TraceConfig`, `Message`, `Image`, …) continue to live in the `openinference-instrumentation` package.
+Lower-level helpers (`get_llm_attributes`, `TraceConfig`, `Message`, `Image`, …) live in the `openinference-instrumentation` package.
 </Info>
 
 See [Using Tracing Helpers](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument) for a full walkthrough of manual instrumentation.

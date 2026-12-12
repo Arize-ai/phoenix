@@ -3,7 +3,7 @@ title: "Production Guide"
 description: "Moving your application to production: steps for reliability and scale"
 ---
 
-Moving to production involves two distinct concerns, and this guide is organized around them:
+Moving to production involves two distinct concerns:
 
 - **[Tracing pipeline](#tracing-pipeline)** — how your instrumented application delivers telemetry to Phoenix reliably and efficiently. Configured in your application's OpenTelemetry exporters and collectors.
 - **[Phoenix server](#phoenix-server)** — how you deploy, scale, and secure the self-hosted Phoenix instance that receives, stores, and serves that telemetry.
@@ -20,7 +20,7 @@ These settings live in your **instrumented application** — the OpenTelemetry e
 
 ### Enable Batch Processing
 
-Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Span Processing](/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans#span-processing).
+Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Export spans in batches](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#export-spans-in-batches).
 
 The `BatchSpanProcessor` supports:
 

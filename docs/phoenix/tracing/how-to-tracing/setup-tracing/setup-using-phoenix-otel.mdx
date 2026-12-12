@@ -3,7 +3,7 @@ title: "Configure telemetry"
 description: "Configure OpenTelemetry tracing with Phoenix-aware defaults"
 ---
 
-import AgentAssistedOnboarding from "../../../../snippets/agent-assisted-onboarding.mdx";
+import Diagram from "/docs/snippets/diagram.mdx";
 
 The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with sensible defaults for Phoenix.
 
@@ -11,19 +11,13 @@ The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with se
 **Go users:** Phoenix does not ship a branded `phoenix-otel` SDK wrapper for Go. Configure the standard [OpenTelemetry Go SDK](https://opentelemetry.io/docs/languages/go/) directly and point an OTLP/HTTP exporter at Phoenix. End-to-end examples live in the Go integration pages — [OpenAI Go SDK](/docs/phoenix/integrations/llm-providers/openai/openai-go-sdk), [Anthropic SDK Go](/docs/phoenix/integrations/llm-providers/anthropic/anthropic-sdk-go), and [Gemini Go SDK](/docs/phoenix/integrations/llm-providers/google-gen-ai/gemini-go-sdk).
 </Note>
 
-<AgentAssistedOnboarding />
-
 ## Install
 
 <Tabs>
   <Tab title="Python" icon="python">
     ```bash
-    pip install "arize-phoenix-otel>=0.16.0"
+    pip install arize-phoenix-otel
     ```
-
-    <Note>
-    Version **0.16.0** or later is required to import OpenInference context managers and semantic conventions directly from `phoenix.otel`. On earlier versions, import them from `openinference.instrumentation` and `openinference.semconv.trace` instead.
-    </Note>
   </Tab>
   <Tab title="TypeScript" icon="js">
     ```bash
@@ -32,25 +26,17 @@ The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with se
   </Tab>
 </Tabs>
 
-<Note>
-**Do I need to match the SDK version to my Phoenix server version?** No. `arize-phoenix-otel` (and `@arizeai/phoenix-otel`) are versioned independently of the Phoenix server. Any recent SDK version works with any Phoenix server version — you don't need to upgrade the server when you upgrade the SDK, or vice versa. The SDK sends traces over OTLP using [OpenInference semantic conventions](https://github.com/Arize-ai/openinference/tree/main/spec), both of which are backward compatible, so there is no version pairing to track.
-</Note>
-
 ## Configure
 
 Set environment variables to connect to your Phoenix instance:
 
 ```bash
-export PHOENIX_API_KEY="<your-api-key>"
-
-# Local (default, no API key required)
+# Local Phoenix (no API key needed)
 export PHOENIX_COLLECTOR_ENDPOINT="http://localhost:6006"
 
-# A remote Phoenix deployment
-# export PHOENIX_COLLECTOR_ENDPOINT="https://your-phoenix.example.com"
-
-# Self-hosted
-# export PHOENIX_COLLECTOR_ENDPOINT="https://your-phoenix-instance.com"
+# A deployed Phoenix with authentication
+# export PHOENIX_COLLECTOR_ENDPOINT="https://phoenix.example.com"
+# export PHOENIX_API_KEY="<your-api-key>"
 ```
 
 <Tip>
@@ -80,12 +66,13 @@ For manual instrumentation, `arize-phoenix-otel` (>=0.16.0) and `@arizeai/phoeni
     <Accordion title="Configuration options">
       | Parameter | Description |
       |-----------|-------------|
-      | `project_name` | Project name in Phoenix (or `PHOENIX_PROJECT_NAME` env var) |
+      | `project_name` | Project name in Phoenix (or the `PHOENIX_PROJECT` env var) |
       | `auto_instrument` | Automatically instrument all supported libraries |
       | `batch` | Process spans in batch (default: `False`) |
       | `endpoint` | Custom collector endpoint URL |
       | `protocol` | Transport protocol: `"grpc"` or `"http/protobuf"` |
       | `headers` | Headers to send with each span payload |
+      | `api_key` | API key for authentication (or the `PHOENIX_API_KEY` env var) |
     </Accordion>
   </Tab>
 
@@ -156,18 +143,6 @@ Set the project in one of these ways:
 The OTLP gRPC endpoint does not read the `x-project-name` header. If you export over gRPC, set the resource attribute.
 </Note>
 
-### Switch projects in a notebook
-
-To send some spans to a different project, for example evaluation runs, use `dangerously_using_project`:
-
-```python
-from openinference.instrumentation import dangerously_using_project
-
-with dangerously_using_project("my-eval-project"):
-    # Spans created in this block go to "my-eval-project".
-    ...
-```
-
 ## Instrument
 
 Add instrumentation to capture traces from your LLM calls:
@@ -183,11 +158,7 @@ Add instrumentation to capture traces from your LLM calls:
     # ... any other OpenInference packages you need
     ```
 
-    <Tip>
-    Just `pip install` the instrumentation packages you need and set `auto_instrument=True`. Phoenix handles the rest.
-    </Tip>
-
-    See [Integrations](/docs/phoenix/integrations) for all available packages, or use [Tracing Helpers](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument) for manual instrumentation.
+    See [Integrations](/docs/phoenix/integrations) for all available packages, or use [Trace your own code](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument) for manual instrumentation.
   </Tab>
 
   <Tab title="TypeScript" icon="js">
@@ -224,15 +195,37 @@ Add instrumentation to capture traces from your LLM calls:
   </Tab>
 </Tabs>
 
----
+## Export spans in batches
 
-<Note>
-Spans may not be exported if still queued in the processor when your process exits. With `batch: true`, call `shutdown()` to explicitly flush before exit. Alternatively, use `batch: false` for immediate export.
-</Note>
+The span processor decides when `register()` exports each span.
 
----
+- A simple span processor exports each span when it ends, before your code continues. Spans show up in Phoenix at once, but each one waits on a network call. Use it while you develop.
+- A batch span processor puts each span in a queue and exports the queue in the background: within 5 seconds, or sooner when 512 spans are queued. It sends fewer, larger requests, so use it in production.
 
-## Advanced Configuration
+In Python, `register()` uses the simple processor unless you pass `batch=True`. In TypeScript, it uses the batch processor unless you pass `batch: false`.
+
+<Diagram name="span-processors" title="When span processors export spans, and what is lost when the process exits" wide="680x296" narrow="340x270" version="f43917a5639b8ef4" />
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    from phoenix.otel import register
+
+    tracer_provider = register(project_name="my-llm-app", batch=True)
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    import { register } from "@arizeai/phoenix-otel";
+
+    const tracerProvider = register({ projectName: "my-llm-app" });
+    ```
+  </Tab>
+</Tabs>
+
+Spans that are still in the queue when the process exits are lost. Call `shutdown()` on the tracer provider before the process exits, so it exports them. In Python, the tracer provider calls `shutdown()` itself at a normal interpreter exit. A short-lived script or a serverless function in TypeScript must call `await tracerProvider.shutdown()`.
+
+## Advanced configuration
 
 For more control over tracing behavior, see the SDK reference documentation:
 
@@ -244,8 +237,6 @@ For more control over tracing behavior, see the SDK reference documentation:
     Diagnostic logging, custom headers, and full API reference
   </Card>
 </CardGroup>
-
----
 
 ## Next steps
 
