@@ -3,6 +3,8 @@ title: "Traces"
 
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 
 ## Spans
 
@@ -44,6 +46,10 @@ A span contains name, time-related data, structured log messages, and other meta
 ```
 
 Spans can be nested, as is implied by the presence of a parent span ID: child spans represent sub-operations. This allows spans to more accurately capture the work done in an application.
+
+<Diagram name="trace-assembly" title="How spans nest by parent ID to form one trace" wide="680x212" narrow="340x264" version="968c6c81ecefb50d" />
+
+Each child span sets its `parent_id` to the `span_id` of its parent span. The root span has no parent, so its `parent_id` is `null`. All spans of one request have the same `trace_id`. Phoenix uses these IDs to show the spans of a trace as a tree, with the children of each span in order of start time.
 
 ## Traces
 

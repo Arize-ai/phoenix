@@ -72,13 +72,16 @@ To attach feedback to a trace, you need the span ID. Here's how to capture it:
     ```typescript
     import { trace } from "@opentelemetry/api";
 
+    const tracer = trace.getTracer("support-agent");
+
     async function handleSupportQuery(userQuery: string) {
       return tracer.startActiveSpan("support-agent", async (span) => {
         // Capture the span ID for later feedback
         const spanId = span.spanContext().spanId;
         
         // ... process query ...
-        
+
+        span.end();
         return {
           response: "Your order has shipped!",
           spanId, // Return this to your frontend
@@ -91,6 +94,7 @@ To attach feedback to a trace, you need the span ID. Here's how to capture it:
   <Tab title="Python" icon="python">
     ```python
     from opentelemetry import trace
+    from opentelemetry.trace import format_span_id
 
     def handle_support_query(user_query: str):
         tracer = trace.get_tracer("support-agent")

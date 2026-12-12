@@ -3,6 +3,8 @@ title: "arize-phoenix-otel"
 description: "Lightweight OpenTelemetry wrapper with Phoenix-aware defaults"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 [![PyPI Version](https://img.shields.io/pypi/v/arize-phoenix-otel)](https://pypi.org/project/arize-phoenix-otel/)
 
 Provides a lightweight wrapper around OpenTelemetry primitives with Phoenix-aware defaults. Also includes tracing decorators for common GenAI patterns.
@@ -86,12 +88,18 @@ tracer_provider = register(protocol="http/protobuf")
 
 ### Protocol selection
 
-`register`, `TracerProvider`, `SimpleSpanProcessor`, and `BatchSpanProcessor` pick the OTLP transport once, from the endpoint as written. The first rule that matches applies:
+`register`, `TracerProvider`, `SimpleSpanProcessor`, and `BatchSpanProcessor` pick the OTLP transport once, from the endpoint as written.
+
+<Diagram name="otlp-protocol-selection" title="How register picks HTTP or gRPC from the collector endpoint" wide="680x410" narrow="340x486" version="ea4c5105264ee645" />
+
+The first rule that matches applies:
 
 1. If you pass `protocol`, the SDK uses it.
 2. A Phoenix Cloud URL uses HTTP.
 3. A URL with a path, such as `/v1/traces` or `/phoenix`, uses HTTP. From `PHOENIX_COLLECTOR_ENDPOINT`, the SDK keeps the path and appends `/v1/traces` if it is missing. The SDK uses an `endpoint` argument as given.
 4. A URL with no path (`scheme://host[:port]`) uses gRPC. From `PHOENIX_COLLECTOR_ENDPOINT`, the SDK sends to the same host on `PHOENIX_GRPC_PORT` (default `4317`). The SDK uses an `endpoint` argument as `host:port`, as given.
+
+For example, if `PHOENIX_COLLECTOR_ENDPOINT` is `http://localhost:6006`, the SDK sends spans over gRPC to `http://localhost:4317`. If it is `https://phoenix.example.com/phoenix`, the SDK sends spans over HTTP to `https://phoenix.example.com/phoenix/v1/traces`. If you also pass `protocol="http/protobuf"`, `http://localhost:6006` becomes `http://localhost:6006/v1/traces`.
 
 If the gRPC port is not reachable, for example behind a reverse proxy, an ingress, or a managed host, pass `protocol="http/protobuf"`.
 
@@ -120,7 +128,7 @@ tracer_provider = register(
 ---
 
 <Note>
-Spans may not be exported if still queued in the processor when your process exits. With `batch=True`, call `tracer_provider.shutdown()` to explicitly flush before exit. Alternatively, use `batch=False` for immediate export or a context manager (`with register(...) as tracer_provider`).
+With `batch=True`, spans wait in a queue before export. At a normal interpreter exit, the tracer provider calls `shutdown()`, which exports the queued spans. If the process can stop without a normal exit, for example when a signal such as `SIGTERM` kills it or it calls `os._exit()`, call `tracer_provider.shutdown()` or `tracer_provider.force_flush()` before it stops. With `batch=False`, each span is exported when it ends.
 </Note>
 
 ---

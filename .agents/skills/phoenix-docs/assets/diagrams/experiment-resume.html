@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Which runs and evaluations resume_experiment, resume_evaluation, and evaluate_experiment touch</title>
+<meta name="description" content="One experiment with three examples and two repetitions, so six runs. Three runs succeeded and have an evaluation. One run errored and has an evaluation of its failed output. One run succeeded but has no evaluation. One run never ran. The same experiment is shown three times. resume_experiment reruns the errored run and the run that never ran, discards the evaluation of the failed output, and then adds the evaluations that are missing: it touches 2 runs and 3 evaluations, and every run ends with an evaluation. resume_evaluation adds only the missing evaluation of the successful run: it skips the errored run and the run that never ran, and touches 1 evaluation. evaluate_experiment reruns no tasks. It scores all 5 runs that exist, including the errored run, and overwrites the evaluations that they already have; the run that never ran stays missing.">
+<meta name="diagram-wide" content="680x262">
+<meta name="diagram-narrow" content="340x534">
+<meta name="diagram-stills" content="0.8,2.2,6.9,8.8">
+<link rel="stylesheet" href="base.css">
+<style>
+  .fn { font-family: var(--mono); font-size: 14px; font-weight: 500; fill: var(--t1); }
+  .fn-on { font-family: var(--mono); font-size: 14px; font-weight: 500; fill: var(--accent); }
+  .cell { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .swatch { fill: var(--accent-soft); stroke: var(--line); stroke-width: 1; }
+  .empty { fill: none; stroke: var(--mark-line); stroke-width: 1.2; }
+  .run-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t2); }
+  .run-text-off { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t3); }
+  .run-text-on { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, marker } = Diagram;
+
+// Three examples (rows) by two repetitions (columns). Each run has an output, an error, or
+// no run yet, and an evaluation or none.
+const START = [
+  [{ run: "output", evaluated: true }, { run: "output", evaluated: true }],
+  [{ run: "error", evaluated: true }, { run: "output", evaluated: false }],
+  [{ run: "output", evaluated: true }, { run: "none", evaluated: false }],
+];
+const RUN_TEXT = { output: "output", error: "error", none: "no run" };
+const CELLS = START.flatMap((row, r) => row.map((cell, c) => ({ r, c, ...cell })));
+
+// resume_experiment: rerun errored and missing runs, discard the evaluation of the failed
+// output, then add every missing evaluation (it calls resume_evaluation).
+// resume_evaluation: add missing evaluations to runs without an error.
+// evaluate_experiment: score every run that exists again, errored runs included.
+const CALLS = [
+  {
+    name: "resume_experiment",
+    body: ["Reruns errored and missing runs,", "then adds missing evaluations"],
+    narrowBody: ["Reruns errored and", "missing runs, then", "adds missing", "evaluations"],
+    count: "Touches 2 runs, 3 evaluations",
+    narrowCount: ["2 runs,", "3 evaluations"],
+    start: 0.9,
+    reruns: (cell) => cell.run !== "output",
+    scores: (cell) => cell.run !== "output" || !cell.evaluated,
+  },
+  {
+    name: "resume_evaluation",
+    body: ["Adds missing evaluations to", "runs without an error"],
+    narrowBody: ["Adds missing", "evaluations to runs", "without an error"],
+    count: "Touches 1 evaluation",
+    narrowCount: ["1 evaluation"],
+    start: 4.3,
+    reruns: () => false,
+    scores: (cell) => cell.run === "output" && !cell.evaluated,
+  },
+  {
+    name: "evaluate_experiment",
+    body: ["Scores every run that exists,", "errored runs too"],
+    narrowBody: ["Scores every run", "that exists, errored", "runs too"],
+    count: "Touches 5 evaluations",
+    narrowCount: ["5 evaluations"],
+    start: 6.0,
+    reruns: () => false,
+    scores: (cell) => cell.run !== "none",
+  },
+];
+const DURATION = 8.8;
+
+// Times within a call, from its start.
+const RUN_ON = 0.4; // the reruns light up
+const DISCARD = [1.0, 1.4]; // the evaluation of the failed output is discarded when the rerun is written
+const SWAP = [1.0, 1.4]; // the rerun runs get an output
+const SCORE_AFTER_RERUN = 1.6; // the evaluations light up after a rerun
+const SCORE_ON = 0.4; // or right away
+const SCORE_STEP = 0.22;
+const SCORE_LEN = 0.4;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+
+    // Size the cells to the widest run text and row label, so every chip keeps its padding.
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const runTextW = Math.max(...Object.values(RUN_TEXT).map((text) => measure("run-text", text)));
+    const headTextW = measure("chip-text", "ex 3");
+    const pad = narrow ? 8 : 10;
+    const size = 6;
+    const cellW = Math.ceil(pad + runTextW + pad + 2 * size + pad);
+    const cellH = narrow ? 28 : 30;
+    const rowGap = narrow ? 4 : 6;
+    const colGap = 6;
+    const headW = Math.ceil(headTextW + (narrow ? 8 : 10));
+    const gridW = headW + 2 * cellW + colGap;
+    // Wide: three columns, the last one ending at the right edge. Narrow: three rows.
+    const pitch = narrow ? 164 : Math.floor((width - gridW) / 2);
+
+    const panels = CALLS.map((call, i) => {
+      const x0 = narrow ? 0 : i * pitch;
+      const y0 = narrow ? i * pitch : 0;
+      const gridX = narrow ? width - gridW : x0;
+      const gridY = narrow ? y0 + 48 : y0 + 92;
+      return { call, x0, y0, gridX, gridY };
+    });
+
+    panels.forEach((panel) => {
+      const { call, x0, y0, gridX, gridY } = panel;
+      panel.title = el("text", { class: "fn", x: x0, y: y0 + 15, text: call.name }, svg);
+      const lines = narrow ? call.narrowBody : call.body;
+      lines.forEach((line, k) => el("text", { class: "body", x: x0, y: (narrow ? y0 + 42 : y0 + 38) + k * 16, text: line }, svg));
+      const countLines = narrow ? call.narrowCount : [call.count];
+      const countY = narrow ? y0 + 116 : gridY + 3 * cellH + 2 * rowGap + 26;
+      panel.counts = countLines.map((line, k) => el("text", { class: "label", x: x0, y: countY + k * 18, text: line, opacity: 0 }, svg));
+
+      ["rep 1", "rep 2"].forEach((text, c) =>
+        el("text", { class: "chip-text", x: gridX + headW + c * (cellW + colGap) + cellW / 2, y: gridY - 10, "text-anchor": "middle", text }, svg));
+
+      // One shape per run: the run text on the left and the evaluation on the right, apart by
+      // spacing. A touched run is the same shape, recolored. A run that never ran is a dashed
+      // slot until a call reruns it.
+      panel.cells = CELLS.map((cell) => {
+        const x = gridX + headW + cell.c * (cellW + colGap);
+        const y = gridY + cell.r * (cellH + rowGap);
+        if (cell.c === 0) el("text", { class: "chip-text", x: gridX, y: y + cellH / 2 + 3.5, text: `ex ${cell.r + 1}` }, svg);
+        const box = el("rect", { class: "cell", x: x + 0.5, y: y + 0.5, width: cellW - 1, height: cellH - 1, rx: 6 }, svg);
+        const slot = el("rect", { class: "slot", x: x + 0.5, y: y + 0.5, width: cellW - 1, height: cellH - 1, rx: 6 }, svg);
+        const runText = el("text", { class: "run-text", x: x + pad, y: y + cellH / 2 + 3.5 }, svg);
+        const cx = x + cellW - pad - size;
+        const cy = y + cellH / 2;
+        el("path", { class: "empty", d: `M${cx} ${cy - size} L${cx + size} ${cy} L${cx} ${cy + size} L${cx - size} ${cy} Z` }, svg);
+        const mark = marker({ cx, cy, size, parent: svg });
+        return { cell, box, slot, runText, mark, cx, cy };
+      });
+    });
+
+    // Legend: evaluation, no evaluation, touched by the call.
+    const legendY = narrow ? 504 : 252;
+    const legend = [
+      { kind: "mark", text: "evaluation" },
+      { kind: "empty", text: "no evaluation" },
+      { kind: "touch", text: "touched by the call" },
+    ];
+    let legendX = 0;
+    legend.forEach((item, k) => {
+      const wrap = narrow && k === 2;
+      if (wrap) legendX = 0;
+      const rowY = wrap ? legendY + 22 : legendY;
+      const cx = legendX + 6;
+      const cy = rowY - 4;
+      if (item.kind === "touch") {
+        el("rect", { class: "swatch", x: legendX + 0.5, y: cy - 6.5, width: 13, height: 13, rx: 4 }, svg);
+      } else {
+        const d = `M${cx} ${cy - 6} L${cx + 6} ${cy} L${cx} ${cy + 6} L${cx - 6} ${cy} Z`;
+        el("path", { class: item.kind === "mark" ? "marker" : "empty", d }, svg);
+      }
+      const text = el("text", { class: "body", x: legendX + 20, y: rowY, text: item.text }, svg);
+      legendX += 20 + text.getComputedTextLength() + 22;
+    });
+
+    // The order in which a call scores its evaluations.
+    panels.forEach((panel) => {
+      let order = 0;
+      panel.cells.forEach((view) => {
+        view.scoreOrder = panel.call.scores(view.cell) ? order++ : -1;
+      });
+      panel.scoreOn = CELLS.some(panel.call.reruns) ? SCORE_AFTER_RERUN : SCORE_ON;
+      panel.end = panel.call.start + panel.scoreOn + Math.max(0, order - 1) * SCORE_STEP + SCORE_LEN + 0.4;
+    });
+
+    const setMark = (view, scale) => {
+      view.mark.setAttribute("opacity", scale > 0.02 ? 1 : 0);
+      view.mark.setAttribute("transform", `translate(${view.cx} ${view.cy}) scale(${scale}) translate(${-view.cx} ${-view.cy})`);
+    };
+
+    return (t) => {
+      panels.forEach((panel) => {
+        const { call } = panel;
+        const local = t - call.start;
+        const active = local >= 0 && t < panel.end;
+        panel.title.setAttribute("class", active ? "fn-on" : "fn");
+        const countOn = ease(seg(t, panel.end - 0.4, panel.end));
+        panel.counts.forEach((count) => count.setAttribute("opacity", countOn));
+
+        panel.cells.forEach((view) => {
+          const { cell } = view;
+          const reruns = call.reruns(cell);
+          const scores = view.scoreOrder >= 0;
+          const scoreStart = panel.scoreOn + view.scoreOrder * SCORE_STEP;
+
+          // The cell tints when the call first touches it: at once for a rerun, or as its
+          // evaluation is scored. Its stroke turns accent only while the call works on it, so a
+          // few cells at most are outlined at once.
+          let tintOn = 0;
+          let strokeOn = 0;
+          if (reruns) {
+            tintOn = ease(seg(local, 0, RUN_ON));
+            strokeOn = Math.min(tintOn, 1 - ease(seg(local, SWAP[1], SWAP[1] + 0.3)));
+          }
+          if (scores) {
+            const scoreOn = ease(seg(local, scoreStart - 0.2, scoreStart + 0.1));
+            if (!reruns) tintOn = scoreOn;
+            strokeOn = Math.max(strokeOn, Math.min(scoreOn, 1 - ease(seg(local, scoreStart + SCORE_LEN, scoreStart + SCORE_LEN + 0.3))));
+          }
+          const tintPct = (100 * tintOn).toFixed(1);
+          const strokePct = (100 * strokeOn).toFixed(1);
+          view.box.style.fill = `color-mix(in srgb, var(--accent-soft) ${tintPct}%, var(--surface))`;
+          view.box.style.stroke = `color-mix(in srgb, var(--accent) ${strokePct}%, var(--line))`;
+
+          // The run: rerun runs swap their text halfway through the cross-fade, and their text
+          // turns accent. A run that is only scored keeps its gray text.
+          const swap = reruns ? seg(local, ...SWAP) : 0;
+          const run = swap >= 0.5 ? "output" : cell.run;
+          view.runText.textContent = RUN_TEXT[run];
+          view.runText.setAttribute("opacity", reruns && swap > 0 && swap < 1 ? Math.abs(1 - 2 * swap) : 1);
+          let runClass = run === "none" ? "run-text-off" : "run-text";
+          if (reruns && tintOn > 0.5) runClass = "run-text-on";
+          view.runText.setAttribute("class", runClass);
+          view.box.setAttribute("opacity", cell.run === "none" ? tintOn : 1);
+          view.slot.setAttribute("opacity", cell.run === "none" ? 1 - tintOn : 0);
+
+          // The evaluation.
+          const grow = ease(seg(local, scoreStart, scoreStart + SCORE_LEN));
+          if (!scores) {
+            setMark(view, cell.evaluated ? 1 : 0);
+          } else if (reruns && cell.evaluated) {
+            // Discarded with the failed output, then scored again on the new one.
+            const discard = ease(seg(local, ...DISCARD));
+            setMark(view, local < panel.scoreOn ? 1 - discard : grow);
+          } else if (cell.evaluated) {
+            // Scored again and overwritten.
+            setMark(view, grow < 1 && grow > 0 ? Math.abs(1 - 2 * grow) : 1);
+          } else {
+            setMark(view, grow);
+          }
+        });
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

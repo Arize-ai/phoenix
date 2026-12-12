@@ -20,13 +20,15 @@ These settings live in your **instrumented application** — the OpenTelemetry e
 
 ### Enable Batch Processing
 
-Turn on the [batch processor](https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md) for spans, metrics, and logs. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes.
+Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Span Processing](/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans#span-processing).
 
-The batch processor supports:
+The `BatchSpanProcessor` supports:
 
-* **Size-based batching** (batch emits when a max number of items is reached)
+* **Size-based batching** (batch emits when a max number of spans is reached, 512 by default)
 
-* **Time-based batching** (batch emits after a configurable timeout)
+* **Time-based batching** (batch emits after a configurable timeout, 5 seconds by default)
+
+If you run an OpenTelemetry Collector between your application and Phoenix, also turn on its [batch processor](https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/batchprocessor/README.md).
 
 ### Use gRPC Transport
 

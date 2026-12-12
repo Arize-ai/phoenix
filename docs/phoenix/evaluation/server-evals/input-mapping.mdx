@@ -2,11 +2,15 @@
 title: "Input mapping"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 An input mapping sets the value of each input of an evaluator. The inputs are the prompt variables of an LLM or decision evaluator, the function parameters of a code evaluator, or the fields of a built-in code evaluator.
 
 ## Evaluator input
 
-A mapping reads from the fields that Phoenix gives the evaluator.
+A mapping reads from the fields that Phoenix gives the evaluator. An input in the Path mode reads a value from these fields. An input in the Text mode gets a fixed value and does not read them.
+
+<Diagram name="input-mapping" title="How an input mapping fills each evaluator input with a path or a text" wide="680x270" narrow="340x546" version="508677a608563ab0" />
 
 | Field | Dataset evaluator | Project evaluator |
 | --- | --- | --- |
@@ -23,7 +27,7 @@ When a playground prompt is the task, `output` holds the messages of the respons
 
 Each input has a mode: **Path** or **Text**.
 
-In this example, a built-in `contains` evaluator finds the answers in which a docs assistant says that the documentation does not answer the question.
+In this example, a built-in `contains` evaluator finds the answers in which a docs assistant says that the documentation does not answer the question. Its `text` input uses the Path mode with `output.messages[0].content`. Its `words` input uses the Text mode with the fixed value `doesn't cover, couldn't find`.
 
 <Frame>
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/input-mapping-path-and-text.webp" alt="Two inputs of a contains evaluator: Text uses the Path mode with output.messages[0].content, and Words uses the Text mode with the fixed phrases doesn't cover and couldn't find" />

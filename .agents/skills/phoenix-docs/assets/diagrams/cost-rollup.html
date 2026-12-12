@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How span costs add up to trace, session, and project costs</title>
+<meta name="description" content="A trace for the third turn of a session has four spans: an AGENT span, two LLM spans named chat, and a TOOL span. Only the LLM spans get a cost, from their token counts times the model prices: Prompt at 2 dollars and Completion at 8 dollars per million tokens. The first chat span has 2,000 Prompt tokens for 0.004 dollars and 500 Completion tokens for 0.004 dollars, so it costs 0.008 dollars. The second has 4,000 Prompt tokens for 0.008 dollars and 500 Completion tokens for 0.004 dollars, so it costs 0.012 dollars. Phoenix stores each span cost when it ingests the span. The trace, session, and project totals are sums of the stored span costs, so each span cost is in all three totals at the same time. The trace total ends at 0.020 dollars. The earlier turns of the session cost 0.012 and 0.016 dollars, so the session goes from 0.028 to 0.048 dollars. Two other sessions in the project cost 0.042 and 0.030 dollars, so the project goes from 0.100 to 0.120 dollars.">
+<meta name="diagram-wide" content="680x256">
+<meta name="diagram-narrow" content="340x494">
+<meta name="diagram-stills" content="1.8,4.2,9.5">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row-on { fill: var(--accent-soft); }
+  .bar { fill: var(--accent); }
+  .name { font-size: 13px; fill: var(--t1); }
+  .num { font-variant-numeric: tabular-nums; }
+  .none { fill: var(--t3); }
+  svg .chip-on { fill: var(--accent-soft); }
+  svg .chip-text-on { fill: var(--accent); }
+  .track { stroke: var(--line); stroke-width: 1; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+const PROMPT_PRICE = 2;
+const COMPLETION_PRICE = 8;
+
+const ROWS = [
+  { depth: 0, name: "▾ support-agent", kind: "AGENT" },
+  { depth: 1, name: "chat", kind: "LLM", span: 0 },
+  { depth: 1, name: "lookup_order", kind: "TOOL" },
+  { depth: 1, name: "chat", kind: "LLM", span: 1 },
+];
+
+// Each costed span: its tokens, and when it is selected, priced and rolled up.
+const SPANS = [
+  { row: 1, prompt: 2000, completion: 500, start: 0.8 },
+  { row: 3, prompt: 4000, completion: 500, start: 4.6 },
+].map((span) => {
+  const promptCost = (span.prompt * PROMPT_PRICE) / 1e6;
+  const completionCost = (span.completion * COMPLETION_PRICE) / 1e6;
+  return {
+    ...span,
+    promptCost,
+    completionCost,
+    cost: promptCost + completionCost,
+    priced: span.start + 1.3,
+    trace: span.start + 1.6,
+    // The totals are sums of the stored span costs, so all three include a span cost at once.
+    session: span.start + 1.6,
+    project: span.start + 1.6,
+  };
+});
+const TICK = 0.5;
+const DURATION = 9.5;
+
+const EARLIER_TURNS = [0.012, 0.016];
+const OTHER_SESSIONS = [0.042, 0.03];
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+const money = (value) => `$${value.toFixed(3)}`;
+const tokens = (value) => value.toLocaleString("en-US");
+
+// How much of each span's cost has reached a level by time t.
+const reached = (t, level) => SPANS.map((span) => span.cost * ease(seg(t, span[level], span[level] + TICK)));
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    // Leaves the top-right corner of the narrow layout to the pause control.
+    const root = el("g", { transform: narrow ? "translate(0 34)" : null }, svg);
+    const treeWidth = narrow ? width : 400;
+    const rowHeight = 28;
+    const rowGap = 6;
+    const top = 38;
+    const rowY = (i) => top + i * (rowHeight + rowGap);
+    const rowsBottom = rowY(ROWS.length);
+    const treeHeight = rowsBottom + 80;
+
+    el("rect", { class: "box", x: 0.5, y: 0.5, width: treeWidth - 1, height: treeHeight - 1, rx: 10 }, root);
+    el("text", { class: "kicker", x: 16, y: 24, text: "TRACE · TURN 3 OF 3" }, root);
+
+    const measure = (text) => {
+      const probe = el("text", { class: "chip-text num", text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const kindChipWidth = Math.ceil(Math.max(...ROWS.map((row) => measure(row.kind)))) + 16;
+
+    const rowNodes = ROWS.map((row, i) => {
+      const x = 14 + row.depth * 20;
+      const w = treeWidth - 14 - x;
+      const y = rowY(i);
+      const tint = el("rect", { class: "row-on", x, y, width: w, height: rowHeight, rx: 6, opacity: 0 }, root);
+      const name = el("text", { class: "name", x: x + 16, y: y + 18, text: row.name }, root);
+      const chipX = x + 16 + name.getComputedTextLength() + 10;
+      el("rect", { class: "chip", x: chipX, y: y + 6, width: kindChipWidth, height: 16, rx: 4 }, root);
+      el("text", { class: "chip-text", x: chipX + kindChipWidth / 2, y: y + 17.5, "text-anchor": "middle", text: row.kind }, root);
+      const costX = x + w - 16;
+      if (row.span == null) {
+        el("text", { class: "name none", x: costX, y: y + 18, "text-anchor": "end", text: "no cost" }, root);
+        return { tint, name };
+      }
+      const cost = el("text", { class: "name num", x: costX, y: y + 18, "text-anchor": "end", text: money(SPANS[row.span].cost) }, root);
+      return { tint, name, cost };
+    });
+
+    // How the selected span's cost is calculated.
+    const calcTop = rowsBottom + 22;
+    el("text", { class: "kicker", x: 16, y: calcTop, text: "SPAN COST = TOKENS × PRICE" }, root);
+    const formulaX = narrow ? 104 : 118;
+    const resultX = treeWidth - 30;
+    const calcs = SPANS.map((span) => {
+      const lines = [
+        { side: "Prompt", count: span.prompt, price: PROMPT_PRICE, cost: span.promptCost },
+        { side: "Completion", count: span.completion, price: COMPLETION_PRICE, cost: span.completionCost },
+      ].map((line, j) => {
+        const y = calcTop + 22 + j * 20;
+        const g = el("g", { opacity: 0 }, root);
+        el("text", { class: "body", x: 16, y, text: line.side }, g);
+        el("text", { class: "body num", x: formulaX, y, text: `${tokens(line.count)} × $${line.price} / 1M` }, g);
+        el("text", { class: "body num", x: resultX, y, "text-anchor": "end", text: money(line.cost) }, g);
+        return g;
+      });
+      return { lines };
+    });
+
+    // The three totals, beside the trace or below it.
+    const levelX = narrow ? 28 : 440;
+    const levelRight = narrow ? width - 30 : width - 16;
+    const levelTop = narrow ? treeHeight + 36 : 50;
+    const levelGap = narrow ? 62 : 78;
+    const levelY = (i) => levelTop + i * levelGap;
+    el("line", { class: "track", x1: levelX - 13, x2: levelX - 13, y1: levelY(0) - 12, y2: levelY(2) + 32 }, root);
+
+    const chipWidth = Math.ceil(measure(money(0.048))) + 16;
+    const makeLevel = ({ index, kicker, chips }) => {
+      const y = levelY(index);
+      const bar = el("rect", { class: "bar", x: levelX - 14.5, y: y - 12, width: 3, height: 44, rx: 1.5, opacity: 0 }, root);
+      const kickerNode = el("text", { class: "kicker", x: levelX, y, text: kicker }, root);
+      const total = el("text", { class: "label num", x: levelRight, y: y + 1, "text-anchor": "end" }, root);
+      const chipNodes = chips.map((chip, i) => {
+        const x = levelX + i * (chipWidth + 6);
+        const g = el("g", {}, root);
+        el("rect", { class: chip.on ? "chip chip-on" : "chip", x, y: y + 12, width: chipWidth, height: 18, rx: 4 }, g);
+        const text = el("text", { class: chip.on ? "chip-text chip-text-on num" : "chip-text num", x: x + chipWidth / 2, y: y + 24.5, "text-anchor": "middle", text: chip.text ?? "" }, g);
+        return { g, text };
+      });
+      return { bar, kicker: kickerNode, total, chips: chipNodes };
+    };
+
+    const traceLevel = makeLevel({ index: 0, kicker: "TRACE · 2 LLM SPANS", chips: SPANS.map((span) => ({ text: money(span.cost) })) });
+    const sessionLevel = makeLevel({
+      index: 1,
+      kicker: "SESSION · 3 TRACES",
+      chips: [...EARLIER_TURNS.map((value) => ({ text: money(value) })), { on: true }],
+    });
+    const projectLevel = makeLevel({
+      index: 2,
+      kicker: "PROJECT · 3 SESSIONS",
+      chips: [...OTHER_SESSIONS.map((value) => ({ text: money(value) })), { on: true }],
+    });
+
+    // A level is lit while a cost reaches it, then fades.
+    const lightLevel = (t, level, key) => {
+      const on = Math.max(...SPANS.map((span) => seg(t, span[key] - 0.1, span[key]) - seg(t, span[key] + TICK + 0.2, span[key] + TICK + 0.6)));
+      level.bar.setAttribute("opacity", on);
+      level.kicker.style.fill = on > 0.5 ? "var(--accent)" : "";
+    };
+
+    return (t) => {
+      // The highlight moves to each span as it is priced.
+      const move = ease(seg(t, SPANS[1].start, SPANS[1].start + 0.5));
+      const firstOn = seg(t, SPANS[0].start, SPANS[0].start + 0.3) * (1 - move);
+      [firstOn, move].forEach((on, i) => {
+        const row = rowNodes[SPANS[i].row];
+        row.tint.setAttribute("opacity", on);
+        const fill = on > 0.5 ? "var(--accent)" : "";
+        row.name.style.fill = fill;
+        row.cost.style.fill = fill;
+      });
+
+      SPANS.forEach((span, i) => {
+        const shown = i === 0 ? 1 - seg(t, SPANS[1].start, SPANS[1].start + 0.3) : 1;
+        calcs[i].lines.forEach((line, j) => {
+          const appear = seg(t, span.start + 0.3 + j * 0.45, span.start + 0.6 + j * 0.45);
+          line.setAttribute("opacity", appear * shown);
+        });
+        const cost = rowNodes[span.row].cost;
+        cost.setAttribute("opacity", seg(t, span.priced, span.priced + 0.3));
+        traceLevel.chips[i].g.setAttribute("opacity", seg(t, span.trace, span.trace + 0.3));
+      });
+
+      const traceTotal = sum(reached(t, "trace"));
+      const sessionShare = sum(reached(t, "session"));
+      const projectShare = sum(reached(t, "project"));
+      traceLevel.total.textContent = money(traceTotal);
+      sessionLevel.chips[2].text.textContent = money(sessionShare);
+      sessionLevel.total.textContent = money(sum(EARLIER_TURNS) + sessionShare);
+      projectLevel.chips[2].text.textContent = money(sum(EARLIER_TURNS) + projectShare);
+      projectLevel.total.textContent = money(sum(OTHER_SESSIONS) + sum(EARLIER_TURNS) + projectShare);
+
+      lightLevel(t, traceLevel, "trace");
+      lightLevel(t, sessionLevel, "session");
+      lightLevel(t, projectLevel, "project");
+    };
+  },
+});
+</script>
+</body>
+</html>

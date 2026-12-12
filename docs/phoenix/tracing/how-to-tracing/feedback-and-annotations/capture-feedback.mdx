@@ -4,32 +4,16 @@ sidebarTitle: "User feedback"
 description: Use the phoenix client to capture end-user feedback
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 <Info>
 This assumes annotations as of `arize-phoenix>=9.0.0`.
 
 </Info>
 
-```mermaid
-sequenceDiagram
-    participant Frontend
-    participant Backend
-    participant Phoenix
+<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="1cba0658be3de651" />
 
-    Frontend->>Backend: input
-    activate Backend
-    Note right of Backend: chain span starts
-    Backend->>Phoenix: retriever span
-    Backend->>Phoenix: LLM span
-    Note right of Backend: get the active span ID
-    Backend->>Phoenix: chain span
-    Backend-->>Frontend: output + span_id
-    deactivate Backend
-
-    Frontend->>Backend: feedback (👎) + span_id
-    Backend->>Phoenix: span annotation
-```
-
-The backend returns the ID of the active span with its output. When the user gives feedback, the frontend sends that span ID back, and the backend records the feedback in Phoenix as an annotation on the span.
+The frontend sends a question to the backend. The backend runs a traced call and exports its spans to Phoenix. While the root span of the call is active, the backend reads its span ID from OpenTelemetry and returns it with the answer. Later, the user rates the answer, and the frontend sends the feedback back with the same span ID. The backend logs the feedback to Phoenix as a span annotation. Phoenix attaches the annotation to the span that has that span ID.
 
 When building LLM applications, it is important to collect feedback to understand how your app is performing in production. Phoenix lets you attach feedback to spans and traces in the form of annotations.
 
@@ -114,7 +98,7 @@ If you're self-hosting Phoenix, be sure to change the endpoint in the code below
 
     client = Client()
     annotation = client.spans.add_span_annotation(
-        annotation_name="user feedback",
+        annotation_name="user_feedback",
         annotator_kind="HUMAN",
         span_id=span_id,
         label="thumbs-up",
