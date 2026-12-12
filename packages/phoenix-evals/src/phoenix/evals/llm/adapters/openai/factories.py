@@ -14,10 +14,11 @@ def create_openai_client(model: str, is_async: bool, **kwargs: Any) -> Any:
     try:
         from openai import AsyncOpenAI, OpenAI
 
+        kwargs.setdefault("max_retries", 0)
         if is_async:
-            client: Union[AsyncOpenAI, OpenAI] = AsyncOpenAI(max_retries=0, **kwargs)
+            client: Union[AsyncOpenAI, OpenAI] = AsyncOpenAI(**kwargs)
         else:
-            client = OpenAI(max_retries=0, **kwargs)
+            client = OpenAI(**kwargs)
 
         return OpenAIClientWrapper(client, model)
     except ImportError:
@@ -28,10 +29,11 @@ def create_azure_openai_client(model: str, is_async: bool, **kwargs: Any) -> Any
     try:
         from openai import AsyncAzureOpenAI, AzureOpenAI
 
+        kwargs.setdefault("max_retries", 0)
         if is_async:
-            client: Union[AsyncAzureOpenAI, AzureOpenAI] = AsyncAzureOpenAI(max_retries=0, **kwargs)
+            client: Union[AsyncAzureOpenAI, AzureOpenAI] = AsyncAzureOpenAI(**kwargs)
         else:
-            client = AzureOpenAI(max_retries=0, **kwargs)
+            client = AzureOpenAI(**kwargs)
         return OpenAIClientWrapper(client, model)
     except ImportError:
         raise ImportError("OpenAI package not installed. Run: pip install openai")

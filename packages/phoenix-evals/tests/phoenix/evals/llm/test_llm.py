@@ -302,6 +302,47 @@ def test_client_specific_kwargs_override_shared_kwargs(openai_api_key: str) -> N
     assert llm._async_client.timeout == 120.0
 
 
+@pytest.mark.parametrize(
+    "provider,model,provider_kwargs",
+    [
+        pytest.param("openai", "gpt-4o", {"api_key": "sk-test"}, id="openai"),
+        pytest.param(
+            "azure",
+            "gpt-4o",
+            {
+                "api_key": "sk-test",
+                "azure_endpoint": "https://example.openai.azure.com",
+                "api_version": "2024-02-01",
+            },
+            id="azure",
+        ),
+        pytest.param("anthropic", "claude-sonnet-4-5", {"api_key": "sk-ant-test"}, id="anthropic"),
+    ],
+)
+def test_max_retries_defaults_to_zero_and_can_be_overridden(
+    provider: str,
+    model: str,
+    provider_kwargs: Dict[str, Any],
+) -> None:
+    default_llm = LLM(provider=provider, model=model, **provider_kwargs)
+    assert default_llm._sync_client.max_retries == 0
+    assert default_llm._async_client.max_retries == 0
+
+    configured_llm = LLM(provider=provider, model=model, max_retries=3, **provider_kwargs)
+    assert configured_llm._sync_client.max_retries == 3
+    assert configured_llm._async_client.max_retries == 3
+
+    per_client_llm = LLM(
+        provider=provider,
+        model=model,
+        sync_client_kwargs={"max_retries": 2},
+        async_client_kwargs={"max_retries": 4},
+        **provider_kwargs,
+    )
+    assert per_client_llm._sync_client.max_retries == 2
+    assert per_client_llm._async_client.max_retries == 4
+
+
 def test_wrapper_shim_backward_compatibility():
     """Verify that phoenix.evals.llm.wrapper continues to export all public symbols."""
     from phoenix.evals.llm.llm import (
