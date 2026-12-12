@@ -110,13 +110,16 @@ svg .chip {
   fill: var(--chip);
 }
 
-/* The pause control. Animations that run longer than five seconds need one. */
+/* The pause control. Animations that run longer than five seconds need one.
+   It scales with the drawing, so the empty corner that each diagram keeps for it
+   at its declared width still holds it when the docs column is narrower. */
 .toggle {
+  --toggle-size: min(26px, calc(100vw * 26 / var(--design-width, 680)));
   position: absolute;
   top: 0;
   right: 0;
-  width: 26px;
-  height: 26px;
+  width: var(--toggle-size);
+  height: var(--toggle-size);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -138,8 +141,8 @@ svg .chip {
   outline-offset: 1px;
 }
 .toggle svg {
-  width: 12px;
-  height: 12px;
+  width: calc(var(--toggle-size) * 12 / 26);
+  height: calc(var(--toggle-size) * 12 / 26);
   fill: currentColor;
 }
 :root[data-still] .toggle {

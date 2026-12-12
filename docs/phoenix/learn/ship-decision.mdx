@@ -9,11 +9,6 @@ A higher evaluation score doesn't tell you whether a change is ready for users. 
 
 You'll write a short decision note for the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) budget instruction, linking the tested versions, your evidence, and the next action. Another person should be able to follow why you chose to release it, limit its rollout, or hold it for more work.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-release-light-b2c78b3f4044.svg" alt="Review evidence against release requirements, choose a decision, and identify the next action." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-release-dark-2d6727e038c9.svg" alt="Review evidence against release requirements, choose a decision, and identify the next action." />
-</Frame>
-
 ## Before you start
 
 Keep your [experiment comparison](/docs/phoenix/learn/compare-experiments) open. You'll need the original and revised prompt, dataset version, and judge rubric used in those runs.
@@ -33,7 +28,10 @@ Apply the same requirements to both versions. If you haven't defined a response-
 In Phoenix, open both experiments together and select **Metrics** to review scores, latency, tokens, and estimated cost. Return to **Grid** to inspect the answers behind those numbers.
 
 <Frame caption="Open Metrics to compare the versions, then return to Grid to review individual answers.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-release-metrics-d1012924c310.gif" alt="Light-mode Phoenix walkthrough opening Metrics for the baseline and budget-rule experiments and returning to their answers in Grid." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Metrics opens for the baseline and budget-rule experiments, showing the budget_compliance_judge score, cost, latency, and token counts for each, then Grid returns to the answers" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/ship-decision-metrics.mp4" type="video/mp4" />
+    Metrics compares the baseline and budget-rule experiments, then Grid shows their answers
+  </video>
 </Frame>
 
 Use the findings from your earlier comparison to check:
@@ -45,7 +43,7 @@ Use the findings from your earlier comparison to check:
 A Harbor result adds evidence about the task and agent configuration it tested. The purchase exercise uses the original agent; it doesn't test the added budget instruction.
 
 <Accordion title="What does the recorded comparison support?">
-  The judge passed 3 of 6 original-agent attempts and all 6 revised-agent attempts. However, one revised answer praised an over-budget toy while asking the shopper to raise the limit. That pass needs review.
+  The judge passed 2 of 6 original-agent attempts and all 6 revised-agent attempts. A pass still needs review: read the passing answers too. For example, an answer can praise an over-budget toy while it asks the shopper to raise the limit.
 
   The dataset also contains only 3 dinosaur-shopping requests with different budgets. It doesn't cover other product categories or changing budgets during a conversation. Those gaps matter when deciding where to use the instruction.
 

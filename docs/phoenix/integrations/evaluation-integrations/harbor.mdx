@@ -4,14 +4,11 @@ description: "Record Harbor agent evaluations as Phoenix datasets, experiments, 
 keywords: ["harbor", "agent evaluation", "agent benchmark", "atif", "experiments"]
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 [Harbor](https://harborframework.com/) runs AI agents against tasks in sandboxed environments. Its Phoenix plugin records those jobs as versioned datasets and experiments. You can compare agents, models, and repetitions in Phoenix, then open the trace behind an individual score.
 
 Harbor remains responsible for running agents and verifiers. Phoenix stores and displays the resulting tasks, runs, rewards, errors, and traces. The plugin does not rerun tasks or calculate a replacement reward.
-
-<Frame caption="The plugin sits between Harbor and Phoenix. It creates the dataset and experiments at job start, then adds a run, its annotations, and its trace as each trial ends.">
-  <img className="block dark:hidden" src="/docs/phoenix/integrations/evaluation-integrations/images/harbor-phoenix-plugin-light.svg" alt="How the Phoenix plugin maps Harbor to Phoenix" />
-  <img className="hidden dark:block" src="/docs/phoenix/integrations/evaluation-integrations/images/harbor-phoenix-plugin-dark.svg" alt="How the Phoenix plugin maps Harbor to Phoenix" />
-</Frame>
 
 Recording a job in Phoenix gives you four things:
 
@@ -24,10 +21,7 @@ Recording a job in Phoenix gives you four things:
 
 A trial is one attempt by one agent at one task. Knowing its order of events explains what Phoenix receives.
 
-<Frame caption="One trial. The agent works in the sandbox first. Harbor copies tests/ in only after the agent stops, then the verifier inspects the sandbox and writes the rewards.">
-  <img className="block dark:hidden" src="/docs/phoenix/integrations/evaluation-integrations/images/harbor-trial-light.svg" alt="How a Harbor trial runs" />
-  <img className="hidden dark:block" src="/docs/phoenix/integrations/evaluation-integrations/images/harbor-trial-dark.svg" alt="How a Harbor trial runs" />
-</Frame>
+<Diagram name="harbor-trial-run" title="How one Harbor trial becomes a Phoenix experiment run" wide="680x206" narrow="340x532" version="e2da92952728b124" />
 
 A task is a directory with an `environment/`, an `instruction.md`, and a `tests/` folder. For each trial, Harbor:
 
@@ -37,6 +31,19 @@ A task is a directory with an `environment/`, an `instruction.md`, and a `tests/
 4. runs the verifier, which inspects the sandbox and writes its rewards to `reward.txt` or `reward.json`.
 
 The reward grades what the agent left behind in the sandbox, not what it said it did. The plugin copies those rewards into Phoenix unchanged and attaches the agent's trajectory as a trace, so a low score links to the steps that produced it.
+
+## Run each task k times
+
+An agent can pass a task once and fail it the next time. To measure that, run each task several times with Harbor's `-k` option (`n_attempts` in a job file). Each trial is a run in Phoenix, numbered as a repetition of the task's example.
+
+<Diagram name="harbor-pass-at-k" title="How Harbor runs k trials per task and scores each agent with pass@1 and pass@3" wide="680x276" narrow="340x528" version="6d9ee1921b907fca" />
+
+With a binary `reward`, two numbers summarize the job for each agent:
+
+- **pass@1** is the share of all trials whose reward is 1. In Phoenix, it is the mean `reward` of the experiment.
+- **pass@k** is the share of tasks that passed in at least one of their k trials.
+
+In the diagram, claude-code has the higher pass@1 (0.67 against 0.50), and codex has the higher pass@3 (1.00 against 0.75). To fail CI on these values, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci).
 
 ## When to use the plugin
 
@@ -50,7 +57,7 @@ Use the plugin when Harbor runs your benchmark and you want to:
 
 Omit the plugin when you want a Harbor-only job. Selecting the plugin makes Phoenix recording part of the job contract. A setup or result-write failure stops the job instead of continuing with unrecorded trials.
 
-To evaluate test cases that you write in code, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). For a step-by-step example, see [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests).
+To run Harbor jobs on each pull request and gate on pass@1 or pass@k, see [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To evaluate test cases that you write in code, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview). For a step-by-step example, see [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests).
 
 <Info>
 The integration requires Python 3.12 or newer, Harbor 0.21.0 or newer, and Phoenix server 15.0 or newer.
@@ -380,5 +387,6 @@ See [Skills](/docs/phoenix/integrations/developer-tools/skills) for supported ag
 
 ## Next steps
 
+- [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci): run Harbor jobs on each pull request and gate on pass@1 and pass@k.
 - [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
 - [Import ATIF trajectories](/docs/phoenix/tracing/how-to-tracing/importing-and-exporting-traces/importing-atif-trajectories): how Phoenix converts ATIF trajectories to traces.

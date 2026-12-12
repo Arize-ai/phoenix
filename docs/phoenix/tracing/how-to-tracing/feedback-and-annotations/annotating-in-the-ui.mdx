@@ -12,14 +12,10 @@ To annotate data in the UI, you first will want to setup a rubric for how to ann
 
 - Optimize the direction based on your goal: <br/>- **Maximize:** higher scores are better. (e.g. confidence, faithfulness) <br/>- **Minimize:** lower scores are better. (e.g. toxicity) <br/>- **None:** direction optimization does not apply. (e.g. refusal)
 
-<Frame caption="Different types of annotations change the way human annotators provide feedback">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/6c7b80dc-image.jpeg" alt="Annotation types include continuous values, categories, and free-form text" />
-</Frame>
-
 </Accordion>
 
 <Frame caption="Configure an annotation to guide how a user should input an annotation">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/55fe6610-image.jpeg" alt="Phoenix annotation configuration dialog with name, type, and category labels" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/feedback-and-annotations/annotation-config-2026-12.webp" alt="The New Annotation Config dialog in Settings, Annotations: the name helpfulness, a description, the Categorical type, the Maximize direction, and the categories helpful with score 1 and unhelpful with score 0" />
 </Frame>
 
 <Note>
@@ -29,7 +25,7 @@ Every Phoenix instance ships with a built-in `user_feedback` annotation config â
 ## Adding Annotations
 
 <Frame caption="Once annotations are configured, you can add them to your project to build out a custom annotation form">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/352ab698-image.jpeg" alt="Phoenix trace detail with a manual annotation form" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/feedback-and-annotations/annotate-form-2026-12.webp" alt="A support-agent trace with the Edit Annotations panel open beside the root span. The panel has a field for each annotation config of the project: resolution, customer-satisfaction set to 5, policy-adherence set to violates, and reviewer-feedback with a written comment." />
 </Frame>
 
 Once you have annotations configured, you can associate annotations to the data that you have traced. Click on the `Annotate` button and fill out the form to rate different steps in your AI application. 
@@ -50,7 +46,7 @@ Once an annotation has been provided, you can also add a reason to explain why t
 As annotations come in from various sources (annotators, evals), the entire list of annotations can be found under the `Annotations` tab. Here you can see the author, the annotator kind (e.g. was the annotation performed by a human, llm, or code), and so on. This can be particularly useful if you want to see if different annotators disagree.
 
 <Frame caption="You can view the annotations by different users, llms, and annotators">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/b79bd97c-image.jpeg" alt="Phoenix span annotations showing labels, scores, and annotators" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/feedback-and-annotations/annotations-table-2026-12.webp" alt="The Annotations section of a span in Table view: customer-satisfaction and reviewer-feedback from a human, and policy-adherence labeled violates by an LLM, each with its kind, label, score, and explanation" />
 </Frame>
 
 ## Exporting Traces with specific Annotation Values
@@ -58,7 +54,7 @@ As annotations come in from various sources (annotators, evals), the entire list
 Once you have collected feedback in the form of annotations, you can filter your traces by the annotation values to narrow down to interesting samples (e.x. llm spans that are incorrect). Once filtered down to a sample of spans, you can export your selection to a dataset, which in turn can be used for things like experimentation, fine-tuning, or building a human-aligned eval.
 
 <Frame caption="Narrow down your data to areas that need more attention or refinement">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/54c1dd55-image.jpeg" alt="Phoenix spans table with an annotation filter control" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/feedback-and-annotations/annotation-filter-2026-12.webp" alt="The Spans tab of the support-agent project filtered with annotations['policy-adherence'].label == 'violates', which lists only the root spans that the policy-adherence annotation labels as violating" />
 </Frame>
 
 ## Next steps

@@ -217,9 +217,12 @@
               },
               {
                 "group": "Evaluate in CI",
+                "root": "docs/phoenix/evaluation/integrations/overview",
                 "pages": [
+                  "docs/phoenix/evaluation/integrations/overview",
                   "docs/phoenix/evaluation/integrations/pytest",
-                  "docs/phoenix/evaluation/integrations/vitest-jest"
+                  "docs/phoenix/evaluation/integrations/vitest-jest",
+                  "docs/phoenix/evaluation/integrations/harbor-ci"
                 ]
               },
               {

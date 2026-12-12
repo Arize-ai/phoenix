@@ -3,16 +3,15 @@ title: "Test sandboxable agents with Harbor"
 description: "Run Wonder Toys in a fresh environment and verify the order it saved, then inspect the result in Phoenix."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 Changing an agent's model, prompt, or tools can improve some tasks and break others. In [Compare results and agent steps](/docs/phoenix/learn/compare-experiments), you compared versions on the same shopping requests. For tasks that change application data, a fair comparison also needs the same starting environment and checks of the completed work.
 
 [Harbor](https://docs.harborframework.com/) packages instructions, an isolated test environment (a **sandbox**), and code that checks the outcome (a **verifier**) into a reusable benchmark task. You'll start with one [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) purchase task and inspect its scores and agent trace in Phoenix. You can reuse that task to compare other agent configurations.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-harbor-light-75a25a36912d.svg" alt="Harbor starts a fresh Wonder Toys environment, runs the confirmed purchase request, and verifies saved order state. Phoenix records the rewards and agent trace." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-harbor-dark-05bce1c1e0e7.svg" alt="Harbor starts a fresh Wonder Toys environment, runs the confirmed purchase request, and verifies saved order state. Phoenix records the rewards and agent trace." />
-</Frame>
+<Diagram name="harbor-trial-run" title="How one Harbor trial becomes a Phoenix experiment run" wide="680x206" narrow="340x532" version="e2da92952728b124" />
 
 ## Before you start
 
@@ -142,5 +141,7 @@ Open their experiments in the same Phoenix dataset:
 If either result differs, investigate the task or verifier before trusting the agent's score. These checks can catch a test that passes everything or fails even a correct solution.
 
 When the reference solution passes and doing nothing fails, you have checked this task against known outcomes. To cover missing consent, cancellations, or stock shortages, add separate tasks with their own success criteria.
+
+One trial shows what the agent did once. The agent can act differently on the next run, so a check you rely on runs the task several times. In [Add critical checks to CI](/docs/phoenix/learn/ci-checks), the Harbor path runs this task 3 times on each pull request and fails the check unless every trial passes.
 
 You've now checked recommendations and a saved action. In [Decide whether a change is ready](/docs/phoenix/learn/ship-decision), you'll use your results and the cases you haven't tested to decide whether to release a change or keep testing.

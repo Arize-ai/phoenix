@@ -3,6 +3,8 @@ title: "Optimize Prompts Automatically"
 description: "Use Prompt Learning to generate an optimized prompt version from experiment feedback, then measure its accuracy."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 In Part 3, you fixed one error type by hand. Six other error types remain. To fix each one by hand takes much time.
 
 In this part, you use the Prompt Learning SDK to generate a new prompt version from your experiment results. At the end, you have Version 5 of the `support-classifier` prompt and you know its accuracy on the dataset.
@@ -19,9 +21,7 @@ Prompt Learning uses the feedback from your evaluations to write a better prompt
 Initial Prompt → Generate Outputs → Evaluate Results → Optimize Prompt → Repeat
 ```
 
-<Frame>
-  ![Prompt Learning workflow](https://storage.googleapis.com/arize-phoenix-assets/assets/images/Prompt%20Learning.jpg)
-</Frame>
+<Diagram name="prompt-learning-loop" title="How Prompt Learning writes a new prompt version from experiment feedback" wide="680x446" narrow="340x884" version="0ca4da5c89995c3e" />
 
 To learn how Prompt Learning works, see these resources:
 
@@ -45,8 +45,8 @@ The Version 4 experiment is the training data. Prompt Learning uses its outputs 
 
 Open the Version 4 experiment and copy the experiment ID.
 
-<Frame>
-  ![Experiment ID location](https://storage.googleapis.com/arize-phoenix-assets/assets/images/Screenshot%202025-12-04%20at%203.13.06%E2%80%AFPM.png)
+<Frame caption="The action menu of an experiment row copies its experiment ID">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/tutorial/experiments-copy-experiment-id-2026-12.webp" alt="Experiments tab of support-query-dataset with the action menu of the support-classifier-v4 row open and Copy experiment ID highlighted" />
 </Frame>
 
 <Tabs>
@@ -181,8 +181,8 @@ This code uses `support_query_dataset` and the evaluators from [Test Prompts at 
   </Tab>
 </Tabs>
 
-<Frame>
-  ![Optimized prompt experiment results](https://storage.googleapis.com/arize-phoenix-assets/assets/images/Screenshot%202025-12-07%20at%2011.25.58%E2%80%AFPM.png)
+<Frame caption="The optimized prompt experiment has the highest scores of the four experiments">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/tutorial/experiments-list-optimized-2026-12.webp" alt="Experiments tab of support-query-dataset with four experiments. The evaluator scores are 0.82 for support-classifier-optimized, 0.74 for support-classifier-v4, 0.61 for support-classifier-v3 and 0.53 for the baseline" />
 </Frame>
 
 **The accuracy of the optimized prompt is 82%.**

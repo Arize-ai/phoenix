@@ -7,7 +7,7 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 Your application creates a span for each operation, and exports each span to the Phoenix server over OTLP after the span ends.
 
-<Diagram name="otlp-export" title="How spans travel from your app to Phoenix over OTLP" wide="680x252" narrow="340x552" version="5af8960c0b9074a4" />
+<Diagram name="otlp-export" title="How spans travel from your app to Phoenix over OTLP" wide="680x252" narrow="340x552" version="65b38a266508a06e" />
 
 A span is open while its operation runs. A parent span ends after its child spans, so Phoenix usually receives the child spans before the root span.
 

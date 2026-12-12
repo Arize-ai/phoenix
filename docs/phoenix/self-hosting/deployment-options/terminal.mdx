@@ -17,9 +17,21 @@ Running Phoenix through your terminal is the fastest way to get Phoenix up and r
 
     `phoenix serve`
 
-    This will launch Phoenix locally and make the application available in your browser. It should look something like this:
+    Phoenix starts locally. At startup it prints its configuration and the addresses it listens on. The end of that output looks like this:
 
-    <Frame><img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/local_phoenix_start.jpeg" alt="Local Phoenix Start" /></Frame>
+    ```text
+    ── 🌐 Server ────────────────────────────────────────────────────────
+      Web UI              http://127.0.0.1:6006
+      REST API            http://127.0.0.1:6006/v1
+      GraphQL API         http://127.0.0.1:6006/graphql
+      MCP server          http://127.0.0.1:6006/mcp
+
+    ━━ 📡 Tracing — send traces here ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      ▶ OTLP over gRPC    http://127.0.0.1:4317
+      ▶ OTLP over HTTP    http://127.0.0.1:6006/v1/traces
+
+    🚀 Phoenix is up and running — open http://127.0.0.1:6006 to get started.
+    ```
   </Step>
 
   <Step title={<span className="step-title">Open Phoenix UI</span>}>

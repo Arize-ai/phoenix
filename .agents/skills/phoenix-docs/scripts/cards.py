@@ -6,7 +6,8 @@
 """Generate, publish and link the art behind docs <Card img> slots and page banners.
 
 The manifest (assets/cards/cards.toml) is the source of truth. Each table in
-it is one 1200x675 AVIF, published at a path that follows from its art:
+it is one AVIF (a 1200x675 card or a 1600x320 banner), published at a path that
+follows from its art:
 
     docs-cards/integrations/<logo>.avif          integrations/openai.avif
     docs-cards/integrations/<logo>-<badge>.avif  integrations/openai-evals.avif
@@ -14,10 +15,10 @@ it is one 1200x675 AVIF, published at a path that follows from its art:
     docs-cards/banners/<page>.avif               banners/settings-sandboxes.avif
 
 Paths never change, so docs link them once. Each object carries a fingerprint
-of its spec, logo files and card_design.py (for a banner, also banner_design.py)
-in its GCS metadata.
+of its spec, logo files and card_design.py (for a banner, also banner_design.py
+and its palette's colors) in its GCS metadata.
 
-    ./cards.py render [CARD ...] [--sheet]    # render locally for review
+    ./cards.py render [CARD ...] [--sheet] [--palettes]  # render locally for review
     ./cards.py status [--check]               # manifest vs. GCS vs. MDX drift
     ./cards.py push [CARD ...] [--replace]    # upload new cards; --replace changed ones
     ./cards.py relink [CARD ...] [--dry-run]  # swap legacy <Card img> URLs for cards
@@ -62,6 +63,7 @@ MANIFEST = ASSETS / "cards.toml"
 LOGOS = ASSETS / "logos"
 REPO = SKILL.parents[2]
 DOCS = REPO / "docs"
+STYLE = DOCS / "style.css"
 PLATFORM_ICONS = REPO / "js/app/src/components/core/icon/Icons.tsx"
 CACHE = Path.home() / ".cache" / "phoenix-docs-cards"
 
@@ -69,6 +71,10 @@ BUCKET = "arize-phoenix-assets"
 PREFIX = "assets/images/docs-cards"
 PUBLIC = f"https://storage.googleapis.com/{BUCKET}/{PREFIX}"
 SECTIONS = ("integrations", "topics", "banners")
+# The palette cards are drawn in; card_design.py holds its colors.
+CARD_PALETTE = "graphite"
+# Roles that carry meaning must stand out from the ground (WCAG 1.4.11).
+MIN_CONTRAST = {"ink": 4.5, "secondary": 3.0, "focal": 3.0}
 # Overview pages list many brands side by side; there a qualifier only adds
 # noise, so cards show the plain brand mark.
 INDEX_PAGES = ("phoenix/integrations.mdx",)
@@ -144,10 +150,56 @@ def _replacements(items: list, where: str) -> tuple[Replacement, ...]:
     return tuple(out)
 
 
+def token_colors() -> set[str]:
+    """Colors a palette may use: the docs' neutral ramp, page grounds and accents."""
+    css = STYLE.read_text()
+    ramp = re.findall(r"--gray-\d+:[^;]*;\s*/\*\s*(#[0-9A-Fa-f]{6})", css)
+    tokens = re.findall(r"--px-(?:bg|accent|accent-bg|on-accent):\s*(#[0-9A-Fa-f]{6})", css)
+    return {c.upper() for c in ramp + tokens}
+
+
+def contrast(a: str, b: str) -> float:
+    def luminance(color: str) -> float:
+        channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def load_palettes(raw: dict) -> dict[str, dict[str, str]]:
+    """Banner palettes: each gives every card color role a docs token color."""
+    palettes = {}
+    allowed = token_colors()
+    for name, colors in raw.items():
+        colors = {role: color.upper() for role, color in colors.items()}
+        if set(colors) != set(banners.ROLES):
+            sys.exit(f"cards.toml: palettes.{name} needs exactly {', '.join(banners.ROLES)}")
+        if stray := sorted(set(colors.values()) - allowed):
+            sys.exit(f"cards.toml: palettes.{name} uses {stray}, not docs tokens in docs/style.css")
+        for role, minimum in MIN_CONTRAST.items():
+            ratio = contrast(colors[role], colors["ground"])
+            if ratio < minimum:
+                sys.exit(f"cards.toml: palettes.{name} {role} is {ratio:.1f}:1 on the ground")
+        palettes[name] = colors
+    cards_own = {role: color.upper() for role, color in banners.ROLES.items()}
+    if palettes.get(CARD_PALETTE) != cards_own:
+        sys.exit(f"cards.toml: palettes.{CARD_PALETTE} must match the colors in card_design.py")
+    return palettes
+
+
+def palette_for(key: str, palettes: dict[str, dict[str, str]]) -> str:
+    """A page's palette, picked from its key so it never changes when banners are added."""
+    names = sorted(palettes)
+    return names[int(hashlib.sha256(key.encode()).hexdigest(), 16) % len(names)]
+
+
 def load_cards() -> dict[str, Card]:
     raw = tomllib.loads(MANIFEST.read_text())
-    if set(raw) - set(SECTIONS):
-        sys.exit(f"cards.toml: unknown sections {sorted(set(raw) - set(SECTIONS))}")
+    if set(raw) - {*SECTIONS, "palettes"}:
+        sys.exit(f"cards.toml: unknown sections {sorted(set(raw) - {*SECTIONS, 'palettes'})}")
+    palettes = load_palettes(raw.get("palettes", {}))
     cards = {}
     for key, entry in raw.get("integrations", {}).items():
         path = f"integrations/{key}"
@@ -178,7 +230,7 @@ def load_cards() -> dict[str, Card]:
         if not re.fullmatch(KEY, key):
             sys.exit(f"cards.toml: {path}: banner keys are the page path in kebab-case")
         art = [k for k in ("motif", "logo", "marks") if k in entry]
-        extra = set(entry) - {"title", "motif", "logo", "marks"}
+        extra = set(entry) - {"title", "motif", "logo", "marks", "palette"}
         if len(art) != 1 or extra or not entry.get("title"):
             sys.exit(f"cards.toml: {path} takes a title and one of motif, logo or marks")
         if "marks" in entry and not 2 <= len(entry["marks"]) <= 6:
@@ -186,8 +238,21 @@ def load_cards() -> dict[str, Card]:
         if entry.get("motif") and entry["motif"] not in banners.BANNER_MOTIFS:
             sys.exit(f"cards.toml: {path}: no motif {entry['motif']!r}")
         title = entry.pop("title")
-        cards[path] = Card(path, {"id": path, "template": "banner", **entry}, replaces, title)
+        palette = entry.pop("palette", None) or palette_for(key, palettes)
+        if palette not in palettes:
+            sys.exit(f"cards.toml: {path}: no palette {palette!r} (have {', '.join(palettes)})")
+        spec = {"id": path, "template": "banner", **entry, "colors": palettes[palette]}
+        cards[path] = Card(path, spec, replaces, title)
     return cards
+
+
+def manifest_palettes() -> dict[str, dict[str, str]]:
+    return load_palettes(tomllib.loads(MANIFEST.read_text()).get("palettes", {}))
+
+
+def in_palette(card: Card, colors: dict[str, str]) -> Card:
+    """The same art in another palette, for review only: cards publish in graphite."""
+    return Card(card.path, card.spec | {"colors": colors}, card.replaces, card.title)
 
 
 def select(cards: dict[str, Card], names: list[str]) -> list[Card]:
@@ -298,6 +363,8 @@ def render(card: Card) -> Path:
         svg = datasets.compose(card.spec)
     else:
         svg = design.compose(card.spec, marks)
+    if card.spec["template"] != "banner" and "colors" in card.spec:
+        svg = banners.paint(svg, card.spec["colors"])
     png = resvg_py.svg_to_bytes(svg_string=svg, skip_system_fonts=True)
     img = Image.open(io.BytesIO(bytes(png))).convert("RGB")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -406,16 +473,24 @@ def is_index(path: Path) -> bool:
 def cmd_render(args: argparse.Namespace) -> None:
     cards = select(load_cards(), args.names)
     out = Path(args.out)
-    paths = []
-    for card in cards:
-        path = out / f"{card.path}.avif"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(render(card), path)
-        paths.append((card, path.relative_to(out)))
-        print(f"{path.stat().st_size / 1024:6.1f} KB  {path}")
+    palettes = manifest_palettes()
+    # Without --palettes, each card renders as published; with it, in every palette.
+    variants = [(n, colors) for n, colors in sorted(palettes.items())] if args.palettes else [None]
+    sections = []
+    for variant in variants:
+        paths = []
+        for card in cards:
+            if variant:
+                card = in_palette(card, variant[1])
+            path = out / (variant[0] if variant else "") / f"{card.path}.avif"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(render(card), path)
+            paths.append((card, path.relative_to(out)))
+            print(f"{path.stat().st_size / 1024:6.1f} KB  {path}")
+        sections.append((variant[0] if variant else None, paths))
     if args.sheet:
         sheet = out / "sheet.html"
-        sheet.write_text(contact_sheet(paths))
+        sheet.write_text(contact_sheet(sections, palettes))
         print(f"\nsheet: {sheet}")
 
 
@@ -756,25 +831,40 @@ def cmd_logo(args: argparse.Namespace) -> None:
     print(f"wrote {dest.relative_to(REPO)} (ink density {mark.density:.2f})")
 
 
-def contact_sheet(paths: list[tuple[Card, Path]]) -> str:
+def contact_sheet(
+    sections: list[tuple[str | None, list[tuple[Card, Path]]]], palettes: dict[str, dict[str, str]]
+) -> str:
     """Review page: cards at 4- and 2-column widths and banners at desktop and phone
-    widths, on both docs themes."""
-    tiles = [(c, p) for c, p in paths if not c.path.startswith("banners/")]
-    heroes = [(c, p) for c, p in paths if c.path.startswith("banners/")]
+    widths, on both docs themes, once per palette rendered."""
+    names = {tuple(sorted(c.items())): n for n, c in palettes.items()}
 
-    def grid(items: list, cols: int, width: int, label: str) -> str:
+    def caption(card: Card) -> str:
+        if not card.path.startswith("banners/"):
+            return card.path
+        own = names.get(tuple(sorted(card.spec["colors"].items())), "")
+        return f"{card.path} · {own}"
+
+    def grid(items: list, width: int, label: str) -> str:
         if not items:
             return ""
         figs = "".join(
-            f'<figure><img src="{p}" alt=""><figcaption>{c.path}</figcaption></figure>'
+            f'<figure><img src="{p}" alt=""><figcaption>{caption(c)}</figcaption></figure>'
             for c, p in items
         )
         return f'<h2>{label}</h2><div class="g" style="--w:{width}px">{figs}</div>'
 
-    grids = grid(tiles, 4, 158, "Cards · 4 columns · 158px")
-    grids += grid(tiles, 2, 334, "Cards · 2 columns · 334px")
-    grids += grid(heroes, 1, 689, "Banners · desktop · 689px")
-    grids += grid(heroes, 1, 350, "Banners · phone · 350px")
+    def grids(palette: str | None, paths: list[tuple[Card, Path]]) -> str:
+        tiles = [(c, p) for c, p in paths if not c.path.startswith("banners/")]
+        heroes = [(c, p) for c, p in paths if c.path.startswith("banners/")]
+        tag = f"{palette} · " if palette else ""
+        return (
+            grid(tiles, 158, f"{tag}Cards · 4 columns · 158px")
+            + grid(tiles, 334, f"{tag}Cards · 2 columns · 334px")
+            + grid(heroes, 689, f"{tag}Banners · desktop · 689px")
+            + grid(heroes, 350, f"{tag}Banners · phone · 350px")
+        )
+
+    body = "".join(grids(palette, paths) for palette, paths in sections)
     return f"""<!doctype html><meta charset="utf-8"><title>Card sheet</title>
 <style>
 body{{margin:0;font:14px system-ui}}
@@ -788,8 +878,8 @@ figure{{margin:0;background:var(--card);border:1px solid var(--line);border-radi
 overflow:hidden}}img{{display:block;width:100%}}
 figcaption{{padding:12px 14px;font-weight:600;color:var(--title);overflow-wrap:anywhere}}
 </style>
-<section class="dark"><h1>Docs dark theme</h1>{grids}</section>
-<section class="light"><h1>Docs light theme</h1>{grids}</section>"""
+<section class="dark"><h1>Docs dark theme</h1>{body}</section>
+<section class="light"><h1>Docs light theme</h1>{body}</section>"""
 
 
 def main() -> None:
@@ -802,6 +892,9 @@ def main() -> None:
     p.add_argument("names", nargs="*")
     p.add_argument("--out", default=str(CACHE / "out"))
     p.add_argument("--sheet", action="store_true", help="also write a review page")
+    p.add_argument(
+        "--palettes", action="store_true", help="render each card in every palette, for review"
+    )
     p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("status", help="report drift between manifest, GCS and MDX")

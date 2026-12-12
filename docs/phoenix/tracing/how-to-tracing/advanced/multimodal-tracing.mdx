@@ -3,12 +3,6 @@ title: "Capture Multimodal Traces"
 description: "Phoenix supports displaying images that are included in LLM traces."
 ---
 
-
-
-<Frame>
-      <img src="https://arize.com/wp-content/uploads/2024/08/multimodal_gallery.gif" alt="Viewing multimodal trace content in the Phoenix gallery"/>
-</Frame>
-
 ## To view images in Phoenix
 
 1. [Connect to a Phoenix instance](/docs/phoenix/get-started)
@@ -20,7 +14,7 @@ description: "Phoenix supports displaying images that are included in LLM traces
 ## Example
 
 ```bash
-pip install -q "arize-phoenix>=4.29.0" openinference-instrumentation-openai openai
+pip install -q arize-phoenix openinference-instrumentation-openai openai
 ```
 
 ```python
@@ -62,7 +56,7 @@ response = client.chat.completions.create(
         {
           "type": "image_url",
           "image_url": {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dd/Gfp-wisconsin-madison-the-nature-boardwalk.jpg/2560px-Gfp-wisconsin-madison-the-nature-boardwalk.jpg",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Meadow_boardwalk_4574.jpg/1280px-Meadow_boardwalk_4574.jpg",
           },
         },
       ],
@@ -74,8 +68,8 @@ response = client.chat.completions.create(
 
 You should see your image appear in Phoenix:
 
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/cd6e069b-image.jpeg" alt="Phoenix trace detail displaying an image passed to an OpenAI model" />
+<Frame caption="The LLM span shows the image from the user message, next to the question and the model's answer.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/how-to-tracing/advanced/multimodal-image-span-2026-12.webp" alt="A ChatCompletion span in Phoenix: the user message asks What's in this image? and shows a photo of a wooden boardwalk through tall grass, and the assistant message describes the photo" />
 </Frame>
 
 ## Next steps

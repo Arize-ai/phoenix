@@ -667,6 +667,16 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   border-radius: var(--px-radius-lg);
 }
 
+/* Page banners: the generated art that opens a page. A short strip keeps the
+   heading and first steps near the top. `cover` holds every banner to the
+   strip whatever its canvas; the art is centred with empty margins, so the
+   crop removes only ground. */
+img[src*='/docs-cards/banners/'] {
+  width: 100%;
+  aspect-ratio: 5 / 1;
+  object-fit: cover;
+}
+
 .accordion.accordion,
 .accordion-group.accordion-group {
   border-radius: var(--px-radius-lg);

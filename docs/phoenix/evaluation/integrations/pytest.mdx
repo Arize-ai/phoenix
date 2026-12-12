@@ -5,15 +5,15 @@ sidebarTitle: "pytest"
 
 The Phoenix pytest plugin records your pytest tests in Phoenix. Each run of the tests is an experiment, and a failed test fails the CI job.
 
-For TypeScript, see [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To test agents in sandboxed tasks, see [Harbor](/docs/phoenix/integrations/evaluation-integrations/harbor). To run one task and the same evaluators on all examples of a dataset, use [`run_experiment`](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments).
+For TypeScript, see [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To test an agent's work in sandboxed tasks with k trials per task, see [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To run one task and the same evaluators on all examples of a dataset, use [`run_experiment`](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview).
 
 ## Requirements
 
-- `arize-phoenix-client` 3.0.0 or later, with the `pytest` extra
+- `arize-phoenix-client` with the `pytest` extra
 - Phoenix server 15.0.0 or later
 
 ```bash
-pip install "arize-phoenix-client[pytest]>=3.0.0"
+pip install "arize-phoenix-client[pytest]"
 ```
 
 pytest loads the plugin automatically. To use evaluators from `arize-phoenix-evals`, install `arize-phoenix-client[pytest,evals]`.
@@ -110,7 +110,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "arize-phoenix-client[pytest]>=3.0.0"
+      - run: pip install "arize-phoenix-client[pytest]"
       - run: pytest tests/evals
         env:
           PHOENIX_ENDPOINT: ${{ secrets.PHOENIX_ENDPOINT }}
@@ -234,3 +234,4 @@ With `pytest-xdist` (`pytest -n`), a run records one experiment.
 
 - [Monitor project evaluators](/docs/phoenix/evaluation/project-evaluators/monitor): the status and results of the evaluators on your live traffic.
 - [Evaluate in CI with Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest): the same tests in TypeScript.
+- [Evaluate agents in CI with Harbor](/docs/phoenix/evaluation/integrations/harbor-ci): sandboxed agent tasks, gated on pass@1 and pass@k.

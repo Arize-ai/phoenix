@@ -198,7 +198,9 @@ AGENT span                         (agent.name = "research-assistant")
 
 Each level has its own kind, its own attributes, and its own rendering in the Phoenix UI. The combination is what makes agent behavior legible.
 
-![Trace in Phoenix from the OpenAI Agents SDK example, showing agent, chain, tool, and LLM spans nested together](https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/concepts/otel/agent-trace.png)
+<Frame caption="An agent trace in Phoenix, with a different icon for each span kind">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/tracing/concepts-tracing/otel-openinference/agent-trace-tree-2026-12.webp" alt="A support-agent trace. Under the AGENT span are an LLM span, a RETRIEVER span named search_policy_docs with an EMBEDDING span under it, a TOOL span named lookup_order, and a second LLM span. The agent span's input and output show on the right." />
+</Frame>
 
 ---
 

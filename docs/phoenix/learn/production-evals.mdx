@@ -3,16 +3,15 @@ title: "Evaluate new runs and update tests"
 description: "Evaluate new agent runs with a project evaluator, review the results in Phoenix, and improve your next test set."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 [CI](/docs/phoenix/learn/ci-checks) helps protect the requirements you've already tested, but users can send requests your test set doesn't cover. To find those gaps, you need to review new application runs and bring useful examples back into your tests.
 
 You'll add your budget judge to the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) project as a [project evaluator](/docs/phoenix/evaluation/project-evaluators/overview), so Phoenix judges each new run. Then you'll review a judgment in Phoenix and decide which examples belong in your next test set.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-production-light-1add2c4bfd8e.svg" alt="Score captured requests, review their judgments, and add useful cases to the next dataset version." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-production-dark-7713d2eb1418.svg" alt="Score captured requests, review their judgments, and add useful cases to the next dataset version." />
-</Frame>
+<Diagram name="project-evaluator-to-dataset" title="A project evaluator judges new runs, and reviewed failures go back into the dataset" wide="680x290" narrow="340x514" version="253cfbf6a5affd31" />
 
 ## Before you start
 
@@ -35,7 +34,7 @@ A project evaluator runs your judge in Phoenix on each new run. It judges only t
 7. Under **Map Prompt Variables**, set `request` to `input` and `response` to `output`. These are the request and the answer on the top span.
 
 <Frame caption="Map the rubric's placeholders to the request and answer on the top span. The right side shows the values for a recent run.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/budget-judge-mapping.webp" alt="The Map Prompt Variables section with request mapped to input and response mapped to output, beside the resolved shopper request and answer of a Wonder Toys run" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/production-evals-mapping-2026-12.webp" alt="The Map Prompt Variables section with request mapped to input and response mapped to output, beside the resolved shopper request and answer of a Wonder Toys run" />
 </Frame>
 
 8. Select **Test all** to try the judge on recent runs. Phoenix doesn't save these test results.
@@ -65,7 +64,10 @@ Shortly after the run completes, the evaluator attaches its judgment to the top 
 - Compare the judgment with the shopper's request and the agent's answer in **Input** and **Output** below.
 
 <Frame caption="Open Annotations on the root span to inspect the LLM judgment and its explanation.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-production-review-55485e7cbebc.gif" alt="Light-mode Phoenix walkthrough opening the root span’s Annotations view and inspecting its budget_compliance_judge label and explanation." />
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the root Wonder Toys span, Annotations opens in Table view and shows the budget_compliance_judge annotation marked LLM with a pass label and its explanation, then the view scrolls to the request and answer" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/learn/production-review.mp4" type="video/mp4" />
+    The root span's Annotations table shows the budget_compliance_judge label and explanation
+  </video>
 </Frame>
 
 Check the label against your [budget criteria](/docs/phoenix/learn/choose-evals):

@@ -6,12 +6,7 @@ description: Use the phoenix client to capture end-user feedback
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-<Info>
-This assumes annotations as of `arize-phoenix>=9.0.0`.
-
-</Info>
-
-<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="1cba0658be3de651" />
+<Diagram name="feedback-span-id" title="How user feedback reaches the span it rates" wide="680x244" narrow="340x476" version="41fd3f8bbf743447" />
 
 The frontend sends a question to the backend. The backend runs a traced call and exports its spans to Phoenix. While the root span of the call is active, the backend reads its span ID from OpenTelemetry and returns it with the answer. Later, the user rates the answer, and the frontend sends the feedback back with the same span ID. The backend logs the feedback to Phoenix as a span annotation. Phoenix attaches the annotation to the span that has that span ID.
 

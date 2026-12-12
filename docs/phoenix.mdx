@@ -24,8 +24,11 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
   <Tab title="Tracing" icon="telescope">
 
-    <Frame caption="Tracing in Phoenix">
-      <video src="https://storage.googleapis.com/arize-assets/phoenix/assets/videos/tracing_realtime.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop playsInline />
+    <Frame caption="One run of a support agent, step by step">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="A trace from the support-agent project opens from the traces table. Its span tree shows the model calls and tool calls of the run. The issue_refund tool span shows a PaymentGatewayTimeout error, and the last model call shows the messages that the agent sent." width="100%">
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/trace-a-run.mp4" type="video/mp4" />
+        A trace of a support agent opens from the traces table, then a failed tool call and a model call are selected
+      </video>
     </Frame>
 
     A trace records one run of your application step by step: model calls, retrieval, tool calls, and your own code. Use traces to find where a run went wrong and where its time and tokens went. Phoenix receives traces over OpenTelemetry (OTLP), with auto-instrumentation for popular frameworks, model providers, and languages.
@@ -40,7 +43,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
     <Frame caption="New traces of a support agent, evaluated by its project evaluators, at six times speed">
       <video controls autoPlay muted loop playsInline preload="metadata" aria-label="New traces from the support-agent project arrive at the top of the traces table, and their response-length, cites-policy, and correctness scores fill in a few seconds later" width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/evaluate-live-traffic.mp4" type="video/mp4" />
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/evaluate-live-traffic-16x10.mp4" type="video/mp4" />
         New traces from the support-agent project arrive and are evaluated by its project evaluators
       </video>
     </Frame>
@@ -56,7 +59,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
   <Tab title="Experiments" icon="flask">
 
     <Frame caption="Two versions of a docs assistant's prompt, compared on the same dataset">
-      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/compare-experiments-2026-12.webp" alt="The compare view of prompt v1 and prompt v2 on the docs-assistant-qa dataset. Faithfulness rises from 0.58 to 0.95. The example shown is one where v1 invents a burst add-on, which the judge labels unfaithful, and v2 answers from the documentation excerpts." />
     </Frame>
 
     An experiment runs one version of your application over every example in a dataset and evaluates each output. Compare two experiments to see how much a prompt or model change moved each score, and which examples it fixed or broke.
@@ -87,7 +90,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
   <Tab title="CI tests" icon="list-check">
 
     <Frame caption="Six test runs of a support agent, recorded as experiments">
-      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
+      <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/home/ci-test-runs-2026-12.webp" alt="The Experiments tab of the support-agent-regression dataset after six test runs, with charts of the pass rate, the cites-policy score, and the latency of each run, above a table of the six experiments" />
     </Frame>
 
     Run your evaluations as pytest, Vitest, or Jest tests in CI. Phoenix records each test run as an experiment on a dataset, so you see whether a change raised or lowered the scores. A failed test fails the CI job.
@@ -101,7 +104,7 @@ In addition to Phoenix, Arize offers Arize AX, a managed enterprise platform bui
 
     <Frame caption="PXI finding what a support agent's failed answers have in common">
       <video controls autoPlay muted loop playsInline preload="metadata" aria-label="On the support-agent project, a user asks PXI which answers failed correctness. PXI runs two queries, then reports 28 incorrect answers from 13 questions in three patterns and suggests a fix." width="100%">
-        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-investigates.mp4" type="video/mp4" />
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/home/pxi-investigates-16x10.mp4" type="video/mp4" />
         PXI answers a question about the failed answers of a support agent
       </video>
     </Frame>

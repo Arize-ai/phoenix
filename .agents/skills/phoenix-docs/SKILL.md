@@ -55,6 +55,8 @@ Never commit images or videos to `docs/`: binary files stay in git history after
 - Upload with `gcloud storage cp --no-clobber --cache-control="public, max-age=3600"`. To change a published file, upload it under a new name and update the link, so that no cache serves the old file.
 - Link it as `https://storage.googleapis.com/arize-phoenix-assets/<path>`.
 
+[references/screenshots.md](references/screenshots.md) gives the capture standard (size, theme, data, privacy, embed markup and review). Read it before you add or recapture product media.
+
 ## Card images and page banners
 
 Card art (`<Card img>`) and page banners (the image that opens a page) are generated, never hand-made.

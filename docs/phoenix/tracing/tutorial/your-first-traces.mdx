@@ -61,12 +61,8 @@ First, install the dependencies and configure OpenTelemetry to send traces to Ph
 
   <Tab title="Python" icon="python">
     ```bash
-    pip install "arize-phoenix-otel>=0.16.0" arize-phoenix-client openai openinference-instrumentation-openai numpy
+    pip install arize-phoenix-otel arize-phoenix-client openai openinference-instrumentation-openai numpy
     ```
-
-    <Note>
-    `arize-phoenix-otel` **0.16.0+** is required to import `SpanAttributes` and the OpenInference context managers directly from `phoenix.otel`. On older versions, import them from `openinference.instrumentation` and `openinference.semconv.trace` instead.
-    </Note>
   </Tab>
 </Tabs>
 
@@ -193,7 +189,12 @@ It will also give us observability into the final generation stage. How was the 
 
 **In Phoenix, you'll see:**
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/classification-trace.mp4" />
+<Frame caption="The classification trace: the LLM span shows the prompt and the JSON category that the model returns.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the classification trace in Phoenix and select its LLM span to see the prompt and the JSON output" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/classification-trace.mp4" type="video/mp4" />
+    Open the trace, select the doGenerate span, and read the classification output.
+  </video>
+</Frame>
 
 # Tracing Tool Calls
 
@@ -302,7 +303,12 @@ When your LLM calls tools, those executions are automatically traced as child sp
 
 **In Phoenix, you'll see:**
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/tool-call.mp4" />
+<Frame caption="The tool call trace: the first LLM call asks for lookupOrderStatus, the tool span returns the order, and the second LLM call writes the answer.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the tool call trace in Phoenix and step through the LLM span, the tool span and the second LLM span" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/tool-call.mp4" type="video/mp4" />
+    Open the trace, then select the first LLM span, the ai.toolCall span and the second LLM span.
+  </video>
+</Frame>
 
 1. **LLM Span**: Model decides to call `lookupOrderStatus`
 2. **Tool Span**: Shows the tool name, input (`orderId`), and output
@@ -360,7 +366,12 @@ For RAG, trace both the embedding calls and the generation call. Each `embed` ca
 
 **In Phoenix, you'll see:**
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/rag-initial.mp4" />
+<Frame caption="The RAG trace: the embedding spans for the FAQ entries and the query, then the LLM span with the retrieved context in its system prompt.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the RAG pipeline trace in Phoenix, select an embedding span, then the LLM span with the retrieved context" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/rag-initial.mp4" type="video/mp4" />
+    Open the rag-pipeline trace, select an embedding span, then open the LLM span and expand the system prompt.
+  </video>
+</Frame>
 
 The generation span shows the retrieved context in the system prompt, so you can immediately see if retrieval found the right documents.
 
@@ -469,7 +480,12 @@ The code may prompt for feedback on each response - you can skip this for now (p
 
 Open Phoenix at [http://localhost:6006](http://localhost:6006). You'll see 7 `support-agent` traces - one for each query.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/final-first.mp4" />
+<Frame caption="The support agent traces: a FAQ query with its classification and retrieved context, then the ORD-99999 query where the tool returns an error.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Browse the support agent traces in Phoenix and inspect the classification, the retrieved context and a failed order lookup" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/final-first.mp4" type="video/mp4" />
+    Open a FAQ trace to see its classification and context, then open the ORD-99999 trace and select the ai.toolCall span.
+  </video>
+</Frame>
 
 Click into any trace to see the full execution tree. Let's look at two interesting cases:
 

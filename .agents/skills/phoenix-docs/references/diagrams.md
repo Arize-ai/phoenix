@@ -59,7 +59,7 @@ Space is part of the design. A diagram that is correct but cramped looks unfinis
 - One loop of 8 to 12 seconds, then a hold of about 2.5 seconds on the last frame. The last frame shows the complete idea, because readers with reduced motion see only that frame.
 - A moving item follows a gutter or a connector. It never passes over text or another chip, even for a moment. Plan its path when you plan the layout.
 - `update(t)` must be a pure function of `t`. Do not use timers, CSS transitions, or state kept between frames. Stills then match what readers see.
-- The runtime adds a pause control in the top-right corner. Keep that corner empty, and move content down in a layout where it would overlap.
+- The runtime adds a 26 px pause control in the top-right corner. It scales with the drawing when the docs column is narrower than the declared width (about 528 px at a 1280 px window). Keep the top-right 30 × 30 px of each layout empty, kickers included, and move content down in a layout where it would overlap.
 
 ## Accessibility
 

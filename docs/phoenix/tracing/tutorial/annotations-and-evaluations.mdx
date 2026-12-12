@@ -37,7 +37,12 @@ Human annotation is how we build that understanding. By manually reviewing trace
 
 Navigate to **Settings → Annotations** in Phoenix to create annotation types. We'll create a simple config for us to label our support agent helpfulness.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/config.mp4" />
+<Frame caption="Create the helpfulness annotation config with the categories helpful and unhelpful.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Create a categorical annotation config named helpfulness in Phoenix settings" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/config.mp4" type="video/mp4" />
+    In Settings, Annotations, create a categorical config named helpfulness with the values helpful (1) and unhelpful (0).
+  </video>
+</Frame>
 
 Here's a breakdown of the different annotation configurations.
 
@@ -49,7 +54,12 @@ Here's a breakdown of the different annotation configurations.
 
 ## Annotate in the UI
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/annotations.mp4" />
+<Frame caption="Annotate the ORD-99999 trace as unhelpful and add an explanation.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Annotate a support agent trace as unhelpful in Phoenix and add an explanation" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/annotations.mp4" type="video/mp4" />
+    Open the ORD-99999 trace, select Annotate this span, set helpfulness to unhelpful, add an explanation and save.
+  </video>
+</Frame>
 
 Open a trace → click **Annotate** → fill out the form.
 
@@ -494,7 +504,12 @@ Now you have a complete debugging workflow:
 
 This tells you exactly _why_ a trace failed, not just _that_ it failed.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/evals-vew.mp4" />
+<Frame caption="The ORD-99999 trace: the ai.toolCall span has the annotation tool_result = error, because the order is not in the database.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the unhelpful ORD-99999 trace in Phoenix and read the tool_result annotation on its tool span" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/evals-vew.mp4" type="video/mp4" />
+    Open the ORD-99999 trace, select the ai.toolCall span, and show its annotations as a table.
+  </video>
+</Frame>
 
 For this example, we see that the agent gives an unhelpful answer to the user regarding their order number. We can quickly check the tool span to see that the order number ORD-99999 simply isn't in the order database! Automated evals make it really fast to pinpoint root cause errors for our annotations, because they can dive deep into the trace and span data much faster than humans can!
 

@@ -68,6 +68,7 @@
   function init({ duration, hold = 2.5, build }) {
     const stage = document.getElementById("stage");
     const { width, height } = readSize(layout);
+    document.documentElement.style.setProperty("--design-width", String(width));
     const label = document.querySelector('meta[name="description"]')?.content ?? "";
     const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": label }, stage);
     const update = build({ svg, width, height, layout });

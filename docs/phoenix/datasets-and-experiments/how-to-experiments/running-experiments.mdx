@@ -7,6 +7,8 @@ import Diagram from "/docs/snippets/diagram.mdx";
 
 Run an experiment in code: load a dataset, define a task and evaluators, and run the task on every example. Phoenix records the outputs and scores as an experiment on the dataset.
 
+To run evaluations as tests in CI, use [pytest](/docs/phoenix/evaluation/integrations/pytest) or [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To test an agent's work in sandboxed tasks with k trials per task, use [Harbor](/docs/phoenix/evaluation/integrations/harbor-ci). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview).
+
 ## Setup
 
 Make sure you have the Phoenix client and the instrumentors needed for the experiment setup. For this example we will use the OpenAI instrumentor to trace the LLM calls.
@@ -347,7 +349,7 @@ When a resume replaces an errored run, the run keeps its ID, but any LLM or code
 
 If every task finished but some evaluations are missing or failed, use `resume_evaluation` instead. It matches each evaluator to existing evaluations by name and runs it only on the runs that do not yet have a successful one, which makes it the cheapest way to add a new evaluator to a finished experiment or to retry after an evaluator outage. `resume_evaluation` skips runs that have a task error. To run a failed task again, use `resume_experiment`. By contrast, `evaluate_experiment` scores every run again, including runs that have a task error, and overwrites any evaluation of the same name. It does not run the task, so a missing run stays missing.
 
-<Diagram name="experiment-resume" title="Which runs and evaluations resume_experiment, resume_evaluation, and evaluate_experiment touch" wide="680x262" narrow="340x534" version="65bc13717b4fe087" />
+<Diagram name="experiment-resume" title="Which runs and evaluations resume_experiment, resume_evaluation, and evaluate_experiment touch" wide="680x262" narrow="340x534" version="b043b409e8a7ef81" />
 
 <Tabs>
 <Tab title="Python" icon="python">

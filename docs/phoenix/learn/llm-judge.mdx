@@ -3,18 +3,15 @@ title: "Write and validate an LLM judge"
 description: "Build a budget judge and compare its decisions with your review before relying on its scores."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 In the previous lesson, we could compare the requested products and quantities with the saved order. Our budget check needs a little more interpretation. When an answer mentions an expensive toy, is it recommending that toy or explaining why it doesn't fit the budget?
 
 We can ask a model to make that decision using rules we provide. This is an [**LLM judge**](/docs/phoenix/evaluation/concepts-evals/llm-as-a-judge). Like any model, it can make mistakes, so we'll check its decisions against your own reviews before relying on its scores.
 
-<Frame caption="The judge receives the request, answer, and rubric. Your reference label is used afterward to check its decision.">
-  <img className="hidden sm:block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-budget-judge-light-7e1fee6d93b0.svg" alt="A saved request and answer and a rubric go to an LLM judge, which returns a label and explanation. Compare that label with the independent human reference label afterward." />
-  <img className="block sm:hidden dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-budget-judge-light-mobile-748757cf6a42.svg" alt="Request and answer plus rubric go to the judge. Its verdict and a separate human reference label go to an agreement check." />
-  <img className="hidden dark:sm:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-budget-judge-dark-bddf0448f27c.svg" alt="A saved request and answer and a rubric go to an LLM judge, which returns a label and explanation. Compare that label with the independent human reference label afterward." />
-  <img className="hidden dark:block sm:!hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-budget-judge-dark-mobile-d0e5e87479ad.svg" alt="Request and answer plus rubric go to the judge. Its verdict and a separate human reference label go to an agreement check." />
-</Frame>
+<Diagram name="judge-agreement" title="How the budget judge is checked against your review labels" wide="680x232" narrow="340x388" version="4cc0e5d20420a9be" />
 
 ## Before you start
 
@@ -178,7 +175,7 @@ The judge has now reviewed the first 2 answers. Let's compare its decisions with
 - Compare the judge's `label` with your label in **Reference Output**, then read its explanation.
 
 <Frame caption="This recorded practice run used the supplied rubric and assistant review labels. It demonstrates the comparison, not human validation.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-budget-judge-review-00933e289950.png" alt="Phoenix experiment showing budget judge verdicts, reference review labels, and agreement results for practice cases." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/llm-judge-review-2026-12.webp" alt="Example run details for the 25 dollar answer: the judge's fail label, score 0, and explanation, the review_label fail reference output, and an agrees_with_review score of 1" />
 </Frame>
 
 You may notice that the screenshot shows a budget score of `0` and an agreement score of `1`. They measure different things:

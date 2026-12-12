@@ -24,7 +24,7 @@ To overcome this challenge, the concept of "LLM as a Judge" employs an LLM to ev
 
 An LLM judge fills the variables of a prompt template with values from your data, such as the input and output of a span. The judge LLM reads the rendered prompt and returns a label and an explanation. The evaluator's choices map the label to a score.
 
-<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="d927acae9d39b335" />
+<Diagram name="llm-judge" title="How an LLM judge turns a span into an annotation" wide="680x292" narrow="340x694" version="94bbdfc50d464464" />
 
 For example, the built-in correctness evaluator maps `correct` to 1.0 and `incorrect` to 0.0. A server evaluator saves the label, score, and explanation as an annotation on the span. An SDK evaluator returns them as a `Score`, which you can log to Phoenix as the same annotation.
 

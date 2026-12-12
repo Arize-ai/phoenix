@@ -8,7 +8,7 @@ description: Configure and run Gemini for evals
 Use the `LLM` wrapper with the `"vertex"` provider to run evals with Gemini models. Authenticate by setting your project and location, or by passing credentials directly.
 
 ```bash
-pip install "arize-phoenix-evals>=3" google-cloud-aiplatform
+pip install arize-phoenix-evals google-cloud-aiplatform
 ```
 
 ```python
@@ -28,7 +28,7 @@ llm.generate_text(prompt="Hello there, how are you?")
 Alternatively, use the `"google"` provider with a Google AI Studio API key:
 
 ```bash
-pip install "arize-phoenix-evals>=3" google-genai
+pip install arize-phoenix-evals google-genai
 ```
 
 ```python

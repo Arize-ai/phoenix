@@ -13,7 +13,7 @@ A [sandbox](/docs/phoenix/settings/sandboxes) for the language of the evaluator.
 Add a code evaluator from the **Evaluators** tab of a project (**New code evaluator**) or of a dataset (**Create new code evaluator**).
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/code-evaluator-form.webp" alt="The code evaluator form for matches-expected-rows on the analyst-sql dataset, with Python, the default-monty-python sandbox, the parameters output and reference under Input Mapping, and a tested example that returns mismatch" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/server-evals/code-evaluator-form-2026-12.webp" alt="The code evaluator form for same-order-number on the support-questions dataset, with Python, the default-monty-python sandbox, the parameters output and reference under Input Mapping, and test results that return match or mismatch with the missing order number" />
 </Frame>
 
 | Field | Description |
@@ -34,39 +34,40 @@ The function must be named `evaluate`. Its parameters are the inputs of the eval
 - Map each other parameter under **Input Mapping**.
 - In TypeScript, the function takes one object. Its keys are the inputs.
 
-For example, this dataset evaluator checks a text-to-SQL application. The task returns the query and its rows. Each example holds the reference query and its rows. The evaluator passes when the rows are the same, in any order.
+For example, this dataset evaluator checks the replies of a support agent. Each example of the `support-questions` dataset holds the expected answer. The evaluator passes when the reply names each order number of the expected answer.
 
 <Tabs>
 <Tab title="Python" icon="python">
 ```python
+import re
+ORDER = r"#(\d{5})"
+
 def evaluate(output, reference):
-    actual = output["rows"]
-    expected = reference["rows"]
-    missing = [row for row in expected if row not in actual]
-    extra = [row for row in actual if row not in expected]
-    if not missing and not extra:
+    reply = output["messages"][0]["content"]
+    expected = set(re.findall(ORDER, reference["expected_answer"]))
+    missing = expected - set(re.findall(ORDER, reply))
+    if not missing:
         return {"label": "match", "score": 1.0}
-    return {
-        "label": "mismatch",
-        "score": 0.0,
-        "explanation": f"Missing rows: {len(missing)}, extra rows: {len(extra)}",
-    }
+    note = "Missing " + ", ".join(sorted(missing))
+    return {"label": "mismatch", "score": 0.0, "explanation": note}
 ```
 </Tab>
 <Tab title="TypeScript" icon="js">
 ```typescript
+const ORDER = /#(\d{5})/g;
+
 function evaluate({ output, reference }: EvaluatorParams) {
-  const actual = output.rows.map((row) => JSON.stringify(row));
-  const expected = reference.rows.map((row) => JSON.stringify(row));
-  const missing = expected.filter((row) => !actual.includes(row));
-  const extra = actual.filter((row) => !expected.includes(row));
-  if (missing.length === 0 && extra.length === 0) {
+  const reply = output.messages[0].content;
+  const expected = [...reference.expected_answer.matchAll(ORDER)].map((match) => match[1]);
+  const found = [...reply.matchAll(ORDER)].map((match) => match[1]);
+  const missing = [...new Set(expected)].filter((orderNumber) => !found.includes(orderNumber));
+  if (missing.length === 0) {
     return { label: "match", score: 1 };
   }
   return {
     label: "mismatch",
     score: 0,
-    explanation: `Missing rows: ${missing.length}, extra rows: ${extra.length}`,
+    explanation: `Missing ${missing.sort().join(", ")}`,
   };
 }
 ```

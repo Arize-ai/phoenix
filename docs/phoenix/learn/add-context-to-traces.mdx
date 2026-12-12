@@ -3,22 +3,15 @@ title: "Add an agent span"
 description: "Add manual instrumentation to record a complete agent request, its result, and the model and tool calls behind it."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 In [Capture your first agent run](/docs/phoenix/learn/capture-first-run), you enabled auto instrumentation to record model and tool calls. Now you'll add a span of your own so you can choose which work it covers and what it records.
 
 This is [manual instrumentation](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#2-as-a-with-clause-to-trace-specific-code-blocks). We'll use an **agent span** to keep a complete request, its result, and the calls behind it together, making the interaction easier to review and evaluate.
 
 We'll practice in the app you're already running by adding a **Wonder Toys** span above LangGraph's existing steps.
 
-<Frame caption="Example LangGraph trees before and after adding the Wonder Toys span. Other framework spans and repeated calls are omitted.">
-  <div className="hidden sm:block">
-    <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/context-agent-spans-light-38295c439826.svg" alt="Before: LangGraph contains agent and tools steps with model and tool calls. After: a new Wonder Toys AGENT span holds the request and answer above that same tree." />
-    <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/context-agent-spans-dark-59e55c3fb91d.svg" alt="Before: LangGraph contains agent and tools steps with model and tool calls. After: a new Wonder Toys AGENT span holds the request and answer above that same tree." />
-  </div>
-  <div className="block sm:hidden">
-    <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/context-agent-spans-light-mobile-2292fbd1b841.svg" alt="Before: LangGraph contains agent and tools steps with model and tool calls. After: a new Wonder Toys AGENT span holds the request and answer above that same tree." />
-    <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/context-agent-spans-dark-mobile-ef331b440ce9.svg" alt="Before: LangGraph contains agent and tools steps with model and tool calls. After: a new Wonder Toys AGENT span holds the request and answer above that same tree." />
-  </div>
-</Frame>
+<Diagram name="agent-span-wrap" title="An agent span holds the request, the answer, and the LangGraph steps" wide="680x306" narrow="340x596" version="8be7316656c8c0ed" />
 
 ## Before you start
 
@@ -202,7 +195,7 @@ Your new trace should now have a **Wonder Toys** span above **LangGraph**. In Ph
 - Expand the tree to find the model and tool spans underneath it.
 
 <Frame caption="Select the Wonder Toys agent span to read the request and answer together under Info → Input and Output.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-first-trace.png" alt="Phoenix trace with the Wonder Toys agent span selected on the left and the shopper's request and answer visible under Input and Output on the right." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-first-trace-2026-12.webp" alt="Phoenix trace with the Wonder Toys agent span selected on the left and the shopper's request and answer visible under Input and Output on the right." />
 </Frame>
 
 You've completed this lesson when the **Wonder Toys** span shows the request and answer, with the recorded calls beneath it. Status **OK** means execution completed; it doesn't tell you whether the answer was correct.

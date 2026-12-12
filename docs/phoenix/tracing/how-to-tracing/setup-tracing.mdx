@@ -4,22 +4,21 @@ sidebarTitle: "Overview"
 description: "Configure tracing for your application"
 ---
 
-import AgentAssistedOnboarding from "../../../snippets/agent-assisted-onboarding.mdx";
-
 Get started sending traces to Phoenix from your application. Choose the approach that best fits your needs.
-
-<AgentAssistedOnboarding />
 
 ## Quick Start
 
-The fastest way to get started is using the Phoenix OTEL wrapper, which provides sensible defaults and automatic configuration.
+The fastest way to get started is using the Phoenix OTEL wrapper, which provides sensible defaults and automatic configuration. Set it up yourself, or have your coding agent set it up.
 
-<CardGroup cols={2}>
+<CardGroup cols={3}>
   <Card title="Python Setup" icon="python" href="/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel">
     Use `phoenix.otel` for automatic configuration with Phoenix-aware defaults
   </Card>
   <Card title="TypeScript Setup" icon="js" href="/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-otel">
     Use `@arizeai/phoenix-otel` to trace your Node.js applications
+  </Card>
+  <Card title="With your coding agent" icon="robot" href="/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup">
+    Run `px setup` to hand the instrumentation to your coding agent and wait for the first trace
   </Card>
 </CardGroup>
 

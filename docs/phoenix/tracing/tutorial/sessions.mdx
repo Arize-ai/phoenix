@@ -13,6 +13,8 @@ Sessions change that. By grouping traces with a shared session ID, you transform
 
 In this chapter, you'll add session tracking to your support agent, run multi-turn conversations, and evaluate conversations as complete units - not just individual turns.
 
+For how Phoenix groups traces into sessions, see [Sessions](/docs/phoenix/tracing/llm-traces/sessions). For the setup steps without the tutorial, see [Set up sessions](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions).
+
 **Follow along with code**
 
 Throughout the tutorial we will include key code snippets, but to see the full implementation, check out the companion projects below.
@@ -35,7 +37,7 @@ Throughout the tutorial we will include key code snippets, but to see the full i
 
 Adding session tracking to your agent is surprisingly simple. You need two things:
 
-1. **A session ID**: A unique identifier for each conversation (usually a UUID)
+1. **A session ID**: A unique identifier for each conversation, such as your app's thread ID or a UUID that you create when the conversation starts
 2. **Context propagation**: Making sure child spans inherit the session ID
 
 The key insight is that session IDs are just span attributes. Set them on your parent span, and Phoenix automatically groups all related traces together.
@@ -53,12 +55,8 @@ You'll need Phoenix OTEL to register tracing and set session context:
 
   <Tab title="Python" icon="python">
     ```bash
-    pip install "arize-phoenix-otel>=0.16.0"
+    pip install arize-phoenix-otel
     ```
-
-    <Note>
-    `arize-phoenix-otel` **0.16.0+** is required to import `using_session` and `SpanAttributes` from `phoenix.otel`. On older versions, install `openinference-instrumentation` and `openinference-semantic-conventions` and import from those packages instead.
-    </Note>
   </Tab>
 </Tabs>
 
@@ -116,6 +114,8 @@ Here's how to modify your support agent to support sessions:
 
   <Tab title="Python" icon="python">
     ```python
+    from typing import List, Optional
+
     from opentelemetry import trace
     from phoenix.otel import SpanAttributes, using_session
 
@@ -180,7 +180,7 @@ For multi-turn conversations, you also need to track what's been said. Here's a 
 
   <Tab title="Python" icon="python">
     ```python
-    from typing import Literal, List, TypedDict
+    from typing import List, Literal, Optional, TypedDict
 
     class Message(TypedDict):
         role: Literal["user", "assistant"]
@@ -287,7 +287,12 @@ This runs three conversation scenarios:
 
 ## What You'll See in Phoenix
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/sessions.mp4" />
+<Frame caption="The Sessions tab: each conversation is one session, and the session shows its turns as a chat history.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the Sessions tab in Phoenix and scroll through the turns of the order inquiry session" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/sessions.mp4" type="video/mp4" />
+    Open the Sessions tab, open the order inquiry session, and scroll through its three turns.
+  </video>
+</Frame>
 
 **Now you can view and analyze your traces, grouped by user session!**
 
@@ -627,7 +632,7 @@ For each session, build a transcript and run the evaluators:
                     "label": coherence_score.label,
                     "score": coherence_score.score if hasattr(coherence_score, "score") else (1.0 if coherence_score.label == "coherent" else 0.0),
                 },
-                metadata={"model": "gpt-4o-mini", "turnCount": len(session_spans)},
+                metadata={"model": "gpt-5", "turnCount": len(session_spans)},
             )
         )
         
@@ -640,7 +645,7 @@ For each session, build a transcript and run the evaluators:
                     "label": resolution_score.label,
                     "score": resolution_score.score if hasattr(resolution_score, "score") else (1.0 if resolution_score.label == "resolved" else 0.0),
                 },
-                metadata={"model": "gpt-4o-mini", "turnCount": len(session_spans)},
+                metadata={"model": "gpt-5", "turnCount": len(session_spans)},
             )
         )
     ```
@@ -676,7 +681,12 @@ Finally, log all session annotations to Phoenix:
 
 Now that we've ran our session level evaluators, let's see how our support bot performs across user sessions.
 
-<video controls className="w-full aspect-video rounded-xl" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/session-evals.mp4" />
+<Frame caption="The mixed conversation session with its conversation_coherence and resolution_status annotations and their explanations.">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Open the mixed conversation session in Phoenix, read its turns, then open its annotations with their explanations" width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/tutorial/session-evals.mp4" type="video/mp4" />
+    Open the mixed conversation session, read the three turns, then open the Annotations tab.
+  </video>
+</Frame>
 
 **Turn 1**: The user asks about order ORD-67890. The agent correctly looks up the order and reports it's processing with a December 15 ETA.
 

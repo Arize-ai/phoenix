@@ -47,7 +47,7 @@ A span contains name, time-related data, structured log messages, and other meta
 
 Spans can be nested, as is implied by the presence of a parent span ID: child spans represent sub-operations. This allows spans to more accurately capture the work done in an application.
 
-<Diagram name="trace-assembly" title="How spans nest by parent ID to form one trace" wide="680x212" narrow="340x264" version="968c6c81ecefb50d" />
+<Diagram name="trace-assembly" title="How spans nest by parent ID to form one trace" wide="680x212" narrow="340x264" version="203d0591d765b3b1" />
 
 Each child span sets its `parent_id` to the `span_id` of its parent span. The root span has no parent, so its `parent_id` is `null`. All spans of one request have the same `trace_id`. Phoenix uses these IDs to show the spans of a trace as a tree, with the children of each span in order of start time.
 
@@ -70,10 +70,6 @@ A `project` is a collection of traces. You can think of a project as a container
 ## Span Kind
 
 When a span is created, it is created as one of the following: Chain, Retriever, Reranker, LLM, Embedding, Agent, Tool, Guardrail, Evaluator, Decision, or Prompt.
-
-<Frame caption="The SpanKinds supported by OpenInference Tracing">
-  <img src="https://storage.googleapis.com/arize-assets/phoenix/assets/images/span_kinds.png" alt="OpenInference span kinds for LLM, chain, tool, agent, embedding, retrieval, and reranking steps" />
-</Frame>
 
 **CHAIN**
 

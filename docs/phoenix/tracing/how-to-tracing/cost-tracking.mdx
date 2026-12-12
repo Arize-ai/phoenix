@@ -8,8 +8,11 @@ Phoenix allows you to track token-based costs for LLM, decision-model, and embed
 
 In most cases it is simplest to let Phoenix handle cost calculation using its built-in model pricing table. When custom pricing is required, you can create custom cost configurations in Settings > Models.
 
-<Frame>
-      <iframe src="https://cdn.iframe.ly/rIqN5QUj"  allowFullScreen style={{ width: '100%', height: '420px' }} allow="encrypted-media *;" className="aspect-video"></iframe>
+<Frame caption="The cost of a trace and of one of its model calls">
+  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="A multi-agent trace from the research-agents project. Hovering over Total Cost shows the cost of the trace split into prompt and completion. Selecting an Anthropic model call and hovering over its cost shows that call's tokens and cost by input and output." width="100%">
+    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/tracing/how-to-tracing/trace-cost.mp4" type="video/mp4" />
+    The total cost of a trace and the cost of one model call, each split by token type
+  </video>
 </Frame>
 
 ## Send token counts
@@ -155,7 +158,7 @@ For models with complex pricing structures, you can configure detailed token pri
 
 Phoenix calculates the cost of each LLM, decision, and embedding span when it ingests the span, and stores it. For each token type, such as Prompt and Completion, Phoenix multiplies the token count by the model price for that type. The span cost is the sum of these values. Other spans, such as agent and tool spans, have no cost of their own. Trace, session, experiment, and project costs are sums of the stored span costs, so a span cost counts in all of them as soon as Phoenix stores it.
 
-<Diagram name="cost-rollup" title="How span costs add up to trace, session, and project costs" wide="680x256" narrow="340x494" version="77ac50f7e3b9fdbc" />
+<Diagram name="cost-rollup" title="How span costs add up to trace, session, and project costs" wide="680x256" narrow="340x494" version="cdfb95e1a9fbf48b" />
 
 Once configured, Phoenix automatically displays cost information throughout the interface:
 

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Harbor runs k trials per task and scores each agent with pass@1 and pass@3</title>
+<meta name="description" content="A Harbor job runs two agents, claude-code and codex, on four tasks: fix-migration, tune-query, add-endpoint, and patch-cve, with three trials of each task per agent. Each trial runs in a fresh sandbox, and the verifier writes a reward of 1 when the tests pass or 0 when they fail. A trial that hits its time limit is a timeout and also gets 0. When all 24 trials finish, each task gets pass@1, the share of its trials that passed, and pass@3, which is 1 if any of its three trials passed. claude-code passes 8 of 12 trials, so pass@1 is 0.67, and solves 3 of 4 tasks, so pass@3 is 0.75: it never solves patch-cve. codex passes 6 of 12 trials, so pass@1 is 0.50, but solves every task at least once, so pass@3 is 1.00. pass@1 measures how reliable an agent is. pass@3 measures what it can solve with retries.">
+<meta name="diagram-wide" content="680x276">
+<meta name="diagram-narrow" content="340x528">
+<meta name="diagram-stills" content="2.4,7.4,10.2">
+<link rel="stylesheet" href="base.css">
+<style>
+  .agent { font-family: var(--mono); font-size: 14px; font-weight: 500; fill: var(--t1); }
+  .task { font-family: var(--mono); font-size: 13px; fill: var(--t2); }
+  .head { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t3); }
+  .cell-pend { fill: none; stroke: var(--line); stroke-width: 1; }
+  .cell-run { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  .cell-pass { fill: var(--chip); stroke: none; }
+  .cell-fail { fill: none; stroke: var(--line); stroke-width: 1; }
+  .cell-time { fill: var(--wait-soft); stroke: var(--wait-line); stroke-width: 1; }
+  .v-pass { font-family: var(--mono); font-size: 13px; fill: var(--t1); }
+  .v-fail { font-family: var(--mono); font-size: 13px; fill: var(--t3); }
+  .v-time { font-family: var(--mono); font-size: 13px; fill: var(--wait); }
+  svg .res { font-size: 13px; fill: var(--t2); }
+  svg .res-on { font-size: 13px; fill: var(--accent); }
+  .tot-box { fill: var(--chip); }
+  .tot-box-on { fill: var(--accent-soft); }
+  svg .tot { font-size: 14px; font-weight: 500; fill: var(--t1); }
+  svg .tot-on { font-size: 14px; font-weight: 500; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease } = Diagram;
+
+const TASKS = ["fix-migration", "tune-query", "add-endpoint", "patch-cve"];
+// 1: the tests passed. "fail": the tests failed, reward 0. "timeout": the agent hit its time limit, reward 0.
+const AGENTS = [
+  {
+    name: "claude-code",
+    trials: [[1, 1, 1], [1, "fail", 1], [1, 1, 1], ["fail", "timeout", "fail"]],
+  },
+  {
+    name: "codex",
+    trials: [[1, "fail", 1], ["timeout", 1, "fail"], [1, 1, "fail"], ["fail", "fail", 1]],
+  },
+];
+const K = 3;
+
+const fmt = (value) => value.toFixed(2);
+AGENTS.forEach((agent) => {
+  agent.rows = agent.trials.map((trials) => {
+    const passes = trials.filter((value) => value === 1).length;
+    return { pass1: fmt(passes / K), pass3: passes > 0 ? "1" : "0", passes };
+  });
+  const passes = agent.rows.reduce((sum, row) => sum + row.passes, 0);
+  const solved = agent.rows.filter((row) => row.passes > 0).length;
+  agent.total = { passes, pass1: fmt(passes / (K * TASKS.length)), pass3: fmt(solved / TASKS.length) };
+});
+
+// The trials run three at a time, repetition by repetition, like a Harbor job with
+// --n-concurrent 3. A timeout runs longer: until the time limit.
+const RUN = 0.55;
+const RUN_TIMEOUT = 1.05;
+const START = 0.5;
+const WORKERS = 3;
+const queue = [];
+for (let rep = 0; rep < K; rep++) {
+  for (let task = 0; task < TASKS.length; task++) {
+    for (let agent = 0; agent < AGENTS.length; agent++) queue.push({ agent, task, rep });
+  }
+}
+const free = Array(WORKERS).fill(START);
+const schedule = {};
+queue.forEach((trial) => {
+  const worker = free.indexOf(Math.min(...free));
+  const value = AGENTS[trial.agent].trials[trial.task][trial.rep];
+  const start = free[worker];
+  const end = start + (value === "timeout" ? RUN_TIMEOUT : RUN);
+  free[worker] = end + 0.05;
+  schedule[`${trial.agent}-${trial.task}-${trial.rep}`] = { start, end };
+});
+const TRIALS_END = Math.max(...Object.values(schedule).map((slot) => slot.end));
+
+// Then each task row resolves, agent by agent, and then each agent's totals.
+const ROWS_START = TRIALS_END + 0.4;
+const ROW_STEP = 0.3;
+const rowAt = (agent, task) => ROWS_START + (agent * TASKS.length + task) * ROW_STEP;
+const TOTALS_START = rowAt(AGENTS.length - 1, TASKS.length - 1) + 0.6;
+const TOTAL_STEP = 0.55;
+const totalAt = (agent) => TOTALS_START + agent * TOTAL_STEP;
+const DURATION = totalAt(AGENTS.length - 1) + 0.9;
+const ON = 0.45;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+
+    const taskW = Math.ceil(Math.max(...TASKS.map((task) => measure("task", task))) + (narrow ? 10 : 16));
+    const gutter = narrow ? 24 : 32;
+    const groupW = narrow ? width - taskW : Math.floor((width - taskW - gutter) / 2);
+    const resW = Math.ceil(Math.max(measure("head", "pass@1"), measure("tot", "1.00")) + (narrow ? 12 : 16));
+    const blockGap = narrow ? 12 : 16;
+    const cellGap = 4;
+    const cellW = Math.floor((groupW - blockGap - 2 * resW - cellGap - 2 * cellGap) / K);
+    const blockW = K * cellW + (K - 1) * cellGap;
+    const rowH = 28;
+    const rowGap = 6;
+    const groupH = 52 + TASKS.length * (rowH + rowGap) + 8 + rowH;
+
+    const views = AGENTS.map((agent, a) => {
+      const x0 = narrow ? taskW : taskW + a * (groupW + gutter);
+      const y0 = narrow ? a * (groupH + 28) : 0;
+      const resX = [x0 + blockW + blockGap, x0 + blockW + blockGap + resW + cellGap];
+
+      el("text", { class: "agent", x: narrow ? 0 : x0, y: y0 + 14, text: agent.name }, svg);
+      el("text", { class: "head", x: x0 + blockW / 2, y: y0 + 42, "text-anchor": "middle", text: "trials" }, svg);
+      ["pass@1", "pass@3"].forEach((text, i) =>
+        el("text", { class: "head", x: resX[i] + resW / 2, y: y0 + 42, "text-anchor": "middle", text }, svg));
+
+      const rows = agent.trials.map((trials, r) => {
+        const y = y0 + 52 + r * (rowH + rowGap);
+        if (narrow || a === 0) el("text", { class: "task", x: 0, y: y + rowH / 2 + 4.5, text: TASKS[r] }, svg);
+        const cells = trials.map((value, c) => {
+          const x = x0 + c * (cellW + cellGap);
+          const box = el("rect", { x: x + 0.5, y: y + 0.5, width: cellW - 1, height: rowH - 1, rx: 6 }, svg);
+          const text = el("text", { x: x + cellW / 2, y: y + rowH / 2 + 4.5, "text-anchor": "middle", text: value === 1 ? "1" : "0" }, svg);
+          return { value, box, text, slot: schedule[`${a}-${r}-${c}`] };
+        });
+        const res = agent.rows[r];
+        const results = [res.pass1, res.pass3].map((text, i) =>
+          el("text", { class: "res", x: resX[i] + resW / 2, y: y + rowH / 2 + 4.5, "text-anchor": "middle", text }, svg));
+        return { cells, results, at: rowAt(a, r) };
+      });
+
+      const footY = y0 + 52 + TASKS.length * (rowH + rowGap) + 8;
+      if (narrow || a === 0) el("text", { class: "body", x: 0, y: footY + rowH / 2 + 4.5, text: "all tasks" }, svg);
+      const summary = el("text", { class: "body", x: x0 + blockW / 2, y: footY + rowH / 2 + 4.5, "text-anchor": "middle", text: `${agent.total.passes} of ${K * TASKS.length} pass` }, svg);
+      const totals = [agent.total.pass1, agent.total.pass3].map((text, i) => {
+        const box = el("rect", { class: "tot-box", x: resX[i], y: footY, width: resW, height: rowH, rx: 6 }, svg);
+        const label = el("text", { class: "tot", x: resX[i] + resW / 2, y: footY + rowH / 2 + 5, "text-anchor": "middle", text }, svg);
+        return { box, label };
+      });
+      return { rows, summary, totals, at: totalAt(a) };
+    });
+
+    // Legend: the three trial results.
+    const legendY = narrow ? 2 * groupH + 28 + 24 : groupH + 26;
+    const legend = [
+      { value: 1, text: "tests passed" },
+      { value: "fail", text: "tests failed" },
+      { value: "timeout", text: "timeout" },
+    ];
+    let lx = 0;
+    let ly = legendY;
+    const swatchW = 26;
+    const swatchH = 20;
+    legend.forEach((item, i) => {
+      const itemW = swatchW + 8 + measure("body", item.text);
+      if (lx > 0 && lx + itemW > width) {
+        lx = 0;
+        ly += swatchH + 8;
+      }
+      const cls = item.value === 1 ? "pass" : item.value === "fail" ? "fail" : "time";
+      el("rect", { class: `cell-${cls}`, x: lx + 0.5, y: ly + 0.5, width: swatchW - 1, height: swatchH - 1, rx: 5 }, svg);
+      el("text", { class: `v-${cls}`, x: lx + swatchW / 2, y: ly + swatchH / 2 + 4.5, "text-anchor": "middle", text: item.value === 1 ? "1" : "0" }, svg);
+      el("text", { class: "body", x: lx + swatchW + 8, y: ly + swatchH / 2 + 4.5, text: item.text }, svg);
+      lx += itemW + 20;
+    });
+
+    const RESULT_CLASS = { 1: "pass", fail: "fail", timeout: "time" };
+
+    return (t) => {
+      views.forEach((view) => {
+        view.rows.forEach((row) => {
+          row.cells.forEach((cell) => {
+            const { start, end } = cell.slot;
+            let state = "pend";
+            if (t >= end) state = RESULT_CLASS[cell.value];
+            else if (t >= start) state = "run";
+            cell.box.setAttribute("class", `cell-${state}`);
+            cell.box.setAttribute("opacity", state === "pend" ? 0.4 : 1);
+            const done = state !== "pend" && state !== "run";
+            cell.text.setAttribute("class", `v-${done ? state : "fail"}`);
+            cell.text.setAttribute("opacity", done ? ease(seg(t, end, end + 0.2)) : 0);
+          });
+          const shown = ease(seg(t, row.at, row.at + 0.2));
+          const on = t >= row.at && t < row.at + ON;
+          row.results.forEach((result) => {
+            result.setAttribute("opacity", shown);
+            result.setAttribute("class", on ? "res-on" : "res");
+          });
+        });
+        const shown = ease(seg(t, view.at, view.at + 0.25));
+        const on = t >= view.at && t < view.at + ON + 0.1;
+        view.summary.setAttribute("opacity", shown);
+        view.totals.forEach(({ box, label }) => {
+          box.setAttribute("opacity", Math.max(0.4, shown));
+          box.setAttribute("class", on ? "tot-box-on" : "tot-box");
+          label.setAttribute("opacity", shown);
+          label.setAttribute("class", on ? "tot-on" : "tot");
+        });
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

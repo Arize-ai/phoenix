@@ -55,7 +55,7 @@ npx skills add Arize-ai/phoenix --skill phoenix-cli
 
 ## Connect a project with px setup
 
-`px setup` adds tracing to an app. Run it from the app's root directory while Phoenix is running. It saves the connection (endpoint, project, and key) to a gitignored `.env.phoenix` file. Then it hands your coding agent the instrumentation task and waits until a real trace arrives. It hands off to Claude Code, Codex, Cursor, and OpenCode.
+`px setup` adds tracing to an app. Run it from the app's directory while Phoenix is running. The [Set up tracing](/docs/phoenix/get-started/get-started-tracing) quickstart uses it in its instrument step.
 
 <CodeGroup>
 ```bash npx
@@ -67,11 +67,20 @@ px setup
 ```
 </CodeGroup>
 
-`px setup` warns on a dirty git tree before it starts, so the agent's edits stay separate from your own work. When it finishes, open your project in Phoenix and check the **Traces** tab. If nothing arrived, see the [tracing FAQ](/docs/phoenix/tracing/concepts-tracing/faqs-tracing).
+Setup runs these steps:
+
+1. **Git check.** If the directory has uncommitted changes or is not a git repository, setup asks before it continues. This keeps the agent's edits separate from your own work.
+2. **Connection.** Select a local Phoenix at `http://localhost:6006`, or paste the URL of another one. Setup checks that Phoenix answers and whether it has auth enabled. With auth, it asks for an API key. The project name defaults to the directory name.
+3. **`.env.phoenix`.** Setup writes `PHOENIX_ENDPOINT`, `PHOENIX_COLLECTOR_ENDPOINT`, `PHOENIX_PROJECT_NAME`, and, with auth, `PHOENIX_API_KEY` to `.env.phoenix` in the current directory. In a git repository, it adds the file to `.gitignore`.
+4. **Hand-off.** Setup offers each coding agent that it finds on your `PATH`: Claude Code, Codex, Cursor (`cursor-agent`), and OpenCode. The agent opens with the instrumentation prompt loaded. It adds the Phoenix packages, sets the project name in code, and runs the app once to send a trace. You can also copy the prompt for another agent, or instrument the app yourself.
+5. **Verification.** Setup polls Phoenix until a trace from this run arrives. The agent's own claim that it finished does not count. If no trace arrives within a minute, setup asks if you want to keep waiting.
+6. **Tools.** After the trace arrives, setup offers to point `px` at the project and to install the CLI and the Phoenix skills.
+
+When setup finishes, open your project in Phoenix and check the **Traces** tab. If nothing arrived, see the [tracing FAQ](/docs/phoenix/tracing/concepts-tracing/faqs-tracing).
 
 ### Re-run one step
 
-The connection questions only need answering once. On a project that is already registered, re-run only the step you need:
+Each step has a subcommand. Setup skips each connection question that an environment variable answers: `PHOENIX_ENDPOINT`, `PHOENIX_PROJECT`, or `PHOENIX_API_KEY`. To reuse the saved connection, load it first with `set -a; source .env.phoenix; set +a`.
 
 ```bash
 px setup instrument   # Instrument and verify traces again
@@ -88,7 +97,7 @@ px setup --no-input --endpoint http://localhost:6006 --project coding-agent
 px setup --no-input --instrument --agent claude --yolo --format raw
 ```
 
-A run that instruments succeeds only if a trace arrived; the agent's own claim that it finished does not count. Exit code `6` means the wait ran out with no trace: the connection, `.env.phoenix`, and the agent's edits are in place, but tracing is unverified. In a pipeline, treat `6` as "configured but unverified" and re-run `px setup instrument`. Pass `--docs-mcp` or `--no-docs-mcp` so a non-interactive run never stalls on the docs MCP question. In `--format json|raw`, the `verification` field carries the same verdict. The [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli#px-setup) lists every flag.
+A run without prompts stops if the git tree has uncommitted changes or is not a repository. A run that instruments succeeds only if a trace arrived. Exit code `6` means the wait ran out with no trace: the connection, `.env.phoenix`, and the agent's edits are in place, but tracing is unverified. In a pipeline, treat `6` as "configured but unverified" and re-run `px setup instrument`. A run without prompts connects the Phoenix docs MCP server to the agent only if you pass `--docs-mcp`. In `--format json|raw`, the `verification` field carries the same verdict. The [CLI reference](/docs/phoenix/sdk-api-reference/typescript/arizeai-phoenix-cli#px-setup) lists every flag.
 
 ### Use an unsupported agent
 

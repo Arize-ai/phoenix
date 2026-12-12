@@ -3,6 +3,8 @@ title: "Write checks for actions and outcomes"
 description: "Check that Wonder Toys saved the requested order, and test that your evaluator catches mistakes."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 So far, we've reviewed whether an agent's answers meet the user's requirements. Now let's check the result of an action, such as placing an order or updating a record. Did the application save the change the user asked for?
@@ -18,10 +20,7 @@ The first 3 checks don't need a separate expected answer. The last compares the 
 
 We'll build a purchase check: **did the purchase tool save the products and quantities it received?** You'll test whether the evaluator catches mistakes, then inspect its result in Phoenix.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-order-check-light-95a1e44635e4.svg" alt="Expected and actual outcomes feed into a code check, which returns a pass or fail with a reason." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-order-check-dark-2895e0364c52.svg" alt="Expected and actual outcomes feed into a code check, which returns a pass or fail with a reason." />
-</Frame>
+<Diagram name="order-match-check" title="How ordered_items_match compares a stored order with the confirmed cart" wide="680x346" narrow="340x516" version="f8bd9e7f07f18878" />
 
 ## Before you start
 
@@ -199,7 +198,7 @@ The script records the actual order check in Phoenix. Open **wonder-toys → Tra
 - Under **Annotations**, select **Table** to read the `ordered_items_match` label, score, and explanation.
 
 <Frame caption="The CODE annotation records whether the saved cart matches the request, with an explanation of the result.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-order-check-60517ad40057.png" alt="Phoenix purchase-check trace with confirmed items, a stored order, and an ordered_items_match code annotation." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/code-checks-order-check-2026-12.webp" alt="Phoenix Purchase check span with an ordered_items_match CODE annotation labeled pass with score 1 and its explanation, above the confirmed items and the stored order" />
 </Frame>
 
 Your actual order should have a `pass` annotation, as the recorded example does.

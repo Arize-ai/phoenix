@@ -1,0 +1,201 @@
+---
+title: "Evaluate agents in CI with Harbor"
+sidebarTitle: "Harbor"
+description: "Run Harbor tasks on each pull request with k trials per task, record every trial in Phoenix, and fail CI on pass@1 or pass@k."
+keywords: ["harbor", "ci", "agent evaluation", "pass@k", "sandbox", "verifier"]
+---
+
+import Diagram from "/docs/snippets/diagram.mdx";
+
+[Harbor](https://harborframework.com/) runs your agent on tasks in fresh sandboxes, and a verifier grades what the agent left behind. The Phoenix plugin records each agent configuration as an experiment, with a run and a trace for every trial. A gate script fails the CI job when pass@1 or pass@k drops below a threshold.
+
+For Python test cases, see [pytest](/docs/phoenix/evaluation/integrations/pytest). For TypeScript, see [Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest). To compare the approaches, see [Evaluate in CI](/docs/phoenix/evaluation/integrations/overview). For all plugin settings, see [Run experiments via Harbor](/docs/phoenix/integrations/evaluation-integrations/harbor).
+
+## Requirements
+
+- Python 3.12 or later
+- `arize-phoenix-client` with the `harbor` extra, which installs Harbor 0.21.0 or later
+- Phoenix server 15.0 or later
+- Docker on the machine that runs Harbor, or a cloud sandbox provider
+
+```bash
+pip install "arize-phoenix-client[harbor]"
+```
+
+## Write a task
+
+A task is a directory. Put the tasks for one suite in one directory, such as `agent-tasks/`. The plugin names the Phoenix dataset after it.
+
+```text
+agent-tasks/
+└── fix-migration/
+    ├── task.toml           # timeouts and resources
+    ├── instruction.md      # what the agent must do
+    ├── environment/
+    │   └── Dockerfile      # the sandbox the agent starts in
+    ├── solution/
+    │   └── solve.sh        # a reference solution, used by the oracle agent
+    └── tests/
+        └── test.sh         # the verifier
+```
+
+The verifier runs in the sandbox after the agent stops. It writes `1` to `/logs/verifier/reward.txt` when the tests pass, and `0` when they fail. This example assumes that the `Dockerfile` installs pytest:
+
+```bash agent-tasks/fix-migration/tests/test.sh
+#!/bin/bash
+if python -m pytest /tests/test_migration.py; then
+  echo 1 > /logs/verifier/reward.txt
+else
+  echo 0 > /logs/verifier/reward.txt
+fi
+```
+
+Keep `reward` binary for pass@k. To record more scores, write `/logs/verifier/reward.json` instead, such as `{"reward": 1, "migration_applied": 1}`. Each key becomes an evaluation in Phoenix, and the gate reads only `reward`. For the task format, see the [Harbor documentation](https://harborframework.com/docs/).
+
+Before you trust a task, check its verifier with two known outcomes. The `oracle` agent runs `solution/` and must get `reward=1`. The `nop` agent does nothing and must get `reward=0`.
+
+```bash
+harbor run -p agent-tasks -a oracle --plugin arize-phoenix --yes
+harbor run -p agent-tasks -a nop --plugin arize-phoenix --yes
+```
+
+## Run the tasks
+
+Put the job settings in a file. This job runs two agents on every task in `agent-tasks/`, 3 trials each:
+
+```yaml harbor-job.yaml
+n_attempts: 3
+n_concurrent_trials: 4
+datasets:
+  - path: agent-tasks
+agents:
+  - name: claude-code
+    model_name: anthropic/claude-sonnet-4-5
+  - name: codex
+    model_name: openai/gpt-5-mini
+```
+
+Set the Phoenix destination and the API keys of the agents' model providers. Then run the job with the Phoenix plugin:
+
+```bash
+export PHOENIX_COLLECTOR_ENDPOINT=http://localhost:6006
+export PHOENIX_API_KEY=<your-api-key>
+export ANTHROPIC_API_KEY=<your-anthropic-key>
+export OPENAI_API_KEY=<your-openai-key>
+harbor run -c harbor-job.yaml --job-name local-check --plugin arize-phoenix --yes
+```
+
+Harbor writes the job to `jobs/local-check/`. Phoenix gets one experiment for each agent, with 3 repetitions of each task. A new `--job-name` starts a new job. Harbor resumes a job that has the same name.
+
+<Diagram name="harbor-pass-at-k" title="How Harbor runs k trials per task and scores each agent with pass@1 and pass@3" wide="680x276" narrow="340x528" version="6d9ee1921b907fca" />
+
+With 4 tasks, the job runs 12 trials for each agent. pass@1 is the share of the 12 trials whose reward is 1. pass@3 is the share of the 4 tasks that passed in at least one of their 3 trials. A timeout gets reward 0, and Phoenix also records its error and `infra_ok=0`.
+
+## Gate on pass@1 and pass@k
+
+`harbor run` exits with code 0 when trials fail their tests, so the CI job needs a gate. This script reads the trial results that Harbor saves in the job directory. It computes pass@1 and pass@k for each agent configuration, where k is the number of trials per task. It exits with code 1 when a value is below its threshold.
+
+```python scripts/check_harbor_job.py
+"""Fail the CI job when a Harbor job misses its pass@1 or pass@k threshold."""
+
+import argparse
+import json
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("job_dir", type=Path)
+parser.add_argument("--min-pass-at-1", type=float, default=0.0)
+parser.add_argument("--min-pass-at-k", type=float, default=0.0)
+args = parser.parse_args()
+
+# For each agent configuration and task: 1 for each trial with reward 1, otherwise 0.
+outcomes = defaultdict(lambda: defaultdict(list))
+for result_path in args.job_dir.glob("*/result.json"):
+    trial = json.loads(result_path.read_text())
+    agent = trial["agent_info"]
+    model = (agent.get("model_info") or {}).get("name")
+    rewards = (trial.get("verifier_result") or {}).get("rewards") or {}
+    outcomes[f"{agent['name']} {model}"][trial["task_name"]].append(int(rewards.get("reward") == 1))
+
+if not outcomes:
+    sys.exit(f"No trial results in {args.job_dir}")
+
+failed = False
+for agent_config, tasks in sorted(outcomes.items()):
+    num_trials = sum(len(trials) for trials in tasks.values())
+    k = min(len(trials) for trials in tasks.values())
+    pass_at_1 = sum(sum(trials) for trials in tasks.values()) / num_trials
+    pass_at_k = sum(any(trials) for trials in tasks.values()) / len(tasks)
+    passed = pass_at_1 >= args.min_pass_at_1 and pass_at_k >= args.min_pass_at_k
+    failed |= not passed
+    print(f"{'PASS' if passed else 'FAIL'} {agent_config}: pass@1 {pass_at_1:.2f}, pass@{k} {pass_at_k:.2f}")
+
+sys.exit(1 if failed else 0)
+```
+
+```bash
+python scripts/check_harbor_job.py jobs/local-check --min-pass-at-1 0.6 --min-pass-at-k 0.75
+```
+
+For the job in the diagram, the output is:
+
+```text
+PASS claude-code claude-sonnet-4-5: pass@1 0.67, pass@3 0.75
+FAIL codex gpt-5-mini: pass@1 0.50, pass@3 1.00
+```
+
+Choose a threshold from the cost of a failure. Use a high pass@1 threshold for tasks that the agent must keep passing. Use pass@k, or no threshold, for harder tasks that you still improve. Harbor's own job summary shows Pass@k columns only when the verifier writes exactly one binary reward key. The script also works when the verifier writes more keys.
+
+## Run in CI
+
+GitHub-hosted Ubuntu runners have Docker, so Harbor can build the sandboxes on the runner. Store the Phoenix endpoint, the Phoenix API key, and the model provider keys as [repository secrets](https://docs.github.com/en/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions).
+
+```yaml .github/workflows/agent-evals.yml
+name: agent-evals
+on: pull_request
+
+jobs:
+  harbor:
+    runs-on: ubuntu-latest
+    env:
+      HARBOR_JOB: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "arize-phoenix-client[harbor]"
+      - run: harbor run -c harbor-job.yaml --job-name "$HARBOR_JOB" --plugin arize-phoenix --yes
+        env:
+          PHOENIX_COLLECTOR_ENDPOINT: ${{ secrets.PHOENIX_COLLECTOR_ENDPOINT }}
+          PHOENIX_API_KEY: ${{ secrets.PHOENIX_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      - run: python scripts/check_harbor_job.py "jobs/$HARBOR_JOB" --min-pass-at-1 0.6 --min-pass-at-k 0.75
+```
+
+The job name contains the workflow run ID, so each CI run is a new Harbor job and a new set of experiments in Phoenix.
+
+<Warning>
+With the plugin, Phoenix recording is part of the Harbor job. If Phoenix is not reachable at job start, the job stops before any trial runs, and the CI job fails. The runner must be able to reach the endpoint; `localhost` on the runner is the runner itself.
+</Warning>
+
+## Results in Phoenix
+
+Open **Datasets & Experiments**, then the `agent-tasks` dataset, then its **Experiments** tab. Each CI run adds one experiment for each agent configuration. The default experiment name is `{job.name} · {agent.name} · {agent.model}`.
+
+- The mean `reward` of an experiment is its pass@1 when the reward is 0 or 1.
+- Each task shows its 3 repetitions, so you can see which trial failed.
+- `infra_ok=0` marks a trial with an error, such as a timeout or a sandbox failure. Read it before you read the reward.
+- Each run links to its trace. Open it to see the model calls and tool calls that led to the reward.
+
+To compare two commits, select the experiments of both CI runs. For how the plugin maps Harbor objects to Phoenix records, see [How Harbor data maps to Phoenix](/docs/phoenix/integrations/evaluation-integrations/harbor#how-harbor-data-maps-to-phoenix).
+
+## Next steps
+
+- [Run experiments via Harbor](/docs/phoenix/integrations/evaluation-integrations/harbor): plugin settings, trace modes, and score details.
+- [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests): a step-by-step lesson with a real purchase task.
+- [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): record Python test cases as experiments.
+- [Evaluate in CI with Vitest and Jest](/docs/phoenix/evaluation/integrations/vitest-jest): record TypeScript test cases as experiments.

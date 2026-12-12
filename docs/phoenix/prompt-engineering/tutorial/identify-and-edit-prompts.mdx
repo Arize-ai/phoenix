@@ -20,8 +20,11 @@ You do these tasks:
   <Step title={<span className="step-title">Locate Bad Spans in Traces</span>}>
     In this step, you find the span where the model made a mistake.
 
-    <Frame caption="Locate bad spans in traces">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/llm_faulty_span.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="Open the trace for the query, then open the first ChatCompletion span to see its classification">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the trace for the query calendar sync eats my events and its first ChatCompletion span, whose output is Technical Bug Report" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/locate-bad-span.mp4" type="video/mp4" />
+        Opening the trace for the query calendar sync eats my events and its first ChatCompletion span, whose output is Technical Bug Report
+      </video>
     </Frame>
 
     The tutorial uses a support agent. The agent classifies a customer query, gets the related guidelines, and writes a response. The agent has this pipeline:
@@ -46,8 +49,11 @@ You do these tasks:
   <Step title={<span className="step-title">Replay Span and Edit Prompt in Playground</span>}>
     In this step, you replay the span in the Playground, edit the prompt, and make sure that the output is correct.
 
-    <Frame caption="Replay span and edit prompt in Playground">
-      <video src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/replay%20span%2C%20make%20edit.mp4" width="100%" height="100%" style={{ display: 'block', objectFit: 'fill', backgroundColor: 'transparent' }} controls autoPlay muted loop />
+    <Frame caption="Replay the span, save the original prompt, add the instruction, run it again and save the edit as a new version">
+      <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Opening the span in the Playground, saving the prompt as support-classifier, adding the Integration Help instruction to the system message, selecting a new model, running the span again with the output Integration Help, and saving version 2" width="100%" style={{ aspectRatio: '16 / 10' }}>
+        <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/prompt-engineering/tutorial/replay-span-edit-prompt.mp4" type="video/mp4" />
+        Opening the span in the Playground, saving the prompt as support-classifier, adding the Integration Help instruction to the system message, selecting a new model, running the span again with the output Integration Help, and saving version 2
+      </video>
     </Frame>
 
     Click **Playground**. Phoenix opens the span in the Prompt Playground.
@@ -70,7 +76,7 @@ You do these tasks:
     "If a support query is a technical bug but is seen in a sync/integration, classify it as 'Integration Help' rather than 'Technical Bug Report'"
     ```
 
-    * Change the model to GPT-5.
+    * Change the model to `gpt-5.1`.
 
     Run the span again. **The classification is now correct.**
 

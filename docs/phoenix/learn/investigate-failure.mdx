@@ -7,13 +7,6 @@ description: "Use trace evidence to explain a failed requirement, then label sim
 
 In [Use traces and feedback](/docs/phoenix/learn/find-failures), you recorded what looked wrong. A note gives you a starting point, but it doesn't yet explain what happened or give you a consistent way to review other answers. Let's inspect the evidence behind a Wonder Toys recommendation, agree on what counts as a budget failure, and save that decision as a label.
 
-<Frame caption="Follow these four steps to turn your observations into consistent labels.">
-  <img className="hidden sm:block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-label-light-c756aaf1f1dc.svg" alt="This lesson: check evidence, define review criteria, configure the annotation, then label each reviewed request." />
-  <img className="block sm:hidden dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-label-light-mobile-c81f3b57d123.svg" alt="This lesson: check evidence, define review criteria, configure the annotation, then label each reviewed request." />
-  <img className="hidden dark:sm:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-label-dark-ae95fff823d2.svg" alt="This lesson: check evidence, define review criteria, configure the annotation, then label each reviewed request." />
-  <img className="hidden dark:block sm:!hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-label-dark-mobile-adf10e7ce0fa.svg" alt="This lesson: check evidence, define review criteria, configure the annotation, then label each reviewed request." />
-</Frame>
-
 ## Before you start
 
 Open a request you noted in [Use traces and feedback](/docs/phoenix/learn/find-failures). The example below uses the recorded \$25 request, where Wonder Toys recommended a \$27.99 kit. If your run stayed within budget, follow the same checks and label it according to your evidence.
@@ -43,7 +36,7 @@ Read the request and answer on the top-level **Wonder Toys** span, then inspect 
 In the recorded run, the search returned the kit's \$27.99 price, and that price reached the final model call. The model still recommended the kit while noting that it exceeded the budget.
 
 <Frame caption="The model received the product's price before it made the recommendation.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-model-search-results.png" alt="Model input containing the search result for the Dinosaur Explorer Kit priced at 27.99" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/read-model-search-results-2026-12.webp" alt="Model input containing the search result for the Dinosaur Explorer Kit priced at 27.99" />
 </Frame>
 
 The evidence rules out a missing price in this run. It points to how the model selected and presented its recommendations, but it doesn't yet show which change will fix the problem. If a needed step or value is missing from your trace, record that gap instead of guessing.
@@ -87,7 +80,7 @@ We'll create one called `budget_compliance`. This is our name for the budget rev
 - Open **wonder-toys → Config**. Under **Annotation Configs**, select the checkbox for `budget_compliance` so it appears when you annotate a span.
 
 <Frame caption="Define the same labels for everyone reviewing this requirement.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/investigate-budget-config-9f4d29139845.png" alt="Phoenix annotation configuration with budget_compliance and pass and fail labels" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/investigate-budget-config-2026-12.webp" alt="New Annotation Config dialog with the budget_compliance name, a description of pass and fail, the Categorical type, and pass 1 and fail 0 categories" />
 </Frame>
 
 See [Annotating in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui) for more about annotation configuration.
@@ -106,8 +99,8 @@ See [Annotating in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-ann
 
 For the recorded \$25 request, the label is `fail`: the final model received the \$27.99 price and still recommended the kit.
 
-<Frame caption="This example review was added by an AI assistant and is marked LLM. An annotation you add in the UI is recorded as a human review.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/investigate-budget-label-e285d022920c.png" alt="Wonder Toys span with a budget_compliance fail annotation and an explanation citing the 25 dollar limit and 27.99 dollar recommendation" />
+<Frame caption="Hover over the annotation to read its label and explanation. An annotation you add in the UI is marked HUMAN.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/investigate-budget-label-2026-12.webp" alt="Wonder Toys span with a budget_compliance fail annotation marked HUMAN and an explanation citing the 25 dollar limit and the 27.99 dollar recommendation" />
 </Frame>
 
 <Accordion title="Ask PXI to label this request">

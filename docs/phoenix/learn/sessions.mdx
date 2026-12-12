@@ -3,20 +3,13 @@ title: "Follow a conversation with sessions"
 description: "Use Phoenix sessions to review a conversation's traces together and check its follow-up answers."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 In this lesson, you'll learn to use **sessions** in Phoenix to review the traces from one conversation together. You'll practice with [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone), a shopping assistant agent, and check whether its follow-up answers match earlier messages.
 
-<Frame caption="A shared session.id groups the traces. Each card lists example spans from one request.">
-  <div className="hidden sm:block">
-    <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/session-trace-spans-light-bcd36f27290f.svg" alt="A session with a shared session ID contains three traces, one for an initial request and one for each follow-up. Each trace has its own agent and model spans, with tool spans when tools are called." />
-    <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/session-trace-spans-dark-766241440f71.svg" alt="A session with a shared session ID contains three traces, one for an initial request and one for each follow-up. Each trace has its own agent and model spans, with tool spans when tools are called." />
-  </div>
-  <div className="block sm:hidden">
-    <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/session-trace-spans-light-mobile-33d4d8914660.svg" alt="Three stacked traces belong to the same conversation session. Each trace contains its own spans for the agent, model calls, and any tool calls." />
-    <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/session-trace-spans-dark-mobile-7371f427a9e9.svg" alt="Three stacked traces belong to the same conversation session. Each trace contains its own spans for the agent, model calls, and any tool calls." />
-  </div>
-</Frame>
+<Diagram name="conversation-session" title="A shared session ID groups the traces of one conversation" wide="680x238" narrow="340x424" version="1faeb1fb72ebf058" />
 
 ## Before you start
 
@@ -32,7 +25,7 @@ Let's make Wonder Toys create a conversation ID automatically and send it with e
 - **Follow-ups:** it reuses that ID so Phoenix groups the traces together.
 - **New chat:** it creates a new ID for the next conversation.
 
-In `backend/agent.py`, [`using_session`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#logging-conversations) goes around the agent span you added earlier:
+In `backend/agent.py`, [`using_session`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#step-2-attach-the-session-id-to-each-turn) goes around the agent span you added earlier:
 
 ```python title="Key change in backend/agent.py" highlight={1} wrap
 with using_session(session_id), _tracer.start_as_current_span(
@@ -133,7 +126,7 @@ The app supplies `session_id` for the current chat. `using_session` records it a
       config={"recursion_limit": 25, "metadata": {"session_id": session_id}},
       ```
 
-      [`using_session`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#logging-conversations) tags the agent span and its calls. The [LangChain metadata](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#how-to-track-sessions-with-langchain) also carries the ID through the workflow.
+      [`using_session`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#step-2-attach-the-session-id-to-each-turn) tags the agent span and its calls. The [LangChain metadata](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions#step-2-attach-the-session-id-to-each-turn) also carries the ID through the workflow.
     </Accordion>
   </Tab>
   <Tab title="Use a coding assistant">
@@ -195,8 +188,8 @@ To open your conversation:
 - Find your shopper's request in the **first input** column.
 - Select that row's **session id**.
 
-<Frame caption="Select Sessions, then select the session ID for your conversation. Both click targets are outlined in blue.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-session-list.png" alt="Phoenix project with the Sessions tab and the session ID outlined in blue, alongside the dinosaur toy request in the first input column" />
+<Frame caption="Select Sessions, then select the session ID for your conversation. Both click targets are outlined.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-session-list-2026-12.webp" alt="Phoenix project with the Sessions tab and a session ID outlined, beside the dinosaur toy request in the first input column" />
 </Frame>
 
 Under **Turns**, select each request on the left to read its message and answer on the right. Check that your original request and follow-ups appear together.
@@ -211,7 +204,7 @@ Read the replies in order, using these checks for the toy questions:
 In the example below, the final reply still names the Insect & Bug Collection and explains that its age range of 3 to 8 years excludes a 2-year-old.
 
 <Frame caption="Turn 03 answers the follow-up about the toy discussed in Turn 02.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-session-turns.png" alt="Phoenix session with three turns listed on the left and the final follow-up and answer about the Insect and Bug Collection on the right" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-session-turns-2026-12.webp" alt="Phoenix session with three turns listed on the left and the final follow-up and answer about the Insect and Bug Collection on the right" />
 </Frame>
 
 The conversation shows whether the replies agree with each other. Next, check which earlier messages the model actually received.
@@ -225,7 +218,7 @@ To inspect the messages sent with the final follow-up:
 - Under **Info → Input**, expand the earlier message that the follow-up refers to.
 
 <Frame caption="The earlier assistant reply appears in the model's input, including the toy's age range.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/wonder-toys-session-history.png" alt="Phoenix session trace with ChatAnthropic selected and its Input section showing the earlier assistant reply naming the Insect and Bug Collection and its age range of 3 to 8 years" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/wonder-toys-session-history-2026-12.webp" alt="Phoenix session trace with ChatAnthropic selected and its Input section showing the earlier assistant reply naming the Insect and Bug Collection and its age range of 3 to 8 years" />
 </Frame>
 
 Use the message history to explain what happened:
@@ -242,7 +235,7 @@ In this example:
 Use your own trace to explain whether the follow-up answer matched the earlier messages in the model's input.
 
 <Accordion title="Session IDs and user IDs">
-  A `session.id` identifies one conversation, while a `user.id` identifies the person. If the same shopper starts a new chat, give it a new session ID and keep the same user ID.
+  A `session.id` identifies one conversation, while a `user.id` identifies the person. If the same shopper starts a new chat, give it a new session ID and keep the same user ID. To add both to your own app, see [Set up sessions](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-sessions).
 </Accordion>
 
 ## Next

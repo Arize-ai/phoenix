@@ -4,6 +4,8 @@ sidebarTitle: "How teams improve an agent"
 description: "A practical guide to understanding and improving AI applications with Phoenix."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 An AI agent might call the wrong tool or miss a step needed to complete a user's request. Changing a prompt to fix those failures can also affect other responses, so you need to test whether your changes help.
 
 That's where Phoenix Academy can help. You'll learn how to use tracing, evaluation, and experiments to understand agent behavior and test changes. We'll use Wonder Toys, a shopping assistant agent, to show how those changes affect quality, cost, and response time.
@@ -12,10 +14,7 @@ That's where Phoenix Academy can help. You'll learn how to use tracing, evaluati
 
 Fixing one response doesn't tell you whether an agent will handle other requests better. The agent improvement cycle connects understanding a failure with testing a change and reviewing new requests after release. You'll practice each stage with Wonder Toys.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-loop-light.svg" alt="The agent improvement cycle: understand behavior, find failures, design evaluations, test a change, ship and repeat" />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-loop-dark.svg" alt="The agent improvement cycle: understand behavior, find failures, design evaluations, test a change, ship and repeat" />
-</Frame>
+<Diagram name="improvement-cycle" title="The agent improvement cycle, followed with Wonder Toys" wide="680x300" narrow="340x592" version="663bd4c8760740bd" />
 
 Each stage builds on what you learned in the previous one:
 

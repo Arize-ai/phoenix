@@ -27,48 +27,22 @@ Splits can be created in the UI on the dataset page, assigned when you upload a 
 When inspecting the dataset in the UI you will see a splits column along with a splits filter.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/splits_column_and_filter.png" alt="repetition carousel" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-column-and-filter-2026-12.webp" alt="The examples table of the support-questions dataset with a splits column, filtered to the test split, and the open splits filter that lists the test and train splits" />
 </Frame>
 
-On the split filter we have the ability to assign splits and create splits
+To create a split, select examples in the table, then select **Assign to splits** in the toolbar. Select **+** to create a split for the selected examples. A split has a name, a description, and a color.
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/create_splits.png" alt="repetition carousel" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-create-2026-12.webp" alt="The Create Split dialog for 3 selected examples, with the name edge-cases, a description, and color swatches" />
 </Frame>
-
-A split can be assigned a name, description and a color
-
-<Tabs>
-<Tab title="Creating a Split">
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/split_create_dialogue.png" alt="Create split dialog" />
-</Frame>
-</Tab>
-
-<Tab title="Split Created">
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/splits_create_dialogue_complete.png" alt="Split creation complete" />
-</Frame>
-</Tab>
-</Tabs>
 
 #### Assigning Splits
 
-To assign dataset examples to splits in the UI, select a set of examples and using the split filter we can select splits and it will automatically assign those selected examples to the set of selected splits
+To assign examples to a split, select the examples, then select **Assign to splits**. Select a split to add the selected examples to it. Select a checked split to remove the examples from it.
 
-<Tabs>
-<Tab title="Assigning Splits">
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/assigning_splits.png" alt="Create split dialog" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-assign-2026-12.webp" alt="Three selected examples in the support-questions dataset and the Assign to splits menu with the train split checked" />
 </Frame>
-</Tab>
-
-<Tab title="Splits Assigned">
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/assign_splits_complete.png" alt="Split creation complete" />
-</Frame>
-</Tab>
-</Tabs>
 
 #### Managing Splits Programmatically
 
@@ -122,43 +96,28 @@ See [Datasets in the TypeScript client](/docs/phoenix/sdk-api-reference/typescri
 
 ### Using splits
 
-For the rest of this example we will be working with the following dataset, which has 3 examples assigned to test and 7 examples assigned to train.
-
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/example_dataset.png" alt="repetition carousel" />
-</Frame>
-
+The rest of this example uses the `support-questions` dataset. It has 6 examples in the test split and 14 examples in the train split.
 
 <Tabs>
 <Tab title="UI">
 Experiments can be ran over dataset splits from the playground UI. With dataset splits, the dataset selector UI now shows the dataset with the ability to select all examples or to select from a set of splits
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/playground_dataset_select.png" alt="repetition carousel" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/playground-dataset-split-select-2026-12.webp" alt="The playground dataset menu with the support-questions dataset open on its splits: All examples, test, and train" />
 </Frame>
 
-To run an experiment over the "train" split, we can select the dataset by the train split which shows the 7 selected examples and hit Run
+To run an experiment on the 14 examples of the train split, select the train split in the dataset menu, then select **Run**.
 
-<Tabs>
-<Tab title="Selected Split">
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/playground_test_select.png" alt="repetition carousel" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/playground-run-on-split-2026-12.webp" alt="The playground with support-questions / train selected and the outputs of an experiment run on the train split examples" />
 </Frame>
-</Tab>
-
-<Tab title="Run Experiment on Split">
-<Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/run_experiment.png" alt="Split creation complete" />
-</Frame>
-</Tab>
-</Tabs>
 
 </Tab>
 <Tab title="Python" icon="python">
 Splits are implicitly configured when a dataset is pulled from the Phoenix server using the `get_dataset` client method. Subsequent invocations of `run_experiment` only run on the examples belonging to the split(s).
 
 ```python
-# pip install "arize-phoenix-client>1.22.0"
+# pip install arize-phoenix-client
 from phoenix.client import Client
 client = Client()
 
@@ -215,18 +174,18 @@ Splits as a property are mutable, meaning you can add or remove examples from sp
 
 The comparisons between experiments will always consult the snapshot of the base experiment. This means that when comparing experiments, the system uses the exact set of examples that were included in the base experiment at the time it was executed, regardless of any subsequent changes to split assignments.
 
-For example, if you run an experiment on the "train" split when it contains 7 examples (with specific example IDs), those same 7 example IDs are what will be retrieved and compared in any future experiment comparisons. Even if you later add more examples to the "train" split or remove some examples, the comparison will still only include the original 7 examples that were part of the base experiment's snapshot.
+For example, if you run an experiment on the "train" split when it contains 14 examples (with specific example IDs), those same 14 example IDs are what will be retrieved and compared in any future experiment comparisons. Even if you later add more examples to the "train" split or remove some examples, the comparison will still only include the original 14 examples that were part of the base experiment's snapshot.
 
 When comparing experiments run on splits we will now see this new overlap states where a experiment comparison either doesn't contain those example IDs:
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/no_overlap_example.png" alt="No overlap" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-compare-no-overlap-2026-12.webp" alt="An experiment comparison where the base experiment ran on the train split and the compared experiment ran on the test split, so the compared column shows No Run for each example" />
 </Frame>
 
 Or the expected state when there is an overlap:
 
 <Frame>
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/overlap_example.png" alt="Overlap" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/datasets-and-experiments/how-to-experiments/splits-compare-overlap-2026-12.webp" alt="An experiment comparison where the base experiment ran on the test split and the compared experiment ran on all examples, so both columns show runs for each example" />
 </Frame>
 
 ## Next steps

@@ -3,14 +3,13 @@ title: "Turn failures into representative cases"
 description: "Create a Phoenix dataset with reviewed requests and clear expectations for testing future changes."
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 {/* video: TODO */}
 
 When you change the agent, you need to check whether its answers improve without breaking requests it already handles well. You'll save reviewed requests handled by the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) agent, along with the expected behavior, in a [**dataset**](/docs/phoenix/datasets-and-experiments/concepts-datasets), a collection of cases you can reuse to test changes.
 
-<Frame>
-  <img className="block dark:hidden" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-dataset-light-aebc99446794.svg" alt="Failed, passing, and difficult requests become test cases with an input, expected behavior, and an optional source span, ready to test future changes." />
-  <img className="hidden dark:block" src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/find-failures-dataset-dark-8737fd311196.svg" alt="Failed, passing, and difficult requests become test cases with an input, expected behavior, and an optional source span, ready to test future changes." />
-</Frame>
+<Diagram name="reviewed-cases-dataset" title="Reviewed spans become dataset examples with an expected behavior and a source span" wide="680x386" narrow="340x622" version="e59ad2246a9cb7bf" />
 
 ## Before you start
 
@@ -50,8 +49,8 @@ Choose requests that reflect the situations your users encounter. Include:
 - **Successful requests you want to keep working.** The recorded \$35 request returned products below its limit.
 - **Difficult conditions the agent should handle.** The \$1 request checks what happens when no product meets the budget.
 
-<Frame caption="An AI assistant added these budget reviews: 1 means pass and 0 means fail.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/build-test-reviewed-requests-68e02b272165.png" alt="Three reviewed Wonder Toys requests with different budgets: the 35 dollar request has a passing budget score, while the 1 dollar and 25 dollar requests have failing scores" />
+<Frame caption="The budget reviews appear as scores: 1 means pass and 0 means fail.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/build-test-reviewed-requests-2026-12.webp" alt="Three reviewed Wonder Toys requests with different budgets: the 35 dollar request has a passing budget score, while the 1 dollar and 25 dollar requests have failing scores" />
 </Frame>
 
 If all your runs passed, keep them so you can check that future changes still handle them correctly.
@@ -67,7 +66,7 @@ Use the top-level span because this dataset will test the complete shopping requ
 - To create it, select the **+** beside the dataset selector, enter `wonder-toys-shopping`, and select **Create Dataset**.
 
 <Frame caption="Select the top-level Wonder Toys span, then use the highlighted database icon to add it to a dataset.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/build-test-add-to-dataset-2d5e9befa1b6.png" alt="The top-level Wonder Toys span selected in Phoenix, with its complete shopping request and the Add to Dataset icon outlined in teal" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/build-test-add-to-dataset-2026-12.webp" alt="The top-level Wonder Toys span selected in Phoenix, with its complete shopping request and the Add to Dataset icon outlined in teal" />
 </Frame>
 
 ## Step 3: Set the expected behavior
@@ -89,7 +88,7 @@ For the \$25 request, replace the JSON in **Output** with:
 We use `expected_behavior` to describe a good response without requiring exact wording. This is a field we chose; saving it doesn't run an evaluation. Keep it consistent with the request. Editing the example won't change the original trace.
 
 <Frame caption="Check the request and replace the recorded response with the behavior the test should expect.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/build-test-case-c0c2c7e8172e.png" alt="Phoenix dataset example editor with the shopping request as input and expected behavior as the reference output" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/build-test-case-2026-12.webp" alt="Phoenix Add Example dialog for the wonder-toys-shopping dataset with the shopping request as input and expected behavior as the output" />
 </Frame>
 
 Select **Add Example**, then repeat for the other requests, selecting the same dataset each time. Update each reference to match its request.
@@ -103,7 +102,7 @@ Open **Datasets & Experiments → wonder-toys-shopping → Examples**. Select an
 - Cases cover different conditions, including passing requests and any failures you observed.
 
 <Frame caption="The dataset keeps the reviewed requests and their expectations together for future experiments.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/build-test-dataset-2fa2605c5509.png" alt="Wonder Toys shopping dataset with the 25 dollar, 35 dollar, and 1 dollar requests and their reference outputs" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/learn/build-test-dataset-2026-12.webp" alt="Wonder Toys shopping dataset with the 35 dollar, 1 dollar, and 25 dollar requests and their expected behavior" />
 </Frame>
 
 In an example added this way, **View Source Span** takes you back to the [original evidence](/docs/phoenix/datasets-and-experiments/how-to-datasets/linking-examples-to-spans). Phoenix versions dataset changes, letting you identify which cases an experiment used.
