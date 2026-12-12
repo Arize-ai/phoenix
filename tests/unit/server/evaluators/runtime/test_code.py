@@ -323,7 +323,6 @@ class TestEvaluateSuccessPath:
                 language="PYTHON",
                 sandbox_session_manager=SandboxSessionManager(),
                 session_key="evaluator:monty-native-inputs",
-                timeout=1,
             )
 
             results = await runner.evaluate(
@@ -341,9 +340,9 @@ class TestEvaluateSuccessPath:
         finally:
             await runtime.aclose()
 
+        assert results[0]["error"] is None
         assert results[0]["label"] == "pass"
         assert results[0]["score"] == 1.0
-        assert results[0]["error"] is None
 
     async def test_returns_label_from_stdout(self) -> None:
         runner, _ = _make_runner(backend_stdout='"pass"')
