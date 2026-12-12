@@ -593,13 +593,17 @@ class TestLifespanStateReachesV1:
                     },
                 )
 
-        assert isinstance(result, dict) and "id" in result["data"]
-        async with db() as session:
-            note = await session.scalar(
-                select(models.TraceAnnotation).where(
-                    models.TraceAnnotation.identifier == "coding-run:test"
+            # Read back before shutdown: the lifespan cancels its polling daemons on
+            # exit, and on SQLite one cancelled mid-query invalidates the single
+            # connection that this test's sessions share.
+            async with db() as session:
+                note = await session.scalar(
+                    select(models.TraceAnnotation).where(
+                        models.TraceAnnotation.identifier == "coding-run:test"
+                    )
                 )
-            )
+
+        assert isinstance(result, dict) and "id" in result["data"]
         assert note is not None
         assert note.name == "note"
         assert note.explanation == "written in-process"
