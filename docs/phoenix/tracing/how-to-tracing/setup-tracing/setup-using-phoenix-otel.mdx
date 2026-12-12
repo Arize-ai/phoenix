@@ -3,6 +3,8 @@ title: "Configure telemetry"
 description: "Configure OpenTelemetry tracing with Phoenix-aware defaults"
 ---
 
+import Diagram from "/docs/snippets/diagram.mdx";
+
 The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with sensible defaults for Phoenix.
 
 <Note>
@@ -23,10 +25,6 @@ The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with se
     ```
   </Tab>
 </Tabs>
-
-<Note>
-**Do I need to match the SDK version to my Phoenix server version?** No. `arize-phoenix-otel` (and `@arizeai/phoenix-otel`) are versioned independently of the Phoenix server. Any recent SDK version works with any Phoenix server version — you don't need to upgrade the server when you upgrade the SDK, or vice versa. The SDK sends traces over OTLP using [OpenInference semantic conventions](https://openinf.dev/spec/), both of which are backward compatible, so there is no version pairing to track.
-</Note>
 
 ## Configure
 
@@ -145,18 +143,6 @@ Set the project in one of these ways:
 The OTLP gRPC endpoint does not read the `x-project-name` header. If you export over gRPC, set the resource attribute.
 </Note>
 
-### Switch projects in a notebook
-
-To send some spans to a different project, for example evaluation runs, use `dangerously_using_project`:
-
-```python
-from openinference.instrumentation import dangerously_using_project
-
-with dangerously_using_project("my-eval-project"):
-    # Spans created in this block go to "my-eval-project".
-    ...
-```
-
 ## Instrument
 
 Add instrumentation to capture traces from your LLM calls:
@@ -209,9 +195,35 @@ Add instrumentation to capture traces from your LLM calls:
   </Tab>
 </Tabs>
 
-<Note>
-Spans may not be exported if still queued in the processor when your process exits. With `batch: true`, call `shutdown()` to explicitly flush before exit. Alternatively, use `batch: false` for immediate export.
-</Note>
+## Export spans in batches
+
+The span processor decides when `register()` exports each span.
+
+- A simple span processor exports each span when it ends, before your code continues. Spans show up in Phoenix at once, but each one waits on a network call. Use it while you develop.
+- A batch span processor puts each span in a queue and exports the queue in the background: within 5 seconds, or sooner when 512 spans are queued. It sends fewer, larger requests, so use it in production.
+
+In Python, `register()` uses the simple processor unless you pass `batch=True`. In TypeScript, it uses the batch processor unless you pass `batch: false`.
+
+<Diagram name="span-processors" title="When span processors export spans, and what is lost when the process exits" wide="680x296" narrow="340x270" version="f43917a5639b8ef4" />
+
+<Tabs>
+  <Tab title="Python" icon="python">
+    ```python
+    from phoenix.otel import register
+
+    tracer_provider = register(project_name="my-llm-app", batch=True)
+    ```
+  </Tab>
+  <Tab title="TypeScript" icon="js">
+    ```typescript
+    import { register } from "@arizeai/phoenix-otel";
+
+    const tracerProvider = register({ projectName: "my-llm-app" });
+    ```
+  </Tab>
+</Tabs>
+
+Spans that are still in the queue when the process exits are lost. Call `shutdown()` on the tracer provider before the process exits, so it exports them. In Python, the tracer provider calls `shutdown()` itself at a normal interpreter exit. A short-lived script or a serverless function in TypeScript must call `await tracerProvider.shutdown()`.
 
 ## Advanced configuration
 

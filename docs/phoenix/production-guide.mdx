@@ -20,7 +20,7 @@ These settings live in your **instrumented application** — the OpenTelemetry e
 
 ### Enable Batch Processing
 
-Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Span Processing](/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans#span-processing).
+Use a `BatchSpanProcessor` in your application. In Python, pass `batch=True` to `register()`. In TypeScript, `register()` uses a batch span processor by default. Batching improves data compression and reduces the number of outgoing connections required to transmit data efficiently. This is critical for stable ingestion at higher volumes. For details, see [Export spans in batches](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel#export-spans-in-batches).
 
 The `BatchSpanProcessor` supports:
 

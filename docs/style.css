@@ -717,39 +717,18 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
   background-color: currentColor;
 }
 
-/* Code-group tabs are a segmented control: a flat recessed track with the
-   selected option lifted onto a lighter fill. No borders: the fills alone carry
-   the state, which reads as "pick one" rather than as page tabs. Mintlify draws
-   the active underline as an extra child of the tab and paints hover on the
-   label; both are reset so the segment itself carries the state. */
-.code-group [role='tablist'] {
-  flex: 0 0 auto;
-  width: max-content;
-  align-self: center;
-  gap: 2px;
-  margin: 8px 0 8px 12px;
-  padding: 2px;
-  background: var(--px-fill);
-  border-radius: var(--px-radius-md);
-}
-
+/* Code-group tabs are a quiet header strip: muted labels, and the active one in
+   full-strength text over the accent underline that Mintlify draws as the
+   tab's second child. The code sits in an inset panel below the strip. */
 .code-group [role='tab'] {
-  margin: 0 !important;
-  padding: 0 10px;
-  height: 22px;
   color: var(--px-t3);
-  border-radius: var(--px-radius-sm);
-  transition: color 120ms ease, background-color 120ms ease;
+  font-weight: 500;
+  transition: color 120ms ease;
 }
 
 .code-group [role='tab'] > div:first-child {
-  padding: 0;
   background: transparent !important;
   color: inherit !important;
-}
-
-.code-group [role='tab'] > div:not(:first-child) {
-  display: none;
 }
 
 .code-group [role='tab']:hover {
@@ -758,18 +737,16 @@ ul.sidebar-group:has(> li[id="/docs/phoenix/pxi"]) {
 
 .code-group [role='tab'][aria-selected='true'] {
   color: var(--px-t1);
-  background: var(--px-bg);
 }
 
-/* In dark mode the page ground is darker than the code surface, so the lifted
-   segment takes a lighter fill instead. */
-html.dark .code-group [role='tab'][aria-selected='true'] {
-  background: var(--px-fill-hover);
+.code-group [role='tab'][aria-selected='true'] > div:not(:first-child) {
+  background-color: var(--px-accent) !important;
 }
 
 .code-group [role='tab']:focus-visible {
   outline: 2px solid var(--px-accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
+  border-radius: var(--px-radius-sm);
 }
 
 /* --- Surfaces ------------------------------------------------------------ */
@@ -815,6 +792,54 @@ img[src*='/docs-cards/banners/'] {
   background: transparent;
 }
 
+.accordion-group.accordion-group > .accordion {
+  border-color: var(--px-line);
+}
+
+/* The header row: a light hover fill, the title in body weight over a muted
+   description, and the caret in the muted tone. */
+.accordion.accordion > summary {
+  padding: 0.875rem 1.25rem;
+  transition: background-color 120ms ease;
+}
+
+.accordion.accordion > summary:hover {
+  background: var(--px-fill);
+}
+
+.accordion.accordion [data-component-part='accordion-title'] {
+  color: var(--px-t1);
+  font-weight: 600;
+}
+
+.accordion.accordion [data-component-part='accordion-description'] {
+  color: var(--px-t2);
+  font-size: 0.875rem;
+}
+
+.accordion.accordion [data-component-part='accordion-caret-right'] svg {
+  color: var(--px-t3);
+}
+
+/* Opening by click or by a `#id` link focuses the summary. The details element
+   clips overflow, so the default ring showed only as a line under the header.
+   Draw it inside the row instead, and only for keyboard focus. */
+.accordion.accordion > summary:focus {
+  outline: none;
+}
+
+.accordion.accordion > summary:focus-visible {
+  outline: 2px solid var(--px-accent);
+  outline-offset: -2px;
+}
+
+/* The open body sits under a hairline, so the header reads as a row and the
+   content as its panel. */
+.accordion.accordion[open] > summary + div {
+  border-top: 1px solid var(--px-line);
+  padding: 1rem 1.25rem 1.25rem;
+}
+
 /* --- Code ---------------------------------------------------------------- */
 
 .code-block.code-block,
@@ -829,11 +854,11 @@ img[src*='/docs-cards/banners/'] {
    `html.dark .code-block-background { … !important }` also applies — which
    outranks a bare class even when important, hence the second rule. */
 .code-block-background {
-  background: var(--px-surface) !important;
+  background: var(--px-bg) !important;
 }
 
 html.dark .code-block-background {
-  background: var(--px-surface) !important;
+  background: var(--px-bg) !important;
 }
 
 #content :not(pre) > code {
