@@ -3,8 +3,6 @@ title: "Add critical checks to CI"
 description: "Run evaluation tests or repeated Harbor agent trials on code changes, choose which results fail CI, and inspect recorded runs in Phoenix."
 ---
 
-{/* video: TODO */}
-
 Your [release decision](/docs/phoenix/learn/ship-decision) describes the version you reviewed. A later change can break behavior that passed today. Continuous integration (**CI**) runs tests when code changes so you can catch those regressions during review.
 
 You'll run a [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) purchase check on each change in one of two ways. The pytest path runs the [code check from an earlier lesson](/docs/phoenix/learn/code-checks) as an evaluation test. The Harbor path runs the [purchase task](/docs/phoenix/learn/harbor-agent-tests) three times, each time in a fresh sandbox. Both paths record their results as Phoenix experiments.
@@ -12,7 +10,7 @@ You'll run a [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) pu
 
 ## Before you start
 
-Use your Wonder Toys checkout, `uv`, and a running [Phoenix instance](/docs/phoenix/learn/capture-first-run#step-1-start-phoenix).
+Use your clone of the Wonder Toys repository (`project-rosetta-stone`), `uv`, and a running [Phoenix instance](/docs/phoenix/learn/capture-first-run#step-1-start-phoenix).
 
 - **pytest path:** Python 3.11. The test makes no model API calls.
 - **Harbor path:** Python 3.12, Docker, and the [Anthropic API key configured earlier](/docs/phoenix/learn/capture-first-run#step-2-set-up-wonder-toys). The agent makes model API calls in each trial. Finish [Test sandboxable agents with Harbor](/docs/phoenix/learn/harbor-agent-tests) first.

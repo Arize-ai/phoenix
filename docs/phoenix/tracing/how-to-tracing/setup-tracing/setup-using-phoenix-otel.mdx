@@ -33,16 +33,12 @@ The Phoenix OTEL SDK provides a lightweight wrapper around OpenTelemetry with se
 Set environment variables to connect to your Phoenix instance:
 
 ```bash
-export PHOENIX_API_KEY="<your-api-key>"
-
-# Local (default, no API key required)
+# Local Phoenix (no API key needed)
 export PHOENIX_COLLECTOR_ENDPOINT="http://localhost:6006"
 
-# A remote Phoenix deployment
-# export PHOENIX_COLLECTOR_ENDPOINT="https://your-phoenix.example.com"
-
-# Self-hosted
-# export PHOENIX_COLLECTOR_ENDPOINT="https://your-phoenix-instance.com"
+# A deployed Phoenix with authentication
+# export PHOENIX_COLLECTOR_ENDPOINT="https://phoenix.example.com"
+# export PHOENIX_API_KEY="<your-api-key>"
 ```
 
 <Tip>
@@ -72,12 +68,13 @@ For manual instrumentation, `arize-phoenix-otel` (>=0.16.0) and `@arizeai/phoeni
     <Accordion title="Configuration options">
       | Parameter | Description |
       |-----------|-------------|
-      | `project_name` | Project name in Phoenix (or `PHOENIX_PROJECT_NAME` env var) |
+      | `project_name` | Project name in Phoenix (or the `PHOENIX_PROJECT` env var) |
       | `auto_instrument` | Automatically instrument all supported libraries |
       | `batch` | Process spans in batch (default: `False`) |
       | `endpoint` | Custom collector endpoint URL |
       | `protocol` | Transport protocol: `"grpc"` or `"http/protobuf"` |
       | `headers` | Headers to send with each span payload |
+      | `api_key` | API key for authentication (or the `PHOENIX_API_KEY` env var) |
     </Accordion>
   </Tab>
 
@@ -175,11 +172,7 @@ Add instrumentation to capture traces from your LLM calls:
     # ... any other OpenInference packages you need
     ```
 
-    <Tip>
-    Just `pip install` the instrumentation packages you need and set `auto_instrument=True`. Phoenix handles the rest.
-    </Tip>
-
-    See [Integrations](/docs/phoenix/integrations) for all available packages, or use [Tracing Helpers](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument) for manual instrumentation.
+    See [Integrations](/docs/phoenix/integrations) for all available packages, or use [Trace your own code](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument) for manual instrumentation.
   </Tab>
 
   <Tab title="TypeScript" icon="js">
@@ -216,15 +209,11 @@ Add instrumentation to capture traces from your LLM calls:
   </Tab>
 </Tabs>
 
----
-
 <Note>
 Spans may not be exported if still queued in the processor when your process exits. With `batch: true`, call `shutdown()` to explicitly flush before exit. Alternatively, use `batch: false` for immediate export.
 </Note>
 
----
-
-## Advanced Configuration
+## Advanced configuration
 
 For more control over tracing behavior, see the SDK reference documentation:
 
@@ -236,8 +225,6 @@ For more control over tracing behavior, see the SDK reference documentation:
     Diagnostic logging, custom headers, and full API reference
   </Card>
 </CardGroup>
-
----
 
 ## Next steps
 

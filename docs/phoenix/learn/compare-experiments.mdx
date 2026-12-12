@@ -3,8 +3,6 @@ title: "Compare results and agent steps"
 description: "Use scores, answers, and traces to explain what a change improved and what still needs attention."
 ---
 
-{/* video: TODO */}
-
 You now have results from the original and revised [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) agent. A higher average budget score may look promising, but you still need to check which answers improved and whether the agent introduced other problems.
 
 You'll compare the answers and follow their traces to see what the agent did differently. By the end, you'll be able to explain whether the budget instruction is worth testing further or needs another revision.
@@ -45,7 +43,7 @@ Use your browser's **Back** button to return to the comparison. A `needs_review`
 Compare both versions' answers to the same request to see whether the instruction helped. Start where the answers or scores differ:
 
 - Read the shopper's request and both answers. Use **Expand** to see the full answer.
-- Use the arrows beside **1 / 2** to read each repetition, or attempt at the same request.
+- Use the arrows beside **1 / 2** to read each repetition, another attempt at the same request.
 - Hover over the `budget_compliance_judge` label to read its explanation. Check whether the judgment matches the answer and your budget criteria.
 
 <Frame caption="Compare both answers to the same request, then check the judge’s explanation.">

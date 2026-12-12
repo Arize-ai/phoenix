@@ -3115,6 +3115,10 @@
       "destination": "/docs/phoenix/sdk-api-reference/python/arize-phoenix-otel"
     },
     {
+      "source": "/docs/phoenix/tracing/features-tracing",
+      "destination": "/docs/phoenix/tracing/llm-traces"
+    },
+    {
       "source": "/docs/phoenix/tracing/features-tracing/how-to-annotate-traces",
       "destination": "/docs/phoenix/tracing/llm-traces/how-to-annotate-traces"
     },

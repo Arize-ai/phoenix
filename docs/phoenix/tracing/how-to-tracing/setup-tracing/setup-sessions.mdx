@@ -228,13 +228,13 @@ If each turn is a different row, the turns have different session IDs. If **Sess
 
 ## Step 5: Use the session
 
-- **Evaluate conversations.** [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) with the **Session** target. It scores a conversation when no new turn arrives for the evaluation delay.
+- **Evaluate conversations.** [Add a project evaluator](/docs/phoenix/evaluation/project-evaluators/add-a-project-evaluator) with the **Session** target. It scores a conversation when no new turn arrives for the [evaluation delay](/docs/phoenix/evaluation/project-evaluators/overview#evaluation-delay).
 - **Annotate conversations.** Open a session and select **Annotate**. See [Annotate in the UI](/docs/phoenix/tracing/how-to-tracing/feedback-and-annotations/annotating-in-the-ui).
 - **Filter sessions.** Use a [session filter](/docs/phoenix/tracing/how-to-tracing/filter-expressions#session-filters), such as `num_traces > 5`, `user.id == 'cust_1042'`, or `'refund' in any_input`.
 
-## Related
+## Next steps
 
 - [Sessions](/docs/phoenix/tracing/llm-traces/sessions): what a session is and what Phoenix shows for it.
-- [Follow a conversation with sessions](/docs/phoenix/learn/sessions): a lesson that adds sessions to a shopping assistant and reads one conversation.
+- [Follow a conversation with sessions](/docs/phoenix/learn/sessions): a lesson that reads one conversation and checks its follow-up answers.
 - [Tracing tutorial: sessions](/docs/phoenix/tracing/tutorial/sessions): add sessions to a support agent, then evaluate whole conversations in code.
 - [Add attributes, metadata, and users](/docs/phoenix/tracing/how-to-tracing/add-metadata/customize-spans): the other context attributes, such as metadata and tags.

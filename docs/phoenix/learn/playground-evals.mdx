@@ -5,8 +5,6 @@ description: "Replay a model step, change one instruction, and decide what to te
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-{/* video: TODO */}
-
 In one recorded run, a shopper asked for toys under \$25, but the [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) shopping assistant agent recommended a \$27.99 kit. Could a clearer budget instruction help it follow the shopper's limit?
 
 In [Phoenix Playground](/docs/phoenix/prompt-engineering/overview-prompts/prompt-playground), you can edit a model's instructions and compare its responses. You'll try a clearer budget instruction on the same model input to see whether it's worth testing with the complete agent.
@@ -43,7 +41,7 @@ The output initially shows the recorded answer. You'll run a new comparison in S
 
 For this exercise, test whether an explicit budget instruction changes the response:
 
-- Click **Compare**, then **Duplicate this task**, to create prompt **B** beside **A**.
+- Select **Compare**, then **Duplicate this task**, to create prompt **B** beside **A**.
 - Keep **A** unchanged.
 - Add the instruction below at the end of **B**'s system message.
 
@@ -62,7 +60,7 @@ Leave the model, parameters, shopper request, and search results the same. This 
 
 ## Step 3: Run and compare the responses
 
-Click **Run** to get a new response from both versions. **A** uses the original instructions; **B** includes your added budget rule. Compare their responses to the same shopper request and search results:
+Select **Run** to get a new response from both versions. **A** uses the original instructions; **B** includes your added budget rule. Compare their responses to the same shopper request and search results:
 
 - Does it recommend a product outside the limit?
 - If no product fits, does it explain that clearly?

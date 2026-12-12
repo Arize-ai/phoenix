@@ -5,8 +5,6 @@ description: "Run Wonder Toys in a fresh environment and verify the order it sav
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-{/* video: TODO */}
-
 Changing an agent's model, prompt, or tools can improve some tasks and break others. In [Compare results and agent steps](/docs/phoenix/learn/compare-experiments), you compared versions on the same shopping requests. For tasks that change application data, a fair comparison also needs the same starting environment and checks of the completed work.
 
 [Harbor](https://docs.harborframework.com/) packages instructions, an isolated test environment (a **sandbox**), and code that checks the outcome (a **verifier**) into a reusable benchmark task. You'll start with one [Wonder Toys](https://github.com/Arize-ai/project-rosetta-stone) purchase task and inspect its scores and agent trace in Phoenix. You can reuse that task to compare other agent configurations.
@@ -15,7 +13,7 @@ Changing an agent's model, prompt, or tools can improve some tasks and break oth
 
 ## Before you start
 
-Use your existing Wonder Toys checkout. You'll need:
+Use your clone of the Wonder Toys repository (`project-rosetta-stone`). You'll need:
 
 - Python 3.12 or newer and `uv`.
 - [Docker](https://docs.docker.com/get-started/get-docker/) and [Phoenix](/docs/phoenix/learn/capture-first-run#step-1-start-phoenix) running. Use Phoenix 15.0 or newer.
@@ -105,7 +103,7 @@ To explain why the run received that score:
 - Compare the product, quantity, address, and shopper account with the checks from Step 1.
 
 <Frame caption="The purchase tool received the confirmed cart and returned a successful order. The verifier separately checked the saved order state.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-harbor-trace-c202fae29bb7.png" alt="Phoenix ATIF trace showing the real Wonder Toys purchase-product call and its result." />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-academy/academy-harbor-trace-c202fae29bb7.png" alt="Phoenix ATIF trace showing the Wonder Toys purchase-product call and its result." />
 </Frame>
 
 <Accordion title="How Harbor results reach Phoenix">

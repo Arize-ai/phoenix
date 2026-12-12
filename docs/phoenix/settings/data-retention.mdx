@@ -52,7 +52,7 @@ docker run -e PHOENIX_DEFAULT_RETENTION_POLICY_DAYS=30 arizephoenix/phoenix
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-general-default-retention-2026-12.webp" alt="General settings page with the Default Project Retention Policy panel. Maximum Trace Retention in Days is 0, next to the platform details and the database usage chart" />
 </Frame>
 
-If you simply want to preserve a static set amount of traces per project, you can simply adjust the max days traces will be stored in Phoenix and this will be applied to all current and future projects that get created. In some cases you might want to specify a different retention policy for a particular project (e.g. you might want to age out your playground spans quicker than spans from an actual application). In this case you can navigate to the `Data Retention` tab and create a new policy.
+To keep traces for a fixed number of days in all projects, set the max days on the `Default` policy. It applies to current and future projects. To give one project a different policy, for example to delete playground spans sooner, create a policy on the **Data Retention** tab.
 
 <Frame caption="The preview at the right of the dialog describes what the new policy deletes and when">
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/settings-retention-new-policy-2026-12.webp" alt="New Retention Policy dialog with the name one week, 7 days, no trace count and the schedule 0 0 * * 0. The preview reads: This policy will delete traces older than 7 days, at 12:00 AM, only on Sunday (UTC)" />
@@ -68,19 +68,6 @@ Once you have created a policy you can go to the project config and associate th
 
 <Frame caption="Select the policy in the Data Retention section of the project Config tab">
   <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/project-config-retention-2026-12.webp" alt="Config tab of the playground project. The Data Retention section has the one week policy selected and describes that it deletes traces older than 7 days at 12:00 AM on Sunday (UTC)" />
-</Frame>
-<br></br>
-
-### Automatic Cleanup of Empty Sessions
-
-When a retention policy (or a manual deletion) removes the last traces belonging to a session, the now-empty session is cleaned up automatically. On the same hourly sweep that enforces retention policies, Phoenix deletes sessions that have no remaining traces and whose last activity is more than an hour old. This keeps empty "ghost" sessions from lingering in the sessions UI after their traces age out. Active sessions and in-flight ingestion are never affected, since a session's last-activity time advances with every new trace. No configuration is required.
-
-## Deleting Traces Manually
-
-You can either delete traces by time or individually. To delete traces older than a certain date, click on the action button on a project and select `remove data`
-
-<Frame caption="Select a date. Traces older than the given date will be purged.">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/project-remove-data-dialog-2026-12.webp" alt="Remove Data dialog on the Projects page with an end date field, a warning that the removal cannot be undone and a Remove Data button" />
 </Frame>
 <br></br>
 
@@ -100,10 +87,25 @@ You can either delete traces by time or individually. To delete traces older tha
       allow="encrypted-media *;"
     />
   </div>
-  <div style={{ textAlign: "center", marginBottom: "20px", fontSize: "0.9em", color: "#666" }}>
+  <div style={{ textAlign: "center", marginBottom: "20px", fontSize: "0.9em" }}>
     How to configure retention policies
   </div>
 </div>
+
+### Automatic Cleanup of Empty Sessions
+
+When a retention policy (or a manual deletion) removes the last traces belonging to a session, the now-empty session is cleaned up automatically. On the same hourly sweep that enforces retention policies, Phoenix deletes sessions that have no remaining traces and whose last activity is more than an hour old. This keeps empty "ghost" sessions from lingering in the sessions UI after their traces age out. Active sessions and in-flight ingestion are never affected, since a session's last-activity time advances with every new trace. No configuration is required.
+
+## Deleting Traces Manually
+
+To delete the traces of a project that are older than a date, open the project's actions menu and select **Remove Data**.
+
+<Frame caption="Select a date. Traces older than the given date will be purged.">
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/settings/project-remove-data-dialog-2026-12.webp" alt="Remove Data dialog on the Projects page with an end date field, a warning that the removal cannot be undone and a Remove Data button" />
+</Frame>
+<br></br>
+
+To delete specific traces, select their rows in the **Traces** or **Spans** tab of the project. Then select the delete (trash) button in the toolbar that appears.
 
 ## Agent Session Retention
 

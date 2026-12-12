@@ -5,8 +5,6 @@ description: "Run the original and revised agent on the same shopping requests a
 
 import Diagram from "/docs/snippets/diagram.mdx";
 
-{/* video: TODO */}
-
 In [Playground](/docs/phoenix/learn/playground-evals), you tried a budget instruction on one model call. Now you'll check whether it helps the agent handle other requests too.
 
 An [experiment](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments) lets you run a version of your application on saved requests and keep its answers and evaluation results together. You'll run one for each version of Wonder Toys:
@@ -20,7 +18,7 @@ Both versions will generate new answers to the requests in your dataset, and the
 
 ## Before you start
 
-Use your Wonder Toys checkout with Python 3.11 and `uv`. Before running the commands, have these ready:
+Use your clone of the Wonder Toys repository (`project-rosetta-stone`) with Python 3.11 and `uv`. Before running the commands, have these ready:
 
 - Phoenix and Chroma from [Capture your first agent run](/docs/phoenix/learn/capture-first-run), both running. Chroma is the database Wonder Toys uses for product searches.
 - Your saved shopping requests in the `wonder-toys-shopping` dataset from [Turn failures into representative cases](/docs/phoenix/learn/build-test-cases).

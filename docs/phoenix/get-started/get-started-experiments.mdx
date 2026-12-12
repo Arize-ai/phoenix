@@ -8,7 +8,7 @@ An experiment runs your agent on a dataset and evaluates each output, so you can
 - **Task**: the change you want to test, such as a new prompt.
 - **Evaluator**: code or an LLM judge that evaluates each output.
 
-The example below tests the support agent from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) on three of its customer questions. The first run uses the agent's prompt and scores 0: the model does not know the store's policy. The second run adds the policy and scores 1. You need an OpenAI API key.
+The example below tests the support agent from [Set up tracing](/docs/phoenix/get-started/get-started-tracing) on three of its customer questions. The first run uses the agent's prompt and scores close to 0: the model does not know the store's policy. The second run adds the policy and scores close to 1. You need an OpenAI API key.
 
 ## Run two experiments
 
@@ -228,7 +228,7 @@ Write the code yourself, or have your coding agent write and run it.
 
 ## Compare the runs
 
-Open the dataset's **Experiments** tab to compare the two runs side by side. A higher score on the same dataset and judge means the change helped; a run that still scores 0 has the judge's explanation attached.
+Open the `support-agent-policy-questions` dataset and select its **Experiments** tab. Open `baseline`, then add `with-policy` under **comparisons**. A higher score on the same dataset and judge means the change helped. Hover over a correctness label to read the judge's explanation. For a full walkthrough, see [Compare results and agent steps](/docs/phoenix/learn/compare-experiments).
 
 ## Next steps
 

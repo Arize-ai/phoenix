@@ -100,7 +100,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Do i
 
 <Tabs>
   <Tab title="Manual" icon="code">
-    Phoenix instruments every installed [OpenInference](/docs/phoenix/integrations) package it finds, OpenAI here. Traces go over OTLP HTTP to `http://localhost:6006/v1/traces`. If Phoenix runs somewhere else, replace that URL with your Phoenix address followed by `/v1/traces`. A local Phoenix needs no API key. If your Phoenix has [authentication](/docs/phoenix/self-hosting/features/authentication) on, create a key on its **Settings** page and uncomment the API key line, or set `PHOENIX_API_KEY` instead. `register` reads that variable when you do not pass a key.
+    In Python, `auto_instrument=True` instruments every installed [OpenInference](/docs/phoenix/integrations) package, OpenAI here. In TypeScript, you register the OpenAI instrumentation yourself. Traces go over OTLP HTTP to `http://localhost:6006/v1/traces`. If Phoenix runs somewhere else, replace that URL with your Phoenix address followed by `/v1/traces`. A local Phoenix needs no API key. If your Phoenix has [authentication](/docs/phoenix/self-hosting/features/authentication) on, create a key on its **Settings** page and uncomment the API key line, or set `PHOENIX_API_KEY` instead. `register` reads that variable when you do not pass a key.
 
     <Tabs>
       <Tab title="Python" icon="python">
@@ -161,7 +161,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Do i
     ```
 
     1. If the directory has uncommitted changes or is not a git repository, setup asks you to confirm.
-    2. If your Phoenix has auth enabled, setup asks for an API key.
+    2. If your Phoenix has authentication on, setup asks for an API key.
     3. Setup saves the connection to `.env.phoenix`. In a git repository, it also adds that file to `.gitignore`.
     4. Select the **Hand off to** entry for your agent. Setup lists the agents that it finds on your `PATH`.
     5. The agent installs the packages, registers Phoenix in your code, and runs the code once. That run calls OpenAI.
@@ -191,7 +191,7 @@ Run the code. Each customer question produces a trace.
 
 ## Look at the traces
 
-Open the `support-agent` project in Phoenix. It has one trace per question. Select a trace: the prompt, response, tokens, and latency are on its span. To trace your own code around the LLM call, wrap it with a [decorator](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#using-decorators) or [`traceChain`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/setup-using-phoenix-otel).
+Open the `support-agent` project in Phoenix. It has one trace per question. Select a trace: the prompt, response, tokens, and latency are on its span. To trace your own code around the LLM call, wrap it with a [decorator](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#1-tracing-a-function) or [`traceChain`](/docs/phoenix/tracing/how-to-tracing/setup-tracing/instrument#1-tracing-a-function).
 
 ## Next steps
 

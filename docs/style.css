@@ -1006,8 +1006,17 @@ table {
 /* An attribute or field name in the first column must not break mid-word
    (`llm.token_count.prompt_de` / `tails.*`). Mintlify wraps tables in a
    horizontal scroll area, so a long name widens the column or scrolls. */
-#content td:first-child code {
-  white-space: nowrap;
+#content td code {
   word-break: normal;
   overflow-wrap: normal;
+}
+
+#content td:first-child code {
+  white-space: nowrap;
+}
+
+/* Mintlify gives every cell `min-width: 150px`, so a table with five or more
+   columns overflows the content column. Wide tables get a smaller minimum. */
+#content table:has(th:nth-child(5)) :is(th, td) {
+  min-width: 7.5rem;
 }
