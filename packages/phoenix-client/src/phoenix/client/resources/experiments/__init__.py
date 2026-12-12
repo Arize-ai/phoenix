@@ -3,6 +3,7 @@ import functools
 import inspect
 import json
 import logging
+import math
 import os
 import random
 import traceback
@@ -324,6 +325,19 @@ def get_func_name(func: Callable[..., Any]) -> str:
     return getattr(func, "__name__", str(func))
 
 
+# NumPy dtype kinds whose tolist() gives JSON values: bool, int, uint, float, str and object.
+# Datetimes are left out because tolist() turns nanosecond datetimes into integers.
+_NUMPY_KINDS_TO_LIST = frozenset("biufUO")
+
+
+def _all_floats_finite(value: Any) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, list):
+        return all(_all_floats_finite(item) for item in value)  # pyright: ignore[reportUnknownVariableType]
+    return True
+
+
 def jsonify(obj: Any) -> Any:
     """Convert object to JSON-serializable format.
 
@@ -343,6 +357,18 @@ def jsonify(obj: Any) -> Any:
         return [jsonify(item) for item in obj]  # pyright: ignore[reportUnknownVariableType]
     elif isinstance(obj, dict):
         return {str(k): jsonify(v) for k, v in obj.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    elif (
+        type(obj).__module__ == "numpy"
+        and getattr(getattr(obj, "dtype", None), "kind", None) in _NUMPY_KINDS_TO_LIST
+    ):
+        # str() would store NumPy values as text and shorten large arrays with "...".
+        converted = obj.tolist()
+        if type(converted) is type(obj) or not _all_floats_finite(converted):
+            # np.longdouble's tolist() returns the same NumPy type (converting it again
+            # would recurse forever), and NaN or infinity is not valid JSON: keep the
+            # str() form these values were sent as before.
+            return str(obj)
+        return jsonify(converted)
     elif hasattr(obj, "__dict__"):
         return jsonify(obj.__dict__)
     else:
