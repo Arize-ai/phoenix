@@ -46,6 +46,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   server.resetHandlers();
+  vi.restoreAllMocks();
 });
 
 afterAll(() => {
@@ -113,7 +114,12 @@ describe("getPrompt", () => {
     });
 
     expect(promptVersion).toBeNull();
-    expect(consoleError).toHaveBeenCalled();
-    consoleError.mockRestore();
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "HttpError",
+        status: 404,
+        url: expect.stringContaining(encodeURIComponent(PROMPT_ID)),
+      })
+    );
   });
 });
