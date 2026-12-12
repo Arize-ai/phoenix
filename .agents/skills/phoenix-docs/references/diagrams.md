@@ -120,10 +120,10 @@ Diagram paths never change. Replacing a published file changes every live page t
 
 1. Edit the source in a PR, and review the stills.
 2. Run `node scripts/diagrams.mjs embed <name>` and update each `<Diagram>` tag for it in the same PR.
-3. After the PR merges, run `node scripts/diagrams.mjs push --replace <name>`.
+3. After the PR merges, run `node scripts/diagrams.mjs push --replace <name>` at once. Until then, the deployed pages request the new version and get the old file, and caches keep it under the new URL for an hour.
 
-`push` without `--replace` never overwrites a published diagram.
+`push` without `--replace` never overwrites a published diagram. Every build inlines `base.css` and `runtime.js`, so a change to either one changes every diagram: update all the tags, and replace all the diagrams after the merge.
 
 ## Check for drift
 
-Run `node scripts/diagrams.mjs status --check` before you merge. It fails if a diagram changed since it was published, if a page embeds a diagram that does not exist or is not published, or if a `<Diagram>` tag has sizes or a version that do not match the diagram.
+Run `node scripts/diagrams.mjs status --check` before you merge, and again after `push --replace`. Before the merge, only the diagrams that the PR changed can show "changed since publish". It fails if a diagram changed since it was published, if a page embeds a diagram that does not exist or is not published, or if a `<Diagram>` tag has sizes or a version that do not match the diagram.

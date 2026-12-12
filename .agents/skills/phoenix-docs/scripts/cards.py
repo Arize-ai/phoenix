@@ -388,6 +388,9 @@ def remote_objects() -> tuple[dict[str, str | None], list[str]]:
         sys.exit(f"gcloud storage objects list failed:\n{proc.stderr}")
     cards, other = {}, []
     for obj in json.loads(proc.stdout or "[]"):
+        # The bucket keeps old generations, and the listing includes them.
+        if obj.get("noncurrent_time"):
+            continue
         rel = obj["name"].removeprefix(f"{PREFIX}/")
         if m := re.fullmatch(rf"((?:{'|'.join(SECTIONS)})/{KEY})\.avif", rel):
             meta = obj.get("custom_fields") or obj.get("metadata") or {}
