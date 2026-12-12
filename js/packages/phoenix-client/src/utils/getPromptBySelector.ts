@@ -3,6 +3,7 @@ import invariant from "tiny-invariant";
 import { createClient } from "../client";
 import type { ClientFn } from "../types/core";
 import type { PromptSelector } from "../types/prompts";
+import { resolvePromptIdentifier } from "./resolvePromptIdentifier";
 
 /**
  * Parameters for the getPromptBySelector function
@@ -31,9 +32,6 @@ export async function getPromptBySelector({
 }: GetPromptBySelectorParams) {
   try {
     const client = _client ?? createClient();
-    if ("promptId" in prompt) {
-      throw new Error("Prompt by id not implemented");
-    }
     if ("versionId" in prompt) {
       const response = await client.GET(
         `/v1/prompt_versions/{prompt_version_id}`,
@@ -59,16 +57,17 @@ export async function getPromptBySelector({
       invariant(response.data?.data, `Prompt tag ${prompt.tag} not found`);
       return response.data.data;
     }
-    if ("name" in prompt) {
+    if ("promptId" in prompt || "name" in prompt) {
+      const promptIdentifier = resolvePromptIdentifier(prompt);
       const response = await client.GET(
         `/v1/prompts/{prompt_identifier}/latest`,
         {
           params: {
-            path: { prompt_identifier: prompt.name },
+            path: { prompt_identifier: promptIdentifier },
           },
         }
       );
-      invariant(response.data?.data, `Prompt ${prompt.name} not found`);
+      invariant(response.data?.data, `Prompt ${promptIdentifier} not found`);
       return response.data.data;
     }
     throw new Error("Invalid prompt");
