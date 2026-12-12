@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -61,19 +62,19 @@ class TestGetTraces:
         assert traces[0]["trace_id"] == "abc123"
 
     def test_time_range_params(self) -> None:
+        start_time = datetime(2024, 1, 1)
+        end_time = datetime(2024, 1, 2)
         transport = _make_handler(
             expected_params={
-                "start_time": ["2024-01-01T00:00:00"],
-                "end_time": ["2024-01-02T00:00:00"],
+                "start_time": [start_time.astimezone(timezone.utc).isoformat()],
+                "end_time": [end_time.astimezone(timezone.utc).isoformat()],
             }
         )
         client = httpx.Client(transport=transport, base_url="http://test")
-        from datetime import datetime
-
         traces = Traces(client).get_traces(
             project_identifier="my-project",
-            start_time=datetime(2024, 1, 1),
-            end_time=datetime(2024, 1, 2),
+            start_time=start_time,
+            end_time=end_time,
         )
         assert len(traces) == 1
 
@@ -270,6 +271,103 @@ class TestAsyncGetTraces:
                 min_latency_ms=500.0,
                 max_latency_ms=100.0,
             )
+
+
+_TRACE_TIME_RANGE_CASES = [
+    pytest.param(
+        "Asia/Kolkata",
+        datetime(2026, 12, 7, 11, 0),
+        datetime(2026, 12, 7, 12, 0),
+        "2026-12-07T05:30:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="naive-half-hour-offset",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 1, 15, 12, 0),
+        datetime(2026, 1, 15, 13, 0),
+        "2026-01-15T20:00:00+00:00",
+        "2026-01-15T21:00:00+00:00",
+        id="naive-standard-time",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 7, 15, 12, 0),
+        datetime(2026, 7, 15, 13, 0),
+        "2026-07-15T19:00:00+00:00",
+        "2026-07-15T20:00:00+00:00",
+        id="naive-daylight-time",
+    ),
+    pytest.param(
+        "America/Los_Angeles",
+        datetime(2026, 12, 7, 11, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))),
+        datetime(2026, 12, 7, 6, 30, tzinfo=timezone.utc),
+        "2026-12-07T05:30:00+00:00",
+        "2026-12-07T06:30:00+00:00",
+        id="aware-datetimes-normalized-to-utc",
+    ),
+]
+
+
+class TestGetTracesTimeRange:
+    @pytest.mark.parametrize(
+        ("local_time_zone", "start_time", "end_time", "expected_start", "expected_end"),
+        _TRACE_TIME_RANGE_CASES,
+        indirect=["local_time_zone"],
+    )
+    @pytest.mark.usefixtures("local_time_zone")
+    def test_get_traces_normalizes_time_bounds_to_utc(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        expected_start: str,
+        expected_end: str,
+    ) -> None:
+        transport = _make_handler(
+            expected_params={
+                "start_time": [expected_start],
+                "end_time": [expected_end],
+            },
+            pages=2,
+        )
+        with httpx.Client(transport=transport, base_url="http://test") as client:
+            traces = Traces(client).get_traces(
+                project_identifier="my-project",
+                start_time=start_time,
+                end_time=end_time,
+                limit=150,
+            )
+        assert len(traces) == 2
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize(
+        ("local_time_zone", "start_time", "end_time", "expected_start", "expected_end"),
+        _TRACE_TIME_RANGE_CASES,
+        indirect=["local_time_zone"],
+    )
+    @pytest.mark.usefixtures("local_time_zone")
+    async def test_async_get_traces_normalizes_time_bounds_to_utc(
+        self,
+        start_time: datetime,
+        end_time: datetime,
+        expected_start: str,
+        expected_end: str,
+    ) -> None:
+        transport = _make_handler(
+            expected_params={
+                "start_time": [expected_start],
+                "end_time": [expected_end],
+            },
+            pages=2,
+        )
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            traces = await AsyncTraces(client).get_traces(
+                project_identifier="my-project",
+                start_time=start_time,
+                end_time=end_time,
+                limit=150,
+            )
+        assert len(traces) == 2
 
 
 @pytest.mark.parametrize(

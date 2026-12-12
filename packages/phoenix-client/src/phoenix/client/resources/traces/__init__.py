@@ -24,6 +24,7 @@ from phoenix.client.utils.annotation_helpers import (
     _create_trace_annotation,  # pyright: ignore[reportPrivateUsage]
     _validate_trace_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
 )
+from phoenix.client.utils.normalize_datetime import normalize_datetime
 from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 
 if TYPE_CHECKING:
@@ -73,13 +74,15 @@ def _build_trace_query_params(
     filter: Optional[str],
 ) -> _TraceQueryParams:
     """Build the query params shared by every page of a ``get_traces`` request."""
+    normalized_start_time = normalize_datetime(start_time)
+    normalized_end_time = normalize_datetime(end_time)
     params: _TraceQueryParams = {}
     if filter:
         params["filter"] = filter
-    if start_time:
-        params["start_time"] = start_time.isoformat()
-    if end_time:
-        params["end_time"] = end_time.isoformat()
+    if normalized_start_time is not None:
+        params["start_time"] = normalized_start_time.isoformat()
+    if normalized_end_time is not None:
+        params["end_time"] = normalized_end_time.isoformat()
     if sort:
         params["sort"] = sort
     if order:
@@ -429,7 +432,9 @@ class Traces:
         Args:
             project_identifier (str): The project identifier (name or ID).
             start_time (Optional[datetime]): Inclusive lower bound on trace start time.
+                Timezone-naive datetimes are interpreted as local time.
             end_time (Optional[datetime]): Exclusive upper bound on trace start time.
+                Timezone-naive datetimes are interpreted as local time.
             sort (Optional[Literal["start_time", "latency_ms"]]): Sort field.
                 Defaults to "start_time" on the server.
             order (Optional[Literal["asc", "desc"]]): Sort direction.
@@ -857,7 +862,9 @@ class AsyncTraces:
         Args:
             project_identifier (str): The project identifier (name or ID).
             start_time (Optional[datetime]): Inclusive lower bound on trace start time.
+                Timezone-naive datetimes are interpreted as local time.
             end_time (Optional[datetime]): Exclusive upper bound on trace start time.
+                Timezone-naive datetimes are interpreted as local time.
             sort (Optional[Literal["start_time", "latency_ms"]]): Sort field.
                 Defaults to "start_time" on the server.
             order (Optional[Literal["asc", "desc"]]): Sort direction.
