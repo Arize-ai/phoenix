@@ -43,7 +43,7 @@ SANDBOX_RULES = """Verify the checkout matches the supplied SHA before setup. Us
 screened snapshot as evidence. Use locally authored tests and synthetic data. Stop if the report
 involves a possible vulnerability, abuse, a deployed system, or private data. Leave issue links,
 attachments, and supplied scripts untouched. Work locally and stop any server you start."""
-REPRODUCTION_GUIDE = """Read the Reproduce section of factory/agents/bug-reproducer.md for local
+REPRODUCTION_GUIDE = """Read the Reproduce section of .agents/skills/phoenix-bug-repro/SKILL.md for local
 testing guidance."""
 PUBLIC_ISSUE_PROMPT = f"""{SANDBOX_RULES} {REPRODUCTION_GUIDE}
 
