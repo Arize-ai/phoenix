@@ -47,7 +47,7 @@ The same separation of responsibilities applies regardless of where the model is
 A minimal example of configuring a custom OpenAI-compatible endpoint looks like this:
 
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     ```python
     from phoenix.evals.llm import LLM
 
@@ -59,7 +59,7 @@ A minimal example of configuring a custom OpenAI-compatible endpoint looks like 
     ) 
     ```
   </Tab>
-    <Tab title="TypeScript">
+    <Tab title="TypeScript" icon="js">
     ```typescript
     import { createOpenAI } from "@ai-sdk/openai";
 
@@ -86,14 +86,14 @@ Built-in templates are a good choice when you want reliable signal quickly witho
 
 The example below shows a minimal setup using the built-in Correctness eval template with a configured judge model:
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     ```python
     from phoenix.evals.metrics import CorrectnessEvaluator
 
     correctness_eval = CorrectnessEvaluator(llm=custom_llm)
     ```
   </Tab>
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
   ```typescript
   import { createCorrectnessEvaluator } from "@arizeai/phoenix-evals";
 

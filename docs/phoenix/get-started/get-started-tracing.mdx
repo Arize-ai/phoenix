@@ -12,7 +12,7 @@ You need a running Phoenix; see [Start Phoenix](/docs/phoenix/get-started). The 
 Register Phoenix as the trace destination and turn on auto-instrumentation. Phoenix instruments every installed [OpenInference](/docs/phoenix/integrations) package it finds, OpenAI here.
 
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     ```bash
     pip install -U arize-phoenix-otel openai openinference-instrumentation-openai
     ```
@@ -29,7 +29,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Phoe
     ```
   </Tab>
 
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
     ```bash
     npm install openai @arizeai/phoenix-otel @arizeai/openinference-instrumentation-openai
     ```
@@ -56,7 +56,7 @@ Register Phoenix as the trace destination and turn on auto-instrumentation. Phoe
 In its simplest form, the support agent makes one OpenAI call per customer question. Each call produces a trace.
 
 <Tabs>
-  <Tab title="Python">
+  <Tab title="Python" icon="python">
     {/* snippet: examples/quickstarts/python/observe.py#call */}
     ```python
     from openai import OpenAI
@@ -88,7 +88,7 @@ In its simplest form, the support agent makes one OpenAI call per customer quest
     ```
   </Tab>
 
-  <Tab title="TypeScript">
+  <Tab title="TypeScript" icon="js">
     {/* snippet: examples/quickstarts/typescript/app.ts#call */}
     ```typescript
     import "./instrumentation";

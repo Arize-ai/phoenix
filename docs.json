@@ -61,6 +61,7 @@
         "pages": [
           {
             "group": "Start",
+            "icon": "rocket",
             "pages": [
               "docs/phoenix",
               {
@@ -311,7 +312,7 @@
                 ]
               }
             ],
-            "icon": "vial"
+            "icon": "flask"
           },
           {
             "group": "Prompts",
@@ -343,7 +344,7 @@
                 ]
               }
             ],
-            "icon": "pen-to-square"
+            "icon": "message-code"
           },
           {
             "group": "Settings",
@@ -395,103 +396,6 @@
               "docs/phoenix/resources/openinference"
             ],
             "icon": "book"
-          }
-        ]
-      },
-      {
-        "tab": "Learn",
-        "pages": [
-          {
-            "group": "Start here",
-            "pages": [
-              "docs/phoenix/learn"
-            ]
-          },
-          {
-            "group": "Understand behavior",
-            "pages": [
-              "docs/phoenix/learn/capture-first-run",
-              "docs/phoenix/learn/add-context-to-traces",
-              "docs/phoenix/learn/read-agent-run",
-              "docs/phoenix/learn/sessions"
-            ]
-          },
-          {
-            "group": "Find failures",
-            "pages": [
-              "docs/phoenix/learn/find-failures",
-              "docs/phoenix/learn/investigate-failure",
-              "docs/phoenix/learn/build-test-cases"
-            ]
-          },
-          {
-            "group": "Design evaluations",
-            "pages": [
-              "docs/phoenix/learn/choose-evals",
-              "docs/phoenix/learn/code-checks",
-              "docs/phoenix/learn/llm-judge"
-            ]
-          },
-          {
-            "group": "Test a change",
-            "pages": [
-              "docs/phoenix/learn/playground-evals",
-              "docs/phoenix/learn/run-experiment",
-              "docs/phoenix/learn/compare-experiments",
-              "docs/phoenix/learn/harbor-agent-tests"
-            ]
-          },
-          {
-            "group": "Ship and repeat",
-            "pages": [
-              "docs/phoenix/learn/ship-decision",
-              "docs/phoenix/learn/ci-checks",
-              "docs/phoenix/learn/production-evals"
-            ]
-          },
-          {
-            "group": "Tutorials",
-            "pages": [
-              {
-                "group": "Tracing",
-                "root": "docs/phoenix/tracing/tutorial",
-                "pages": [
-                  "docs/phoenix/tracing/tutorial",
-                  "docs/phoenix/tracing/tutorial/your-first-traces",
-                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
-                  "docs/phoenix/tracing/tutorial/sessions"
-                ]
-              },
-              {
-                "group": "Evaluation",
-                "pages": [
-                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
-                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
-                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
-                ]
-              },
-              {
-                "group": "Experiments",
-                "pages": [
-                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
-                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
-                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
-                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
-                ]
-              },
-              {
-                "group": "Prompts",
-                "root": "docs/phoenix/prompt-engineering/tutorial",
-                "pages": [
-                  "docs/phoenix/prompt-engineering/tutorial",
-                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
-                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
-                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
-                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
-                ]
-              }
-            ]
           }
         ]
       },
@@ -1121,7 +1025,6 @@
           },
           {
             "group": "Vector Databases",
-            "icon": "database",
             "pages": [
               "docs/phoenix/integrations/vector-databases/qdrant"
             ]
@@ -1564,6 +1467,103 @@
         ]
       },
       {
+        "tab": "Learn",
+        "pages": [
+          {
+            "group": "Start here",
+            "pages": [
+              "docs/phoenix/learn"
+            ]
+          },
+          {
+            "group": "Understand behavior",
+            "pages": [
+              "docs/phoenix/learn/capture-first-run",
+              "docs/phoenix/learn/add-context-to-traces",
+              "docs/phoenix/learn/read-agent-run",
+              "docs/phoenix/learn/sessions"
+            ]
+          },
+          {
+            "group": "Find failures",
+            "pages": [
+              "docs/phoenix/learn/find-failures",
+              "docs/phoenix/learn/investigate-failure",
+              "docs/phoenix/learn/build-test-cases"
+            ]
+          },
+          {
+            "group": "Design evaluations",
+            "pages": [
+              "docs/phoenix/learn/choose-evals",
+              "docs/phoenix/learn/code-checks",
+              "docs/phoenix/learn/llm-judge"
+            ]
+          },
+          {
+            "group": "Test a change",
+            "pages": [
+              "docs/phoenix/learn/playground-evals",
+              "docs/phoenix/learn/run-experiment",
+              "docs/phoenix/learn/compare-experiments",
+              "docs/phoenix/learn/harbor-agent-tests"
+            ]
+          },
+          {
+            "group": "Ship and repeat",
+            "pages": [
+              "docs/phoenix/learn/ship-decision",
+              "docs/phoenix/learn/ci-checks",
+              "docs/phoenix/learn/production-evals"
+            ]
+          },
+          {
+            "group": "Tutorials",
+            "pages": [
+              {
+                "group": "Tracing",
+                "root": "docs/phoenix/tracing/tutorial",
+                "pages": [
+                  "docs/phoenix/tracing/tutorial",
+                  "docs/phoenix/tracing/tutorial/your-first-traces",
+                  "docs/phoenix/tracing/tutorial/annotations-and-evaluations",
+                  "docs/phoenix/tracing/tutorial/sessions"
+                ]
+              },
+              {
+                "group": "Evaluation",
+                "pages": [
+                  "docs/phoenix/evaluation/tutorials/run-evals-with-built-in-evals",
+                  "docs/phoenix/evaluation/tutorials/customize-your-llm-endpoint",
+                  "docs/phoenix/evaluation/tutorials/customize-eval-template"
+                ]
+              },
+              {
+                "group": "Experiments",
+                "pages": [
+                  "docs/phoenix/datasets-and-experiments/tutorial/defining-the-dataset",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-code-evals",
+                  "docs/phoenix/datasets-and-experiments/how-to-experiments/evaluate-a-prompt-change",
+                  "docs/phoenix/datasets-and-experiments/tutorial/run-experiments-with-llm-judge",
+                  "docs/phoenix/datasets-and-experiments/tutorial/iteration-workflow-experiments"
+                ]
+              },
+              {
+                "group": "Prompts",
+                "root": "docs/phoenix/prompt-engineering/tutorial",
+                "pages": [
+                  "docs/phoenix/prompt-engineering/tutorial",
+                  "docs/phoenix/prompt-engineering/tutorial/identify-and-edit-prompts",
+                  "docs/phoenix/prompt-engineering/tutorial/test-prompts-at-scale",
+                  "docs/phoenix/prompt-engineering/tutorial/compare-prompt-versions",
+                  "docs/phoenix/prompt-engineering/tutorial/optimize-prompts-automatically"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
         "tab": "Release Notes",
         "pages": [
           "docs/phoenix/release-notes",
@@ -1883,7 +1883,11 @@
     "dark": "/docs/logo/dark.png"
   },
   "navbar": {
-    "links": []
+    "links": [],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/Arize-ai/phoenix"
+    }
   },
   "footer": {
     "socials": {
