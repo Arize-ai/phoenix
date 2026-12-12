@@ -7,7 +7,7 @@ keywords: ["openrouter", "openrouter broadcast", "opentelemetry", "otlp", "opent
 [OpenRouter](https://openrouter.ai/) is a multi-provider LLM gateway — one API key and an OpenAI-compatible endpoint for 100+ models. OpenRouter's **Broadcast** feature is OpenTelemetry-native: with a one-time configuration in the OpenRouter dashboard, **every** request routed through OpenRouter is exported as a trace — no application code or instrumentation required.
 
 <Note>
-This page configures OpenRouter to broadcast traces for all of its traffic. To instead instrument your **own application's** calls to OpenRouter from Python, see [OpenRouter Tracing](/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing).
+OpenRouter broadcast sends traces for all of OpenRouter's traffic. To instead instrument your **own application's** calls to OpenRouter from Python, see [OpenRouter Tracing](/docs/phoenix/integrations/llm-providers/openrouter/openai-tracing).
 </Note>
 
 ## How it works
@@ -87,7 +87,7 @@ docker run --rm --name otel-collector \
   otel/opentelemetry-collector-contrib:latest
 ```
 
-Expose port `4318` on a public HTTPS URL, for example behind your cloud load balancer or a reverse proxy that terminates TLS. The rest of this page calls that URL `https://<your-collector-host>`.
+Expose port `4318` on a public HTTPS URL, for example behind your cloud load balancer or a reverse proxy that terminates TLS. The steps that follow call that URL `https://<your-collector-host>`.
 
 ## Configure Broadcast in OpenRouter
 
@@ -122,13 +122,13 @@ Once Broadcast is enabled, every request through OpenRouter is exported to Phoen
 
 <CardGroup>
   <Card
-    icon="book-open"
+    icon="book"
     href="https://openrouter.ai/docs/guides/features/broadcast/otel-collector"
     title="OpenRouter Broadcast to an OpenTelemetry Collector"
     horizontal
   />
   <Card
-    icon="book-open"
+    icon="book"
     href="https://opentelemetry.io/docs/collector/"
     title="OpenTelemetry Collector"
     horizontal

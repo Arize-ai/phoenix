@@ -8,7 +8,7 @@ import RegisterTracerPython from "../../../../snippets/register-tracer-python.md
 [Baseten](https://www.baseten.co/) serves foundation models and custom model deployments through OpenAI-compatible APIs. Point the OpenAI Python client at Baseten's inference endpoint and Phoenix captures each request through [`openinference-instrumentation-openai`](https://github.com/Arize-ai/openinference/tree/main/python/instrumentation/openinference-instrumentation-openai).
 
 <Note>
-This page uses Baseten's OpenAI-compatible API. There is no separate Baseten-specific OpenInference instrumentor required.
+Baseten's API is OpenAI-compatible, so the OpenAI instrumentor traces it. You don't need a separate Baseten-specific OpenInference instrumentor.
 </Note>
 
 ## Install

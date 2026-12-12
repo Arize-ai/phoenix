@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>An agent span holds the request, the answer, and the LangGraph steps</title>
+<meta name="description" content="With auto instrumentation only, the Wonder Toys trace starts at the LangGraph span. Under it are the agent step with a ChatAnthropic model call, the tools step with the search-products tool call, and a second agent step with a ChatAnthropic model call. When you add a span named Wonder Toys with the AGENT kind around the agent's work, it becomes the top span of the trace. The LangGraph span and its steps move one level down, under the new span, because they are recorded while it is active. The new span records the shopper's request as its input when it starts, and the complete streamed answer as its output when the agent finishes. Its status is then OK.">
+<meta name="diagram-wide" content="680x306">
+<meta name="diagram-narrow" content="340x596">
+<meta name="diagram-stills" content="1.5,4.2,6.4,9.6">
+<link rel="stylesheet" href="base.css">
+<style>
+  .row { fill: var(--chip); }
+  .row-on { fill: var(--accent-soft); }
+  .name { font-size: 13px; fill: var(--t1); }
+  svg .row-on-g .name { fill: var(--accent); }
+  svg .row-on-g .chip-text { fill: var(--accent); }
+  .kind { fill: var(--surface); }
+  .slot { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+  .field { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .field-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+  svg .head-on { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp } = Diagram;
+
+// The auto-instrumented tree, as the trace shows it. Other framework spans and
+// repeated calls are left out.
+const AUTO = [
+  { depth: 0, name: "LangGraph", kind: "CHAIN" },
+  { depth: 1, name: "agent", kind: "AGENT" },
+  { depth: 2, name: "ChatAnthropic", kind: "LLM" },
+  { depth: 1, name: "tools", kind: "CHAIN" },
+  { depth: 2, name: "search-products", kind: "TOOL" },
+  { depth: 1, name: "agent", kind: "AGENT" },
+  { depth: 2, name: "ChatAnthropic", kind: "LLM" },
+];
+const REQUEST = "Find dinosaur toys for a 6-year-old under $25. Recommend at most 3 options.";
+const ANSWER = "Here are my top 3 dinosaur toy picks for a 6-year-old under $25! …";
+
+// The span opens and the tree moves under it, then the input and the output are recorded.
+const WRAP = [2.4, 3.4];
+const INPUT = [3.6, 4.2];
+const OUTPUT = [5.6, 6.2];
+const STATUS = [6.6, 7.2];
+const DURATION = 9.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const rowH = 28;
+    const rowGap = 4;
+    const indent = 20;
+    const boxTop = 0;
+    const rowsTop = boxTop + 38;
+    const rowY = (slot) => rowsTop + slot * (rowH + rowGap);
+    const treeW = narrow ? width : 372;
+    const treeH = rowY(AUTO.length + 1) - rowGap + PAD - boxTop;
+
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const wrap = (cls, text, maxWidth) => {
+      const lines = [];
+      let line = "";
+      text.split(" ").forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure(cls, next) > maxWidth) { lines.push(line); line = word; } else line = next;
+      });
+      if (line) lines.push(line);
+      return lines;
+    };
+
+    const box = el("rect", { class: "box", x: 0.5, y: boxTop + 0.5, width: treeW - 1, height: treeH - 1, rx: 10 }, svg);
+    const treeKicker = el("text", { class: "kicker", x: PAD, y: boxTop + 24, text: "AUTO INSTRUMENTATION" }, svg);
+
+    const kindW = Math.ceil(Math.max(...["CHAIN", "AGENT", "LLM", "TOOL"].map((k) => measure("chip-text", k))) + 16);
+    const makeRow = ({ name, kind }) => {
+      const g = el("g", {}, svg);
+      const rect = el("rect", { class: "row", x: 0, y: 0, height: rowH, rx: 6 }, g);
+      el("text", { class: "name", x: 12, y: 18.5, text: name }, g);
+      const chip = el("rect", { class: "kind", y: 6, width: kindW, height: 16, rx: 4 }, g);
+      const chipText = el("text", { class: "chip-text", y: 17.5, "text-anchor": "middle", text: kind }, g);
+      const place = ({ x, y }) => {
+        const w = treeW - PAD - x;
+        g.setAttribute("transform", `translate(${x} ${y})`);
+        rect.setAttribute("width", w);
+        chip.setAttribute("x", w - kindW - 6);
+        chipText.setAttribute("x", w - kindW / 2 - 6);
+      };
+      return { g, rect, place };
+    };
+
+    const agentRow = makeRow({ name: "Wonder Toys", kind: "AGENT" });
+    const autoRows = AUTO.map((span) => ({ span, ...makeRow(span) }));
+
+    // The span's input and output, beside the tree or below it.
+    const panelX = narrow ? 0 : treeW + 28;
+    const panelW = width - panelX;
+    const panelTop = narrow ? treeH + 28 : 34;
+    const textW = panelW - 2 * PAD;
+    const fields = [
+      { kicker: "INPUT", text: REQUEST },
+      { kicker: "OUTPUT", text: ANSWER },
+      { kicker: "STATUS", text: "OK" },
+    ];
+    let y = panelTop;
+    const fieldNodes = fields.map((field) => {
+      const lines = wrap("body", field.text, textW);
+      const h = PAD + lines.length * 18 + PAD - 5;
+      const kicker = el("text", { class: "kicker", x: 0 + panelX, y: y + 12, text: field.kicker }, svg);
+      const top = y + 22;
+      const rect = el("rect", { class: "slot", x: panelX + 0.5, y: top + 0.5, width: panelW - 1, height: h - 1, rx: 6 }, svg);
+      const textG = el("g", { opacity: 0 }, svg);
+      lines.forEach((line, i) => el("text", { class: "body", x: panelX + PAD, y: top + PAD + 9 + i * 18, text: line }, textG));
+      y = top + h + 12;
+      return { kicker, rect, textG };
+    });
+    const panelBottom = y - 16;
+
+    // A connector from the new span's row to its fields, in the gutter.
+    let link = null;
+    if (!narrow) {
+      const y1 = rowY(0) + rowH / 2;
+      const x1 = treeW + 4;
+      const x2 = panelX - 4;
+      link = {
+        line: el("line", { class: "rule", x1, y1, x2: x2 - 4, y2: y1 }, svg),
+        head: el("path", { class: "head-on", d: `M${x2} ${y1} L${x2 - 6} ${y1 - 3.5} L${x2 - 6} ${y1 + 3.5} Z` }, svg),
+      };
+    }
+
+    return (t) => {
+      const wrapP = ease(seg(t, ...WRAP));
+      autoRows.forEach(({ span, place }, i) => {
+        place({ x: PAD + (span.depth + wrapP) * indent - 4, y: lerp(rowY(i), rowY(i + 1), wrapP) });
+      });
+      agentRow.place({ x: PAD - 4, y: rowY(0) });
+      box.setAttribute("height", lerp(treeH - (rowH + rowGap), treeH, wrapP) - 1);
+      agentRow.g.setAttribute("opacity", ease(seg(t, WRAP[1] - 0.2, WRAP[1] + 0.3)));
+      treeKicker.textContent = wrapP > 0.5 ? "WITH AN AGENT SPAN" : "AUTO INSTRUMENTATION";
+
+      const inputP = ease(seg(t, ...INPUT));
+      const outputP = ease(seg(t, ...OUTPUT));
+      const statusP = ease(seg(t, ...STATUS));
+      const writing = t >= INPUT[0] && t < STATUS[1] + 0.8;
+      agentRow.rect.setAttribute("class", writing || t < WRAP[1] + 0.2 ? "row-on" : "row");
+      agentRow.g.setAttribute("class", writing || t < WRAP[1] + 0.2 ? "row-on-g" : "");
+
+      const windows = [[INPUT[0], OUTPUT[0]], [OUTPUT[0], STATUS[0]], [STATUS[0], STATUS[1] + 0.8]];
+      [inputP, outputP, statusP].forEach((p, i) => {
+        const node = fieldNodes[i];
+        const active = t >= windows[i][0] && t < windows[i][1];
+        node.textG.setAttribute("opacity", p);
+        node.rect.setAttribute("class", active ? "field-on" : p > 0 ? "field" : "slot");
+        node.kicker.style.fill = active ? "var(--accent)" : "";
+      });
+      if (link) {
+        const on = t >= INPUT[0];
+        link.line.setAttribute("opacity", on ? 1 : 0);
+        link.head.setAttribute("opacity", on ? 1 : 0);
+        link.line.style.stroke = writing ? "var(--accent)" : "";
+        link.head.setAttribute("class", writing ? "head-on" : "");
+        link.head.style.fill = writing ? "" : "var(--line)";
+      }
+    };
+  },
+});
+</script>
+</body>
+</html>

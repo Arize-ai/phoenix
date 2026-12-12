@@ -1,209 +1,133 @@
 ---
-title: "Using the Playground"
-description: Run, configure, and compare prompts in the Phoenix Prompt Playground, and run them over datasets as experiments.
+title: "Use the playground"
 ---
 
-Use the Prompt Playground to run a prompt against an LLM, change its model settings, compare prompt variants, and run prompts over a dataset.
+The playground runs prompts and decisions against a model. It compares up to four tasks side by side, runs them over a dataset as experiments, and tests evaluators.
 
-## Setup
+## Run a prompt
 
-1. [Configure AI Providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers) and set the API key for your provider.
-2. In the playground view, write a valid prompt for the LLM.
-3. Click **Run** on the top right, or press `mod + enter`.
+1. Set up a provider and its API key. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers).
+2. Select a model in the model menu of the task. To use a model that the menu does not list, type its name, for example `docs-assistant-ft`. Then select **Use "docs-assistant-ft" as a custom model** and a provider.
+3. Write the messages. Add a variable with `{{name}}`, for example `{{question}}`.
+4. In **Inputs**, enter a value for each variable.
+5. Select **Run**, or press Cmd+Enter (Ctrl+Enter on Windows and Linux). The output streams into **Output**.
 
-If the run is successful, the LLM output streams into the **Output** section.
+For example, the user message of the `docs-assistant` prompt has two variables: `context` for the retrieved documentation and `question` for the user's question.
 
-<Frame caption="Pick an LLM and setup the API Key for that provider to get started">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/a121f65d-image.jpeg" alt="Phoenix playground with a selected model and provider credentials" />
-</Frame>
+```text
+Documentation excerpts:
+{{context}}
 
-## Prompt Editor
-
-Define the prompt template in the prompt editor, on the left side of the screen. For the template model, see [Prompts Concepts](/docs/phoenix/prompt-engineering/concepts-prompts/prompts-concepts#prompt-templates).
-
-1. Select the template language on the toolbar: **mustache** or **f-string**.
-2. Type a variable placeholder in the prompt, for example `{{question}}` for mustache.
-3. Fill each variable in the **inputs** section, or fill the variables from a dataset.
-
-Each variable placeholder shows in the **inputs** section. In a dataset, each row supplies key/value pairs for the inputs.
-
-<Frame caption="Use the template language to create prompt template variables that can be applied during runtime">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/gifs/variable_substitution.gif" alt="Substituting template variables in the Phoenix prompt editor" />
-</Frame>
-
-## Model Configuration
-
-Each prompt instance has its own LLM and invocation parameters.
-
-1. Click the model configuration button at the top of the prompt editor.
-2. Select the LLM and set the invocation parameters.
-3. To keep this configuration across playground sessions, click **save as default**.
-
-<Frame caption="Switch models and modify invocation params">
-  <video controls autoPlay muted loop playsInline preload="metadata" aria-label="Changing model configuration in the Phoenix playground" width="100%">
-    <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/docs/model_config.mp4" type="video/mp4" />
-    Changing model configuration in the Phoenix playground
-  </video>
-</Frame>
-
-<Info>
-For OpenAI and Azure OpenAI models, select the **OpenAI API type** in the model configuration panel. Select **Chat Completions** (`chat.completions.create`) or **Responses** (`responses.create`) for the model and features that you need.
-</Info>
-
-### Reasoning / extended thinking
-
-For models that support reasoning, the model configuration panel shows controls for how much the model thinks before it responds:
-
-- **Anthropic** (Claude 3.7 Sonnet and later): set extended thinking to **disabled**, **adaptive** (the default), or **enabled**. With **enabled**, set an explicit `budget_tokens` value and a visibility toggle. You can also set the output **effort** (`high` / `medium` / `low`). When you enable extended thinking, Phoenix increases `max_tokens` to a minimum of `budget_tokens + 1`.
-- **Google** (Gemini 2.5 models): set `thinkingBudget`, `thinkingLevel` (`low` / `medium` / `high`), or both.
-
-Higher thinking budgets and effort levels can improve quality on difficult tasks, but they increase latency and token use. Start with the defaults. Increase them only when a task needs more reasoning.
-
-## Comparing Prompts
-
-Compare multiple prompt variants in the playground. The UI labels the variants A, B, C, and D.
-
-1. Click **+ Compare** at the top of the first prompt to add a duplicate instance.
-2. Change the template, model, or parameters of each variant. Each variant keeps its own settings.
-3. Click **Run** to compare the outputs, or run an experiment to find the best prompt and model configuration for the task.
-
-<Frame caption="Compare multiple different prompt variants at once">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/941ee277-image.jpeg" alt="Phoenix playground comparing multiple prompt configurations" />
-</Frame>
-
-## Using Datasets with Prompts
-
-Run one or more prompts on each example in a dataset.
-
-1. [Load a dataset](/docs/phoenix/datasets-and-experiments/how-to-datasets) that contains the input variables of your prompt template.
-2. Click **Run**.
-
-Phoenix applies each configured prompt to each dataset example. It invokes the LLM for all prompt-example combinations. Phoenix records the results as an experiment on the loaded dataset. See [Playground Traces](/docs/phoenix/prompt-engineering/how-to-prompts/using-the-playground#playground-traces).
-
-<Frame caption="Each example's input is used to fill the prompt template">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/6587d15c-image.jpeg" alt="Dataset inputs substituted into a prompt template in the Phoenix playground" />
-</Frame>
-
-### Configuring Dataset Paths
-
-By default, the playground reads template variables from `input`. Thus `{question}` resolves against `input.question`. If your dataset examples keep inputs in a different nested object, set the path:
-
-1. Load a dataset.
-2. Click the **settings button** (gear icon) in the experiment toolbar, next to the dataset selector.
-3. Set **Prompt variable path** to the dot-notation path that contains your template variables, for example `input` or `payload.inputs`.
-
-Phoenix then resolves template variables against that object. For example, your prompt uses `{question}` and your dataset example is:
-
-```json
-{
-  "input": {
-    "question": "What is the weather in San Francisco?"
-  }
-}
+Question: {{question}}
 ```
 
-For this example, keep the default prompt variable path, `input`.
+| Template format | Variable |
+| --- | --- |
+| **Mustache** | `{{question}}` |
+| **F-String** | `{question}` |
+| **None** | No variables. Phoenix sends the text as you write it. |
 
-To refer to root-level fields directly, for example `{input.question}` and `{output.response}`, clear the prompt variable path. Variables then resolve from the root object. For this dataset example:
+To load a saved prompt, select it in the task menu. Then select a version or a tag in the menu beside it. To keep the template but unlink it from the saved prompt, select **×** beside the version menu. To save a prompt, see [Create a prompt](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-prompt). For decisions, see [Create a decision](/docs/phoenix/prompt-engineering/how-to-prompts/create-a-decision).
 
-```json
-{
-  "input": {
-    "question": "What is the weather in San Francisco?"
-  },
-  "output": {
-    "response": "I can help with that."
-  }
-}
-```
+## Model settings
 
-use template variables such as `{input.question}` and `{output.response}` in your prompt.
+The settings button beside the model sets the invocation parameters, such as **Temperature** and **Max Tokens**.
 
-### Naming the Experiment
+- **Save as Default** keeps the settings as the default for the provider, in this browser.
+- For OpenAI and Azure OpenAI, **API Type** selects the **Chat Completions** API or the **Responses** API.
+- For reasoning models, the settings include **Reasoning Effort** (OpenAI), **Thinking** and **Effort** (Anthropic), or **Thinking Budget** and **Thinking Level** (Google).
 
-1. Click the **settings button** (gear icon) in the experiment toolbar.
-2. Optional: enter a **Name** and a **Description** for the next experiment that you run.
+The settings button at the top of the page sets these options for all tasks:
 
-If you leave **Name** empty, Phoenix uses the generated default name. To change the name or description after the run, open the experiment action menu in the dataset experiments table and select **Edit**.
+| Setting | Description | Default |
+| --- | --- | --- |
+| **Repetitions** | The number of times that each task runs, from 1 to 30. | 1 |
+| **Concurrency** | The number of examples that run at the same time in a dataset run, from 1 to 100. | 10 |
+| **Streaming** | Shows the output as the model generates it. Decisions do not stream. | On |
+| **AWS Bedrock Model Prefix** | The cross-region inference prefix for AWS Bedrock models. | `us` |
 
-## Appending Conversation History
+## Comparing prompts
 
-<video controls autoPlay={false} loop={false} width="100%">
-  <source src="https://storage.googleapis.com/arize-phoenix-assets/assets/videos/append_messages_on_playground.mp4" type="video/mp4" />
-</video>
+**Compare** adds a task: a copy of the current task (**Duplicate this task**), a saved prompt or decision, or a **New prompt** or **New decision**. The tasks are labeled A to D. Each task has its own template, model, and settings, and all tasks run on the same inputs.
 
-When you run experiments over datasets, you can append conversation messages from your dataset examples to the prompt. Use this to:
+Prompts and decisions can be on the page together. An evaluator runs only with other evaluators. To switch, remove the other tasks.
 
-- **A/B test models**: compare how different models respond to the same conversation history.
-- **Test system prompts**: evaluate different system prompts against the same user conversations.
-- **Run multi-turn conversation experiments**: run experiments on existing conversation threads.
+## Run over a dataset
 
-### Setting the Appended Messages Path
+**Test over a dataset** in **Inputs** runs each task on each example of a dataset, or of the splits that you select. Phoenix records the runs of each task as an experiment on the dataset. **View Experiment** opens the experiment.
 
-1. Load a dataset that contains conversation messages in OpenAI format.
-2. Click the **settings button** (gear icon) in the experiment toolbar, next to the dataset selector.
-3. Enter the **dot-notation path** to the messages array in your dataset examples, for example `messages` or `input.messages`.
+| Toolbar item | Description |
+| --- | --- |
+| **Record** | On: Phoenix keeps the experiment. Off: the experiment is temporary, and Phoenix deletes it after 24 hours. |
+| **Evaluators** | [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators) that evaluate each output. |
+| **Edit** | Edit, add, and remove examples, then save them as a new version of the dataset. **Run** waits until you save or cancel. |
+| **Columns** | Shows or hides the input, reference output, and metadata of the examples. |
+| Settings button | Opens the [dataset settings](#dataset-settings). |
 
-When you run the experiment, Phoenix appends the messages at that path to the **end of your prompt template**. It does this after it applies the template variables. Thus you can keep your system prompt and initial instructions in the template and replay real conversation history from the dataset.
+The play button at the start of a row runs each task on that example only. Phoenix does not record it as an experiment.
 
-### Dataset Format
+The expand button in a cell opens the details of the run, with task A beside another task. With three or more tasks, **Compare with** selects the other task.
 
-Your dataset examples must contain messages in the OpenAI chat format:
+In this example, task A is the version of the `docs-assistant` prompt with the tag `production`, and task B is its latest version. The dataset is `docs-assistant-qa`, with the evaluators `correctness` and `faithfulness`.
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-run-details.webp" alt="The run details of one docs-assistant-qa example: the answer of task A is correct but unfaithful, and the answer of task B is correct and faithful" />
+</Frame>
+
+### Dataset settings
+
+Phoenix keeps **Name**, **Description**, **Template variables path**, and **Appended dataset messages path** for each dataset, in this browser.
+
+| Setting | Description | Default |
+| --- | --- | --- |
+| **Name** | The name of the next experiment. | `playground-experiment`, followed by `prompt:<prompt name>` for a saved prompt, `decision:<model>` for a decision, or `evaluator:<evaluator name>` for an evaluator. |
+| **Description** | The description of the next experiment. | Empty |
+| **Template variables path** | The object that variables read from: **Example root**, `input`, `reference`, `metadata`, or a path that you type. With `input`, `{{question}}` reads `input.question`. With **Example root**, write `{{input.question}}` or `{{reference.answer}}`. | `input`. For evaluators, **Example root**. |
+| **Appended dataset messages path** | A path in the example input to a list of messages. Phoenix adds the messages after the messages of the prompt. | Off |
+| **Hide expected annotations in metadata cells** | Hides the `annotations` key of the example metadata in the table. | On |
+
+<Frame>
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/prompt-engineering/how-to-prompts/playground-dataset-settings.webp" alt="The dataset settings of the playground, with a name and a description for the next experiment, the template variables path input, the appended messages path, and the option to hide expected annotations" />
+</Frame>
+
+### Appending conversation history
+
+Use **Appended dataset messages path** to replay a conversation from each example after your prompt. The messages use the OpenAI chat format. The roles are `system`, `user`, `assistant`, and `tool`, with `tool_call_id`.
+
+For this example input, set the path to `messages`:
 
 ```json
 {
   "messages": [
-    {"role": "user", "content": "What is the weather in San Francisco?"},
-    {"role": "assistant", "content": "Let me check that for you."},
-    {"role": "user", "content": "Thanks! Also, what about New York?"}
+    {"role": "user", "content": "How do I rotate an API key?"},
+    {"role": "assistant", "content": "Open Settings › API keys, select the key, and choose Rotate. The old key keeps working for 24 hours."},
+    {"role": "user", "content": "Can I make the old key stop working sooner?"}
   ]
 }
 ```
 
-Supported message roles:
+## Comparing evaluators
 
-| Role | Content |
+The playground tests LLM and code evaluators on a dataset, and compares up to four. An evaluator reads the `input`, `output`, and `metadata` of each example. Here, `output` is the output of the dataset example. There is no `reference`.
+
+**Evaluators** in the task menu opens a saved evaluator, a **New LLM evaluator**, or a **New code evaluator**. The **Playground** button of an evaluator in an evaluators table also opens it here. An evaluator has the tabs **Prompt** or **Code**, **Input mapping**, and **Output**. A code evaluator needs a [sandbox](/docs/phoenix/settings/sandboxes). **Compare** adds evaluators. Over a dataset, each evaluator runs as its own experiment.
+
+Mark each result to record the output that you expect. Thumbs up saves the result as the expected output of the example. Thumbs down opens a form for the expected label or score.
+
+**Save** keeps an evaluator. The dialog states the result: a new evaluator is added to the dataset, and an evaluator on the dataset is updated. **Save as new** leaves a loaded evaluator unchanged and saves a copy named `<name>_copy`.
+
+The header of each evaluator counts the examples with an expected output and the results that agree with it. For a dataset with more than 1,000 examples, the counts cover the first 1,000 and show an asterisk.
+
+Phoenix saves expected outputs as a new version of the dataset, under the `annotations` key of the example metadata. Evaluators with the same name share them. Phoenix hides from an evaluator the expected outputs that are saved under its name.
+
+## Playground traces
+
+| Run | Where Phoenix records it |
 | --- | --- |
-| `user` | User messages |
-| `assistant` | Assistant/AI responses |
-| `system` | System messages |
-| `tool` | Tool response messages (with `tool_call_id`) |
+| Without a dataset | A trace in the `playground` project. |
+| Over a dataset | An experiment on the dataset, with a trace for each run. |
 
-For nested structures, use a dot-notation path:
+## Next steps
 
-```json
-{
-  "input": {
-    "messages": [
-      {"role": "user", "content": "Hello!"}
-    ]
-  }
-}
-```
-
-For this example, set the path to `input.messages`.
-
-### Example: A/B Testing System Prompts
-
-1. Create a dataset with conversation examples (user messages and expected context).
-2. In the playground, configure two prompt variants (A and B) with different system prompts.
-3. Load your dataset and set the appended messages path to `messages`.
-4. Run the experiment to compare how each system prompt handles the same conversations.
-
-Use this procedure to evaluate prompt changes across many real conversations.
-
-## Playground Traces
-
-Phoenix records all LLM invocations from the playground. Use these records for analysis, annotations, evaluations, and dataset curation.
-
-If you run an LLM with free-form inputs (no dataset), Phoenix records the spans in a project named "playground".
-
-<Frame caption="All free form playground runs are recorded under the playground project">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/eecaa209-image.jpeg" alt="Phoenix project cards for playground traces" />
-</Frame>
-
-If you run a prompt over dataset examples, Phoenix records the outputs and spans as an experiment. If you do not [name the experiment](#naming-the-experiment), its name is `playground-experiment`. If the playground has a saved prompt loaded, its name is `playground-experiment prompt:<prompt name>`.
-
-<Frame caption="If you run over a dataset, the output and traces is tracked as a dataset experiment">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/93a48c27-image.jpeg" alt="Phoenix playground result with a link to its dataset experiment" />
-</Frame>
+- [Evaluate in CI with pytest](/docs/phoenix/evaluation/integrations/pytest): run your evaluations as tests, so a regression fails the CI job.
+- [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers): give Phoenix the credentials for your model providers.

@@ -203,7 +203,7 @@ Phoenix is built on top of OpenTelemetry and is vendor, language, and framework 
 | | [Agent Spec](https://arize.com/docs/phoenix/tracing/integrations-tracing/agentspec) | `openinference-instrumentation-agentspec` | [![PyPI Version](https://img.shields.io/pypi/v/openinference-instrumentation-agentspec.svg)](https://pypi.python.org/pypi/openinference-instrumentation-agentspec) |
 | <img src="https://unpkg.com/@lobehub/icons-static-png@latest/dark/claude-color.png" height="14"> | [Claude Agent SDK](https://arize.com/docs/phoenix/integrations/python/claude-agent-sdk) | `openinference-instrumentation-claude-agent-sdk` | [![PyPI Version](https://img.shields.io/pypi/v/openinference-instrumentation-claude-agent-sdk.svg)](https://pypi.python.org/pypi/openinference-instrumentation-claude-agent-sdk) |
 | | [TypeSafe AI](https://arize.com/docs/phoenix/integrations/llm-providers/typesafe/typesafe-python) | `openinference-instrumentation-typesafe` | [![PyPI Version](https://img.shields.io/pypi/v/openinference-instrumentation-typesafe.svg)](https://pypi.python.org/pypi/openinference-instrumentation-typesafe) |
-| | [Atomic Agents](https://arize.com/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing) | `atomic-agents[observability]` | [![PyPI Version](https://img.shields.io/pypi/v/atomic-agents.svg)](https://pypi.python.org/pypi/atomic-agents) |
+| | [Atomic Agents](https://arize.com/docs/phoenix/integrations/python/atomic-agents/atomic-agents-tracing) | `atomic-agents[phoenix]` | [![PyPI Version](https://img.shields.io/pypi/v/atomic-agents.svg)](https://pypi.python.org/pypi/atomic-agents) |
 
 ## Span Processors
 
@@ -318,7 +318,6 @@ Join our community to connect with thousands of AI builders.
 - 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Check out our [roadmap](https://github.com/orgs/Arize-ai/projects/45) to see where we're heading next.
 - 🧑‍🏫 Deep dive into everything [Agents](http://arize.com/ai-agents/) and [LLM Evaluations](https://arize.com/llm-evaluation) on Arize's Learning Hubs.
 
 ## Breaking Changes

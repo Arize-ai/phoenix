@@ -27,6 +27,12 @@ func (s *Snapshots) Delete(ctx context.Context, id string) error
 ```
 
 Delete deletes a snapshot by ID or name. Missing snapshots return ErrNotFound.
+While the only sandboxes still referencing the snapshot are being deleted,
+the API refuses with CodeSandboxTransitionInProgress, which Delete retries
+for up to 30 seconds (honouring its retry hint), or, on an API that does not
+send that code for deletes yet, a plain ErrConflict. A plain ErrConflict,
+which is also the answer while a live sandbox still references the snapshot,
+returns at once; right after Sandbox.Delete, retry it after a moment.
 
 #### Snapshots.Get
 

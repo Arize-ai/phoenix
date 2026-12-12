@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What code gets when it pulls a prompt by version ID, by tag, or the latest version</title>
+<meta name="description" content="A prompt named my-prompt has two versions, v1 and v2, and the production tag points to v2. Code can pull the prompt in three ways, and at first all three return v2: by the version ID of v2, by the production tag, and the latest version. When v3 is saved, the pull for the latest version returns v3. When the production tag moves to v3, the pull by tag returns v3. When v4 is saved, the pull for the latest version returns v4. The pull by version ID still returns v2, and the pull by tag still returns v3.">
+<meta name="diagram-wide" content="680x272">
+<meta name="diagram-narrow" content="340x405">
+<meta name="diagram-stills" content="0.8,3.0,5.4,9">
+<link rel="stylesheet" href="base.css">
+<style>
+  .rail { stroke: var(--line); stroke-width: 1.5; }
+  .node { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .tag { fill: var(--accent); }
+  .tag-text { font-family: var(--mono); font-size: 10px; fill: var(--surface); letter-spacing: 0.06em; }
+  .version { font-family: var(--mono); font-size: 11px; fill: var(--t1); }
+  .slot { fill: var(--line); }
+  .pill-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--t2); }
+  .pill-active { fill: var(--accent-soft); }
+  .pill-active-text { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp } = Diagram;
+
+const VERSIONS = ["v1", "v2", "v3", "v4"];
+// When each version is saved. v1 and v2 exist from the start.
+const SAVED_AT = [-1, -1, 1.2, 6.0];
+const TAG_MOVE = [3.8, 4.8];
+// Each pull: what it asks for, and the version it returns over time as [time, from, to].
+const PULLS = [
+  { label: "By version ID", code: 'prompt_version_id="UHJvbXB0VmVyc2lvbjoy"', moves: [] },
+  { label: "By tag", code: 'prompt_identifier="my-prompt", tag="production"', moves: [[TAG_MOVE[0], 1, 2]] },
+  { label: "Latest version", code: 'prompt_identifier="my-prompt"', moves: [[1.8, 1, 2], [6.6, 2, 3]] },
+];
+const MOVE_TIME = 0.9;
+const LAST_CHANGE_AT = Math.max(...PULLS.flatMap((pull) => pull.moves.map(([at]) => at)));
+// A returned version stays highlighted this long after it changes.
+const HIGHLIGHT_HOLD = 1.0;
+
+Diagram.start({
+  duration: 9,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const columnX = narrow ? [44, 128, 212, 296] : [292, 396, 500, 604];
+    const railY = narrow ? 84 : 44;
+    const rowsTop = narrow ? 148 : 110;
+    const rowH = narrow ? 76 : 48;
+    // Rows sit inside one box with 8 px of extra padding above the first and below the last.
+    const boxPad = 8;
+    const pillDy = narrow ? 58 : 26;
+    const lastRowBottom = narrow ? pillDy + 10 : 41;
+    // In the narrow layout a long call wraps after each comma, one argument per line.
+    const codeLines = PULLS.map((pull) => (narrow ? pull.code.split(", ").map((part, k, parts) => (k < parts.length - 1 ? part + "," : part)) : [pull.code]));
+    const lineH = 13;
+    const extraH = codeLines.map((lines) => (lines.length - 1) * lineH);
+    const totalExtra = extraH.reduce((sum, h) => sum + h, 0);
+    const boxH = boxPad + (PULLS.length - 1) * rowH + totalExtra + lastRowBottom + 17;
+
+    if (narrow) {
+      el("text", { class: "kicker", x: 0, y: 16, text: "PROMPT" }, svg);
+      el("text", { class: "label", x: 0, y: 36, text: "my-prompt" }, svg);
+    } else {
+      el("text", { class: "kicker", x: 0, y: railY - 15, text: "PROMPT" }, svg);
+      el("text", { class: "label", x: 0, y: railY + 5, text: "my-prompt" }, svg);
+    }
+    el("text", { class: "kicker", x: 0, y: rowsTop - 10, text: "YOUR CODE PULLS" }, svg);
+    el("rect", { class: "box", x: 0.5, y: rowsTop + 0.5, width: width - 1, height: boxH - 1, rx: 10 }, svg);
+
+    // Rows: one per way to pull the prompt, separated by spacing.
+    let rowY = rowsTop + boxPad;
+    const rows = PULLS.map((pull, i) => {
+      const y = rowY;
+      el("text", { class: "label", x: 16, y: y + 22, text: pull.label }, svg);
+      codeLines[i].forEach((line, k) => el("text", { class: "chip-text", x: 16, y: y + 38 + k * lineH, text: line }, svg));
+      rowY += rowH + extraH[i];
+      return { y, cy: y + pillDy + extraH[i] };
+    });
+
+    // Empty slots, shown once the version exists. No pull returns v1, so v1 has no slots.
+    const columns = VERSIONS.map((_, v) => {
+      const g = el("g", { opacity: 0 }, svg);
+      if (v > 0) rows.forEach((row) => el("circle", { class: "slot", cx: columnX[v], cy: row.cy, r: 2.5 }, g));
+      return g;
+    });
+
+    // The version history: a rail that grows as versions are saved.
+    const rail = el("line", { class: "rail", x1: columnX[0], y1: railY, x2: columnX[1], y2: railY }, svg);
+    const nodes = VERSIONS.map((name, v) => {
+      const g = el("g", { opacity: 0 }, svg);
+      el("circle", { class: "node", cx: columnX[v], cy: railY, r: 9 }, g);
+      const ring = el("circle", { class: "ring", cx: columnX[v], cy: railY, r: 9, opacity: 0 }, g);
+      el("text", { class: "version", x: columnX[v], y: railY + 28, "text-anchor": "middle", text: name }, g);
+      return { g, ring };
+    });
+
+    const tag = el("g", {}, svg);
+    const tagRect = el("rect", { class: "tag", y: -11, height: 18, rx: 4 }, tag);
+    el("path", { class: "tag", d: "M-5 7 L0 12 L5 7 Z" }, tag);
+    const tagText = el("text", { class: "tag-text", x: 0, y: 2, "text-anchor": "middle", text: "production" }, tag);
+    const tagW = Math.ceil(tagText.getComputedTextLength()) + 20;
+    tagRect.setAttribute("x", -tagW / 2);
+    tagRect.setAttribute("width", tagW);
+    const tagY = railY - 26;
+
+    // The version each pull returns: a gray chip, tinted accent while it changes.
+    const pills = rows.map((row) => {
+      const g = el("g", {}, svg);
+      el("rect", { class: "chip", x: -18, y: -10, width: 36, height: 20, rx: 4 }, g);
+      const text = el("text", { class: "pill-text", x: 0, y: 3.5, "text-anchor": "middle", text: "" }, g);
+      const active = el("g", { opacity: 0 }, g);
+      el("rect", { class: "pill-active", x: -18, y: -10, width: 36, height: 20, rx: 4 }, active);
+      const activeText = el("text", { class: "pill-active-text", x: 0, y: 3.5, "text-anchor": "middle", text: "" }, active);
+      return { g, text, active, activeText, cy: row.cy };
+    });
+
+    const resolve = (moves, t) => {
+      let position = 1;
+      for (const [at, from, to] of moves) {
+        const p = ease(seg(t, at, at + MOVE_TIME));
+        if (p > 0) position = lerp(from, to, p);
+      }
+      return position;
+    };
+    const highlight = (moves, t) => {
+      let level = 0;
+      for (const [at] of moves) {
+        const end = at + MOVE_TIME + HIGHLIGHT_HOLD;
+        // The last change stays highlighted through the hold, so the final frame shows it.
+        const fade = at === LAST_CHANGE_AT ? 0 : seg(t, end, end + 0.4);
+        level = Math.max(level, seg(t, at, at + 0.2) * (1 - fade));
+      }
+      return level;
+    };
+    const xAt = (position) => {
+      const low = Math.floor(position);
+      const high = Math.min(low + 1, VERSIONS.length - 1);
+      return lerp(columnX[low], columnX[high], position - low);
+    };
+
+    return (t) => {
+      let lastShown = 1;
+      VERSIONS.forEach((_, v) => {
+        const at = SAVED_AT[v];
+        const shown = at < 0 ? 1 : ease(seg(t, at, at + 0.4));
+        nodes[v].g.setAttribute("opacity", shown);
+        columns[v].setAttribute("opacity", shown);
+        const pulse = at < 0 ? 0 : seg(t, at, at + 0.3) * (1 - seg(t, at + 1.6, at + 2.2));
+        nodes[v].ring.setAttribute("opacity", pulse);
+        if (shown > 0) lastShown = v - 1 + shown;
+      });
+      rail.setAttribute("x2", xAt(clamp(lastShown, 1, VERSIONS.length - 1)));
+
+      const tagPosition = lerp(1, 2, ease(seg(t, ...TAG_MOVE)));
+      tag.setAttribute("transform", `translate(${xAt(tagPosition)} ${tagY})`);
+
+      PULLS.forEach((pull, i) => {
+        const position = resolve(pull.moves, t);
+        const name = VERSIONS[Math.round(position)];
+        pills[i].g.setAttribute("transform", `translate(${xAt(position)} ${pills[i].cy})`);
+        pills[i].text.textContent = name;
+        pills[i].activeText.textContent = name;
+        pills[i].active.setAttribute("opacity", highlight(pull.moves, t));
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

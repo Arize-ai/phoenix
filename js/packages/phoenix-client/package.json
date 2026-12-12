@@ -1,6 +1,6 @@
 {
   "name": "@arizeai/phoenix-client",
-  "version": "8.0.4",
+  "version": "8.2.0",
   "description": "A client for the Phoenix API",
   "keywords": [
     "arize",
@@ -80,6 +80,10 @@
     "./datasets": {
       "import": "./dist/esm/datasets/index.js",
       "require": "./dist/src/datasets/index.js"
+    },
+    "./evaluators": {
+      "import": "./dist/esm/evaluators/index.js",
+      "require": "./dist/src/evaluators/index.js"
     },
     "./vitest": {
       "types": "./dist/src/vitest/index.d.ts",

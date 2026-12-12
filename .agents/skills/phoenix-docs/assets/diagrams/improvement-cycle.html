@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The agent improvement cycle, followed with Wonder Toys</title>
+<meta name="description" content="Five stages form a cycle, and each stage produces what the next one uses. Understand behavior: read the trace of a Wonder Toys request for dinosaur toys under $25. Find failures: label the answer that recommends a $27.99 kit as a budget_compliance failure. Design evaluations: save the reviewed requests in the wonder-toys-shopping dataset and validate a budget judge, budget_compliance_judge. Test a change: run the baseline agent and the agent with a budget instruction, wonder-toys-budget-rule, on the same cases with the same judge. Ship and repeat: release the change and let a project evaluator judge new runs. New failures from those runs become test cases, and the cycle starts again.">
+<meta name="diagram-wide" content="680x300">
+<meta name="diagram-narrow" content="340x592">
+<meta name="diagram-stills" content="1.2,5.0,12">
+<link rel="stylesheet" href="base.css">
+<style>
+  .card { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+  .card-on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .card-on-g .label { fill: var(--accent); }
+  svg .card-on-g .kicker { fill: var(--accent); }
+  .tag { fill: var(--chip); }
+  .tag-on { fill: var(--surface); }
+  svg .card-on-g .chip-text { fill: var(--accent); }
+  .link { stroke: var(--line); stroke-width: 1; }
+  .link-on { stroke: var(--accent); stroke-width: 1.5; }
+  .head { fill: var(--line); }
+  .head-on { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, seg, ease, lerp, clamp } = Diagram;
+
+const STAGES = [
+  { label: "Understand behavior", tag: "trace", note: "Read the trace of a request for dinosaur toys under $25." },
+  { label: "Find failures", tag: "budget_compliance", note: "Label the answer that recommends a $27.99 kit as a failure." },
+  { label: "Design evaluations", tag: "budget_compliance_judge", note: "Save reviewed requests as test cases and validate a budget judge." },
+  { label: "Test a change", tag: "wonder-toys-budget-rule", note: "Run the baseline and a budget instruction on the same cases." },
+  { label: "Ship and repeat", tag: "project evaluator", note: "Judge new runs. New failures become test cases for the next cycle." },
+];
+const STEP = 2.0;
+const FIRST = 0.4;
+const MOVE = 0.5;
+// After the fifth stage, the cycle closes back to the first.
+const CLOSE = FIRST + STAGES.length * STEP;
+const DURATION = CLOSE + 1.6;
+
+Diagram.start({
+  duration: DURATION,
+  build({ svg, width, height, layout }) {
+    const narrow = layout === "narrow";
+    const PAD = 16;
+    const measure = (cls, text) => {
+      const probe = el("text", { class: cls, text }, svg);
+      const length = probe.getComputedTextLength();
+      probe.remove();
+      return length;
+    };
+    const wrap = (cls, text, maxWidth) => {
+      const lines = [];
+      let line = "";
+      text.split(" ").forEach((word) => {
+        const next = line ? `${line} ${word}` : word;
+        if (line && measure(cls, next) > maxWidth) { lines.push(line); line = word; } else line = next;
+      });
+      if (line) lines.push(line);
+      return lines;
+    };
+
+    const tagW = Math.max(...STAGES.map((s) => measure("chip-text", s.tag))) + 16;
+    const labelW = Math.max(...STAGES.map((s) => measure("label", s.label)));
+    const cardW = Math.ceil(Math.max(tagW, labelW + 28) + 2 * PAD);
+    const cardH = 76;
+
+    // Card centers: a ring in the wide layout, a column in the narrow one.
+    let centers;
+    let noteBox;
+    if (!narrow) {
+      const half = cardW / 2;
+      centers = [
+        { x: width / 2, y: cardH / 2 + 2 },
+        { x: width - half - 1, y: 124 },
+        { x: width / 2 + 128, y: 300 - cardH / 2 - 2 },
+        { x: width / 2 - 128, y: 300 - cardH / 2 - 2 },
+        { x: half + 1, y: 124 },
+      ];
+      noteBox = { x: cardW + 26, w: width - 2 * cardW - 52, y: cardH + 40 };
+    } else {
+      const top = 96;
+      const gap = 28;
+      centers = STAGES.map((_, i) => ({ x: width / 2, y: top + cardH / 2 + i * (cardH + gap) }));
+      noteBox = { x: 0, w: width - 40, y: 18 };
+    }
+    const cardWidth = narrow ? width : cardW;
+
+    // The connectors run between card edges, 4 px from each card.
+    const edgePoint = (center, toward, inset) => {
+      const dx = toward.x - center.x;
+      const dy = toward.y - center.y;
+      const sx = dx === 0 ? Infinity : (cardWidth / 2 + inset) / Math.abs(dx);
+      const sy = dy === 0 ? Infinity : (cardH / 2 + inset) / Math.abs(dy);
+      const s = Math.min(sx, sy);
+      return { x: center.x + dx * s, y: center.y + dy * s };
+    };
+    const links = narrow
+      ? STAGES.slice(0, -1).map((_, i) => [i, i + 1])
+      : STAGES.map((_, i) => [i, (i + 1) % STAGES.length]);
+    const linkNodes = links.map(([from, to]) => {
+      const a = edgePoint(centers[from], centers[to], 4);
+      const b = edgePoint(centers[to], centers[from], 4);
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const back = { x: b.x - Math.cos(angle) * 5, y: b.y - Math.sin(angle) * 5 };
+      const line = el("line", { class: "link", x1: a.x, y1: a.y, x2: back.x, y2: back.y }, svg);
+      const deg = (angle * 180) / Math.PI;
+      const head = el("path", { class: "head", d: "M0 0 L-6 -3.5 L-6 3.5 Z", transform: `translate(${b.x} ${b.y}) rotate(${deg})` }, svg);
+      return { from, to, line, head };
+    });
+
+    const cards = STAGES.map((stage, i) => {
+      const c = centers[i];
+      const x = c.x - cardWidth / 2;
+      const y = c.y - cardH / 2;
+      const g = el("g", {}, svg);
+      const rect = el("rect", { class: "card", x: x + 0.5, y: y + 0.5, width: cardWidth - 1, height: cardH - 1, rx: 10 }, g);
+      el("text", { class: "kicker", x: x + PAD, y: y + PAD + 9, text: `0${i + 1}` }, g);
+      el("text", { class: "label", x: x + PAD + 24, y: y + PAD + 10, text: stage.label }, g);
+      const w = measure("chip-text", stage.tag) + 16;
+      const tag = el("rect", { class: "tag", x: x + PAD, y: y + cardH - PAD - 20, width: w, height: 20, rx: 4 }, g);
+      el("text", { class: "chip-text", x: x + PAD + 8, y: y + cardH - PAD - 6.5, text: stage.tag }, g);
+      return { g, rect, tag };
+    });
+
+    // The current stage, in Wonder Toys terms, inside the ring or above the column.
+    const noteKicker = el("text", { class: "kicker", x: noteBox.x, y: noteBox.y, text: "" }, svg);
+    const noteLines = [0, 1, 2].map((j) => el("text", { class: "body", x: noteBox.x, y: noteBox.y + 22 + j * 18, text: "" }, svg));
+    const notes = STAGES.map((stage) => wrap("body", stage.note, noteBox.w));
+    const closing = wrap("body", "Each change starts a new cycle with new evidence.", noteBox.w);
+
+    return (t) => {
+      const index = clamp(Math.floor((t - FIRST) / STEP), -1, STAGES.length - 1);
+      const closed = t >= CLOSE;
+      cards.forEach((card, i) => {
+        const shown = i <= index || closed;
+        const on = i === index && !closed;
+        card.g.setAttribute("opacity", shown ? 1 : 0.5);
+        card.rect.setAttribute("class", on ? "card-on" : "card");
+        card.g.setAttribute("class", on ? "card-on-g" : "");
+        card.tag.setAttribute("class", on ? "tag-on" : "tag");
+      });
+      linkNodes.forEach((link) => {
+        const start = link.to === 0 ? CLOSE : FIRST + link.to * STEP;
+        const on = t >= start - MOVE && t < start + MOVE;
+        const done = t >= start;
+        link.line.setAttribute("class", on ? "link-on" : "link");
+        link.head.setAttribute("class", on ? "head-on" : "head");
+        const opacity = done || on ? 1 : 0.5;
+        link.line.setAttribute("opacity", opacity);
+        link.head.setAttribute("opacity", opacity);
+      });
+
+      const fade = (start) => ease(seg(t, start, start + 0.35));
+      let lines = [];
+      let kicker = "";
+      let opacity = 1;
+      if (closed) {
+        lines = closing;
+        kicker = "BACK TO 01";
+        opacity = fade(CLOSE);
+      } else if (index >= 0) {
+        lines = notes[index];
+        kicker = `STAGE 0${index + 1} · WONDER TOYS`;
+        opacity = fade(FIRST + index * STEP);
+      }
+      noteKicker.textContent = kicker;
+      noteKicker.setAttribute("opacity", opacity);
+      noteKicker.style.fill = "var(--accent)";
+      noteLines.forEach((node, j) => {
+        node.textContent = lines[j] ?? "";
+        node.setAttribute("opacity", opacity);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

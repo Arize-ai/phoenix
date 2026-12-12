@@ -38,6 +38,7 @@ function AssistantAgentEnabledSetting() {
       />
       {!adminAssistantEnabled ? (
         <SystemSettingsWarning
+          settingsTabId="permissions"
           isAdmin={isAdmin}
           // The controlling "Assistant access" switch lives on another tab, so
           // the default "system settings above" copy would misdirect admins.

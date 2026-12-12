@@ -3,7 +3,7 @@ title: "Eval Prompt Templates"
 sidebarTitle: "Prompt Templates"
 ---
 
-Phoenix evaluators support multiple prompt formats, all compatible with supported models and providers.
+Phoenix evaluators can render string and message-list templates. Decision model adapters can change how a rendered prompt reaches the provider. See [how classification requests work](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#how-classification-requests-work) for message roles and non-text inputs.
 
 # Supported Formats
 
@@ -312,3 +312,8 @@ A complete example showing evaluator setup and usage:
     ```
   </Tab>
 </Tabs>
+
+## Next steps
+
+- [Experiments](/docs/phoenix/datasets-and-experiments/overview-datasets): build a dataset and compare versions of your application on it.
+- [Write an LLM judge](/docs/phoenix/evaluation/how-to-evals/custom-llm-evaluators): build a judge from one of these templates.

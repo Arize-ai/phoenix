@@ -1,4 +1,8 @@
-import { ONE_DAY_MS, ONE_HOUR_MS } from "@phoenix/constants/timeConstants";
+import {
+  ONE_DAY_MS,
+  ONE_HOUR_MS,
+  ONE_MINUTE_MS,
+} from "@phoenix/constants/timeConstants";
 
 /**
  * Creates a time formatter from a pattern
@@ -140,6 +144,23 @@ export function createDateFormatter(
 }
 
 /**
+ * Creates a date-only formatter (e.g. "Aug 25, 2026")
+ * @param displayOptions - The display options to use for the formatter
+ * @returns A short date formatter
+ */
+export function createShortDateFormatter(
+  displayOptions: TimeDisplayOptions
+): TimeFormatter {
+  const { locale, timeZone } = displayOptions;
+  return createTimeFormatter(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone,
+  });
+}
+
+/**
  * Creates a time range formatter
  * @param displayOptions - The display options to use for the formatter
  * @returns A time range formatter
@@ -209,6 +230,36 @@ export function formatRelativeShort(
   }
 
   return `${Math.floor(diffMs / ONE_DAY_MS)}d`;
+}
+
+/** A duration in its largest whole unit: "<1m", "12m", "3h", "2d". */
+function formatDurationShort(milliseconds: number): string {
+  const duration = Math.max(0, milliseconds);
+  if (duration >= ONE_DAY_MS) {
+    return `${Math.floor(duration / ONE_DAY_MS)}d`;
+  }
+  if (duration >= ONE_HOUR_MS) {
+    return `${Math.floor(duration / ONE_HOUR_MS)}h`;
+  }
+  if (duration >= ONE_MINUTE_MS) {
+    return `${Math.floor(duration / ONE_MINUTE_MS)}m`;
+  }
+  return "<1m";
+}
+
+/**
+ * Time elapsed since `since`, in its largest whole unit.
+ * @param params.since - ISO timestamp the elapsed time starts from
+ * @param params.now - reference time in epoch milliseconds; defaults to the current time
+ */
+export function formatElapsedShort({
+  since,
+  now = Date.now(),
+}: {
+  since: string;
+  now?: number;
+}): string {
+  return formatDurationShort(now - new Date(since).getTime());
 }
 
 export function getLocaleDateFormatPattern(locale: string) {

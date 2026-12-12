@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When project evaluators run on spans, traces, and sessions</title>
+<meta name="description" content="A chat session with three turns, at 0, 2, and 4 minutes, on a 10 minute timeline. A span evaluator scores each span shortly after it arrives. A trace evaluator with a 1 minute delay scores each turn 1 minute after its last span. A session evaluator with a 5 minute delay restarts its delay on each new turn, so it scores the session once, 5 minutes after the last turn.">
+<meta name="diagram-wide" content="680x300">
+<meta name="diagram-narrow" content="340x272">
+<meta name="diagram-stills" content="1.2,4.6,10.5">
+<link rel="stylesheet" href="base.css">
+<style>
+  .track { stroke: var(--line-soft); stroke-width: 1; }
+  .grid { stroke: var(--line-soft); stroke-width: 1; }
+  .span { fill: var(--accent); }
+  .active { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+  .delay { fill: none; stroke: var(--wait-line); stroke-width: 1.2; }
+  .delay-fill { fill: var(--wait-soft); }
+  .delay-text { font-family: var(--mono); font-size: 10px; fill: var(--wait); letter-spacing: 0.04em; }
+  .restart { fill: none; stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .restart-text { font-family: var(--mono); font-size: 10px; fill: var(--t3); letter-spacing: 0.04em; }
+  .playhead { stroke: var(--accent-line); stroke-width: 1.2; }
+  .axis { stroke: var(--line); stroke-width: 1; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="runtime.js"></script>
+<script>
+const { el, clamp, marker } = Diagram;
+
+// One chat: three turns. Each turn is one trace whose spans arrive over half a minute.
+const TURNS = [0, 2, 4].map((start) => ({ start, end: start + 0.5, spans: [start, start + 0.25, start + 0.5] }));
+const SPAN_LAG = 0.4;
+const TRACE_DELAY = 1;
+const SESSION_DELAY = 5;
+const MINUTES = 10;
+
+Diagram.start({
+  duration: 10.6,
+  build({ svg, width, layout }) {
+    const narrow = layout === "narrow";
+    const left = narrow ? 10 : 168;
+    const right = width - 12;
+    const ppm = (right - left) / MINUTES;
+    const x = (minute) => left + minute * ppm;
+    const barHeight = narrow ? 18 : 22;
+
+    const lanes = narrow
+      ? [{ labelY: 20, trackY: 46 }, { labelY: 80, trackY: 106 }, { labelY: 140, trackY: 166 }]
+      : [{ labelY: 46, trackY: 50 }, { labelY: 114, trackY: 118 }, { labelY: 182, trackY: 186 }];
+    const names = [
+      { label: "Span evaluator", body: "No delay" },
+      { label: "Trace evaluator", body: "1 min delay" },
+      { label: "Session evaluator", body: "5 min delay" },
+    ];
+    const axisY = narrow ? 204 : 232;
+
+    for (let minute = 0; minute <= MINUTES; minute += 2) {
+      el("line", { class: "grid", x1: x(minute), y1: lanes[0].trackY - 26, x2: x(minute), y2: axisY }, svg);
+    }
+    lanes.forEach((lane, i) => {
+      if (narrow) {
+        el("text", { class: "label", x: 0, y: lane.labelY, text: names[i].label }, svg);
+        el("text", { class: "body", x: 128, y: lane.labelY, text: names[i].body }, svg);
+      } else {
+        el("text", { class: "label", x: 0, y: lane.labelY - 4, text: names[i].label }, svg);
+        el("text", { class: "body", x: 0, y: lane.labelY + 14, text: names[i].body }, svg);
+      }
+      el("line", { class: "track", x1: left, y1: lane.trackY, x2: right, y2: lane.trackY }, svg);
+    });
+
+    el("line", { class: "axis", x1: left, y1: axisY, x2: right, y2: axisY }, svg);
+    for (let minute = 0; minute <= MINUTES; minute += 2) {
+      el("text", { class: "kicker", x: x(minute), y: axisY + 18, "text-anchor": minute === 0 ? "start" : minute === MINUTES ? "end" : "middle", text: minute === MINUTES ? "10 MIN" : String(minute) }, svg);
+    }
+
+    // Span evaluator: each span, then its result shortly after.
+    const spanY = lanes[0].trackY;
+    const spans = TURNS.flatMap((turn) => turn.spans).map((at) => ({
+      at,
+      dot: el("circle", { class: "span", cx: x(at), cy: spanY, r: narrow ? 3.5 : 4.5, opacity: 0 }, svg),
+      done: marker({ cx: x(at), cy: spanY, size: narrow ? 3.5 : 4.5, parent: svg }),
+    }));
+
+    // Trace evaluator: each turn, its delay, then its result.
+    const traceY = lanes[1].trackY - barHeight / 2;
+    const traces = TURNS.map((turn) => {
+      const active = el("rect", { class: "active", x: x(turn.start), y: traceY, height: barHeight, width: 0, rx: 4 }, svg);
+      const delay = el("g", { opacity: 0 }, svg);
+      const fill = el("rect", { class: "delay-fill", x: x(turn.end), y: traceY, height: barHeight, width: 0, rx: 4 }, delay);
+      el("rect", { class: "delay", x: x(turn.end), y: traceY, height: barHeight, width: TRACE_DELAY * ppm, rx: 4 }, delay);
+      const done = marker({ cx: x(turn.end + TRACE_DELAY), cy: lanes[1].trackY, size: narrow ? 7 : 9, parent: svg });
+      return { turn, active, delay, fill, done };
+    });
+
+    // Session evaluator: the delay restarts on each new turn.
+    const sessionY = lanes[2].trackY - barHeight / 2;
+    const sessions = TURNS.map((turn, i) => {
+      const next = TURNS[i + 1];
+      const delay = el("g", { opacity: 0 }, svg);
+      const fill = el("rect", { class: "delay-fill", x: x(turn.end), y: sessionY, height: barHeight, width: 0, rx: 4 }, delay);
+      el("rect", { class: "delay", x: x(turn.end), y: sessionY, height: barHeight, width: SESSION_DELAY * ppm, rx: 4 }, delay);
+      if (!narrow) el("text", { class: "delay-text", x: x(turn.end) + 8, y: sessionY + barHeight / 2 + 3.5, text: "5 MIN DELAY" }, delay);
+      let cut = null;
+      if (next) {
+        cut = el("g", { opacity: 0 }, svg);
+        el("rect", { class: "restart", x: x(turn.end), y: sessionY, height: barHeight, width: (next.start - turn.end) * ppm, rx: 4 }, cut);
+        if (!narrow) el("text", { class: "restart-text", x: x((turn.end + next.start) / 2), y: sessionY + barHeight / 2 + 3.5, "text-anchor": "middle", text: "RESET" }, cut);
+      }
+      const done = next ? null : marker({ cx: x(turn.end + SESSION_DELAY), cy: lanes[2].trackY, size: narrow ? 8 : 10, parent: svg });
+      return { turn, next, delay, fill, cut, done };
+    });
+
+    // A legend for the three states, below the axis in the wide layout.
+    const legendY = narrow ? axisY + 46 : axisY + 52;
+    const legend = [
+      ["active", "Ingesting spans"],
+      ["delay", "Delay"],
+      ["done", "Annotation"],
+    ];
+    let legendX = narrow ? 0 : left;
+    legend.forEach(([kind, text]) => {
+      if (kind === "done") marker({ cx: legendX + 7, cy: legendY - 4, size: 7, parent: svg }).setAttribute("opacity", 1);
+      else el("rect", { class: kind === "delay" ? "delay" : "active", x: legendX, y: legendY - 11, width: 14, height: 14, rx: 3, ...(kind === "delay" ? { style: "fill: var(--wait-soft)" } : {}) }, svg);
+      const label = el("text", { class: "body", x: legendX + 22, y: legendY, text }, svg);
+      legendX += 22 + label.getComputedTextLength() + 22;
+    });
+
+    const playhead = el("line", { class: "playhead", y1: lanes[0].trackY - 26, y2: axisY }, svg);
+
+    return (t) => {
+      const m = clamp(t, 0, MINUTES);
+      playhead.setAttribute("x1", x(m));
+      playhead.setAttribute("x2", x(m));
+      playhead.setAttribute("opacity", t >= MINUTES ? 0 : 1);
+
+      spans.forEach(({ at, dot, done }) => {
+        dot.setAttribute("opacity", m >= at && m < at + SPAN_LAG ? 1 : 0);
+        done.setAttribute("opacity", m >= at + SPAN_LAG ? 1 : 0);
+      });
+
+      traces.forEach(({ turn, active, delay, fill, done }) => {
+        active.setAttribute("width", clamp(m - turn.start, 0, turn.end - turn.start) * ppm);
+        active.setAttribute("opacity", m >= turn.start ? 1 : 0);
+        delay.setAttribute("opacity", m >= turn.end ? 1 : 0);
+        fill.setAttribute("width", clamp(m - turn.end, 0, TRACE_DELAY) * ppm);
+        done.setAttribute("opacity", m >= turn.end + TRACE_DELAY ? 1 : 0);
+      });
+
+      sessions.forEach(({ turn, next, delay, fill, cut, done }) => {
+        const restarted = next && m >= next.start;
+        delay.setAttribute("opacity", m >= turn.end && !restarted ? 1 : 0);
+        fill.setAttribute("width", clamp(m - turn.end, 0, SESSION_DELAY) * ppm);
+        if (cut) cut.setAttribute("opacity", restarted ? 1 : 0);
+        if (done) done.setAttribute("opacity", m >= turn.end + SESSION_DELAY ? 1 : 0);
+      });
+    };
+  },
+});
+</script>
+</body>
+</html>

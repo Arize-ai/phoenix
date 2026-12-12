@@ -7,7 +7,7 @@ keywords: ["open webui", "openwebui", "opentelemetry", "otlp", "tracing", "phoen
 [Open WebUI](https://openwebui.com/) supports OpenTelemetry export for its backend services. Point its OTLP exporter at Phoenix to see backend spans for each request — no code changes required.
 
 <Note>
-This page covers Open WebUI's built-in backend telemetry. It captures service spans such as FastAPI routes, database calls, Redis calls, and outbound HTTP requests. It is not a full LLM conversation tracing integration by itself. See [Add richer LLM traces](#add-richer-llm-traces).
+Open WebUI's built-in backend telemetry captures service spans such as FastAPI routes, database calls, Redis calls, and outbound HTTP requests. It is not a full LLM conversation tracing integration by itself. See [Add richer LLM traces](#add-richer-llm-traces).
 </Note>
 
 ## Prerequisites
@@ -19,7 +19,7 @@ This page covers Open WebUI's built-in backend telemetry. It captures service sp
 
 The fastest way to get started with Phoenix is by signing up for a [free Phoenix Cloud account](https://app.arize.com/auth/phoenix/signup?utm_source=phoenix-docs&utm_medium=web&utm_campaign=px-to-ax&utm_content=openwebui). If you prefer, you can also [self-host Phoenix](/docs/phoenix/self-hosting) next to Open WebUI.
 
-Note your Phoenix **endpoint** — for example `http://localhost:6006` for a local instance or `https://app.phoenix.arize.com/s/<your-space-name>` for Phoenix Cloud — and, if authentication is enabled, an **API key** from the settings page.
+Note your Phoenix **endpoint** — for example `http://localhost:6006` for a local instance or `https://phoenix.example.com` for a deployed instance — and, if authentication is enabled, an **API key** from the settings page.
 
 ## Configure Open WebUI
 
@@ -47,7 +47,7 @@ With `OTEL_OTLP_SPAN_EXPORTER=http`, Open WebUI uses `OTEL_EXPORTER_OTLP_ENDPOIN
 If your Phoenix instance has authentication enabled (for example, Phoenix Cloud), point the endpoint at your instance and pass your API key with the standard OpenTelemetry headers variable:
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.phoenix.arize.com/s/<your-space-name>/v1/traces
+OTEL_EXPORTER_OTLP_ENDPOINT=https://phoenix.example.com/v1/traces
 OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer%20<your-phoenix-api-key>
 ```
 
@@ -89,8 +89,8 @@ Open WebUI's built-in OpenTelemetry instrumentation includes spans for:
 Open WebUI's built-in telemetry is useful for backend operations, but it doesn't include the full prompt, response, token, tool, and model metadata you expect from LLM observability. For richer LLM traces, instrument the model-provider path that Open WebUI calls:
 
 - If Open WebUI sends traffic through an OpenAI-compatible gateway or provider, instrument that gateway or provider path with the matching [OpenInference integration](/docs/phoenix/integrations).
-- If you maintain a custom Open WebUI Pipeline or filter, emit OpenTelemetry spans that follow [OpenInference semantic conventions](https://github.com/Arize-ai/openinference/tree/main/spec) and export them to Phoenix.
-- If Open WebUI calls a local model server such as vLLM, combine this page with [vLLM tracing](/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing).
+- If you maintain a custom Open WebUI Pipeline or filter, emit OpenTelemetry spans that follow [OpenInference semantic conventions](https://openinf.dev/spec/) and export them to Phoenix.
+- If Open WebUI calls a local model server such as vLLM, also set up [vLLM tracing](/docs/phoenix/integrations/llm-providers/vllm/vllm-tracing).
 
 ## Troubleshooting
 
@@ -102,8 +102,8 @@ Open WebUI's built-in telemetry is useful for backend operations, but it doesn't
 
 <CardGroup>
   <Card
-    icon="book-open"
-    href="https://docs.openwebui.com/reference/monitoring/otel/"
+    icon="book"
+    href="https://docs.openwebui.com/getting-started/advanced-topics/monitoring/otel"
     title="Open WebUI OpenTelemetry"
     horizontal
   />

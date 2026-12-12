@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { Flex, Heading, Label, Switch, Text, View } from "@phoenix/components";
+import { Flex, Label, Switch, View } from "@phoenix/components";
 import { EvaluatorCategoricalChoiceConfig } from "@phoenix/components/evaluators/EvaluatorCategoricalChoiceConfig";
 import { EvaluatorChatTemplate } from "@phoenix/components/evaluators/EvaluatorChatTemplate";
-import { EvaluatorInputMapping } from "@phoenix/components/evaluators/EvaluatorInputMapping";
 import { EvaluatorPromptPreview } from "@phoenix/components/evaluators/EvaluatorPromptPreview";
+import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
+import { TemplateFormatRadioGroup } from "@phoenix/components/playground/TemplateFormatRadioGroup";
 import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
-import { TemplateFormatRadioGroup } from "@phoenix/pages/playground/TemplateFormatRadioGroup";
 
 export const LLMEvaluatorForm = () => {
   const evaluatorKind = useEvaluatorStore((state) => state.evaluator.kind);
@@ -28,12 +28,11 @@ export const LLMEvaluatorForm = () => {
   return (
     <>
       <View marginBottom="size-200" flex="none">
-        <Flex direction="column" gap="size-100">
-          <Flex justifyContent="space-between" alignItems="center">
-            <Heading level={2} weight="heavy">
-              Evaluator Prompt
-            </Heading>
-            <Flex direction="row" justifyContent="space-between" gap="size-100">
+        <EvaluatorSectionHeader
+          title="Evaluator Prompt"
+          description="Write the prompt your evaluator sends to the LLM."
+          extra={
+            <Flex direction="row" alignItems="center" gap="size-100">
               <Switch
                 isSelected={showPromptPreview}
                 onChange={setShowPromptPreview}
@@ -43,11 +42,8 @@ export const LLMEvaluatorForm = () => {
               </Switch>
               <TemplateFormatRadioGroup size="S" showNoneOption={false} />
             </Flex>
-          </Flex>
-          <Text color="text-500">
-            Define or load a prompt for your evaluator.
-          </Text>
-        </Flex>
+          }
+        />
       </View>
       <Flex direction="column" gap="size-100">
         {showPromptPreview ? (
@@ -58,36 +54,15 @@ export const LLMEvaluatorForm = () => {
       </Flex>
       <View marginBottom="size-200" flex="none">
         <Flex direction="column" gap="size-100">
-          <Heading level={2} weight="heavy">
-            Evaluator Annotation
-          </Heading>
-          <Text color="text-500">
-            Define the annotation that your evaluator will create.
-          </Text>
+          <EvaluatorSectionHeader
+            title="Evaluator Annotation"
+            description="Define the annotation that your evaluator will create."
+          />
           {isCategoricalAnnotationConfig ? (
             <EvaluatorCategoricalChoiceConfig />
           ) : null}
         </Flex>
       </View>
-      <Flex direction="column" gap="size-100">
-        <Heading level={2} weight="heavy">
-          Map Prompt Variables (optional)
-        </Heading>
-        <Text color="text-500">
-          Map the variables in your prompt to your dataset example and task
-          output fields. You can leave these blank if your variable names match
-          the field names.
-        </Text>
-        <View
-          borderRadius="medium"
-          borderWidth="thin"
-          padding="size-200"
-          marginTop="size-50"
-          borderColor="default"
-        >
-          <EvaluatorInputMapping />
-        </View>
-      </Flex>
     </>
   );
 };

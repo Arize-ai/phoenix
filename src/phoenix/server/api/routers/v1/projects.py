@@ -8,13 +8,14 @@ from sqlean.dbapi2 import IntegrityError as SQLiteIntegrityError  # type: ignore
 from starlette.requests import Request
 from strawberry.relay import GlobalID
 
-from phoenix.config import DEFAULT_PROJECT_NAME
 from phoenix.db import models
 from phoenix.db.constants import DEFAULT_PROJECT_TRACE_RETENTION_POLICY_ID
 from phoenix.db.helpers import (
     exclude_dataset_evaluator_projects,
     exclude_experiment_projects,
+    exclude_project_evaluator_trace_projects,
 )
+from phoenix.server.api.exceptions import BadRequest, Conflict, NotFound
 from phoenix.server.api.routers.v1.models import V1RoutesBaseModel
 from phoenix.server.api.routers.v1.utils import (
     PaginatedResponseBody,
@@ -28,6 +29,8 @@ from phoenix.server.api.types.ProjectTraceRetentionPolicy import (
     ProjectTraceRetentionPolicy as ProjectTraceRetentionPolicyNodeType,
 )
 from phoenix.server.authorization import is_not_locked, require_admin
+from phoenix.server.cleanup.lifecycle import tombstone_project
+from phoenix.server.dml_event import ProjectDeleteEvent, SpanDeleteEvent
 
 router = APIRouter(tags=["projects"])
 
@@ -94,6 +97,10 @@ async def get_projects(
         default=False,
         description="Include dataset evaluator projects in the response. Dataset evaluator projects are created when running experiments with persisted evaluators.",  # noqa: E501
     ),
+    include_project_evaluator_trace_projects: bool = Query(
+        default=False,
+        description="Include project evaluator trace projects in the response. These projects hold the execution traces of online evaluators and are created with each evaluator.",  # noqa: E501
+    ),
     name_contains: Optional[str] = Query(
         default=None,
         description="Return only projects whose name contains this substring (case-insensitive).",  # noqa: E501
@@ -110,6 +117,8 @@ async def get_projects(
             Experiment projects are created from running experiments.
         include_dataset_evaluator_projects (bool): Flag to include dataset evaluator projects in the response.
             Dataset evaluator projects are created from running dataset evaluators.
+        include_project_evaluator_trace_projects (bool): Flag to include project evaluator trace
+            projects in the response. These hold the execution traces of online evaluators.
         name_contains (Optional[str]): Case-insensitive substring to filter project names by.
 
     Returns:
@@ -118,11 +127,17 @@ async def get_projects(
     Raises:
         HTTPException: If the cursor format is invalid.
     """  # noqa: E501
-    stmt = select(models.Project).order_by(models.Project.id.desc())
+    stmt = (
+        select(models.Project)
+        .where(models.Project.deleted_at.is_(None))
+        .order_by(models.Project.id.desc())
+    )
     if not include_experiment_projects:
         stmt = exclude_experiment_projects(stmt)
     if not include_dataset_evaluator_projects:
         stmt = exclude_dataset_evaluator_projects(stmt)
+    if not include_project_evaluator_trace_projects:
+        stmt = exclude_project_evaluator_trace_projects(stmt)
     if name_contains:
         stmt = stmt.where(models.CaseInsensitiveContains(models.Project.name, name_contains))
     async with request.app.state.db() as session:
@@ -300,6 +315,10 @@ async def update_project(
         [
             403,
             404,
+            {
+                "status_code": 409,
+                "description": "The project is in use by another operation (retry the delete), or it holds an evaluator's traces (delete the evaluator instead)",  # noqa: E501
+            },
             422,
         ]
     ),
@@ -324,17 +343,25 @@ async def delete_project(
     Raises:
         HTTPException: If the project identifier format is invalid, the project is not found, or it's the default project.
     """  # noqa: E501
-    async with request.app.state.db() as session:
-        project = await get_project_by_identifier(session, project_identifier)
+    try:
+        async with request.app.state.db() as session:
+            project = await get_project_by_identifier(session, project_identifier)
+            project_id = project.id
+            tombstoned_project = await tombstone_project(session, project_id=project_id)
+    except NotFound as error:
+        raise HTTPException(
+            status_code=404, detail=f"Project {project_identifier} not found"
+        ) from error
+    except BadRequest as error:
+        raise HTTPException(
+            status_code=403, detail="The default project cannot be deleted"
+        ) from error
+    except Conflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
-        # The default project must not be deleted - it's forbidden
-        if project.name == DEFAULT_PROJECT_NAME:
-            raise HTTPException(
-                status_code=403,
-                detail="The default project cannot be deleted",
-            )
-
-        await session.delete(project)
+    tombstoned_ids = tuple(tombstoned_project.tombstoned_project_ids)
+    request.state.event_queue.put(SpanDeleteEvent(tombstoned_ids))
+    request.state.event_queue.put(ProjectDeleteEvent(tombstoned_ids))
     return None
 
 

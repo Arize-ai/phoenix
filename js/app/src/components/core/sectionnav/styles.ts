@@ -244,10 +244,11 @@ export const sectionNavSectionCSS = css`
   &:focus {
     outline: none;
   }
-  // Following a link moves focus here. Keyboard users get a rounded ring a
-  // small gap outside the section's content, which the pane's padding (the
-  // gap --section-nav-scroll-inset matches) leaves room for.
-  &:focus-visible {
+  // Following a link moves focus here. A link followed from the keyboard
+  // gets a rounded ring a small gap outside the section's content, which the
+  // pane's padding (the gap --section-nav-scroll-inset matches) leaves room
+  // for.
+  &[data-focus-visible="true"]:focus {
     outline: var(--focus-ring-thickness) solid var(--focus-ring-color);
     outline-offset: var(--global-dimension-size-100);
     border-radius: var(--global-rounding-medium);

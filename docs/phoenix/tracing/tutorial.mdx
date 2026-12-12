@@ -7,7 +7,7 @@ AI applications are fundamentally different from traditional software. A REST AP
 
 **Observability** is the practice of instrumenting your application so you can understand its internal state from its external outputs. For AI applications, this means capturing every LLM call, tool execution, retrieval operation, and generation - along with their inputs, outputs, latency, and token usage. With proper observability, you don't guess why something failed. You look at the data and see exactly what happened.
 
-Phoenix provides the infrastructure for AI observability: **tracing** to capture execution flow, **annotations** to measure quality, and **sessions** to track conversations. In this tutorial, you'll learn to use all three by building a real application.
+Phoenix provides the infrastructure for AI observability: **tracing** to capture execution flow, **annotations** to measure quality, and **sessions** to track conversations. You'll learn to use all three by building a real application.
 
 # What You'll Build
 
@@ -79,11 +79,11 @@ As you build each feature, you'll add the corresponding observability layer - so
 
 # Prerequisites
 
-- **Phoenix running locally** (`uvx arize-phoenix serve`, or `pip install arize-phoenix && phoenix serve`) 
+- **A running Phoenix instance**. See [Start Phoenix](/docs/phoenix/get-started#run-phoenix).
 - **OpenAI API key** for LLM calls
 
 # Let's Get Started
 
-By the end of this tutorial, you'll have a working agent with complete observability - the same patterns used by teams running AI applications in production. The specific tools and evaluators will vary for your use case, but the approach stays the same: trace everything, measure what matters, and use the data to improve.
+When you finish, you'll have a working agent with complete observability - the same patterns used by teams running AI applications in production. The specific tools and evaluators will vary for your use case, but the approach stays the same: trace everything, measure what matters, and use the data to improve.
 
 [**Start with Chapter 1: Your First Traces →**](/docs/phoenix/tracing/tutorial/your-first-traces)

@@ -671,7 +671,7 @@ Streams one recording file as `video/mp4`.
 
 `POST /computeruse/restart`
 
-Restarts the desktop and returns its ready status. The body is optional: `resolution` restarts the desktop at that size (1024x768, 1280x720 or 1920x1080) and keeps it for later starts; omitted, the desktop restarts at its current resolution. Linux only: other platforms refuse a `resolution`.
+Restarts the desktop and returns its ready status. The optional body selects `environment` (xfce or gnome) and `resolution` (1024x768, 1280x720 or 1920x1080) and keeps them for later starts. Omitted fields reuse the last selection, defaulting to xfce and to 1280x720 on Linux or 1024x768 on Windows. GNOME availability, preflight and resource checks run before replacing the desktop or saving settings; a refusal leaves the current desktop unchanged. Windows refuses an `environment`; macOS refuses either setting.
 
 ### Request Body
 
@@ -682,13 +682,13 @@ Restarts the desktop and returns its ready status. The body is optional: `resolu
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 |  | [ComputerUseRestartResponse](./toolbox-schemas.md#computeruserestartresponse) (`application/json`) |
-| 400 | `BAD_REQUEST` — unsupported resolution; `UNSUPPORTED_OPERATION` — this platform cannot set the resolution | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
-| 409 | `CONFLICT` — a concurrent restart brought the desktop up at a different resolution; retry the restart | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 400 | `BAD_REQUEST` — unsupported settings or insufficient GNOME resources; `UNSUPPORTED_OPERATION` — this platform cannot set desktop settings or the system layer has no GNOME desktop | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `CONFLICT` — a concurrent restart brought the desktop up with different settings; retry the restart | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 413 | `PAYLOAD_TOO_LARGE` — the body exceeds the JSON body limit | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` — a non-empty body without `Content-Type: application/json` | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 500 | `INTERNAL_SERVER_ERROR` — the desktop state could not be updated | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
-| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable, GNOME preflight failed or timed out, or GNOME did not become ready | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 
 ---
 
@@ -824,7 +824,7 @@ Captures a rectangular desktop region and applies format, quality, and scale con
 
 `POST /computeruse/start`
 
-Starts the desktop and returns its process statuses. The body is optional: `resolution` selects the desktop size (1024x768, 1280x720 or 1920x1080), kept for later starts and restarts; omitted, the desktop uses the resolution last selected, or 1280x720. Starting a running desktop at a different resolution is refused; restart it with the new one instead. Linux only: other platforms refuse a `resolution`.
+Starts the desktop and returns its process statuses. The optional body selects `environment` (xfce or gnome) and `resolution` (1024x768, 1280x720 or 1920x1080), kept for later starts and restarts. Omitted fields reuse the last selection, defaulting to xfce and to 1280x720 on Linux or 1024x768 on Windows. Starting a running desktop with different settings is refused; use restart instead. GNOME requires a system layer with GNOME, a successful preflight, at least 4 vCPUs and 8192 MiB. Windows refuses an `environment`; macOS refuses either setting.
 
 ### Request Body
 
@@ -835,13 +835,13 @@ Starts the desktop and returns its process statuses. The body is optional: `reso
 | Status | Description | Schema |
 |--------|-------------|--------|
 | 200 |  | [ComputerUseLifecycleResponse](./toolbox-schemas.md#computeruselifecycleresponse) (`application/json`) |
-| 400 | `BAD_REQUEST` — unsupported resolution; `UNSUPPORTED_OPERATION` — this platform cannot set the resolution | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
-| 409 | `DESKTOP_NOT_READY` — the desktop is already starting or failed and needs restart; `CONFLICT` — the desktop is running at a different resolution | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 400 | `BAD_REQUEST` — unsupported settings or insufficient GNOME resources; `UNSUPPORTED_OPERATION` — this platform cannot set desktop settings or the system layer has no GNOME desktop | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 409 | `DESKTOP_NOT_READY` — the desktop is already starting or failed and needs restart; `CONFLICT` — the desktop is running with different settings | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 413 | `PAYLOAD_TOO_LARGE` — the body exceeds the JSON body limit | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` — a non-empty body without `Content-Type: application/json` | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 422 | `UNPROCESSABLE_ENTITY` — the JSON body does not match the request schema | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 | 500 | `INTERNAL_SERVER_ERROR` — the desktop operation failed | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
-| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
+| 503 | `ADDON_UNAVAILABLE` — desktop automation is unavailable, GNOME preflight failed or timed out, or GNOME did not become ready | [ErrorEnvelope](./toolbox-schemas.md#errorenvelope) (`application/json`) |
 
 ---
 
@@ -849,7 +849,7 @@ Starts the desktop and returns its process statuses. The body is optional: `reso
 
 `GET /computeruse/status`
 
-Returns the desktop state and activity `status`.
+Returns the desktop state and activity `status`. Linux also reports the running desktop's environment and resolution, otherwise the settings the next plain start or restart uses.
 
 ### Responses
 

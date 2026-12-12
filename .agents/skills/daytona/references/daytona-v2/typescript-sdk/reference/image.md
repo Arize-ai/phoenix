@@ -14,6 +14,10 @@
 - [ImageStatus](#imagestatus)
 - [ImageOrigin](#imageorigin)
 - [ImageSource](#imagesource)
+- [ImageBuild](#imagebuild)
+- [ImageBuildStatus](#imagebuildstatus)
+- [ImageBuildCause](#imagebuildcause)
+- [ImageBuildChargeStatus](#imagebuildchargestatus)
 - [ImageRef](#imageref)
 - [BuildImageOptions](#buildimageoptions)
 - [CaptureImageOptions](#captureimageoptions)
@@ -23,6 +27,7 @@
 - [BuildLogFollowOptions](#buildlogfollowoptions)
 - [BuildLogFollowResult](#buildlogfollowresult)
 - [BuildLogInterruptedErrorOptions](#buildloginterruptederroroptions)
+- [ListImageBuildsOptions](#listimagebuildsoptions)
 
 ## Image
 
@@ -51,6 +56,10 @@
 - `default` _boolean_
 - `deprecated` _boolean_
 - `diskMib?` _number_
+- `lastBuild?` _ImageBuild_ - The image's newest build; absent for an image that was not built from a
+  Dockerfile (every platform image included). In `list()` results it is
+  read from the search index, so it can briefly lag a build that just
+  started or ended; `get()` reads it at once.
 
 ### Constructors
 
@@ -321,6 +330,11 @@ Submit a builder without waiting for the image to become ready.
 Local files are archived and uploaded first, with the same timeouts as
 `buildFromContext`. With local files, `name` and `idleExpirySeconds` cannot
 be combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build throws
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.fromRegistry(...)` with no further
+steps) is an import, which starts no build and is not refused.
 
 **Parameters**:
 
@@ -350,7 +364,9 @@ uploaded is reused without uploading it again. `name` and
 `idleExpirySeconds` cannot be combined: idle expiry applies only to
 anonymous images. `timeoutSeconds` bounds the build request after the
 upload (see `BuildFromContextOptions`). Resolves once the build is
-submitted; wait with `get(id, { wait: 'ready' })`.
+submitted; wait with `get(id, { wait: 'ready' })`. A suspended
+organization or a project at its monthly budget refuses a new Dockerfile
+build, as in `build`.
 
 **Parameters**:
 
@@ -366,6 +382,14 @@ submitted; wait with `get(id, { wait: 'ready' })`.
 ```ts
 delete(imageId: string): Promise<void>;
 ```
+
+Delete an image by id or name. While the only sandboxes still using it
+are being deleted, the API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`,
+which this method retries for up to 30 seconds (honouring its retry hint),
+or, on an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a live
+sandbox still uses the image, throws `ConflictError` at once; right after
+deleting a sandbox, retry it after a moment.
 
 **Parameters**:
 
@@ -429,6 +453,25 @@ iter(options: ListImagesOptions = {}): AsyncIterable<Image>;
 
 - `AsyncIterable<Image>`
 
+#### iterBuilds()
+
+```ts
+iterBuilds(
+   image: string,
+   options: ListImageBuildsOptions = {}): AsyncIterable<ImageBuild>;
+```
+
+Every build of an image, newest first, reading page by page.
+
+**Parameters**:
+
+- `image` _string_
+- `options` _ListImageBuildsOptions = \{\}_
+
+**Returns**:
+
+- `AsyncIterable<ImageBuild>`
+
 #### list()
 
 ```ts
@@ -447,6 +490,28 @@ the index catches up; `get()` reads it at once) and, on a deployment without sea
 **Returns**:
 
 - `Promise<ListResult<Image>>`
+
+#### listBuilds()
+
+```ts
+listBuilds(
+   image: string,
+   options: ListImageBuildsOptions = {}): Promise<ListResult<ImageBuild>>;
+```
+
+One page of an image's builds, by the image's ID or name, newest first.
+Each build is one run of the image's Dockerfile on a dedicated builder.
+An image that was not built from a Dockerfile has no builds. An image
+that does not exist throws `NotFoundError`.
+
+**Parameters**:
+
+- `image` _string_
+- `options` _ListImageBuildsOptions = \{\}_
+
+**Returns**:
+
+- `Promise<ListResult<ImageBuild>>`
 
 #### promote()
 
@@ -622,6 +687,70 @@ than as an error.
 
 ***
 
+## ImageBuild
+
+One build of an image: one run of its Dockerfile on a dedicated builder.
+`cause` and `error` are set only for a failed build; `endedAt` and
+`billable` are absent while the build runs. `durationSeconds` is how long
+the build ran, or, while it runs, the time elapsed so far. A build that
+failed because of the platform is not charged. Timestamps are RFC 3339
+strings.
+
+**Properties**:
+
+- `id` _string_
+- `imageId` _string_
+- `status` _ImageBuildStatus_
+- `rawStatus` _string_
+- `cpu` _number_ - The builder's reserved CPU, in cores.
+- `memoryMib` _number_ - The builder's reserved memory, in MiB.
+- `region` _string_ - The region the build ran in.
+- `startedAt` _string_
+- `durationSeconds` _number_
+- `chargeStatus` _ImageBuildChargeStatus_
+- `rawChargeStatus` _string_
+- `createdAt` _string_
+- `updatedAt` _string_
+- `cause?` _ImageBuildCause_
+- `rawCause?` _string_
+- `error?` _string_
+- `endedAt?` _string_
+- `billable?` _boolean_
+
+***
+
+## ImageBuildStatus
+
+```ts
+type ImageBuildStatus = (typeof API_IMAGE_BUILD_STATUSES)[number] | 'unknown'
+```
+
+The status of one image build; `unknown` for a value this release does not know (`rawStatus` keeps it).
+
+***
+
+## ImageBuildCause
+
+```ts
+type ImageBuildCause = (typeof API_IMAGE_BUILD_CAUSES)[number] | 'unknown'
+```
+
+Who caused a failed image build: the Dockerfile's build command, the build's
+time limit, the image size limit, or the platform; `unknown` for a value
+this release does not know (`rawCause` keeps it).
+
+***
+
+## ImageBuildChargeStatus
+
+```ts
+type ImageBuildChargeStatus = (typeof API_IMAGE_BUILD_CHARGE_STATUSES)[number] | 'unknown'
+```
+
+Where an image build's charge stands; `unknown` for a value this release does not know (`rawChargeStatus` keeps it).
+
+***
+
 ## ImageRef
 
 **Properties**:
@@ -746,3 +875,12 @@ type BuildLogEvent =
 - `retryAfterMs?` _number_
 - `cause?` _unknown_ - The underlying failure, when there is one.
 - `cursor?` _string_
+
+***
+
+## ListImageBuildsOptions
+
+**Properties**:
+
+- `cursor?` _string_
+- `limit?` _number_

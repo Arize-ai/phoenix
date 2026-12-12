@@ -1,5 +1,6 @@
 ---
 title: "Connect Your Coding Agent"
+sidebarTitle: "Overview"
 description: Connect your coding agent to Phoenix so it can instrument your app, read the traces that come back, and act on what it finds.
 ---
 
@@ -27,19 +28,19 @@ You don't need the CLI when your agent has the MCP server. Add it if you also wa
 
 ## Example prompts
 
-Instrument an app:
+To instrument an app, run [`px setup`](/docs/phoenix/integrations/developer-tools/cli#connect-a-project-with-px-setup) in its directory. It hands the task to your agent and waits until the first trace arrives. Or ask your agent directly:
 
 ```text
 Use the Phoenix tracing skill to instrument this application. First inspect the codebase and identify the LLM providers, frameworks, package manager, and existing OpenTelemetry setup. Then propose the Phoenix instrumentation plan before changing code.
 ```
 
-Run the [Evaluate](/docs/phoenix/get-started/get-started-evaluations) flow end to end:
+Run the [experiments quickstart](/docs/phoenix/get-started/get-started-experiments) end to end:
 
 ```text
-Download https://storage.googleapis.com/arize-phoenix-assets/assets/images/arize-docs-images/evaluate/travel-support.csv and create a Phoenix dataset called "travel-support" from it, mapping the question column to input and expected_answer to output. Then write an LLM-as-a-judge evaluator that scores whether a reply answers the question and matches the expected answer. Run an experiment over the dataset with a travel support prompt, and tell me which examples scored lowest and why.
+Follow https://arize.com/docs/phoenix/get-started/get-started-experiments. Create its dataset, run the baseline and with-policy experiments, and compare their scores.
 ```
 
-Every example scores 0 on that first run: the prompt knows nothing about this airline. Then reply *Add the Basic fare policy to the prompt, rerun the experiment, and compare the scores.*
+The baseline scores 0 on every example because its prompt does not know the store's policy. The run with the policy scores 1.
 
 ## Find your Phoenix endpoint
 
@@ -62,7 +63,7 @@ export PHOENIX_API_KEY=your-api-key              # API key (if auth enabled)
 
 ## Plugins
 
-Each plugin registers the Phoenix MCP server and installs all five [Phoenix skills](/docs/phoenix/integrations/developer-tools/skills) as files, in one install that updates with the plugin. The plugins need Phoenix 19.0.0 or later.
+Each plugin registers the Phoenix MCP server and installs every public [Phoenix skill](/docs/phoenix/integrations/developer-tools/skills) as files, in one install that updates with the plugin. The plugins need Phoenix 19.0.0 or later.
 
 <AccordionGroup>
   <Accordion title="Claude Code plugin">
@@ -99,7 +100,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
     | Component | What it is |
     | --------- | ---------- |
     | `phoenix` MCP server | Streamable HTTP to `<your-endpoint>/mcp`, the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server). |
-    | Five skills | `phoenix-cli`, `phoenix-error-analysis`, `phoenix-evals`, `phoenix-harbor`, and `phoenix-tracing`. See [Skills](/docs/phoenix/integrations/developer-tools/skills). |
+    | Skills | Every public skill in [`skills/`](https://github.com/Arize-ai/phoenix/tree/main/skills), including `phoenix-cli`. See [Skills](/docs/phoenix/integrations/developer-tools/skills). |
 
     The `phoenix-cli` skill runs the optional `px` CLI. The plugin doesn't install `px`. To use that skill, [install the CLI](/docs/phoenix/integrations/developer-tools/cli#install).
 
@@ -129,7 +130,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
   </Accordion>
 
   <Accordion title="Codex plugin">
-    Registers the `phoenix` MCP server and installs the five Phoenix skills.
+    Registers the `phoenix` MCP server and installs the public Phoenix skills.
 
     **Prerequisites:** Phoenix 19.0.0 or later, and Node.js. The plugin starts its MCP bridge with `npx`. The `codex plugin` commands below run in your shell.
 
@@ -211,7 +212,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
     | --------- | ---------- |
     | `phoenix` MCP server | Streamable HTTP to `<your-endpoint>/mcp`, the [Remote MCP Server](/docs/phoenix/integrations/mcp#remote-mcp-server). |
     | `phoenix-docs` MCP server | Search over the Phoenix docs. See [Phoenix Docs MCP](/docs/phoenix/integrations/mcp#phoenix-docs-mcp). |
-    | Five skills | `phoenix-cli`, `phoenix-error-analysis`, `phoenix-evals`, `phoenix-harbor`, and `phoenix-tracing`. |
+    | Skills | Every public skill in [`skills/`](https://github.com/Arize-ai/phoenix/tree/main/skills), including `phoenix-cli`. |
 
     **Authentication.** The plugin signs in through the browser and has no setting for an API key. For headless use, add the server by hand with an [API key](/docs/phoenix/integrations/mcp#fallback-api-keys) instead.
 
@@ -221,6 +222,7 @@ Each plugin registers the Phoenix MCP server and installs all five [Phoenix skil
   </Accordion>
 </AccordionGroup>
 
-## Learn more
+## Next steps
 
-- [Tracing coding agents](/docs/phoenix/integrations/coding-agents/claude-code): have Phoenix record your coding agent's own turns, tool calls, and token costs.
+- [Set up tracing](/docs/phoenix/get-started/get-started-tracing): trace a customer support agent and send its first traces to Phoenix.
+- [Claude Code](/docs/phoenix/integrations/coding-agents/claude-code): record the turns, tool calls, and token costs of Claude Code in Phoenix.

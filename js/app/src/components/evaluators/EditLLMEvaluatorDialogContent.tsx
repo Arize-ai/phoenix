@@ -1,46 +1,66 @@
-import { css } from "@emotion/react";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { useAdvertiseAgentContext } from "@phoenix/agent/context/useAdvertiseAgentContext";
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/llmEvaluatorDraft";
-import { Alert } from "@phoenix/components/core/alert";
-import { Button } from "@phoenix/components/core/button";
-import {
-  DialogCloseButton,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTitleExtra,
-} from "@phoenix/components/core/dialog";
-import { EvaluatorForm } from "@phoenix/components/evaluators/EvaluatorForm";
+import { DatasetEvaluatorTestBench } from "@phoenix/components/evaluators/DatasetEvaluatorTestBench";
+import { EvaluatorFormDialogContent } from "@phoenix/components/evaluators/EvaluatorFormDialogContent";
+import { DatasetEvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { LLMEvaluatorInputVariablesProvider } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/LLMEvaluatorInputVariablesProvider";
+import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
+import { EvaluatorValidationBanner } from "@phoenix/components/evaluators/EvaluatorValidationBanner";
+import { LLMEvaluatorForm } from "@phoenix/components/evaluators/LLMEvaluatorForm";
 import { useLlmEvaluatorDraftRegistration } from "@phoenix/components/evaluators/useLlmEvaluatorDraftRegistration";
+import { EVALUATOR_VALIDATION_MESSAGE } from "@phoenix/constants";
 import { useEvaluatorStoreInstance } from "@phoenix/contexts/EvaluatorContext";
+import { usePlaygroundStore } from "@phoenix/contexts/PlaygroundContext";
 
 export const EditLLMEvaluatorDialogContent = ({
   onSubmit,
   isSubmitting,
+  isSubmitDisabled = false,
+  submitHint,
   mode,
   error,
-  evaluatorNodeId,
+  llmEvaluatorNodeId,
+  title,
+  formLeftPanel,
+  formLeftDock,
+  formRightPanel,
 }: {
   onClose: () => void;
   onSubmit: () => Promise<EvaluatorSubmitResult>;
   isSubmitting: boolean;
+  isSubmitDisabled?: boolean;
+  submitHint?: ReactNode;
   mode: "create" | "update";
   error?: string;
-  evaluatorNodeId?: string | null;
+  llmEvaluatorNodeId?: string | null;
+  title?: string;
+  /**
+   * Replaces the form's left panel. Without it the form is a dataset
+   * evaluator's: name, description, prompt and annotation, with the mapping
+   * to dataset example fields docked under them.
+   */
+  formLeftPanel?: ReactNode;
+  /**
+   * Pinned to the bottom of the left panel, outside its scroll region.
+   */
+  formLeftDock?: ReactNode;
+  /**
+   * Replaces the form's right (test) panel.
+   */
+  formRightPanel?: ReactNode;
 }) => {
   const store = useEvaluatorStoreInstance();
+  const playgroundStore = usePlaygroundStore();
 
   useAdvertiseAgentContext(
     useMemo(
       () => ({
         type: "llm_evaluator" as const,
-        evaluatorNodeId: evaluatorNodeId ?? null,
+        evaluatorNodeId: llmEvaluatorNodeId ?? null,
       }),
-      [evaluatorNodeId]
+      [llmEvaluatorNodeId]
     )
   );
 
@@ -51,7 +71,7 @@ export const EditLLMEvaluatorDialogContent = ({
       setShowValidationError(true);
       return {
         ok: false,
-        error: "Please fix the highlighted errors before submitting.",
+        error: EVALUATOR_VALIDATION_MESSAGE,
       };
     }
     setShowValidationError(false);
@@ -64,71 +84,58 @@ export const EditLLMEvaluatorDialogContent = ({
 
   useLlmEvaluatorDraftRegistration({
     mode,
-    evaluatorNodeId,
+    llmEvaluatorNodeId,
     handleSubmitRef,
   });
   return (
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>
-          {mode === "create" ? "Create LLM Evaluator" : "Edit LLM Evaluator"}
-        </DialogTitle>
-        <DialogTitleExtra>
-          <DialogCloseButton />
-        </DialogTitleExtra>
-      </DialogHeader>
-      <fieldset
-        disabled={isSubmitting}
-        css={css`
-          all: unset;
-          display: flex;
-          flex-direction: column;
-          flex: 1;
-          min-height: 0;
-          gap: var(--global-dimension-size-200);
-          overflow: auto;
-          // keep trackpad overscroll from chaining to the dialog and
-          // dragging the header/footer with it
-          overscroll-behavior: contain;
-        `}
-      >
-        {showValidationError && (
-          <Alert
-            variant="danger"
-            title="Please fix the highlighted errors before submitting."
-          />
-        )}
-        {error && (
-          <Alert
-            variant="danger"
-            title={
-              mode === "create"
-                ? "Failed to create evaluator"
-                : "Failed to update evaluator"
-            }
-          >
-            {error}
-          </Alert>
-        )}
+    <EvaluatorFormDialogContent
+      title={
+        title ??
+        (mode === "create" ? "Create LLM Evaluator" : "Edit LLM Evaluator")
+      }
+      submitLabel={mode === "create" ? "Create" : "Update"}
+      onSubmit={handleSubmit}
+      isSubmitting={isSubmitting}
+      isSubmitDisabled={isSubmitDisabled}
+      submitHint={submitHint}
+      error={error}
+      errorTitle={
+        mode === "create"
+          ? "Failed to create evaluator"
+          : "Failed to update evaluator"
+      }
+      banner={showValidationError ? <EvaluatorValidationBanner /> : null}
+      submitButtonProps={{
+        "data-testid": "llm-evaluator-form-submit-button",
+        "data-mode": mode,
+      }}
+      renderInputVariables={(form) => (
         <LLMEvaluatorInputVariablesProvider>
-          <EvaluatorForm />
+          {form}
         </LLMEvaluatorInputVariablesProvider>
-      </fieldset>
-      <DialogFooter>
-        <Button slot="close" isDisabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button
-          data-testid="llm-evaluator-form-submit-button"
-          data-mode={mode}
-          variant="primary"
-          isDisabled={isSubmitting}
-          isPending={isSubmitting}
-          onPress={handleSubmit}
-        >
-          {mode === "create" ? "Create" : "Update"}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
+      )}
+      left={
+        formLeftPanel ?? (
+          <>
+            <EvaluatorNameAndDescriptionFields />
+            <LLMEvaluatorForm />
+          </>
+        )
+      }
+      leftDock={
+        formLeftDock ??
+        (formLeftPanel == null ? (
+          <DatasetEvaluatorInputMappingDock evaluatorKind="prompt" />
+        ) : undefined)
+      }
+      right={
+        formRightPanel ?? (
+          <DatasetEvaluatorTestBench
+            playgroundStore={playgroundStore}
+            agentTest={{ kind: "llm" }}
+          />
+        )
+      }
+    />
   );
 };

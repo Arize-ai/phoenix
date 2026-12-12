@@ -1,7 +1,13 @@
 # This file is generated. Do not edit by hand.
 # ruff: noqa: E501
 
-from ._models import ClassificationEvaluatorConfig, PromptMessage
+from ._models import (
+    ClassificationEvaluatorConfig,
+    EvaluatorCategory,
+    EvaluatorInput,
+    EvaluatorScope,
+    PromptMessage,
+)
 
 COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     name="completeness",
@@ -16,4 +22,13 @@ COMPLETENESS_CLASSIFICATION_EVALUATOR_CONFIG = ClassificationEvaluatorConfig(
     choices={"complete": 1.0, "incomplete": 0.0},
     substitutions=None,
     labels=["promoted_dataset_evaluator"],
+    scope=EvaluatorScope.SESSION,
+    category=EvaluatorCategory.RESPONSE_QUALITY,
+    details="Determines whether the assistant completed every request the user made over a conversation. It lists each request, marks it fulfilled, withdrawn, or unfulfilled with a reason, and labels the conversation complete only when no active request remains unfulfilled.",
+    inputs={
+        "conversation": EvaluatorInput(
+            description="The complete conversation: the input and output of each turn in the session."
+        )
+    },
+    default_path_mapping={"conversation": "metadata.turns"},
 )

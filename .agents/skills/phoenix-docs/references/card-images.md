@@ -46,8 +46,8 @@ Do not re-render or re-push cards to refresh them. Do not edit `scripts/card_des
 
 A banner is the image that opens a page, right after the frontmatter. Give one to an overview page that opens with a decorative image, such as a brand logo or a section intro. Never replace a screenshot or a diagram: those are content.
 
-1. Add `[banners.<page>]` to `cards.toml` with a `title` and exactly one kind of art: `motif`, `logo` or `marks` (two to six logo stems). The title is the page name as the brand writes it. List the page's old opening image in `replaces`.
-2. Run `cards.py render banners/<page> --sheet`. Check the banner at 689 px and 350 px in both docs themes.
+1. Add `[banners.<page>]` to `cards.toml` with a `title` and exactly one kind of art: `motif`, `logo` or `marks` (two to six logo stems). The title is the page name as the brand writes it. It becomes the image's alt text and is never drawn: the page heading already shows it. List the page's old opening image in `replaces`.
+2. Run `cards.py render banners/<page> --sheet`. Check the banner at 689 px and 350 px in both docs themes. The caption names the palette the page key picked. To pin another, set `palette` in the table.
 3. Run `cards.py push banners/<page>`.
 4. Run `cards.py relink`. It swaps the opening image for `![<title>](<url>)` and drops the old sizing and `<Frame>`. A page with no opening image gets that line by hand.
 
@@ -63,6 +63,8 @@ Replacing a published file changes every live page that uses it, before your PR 
 ## Change the design
 
 Edit `scripts/card_design.py` and `references/card-design.md` together, in a PR of their own. Render every card with `cards.py render --sheet` and review them all. After the PR merges, run `cards.py push --replace`. The MDX does not change.
+
+A new logo, a new palette or a change to one must hold up in every palette. Run `cards.py render --sheet --palettes`: it renders each card and banner in every palette, for review only. Check thin strokes and small marks on the palette with the lowest contrast. Adding or removing a palette changes which palette some pages get, so it re-renders those banners.
 
 ## Replace legacy images
 

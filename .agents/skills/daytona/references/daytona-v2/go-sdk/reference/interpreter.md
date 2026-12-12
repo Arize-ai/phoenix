@@ -242,7 +242,11 @@ type InterpreterContextRunOptions struct {
 	Cwd string
 	// Timeout bounds queueing, submission and execution. Zero waits indefinitely
 	// but keeps the client's request timeout for submission. WaitForever and
-	// NoTimeout also remove the submission timeout. Expiry interrupts the kernel.
+	// NoTimeout also remove the submission timeout. Expiry while queued returns
+	// ProcessReasonTimedOut without starting; a submission that outlives the
+	// Timeout left returns ErrClientTimeout; expiry during the run interrupts
+	// the kernel and waits up to about 10 more seconds (up to about 20 when the
+	// interrupt has to be retried) for it to stop, as on RunCodeOptions.Timeout.
 	Timeout time.Duration
 	// Stdout receives stdout as it arrives. Nil buffers output only.
 	Stdout io.Writer
@@ -348,6 +352,17 @@ type RunCodeOptions struct {
 	// Timeout bounds queueing, setup and execution; expiry interrupts the kernel.
 	// Zero waits indefinitely while keeping the client's setup request timeout.
 	// WaitForever, NoTimeout and durations above the timer maximum remove both bounds.
+	// A run whose Timeout ends while it is queued returns ProcessReasonTimedOut
+	// without starting, and nothing is interrupted. The setup requests (creating
+	// an Isolated run's throwaway context, then submitting the code) are bounded
+	// by the Timeout left: one that outlives it returns ErrClientTimeout, and an
+	// Isolated run whose context creation used up the Timeout returns
+	// ErrRequestTimeout without running the code (both 408 REQUEST_TIMEOUT); the
+	// throwaway context is deleted best-effort either way. When the Timeout ends
+	// during the run, the SDK interrupts the kernel (like ^C) and waits up to
+	// about 10 more seconds for the run to stop, so a run can take about 10
+	// seconds longer than Timeout (up to about 20 when the sandbox cannot take
+	// the interrupt at once and the SDK keeps retrying it).
 	Timeout time.Duration
 	// Stdout receives stdout frames as they arrive, while still retaining Logs.
 	Stdout io.Writer
@@ -374,8 +389,13 @@ Any other failure after process creation (a transport or stream error) returns
 the partial result with Process.ProcessID and unknown Reason alongside the
 error, including without writers or callbacks; a run the sandbox ended before
 the code reached a kernel returns ProcessReasonFailed with ErrKernelUnavailable
-(see Sandbox.RunCode). Other failures do not retry the stream or trigger
-additional interruption; Timeout retains its documented interrupt semantics.
+(see Sandbox.RunCode). An output stream that drops (a connection that fails
+or resets, a stream cut before its end, the client's own request timeout,
+HTTP 429 other than LIMIT_EXCEEDED, or a 5xx other than 501) is resumed from
+its last cursor, up to three times in a row without a new event; unlike Exec,
+a stream that goes quiet without closing is not resumed. Other
+failures do not retry the stream or trigger additional interruption; Timeout
+retains its documented interrupt semantics.
 Reconnect that process to wait, resume its logs, or interrupt it explicitly.
 
 ## RunCodeResult

@@ -7,11 +7,11 @@ title: "Evaluator Traces"
 </Frame>
 
 <Frame caption="Evaluator traces list view">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/evaluator_traces_page.png" alt="Evaluator traces page" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/llm-evals/evaluator-traces-list-2026-12.webp" alt="The Spans tab of the actionability dataset evaluator, with a traffic chart and one Evaluator: actionability span for each evaluation, and stats for 30 traces" />
 </Frame>
 
 <Frame caption="Evaluator trace detail view">
-  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/evaluator_trace.png" alt="Evaluator trace detail" />
+  <img src="https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/evaluation/llm-evals/evaluator-trace-detail-2026-12.webp" alt="One evaluator trace: the Evaluator: actionability span contains Input Mapping, Prompt: actionability, ChatCompletion, and Parse Eval Result spans, and its input shows the example query, reference, and task output" />
 </Frame>
 
 Phoenix Evals automatically traces all evaluation executions, providing complete transparency into how your evaluators make decisions. This visibility is essential for achieving human alignment and building trust in your evaluation results.
@@ -31,13 +31,15 @@ Every evaluation execution captures:
 
 - **Input Data**: The original content being evaluated
 - **Evaluation Prompts**: The exact prompts sent to evaluator LLMs
-- **Model Responses**: Full reasoning and decision-making process
+- **Model Responses**: Generated output or the selected label and probabilities from a decision model
 - **Final Scores**: Structured evaluation results and metadata
 - **Execution Details**: Timing, retries, and performance metrics
 
-## Transparency by Design
+Decision model calls use [DECISION spans](/docs/phoenix/tracing/concepts-tracing/otel-openinference/span-kinds#decision). You can inspect the input, choices, and result. See [decision model tracing and cost](/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model#tracing-and-cost).
 
-Phoenix Evals follows the **Transparency** pillar - nothing is abstracted away. You can inspect every aspect of the evaluation process, from the raw prompts to the model's step-by-step reasoning. This transparency enables you to:
+## Inspect evaluator traces
+
+Use the recorded prompts and results to:
 
 - Tune evaluation prompts for better human alignment
 - Identify systematic biases or errors in evaluation logic

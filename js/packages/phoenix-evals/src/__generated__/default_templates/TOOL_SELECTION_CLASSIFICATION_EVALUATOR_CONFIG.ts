@@ -2,7 +2,7 @@
 
 import type { ClassificationEvaluatorConfig } from "../types";
 
-export const TOOL_SELECTION_CLASSIFICATION_EVALUATOR_CONFIG: ClassificationEvaluatorConfig = {
+export const TOOL_SELECTION_CLASSIFICATION_EVALUATOR_CONFIG = {
   name: "tool_selection",
   description: "For determining if the correct tool was selected for a given context.",
   optimizationDirection: "MAXIMIZE",
@@ -62,4 +62,4 @@ Given the above data, is the tool selection correct or incorrect?
   "correct": 1,
   "incorrect": 0
 },
-};
+} satisfies ClassificationEvaluatorConfig;

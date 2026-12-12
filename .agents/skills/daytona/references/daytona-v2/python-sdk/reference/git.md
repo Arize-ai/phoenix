@@ -65,6 +65,15 @@ def clone(url: str,
 
 Clone a repository, optionally shallow and with per-call TLS relaxation.
 
+`timeout` bounds the whole request in seconds (default 1800, `0`
+for no limit). The SDK sends `username` and `password` as given,
+but the sandbox uses them only as a pair: with just one of them the
+clone runs without credentials. A timeout (or, on the async client,
+cancelling the awaiting task) ends the SDK's wait, not the clone: a
+clone that times out can keep running and leave `path` behind, and a
+retry into the same path then fails because it is not empty. Clone into
+a new path, or remove the old one first.
+
 #### GitService.commit
 
 ```python
@@ -118,7 +127,7 @@ def get_config(key: str,
 def history(path: str, /) -> ListResult[GitCommit]
 ```
 
-List commits, newest first.
+List commits, newest first: the whole log in one page, with no paging.
 
 #### GitService.init
 
@@ -161,6 +170,18 @@ def pull(path: str,
 
 Pull from the configured or named remote.
 
+Fast-forward only: when the histories have diverged it fails instead of
+merging. With neither `branch` nor `remote` it pulls the
+checked-out branch's configured upstream; otherwise it pulls the
+checked-out branch from `remote` (default `origin`), and
+`branch`, when given, must name the checked-out branch (else
+`BadRequestError`). `remote` names a remote configured in the
+repository, not a URL. The SDK sends `username` and `password` as
+given, but the sandbox uses them only as a pair: with just one of them
+the pull runs without credentials. `timeout` bounds the whole request
+in seconds (default 1800, `0` for no limit); a timeout ends the SDK's
+wait, not the pull in the sandbox.
+
 #### GitService.push
 
 ```python
@@ -177,6 +198,14 @@ def push(path: str,
 
 Push to the configured or named remote.
 
+Pushes `branch` (default: the checked-out branch) to `remote`
+(default `origin`), a remote configured in the repository, not a URL.
+The SDK sends `username` and `password` as given, but the sandbox
+uses them only as a pair: with just one of them the push runs without
+credentials. `timeout` bounds the whole request in seconds (default
+1800, `0` for no limit); a timeout ends the SDK's wait, not the push
+in the sandbox.
+
 #### GitService.reset
 
 ```python
@@ -187,6 +216,11 @@ def reset(path: str,
           target: Optional[str] = None,
           files: Optional[Sequence[str]] = None) -> None
 ```
+
+Reset the repository or the given paths.
+
+`mode` is one of `mixed` (Git's default), `soft`, `hard`,
+`merge` or `keep`.
 
 #### GitService.restore
 
@@ -258,6 +292,15 @@ async def clone(url: str,
 
 Clone a repository, optionally shallow and with per-call TLS relaxation.
 
+`timeout` bounds the whole request in seconds (default 1800, `0`
+for no limit). The SDK sends `username` and `password` as given,
+but the sandbox uses them only as a pair: with just one of them the
+clone runs without credentials. A timeout (or, on the async client,
+cancelling the awaiting task) ends the SDK's wait, not the clone: a
+clone that times out can keep running and leave `path` behind, and a
+retry into the same path then fails because it is not empty. Clone into
+a new path, or remove the old one first.
+
 #### AsyncGitService.init
 
 ```python
@@ -298,7 +341,7 @@ List the configured remotes; URLs come back with any credentials removed.
 async def history(path: str, /) -> ListResult[GitCommit]
 ```
 
-List commits, newest first.
+List commits, newest first: the whole log in one page, with no paging.
 
 #### AsyncGitService.create\_branch
 
@@ -356,6 +399,11 @@ async def reset(path: str,
                 files: Optional[Sequence[str]] = None) -> None
 ```
 
+Reset the repository or the given paths.
+
+`mode` is one of `mixed` (Git's default), `soft`, `hard`,
+`merge` or `keep`.
+
 #### AsyncGitService.restore
 
 ```python
@@ -397,6 +445,18 @@ async def pull(path: str,
 
 Pull from the configured or named remote.
 
+Fast-forward only: when the histories have diverged it fails instead of
+merging. With neither `branch` nor `remote` it pulls the
+checked-out branch's configured upstream; otherwise it pulls the
+checked-out branch from `remote` (default `origin`), and
+`branch`, when given, must name the checked-out branch (else
+`BadRequestError`). `remote` names a remote configured in the
+repository, not a URL. The SDK sends `username` and `password` as
+given, but the sandbox uses them only as a pair: with just one of them
+the pull runs without credentials. `timeout` bounds the whole request
+in seconds (default 1800, `0` for no limit); a timeout ends the SDK's
+wait, not the pull in the sandbox.
+
 #### AsyncGitService.push
 
 ```python
@@ -412,6 +472,14 @@ async def push(path: str,
 ```
 
 Push to the configured or named remote.
+
+Pushes `branch` (default: the checked-out branch) to `remote`
+(default `origin`), a remote configured in the repository, not a URL.
+The SDK sends `username` and `password` as given, but the sandbox
+uses them only as a pair: with just one of them the push runs without
+credentials. `timeout` bounds the whole request in seconds (default
+1800, `0` for no limit); a timeout ends the SDK's wait, not the push
+in the sandbox.
 
 #### AsyncGitService.get\_config
 

@@ -1,6 +1,6 @@
 ---
 title: "JSON Distance"
-sidebarTitle: "JSON Distance"
+sidebarTitle: "JSON distance"
 description: "Count the structural differences between an output JSON and a reference from a golden dataset."
 ---
 
@@ -15,7 +15,7 @@ Reach for this when you have a **golden dataset** — examples paired with the e
 If you only need a strict pass/fail on the entire document, the simpler version is one line: `output == reference`. Use distance when partial credit matters.
 
 <Tip>
-Phoenix also ships a [JSON Distance pre-built metric](/docs/phoenix/evaluation/server-evals/pre-built-metrics/json-distance) that runs without a sandbox. Use the code evaluator version below when you want to customize the scoring — e.g., weighting some fields more heavily, ignoring keys, or normalizing values before comparing.
+Phoenix also ships a [built-in JSON Distance evaluator](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators#built-in-code-evaluators) that runs without a sandbox. Use the code evaluator version below when you want to customize the scoring — e.g., weighting some fields more heavily, ignoring keys, or normalizing values before comparing.
 </Tip>
 
 ## Code
@@ -140,3 +140,8 @@ The categorical `label` is informational; the `score` is the primary signal.
 | Dependencies | None — uses `json` / built-in `JSON`. |
 | Internet access | Not required. |
 | Environment variables | None. |
+
+## Next steps
+
+- [Code evaluators](/docs/phoenix/evaluation/server-evals/code-evaluators): create a code evaluator in Phoenix from this code.
+- [Dataset evaluators](/docs/phoenix/datasets-and-experiments/how-to-experiments/how-to-dataset-evaluators): attach the evaluator to a dataset to evaluate each experiment.

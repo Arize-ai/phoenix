@@ -231,6 +231,29 @@ class TestExtractHarborRunOutput:
             ]
         }
 
+    def test_reads_utf8_trajectory_when_host_locale_is_not(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Harbor writes trajectory.json as UTF-8, while Windows hosts default to
+        # a non-UTF-8 locale encoding such as cp1252.
+        source = trajectory()
+        source["steps"][-1]["message"] = "Fixed the “café” test"
+        path = tmp_path / "task-a__1/agent/trajectory.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
+        real_read_text = Path.read_text
+
+        def read_text_with_cp1252_default(self: Path, *args: Any, **kwargs: Any) -> str:
+            kwargs.setdefault("encoding", "cp1252")
+            return real_read_text(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text_with_cp1252_default)
+        *_, result = context(tmp_path)
+
+        assert extract_harbor_run_output(result) == {
+            "messages": [{"role": "assistant", "content": "Fixed the “café” test"}]
+        }
+
     def test_state_only_terminal_tool_call_has_empty_output(self, tmp_path: Path) -> None:
         source = trajectory()
         source["steps"][-1]["tool_calls"] = [
