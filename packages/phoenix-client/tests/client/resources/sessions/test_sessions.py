@@ -7,6 +7,15 @@ from phoenix.client.__generated__ import v1
 from phoenix.client.resources.sessions import AsyncSessions, Sessions
 from phoenix.client.resources.spans import AsyncSpans, Spans
 
+_SESSION_DATAFRAME_COLUMNS = [
+    "id",
+    "session_id",
+    "project_id",
+    "start_time",
+    "end_time",
+    "num_traces",
+]
+
 
 def _make_session_data(
     *,
@@ -148,26 +157,21 @@ class TestGetSessionsDataframe:
 
         assert isinstance(df, pd.DataFrame)
         assert len(df) == 2
-        assert list(df.columns) == [
-            "id",
-            "session_id",
-            "project_id",
-            "start_time",
-            "end_time",
-            "num_traces",
-        ]
+        assert list(df.columns) == _SESSION_DATAFRAME_COLUMNS
         assert df.iloc[0]["num_traces"] == 3
         assert df.iloc[1]["num_traces"] == 0
 
-    def test_returns_empty_dataframe(self) -> None:
+    def test_returns_empty_dataframe_with_expected_columns(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/projects/proj/sessions"
             return httpx.Response(200, json={"data": [], "next_cursor": None})
 
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         df = Sessions(client, Spans(client)).get_sessions_dataframe(project_name="proj")
 
         assert isinstance(df, pd.DataFrame)
-        assert len(df) == 0
+        assert df.empty
+        assert list(df.columns) == _SESSION_DATAFRAME_COLUMNS
 
 
 class TestSessionsDelete:
@@ -303,7 +307,23 @@ class TestAsyncGetSessionsDataframe:
 
         assert isinstance(df, pd.DataFrame)
         assert len(df) == 1
+        assert list(df.columns) == _SESSION_DATAFRAME_COLUMNS
         assert df.iloc[0]["num_traces"] == 2
+
+    @pytest.mark.anyio
+    async def test_returns_empty_dataframe_with_expected_columns(self) -> None:
+        async def handler(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/projects/proj/sessions"
+            return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        df = await AsyncSessions(client, AsyncSpans(client)).get_sessions_dataframe(
+            project_name="proj"
+        )
+
+        assert isinstance(df, pd.DataFrame)
+        assert df.empty
+        assert list(df.columns) == _SESSION_DATAFRAME_COLUMNS
 
 
 def _make_span(
