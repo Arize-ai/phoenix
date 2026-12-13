@@ -131,6 +131,8 @@ resp = oai_client.chat.completions.create(**formatted_prompt)
 print(resp.choices[0].message.content)
 ```
 
+Mustache templates are rendered with `pystache` (HTML escaping disabled) so dotted names, sections, and inverted sections match the Phoenix server, and literal `{{...}}` sequences in variable values are preserved. For a dotted placeholder such as `{{ input.query }}`, pass a nested mapping (`{"input": {"query": "hello"}}`) rather than a flat dotted key (`{"input.query": "hello"}`). Callers migrating from flat dotted keys must nest them under the root variable name; otherwise `prompt.format()` raises `TemplateFormatterError` for the missing root variable.
+
 Pass `custom_provider_id` to send a version to a custom model provider configured in Phoenix. `model_provider` still selects the invocation parameter format, so the provider's SDK must be able to serve it; Phoenix refuses an incompatible provider with 422 and an unknown one with 404.
 
 ```python

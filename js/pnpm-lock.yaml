@@ -999,6 +999,9 @@ importers:
       async:
         specifier: ^3.2.6
         version: 3.2.6
+      mustache:
+        specifier: ^4.2.0
+        version: 4.2.0
       openapi-fetch:
         specifier: ^0.17.0
         version: 0.17.0
@@ -1033,6 +1036,9 @@ importers:
       '@types/async':
         specifier: ^3.2.26
         version: 3.2.26
+      '@types/mustache':
+        specifier: ^4.2.6
+        version: 4.2.6
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

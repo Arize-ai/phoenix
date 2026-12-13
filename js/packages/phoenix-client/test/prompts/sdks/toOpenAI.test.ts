@@ -357,4 +357,39 @@ describe("toOpenAI type compatibility", () => {
     });
     expect(result.response_format).toEqual({ type: "json_object" });
   });
+
+  it("renders nested Mustache dotted paths and preserves literal braces via toSDK", () => {
+    const mockPrompt = {
+      ...BASE_MOCK_PROMPT_VERSION,
+      template_format: "MUSTACHE",
+      template: {
+        type: "chat",
+        messages: [
+          {
+            role: "user",
+            content: "Query: {{ input.query }} | Raw: {{ note }}",
+          },
+        ],
+      },
+    } satisfies PromptVersion;
+
+    const result = toSDK({
+      sdk: "openai",
+      prompt: mockPrompt,
+      variables: {
+        input: { query: "hello" },
+        note: "literal {{ input.query }}",
+      },
+    });
+
+    expect(result).not.toBeNull();
+    invariant(result, "Expected non-null result");
+
+    expect(result.messages).toStrictEqual([
+      {
+        role: "user",
+        content: "Query: hello | Raw: literal {{ input.query }}",
+      },
+    ]);
+  });
 });

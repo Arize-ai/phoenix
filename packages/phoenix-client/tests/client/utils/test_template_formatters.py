@@ -1,8 +1,8 @@
 import inspect
 import os
-from collections.abc import Iterator
-from types import CoroutineType, GeneratorType
-from typing import Any, Mapping
+from collections.abc import Iterator, Mapping
+from types import CoroutineType, GeneratorType, MappingProxyType
+from typing import Any
 
 import pytest
 from pydantic import BaseModel
@@ -60,8 +60,15 @@ from phoenix.client.utils.template_formatters import (
             MustacheBaseTemplateFormatter,
             r"\{{ hello }}",
             {"hello": "world"},
-            r"\{{ hello }}",
-            id="mustache-escaped-sequence-is-not-replaced",
+            r"\world",
+            id="mustache-backslash-prefixed-tag-is-rendered",
+        ),
+        pytest.param(
+            MustacheBaseTemplateFormatter,
+            "{{=<% %>=}}Hello <% name %>, use {{ literal }}",
+            {"name": "world"},
+            "Hello world, use {{ literal }}",
+            id="mustache-set-delimiter-preserves-literal-braces",
         ),
         pytest.param(
             MustacheBaseTemplateFormatter,
@@ -219,7 +226,7 @@ class TestFStringFieldAccess:
         )
         with pytest.raises(TemplateRenderError) as exc_info:
             prompt_version.format(
-                variables={"label": "ok", "answer": _Answer()},  # type: ignore[dict-item]
+                variables={"label": "ok", "answer": _Answer()},
                 sdk="openai",
             )
         assert _CANARY_VALUE not in str(exc_info.value)
@@ -374,3 +381,194 @@ class TestFStringFieldAccess:
     def test_missing_format_spec_variable_is_reported(self) -> None:
         with pytest.raises(TemplateFormatterError, match="Missing template variable"):
             _format_f_string("{label:>{width}}", {"label": "ok"})
+
+
+class TestMustacheParity:
+    """Parity cases shared across Python SDK, TypeScript SDK, and Phoenix server."""
+
+    @pytest.mark.parametrize(
+        "template, variables, expected_output",
+        [
+            pytest.param(
+                "{{ input.query }}",
+                {"input": {"query": "hello"}},
+                "hello",
+                id="dotted-name-with-spaces",
+            ),
+            pytest.param(
+                "{{input.query}}",
+                {"input": {"query": "hello"}},
+                "hello",
+                id="dotted-name-without-spaces",
+            ),
+            pytest.param(
+                "{{ user.address.city }}",
+                {"user": {"address": {"city": "Boston"}}},
+                "Boston",
+                id="deep-dotted-name",
+            ),
+            pytest.param(
+                "{{ input.role }}: {{ input.query }}",
+                {"input": {"role": "user", "query": "hello"}},
+                "user: hello",
+                id="multiple-dotted-names-same-root",
+            ),
+            pytest.param(
+                "Hello {{ input.missing }}!",
+                {"input": {"query": "hello"}},
+                "Hello !",
+                id="dotted-name-missing-leaf-renders-empty",
+            ),
+            pytest.param(
+                "{{ input.query }}",
+                {"input.query": "flat", "input": {"query": "nested"}},
+                "nested",
+                id="nested-lookup-takes-precedence-over-flat-dotted-key",
+            ),
+            pytest.param(
+                "{{ first }} {{ second }}",
+                {"first": "{{ second }}", "second": "world"},
+                "{{ second }} world",
+                id="preserves-literal-mustache-in-first-value",
+            ),
+            pytest.param(
+                "{{ first }} {{ second }}",
+                {"second": "world", "first": "{{ second }}"},
+                "{{ second }} world",
+                id="preserves-literal-mustache-independent-of-key-order",
+            ),
+            pytest.param(
+                "{{ first }} and {{ second }}",
+                {"first": "{{ second }}", "second": "{{ first }}"},
+                "{{ second }} and {{ first }}",
+                id="preserves-mutually-referencing-literal-mustache",
+            ),
+            pytest.param(
+                "{{ input.query }} | {{ other }}",
+                {"input": {"query": "literal {{ other }} here"}, "other": "replaced"},
+                "literal {{ other }} here | replaced",
+                id="preserves-literal-mustache-in-nested-value",
+            ),
+            pytest.param(
+                "{{ text }}",
+                {"text": "Use {{ text }} syntax"},
+                "Use {{ text }} syntax",
+                id="preserves-self-referencing-literal-mustache",
+            ),
+            pytest.param(
+                "{{ code }}",
+                {"code": "if (a < b && c > d) { return \"x\" + 'y'; }"},
+                "if (a < b && c > d) { return \"x\" + 'y'; }",
+                id="does-not-html-escape-values",
+            ),
+            pytest.param(
+                "{{{ html }}} and {{& html }}",
+                {"html": "<b>bold</b>"},
+                "<b>bold</b> and <b>bold</b>",
+                id="triple-brace-and-ampersand-render-unescaped",
+            ),
+            pytest.param(
+                "{{#items}}- {{name}}\n{{/items}}",
+                {"items": [{"name": "alpha"}, {"name": "beta"}]},
+                "- alpha\n- beta\n",
+                id="section-iterates-list",
+            ),
+            pytest.param(
+                "{{#items}}{{name}}{{/items}}{{^items}}none{{/items}}",
+                {"items": []},
+                "none",
+                id="inverted-section-renders-when-empty",
+            ),
+            pytest.param(
+                "{{#output.tools}}{{name}} {{/output.tools}}",
+                {"output": {"tools": [{"name": "search"}, {"name": "calc"}]}},
+                "search calc ",
+                id="section-with-dotted-path",
+            ),
+            pytest.param(
+                "{{! ignore this }}{{ name }}",
+                {"name": "Ada"},
+                "Ada",
+                id="comment-is-ignored",
+            ),
+        ],
+    )
+    def test_mustache_rendering_parity(
+        self,
+        template: str,
+        variables: dict[str, Any],
+        expected_output: str,
+    ) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        assert formatter.format(template, variables=variables) == expected_output
+
+    def test_flat_dotted_key_raises_missing_root_variable(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        with pytest.raises(
+            TemplateFormatterError,
+            match=r"Missing template variable\(s\): input",
+        ):
+            formatter.format("{{ input.query }}", variables={"input.query": "hello"})
+
+    def test_missing_root_variable_raises_sorted_names(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        with pytest.raises(
+            TemplateFormatterError,
+            match=r"Missing template variable\(s\): alpha, zeta",
+        ):
+            formatter.format("{{ zeta.name }} {{ alpha }}", variables={})
+
+    def test_parse_extracts_top_level_root_variables_only(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        template = (
+            "{{! comment }}"
+            "{{ input.query }}"
+            "{{#output.tools}}{{ name }}{{/output.tools}}"
+            "{{^fallback}}empty{{/fallback}}"
+            "{{{ raw_value }}}"
+        )
+        assert formatter.parse(template) == {"input", "output", "fallback", "raw_value"}
+
+    @pytest.mark.parametrize(
+        "malformed_template",
+        [
+            "{{#items}}{{name}}",
+            "{{/orphan}}{{valid}}",
+            "{{#items}}{{/other}}",
+        ],
+    )
+    def test_malformed_template_raises_error(self, malformed_template: str) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        with pytest.raises(TemplateFormatterError):
+            formatter.format(malformed_template, variables={"items": [], "valid": "x"})
+
+    def test_mapping_proxy_nested_variables_are_resolved(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        variables = MappingProxyType(
+            {
+                "input": MappingProxyType({"query": "hello"}),
+                "items": (MappingProxyType({"name": "first"}),),
+            }
+        )
+        output = formatter.format(
+            "{{ input.query }}: {{#items}}{{ name }}{{/items}}",
+            variables=variables,
+        )
+        assert output == "hello: first"
+
+    @pytest.mark.parametrize(
+        "template",
+        [
+            "{{ target.__class__ }}",
+            "{{ target.__class__.__init__.__globals__ }}",
+            "{{ target.upper }}",
+        ],
+    )
+    @pytest.mark.parametrize("value", [{"key": 1}, "hello", ["a", "b"]])
+    def test_mustache_does_not_traverse_dunder_or_builtin_attributes(
+        self,
+        template: str,
+        value: Any,
+    ) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        assert formatter.format(template, variables={"target": value}) == ""

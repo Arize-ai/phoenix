@@ -1,8 +1,14 @@
+import Mustache from "mustache";
+
 import type { Variables } from "../prompts/sdks/types";
 import type { TextPart } from "../schemas/llm/phoenixPrompt/messagePartSchemas";
 import { asTextPart } from "../schemas/llm/phoenixPrompt/messagePartSchemas";
 import type { PromptChatMessage, PromptTemplateFormat } from "../types/prompts";
 import { assertUnreachable } from "./assertUnreachable";
+
+function disableHtmlEscape(value: unknown): string {
+  return String(value);
+}
 
 /**
  * Format a list of prompt messages
@@ -17,41 +23,19 @@ export function formatPromptMessages(
   promptMessages: PromptChatMessage[],
   variables: Variables = {}
 ) {
-  const replacements: [RegExp, string][] = [];
-  switch (format) {
-    case "MUSTACHE": {
-      const asMustache = Object.entries(variables).map(([key, value]) => [
-        new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}(?!\\})`, "g"),
-        value.toString(),
-      ]) satisfies [RegExp, string][];
-      replacements.push(...asMustache);
-      break;
-    }
-    case "F_STRING": {
-      const asF_STRING = Object.entries(variables).map(([key, value]) => [
-        new RegExp(`(?<!\\{)\\{\\s*${key}\\s*\\}(?!\\})`, "g"),
-        value.toString(),
-      ]) satisfies [RegExp, string][];
-      replacements.push(...asF_STRING);
-      break;
-    }
-    case "NONE":
-      break;
-    default:
-      assertUnreachable(format);
-  }
+  const formatText = buildTextFormatter({ format, variables });
 
   return promptMessages.map((message) => ({
     ...message,
     content:
-      typeof message.content == "string"
-        ? applyReplacements(message.content, replacements)
+      typeof message.content === "string"
+        ? formatText(message.content)
         : message.content.map((content) => {
             const textPart = asTextPart(content);
             if (textPart) {
               return {
                 ...textPart,
-                text: applyReplacements(textPart.text, replacements),
+                text: formatText(textPart.text),
               } satisfies TextPart;
             }
             return content;
@@ -59,19 +43,43 @@ export function formatPromptMessages(
   }));
 }
 
-/**
- * Apply a list of replacements to a string
- * @param text - The text to apply the replacements to
- * @param replacements - The replacements to apply
- * @returns The text with the replacements applied
- */
-function applyReplacements(
-  text: string,
-  replacements: [RegExp, string][]
-): string {
-  let newText = text;
-  for (const [key, value] of replacements) {
-    newText = newText.replaceAll(key, () => value);
+function buildTextFormatter({
+  format,
+  variables,
+}: {
+  format: PromptTemplateFormat;
+  variables: Variables;
+}): (text: string) => string {
+  switch (format) {
+    case "MUSTACHE":
+      return (text: string) =>
+        Mustache.render(text, variables, {}, { escape: disableHtmlEscape });
+    case "F_STRING": {
+      const replacements: [RegExp, string][] = Object.entries(variables).map(
+        ([key, value]) => [
+          new RegExp(`(?<!\\{)\\{\\s*${key}\\s*\\}(?!\\})`, "g"),
+          value == null ? "" : String(value),
+        ]
+      );
+      return (text: string) => applyReplacements({ text, replacements });
+    }
+    case "NONE":
+      return (text: string) => text;
+    default:
+      return assertUnreachable(format);
   }
-  return newText;
+}
+
+function applyReplacements({
+  text,
+  replacements,
+}: {
+  text: string;
+  replacements: [RegExp, string][];
+}): string {
+  let formattedText = text;
+  for (const [pattern, replacement] of replacements) {
+    formattedText = formattedText.replaceAll(pattern, () => replacement);
+  }
+  return formattedText;
 }

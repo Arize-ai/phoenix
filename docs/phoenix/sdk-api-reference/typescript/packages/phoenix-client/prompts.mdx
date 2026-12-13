@@ -145,6 +145,8 @@ Supported `sdk` targets:
 - `openai`
 - `anthropic`
 
+Mustache templates are rendered with the `mustache` library (HTML escaping disabled) so dotted names, sections, and inverted sections match the Phoenix server, and literal `{{...}}` sequences in variable values are preserved. If a template uses a dotted placeholder such as `{{ input.query }}`, pass a nested object (`{ input: { query: "hello" } }`) rather than a flat dotted key (`{ "input.query": "hello" }`). Callers migrating from flat dotted keys must nest those keys under their root object; flat dotted keys do not match dotted Mustache tags and render as an empty string.
+
 <section className="hidden" data-agent-context="source-map" aria-label="Source map">
   <h2>Source Map</h2>
   <ul>
