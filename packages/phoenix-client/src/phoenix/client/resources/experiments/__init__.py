@@ -1991,11 +1991,14 @@ class Experiments:
             errors = tuple(filter(None, rate_limit_errors))
         rate_limiters = [RateLimiter(rate_limit_error=error) for error in errors]
 
+        # The errored evaluation runs of each task, returned if its retries run out.
+        errored_eval_runs: dict[int, list[ExperimentEvaluationRun]] = {}
+
         def sync_evaluate_run(
             obj: tuple[v1.DatasetExample, ExperimentRun, Evaluator],
         ) -> list[ExperimentEvaluationRun]:
             example, run, evaluator = obj
-            return self._run_single_evaluation_sync(
+            eval_runs, error = self._run_single_evaluation_sync(
                 example,
                 run,
                 evaluator,
@@ -2004,6 +2007,12 @@ class Experiments:
                 dry_run,
                 timeout,
             )
+            if error is not None:
+                # Re-raise so the rate limiters and the executor's retries see the failure.
+                errored_eval_runs[id(obj)] = eval_runs
+                raise error
+            errored_eval_runs.pop(id(obj), None)
+            return eval_runs
 
         rate_limited_sync_evaluate_run = functools.reduce(
             lambda fn, limiter: limiter.limit(fn), rate_limiters, sync_evaluate_run
@@ -2019,7 +2028,9 @@ class Experiments:
 
         eval_runs, _execution_details = executor.run(evaluation_tasks)
         flattened: list[ExperimentEvaluationRun] = []
-        for res in eval_runs:
+        for evaluation_task, res in zip(evaluation_tasks, eval_runs):
+            if res is None:
+                res = errored_eval_runs.get(id(evaluation_task))
             if res is None:
                 continue
             flattened.extend(cast(list[ExperimentEvaluationRun], res))
@@ -2034,7 +2045,7 @@ class Experiments:
         resource: Resource,
         dry_run: bool,
         timeout: Optional[int],
-    ) -> list[ExperimentEvaluationRun]:
+    ) -> tuple[list[ExperimentEvaluationRun], Optional[BaseException]]:
         result: Optional[EvaluationResult] = None
         error: Optional[BaseException] = None
         root_span_name = f"Evaluation: {evaluator.name}"
@@ -2161,7 +2172,7 @@ class Experiments:
 
             eval_runs.append(eval_run)
 
-        return eval_runs
+        return eval_runs, error
 
     def get(
         self,
@@ -3861,11 +3872,14 @@ class AsyncExperiments:
             errors = tuple(filter(None, rate_limit_errors))
         rate_limiters = [RateLimiter(rate_limit_error=error) for error in errors]
 
+        # The errored evaluation runs of each task, returned if its retries run out.
+        errored_eval_runs: dict[int, list[ExperimentEvaluationRun]] = {}
+
         async def async_evaluate_run(
             obj: tuple[v1.DatasetExample, ExperimentRun, Evaluator],
         ) -> list[ExperimentEvaluationRun]:
             example, run, evaluator = obj
-            return await self._run_single_evaluation_async(
+            eval_runs, error = await self._run_single_evaluation_async(
                 example,
                 run,
                 evaluator,
@@ -3874,6 +3888,12 @@ class AsyncExperiments:
                 dry_run,
                 timeout,
             )
+            if error is not None:
+                # Re-raise so the rate limiters and the executor's retries see the failure.
+                errored_eval_runs[id(obj)] = eval_runs
+                raise error
+            errored_eval_runs.pop(id(obj), None)
+            return eval_runs
 
         rate_limited_async_evaluate_run = functools.reduce(
             lambda fn, limiter: limiter.alimit(fn), rate_limiters, async_evaluate_run
@@ -3891,7 +3911,9 @@ class AsyncExperiments:
 
         eval_runs, _execution_details = await executor.execute(evaluation_tasks)
         flattened: list[ExperimentEvaluationRun] = []
-        for res in eval_runs:
+        for evaluation_task, res in zip(evaluation_tasks, eval_runs):
+            if res is None:
+                res = errored_eval_runs.get(id(evaluation_task))
             if res is None:
                 continue
             flattened.extend(cast(list[ExperimentEvaluationRun], res))
@@ -3906,7 +3928,7 @@ class AsyncExperiments:
         resource: Resource,
         dry_run: bool,
         timeout: Optional[int],
-    ) -> list[ExperimentEvaluationRun]:
+    ) -> tuple[list[ExperimentEvaluationRun], Optional[BaseException]]:
         result: Optional[EvaluationResult] = None
         error: Optional[BaseException] = None
         root_span_name = f"Evaluation: {evaluator.name}"
@@ -4033,7 +4055,7 @@ class AsyncExperiments:
 
             eval_runs.append(eval_run)
 
-        return eval_runs
+        return eval_runs, error
 
     async def get(
         self,
