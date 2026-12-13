@@ -1,7 +1,7 @@
 import re
 import string
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from types import (
     AsyncGeneratorType,
     CodeType,
@@ -12,11 +12,47 @@ from types import (
     ModuleType,
     TracebackType,
 )
-from typing import Any, Mapping, NamedTuple, Protocol, cast
+from typing import Any, NamedTuple, Protocol, cast
 
+import pystache  # type: ignore[import-untyped]
+from pystache.parser import (  # type: ignore[import-untyped]
+    ParsingError,
+    _EscapeNode,
+    _InvertedNode,
+    _LiteralNode,
+    _SectionNode,
+)
 from typing_extensions import assert_never
 
 from phoenix.client.__generated__ import v1
+
+_PYSTACHE: Any = pystache
+_PARSING_ERROR: type[Exception] = ParsingError
+_MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
+    _SectionNode,
+    _InvertedNode,
+    _EscapeNode,
+    _LiteralNode,
+)
+
+
+def _identity_escape(value: str) -> str:
+    return value
+
+
+def _to_pystache_context(value: Any) -> Any:
+    """Convert nested Mapping instances to plain dicts for pystache lookup."""
+    if isinstance(value, Mapping):
+        return {
+            key: _to_pystache_context(item)
+            for key, item in value.items()  # pyright: ignore[reportUnknownVariableType,reportUnknownMemberType]
+        }
+    if isinstance(value, (list, tuple)):
+        return [
+            _to_pystache_context(item)
+            for item in value  # pyright: ignore[reportUnknownVariableType]
+        ]
+    return value
 
 
 class TemplateFormatter(Protocol):
@@ -25,7 +61,7 @@ class TemplateFormatter(Protocol):
         template: str,
         /,
         *,
-        variables: Mapping[str, str],
+        variables: Mapping[str, Any],
     ) -> str: ...
 
 
@@ -47,13 +83,13 @@ class BaseTemplateFormatter(ABC):
         template: str,
         /,
         *,
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         """Format the template with the given variables.
 
         Args:
             template (str): The template string to format.
-            variables (Mapping[str, str]): A mapping of variable names to their values.
+            variables (Mapping[str, Any]): A mapping of variable names to their values.
 
         Returns:
             str: The formatted template string.
@@ -64,7 +100,7 @@ class BaseTemplateFormatter(ABC):
         template_variable_names = self.parse(template)
         if missing_template_variables := template_variable_names - set(variables.keys()):
             raise TemplateFormatterError(
-                f"Missing template variable(s): {', '.join(missing_template_variables)}"
+                f"Missing template variable(s): {', '.join(sorted(missing_template_variables))}"
             )
         return self._format(template, template_variable_names, variables)
 
@@ -73,7 +109,7 @@ class BaseTemplateFormatter(ABC):
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         raise NotImplementedError
 
@@ -310,36 +346,75 @@ class FStringBaseTemplateFormatter(BaseTemplateFormatter):
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
         return _render_f_string(template=template, variables=variables, nesting_depth=0)
 
 
 class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
-    """Mustache-style template formatter using double curly braces.
+    """Mustache template formatter powered by Pystache.
 
-    This formatter uses Mustache-style syntax with double curly braces
-    and optional whitespace to substitute variables in templates.
+    Supports full Mustache syntax including dotted-name lookup into nested
+    mappings (e.g. ``{{ input.query }}``), sections, and inverted sections,
+    with HTML escaping disabled so values are rendered verbatim.
 
     Example::
 
         formatter = MustacheBaseTemplateFormatter()
-        result = formatter.format("{{ hello }}", variables={"hello": "world"})
-        # result == "world"
+        result = formatter.format(
+            "{{ input.query }}",
+            variables={"input": {"query": "hello"}},
+        )
+        # result == "hello"
     """
 
-    PATTERN = re.compile(r"(?<!\\){{\s*(\w+)\s*}}")
+    def __init__(self) -> None:
+        self._renderer: Any = _PYSTACHE.Renderer(escape=_identity_escape)
+
+    @staticmethod
+    def _get_root_variable_name(variable_path: str) -> str:
+        if variable_path == ".":
+            return variable_path
+        return variable_path.split(".")[0]
+
+    @staticmethod
+    def _extract_key(node: Any) -> str | None:
+        key = getattr(node, "key", None)
+        if not isinstance(key, str) or not key:
+            return None
+        return key
 
     def parse(self, template: str) -> set[str]:
-        return set(match for match in re.findall(self.PATTERN, template))
+        try:
+            parsed: Any = _PYSTACHE.parse(template, raise_on_mismatch=True)
+        except _PARSING_ERROR as exc:
+            raise TemplateFormatterError(str(exc)) from exc
+
+        parse_tree: Any = getattr(parsed, "_parse_tree", None)
+        if parse_tree is None:
+            if isinstance(parsed, list):
+                parse_tree = parsed
+            else:
+                raise TemplateFormatterError("Unable to access pystache parse tree.")
+        if not isinstance(parse_tree, list):
+            raise TemplateFormatterError("Unexpected pystache parse tree format.")
+
+        variable_names: set[str] = set()
+        for node in parse_tree:  # pyright: ignore[reportUnknownVariableType]
+            if isinstance(node, _MUSTACHE_VARIABLE_NODE_TYPES):
+                key = self._extract_key(node)
+                if key:
+                    variable_names.add(self._get_root_variable_name(key))
+        return variable_names
 
     def _format(
         self,
         template: str,
         variable_names: Iterable[str],
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
     ) -> str:
-        return self.PATTERN.sub(repl=lambda match: variables[match.group(1)], string=template)
+        context = _to_pystache_context(variables)
+        return cast(str, self._renderer.render(template, context))
 
 
 class TemplateFormatterError(Exception):

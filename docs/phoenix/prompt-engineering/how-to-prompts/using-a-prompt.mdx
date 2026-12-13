@@ -244,6 +244,48 @@ The Phoenix client libraries transform prompts to the format of your SDK. You do
 
 </Tabs>
 
+### Nested variables and flat dotted keys
+
+Mustache templates resolve dotted names such as `{{ input.query }}` by walking nested objects, matching the Phoenix server. Literal `{{...}}` sequences inside variable values stay untouched.
+
+If your code previously passed flat dotted keys (such as `"input.query"`), restructure them as nested objects before calling `prompt.format()` or `toSDK()`. In Python, passing only a flat `"input.query"` key for `{{ input.query }}` raises `TemplateFormatterError` for the missing `input` variable. In TypeScript, it renders an empty string.
+
+<Tabs>
+
+  <Tab title="Python" icon="python">
+
+    ```python
+    # Before (flat dotted key — not matched by Mustache dotted-name lookup)
+    prompt.format(variables={"input.query": "hello"})
+
+    # After (nested object — matches Phoenix server behavior)
+    prompt.format(variables={"input": {"query": "hello"}})
+    ```
+
+  </Tab>
+
+  <Tab title="TypeScript" icon="js">
+
+    ```typescript
+    // Before (flat dotted key — renders empty string under Mustache lookup)
+    toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { "input.query": "hello" },
+    });
+
+    // After (nested object — matches Phoenix server behavior)
+    toSDK({
+      sdk: "openai",
+      prompt,
+      variables: { input: { query: "hello" } },
+    });
+    ```
+
+  </Tab>
+
+</Tabs>
+
 The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
 
 * Python - OpenAI, Anthropic, Gemini

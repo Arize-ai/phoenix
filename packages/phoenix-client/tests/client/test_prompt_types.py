@@ -134,3 +134,33 @@ def test_custom_provider_id_is_omitted_when_unset() -> None:
 
     assert prompt.custom_provider_id is None
     assert "custom_provider_id" not in prompt._dumps()  # pyright: ignore[reportPrivateUsage]
+
+
+def test_mustache_prompt_format_renders_nested_dotted_variables_and_literal_braces() -> None:
+    prompt = PromptVersion(
+        [
+            {"role": "system", "content": "Context: {{ input.context }}"},
+            {
+                "role": "user",
+                "content": "Query: {{ input.query }} | Raw: {{ note }}",
+            },
+        ],
+        model_name="gpt-4o",
+        template_format="MUSTACHE",
+    )
+    variables = {
+        "input": {"context": "docs", "query": "hello"},
+        "note": "literal {{ input.query }}",
+    }
+
+    openai_formatted = prompt.format(variables=variables, sdk="openai")
+    assert openai_formatted["messages"] == [
+        {"role": "system", "content": "Context: docs"},
+        {"role": "user", "content": "Query: hello | Raw: literal {{ input.query }}"},
+    ]
+
+    anthropic_formatted = prompt.format(variables=variables, sdk="anthropic")
+    assert anthropic_formatted["system"] == "Context: docs"
+    assert anthropic_formatted["messages"] == [
+        {"role": "user", "content": "Query: hello | Raw: literal {{ input.query }}"}
+    ]

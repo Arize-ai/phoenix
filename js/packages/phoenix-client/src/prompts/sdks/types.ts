@@ -2,11 +2,12 @@ import type { PromptVersion } from "../../types/prompts";
 import type { SUPPORTED_SDKS } from "./constants";
 
 /**
- * Variables to pass to the prompt
+ * Variables to pass to the prompt.
  *
- * Value can be anything that can be converted to a string
+ * Supports primitive values, objects with custom `toString()`, and nested
+ * objects or arrays for Mustache dotted-name lookups and sections.
  */
-export type Variables = Record<string, string | { toString: () => string }>;
+export type Variables = Record<string, unknown>;
 
 /**
  * Base parameters for an SDK conversion function
