@@ -518,10 +518,19 @@ class TestMustacheParity:
         ):
             formatter.format("{{ zeta.name }} {{ alpha }}", variables={})
 
+    def test_missing_inverted_section_root_raises(self) -> None:
+        formatter = MustacheBaseTemplateFormatter()
+        with pytest.raises(
+            TemplateFormatterError,
+            match=r"Missing template variable\(s\): items",
+        ):
+            formatter.format("{{^items}}none{{/items}}", variables={})
+
     def test_parse_extracts_top_level_root_variables_only(self) -> None:
         formatter = MustacheBaseTemplateFormatter()
         template = (
             "{{! comment }}"
+            "{{> partial_name }}"
             "{{ input.query }}"
             "{{#output.tools}}{{ name }}{{/output.tools}}"
             "{{^fallback}}empty{{/fallback}}"

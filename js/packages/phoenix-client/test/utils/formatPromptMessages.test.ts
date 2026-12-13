@@ -276,6 +276,12 @@ describe("formatPromptMessages", () => {
           expected: "none",
         },
         {
+          name: "renders inverted sections when root variable is missing",
+          template: "{{^items}}none{{/items}}",
+          variables: {},
+          expected: "none",
+        },
+        {
           name: "renders sections with dotted paths",
           template: "{{#output.tools}}{{name}} {{/output.tools}}",
           variables: {

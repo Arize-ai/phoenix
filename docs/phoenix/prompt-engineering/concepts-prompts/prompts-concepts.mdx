@@ -83,7 +83,7 @@ Mustache variables use double `{{`s:
   We recommend Mustache where possible, because it has better support for nested attributes, e.g. `attributes.input.value`.
 </Info>
 
-Phoenix supports the full Mustache template syntax across the server, Python SDK, and TypeScript SDK, including dotted names, sections, and inverted sections. A dotted placeholder such as `{{ input.query }}` walks nested objects (for example, `{"input": {"query": "hello"}}`) rather than looking up a flat key named `"input.query"`. Supplied values are rendered verbatim without HTML escaping, and literal `{{...}}` sequences inside variable values are not re-evaluated.
+Phoenix supports the full Mustache template syntax across the server, Python SDK, and TypeScript SDK, including dotted names, sections, and inverted sections. A dotted placeholder such as `{{ input.query }}` walks nested objects (for example, `{"input": {"query": "hello"}}`) rather than looking up a flat key named `"input.query"`. Supplied values are rendered verbatim without HTML escaping, and literal `{{...}}` sequences inside variable values are not re-evaluated. When a root variable is missing (including section roots such as `{{^items}}`), the Phoenix server and Python SDK raise `TemplateFormatterError`, whereas the TypeScript SDK renders missing variables as empty (so `{{^items}}none{{/items}}` with `{}` renders `none`).
 
 ## Tools
 
