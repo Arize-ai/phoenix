@@ -15,24 +15,20 @@ from types import (
 from typing import Any, NamedTuple, Protocol, cast
 
 import pystache  # type: ignore[import-untyped]
-from pystache.parser import (  # type: ignore[import-untyped]
-    ParsingError,
-    _EscapeNode,
-    _InvertedNode,
-    _LiteralNode,
-    _SectionNode,
-)
+from pystache.parser import ParsingError  # type: ignore[import-untyped]
 from typing_extensions import assert_never
 
 from phoenix.client.__generated__ import v1
 
 _PYSTACHE: Any = pystache
 _PARSING_ERROR: type[Exception] = ParsingError
-_MUSTACHE_VARIABLE_NODE_TYPES: tuple[type[Any], ...] = (
-    _SectionNode,
-    _InvertedNode,
-    _EscapeNode,
-    _LiteralNode,
+_MUSTACHE_VARIABLE_NODE_NAMES: frozenset[str] = frozenset(
+    {
+        "_SectionNode",
+        "_InvertedNode",
+        "_EscapeNode",
+        "_LiteralNode",
+    }
 )
 
 
@@ -392,16 +388,14 @@ class MustacheBaseTemplateFormatter(BaseTemplateFormatter):
 
         parse_tree: Any = getattr(parsed, "_parse_tree", None)
         if parse_tree is None:
-            if isinstance(parsed, list):
-                parse_tree = parsed
-            else:
-                raise TemplateFormatterError("Unable to access pystache parse tree.")
+            parse_tree = parsed
         if not isinstance(parse_tree, list):
             raise TemplateFormatterError("Unexpected pystache parse tree format.")
 
+        nodes: list[Any] = parse_tree  # pyright: ignore[reportUnknownVariableType]
         variable_names: set[str] = set()
-        for node in parse_tree:  # pyright: ignore[reportUnknownVariableType]
-            if isinstance(node, _MUSTACHE_VARIABLE_NODE_TYPES):
+        for node in nodes:
+            if type(node).__name__ in _MUSTACHE_VARIABLE_NODE_NAMES:
                 key = self._extract_key(node)
                 if key:
                     variable_names.add(self._get_root_variable_name(key))

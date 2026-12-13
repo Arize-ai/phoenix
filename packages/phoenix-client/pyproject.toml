@@ -25,7 +25,7 @@ version = "5.0.0"
 dependencies = [
   "httpx",
   "certifi>=2026.10.18",
-  "pystache",
+  "pystache>=0.6.7",
   "tqdm",
   "typing-extensions",
   "openinference-semantic-conventions",

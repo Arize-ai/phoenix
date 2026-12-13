@@ -244,7 +244,13 @@ The Phoenix client libraries transform prompts to the format of your SDK. You do
 
 </Tabs>
 
-### Nested variables and flat dotted keys
+The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
+
+* Python - OpenAI, Anthropic, Gemini
+
+* TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
+
+### Nested variables and Mustache migration
 
 Mustache templates resolve dotted names such as `{{ input.query }}` by walking nested objects, matching the Phoenix server. Literal `{{...}}` sequences inside variable values stay untouched.
 
@@ -286,11 +292,12 @@ If your code previously passed flat dotted keys (such as `"input.query"`), restr
 
 </Tabs>
 
-The Python and TypeScript SDKs can transform your prompts to these SDKs. You do not need a proprietary SDK.
+Both SDKs now parse Mustache templates with standard Mustache libraries (`pystache` in Python and `mustache` in TypeScript). If your existing templates rely on older regex behavior, update them for these differences:
 
-* Python - OpenAI, Anthropic, Gemini
-
-* TypeScript - OpenAI, Anthropic, and the Vercel AI SDK
+* **Literal double braces (for example, `{{"a": 1}}`):** Both SDKs now parse double-braced text as a Mustache tag. Python raises `TemplateFormatterError` for the missing variable, and TypeScript renders an empty string. Change the delimiters with a Mustache set-delimiter tag (for example, `{{=<% %>=}}`), or set the template format to `NONE` when a prompt has no variables.
+* **Backslash-prefixed tags (for example, `\{{ x }}`):** In Python, backslash does not escape a Mustache tag. It renders `\` followed by the value of `x`. Use a set-delimiter tag to output literal `{{ x }}`.
+* **Triple-brace tags (for example, `{{{x}}}`):** Both SDKs render triple braces as an unescaped Mustache tag rather than keeping them as literal text.
+* **Unclosed or mismatched tags:** Malformed tags such as an unclosed `{{#section}}` now raise a parse error instead of passing through unchanged.
 
 ## Next steps
 
