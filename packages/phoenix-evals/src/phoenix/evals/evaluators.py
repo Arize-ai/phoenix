@@ -25,7 +25,7 @@ from typing import (
 import pandas as pd
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from pydantic import BaseModel, BeforeValidator, ValidationError, create_model
-from typing_extensions import Annotated, Mapping, NotRequired, TypedDict, TypeVar
+from typing_extensions import Annotated, NotRequired, TypedDict, TypeVar
 
 from phoenix.evals.executors import AsyncExecutor, ExecutionDetails, SyncExecutor
 
@@ -41,6 +41,7 @@ from .decision import DecisionModel
 from .llm import LLM, PromptLike
 from .llm.prompts import PromptTemplate, Template
 from .tracing import trace
+from .utils import InputMappingType as InputMappingType
 from .utils import (
     _deprecate_positional_args,
     _deprecate_source_and_heuristic,
@@ -53,7 +54,6 @@ EvalInput = Dict[str, Any]
 ToolSchema = Optional[Dict[str, Any]]
 KindType = Literal["human", "llm", "heuristic", "code"]
 DirectionType = Literal["maximize", "minimize", "neutral"]
-InputMappingType = Optional[Mapping[str, Union[str, Callable[[Mapping[str, Any]], Any]]]]
 
 
 def _coerce_to_str(value: Any) -> str:

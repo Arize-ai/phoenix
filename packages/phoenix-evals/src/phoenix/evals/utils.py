@@ -51,7 +51,7 @@ def emoji_guard(emoji: str, fallback: str = "") -> str:
     return emoji
 
 
-InputMappingType = Optional[Mapping[str, Union[str, Callable[[Mapping[str, Any]], Any]]]]
+InputMappingType = Optional[Mapping[str, Union[str, Callable[..., Any]]]]
 
 
 def _deprecate_positional_args(
@@ -138,11 +138,10 @@ def _bind_mapping_function(
     """
     Bind eval_input values to a mapping_function's parameters by name when possible.
 
-    - If the function has 0 or 1 parameters, call it with the entire eval_input
-      for backward compatibility.
-    - If the function has >1 parameters, attempt to bind by matching parameter names to keys
-      in eval_input. Required parameters not present cause a fallback to legacy behavior.
-    - *args/**kwargs are ignored for explicit binding.
+    With exactly one parameter, use its matching field or the entire input.
+    Variadic parameters never match fields. When they accompany a single required
+    parameter, also fall back to the entire input if the field is absent.
+    Otherwise pass matching fields by name and let Python apply defaults.
     """
     try:
         sig = inspect.signature(mapping_function)
@@ -150,25 +149,34 @@ def _bind_mapping_function(
         # Non-inspectable callables (e.g., builtins) -> legacy behavior
         return mapping_function(eval_input)
 
-    parameters = sig.parameters
-    if len(parameters) == 0:
+    if not sig.parameters:
         raise ValueError("Mapping functions must have at least one parameter.")
-    if len(parameters) <= 1:
-        if len(parameters) == 1:
-            parameter_name = next(iter(parameters.keys()))
-            if parameter_name in eval_input:
-                return mapping_function(eval_input[parameter_name])
-            else:
-                return mapping_function(eval_input)
-        else:
-            return mapping_function(eval_input)
 
-    provided_kwargs: Dict[str, Any] = {
-        name: eval_input[name] for name in parameters.keys() if name in eval_input
-    }
-    bound = sig.bind_partial(**provided_kwargs)
-    bound.apply_defaults()
-    return mapping_function(**bound.arguments)
+    parameters = [
+        parameter
+        for parameter in sig.parameters.values()
+        if parameter.kind not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+    ]
+    if not parameters:
+        return mapping_function(eval_input)
+    if len(parameters) == 1:
+        parameter = parameters[0]
+        if len(sig.parameters) == 1 or (
+            parameter.name not in eval_input and parameter.default is inspect.Parameter.empty
+        ):
+            value = eval_input.get(parameter.name, eval_input)
+            if parameter.kind == inspect.Parameter.KEYWORD_ONLY:
+                return mapping_function(**{parameter.name: value})
+            return mapping_function(value)
+
+    provided_kwargs: Dict[str, Any] = {}
+    for parameter in parameters:
+        if parameter.name not in eval_input:
+            continue
+        if parameter.kind == inspect.Parameter.POSITIONAL_ONLY:
+            raise TypeError(f"Cannot bind positional-only parameter {parameter.name!r} by name.")
+        provided_kwargs[parameter.name] = eval_input[parameter.name]
+    return mapping_function(**provided_kwargs)
 
 
 @_deprecate_positional_args("remap_eval_input")
@@ -183,7 +191,7 @@ def remap_eval_input(
     Args:
         eval_input: The input dictionary to be remapped.
         required_fields: The required field names as a set of strings.
-        input_mapping: Optional mapping from evaluator-required field -> eval_input key.
+        input_mapping: Optional mapping from evaluator fields to input keys, paths, or callables.
 
     Returns:
         A dictionary with keys as required_fields and values from eval_input.

@@ -1,7 +1,7 @@
 # type: ignore
 
 import json
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable, Mapping
 
 import pandas as pd
 import pytest
@@ -12,6 +12,29 @@ from phoenix.evals.utils import (
     remap_eval_input,
     to_annotation_dataframe,
 )
+
+
+def _keyword_only_mapping(*, gold: str) -> str:
+    return gold
+
+
+def _keyword_only_row_mapping(*, row: Mapping[str, str]) -> str:
+    return row["gold"]
+
+
+def _row_mapping_with_kwargs(row: Mapping[str, str], **options: str) -> str:
+    assert options == {}
+    return row["gold"]
+
+
+def _named_mapping_with_kwargs(gold: str, **options: str) -> str:
+    assert options == {}
+    return gold
+
+
+def _multi_field_mapping_with_kwargs(gold: str, *, suffix: str = "!", **options: str) -> str:
+    assert options == {}
+    return gold + suffix
 
 
 class TestRemapEvalInput:
@@ -179,6 +202,49 @@ class TestRemapEvalInput:
         # Expect at least the expected key/values; result may include pass-through optional fields
         for k, v in expected.items():
             assert result.get(k) == v
+
+    @pytest.mark.parametrize(
+        ("mapper", "expected"),
+        [
+            pytest.param(_keyword_only_mapping, "Paris", id="single-keyword-only"),
+            pytest.param(_keyword_only_row_mapping, "Paris", id="whole-row-keyword-only"),
+            pytest.param(_row_mapping_with_kwargs, "Paris", id="whole-row-with-kwargs"),
+            pytest.param(_named_mapping_with_kwargs, "Paris", id="single-named-with-kwargs"),
+            pytest.param(_multi_field_mapping_with_kwargs, "Paris!", id="named-with-default"),
+            pytest.param(lambda gold: gold, "Paris", id="single-named"),
+            pytest.param(lambda row: row["gold"], "Paris", id="whole-row"),
+            pytest.param(lambda *rows: rows[0]["gold"], "Paris", id="variadic-positional"),
+        ],
+    )
+    def test_callable_binding(self, mapper: Callable[..., str], expected: str) -> None:
+        result = remap_eval_input(
+            eval_input={"gold": "Paris", "options": "not a declared parameter"},
+            required_fields={"expected"},
+            input_mapping={"expected": mapper},
+        )
+        assert result["expected"] == expected
+
+    def test_callable_binding_keeps_default_with_var_keyword(self) -> None:
+        def mapper(gold: str = "fallback", **options: str) -> str:
+            return gold.upper()
+
+        result = remap_eval_input(
+            eval_input={},
+            required_fields={"expected"},
+            input_mapping={"expected": mapper},
+        )
+        assert result["expected"] == "FALLBACK"
+
+    def test_callable_binding_does_not_send_positional_only_fields_to_var_keyword(self) -> None:
+        def mapper(gold: str = "fallback", /, *, suffix: str = "!", **options: str) -> str:
+            return gold + suffix
+
+        with pytest.raises(TypeError, match="positional.only"):
+            remap_eval_input(
+                eval_input={"gold": "Paris"},
+                required_fields={"expected"},
+                input_mapping={"expected": mapper},
+            )
 
     @pytest.mark.parametrize(
         "eval_input,required_fields,input_mapping,expected_required,expected_optional",
