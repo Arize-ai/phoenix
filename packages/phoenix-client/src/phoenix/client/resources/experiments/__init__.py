@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import functools
 import inspect
@@ -2030,11 +2031,46 @@ class Experiments:
         flattened: list[ExperimentEvaluationRun] = []
         for evaluation_task, res in zip(evaluation_tasks, eval_runs):
             if res is None:
-                res = errored_eval_runs.get(id(evaluation_task))
-            if res is None:
-                continue
-            flattened.extend(cast(list[ExperimentEvaluationRun], res))
+                failed_eval_runs = errored_eval_runs.get(id(evaluation_task))
+                if failed_eval_runs is None:
+                    continue
+                if not dry_run:
+                    _, _, evaluator = evaluation_task
+                    failed_eval_runs = [
+                        self._submit_evaluation_run_sync(
+                            eval_run=failed_eval_run,
+                            evaluator_name=evaluator.name,
+                            timeout=timeout,
+                        )
+                        for failed_eval_run in failed_eval_runs
+                    ]
+                flattened.extend(failed_eval_runs)
+            else:
+                flattened.extend(cast(list[ExperimentEvaluationRun], res))
         return flattened
+
+    def _submit_evaluation_run_sync(
+        self,
+        *,
+        eval_run: ExperimentEvaluationRun,
+        evaluator_name: str,
+        timeout: Optional[int],
+    ) -> ExperimentEvaluationRun:
+        try:
+            resp = self._client.post(
+                "v1/experiment_evaluations",
+                json=_evaluation_run_request_body(eval_run),
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            eval_run = replace(eval_run, id=resp.json()["data"]["id"])  # pyright: ignore[reportUnknownArgumentType]
+        except HTTPStatusError as e:
+            logger.warning(
+                f"Failed to submit evaluation result for evaluator '{evaluator_name}': "
+                f"HTTP {e.response.status_code} - {e.response.text}"
+            )
+            # Continue even if evaluation storage fails
+        return eval_run
 
     def _run_single_evaluation_sync(
         self,
@@ -2154,21 +2190,12 @@ class Experiments:
                 trace_id=trace_id,
             )
 
-            if not dry_run:
-                try:
-                    resp = self._client.post(
-                        "v1/experiment_evaluations",
-                        json=_evaluation_run_request_body(eval_run),
-                        timeout=timeout,
-                    )
-                    resp.raise_for_status()
-                    eval_run = replace(eval_run, id=resp.json()["data"]["id"])  # pyright: ignore[reportUnknownArgumentType]
-                except HTTPStatusError as e:
-                    logger.warning(
-                        f"Failed to submit evaluation result for evaluator '{evaluator.name}': "
-                        f"HTTP {e.response.status_code} - {e.response.text}"
-                    )
-                    # Continue even if evaluation storage fails
+            if not dry_run and error is None:
+                eval_run = self._submit_evaluation_run_sync(
+                    eval_run=eval_run,
+                    evaluator_name=evaluator.name,
+                    timeout=timeout,
+                )
 
             eval_runs.append(eval_run)
 
@@ -3913,11 +3940,46 @@ class AsyncExperiments:
         flattened: list[ExperimentEvaluationRun] = []
         for evaluation_task, res in zip(evaluation_tasks, eval_runs):
             if res is None:
-                res = errored_eval_runs.get(id(evaluation_task))
-            if res is None:
-                continue
-            flattened.extend(cast(list[ExperimentEvaluationRun], res))
+                failed_eval_runs = errored_eval_runs.get(id(evaluation_task))
+                if failed_eval_runs is None:
+                    continue
+                if not dry_run:
+                    _, _, evaluator = evaluation_task
+                    failed_eval_runs = [
+                        await self._submit_evaluation_run_async(
+                            eval_run=failed_eval_run,
+                            evaluator_name=evaluator.name,
+                            timeout=timeout,
+                        )
+                        for failed_eval_run in failed_eval_runs
+                    ]
+                flattened.extend(failed_eval_runs)
+            else:
+                flattened.extend(cast(list[ExperimentEvaluationRun], res))
         return flattened
+
+    async def _submit_evaluation_run_async(
+        self,
+        *,
+        eval_run: ExperimentEvaluationRun,
+        evaluator_name: str,
+        timeout: Optional[int],
+    ) -> ExperimentEvaluationRun:
+        try:
+            resp = await self._client.post(
+                "v1/experiment_evaluations",
+                json=_evaluation_run_request_body(eval_run),
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            eval_run = replace(eval_run, id=resp.json()["data"]["id"])  # pyright: ignore[reportUnknownArgumentType]
+        except HTTPStatusError as e:
+            logger.warning(
+                f"Failed to submit evaluation result for evaluator '{evaluator_name}': "
+                f"HTTP {e.response.status_code} - {e.response.text}"
+            )
+            # Continue even if evaluation storage fails
+        return eval_run
 
     async def _run_single_evaluation_async(
         self,
@@ -3955,6 +4017,8 @@ class AsyncExperiments:
                     example=example,
                     trace_id=experiment_run.get("trace_id"),
                 )
+            except asyncio.CancelledError:
+                raise
             except BaseException as exc:
                 span.record_exception(exc)
                 status = Status(StatusCode.ERROR, f"{type(exc).__name__}: {exc}")
@@ -4037,21 +4101,12 @@ class AsyncExperiments:
                 trace_id=trace_id,
             )
 
-            if not dry_run:
-                try:
-                    resp = await self._client.post(
-                        "v1/experiment_evaluations",
-                        json=_evaluation_run_request_body(eval_run),
-                        timeout=timeout,
-                    )
-                    resp.raise_for_status()
-                    eval_run = replace(eval_run, id=resp.json()["data"]["id"])  # pyright: ignore[reportUnknownArgumentType]
-                except HTTPStatusError as e:
-                    logger.warning(
-                        f"Failed to submit evaluation result for evaluator '{evaluator.name}': "
-                        f"HTTP {e.response.status_code} - {e.response.text}"
-                    )
-                    # Continue even if evaluation storage fails
+            if not dry_run and error is None:
+                eval_run = await self._submit_evaluation_run_async(
+                    eval_run=eval_run,
+                    evaluator_name=evaluator.name,
+                    timeout=timeout,
+                )
 
             eval_runs.append(eval_run)
 
