@@ -331,7 +331,7 @@ const datasetSectionWrapCSS = css`
 const experimentToolbarBarCSS = css`
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: safe flex-end;
   flex: none;
   overflow-x: auto;
   padding: var(--global-dimension-size-100) var(--global-dimension-size-200);

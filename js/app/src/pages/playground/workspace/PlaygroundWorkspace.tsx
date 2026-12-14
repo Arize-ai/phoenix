@@ -40,6 +40,7 @@ import {
   Icon,
   IconButton,
   Icons,
+  Loading,
   Menu,
   MenuContainer,
   MenuItem,
@@ -534,6 +535,9 @@ export function PlaygroundWorkspace({
           titleForInstance,
         })
       );
+      if (currentInstanceIds.length > 0) {
+        setSelectedTaskInstanceId(currentInstanceIds[0]);
+      }
       updateActivePreset(workspaceMode, presetId);
       persistWorkspaceModel({
         workspaceMode,
@@ -820,27 +824,31 @@ export function PlaygroundWorkspace({
         case "task":
           return (
             <div css={taskPaneScrollCSS}>
-              <PlaygroundTaskInstance
-                instanceId={tab.data.instanceId}
-                datasetId={datasetId}
-                splitIds={splitIds}
-                appendedMessagesPath={appendedMessagesPath}
-                availablePaths={availablePaths}
-              />
+              <Suspense fallback={<Loading size="S" />}>
+                <PlaygroundTaskInstance
+                  instanceId={tab.data.instanceId}
+                  datasetId={datasetId}
+                  splitIds={splitIds}
+                  appendedMessagesPath={appendedMessagesPath}
+                  availablePaths={availablePaths}
+                />
+              </Suspense>
             </div>
           );
         case "launcher":
           return (
             <div css={taskPaneScrollCSS}>
-              <PlaygroundNewTaskLauncher
-                onSelectSource={({ source, replaceExistingInstanceId }) =>
-                  handleLauncherSelect({
-                    launcherTabId: tab.id,
-                    source,
-                    replaceExistingInstanceId,
-                  })
-                }
-              />
+              <Suspense fallback={<Loading size="S" />}>
+                <PlaygroundNewTaskLauncher
+                  onSelectSource={({ source, replaceExistingInstanceId }) =>
+                    handleLauncherSelect({
+                      launcherTabId: tab.id,
+                      source,
+                      replaceExistingInstanceId,
+                    })
+                  }
+                />
+              </Suspense>
             </div>
           );
         case "inputs":
@@ -907,6 +915,8 @@ export function PlaygroundWorkspace({
     [handleOpenNewLauncher]
   );
 
+  const renderSeparator = useCallback(() => <GripResizeHandle />, []);
+
   const canAddTask =
     !isRunning && instanceIds.length < NUM_MAX_PLAYGROUND_INSTANCES;
 
@@ -939,7 +949,7 @@ export function PlaygroundWorkspace({
           renderTabContent={renderTabContent}
           renderTab={renderTab}
           renderTabsetToolbar={renderTabsetToolbar}
-          renderSeparator={() => <GripResizeHandle />}
+          renderSeparator={renderSeparator}
           renderDragPreview={renderDragPreview}
           renderEmptyTabset={renderEmptyTabset}
           copyTab={handleCopyTab}
@@ -982,7 +992,9 @@ export function PlaygroundWorkspace({
             ) : (
               <div css={emptyDatasetSourceWrapCSS}>
                 <div css={emptyDatasetToolbarCSS}>
-                  <PlaygroundDatasetSelect />
+                  <Suspense fallback={null}>
+                    <PlaygroundDatasetSelect />
+                  </Suspense>
                 </div>
                 <EvaluatorPlaygroundEmptySource />
               </div>
@@ -1037,7 +1049,9 @@ function PlaygroundInputsPane() {
         <Text size="XS" color="text-700">
           Template variables
         </Text>
-        <PlaygroundDatasetSelect />
+        <Suspense fallback={null}>
+          <PlaygroundDatasetSelect />
+        </Suspense>
       </div>
       <div css={inputsPaneBodyCSS}>
         <PlaygroundInput />

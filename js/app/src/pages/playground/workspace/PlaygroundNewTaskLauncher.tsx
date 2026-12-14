@@ -225,11 +225,11 @@ export function PlaygroundNewTaskLauncher({
                     <Icon svg={option.icon} />
                   </span>
                   <span css={templateTitleCSS}>{option.title}</span>
-                  {switchesMode ? (
-                    <span css={modeBadgeCSS}>Switches mode</span>
-                  ) : null}
                 </div>
                 <span css={templateDescriptionCSS}>{option.description}</span>
+                {switchesMode ? (
+                  <span css={switchesModeTagCSS}>Switches workspace mode</span>
+                ) : null}
               </button>
             );
           })}
@@ -505,6 +505,20 @@ const templateTitleCSS = css`
   font-size: var(--global-font-size-s);
   font-weight: var(--font-weight-heavy);
   color: var(--global-text-color-900);
+  white-space: nowrap;
+`;
+
+const switchesModeTagCSS = css`
+  align-self: flex-start;
+  margin-top: var(--global-dimension-size-25);
+  padding: 1px var(--global-dimension-size-75);
+  border-radius: var(--global-rounding-small);
+  background-color: var(--global-background-color-default);
+  border: var(--global-border-size-thin) solid
+    var(--global-border-color-default);
+  font-size: var(--global-font-size-xs);
+  color: var(--global-text-color-700);
+  white-space: nowrap;
 `;
 
 const templateDescriptionCSS = css`
