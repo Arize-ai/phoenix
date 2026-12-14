@@ -375,8 +375,8 @@ Defaults to 50.
 """
 ENV_LOGGING_MODE = "PHOENIX_LOGGING_MODE"
 """
-The format of the server's stdout and stderr logs: 'default' for one line of text per record,
-'structured' for one JSON object per record. Both include the trace and span IDs of the active
+The format of the server's stdout and stderr logs: 'default' for text,
+'structured' for one JSON object per record. Both include the trace and span IDs of the bound
 server span when server tracing is enabled. Defaults to 'default'.
 """
 ENV_LOGGING_LEVEL = "PHOENIX_LOGGING_LEVEL"

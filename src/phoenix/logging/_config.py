@@ -32,6 +32,10 @@ def setup_logging() -> None:
     """
     logging.getLogger("phoenix").setLevel(Settings.logging_level)
     logging.getLogger("sqlalchemy").setLevel(Settings.db_logging_level)
+    engine_logger = logging.getLogger("sqlalchemy.engine.Engine")
+    if not engine_logger.handlers:
+        # SQLAlchemy echo installs a stdout handler when the engine logger has none.
+        engine_logger.addHandler(logging.NullHandler())
     root_logger = logging.getLogger()
     root_logger.setLevel(Settings.logging_level)
 

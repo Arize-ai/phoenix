@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.trace import Span, format_span_id, format_trace_id
+from sqlalchemy import create_engine
 
 from phoenix.config import LoggingMode
 from phoenix.logging import _config as logging_config
@@ -22,6 +23,8 @@ def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[
     root_logger = logging.getLogger()
     saved_handlers = list(root_logger.handlers)
     saved_levels = {name: logging.getLogger(name).level for name in ("", "phoenix", "sqlalchemy")}
+    engine_logger = logging.getLogger("sqlalchemy.engine.Engine")
+    monkeypatch.setattr(engine_logger, "handlers", list(engine_logger.handlers))
     stop_listeners: list[Callable[[], None]] = []
     monkeypatch.setattr(logging_config, "atexit", SimpleNamespace(register=stop_listeners.append))
 
@@ -45,7 +48,7 @@ def _log_inside_and_outside_server_spans(
     *,
     server_provider: TracerProvider,
     other_provider: TracerProvider,
-) -> tuple[Span, Span]:
+) -> Span:
     test_logger = logging.getLogger("phoenix.test_logging")
     test_logger.info("outside any span")
     with server_provider.get_tracer("fastapi").start_as_current_span("GET /test") as http_span:
@@ -54,9 +57,9 @@ def _log_inside_and_outside_server_spans(
                 test_logger.info("inside bound server span")
     with other_provider.get_tracer("openinference").start_as_current_span("agent"):
         test_logger.info("inside other tracing plane")
-    with server_provider.get_tracer("daemon").start_as_current_span("job") as daemon_span:
+    with server_provider.get_tracer("daemon").start_as_current_span("job"):
         test_logger.info("inside unbound server span")
-    return http_span, daemon_span
+    return http_span
 
 
 @pytest.mark.parametrize("logging_mode", list(LoggingMode))
@@ -71,14 +74,14 @@ def test_setup_logging_adds_server_span_ids_across_the_queue(
     spans: list[Span] = []
 
     def log_records() -> None:
-        spans.extend(
+        spans.append(
             _log_inside_and_outside_server_spans(
                 server_provider=server_provider, other_provider=other_provider
             )
         )
 
     output = run_logging(log_records)
-    http_span, daemon_span = spans
+    (http_span,) = spans
 
     ids_by_message: dict[str, tuple[str, str] | None] = {}
     for line in output.splitlines():
@@ -107,4 +110,28 @@ def test_setup_logging_adds_server_span_ids_across_the_queue(
     assert ids_by_message["outside any span"] is None
     assert ids_by_message["inside bound server span"] == expected_ids(http_span)
     assert ids_by_message["inside other tracing plane"] is None
-    assert ids_by_message["inside unbound server span"] == expected_ids(daemon_span)
+    assert ids_by_message["inside unbound server span"] is None
+
+
+@pytest.mark.parametrize("logging_mode", list(LoggingMode))
+def test_setup_logging_routes_sql_echo_once(
+    logging_mode: LoggingMode,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    run_logging: Callable[[Callable[[], None]], str],
+) -> None:
+    monkeypatch.setattr(Settings, "logging_mode", logging_mode)
+    monkeypatch.setattr(Settings, "db_logging_level", logging.WARNING)
+    monkeypatch.setattr(logging.getLogger("sqlalchemy.engine.Engine"), "handlers", [])
+
+    def execute_statement() -> None:
+        engine = create_engine("sqlite://", echo=True)
+        try:
+            with engine.connect() as connection:
+                connection.exec_driver_sql("SELECT 1")
+        finally:
+            engine.dispose()
+
+    output = run_logging(execute_statement)
+    assert output.count("SELECT 1") == 1
+    assert "SELECT 1" not in capsys.readouterr().out
