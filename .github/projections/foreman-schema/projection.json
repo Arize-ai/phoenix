@@ -3,16 +3,19 @@
   "title": "Foreman Postgres schema",
   "extractor": {
     "command": [
-      "jq",
-      "-f",
-      ".github/projections/foreman-schema/extract.jq",
-      "factory/foreman/docs/schema/schema.json"
+      "bash",
+      ".github/projections/foreman-schema/extract.sh"
     ],
-    "access": "files",
     "sources": [
-      ".github/projections/foreman-schema/extract.jq",
-      "factory/foreman/docs/schema/schema.json"
+      ".github/projections/foreman-schema/extract.sh",
+      ".github/projections/foreman-schema/extract.jq"
     ]
   },
-  "renderer": "database"
+  "renderer": "database",
+  "execution": {
+    "scope": [
+      "factory/foreman/db/migrations/**",
+      "factory/foreman/scripts/with-temp-db.sh"
+    ]
+  }
 }

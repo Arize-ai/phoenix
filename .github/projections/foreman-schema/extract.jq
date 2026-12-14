@@ -50,7 +50,9 @@ def foreign_keys($table_names):
       data: {columns, principalColumns: .referenced_columns}
     };
 
-(.tables | map(.name)) as $table_names
+# dbmate's bookkeeping table is not part of Foreman's data model.
+.tables |= map(select(.name != "schema_migrations"))
+| (.tables | map(.name)) as $table_names
 | [.tables[] | table_children[]] as $children
 | {
   protocolVersion: 0,
