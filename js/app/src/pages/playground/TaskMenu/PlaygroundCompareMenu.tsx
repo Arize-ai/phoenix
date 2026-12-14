@@ -114,17 +114,19 @@ export function PlaygroundCompareMenu() {
   );
 }
 
-// A Select styles its trigger as a field; Compare is a plain button.
+// A Select styles its trigger as a field (tighter right padding for a chevron
+// and an active field border on hover); Add task is a plain small button.
 const compareSelectCSS = css`
-  button {
+  button[data-size="S"][data-childless="false"] {
     width: auto;
     justify-content: center;
-    gap: var(--global-dimension-size-50);
+    gap: var(--global-dimension-size-100);
+    padding-right: var(--global-dimension-size-100);
 
     &:not([data-disabled="true"]) {
       &[data-pressed],
       &:hover {
-        --button-border-color: var(--button-border-color-hover, inherit);
+        --button-border-color: var(--global-input-field-border-color);
       }
     }
   }
