@@ -1,0 +1,32 @@
+{
+  "name": "foreman",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.19.0",
+    "@chat-adapter/github": "^4.47.0",
+    "@chat-adapter/linear": "^4.47.0",
+    "@chat-adapter/slack": "^4.47.0",
+    "@chat-adapter/state-pg": "^4.47.0",
+    "chat": "^4.47.0",
+    "dbmate": "^2.39.0",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@ts-safeql/eslint-plugin": "^5.4.5",
+    "@types/bun": "^1.4.5",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "tsc -p .",
+    "lint": "scripts/with-temp-db.sh eslint",
+    "db:migrate": "dbmate --migrations-dir db/migrations --no-dump-schema --wait migrate",
+    "db:docs": "scripts/with-temp-db.sh tbls doc -c .tbls.yml --rm-dist",
+    "db:docs:check": "scripts/with-temp-db.sh tbls diff -c .tbls.yml"
+  },
+  "packageManager": "bun@1.4.5"
+}

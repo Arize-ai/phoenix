@@ -1,0 +1,81 @@
+{
+  "name": "postgres",
+  "tables": [
+    {
+      "name": "public.sessions",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "thread_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "agent_session_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sessions_pkey",
+          "def": "CREATE UNIQUE INDEX sessions_pkey ON public.sessions USING btree (thread_id)",
+          "table": "public.sessions",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "sessions_agent_session_id_key",
+          "def": "CREATE UNIQUE INDEX sessions_agent_session_id_key ON public.sessions USING btree (agent_session_id)",
+          "table": "public.sessions",
+          "columns": [
+            "agent_session_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sessions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (thread_id)",
+          "table": "public.sessions",
+          "referenced_table": "",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "sessions_agent_session_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (agent_session_id)",
+          "table": "public.sessions",
+          "referenced_table": "",
+          "columns": [
+            "agent_session_id"
+          ]
+        }
+      ]
+    }
+  ],
+  "driver": {
+    "name": "postgres",
+    "database_version": "PostgreSQL 16.14 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.1.1.101), 64-bit",
+    "meta": {
+      "current_schema": "public",
+      "search_paths": [
+        "postgres",
+        "public"
+      ],
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    }
+  }
+}

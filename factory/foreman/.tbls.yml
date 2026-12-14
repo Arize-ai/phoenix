@@ -1,0 +1,7 @@
+# Data model docs and ER diagram, generated from the migrated schema: bun run db:docs
+dsn: ${TBLS_DSN}
+docPath: docs/schema
+er:
+  format: svg
+exclude:
+  - schema_migrations
