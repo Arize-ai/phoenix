@@ -1,0 +1,12 @@
+{
+  "format": "projections.environment",
+  "version": 0,
+  "prepare": [
+    {
+      "id": "foreman-install",
+      "run": ["bun", "install", "--frozen-lockfile"],
+      "directory": "factory/foreman",
+      "key": ["factory/foreman/bun.lock", "factory/foreman/package.json"]
+    }
+  ]
+}

@@ -38,8 +38,9 @@ bun run start         # serves on PORT (default 3000)
 runs the given command against it. If `DATABASE_URL` is already set, as in CI, it uses that
 database instead.
 
-Pull requests that change the generated schema get a Foreman schema comment
-with the database diff and a link to download the interactive view.
+Pull requests that change the migrations get a Foreman schema comment with the database diff and a
+link to download the interactive view. CI builds the schema from a throwaway Postgres migrated to
+each commit, so no generated schema files are checked in.
 
 ## Deploying
 
