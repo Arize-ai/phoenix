@@ -1,7 +1,7 @@
 # Foreman
 
 A chat bot that gives each Slack, GitHub or Linear thread its own Claude Managed Agents session.
-It runs on Bun, in a container on our own infrastructure, with `Bun.SQL` as the Postgres client.
+It runs on Bun in a distroless container on our own infrastructure, with `Bun.SQL` as the Postgres client.
 
 When someone mentions the bot, it subscribes to that thread. From then on, every message in the
 thread is sent to the thread's agent session. The agent decides whether to answer. When it
@@ -46,7 +46,10 @@ SHA and `latest`. Deploy by SHA, so a rollout names exactly the code it runs.
 
 1. Run the migrations before the new version serves, for example as an init container or a
    pre-deploy job, with the direct (unpooled) database URL:
-   `docker run --rm -e DATABASE_URL=… ghcr.io/arize-ai/phoenix-factory-foreman:<sha> bun run db:migrate`.
+   ```sh
+   docker run --rm -e DATABASE_URL=… ghcr.io/arize-ai/phoenix-factory-foreman:<sha> \
+     node_modules/.bin/dbmate --migrations-dir db/migrations --no-dump-schema --wait migrate
+   ```
    It waits for the database to accept connections.
 2. Run the image with the variables in `.env.example`. The agent and environment live in the
    factory's Managed Agents workspace, so `ANTHROPIC_API_KEY` is a key for that workspace, and
