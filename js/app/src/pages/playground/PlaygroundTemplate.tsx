@@ -61,7 +61,13 @@ export function PlaygroundTemplate({
 
   return (
     <>
-      <Flex direction="row" justifyContent="space-between">
+      <Flex
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        gap="size-100"
+        wrap="wrap"
+      >
         <Flex
           direction="row"
           gap="size-100"
