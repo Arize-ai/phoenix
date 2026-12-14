@@ -75,9 +75,11 @@ export function PlaygroundCompareMenu() {
     matches: contains,
   });
 
+  const buttonLabel = mode === "evaluator" ? "Add evaluator" : "Add task";
+
   return (
     <Select
-      aria-label="Compare"
+      aria-label={buttonLabel}
       size="S"
       value={null}
       isDisabled={isFull || isRunning}
@@ -95,7 +97,7 @@ export function PlaygroundCompareMenu() {
       css={compareSelectCSS}
     >
       <Button size="S" leadingVisual={<Icon svg={<Icons.PlusCircle />} />}>
-        Compare
+        {buttonLabel}
       </Button>
       <Popover placement="bottom end">
         <TaskMenuList
