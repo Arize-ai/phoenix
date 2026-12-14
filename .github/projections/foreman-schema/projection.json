@@ -1,0 +1,18 @@
+{
+  "id": "foreman-schema",
+  "title": "Foreman Postgres schema",
+  "extractor": {
+    "command": [
+      "jq",
+      "-f",
+      ".github/projections/foreman-schema/extract.jq",
+      "factory/foreman/docs/schema/schema.json"
+    ],
+    "access": "files",
+    "sources": [
+      ".github/projections/foreman-schema/extract.jq",
+      "factory/foreman/docs/schema/schema.json"
+    ]
+  },
+  "renderer": "database"
+}

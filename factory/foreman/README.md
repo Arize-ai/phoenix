@@ -38,6 +38,9 @@ bun run start         # serves on PORT (default 3000)
 runs the given command against it. If `DATABASE_URL` is already set, as in CI, it uses that
 database instead.
 
+Pull requests that change the generated schema get a Foreman schema comment
+with the database diff and a link to download the interactive view.
+
 ## Deploying
 
 The [Factory Foreman workflow](../../.github/workflows/factory-foreman.yml) checks each change and,

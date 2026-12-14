@@ -1,0 +1,26 @@
+name: Foreman schema PR comment
+
+on:
+  # zizmor: ignore[dangerous-triggers] The pinned workflow compares saved extractions without checking out the triggering commit.
+  workflow_run:
+    workflows: [Foreman schema projection]
+    types: [completed]
+
+concurrency:
+  group: foreman-schema-comment-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.conclusion == 'success'
+    uses: githubnext/projections/.github/workflows/pull-request.yml@c0d19fff983fc14f23d59643c0fb99c5ca608dd9 # v0.6.0
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    with:
+      artifact-name: foreman-projections
+      snapshots-branch: foreman-projections-snapshots
+      html: true
