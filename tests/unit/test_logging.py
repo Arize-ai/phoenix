@@ -1,0 +1,110 @@
+import io
+import json
+import logging
+from collections.abc import Callable, Iterator
+from types import SimpleNamespace
+
+import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.trace import Span, format_span_id, format_trace_id
+
+from phoenix.config import LoggingMode
+from phoenix.logging import _config as logging_config
+from phoenix.logging import setup_logging
+from phoenix.server.telemetry import bind_server_span
+from phoenix.settings import Settings
+from phoenix.tracers import detached_otel_context
+
+
+@pytest.fixture
+def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[[], None]], str]]:
+    """Run ``setup_logging``, call the given function, and return what reached stdout."""
+    root_logger = logging.getLogger()
+    saved_handlers = list(root_logger.handlers)
+    saved_levels = {name: logging.getLogger(name).level for name in ("", "phoenix", "sqlalchemy")}
+    stop_listeners: list[Callable[[], None]] = []
+    monkeypatch.setattr(logging_config, "atexit", SimpleNamespace(register=stop_listeners.append))
+
+    def run(log_records: Callable[[], None]) -> str:
+        captured_stdout = io.StringIO()
+        monkeypatch.setattr(logging_config, "stdout", captured_stdout)
+        setup_logging()
+        log_records()
+        for stop_listener in stop_listeners:
+            stop_listener()
+        return captured_stdout.getvalue()
+
+    yield run
+
+    root_logger.handlers[:] = saved_handlers
+    for name, level in saved_levels.items():
+        logging.getLogger(name).setLevel(level)
+
+
+def _log_inside_and_outside_server_spans(
+    *,
+    server_provider: TracerProvider,
+    other_provider: TracerProvider,
+) -> tuple[Span, Span]:
+    test_logger = logging.getLogger("phoenix.test_logging")
+    test_logger.info("outside any span")
+    with server_provider.get_tracer("fastapi").start_as_current_span("GET /test") as http_span:
+        with bind_server_span(http_span, server_provider), detached_otel_context():
+            with other_provider.get_tracer("openinference").start_as_current_span("agent"):
+                test_logger.info("inside bound server span")
+    with other_provider.get_tracer("openinference").start_as_current_span("agent"):
+        test_logger.info("inside other tracing plane")
+    with server_provider.get_tracer("daemon").start_as_current_span("job") as daemon_span:
+        test_logger.info("inside unbound server span")
+    return http_span, daemon_span
+
+
+@pytest.mark.parametrize("logging_mode", list(LoggingMode))
+def test_setup_logging_adds_server_span_ids_across_the_queue(
+    logging_mode: LoggingMode,
+    monkeypatch: pytest.MonkeyPatch,
+    run_logging: Callable[[Callable[[], None]], str],
+) -> None:
+    monkeypatch.setattr(Settings, "logging_mode", logging_mode)
+    monkeypatch.setattr(Settings, "logging_level", logging.INFO)
+    server_provider, other_provider = TracerProvider(), TracerProvider()
+    spans: list[Span] = []
+
+    def log_records() -> None:
+        spans.extend(
+            _log_inside_and_outside_server_spans(
+                server_provider=server_provider, other_provider=other_provider
+            )
+        )
+
+    output = run_logging(log_records)
+    http_span, daemon_span = spans
+
+    ids_by_message: dict[str, tuple[str, str] | None] = {}
+    for line in output.splitlines():
+        match logging_mode:
+            case LoggingMode.STRUCTURED:
+                record = json.loads(line)
+                trace_id, span_id = record.get("trace_id"), record.get("span_id")
+                message = record["message"]
+                ids_by_message[message] = (trace_id, span_id) if trace_id else None
+            case LoggingMode.DEFAULT:
+                prefix, _, message = line.partition(": ")
+                if "[trace_id=" in prefix:
+                    correlation = prefix.split("[", 1)[1].rstrip("]")
+                    trace_part, span_part = correlation.split(" ")
+                    ids_by_message[message] = (
+                        trace_part.removeprefix("trace_id="),
+                        span_part.removeprefix("span_id="),
+                    )
+                else:
+                    ids_by_message[message] = None
+
+    def expected_ids(span: Span) -> tuple[str, str]:
+        span_context = span.get_span_context()
+        return format_trace_id(span_context.trace_id), format_span_id(span_context.span_id)
+
+    assert ids_by_message["outside any span"] is None
+    assert ids_by_message["inside bound server span"] == expected_ids(http_span)
+    assert ids_by_message["inside other tracing plane"] is None
+    assert ids_by_message["inside unbound server span"] == expected_ids(daemon_span)

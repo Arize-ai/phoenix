@@ -4,54 +4,45 @@ import logging.config
 import logging.handlers
 import queue
 from sys import stderr, stdout
+from typing import Final
 
 from typing_extensions import assert_never
 
 from phoenix.config import LoggingMode
-from phoenix.logging._filter import NonErrorFilter
+from phoenix.logging._filter import NonErrorFilter, ServerSpanCorrelationFilter
 from phoenix.settings import Settings
 
-from ._formatter import PhoenixJSONFormatter
+from ._formatter import PhoenixJSONFormatter, PhoenixTextFormatter
+
+_JSON_FMT_KEYS: Final[dict[str, str]] = {
+    "level": "levelname",
+    "message": "message",
+    "timestamp": "timestamp",
+    "logger": "name",
+    "module": "module",
+    "function": "funcName",
+    "line": "lineno",
+    "thread_name": "threadName",
+}
 
 
 def setup_logging() -> None:
     """
-    Configures logging for the specified logging mode.
+    Routes all logs through stdout and stderr, as text or as JSON per the logging mode.
     """
-    logging_mode = Settings.logging_mode
-    if logging_mode is LoggingMode.DEFAULT:
-        _set_up_default_logging()
-    elif logging_mode is LoggingMode.STRUCTURED:
-        _set_up_structured_logging()
-    else:
-        assert_never(logging_mode)
-
-
-def _set_up_default_logging() -> None:
-    logger = logging.getLogger("phoenix")
-    logger.setLevel(Settings.logging_level)
-    db_logger = logging.getLogger("sqlalchemy")
-    db_logger.setLevel(Settings.db_logging_level)
-    logger.info("Default logging ready")
-
-
-def _set_up_structured_logging() -> None:
     logging.getLogger("phoenix").setLevel(Settings.logging_level)
     logging.getLogger("sqlalchemy").setLevel(Settings.db_logging_level)
     root_logger = logging.getLogger()
     root_logger.setLevel(Settings.logging_level)
 
-    fmt_keys = {
-        "level": "levelname",
-        "message": "message",
-        "timestamp": "timestamp",
-        "logger": "name",
-        "module": "module",
-        "function": "funcName",
-        "line": "lineno",
-        "thread_name": "threadName",
-    }
-    formatter = PhoenixJSONFormatter(fmt_keys=fmt_keys)
+    formatter: logging.Formatter
+    logging_mode = Settings.logging_mode
+    if logging_mode is LoggingMode.DEFAULT:
+        formatter = PhoenixTextFormatter()
+    elif logging_mode is LoggingMode.STRUCTURED:
+        formatter = PhoenixJSONFormatter(fmt_keys=_JSON_FMT_KEYS)
+    else:
+        assert_never(logging_mode)
 
     stdout_handler = logging.StreamHandler(stdout)
     stdout_handler.setFormatter(formatter)
@@ -62,10 +53,12 @@ def _set_up_structured_logging() -> None:
     stderr_handler.setLevel(logging.WARNING)
 
     log_queue = queue.Queue()  # type:ignore
-    root_logger.addHandler(logging.handlers.QueueHandler(log_queue))
+    queue_handler = logging.handlers.QueueHandler(log_queue)
+    queue_handler.addFilter(ServerSpanCorrelationFilter())
+    root_logger.addHandler(queue_handler)
     queue_listener = logging.handlers.QueueListener(
         log_queue, stdout_handler, stderr_handler, respect_handler_level=True
     )
     queue_listener.start()
     atexit.register(queue_listener.stop)
-    logging.getLogger("phoenix").info("Structured logging ready")
+    logging.getLogger("phoenix").info("Logging ready")

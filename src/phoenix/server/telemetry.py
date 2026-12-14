@@ -70,6 +70,7 @@ from opentelemetry.trace import (
     Link,
     NoOpTracerProvider,
     Span,
+    SpanContext,
     SpanKind,
     Status,
     StatusCode,
@@ -362,6 +363,27 @@ def resolve_server_parent_context(
         return trace.set_span_in_context(binding.span, otel_context.Context())
     if registry is not None and registry.contains(ambient_span):
         return trace.set_span_in_context(ambient_span, otel_context.Context())
+    return None
+
+
+def get_server_span_context() -> SpanContext | None:
+    """Return the span context of the active server-instrumentation span, if any.
+
+    Applies the selection rule of ``resolve_server_parent_context`` without knowing the
+    tracer provider in advance, so spans from other tracing planes are never returned.
+    """
+    if (binding := _CURRENT_SERVER_SPAN.get()) is not None:
+        resolved = resolve_server_parent_context(binding.tracer_provider)
+        if resolved is None:
+            return None
+        return trace.get_current_span(resolved).get_span_context()
+    ambient_span = trace.get_current_span()
+    if not ambient_span.get_span_context().is_valid:
+        return None
+    with _SPAN_REGISTRIES_LOCK:
+        registries = list(_SPAN_REGISTRIES.values())
+    if any(registry.contains(ambient_span) for registry in registries):
+        return ambient_span.get_span_context()
     return None
 
 
