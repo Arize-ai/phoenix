@@ -11,12 +11,12 @@
         "@chat-adapter/slack": "^4.47.0",
         "@chat-adapter/state-pg": "^4.47.0",
         "chat": "^4.47.0",
-        "dbmate": "^2.39.0",
         "hono": "^5.0.1",
       },
       "devDependencies": {
         "@ts-safeql/eslint-plugin": "^5.4.5",
         "@types/bun": "^1.4.5",
+        "dbmate": "^2.39.0",
         "eslint": "^10.16.0",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.75.0",

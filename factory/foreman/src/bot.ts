@@ -31,6 +31,6 @@ function configuredAdapters(): Record<string, Adapter> {
 export const bot = new Chat({
   userName: env.FOREMAN_BOT_USERNAME ?? "foreman",
   adapters: configuredAdapters(),
-  state: createPostgresState({ url: env.DATABASE_URL }),
+  state: createPostgresState({ url: env.DATABASE_URL, autoCreateSchema: false }),
   concurrency: "queue",
 });

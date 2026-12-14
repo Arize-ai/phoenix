@@ -1,7 +1,8 @@
 name: Factory Foreman
 
-# Checks factory/foreman and publishes its image to GHCR on each merge to main, tagged with the
-# commit SHA and latest. Factory Sync applies its agent and environment with the rest of factory/.
+# Checks factory/foreman and, on each merge to main, publishes its service and migration images to
+# GHCR, both tagged with the commit SHA. Factory Sync applies its agent and environment with the
+# rest of factory/.
 on:
   pull_request:
     paths: [factory/foreman/**, .github/workflows/factory-foreman.yml]
@@ -11,9 +12,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  IMAGE: ghcr.io/arize-ai/phoenix-factory-foreman
 
 jobs:
   check:
@@ -43,20 +41,23 @@ jobs:
       - run: bun run typecheck
       - name: Lint, with SafeQL checking every query against the migrated schema
         run: bun run lint
-      - uses: k1LoW/setup-tbls@f25e3d013a596865b2db90dac7ee19e9f15b5780 # v1.4.0
-      - name: Fail if docs/schema is out of date with the migrations
-        run: bun run db:docs:check
 
   image:
     needs: check
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: service
+            image: ghcr.io/arize-ai/phoenix-factory-foreman
+          - target: migrate
+            image: ghcr.io/arize-ai/phoenix-factory-foreman-migrate
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
-    # Publishes run one at a time, in order, so latest always ends on the newest commit.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'factory-foreman-publish' || format('factory-foreman-{0}', github.ref) }}
+      group: factory-foreman-${{ matrix.target }}-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -72,12 +73,11 @@ jobs:
       - uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
         with:
           context: factory/foreman
+          target: ${{ matrix.target }}
           push: ${{ github.event_name == 'push' }}
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+          tags: ${{ matrix.image }}:${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha,scope=factory-foreman
-          cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=factory-foreman,mode=max' || '' }}
+          cache-from: type=gha,scope=factory-foreman-${{ matrix.target }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,scope=factory-foreman-{0},mode=max', matrix.target) || '' }}

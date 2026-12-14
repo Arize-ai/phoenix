@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run a command against a freshly migrated, throwaway Postgres.
-# Exports DATABASE_URL, SAFEQL_DATABASE_URL and TBLS_DSN for the command.
+# Exports DATABASE_URL and SAFEQL_DATABASE_URL for the command.
 # If DATABASE_URL is already set (as in CI, with a service container), it is migrated and used instead.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,6 +14,6 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   export DATABASE_URL="postgres://postgres@127.0.0.1:$port/postgres?sslmode=disable"
 fi
 
-export SAFEQL_DATABASE_URL="$DATABASE_URL" TBLS_DSN="$DATABASE_URL"
+export SAFEQL_DATABASE_URL="$DATABASE_URL"
 bun x dbmate --migrations-dir db/migrations --no-dump-schema --wait up >/dev/null
 "$@"
