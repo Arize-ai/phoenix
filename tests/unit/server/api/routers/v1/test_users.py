@@ -6,6 +6,7 @@ from secrets import token_hex
 from typing import AsyncIterator
 
 import httpx2
+import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import SecretStr
@@ -27,6 +28,7 @@ from phoenix.server.types import (
     UserId,
 )
 from tests.unit.conftest import TestBulkInserter, patch_grpc_server
+from tests.unit.graphql import AsyncGraphQLClient
 
 
 @contextlib.asynccontextmanager
@@ -134,3 +136,54 @@ class TestDeleteUser:
                 assert await session.get(models.User, member.id) is None
                 for token_id in token_ids:
                     assert await session.get(token_id.table, int(token_id)) is None, token_id
+
+
+@pytest.mark.parametrize(
+    "method,url",
+    [
+        ("GET", "v1/users"),
+        ("POST", "v1/users"),
+        ("DELETE", f"v1/users/{GlobalID('User', '1')}"),
+    ],
+)
+async def test_user_management_routes_are_forbidden_when_auth_is_disabled(
+    method: str,
+    url: str,
+    httpx_client: httpx2.AsyncClient,
+) -> None:
+    response = await httpx_client.request(
+        method,
+        url,
+        json={
+            "user": {
+                "email": "forbidden@example.com",
+                "username": "forbidden",
+                "role": "MEMBER",
+                "auth_method": "LOCAL",
+                "password": "forbidden-password",
+            }
+        },
+    )
+    assert response.status_code == 403
+    assert "authentication" in response.text.lower()
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        'mutation { patchViewer(input: {newUsername: "forbidden"}) { __typename } }',
+        (
+            "mutation { revokeOAuth2Grant(input: {id: "
+            f'"{GlobalID("OAuth2Grant", "1")}"'
+            "}) { grantId } }"
+        ),
+    ],
+)
+async def test_graphql_account_mutations_are_forbidden_when_auth_is_disabled(
+    mutation: str,
+    gql_client: AsyncGraphQLClient,
+) -> None:
+    response = await gql_client.execute(query=mutation)
+    assert response.data is None
+    assert response.errors
+    assert response.errors[0].message == "Authentication must be enabled to perform this operation"
