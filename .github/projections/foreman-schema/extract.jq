@@ -29,7 +29,8 @@ def constraint_entity($table; $type):
 
 def table_children:
   (.name | table_id) as $table
-  | (.constraints // []) as $constraints
+  # Postgres 18 also reports each NOT NULL column as a constraint; columns already carry nullable.
+  | ((.constraints // []) | map(select(.type != "n"))) as $constraints
   | [
       (.columns[] | column_entity($table)),
       ($constraints[] | constraint_entity($table; (.type | ascii_downcase | gsub(" "; "-")))),
@@ -51,7 +52,7 @@ def foreign_keys($table_names):
     };
 
 # dbmate's bookkeeping table is not part of Foreman's data model.
-.tables |= map(select(.name != "schema_migrations"))
+.tables |= map(select(.name != "public.schema_migrations"))
 | (.tables | map(.name)) as $table_names
 | [.tables[] | table_children[]] as $children
 | {
