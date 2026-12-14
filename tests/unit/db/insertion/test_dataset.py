@@ -1,7 +1,10 @@
 from datetime import datetime, timezone
+from typing import Any
 
 import pytest
-from sqlalchemy import insert, select, update
+from sqlalchemy import event, insert, select, update
+from sqlalchemy.engine import Connection, ExecutionContext
+from sqlalchemy.sql.dml import Insert
 from strawberry.relay import GlobalID
 
 from phoenix.db import models
@@ -405,6 +408,60 @@ async def test_bulk_assign_examples_to_splits_handles_duplicates(
         )
         all_assignments = result.scalars().all()
         assert len(all_assignments) == 1
+
+
+async def test_add_dataset_examples_bulk_inserts_new_examples(
+    db: DbSessionFactory,
+) -> None:
+    examples = _hash_examples(
+        [ExampleContent(input={"x": i}, output={"y": i}, external_id=f"ex-{i}") for i in range(5)]
+    )
+    insert_counts = {
+        models.DatasetExample.__tablename__: 0,
+        models.DatasetExampleRevision.__tablename__: 0,
+    }
+
+    def count_inserts(
+        _connection: Connection,
+        _cursor: Any,
+        _statement: str,
+        _parameters: Any,
+        context: ExecutionContext,
+        _executemany: bool,
+    ) -> None:
+        if context.compiled is not None and isinstance(
+            statement := context.compiled.statement, Insert
+        ):
+            table_name = getattr(statement.table, "name", None)
+            if table_name in insert_counts:
+                insert_counts[table_name] += 1
+
+    async with db() as session:
+        bind = session.get_bind()
+        event.listen(bind, "before_cursor_execute", count_inserts)
+        try:
+            await add_dataset_examples(
+                session=session,
+                examples=examples,
+                name="bulk-insert",
+                action=DatasetAction.CREATE,
+            )
+        finally:
+            event.remove(bind, "before_cursor_execute", count_inserts)
+    assert insert_counts == {
+        models.DatasetExample.__tablename__: 1,
+        models.DatasetExampleRevision.__tablename__: 1,
+    }
+
+    async with db() as session:
+        rows = await session.execute(
+            select(models.DatasetExample.external_id, models.DatasetExampleRevision.input).join(
+                models.DatasetExampleRevision
+            )
+        )
+        assert {external_id: input["x"] for external_id, input in rows} == {
+            f"ex-{i}": i for i in range(5)
+        }
 
 
 async def test_add_dataset_examples_returns_update_counts(
