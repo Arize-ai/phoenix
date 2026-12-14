@@ -21,10 +21,8 @@ if TYPE_CHECKING:
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 from uvicorn import Config, Server
-from uvicorn.config import LOGGING_CONFIG
 
 from phoenix.config import (
-    LoggingMode,
     TLSConfigVerifyClient,
     app_auth_kwargs,
     get_env_allow_external_resources,
@@ -356,13 +354,7 @@ def run(args: Namespace) -> None:
         email_sender = email_sender_from_env()
 
         if args.debug:
-            phoenix_logger = logging.getLogger("phoenix")
-            phoenix_logger.setLevel(logging.DEBUG)
-            handler = logging.StreamHandler()
-            handler.setFormatter(
-                logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-            )
-            phoenix_logger.addHandler(handler)
+            logging.getLogger("phoenix").setLevel(logging.DEBUG)
 
         app = create_app(
             server_telemetry=server_telemetry,
@@ -394,7 +386,7 @@ def run(args: Namespace) -> None:
             port=port,
             root_path=host_root_path,
             log_level=Settings.logging_level,
-            log_config=None if Settings.logging_mode is LoggingMode.STRUCTURED else LOGGING_CONFIG,
+            log_config=None,
         )
 
         if tls_enabled_for_http:
