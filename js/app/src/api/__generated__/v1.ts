@@ -2544,7 +2544,841 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    "project.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project created */
+        post: operations["projectCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project updated */
+        post: operations["projectUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project deleted */
+        post: operations["projectDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset created */
+        post: operations["datasetCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset updated */
+        post: operations["datasetUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset deleted */
+        post: operations["datasetDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset version created */
+        post: operations["datasetVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Experiment created */
+        post: operations["experimentCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Experiment updated */
+        post: operations["experimentUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "experiment.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Experiment deleted */
+        post: operations["experimentDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt created */
+        post: operations["promptCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt updated */
+        post: operations["promptUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt deleted */
+        post: operations["promptDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt version created */
+        post: operations["promptVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt version tag created */
+        post: operations["promptVersionTagCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt version tag updated */
+        post: operations["promptVersionTagUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "prompt_version_tag.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prompt version tag deleted */
+        post: operations["promptVersionTagDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision created */
+        post: operations["decisionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision updated */
+        post: operations["decisionUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision deleted */
+        post: operations["decisionDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision version created */
+        post: operations["decisionVersionCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision version tag created */
+        post: operations["decisionVersionTagCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision version tag updated */
+        post: operations["decisionVersionTagUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "decision_version_tag.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decision version tag deleted */
+        post: operations["decisionVersionTagDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluator created */
+        post: operations["evaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluator updated */
+        post: operations["evaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluator deleted */
+        post: operations["evaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project evaluator created */
+        post: operations["projectEvaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project evaluator updated */
+        post: operations["projectEvaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "project_evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project evaluator deleted */
+        post: operations["projectEvaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset evaluator created */
+        post: operations["datasetEvaluatorCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset evaluator updated */
+        post: operations["datasetEvaluatorUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "dataset_evaluator.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dataset evaluator deleted */
+        post: operations["datasetEvaluatorDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annotation config created */
+        post: operations["annotationConfigCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annotation config updated */
+        post: operations["annotationConfigUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "annotation_config.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annotation config deleted */
+        post: operations["annotationConfigDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User created */
+        post: operations["userCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User updated */
+        post: operations["userUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User deleted */
+        post: operations["userDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user_api_key.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User api key created */
+        post: operations["userApiKeyCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "user_api_key.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** User api key deleted */
+        post: operations["userApiKeyDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "system_api_key.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** System api key created */
+        post: operations["systemApiKeyCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "system_api_key.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** System api key deleted */
+        post: operations["systemApiKeyDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Custom model provider created */
+        post: operations["customModelProviderCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Custom model provider updated */
+        post: operations["customModelProviderUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "custom_model_provider.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Custom model provider deleted */
+        post: operations["customModelProviderDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.created": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sandbox config created */
+        post: operations["sandboxConfigCreated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.updated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sandbox config updated */
+        post: operations["sandboxConfigUpdated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "sandbox_config.deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sandbox config deleted */
+        post: operations["sandboxConfigDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /** AddDatasetLabelToDatasetResponseBody */
@@ -2685,6 +3519,30 @@ export interface components {
         AnnotateTracesResponseBody: {
             /** Data */
             data: components["schemas"]["InsertedTraceAnnotation"][];
+        };
+        /**
+         * AnnotationConfigEvent
+         * @description An annotation config was created, updated, or deleted.
+         */
+        AnnotationConfigEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "annotation_config.created" | "annotation_config.updated" | "annotation_config.deleted";
+            /** Data */
+            data: components["schemas"]["CategoricalAnnotationConfig"] | components["schemas"]["ContinuousAnnotationConfig"] | components["schemas"]["FreeformAnnotationConfig"];
         };
         /** AnnotationResult */
         AnnotationResult: {
@@ -3868,6 +4726,31 @@ export interface components {
             updated_at: string;
         };
         /**
+         * CustomModelProviderEvent
+         * @description A custom model provider was created, updated, or deleted.
+         *
+         *     The payload never contains the provider's credentials.
+         */
+        CustomModelProviderEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "custom_model_provider.created" | "custom_model_provider.updated" | "custom_model_provider.deleted";
+            data: components["schemas"]["CustomModelProvider"];
+        };
+        /**
          * CustomProviderModelSelection
          * @description Chat against a stored custom provider record.
          */
@@ -3947,6 +4830,29 @@ export interface components {
              */
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[] | null;
         };
+        /**
+         * DatasetEvaluatorEvent
+         * @description A dataset evaluator was created, updated, or deleted.
+         */
+        DatasetEvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset_evaluator.created" | "dataset_evaluator.updated" | "dataset_evaluator.deleted";
+            data: components["schemas"]["DatasetEvaluator"];
+        };
         /** DatasetEvaluatorResponseBody */
         DatasetEvaluatorResponseBody: {
             data: components["schemas"]["DatasetEvaluator"];
@@ -3957,6 +4863,29 @@ export interface components {
             data: components["schemas"]["DatasetEvaluator"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * DatasetEvent
+         * @description A dataset was created, updated, or deleted.
+         */
+        DatasetEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset.created" | "dataset.updated" | "dataset.deleted";
+            data: components["schemas"]["Dataset"];
         };
         /** DatasetExample */
         DatasetExample: {
@@ -4055,6 +4984,29 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * DatasetVersionEvent
+         * @description A dataset version was created because examples were added, changed, or removed.
+         */
+        DatasetVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "dataset_version.created";
+            data: components["schemas"]["DatasetVersion"];
         };
         /** DatasetWithExampleCount */
         DatasetWithExampleCount: {
@@ -4201,6 +5153,29 @@ export interface components {
             scoring_config: components["schemas"]["DecisionScoringConfig"];
             /** Output Configs */
             output_configs: (components["schemas"]["CategoricalAnnotationConfigData"] | components["schemas"]["ContinuousAnnotationConfigData"] | components["schemas"]["FreeformAnnotationConfigData"])[];
+        };
+        /**
+         * DecisionEvent
+         * @description A decision was created, updated, or deleted.
+         */
+        DecisionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision.created" | "decision.updated" | "decision.deleted";
+            data: components["schemas"]["Decision"];
         };
         /**
          * DecisionJsonState
@@ -4429,6 +5404,29 @@ export interface components {
              */
             custom_provider_id?: string | null;
         };
+        /**
+         * DecisionVersionEvent
+         * @description A decision version was created.
+         */
+        DecisionVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "decision_version.created";
+            data: components["schemas"]["DecisionVersion"];
+        };
         /** DecisionVersionSelector */
         DecisionVersionSelector: {
             /**
@@ -4469,6 +5467,29 @@ export interface components {
              * @description The tag's description. When moving an existing tag, null keeps its own.
              */
             description?: string | null;
+        };
+        /**
+         * DecisionVersionTagEvent
+         * @description A decision version tag was created, moved to another version, or deleted.
+         */
+        DecisionVersionTagEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision_version_tag.created" | "decision_version_tag.updated" | "decision_version_tag.deleted";
+            data: components["schemas"]["DecisionVersionTag"];
         };
         /** DeleteAnnotationConfigResponseBody */
         DeleteAnnotationConfigResponseBody: {
@@ -4641,6 +5662,30 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * EvaluatorEvent
+         * @description An evaluator was created, updated, or deleted.
+         */
+        EvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "evaluator.created" | "evaluator.updated" | "evaluator.deleted";
+            /** Data */
+            data: components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"];
+        };
         /** Experiment */
         Experiment: {
             /**
@@ -4735,6 +5780,29 @@ export interface components {
              * @description Explanation of the evaluation result
              */
             explanation?: string | null;
+        };
+        /**
+         * ExperimentEvent
+         * @description An experiment was created, updated, or deleted.
+         */
+        ExperimentEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "experiment.created" | "experiment.updated" | "experiment.deleted";
+            data: components["schemas"]["Experiment"];
         };
         /** ExperimentRun */
         ExperimentRun: {
@@ -6236,6 +7304,29 @@ export interface components {
              */
             evaluation_delay_seconds: number;
         };
+        /**
+         * ProjectEvaluatorEvent
+         * @description A project evaluator was created, updated, or deleted.
+         */
+        ProjectEvaluatorEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "project_evaluator.created" | "project_evaluator.updated" | "project_evaluator.deleted";
+            data: components["schemas"]["ProjectEvaluator"];
+        };
         /** ProjectEvaluatorResponseBody */
         ProjectEvaluatorResponseBody: {
             data: components["schemas"]["ProjectEvaluator"];
@@ -6246,6 +7337,29 @@ export interface components {
             data: components["schemas"]["ProjectEvaluator"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * ProjectEvent
+         * @description A project was created, updated, or deleted.
+         */
+        ProjectEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "project.created" | "project.updated" | "project.deleted";
+            data: components["schemas"]["Project"];
         };
         /** ProjectRetentionPolicyData */
         ProjectRetentionPolicyData: {
@@ -6506,6 +7620,29 @@ export interface components {
             extra_body?: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * PromptEvent
+         * @description A prompt was created, updated, or deleted.
+         */
+        PromptEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt.created" | "prompt.updated" | "prompt.deleted";
+            data: components["schemas"]["Prompt"];
         };
         /** PromptFireworksInvocationParameters */
         PromptFireworksInvocationParameters: {
@@ -7072,6 +8209,29 @@ export interface components {
              */
             custom_provider_id?: string | null;
         };
+        /**
+         * PromptVersionEvent
+         * @description A prompt version was created.
+         */
+        PromptVersionEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "prompt_version.created";
+            data: components["schemas"]["PromptVersion"];
+        };
         /** PromptVersionSelector */
         PromptVersionSelector: {
             /**
@@ -7103,6 +8263,29 @@ export interface components {
             name: components["schemas"]["Identifier"];
             /** Description */
             description?: string | null;
+        };
+        /**
+         * PromptVersionTagEvent
+         * @description A prompt version tag was created, moved to another version, or deleted.
+         */
+        PromptVersionTagEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt_version_tag.created" | "prompt_version_tag.updated" | "prompt_version_tag.deleted";
+            data: components["schemas"]["PromptVersionTag"];
         };
         /** PromptVersionUIContext */
         PromptVersionUIContext: {
@@ -7246,6 +8429,29 @@ export interface components {
              * @description Whether code evaluators can be created or deployed in it now: the configuration and its provider are both enabled.
              */
             is_usable: boolean;
+        };
+        /**
+         * SandboxConfigEvent
+         * @description A sandbox config was created, updated, or deleted.
+         */
+        SandboxConfigEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "sandbox_config.created" | "sandbox_config.updated" | "sandbox_config.deleted";
+            data: components["schemas"]["SandboxConfig"];
         };
         /** SandboxConfigsResponseBody */
         SandboxConfigsResponseBody: {
@@ -7949,6 +9155,29 @@ export interface components {
         SubmitAgentSessionToolOutputsResponseBody: {
             data: components["schemas"]["PhoenixUIMessage"];
         };
+        /**
+         * SystemApiKeyEvent
+         * @description A system API key was created or deleted. The payload never contains the key itself.
+         */
+        SystemApiKeyEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "system_api_key.created" | "system_api_key.deleted";
+            data: components["schemas"]["ApiKey"];
+        };
         /** TextContentPart */
         TextContentPart: {
             /**
@@ -8637,6 +9866,53 @@ export interface components {
             /** Expires At */
             expires_at?: string | null;
             user: components["schemas"]["ApiKeyUser"];
+        };
+        /**
+         * UserApiKeyEvent
+         * @description A user API key was created or deleted. The payload never contains the key itself.
+         */
+        UserApiKeyEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user_api_key.created" | "user_api_key.deleted";
+            data: components["schemas"]["UserApiKey"];
+        };
+        /**
+         * UserEvent
+         * @description A user was created, updated, or deleted.
+         */
+        UserEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user.created" | "user.updated" | "user.deleted";
+            /** Data */
+            data: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
         };
         /** ValidationError */
         ValidationError: {
@@ -18594,6 +19870,1427 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
+            };
+        };
+    };
+    projectCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetVersionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    experimentDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    promptVersionTagDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromptVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decisionVersionTagDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    projectEvaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    datasetEvaluatorDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    annotationConfigDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotationConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userApiKeyCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserApiKeyEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    userApiKeyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserApiKeyEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    systemApiKeyCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemApiKeyEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    systemApiKeyDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemApiKeyEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customModelProviderDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomModelProviderEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigCreated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigUpdated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sandboxConfigDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SandboxConfigEvent"];
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

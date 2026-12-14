@@ -216,6 +216,17 @@ class CustomModelProvider(TypedDict):
     description: NotRequired[str]
 
 
+class CustomModelProviderEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "custom_model_provider.created",
+        "custom_model_provider.updated",
+        "custom_model_provider.deleted",
+    ]
+    data: CustomModelProvider
+
+
 class CustomProviderModelSelection(TypedDict):
     providerType: Literal["custom"]
     providerId: str
@@ -236,6 +247,13 @@ class Dataset(TypedDict):
     created_at: str
     updated_at: str
     example_count: int
+
+
+class DatasetEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["dataset.created", "dataset.updated", "dataset.deleted"]
+    data: Dataset
 
 
 class DatasetExampleSource(TypedDict):
@@ -272,6 +290,13 @@ class DatasetVersion(TypedDict):
     description: Optional[str]
     metadata: Mapping[str, Any]
     created_at: datetime
+
+
+class DatasetVersionEvent(TypedDict):
+    type: Literal["dataset_version.created"]
+    id: str
+    timestamp: str
+    data: DatasetVersion
 
 
 class DatasetWithExampleCount(TypedDict):
@@ -381,6 +406,13 @@ class ExperimentEvaluationResult(TypedDict):
     label: NotRequired[str]
     score: NotRequired[float]
     explanation: NotRequired[str]
+
+
+class ExperimentEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["experiment.created", "experiment.updated", "experiment.deleted"]
+    data: Experiment
 
 
 class ExperimentRun(TypedDict):
@@ -659,6 +691,15 @@ class ProjectEvaluator(TypedDict):
     evaluation_delay_seconds: int
 
 
+class ProjectEvaluatorEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "project_evaluator.created", "project_evaluator.updated", "project_evaluator.deleted"
+    ]
+    data: ProjectEvaluator
+
+
 class ProjectEvaluatorResponseBody(TypedDict):
     data: ProjectEvaluator
 
@@ -666,6 +707,13 @@ class ProjectEvaluatorResponseBody(TypedDict):
 class ProjectEvaluatorsResponseBody(TypedDict):
     data: Sequence[ProjectEvaluator]
     next_cursor: Optional[str]
+
+
+class ProjectEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["project.created", "project.updated", "project.deleted"]
+    data: Project
 
 
 class ProjectRetentionPolicyData(TypedDict):
@@ -753,6 +801,13 @@ class PromptDeepSeekInvocationParametersContent(TypedDict):
     stop: NotRequired[Sequence[str]]
     reasoning_effort: NotRequired[Literal["none", "minimal", "low", "medium", "high", "xhigh"]]
     extra_body: NotRequired[Mapping[str, Any]]
+
+
+class PromptEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["prompt.created", "prompt.updated", "prompt.deleted"]
+    data: Prompt
 
 
 class PromptFireworksInvocationParametersContent(TypedDict):
@@ -926,6 +981,15 @@ class PromptVersionTag(PromptVersionTagData):
     prompt_version_id: NotRequired[str]
 
 
+class PromptVersionTagEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "prompt_version_tag.created", "prompt_version_tag.updated", "prompt_version_tag.deleted"
+    ]
+    data: PromptVersionTag
+
+
 class PromptVersionUIContext(TypedDict):
     type: Literal["prompt_version"]
     promptNodeId: str
@@ -977,6 +1041,13 @@ class SandboxConfig(TypedDict):
     language: Literal["PYTHON", "TYPESCRIPT"]
     backend_type: str
     is_usable: bool
+
+
+class SandboxConfigEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["sandbox_config.created", "sandbox_config.updated", "sandbox_config.deleted"]
+    data: SandboxConfig
 
 
 class SandboxConfigsResponseBody(TypedDict):
@@ -1149,6 +1220,13 @@ class StepStartUIPart(TypedDict):
 class SubagentsContext(TypedDict):
     type: Literal["subagents"]
     enabled: bool
+
+
+class SystemApiKeyEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["system_api_key.created", "system_api_key.deleted"]
+    data: ApiKey
 
 
 class TextContentPart(TypedDict):
@@ -1373,6 +1451,20 @@ class UserApiKey(TypedDict):
     user: ApiKeyUser
     description: NotRequired[str]
     expires_at: NotRequired[str]
+
+
+class UserApiKeyEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["user_api_key.created", "user_api_key.deleted"]
+    data: UserApiKey
+
+
+class UserEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["user.created", "user.updated", "user.deleted"]
+    data: Union[LocalUser, OAuth2User, LDAPUser]
 
 
 class ValidationError(TypedDict):
@@ -1872,6 +1964,13 @@ class DecisionEvaluatorDecisionInput(TypedDict):
     selector: DecisionVersionSelector
 
 
+class DecisionEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["decision.created", "decision.updated", "decision.deleted"]
+    data: Decision
+
+
 class DecisionScoringConfig(TypedDict):
     questions: NotRequired[Mapping[str, Union[PredicateScoring, ChoiceScoring, ScaleScoring]]]
 
@@ -1947,6 +2046,13 @@ class DecisionVersionData(TypedDict):
     custom_provider_id: NotRequired[str]
 
 
+class DecisionVersionEvent(TypedDict):
+    type: Literal["decision_version.created"]
+    id: str
+    timestamp: str
+    data: DecisionVersion
+
+
 class DecisionVersionTag(TypedDict):
     id: str
     name: str
@@ -1957,6 +2063,17 @@ class DecisionVersionTag(TypedDict):
 class DecisionVersionTagData(TypedDict):
     name: str
     description: NotRequired[str]
+
+
+class DecisionVersionTagEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "decision_version_tag.created",
+        "decision_version_tag.updated",
+        "decision_version_tag.deleted",
+    ]
+    data: DecisionVersionTag
 
 
 class DynamicToolApprovalRequestedPart(TypedDict):
@@ -2496,6 +2613,15 @@ class AgentSessionData(TypedDict):
     last_message_id: NotRequired[str]
 
 
+class AnnotationConfigEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "annotation_config.created", "annotation_config.updated", "annotation_config.deleted"
+    ]
+    data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
+
+
 class AssignAnnotationConfigToProjectResponseBody(TypedDict):
     data: Union[CategoricalAnnotationConfig, ContinuousAnnotationConfig, FreeformAnnotationConfig]
 
@@ -2677,6 +2803,15 @@ class DatasetEvaluator(TypedDict):
             ]
         ]
     ]
+
+
+class DatasetEvaluatorEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal[
+        "dataset_evaluator.created", "dataset_evaluator.updated", "dataset_evaluator.deleted"
+    ]
+    data: DatasetEvaluator
 
 
 class DatasetEvaluatorResponseBody(TypedDict):
@@ -2902,6 +3037,18 @@ class EvaluatorDefinitionsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
+class EvaluatorEvent(TypedDict):
+    id: str
+    timestamp: str
+    type: Literal["evaluator.created", "evaluator.updated", "evaluator.deleted"]
+    data: Union[
+        CodeEvaluatorDefinition,
+        LLMEvaluatorDefinition,
+        BuiltInEvaluatorDefinition,
+        DecisionEvaluatorDefinition,
+    ]
+
+
 class MessageMetadata(TypedDict):
     phoenix: NotRequired[Union[PhoenixAssistantMessageMetadata, PhoenixUserMessageMetadata]]
     pydantic_ai: NotRequired[PydanticAIMessageMetadata]
@@ -3000,6 +3147,13 @@ class PromptVersion(PromptVersionData):
     prompt_name: NotRequired[str]
     version_number: NotRequired[int]
     tag_names: NotRequired[Sequence[str]]
+
+
+class PromptVersionEvent(TypedDict):
+    type: Literal["prompt_version.created"]
+    id: str
+    timestamp: str
+    data: PromptVersion
 
 
 class SubmitAgentSessionToolApprovalsResponseBody(TypedDict):
