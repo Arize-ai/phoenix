@@ -4,26 +4,40 @@ import { Suspense, useDeferredValue, useState } from "react";
 import { useFilter } from "react-aria-components";
 
 import {
+  Alert,
   Button,
+  Dialog,
   Flex,
   Heading,
   Icon,
   Icons,
   Input,
   Loading,
+  Modal,
+  ModalOverlay,
   SearchField,
   SegmentedControl,
   SegmentedControlItem,
   Text,
+  View,
 } from "@phoenix/components";
+import {
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@phoenix/components/core/dialog";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "@phoenix/pages/playground/constants";
-import { ConfirmReplaceTaskDialog } from "@phoenix/pages/playground/TaskMenu/ConfirmReplaceTaskDialog";
-import { TASK_MENU_LOCK_NOTE } from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
+import {
+  getTaskMenuLabel,
+  TASK_MENU_LOCK_NOTE,
+} from "@phoenix/pages/playground/TaskMenu/taskMenuItems";
 import { useTaskMenuOptions } from "@phoenix/pages/playground/TaskMenu/useTaskMenuOptions";
 import type {
   PlaygroundInstanceSource,
   PlaygroundMode,
+  PlaygroundNormalizedInstance,
   PlaygroundTaskType,
 } from "@phoenix/store/playground";
 import {
@@ -31,6 +45,7 @@ import {
   isPlaygroundModeLocked,
   PLAYGROUND_MODE_BY_TASK_TYPE,
 } from "@phoenix/store/playground";
+import { assertUnreachable } from "@phoenix/typeUtils";
 
 type LauncherTemplateOption = {
   id: string;
@@ -76,6 +91,66 @@ const LAUNCHER_OPTIONS: readonly LauncherTemplateOption[] = [
   },
 ];
 
+function getFriendlyInstanceName(
+  instance: PlaygroundNormalizedInstance
+): string {
+  const label = getTaskMenuLabel(instance);
+  if (label) {
+    return label;
+  }
+  switch (instance.task.type) {
+    case "decision":
+      return "Decision A";
+    case "evaluator":
+      return "Evaluator A";
+    case "prompt":
+      return "Prompt A";
+    default:
+      return assertUnreachable(instance.task);
+  }
+}
+
+function getLauncherSubtitle({
+  numInstances,
+  currentMode,
+}: {
+  numInstances: number;
+  currentMode: PlaygroundMode;
+}): string {
+  if (numInstances === 0) {
+    return "Choose what to build or open a saved prompt, decision, or evaluator.";
+  }
+  if (currentMode === "evaluator") {
+    return "Add another evaluator to compare, or switch to a prompt/decision workspace.";
+  }
+  return "Add another prompt or decision to compare, or switch to an evaluator workspace.";
+}
+
+function getOtherModeExplanation({
+  currentMode,
+  isModeLocked,
+  loneInstanceLabel,
+}: {
+  currentMode: PlaygroundMode;
+  isModeLocked: boolean;
+  loneInstanceLabel: string;
+}): string {
+  if (isModeLocked) {
+    return TASK_MENU_LOCK_NOTE;
+  }
+  if (currentMode === "task") {
+    return `Evaluators run in their own workspace and can't be open alongside prompts or decisions. Opening one will replace ${loneInstanceLabel}.`;
+  }
+  return `Prompts and decisions run in their own workspace and can't be open alongside evaluators. Opening one will replace ${loneInstanceLabel}.`;
+}
+
+type PendingModeSwitch = {
+  source: PlaygroundInstanceSource;
+  targetLabel: string;
+  targetMode: PlaygroundMode;
+  replaceInstanceId: number;
+};
+
 type PlaygroundNewTaskLauncherProps = {
   onSelectSource: (params: {
     source: PlaygroundInstanceSource;
@@ -85,8 +160,8 @@ type PlaygroundNewTaskLauncherProps = {
 
 /**
  * IDE-style "new file" empty state rendered inside a newly opened launcher tab.
- * Lets the user choose an LLM prompt, decision model, evaluator, duplicate an
- * existing task, or open a saved artifact directly into this pane.
+ * Separates additive task options from mode-switching options and always asks
+ * before closing an existing pane to switch workspace modes.
  */
 export function PlaygroundNewTaskLauncher({
   onSelectSource,
@@ -104,22 +179,23 @@ export function PlaygroundNewTaskLauncher({
   const loneInstance = numInstances === 1 ? instances[0] : null;
   const isLoneInstanceDirty =
     loneInstance != null && dirtyInstances[loneInstance.id] === true;
+  const loneInstanceLabel = loneInstance
+    ? getFriendlyInstanceName(loneInstance)
+    : "your current task";
 
-  const [pendingSwitch, setPendingSwitch] = useState<{
-    source: PlaygroundInstanceSource;
-    replaceInstanceId: number;
-  } | null>(null);
-
-  const [savedType, setSavedType] = useState<PlaygroundTaskType>(
-    currentMode === "evaluator" ? "evaluator" : "prompt"
+  const [pendingSwitch, setPendingSwitch] = useState<PendingModeSwitch | null>(
+    null
   );
-  const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search);
 
-  const handleChooseSource = (
-    source: PlaygroundInstanceSource,
-    taskType: PlaygroundTaskType
-  ) => {
+  const handleChooseSource = ({
+    source,
+    taskType,
+    targetLabel,
+  }: {
+    source: PlaygroundInstanceSource;
+    taskType: PlaygroundTaskType;
+    targetLabel: string;
+  }) => {
     if (isRunning) {
       return;
     }
@@ -135,30 +211,41 @@ export function PlaygroundNewTaskLauncher({
       onSelectSource({ source });
       return;
     }
-    // Switching modes is allowed when there is only one existing instance.
+    // Never silently close an existing pane when the user opened a "new pane"
+    // launcher; explain the mode boundary and confirm first.
     if (loneInstance != null) {
-      if (isLoneInstanceDirty) {
-        setPendingSwitch({ source, replaceInstanceId: loneInstance.id });
-      } else {
-        onSelectSource({
-          source,
-          replaceExistingInstanceId: loneInstance.id,
-        });
-      }
+      setPendingSwitch({
+        source,
+        targetLabel,
+        targetMode,
+        replaceInstanceId: loneInstance.id,
+      });
     }
   };
 
   const canDuplicate = numInstances > 0 && !isAtCapacity && !isRunning;
 
-  const availableSavedTypes: PlaygroundTaskType[] = !isModeLocked
-    ? ["prompt", "decision", "evaluator"]
-    : currentMode === "evaluator"
-      ? ["evaluator"]
-      : ["prompt", "decision"];
+  const compatibleOptions =
+    numInstances === 0
+      ? LAUNCHER_OPTIONS
+      : LAUNCHER_OPTIONS.filter(
+          (option) =>
+            PLAYGROUND_MODE_BY_TASK_TYPE[option.taskType] === currentMode
+        );
+  const otherModeOptions =
+    numInstances === 0
+      ? []
+      : LAUNCHER_OPTIONS.filter(
+          (option) =>
+            PLAYGROUND_MODE_BY_TASK_TYPE[option.taskType] !== currentMode
+        );
 
-  const effectiveSavedType = availableSavedTypes.includes(savedType)
-    ? savedType
-    : availableSavedTypes[0];
+  const subtitle = getLauncherSubtitle({ numInstances, currentMode });
+  const otherModeExplanation = getOtherModeExplanation({
+    currentMode,
+    isModeLocked,
+    loneInstanceLabel,
+  });
 
   return (
     <div css={launcherRootCSS}>
@@ -176,8 +263,7 @@ export function PlaygroundNewTaskLauncher({
                 New playground pane
               </Heading>
               <Text color="text-700" size="S">
-                Start from a blank template or open a saved prompt, decision, or
-                evaluator.
+                {subtitle}
               </Text>
             </div>
             {canDuplicate ? (
@@ -201,132 +287,81 @@ export function PlaygroundNewTaskLauncher({
           ) : null}
         </Flex>
 
-        <div css={templateGridCSS}>
-          {LAUNCHER_OPTIONS.map((option) => {
-            const optionMode = PLAYGROUND_MODE_BY_TASK_TYPE[option.taskType];
-            const switchesMode =
-              numInstances === 1 && optionMode !== currentMode;
-            const isBlockedByMode = isModeLocked && optionMode !== currentMode;
-            const isDisabled =
-              isRunning || isBlockedByMode || (isAtCapacity && !switchesMode);
-
-            return (
-              <button
+        <div css={optionSectionCSS}>
+          {numInstances > 0 ? (
+            <Text size="XS" weight="heavy" color="text-700">
+              Add to this workspace
+            </Text>
+          ) : null}
+          <div css={templateGridCSS}>
+            {compatibleOptions.map((option) => (
+              <LauncherCard
                 key={option.id}
-                type="button"
-                css={templateCardCSS}
-                disabled={isDisabled}
-                onClick={() =>
-                  handleChooseSource(option.source, option.taskType)
+                option={option}
+                isDisabled={isRunning || isAtCapacity}
+                onPress={() =>
+                  handleChooseSource({
+                    source: option.source,
+                    taskType: option.taskType,
+                    targetLabel: option.title,
+                  })
                 }
-              >
-                <div css={templateCardHeaderCSS}>
-                  <span css={templateIconWrapCSS}>
-                    <Icon svg={option.icon} />
-                  </span>
-                  <span css={templateTitleCSS}>{option.title}</span>
-                </div>
-                <span css={templateDescriptionCSS}>{option.description}</span>
-                {switchesMode ? (
-                  <span css={switchesModeTagCSS}>Switches workspace mode</span>
-                ) : null}
-              </button>
-            );
-          })}
+              />
+            ))}
+          </div>
         </div>
 
-        {isModeLocked ? (
-          <Text color="text-500" size="XS">
-            {TASK_MENU_LOCK_NOTE}
-          </Text>
+        {otherModeOptions.length > 0 ? (
+          <div css={switchModeSectionCSS}>
+            <Flex direction="column" gap="size-50">
+              <Text size="XS" weight="heavy" color="text-700">
+                {currentMode === "task"
+                  ? "Switch to Evaluator workspace"
+                  : "Switch to Prompt & Decision workspace"}
+              </Text>
+              <Text size="XS" color="text-500">
+                {otherModeExplanation}
+              </Text>
+            </Flex>
+            <div css={templateGridCSS}>
+              {otherModeOptions.map((option) => (
+                <LauncherCard
+                  key={option.id}
+                  option={option}
+                  isDisabled={isRunning || isModeLocked}
+                  badge={
+                    !isModeLocked ? `Replaces ${loneInstanceLabel}` : undefined
+                  }
+                  onPress={() =>
+                    handleChooseSource({
+                      source: option.source,
+                      taskType: option.taskType,
+                      targetLabel: option.title,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </div>
         ) : null}
 
-        <div css={savedSectionCSS}>
-          <Flex
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-            gap="size-100"
-            wrap="wrap"
-          >
-            <Text weight="heavy" size="S">
-              Open saved
-            </Text>
-            {availableSavedTypes.length > 1 ? (
-              <SegmentedControl
-                aria-label="Saved task type"
-                size="S"
-                selectedKey={effectiveSavedType}
-                onSelectionChange={(key) => {
-                  const next = String(key);
-                  if (
-                    next === "prompt" ||
-                    next === "decision" ||
-                    next === "evaluator"
-                  ) {
-                    setSavedType(next);
-                  }
-                }}
-              >
-                {availableSavedTypes.includes("prompt") ? (
-                  <SegmentedControlItem id="prompt">
-                    Prompts
-                  </SegmentedControlItem>
-                ) : null}
-                {availableSavedTypes.includes("decision") ? (
-                  <SegmentedControlItem id="decision">
-                    Decisions
-                  </SegmentedControlItem>
-                ) : null}
-                {availableSavedTypes.includes("evaluator") ? (
-                  <SegmentedControlItem id="evaluator">
-                    Evaluators
-                  </SegmentedControlItem>
-                ) : null}
-              </SegmentedControl>
-            ) : null}
-          </Flex>
-
-          <SearchField
-            aria-label="Filter saved tasks"
-            value={search}
-            onChange={setSearch}
-            size="S"
-          >
-            <Input placeholder={`Search saved ${effectiveSavedType}s…`} />
-          </SearchField>
-
-          <Suspense
-            fallback={
-              <div css={savedLoadingCSS}>
-                <Loading size="S" />
-              </div>
-            }
-          >
-            <SavedTaskList
-              taskType={effectiveSavedType}
-              search={deferredSearch}
-              isDisabled={
-                isRunning ||
-                (isAtCapacity &&
-                  !(
-                    numInstances === 1 &&
-                    PLAYGROUND_MODE_BY_TASK_TYPE[effectiveSavedType] !==
-                      currentMode
-                  ))
-              }
-              onSelect={(source) =>
-                handleChooseSource(source, effectiveSavedType)
-              }
-            />
-          </Suspense>
-        </div>
+        <LauncherSavedSection
+          numInstances={numInstances}
+          currentMode={currentMode}
+          isModeLocked={isModeLocked}
+          isAtCapacity={isAtCapacity}
+          isRunning={isRunning}
+          loneInstanceLabel={loneInstanceLabel}
+          onSelect={handleChooseSource}
+        />
       </div>
 
-      <ConfirmReplaceTaskDialog
-        isOpen={pendingSwitch != null}
-        onKeepEditing={() => setPendingSwitch(null)}
-        onDiscard={() => {
+      <ConfirmSwitchWorkspaceModeDialog
+        pendingSwitch={pendingSwitch}
+        currentTaskLabel={loneInstanceLabel}
+        isCurrentTaskDirty={isLoneInstanceDirty}
+        onCancel={() => setPendingSwitch(null)}
+        onConfirm={() => {
           if (pendingSwitch) {
             onSelectSource({
               source: pendingSwitch.source,
@@ -340,6 +375,229 @@ export function PlaygroundNewTaskLauncher({
   );
 }
 
+function LauncherSavedSection({
+  numInstances,
+  currentMode,
+  isModeLocked,
+  isAtCapacity,
+  isRunning,
+  loneInstanceLabel,
+  onSelect,
+}: {
+  numInstances: number;
+  currentMode: PlaygroundMode;
+  isModeLocked: boolean;
+  isAtCapacity: boolean;
+  isRunning: boolean;
+  loneInstanceLabel: string;
+  onSelect: (params: {
+    source: PlaygroundInstanceSource;
+    taskType: PlaygroundTaskType;
+    targetLabel: string;
+  }) => void;
+}) {
+  const [savedType, setSavedType] = useState<PlaygroundTaskType>(
+    currentMode === "evaluator" ? "evaluator" : "prompt"
+  );
+  const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
+
+  const availableSavedTypes: PlaygroundTaskType[] = !isModeLocked
+    ? ["prompt", "decision", "evaluator"]
+    : currentMode === "evaluator"
+      ? ["evaluator"]
+      : ["prompt", "decision"];
+
+  const effectiveSavedType = availableSavedTypes.includes(savedType)
+    ? savedType
+    : availableSavedTypes[0];
+
+  const willSwitchMode =
+    numInstances === 1 &&
+    PLAYGROUND_MODE_BY_TASK_TYPE[effectiveSavedType] !== currentMode;
+
+  return (
+    <div css={savedSectionCSS}>
+      <Flex
+        direction="row"
+        justifyContent="space-between"
+        alignItems="center"
+        gap="size-100"
+        wrap="wrap"
+      >
+        <Text weight="heavy" size="S">
+          Open saved
+        </Text>
+        {availableSavedTypes.length > 1 ? (
+          <SegmentedControl
+            aria-label="Saved task type"
+            size="S"
+            selectedKey={effectiveSavedType}
+            onSelectionChange={(key) => {
+              const next = String(key);
+              if (
+                next === "prompt" ||
+                next === "decision" ||
+                next === "evaluator"
+              ) {
+                setSavedType(next);
+              }
+            }}
+          >
+            {availableSavedTypes.includes("prompt") ? (
+              <SegmentedControlItem id="prompt">Prompts</SegmentedControlItem>
+            ) : null}
+            {availableSavedTypes.includes("decision") ? (
+              <SegmentedControlItem id="decision">
+                Decisions
+              </SegmentedControlItem>
+            ) : null}
+            {availableSavedTypes.includes("evaluator") ? (
+              <SegmentedControlItem id="evaluator">
+                Evaluators
+              </SegmentedControlItem>
+            ) : null}
+          </SegmentedControl>
+        ) : null}
+      </Flex>
+
+      {willSwitchMode ? (
+        <Text size="XS" color="text-500">
+          Opening a saved {effectiveSavedType} will ask to replace{" "}
+          {loneInstanceLabel}.
+        </Text>
+      ) : null}
+
+      <SearchField
+        aria-label="Filter saved tasks"
+        value={search}
+        onChange={setSearch}
+        size="S"
+      >
+        <Input placeholder={`Search saved ${effectiveSavedType}s…`} />
+      </SearchField>
+
+      <Suspense
+        fallback={
+          <div css={savedLoadingCSS}>
+            <Loading size="S" />
+          </div>
+        }
+      >
+        <SavedTaskList
+          taskType={effectiveSavedType}
+          search={deferredSearch}
+          isDisabled={isRunning || (isAtCapacity && !willSwitchMode)}
+          onSelect={({ source, label }) =>
+            onSelect({
+              source,
+              taskType: effectiveSavedType,
+              targetLabel: label,
+            })
+          }
+        />
+      </Suspense>
+    </div>
+  );
+}
+
+function LauncherCard({
+  option,
+  isDisabled,
+  badge,
+  onPress,
+}: {
+  option: LauncherTemplateOption;
+  isDisabled: boolean;
+  badge?: string;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      css={templateCardCSS}
+      disabled={isDisabled}
+      onClick={onPress}
+    >
+      <div css={templateCardHeaderCSS}>
+        <span css={templateIconWrapCSS}>
+          <Icon svg={option.icon} />
+        </span>
+        <span css={templateTitleCSS}>{option.title}</span>
+      </div>
+      <span css={templateDescriptionCSS}>{option.description}</span>
+      {badge ? <span css={switchesModeTagCSS}>{badge}</span> : null}
+    </button>
+  );
+}
+
+function ConfirmSwitchWorkspaceModeDialog({
+  pendingSwitch,
+  currentTaskLabel,
+  isCurrentTaskDirty,
+  onCancel,
+  onConfirm,
+}: {
+  pendingSwitch: PendingModeSwitch | null;
+  currentTaskLabel: string;
+  isCurrentTaskDirty: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const isSwitchingToEvaluator = pendingSwitch?.targetMode === "evaluator";
+  const targetWorkspaceTitle = isSwitchingToEvaluator
+    ? "Switch to Evaluator workspace?"
+    : "Switch to Prompt & Decision workspace?";
+  const constraintReason = isSwitchingToEvaluator
+    ? "Evaluators run in their own playground workspace and cannot be open alongside prompts or decisions."
+    : "Prompts and decisions run in their own playground workspace and cannot be open alongside evaluators.";
+
+  return (
+    <ModalOverlay
+      isOpen={pendingSwitch != null}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <Modal size="S">
+        <Dialog>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{targetWorkspaceTitle}</DialogTitle>
+            </DialogHeader>
+            <View padding="size-200">
+              <Flex direction="column" gap="size-150">
+                <Text>{constraintReason}</Text>
+                <Text>
+                  Continuing will close <strong>{currentTaskLabel}</strong> and
+                  open <strong>{pendingSwitch?.targetLabel}</strong> instead.
+                </Text>
+                {isCurrentTaskDirty ? (
+                  <Alert variant="warning">
+                    <strong>{currentTaskLabel}</strong> has unsaved changes that
+                    will be lost.
+                  </Alert>
+                ) : null}
+              </Flex>
+            </View>
+            <DialogFooter>
+              <Button variant="default" onPress={onCancel}>
+                Keep {currentTaskLabel}
+              </Button>
+              <Button
+                variant={isCurrentTaskDirty ? "danger" : "primary"}
+                onPress={onConfirm}
+              >
+                {isCurrentTaskDirty ? "Discard & switch" : "Switch workspace"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
 function SavedTaskList({
   taskType,
   search,
@@ -349,7 +607,10 @@ function SavedTaskList({
   taskType: PlaygroundTaskType;
   search: string;
   isDisabled: boolean;
-  onSelect: (source: PlaygroundInstanceSource) => void;
+  onSelect: (params: {
+    source: PlaygroundInstanceSource;
+    label: string;
+  }) => void;
 }) {
   const { contains } = useFilter({ sensitivity: "base" });
   const { promptItems, decisions, evaluators } = useTaskMenuOptions({
@@ -420,7 +681,7 @@ function SavedTaskList({
             type="button"
             css={savedRowButtonCSS}
             disabled={isDisabled}
-            onClick={() => onSelect(item.source)}
+            onClick={() => onSelect({ source: item.source, label: item.label })}
           >
             <span css={savedRowLabelCSS}>{item.label}</span>
             {item.badge ? <span css={modeBadgeCSS}>{item.badge}</span> : null}
@@ -442,7 +703,22 @@ const launcherInnerCSS = css`
   max-width: 640px;
   display: flex;
   flex-direction: column;
-  gap: var(--global-dimension-size-250);
+  gap: var(--global-dimension-size-200);
+`;
+
+const optionSectionCSS = css`
+  display: flex;
+  flex-direction: column;
+  gap: var(--global-dimension-size-100);
+`;
+
+const switchModeSectionCSS = css`
+  display: flex;
+  flex-direction: column;
+  gap: var(--global-dimension-size-100);
+  padding-top: var(--global-dimension-size-150);
+  border-top: var(--global-border-size-thin) solid
+    var(--global-border-color-default);
 `;
 
 const templateGridCSS = css`
