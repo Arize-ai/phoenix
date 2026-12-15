@@ -324,3 +324,26 @@ async def test_async_log_trace_annotations_dataframe_requires_name_and_annotator
         client = AsyncClient(http_client=http_client)
         with pytest.raises(ValueError, match=expected_message):
             await client.traces.log_trace_annotations_dataframe(dataframe=dataframe)
+
+
+class TestProjectIdentifierPathEncoding:
+    def test_get_traces_encodes_project_identifier(self) -> None:
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.raw_path.decode())
+            return httpx.Response(200, json={"data": [_make_trace()], "next_cursor": None})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        traces = Traces(client).get_traces(project_identifier="my project")
+        assert len(traces) == 1
+        assert seen == ["/v1/projects/my%20project/traces"]
+
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    def test_get_traces_rejects_unencodable_project_identifier(
+        self, project_identifier: str
+    ) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.Client(transport=transport, base_url="http://test")
+        with pytest.raises(ValueError, match="Cannot encode string"):
+            Traces(client).get_traces(project_identifier=project_identifier)
