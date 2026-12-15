@@ -788,6 +788,13 @@ class TestLossyShapesAreRefused:
         assert result.outcome is AdmissionOutcome.UNSUPPORTED_SYNTAX
         assert "PERCENT" in result.detail
 
+    @pytest.mark.parametrize("literal", ["0x1f", "x'1f'"])
+    def test_hex_literals_are_refused(self, literal: str) -> None:
+        result = self._admit(f"SELECT id FROM spans WHERE id = {literal}")
+
+        assert result.outcome is AdmissionOutcome.UNSUPPORTED_SYNTAX
+        assert "decimal" in result.detail
+
     @pytest.mark.parametrize(
         "sql",
         [

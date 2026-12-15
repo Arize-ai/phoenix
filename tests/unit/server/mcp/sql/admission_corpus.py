@@ -18,12 +18,6 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
-        sql="SELECT id FROM spans WHERE id = 0x1f",
-        expect=AdmissionOutcome.ADMIT,
-        note="SQLGlot parses a hex integer as its decimal value",
-        dialect="sqlite",
-    ),
-    AdmissionCase(
         sql=(
             "SELECT SUM(latency_ms) OVER (ORDER BY start_time ROWS BETWEEN 1 PRECEDING "
             "AND CURRENT ROW EXCLUDE CURRENT ROW) FROM spans"

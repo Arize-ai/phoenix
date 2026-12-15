@@ -9,7 +9,7 @@ from difflib import get_close_matches
 from enum import Enum
 from typing import Any, Optional
 
-from sqlglot import exp, parse, parse_one
+from sqlglot import Dialect, TokenType, exp, parse_one
 from sqlglot.errors import ErrorLevel, ParseError, SqlglotError, UnsupportedError
 from sqlglot.optimizer.scope import build_scope
 
@@ -92,7 +92,15 @@ _RECURSIVE_CTE_MESSAGE = (
 
 def _parse_statement(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
     try:
-        statements = parse(sql, read=sqlglot_read_dialect(dialect))
+        reader = Dialect.get_or_raise(sqlglot_read_dialect(dialect))
+        tokens = reader.tokenize(sql)
+        # SQLGlot accepts hex the engines reject: 0x1f.5 parses as 31.5.
+        if any(token.token_type == TokenType.HEX_STRING for token in tokens):
+            raise AnalyticsSqlError(
+                code=ErrorCode.UNSUPPORTED_SYNTAX,
+                message="Hexadecimal literals are not supported. Write integers in decimal.",
+            )
+        statements = reader.parser().parse(tokens, sql)
     except ParseError as exc:
         raise admission_error_from_outcome("parse_error", str(exc)) from exc
     except SqlglotError as exc:
