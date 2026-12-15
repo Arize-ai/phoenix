@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<520ab65b03074b1d86844e62a6e18e14>>
+ * @generated SignedSource<<5714e80aa9b24b1316455db18e10b3cc>>
  * @lightSyntaxTransform
  */
 
@@ -70,6 +70,12 @@ export type TraceAnnotationSummaryGroup$data = {
       readonly resolvedModel: string | null;
       readonly status: DecisionAnnotationStatus;
     } | null;
+    readonly evaluatorTrace: {
+      readonly project: {
+        readonly id: string;
+      };
+      readonly traceId: string;
+    } | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly label: string | null;
@@ -106,38 +112,45 @@ v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "name",
+  "name": "id",
   "storageKey": null
 },
 v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "label",
+  "name": "name",
   "storageKey": null
 },
 v3 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "value",
+  "name": "label",
   "storageKey": null
 },
 v4 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "description",
+  "name": "value",
   "storageKey": null
 },
 v5 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
-  "name": "probability",
+  "name": "description",
   "storageKey": null
 },
 v6 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
+  "name": "probability",
+  "storageKey": null
+},
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -158,15 +171,9 @@ return {
       "name": "traceAnnotations",
       "plural": true,
       "selections": [
-        {
-          "alias": null,
-          "args": null,
-          "kind": "ScalarField",
-          "name": "id",
-          "storageKey": null
-        },
         (v1/*:: as any*/),
         (v2/*:: as any*/),
+        (v3/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -250,7 +257,7 @@ return {
               "name": "question",
               "plural": false,
               "selections": [
-                (v1/*:: as any*/),
+                (v2/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -266,8 +273,8 @@ return {
                   "name": "choices",
                   "plural": true,
                   "selections": [
-                    (v3/*:: as any*/),
-                    (v4/*:: as any*/)
+                    (v4/*:: as any*/),
+                    (v5/*:: as any*/)
                   ],
                   "storageKey": null
                 },
@@ -279,8 +286,8 @@ return {
                   "name": "levels",
                   "plural": true,
                   "selections": [
-                    (v2/*:: as any*/),
-                    (v4/*:: as any*/)
+                    (v3/*:: as any*/),
+                    (v5/*:: as any*/)
                   ],
                   "storageKey": null
                 }
@@ -305,7 +312,7 @@ return {
                 {
                   "kind": "InlineFragment",
                   "selections": [
-                    (v5/*:: as any*/)
+                    (v6/*:: as any*/)
                   ],
                   "type": "PredicateAnswer",
                   "abstractKey": null
@@ -320,7 +327,7 @@ return {
                       "name": "choice",
                       "storageKey": null
                     },
-                    (v6/*:: as any*/),
+                    (v7/*:: as any*/),
                     {
                       "alias": "choiceProbabilities",
                       "args": null,
@@ -329,8 +336,8 @@ return {
                       "name": "probabilities",
                       "plural": true,
                       "selections": [
-                        (v3/*:: as any*/),
-                        (v5/*:: as any*/)
+                        (v4/*:: as any*/),
+                        (v6/*:: as any*/)
                       ],
                       "storageKey": null
                     }
@@ -348,7 +355,7 @@ return {
                       "name": "expectedLevel",
                       "storageKey": null
                     },
-                    (v6/*:: as any*/),
+                    (v7/*:: as any*/),
                     {
                       "alias": "levelProbabilities",
                       "args": null,
@@ -364,7 +371,7 @@ return {
                           "name": "level",
                           "storageKey": null
                         },
-                        (v5/*:: as any*/)
+                        (v6/*:: as any*/)
                       ],
                       "storageKey": null
                     }
@@ -394,6 +401,36 @@ return {
               "args": null,
               "kind": "ScalarField",
               "name": "modelProvider",
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "Trace",
+          "kind": "LinkedField",
+          "name": "evaluatorTrace",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "traceId",
+              "storageKey": null
+            },
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "Project",
+              "kind": "LinkedField",
+              "name": "project",
+              "plural": false,
+              "selections": [
+                (v1/*:: as any*/)
+              ],
               "storageKey": null
             }
           ],
@@ -446,7 +483,7 @@ return {
               "name": "fraction",
               "storageKey": null
             },
-            (v2/*:: as any*/)
+            (v3/*:: as any*/)
           ],
           "storageKey": null
         },
@@ -457,7 +494,7 @@ return {
           "name": "meanScore",
           "storageKey": null
         },
-        (v1/*:: as any*/)
+        (v2/*:: as any*/)
       ],
       "storageKey": "traceAnnotationSummaries(filter:{\"exclude\":{\"names\":[\"note\"]}})"
     }
@@ -467,6 +504,6 @@ return {
 };
 })();
 
-(node as any).hash = "bdc7524141adb3aaf2f0bc8e5138ed7a";
+(node as any).hash = "c53c06d5ea0afc8fe7082a778d5476ce";
 
 export default node;

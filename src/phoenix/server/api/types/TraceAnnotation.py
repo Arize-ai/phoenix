@@ -10,7 +10,11 @@ from phoenix.db import models
 from phoenix.server.api.context import Context
 from phoenix.server.api.types.AnnotatorKind import AnnotatorKind
 
-from .Annotation import Annotation
+from .Annotation import (
+    EVALUATOR_TRACE_FIELD_DESCRIPTION,
+    Annotation,
+    load_evaluator_trace,
+)
 from .AnnotationSource import AnnotationSource
 
 if TYPE_CHECKING:
@@ -169,6 +173,13 @@ class TraceAnnotation(Node, Annotation):
         from .Trace import Trace
 
         return Trace(id=trace_rowid)
+
+    @strawberry.field(description=EVALUATOR_TRACE_FIELD_DESCRIPTION)  # type: ignore
+    async def evaluator_trace(
+        self,
+        info: Info[Context, None],
+    ) -> Optional[Annotated["Trace", strawberry.lazy(".Trace")]]:
+        return await load_evaluator_trace(metadata=await self._metadata(info), info=info)
 
     @strawberry.field(description="The user that produced the annotation.")  # type: ignore
     async def user(
