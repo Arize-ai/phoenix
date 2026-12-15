@@ -1741,8 +1741,9 @@ def _rewrite_sqlite_casts(root: exp.Expression, ctx: RewriteContext) -> exp.Expr
     """Stop SQLite CASTs that the affinity rules silently turn into numbers.
 
     ``CAST(x AS JSON)`` has NUMERIC affinity, so a JSON object becomes ``0``.
-    ``CAST(x AS DATETIME)`` parses a leading year as an integer. ``json()`` and
-    ``datetime()`` are the constructors that keep the value. ``CAST(x AS TIME)``
+    ``CAST(x AS DATETIME)`` and ``CAST(x AS DATE)`` parse a leading year as an
+    integer. ``json()``, ``datetime()`` and ``date()`` are the constructors that
+    keep the value. ``CAST(x AS TIME)``
     as TEXT would return the full datetime string; ``time()`` is the time-of-day
     constructor. ``NUMERIC`` is remapped to ``REAL`` by the generator; emit the
     affinity the caller named.
