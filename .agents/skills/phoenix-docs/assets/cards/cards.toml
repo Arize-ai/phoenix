@@ -18,6 +18,11 @@
 #              reports overlaps. Tables stay alphabetical.
 # palette      a banner's colors, a name from [palettes]. Without it, the page key picks
 #              one, so banners rotate through the palettes and a page keeps its own.
+#
+# Every card and banner publishes one image per docs theme: <path>.avif, which pages
+# link, for the dark theme, and <path>.light.avif for the light one. [themes] says
+# which palette each palette becomes on each theme. `cards.py css` writes the rules
+# that swap in the light image.
 
 # --- Palettes: color roles for banners, all docs tokens from docs/style.css --------
 # graphite is the cards' own palette (card_design.py). `cards.py` rejects a color
@@ -46,6 +51,21 @@ secondary = "#7C8088"
 guide = "#C9CBD0"
 raised = "#E4E5E8"
 focal = "#00769E"
+
+# --- Themes: the palette that art in each palette uses on each docs theme ----------
+# Cards are drawn in graphite. A palette with a dark ground becomes its light
+# counterpart on the light theme, and the other way round, so the art sits on
+# the page like the card body around it. deep reads on both themes.
+
+[themes.dark]
+deep = "deep"
+graphite = "graphite"
+paper = "graphite"
+
+[themes.light]
+deep = "deep"
+graphite = "paper"
+paper = "paper"
 
 # --- Integrations: brand marks, alone or with one qualifier ---------------------
 
@@ -826,13 +846,6 @@ replaces = [
 ]
 
 # --- Banners: a page title beside one drawing, brand or row of brands ----------
-
-[banners.integrations]
-title = "Integrations"
-marks = ["anthropic", "langchain", "llamaindex", "mastra", "openai", "vercel"]
-replaces = [
-  "https://storage.googleapis.com/arize-phoenix-assets/assets/images/phoenix-docs-images/integration-intro.jpg",
-]
 
 [banners.integrations-llm-providers-anthropic]
 title = "Anthropic"
