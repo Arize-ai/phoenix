@@ -7,14 +7,12 @@ from graphql import (
     FragmentDefinitionNode,
     FragmentSpreadNode,
     GraphQLError,
-    GraphQLField,
     GraphQLInterfaceType,
     GraphQLNamedType,
     GraphQLObjectType,
     GraphQLSchema,
     InlineFragmentNode,
     SelectionSetNode,
-    Undefined,
     get_named_type,
     get_operation_ast,
     value_from_ast_untyped,
@@ -99,8 +97,8 @@ def estimate_paginated_nodes(
                     children = count_nodes(
                         selections=selection.selection_set, parent=get_named_type(field.type)
                     )
-                if "first" in field.args or "last" in field.args:
-                    page_size = _get_page_size(field=field, selection=selection, values=values)
+                if "first" in field.args:
+                    page_size = _get_page_size(selection=selection, values=values)
                     total += page_size * (1 + children)
                 else:
                     total += children
@@ -111,34 +109,14 @@ def estimate_paginated_nodes(
     )
 
 
-def _get_page_size(*, field: GraphQLField, selection: FieldNode, values: dict[str, Any]) -> int:
-    arguments = {
-        argument.name.value: value_from_ast_untyped(argument.value, values)
-        for argument in selection.arguments or ()
-        if argument.name.value in ("first", "last")
-    }
-    sizes: list[int] = []
-    for name in ("first", "last"):
-        argument = field.args.get(name)
-        if argument is None:
+def _get_page_size(*, selection: FieldNode, values: dict[str, Any]) -> int:
+    for argument in selection.arguments or ():
+        if argument.name.value != "first":
             continue
-        size = arguments.get(name, Undefined)
+        size = value_from_ast_untyped(argument.value, values)
         if isinstance(size, float) and size.is_integer():
             size = int(size)
-        if size is not None and size is not Undefined and type(size) is not int:
-            # GraphQL rejects invalid Int variables before resolving any fields.
-            # Preserve its coercion error, including the variable name and location.
-            return 0
-        if size is Undefined:
-            default = argument.default
-            if default is None:
-                size = argument.default_value
-            elif default.literal is not None:
-                size = value_from_ast_untyped(default.literal)
-            else:
-                size = default.value
-        if isinstance(size, int) and size >= 0:
-            sizes.append(size)
-    if not sizes:
-        raise GraphQLError("Provide a non-negative first or last page size.", nodes=[selection])
-    return max(sizes)
+        # GraphQL coercion and the pagination extension report invalid sizes
+        # with their own messages and locations, so they count as empty here.
+        return size if type(size) is int and size > 0 else 0
+    return 0

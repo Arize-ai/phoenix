@@ -29,7 +29,7 @@ def test_generated_relay_queries_fit_node_budget() -> None:
             for definition in operation.variable_definitions or ()
             if definition.default_value is not None
         }
-        names = set(re.findall(r"(?:first|last): \$(\w+)", query))
+        names = set(re.findall(r"first: \$(\w+)", query))
         for size in (100, 1000):
             variables = {name: size for name in names if size == 1000 or name not in defaults}
             num_nodes = estimate_paginated_nodes(

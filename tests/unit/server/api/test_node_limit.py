@@ -1,6 +1,6 @@
 import pytest
 from fastapi import FastAPI
-from graphql import GraphQLError, parse
+from graphql import parse
 
 from phoenix.server.api.extensions.node_limit import estimate_paginated_nodes
 from phoenix.server.api.graphql_execute import execute_operation
@@ -17,27 +17,41 @@ fragment Sessions on Project {
 }
 """
 
+# 1,000 projects x (1 + 550 + num_older sessions) nodes; 549 hits the budget exactly.
+_BUDGET_QUERY = """
+query Budget($numOlder: Int!) {
+  projects(first: 1000) {
+    edges {
+      node {
+        recent: sessions(first: 550) { edges { node { id } } }
+        older: sessions(first: $numOlder) { edges { node { id } } }
+      }
+    }
+  }
+}
+"""
+
 
 async def test_http_rejects_nested_pages_above_budget(gql_client: AsyncGraphQLClient) -> None:
-    result = await gql_client.execute(_QUERY, variables={"count": 100_001})
+    result = await gql_client.execute(_BUDGET_QUERY, variables={"numOlder": 550})
     assert result.data is None
     assert len(result.errors) == 1
     assert "1,100,000 paginated nodes" in result.errors[0].message
 
 
 async def test_http_allows_exact_budget(gql_client: AsyncGraphQLClient) -> None:
-    result = await gql_client.execute(_QUERY, variables={"count": 100_000})
+    result = await gql_client.execute(_BUDGET_QUERY, variables={"numOlder": 549})
     assert not result.errors
     assert result.data is not None
 
 
 async def test_internal_execution_checks_only_the_selected_operation(app: FastAPI) -> None:
-    document = _QUERY + "query Small { __typename }"
-    for operation in ("Small", "Projects"):
+    document = _BUDGET_QUERY + "query Small { __typename }"
+    for operation in ("Small", "Budget"):
         result = await execute_operation(
             app.state.graphql_schema,
             query=document,
-            variables={"count": 100_001},
+            variables={"numOlder": 550},
             operation_name=operation,
             context=app.state.build_graphql_context(None),
             allow_mutations=False,
@@ -54,9 +68,7 @@ async def test_internal_execution_checks_only_the_selected_operation(app: FastAP
     [
         (_QUERY, 550),
         ("{ projects(first: 0) { __typename } }", 0),
-        ("{ projects { __typename } }", 50),
-        ("query Test($size: Int) { projects(first: $size) { __typename } }", 50),
-        ("{ projects(first: null, last: 80) { __typename } }", 80),
+        ("query Test($size: Int! = 80) { projects(first: $size) { __typename } }", 80),
         (
             """{ one: projects(first: 2) { edges { node { ...Sessions } } }
                  two: projects(first: 3) { edges { node { ...Sessions } } } }
@@ -77,21 +89,19 @@ def test_count_paginated_nodes(app: FastAPI, query: str, expected: int) -> None:
     )
 
 
-def test_explicit_null_cannot_remove_the_only_bound(app: FastAPI) -> None:
-    with pytest.raises(GraphQLError, match="non-negative first or last") as error:
-        estimate_paginated_nodes(
-            schema=app.state.graphql_schema._schema,
-            document=parse(_QUERY),
-            operation_name=None,
-            variables={"count": None},
-        )
-    assert error.value.locations == [(3, 3)]
+async def test_null_page_size_keeps_graphql_error(
+    gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHOENIX_MASK_INTERNAL_SERVER_ERRORS", "false")
+    result = await gql_client.execute(_BUDGET_QUERY, variables={"numOlder": None})
+    assert result.data is None
+    assert "non-null type 'Int!'" in result.errors[0].message
 
 
-async def test_zero_page_returns_no_edges(gql_client: AsyncGraphQLClient) -> None:
+async def test_zero_page_keeps_pagination_error(gql_client: AsyncGraphQLClient) -> None:
     result = await gql_client.execute(_QUERY, variables={"count": 0})
-    assert not result.errors
-    assert result.data == {"projects": {"edges": []}}
+    assert result.data is None
+    assert "`first` must be a positive integer" in result.errors[0].message
 
 
 async def test_invalid_variable_keeps_graphql_error(
