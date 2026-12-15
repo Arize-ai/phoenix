@@ -98,7 +98,7 @@ from phoenix.server.api.auth_messages import AUTH_ERROR_MESSAGES, AuthErrorCode
 from phoenix.server.api.context import Context, build_context
 from phoenix.server.api.dataloaders import CacheForDataLoaders
 from phoenix.server.api.dataloaders.batch import install_cancellation_tracking_batch
-from phoenix.server.api.extensions.node_limit import NodeLimitExtension
+from phoenix.server.api.extensions.node_limit import GraphQLNodeLimitExtension
 from phoenix.server.api.redaction import RedactingOpenTelemetryExtension
 from phoenix.server.api.routers import (
     AgentSessionConflict,
@@ -1241,7 +1241,7 @@ def create_app(
     graphql_schema_extensions: list[Union[type[SchemaExtension], Callable[[], SchemaExtension]]] = [
         lambda: QueryDepthLimiter(max_depth=20),
         lambda: MaxAliasesLimiter(max_alias_count=50),
-        NodeLimitExtension,
+        GraphQLNodeLimitExtension,
     ]
     graphql_schema_extensions.extend(user_gql_extensions())
 

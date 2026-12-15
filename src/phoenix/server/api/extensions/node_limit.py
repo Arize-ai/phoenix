@@ -25,7 +25,7 @@ from strawberry.extensions import SchemaExtension
 MAX_PAGINATED_NODES = 1_100_000
 
 
-class NodeLimitExtension(SchemaExtension):
+class GraphQLNodeLimitExtension(SchemaExtension):
     def on_validate(self) -> Iterator[None]:
         yield
         context = self.execution_context
