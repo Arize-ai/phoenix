@@ -73,7 +73,14 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   };
   await publishPreview({ github, context, changed: true });
   assert.match(comments[1].body, /previews\/\?pr=42\)/);
+  const stale = {
+    ...context,
+    payload: { pull_request: structuredClone(current) },
+  };
   current.head.sha = "second";
+  await publishPreview({ github, context: stale, changed: false });
+  assert.equal(refs.get("refs/heads/rest-api-preview-42"), "first");
+  assert.equal(comments.length, 2);
   await publishPreview({ github, context, changed: true });
   assert.equal(comments.length, 2);
   assert.match(comments[1].body, /previews\/\?pr=42\)/);
@@ -83,6 +90,15 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   assert.equal(refs.size, 0);
   assert.equal(comments.length, 1);
   await publishPreview({ github, context, changed: true });
+  const snapshot = commits.get("second");
+  commits.set("second", { message: "unrelated", parents: [] });
+  await assert.rejects(
+    publishPreview({ github, context, changed: false }),
+    /unrelated branch/
+  );
+  assert.equal(refs.size, 1);
+  assert.equal(comments.length, 2);
+  commits.set("second", snapshot);
   current.state = "closed";
   await publishPreview({ github, context, changed: false });
   assert.equal(refs.size, 0);

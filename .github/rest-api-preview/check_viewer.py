@@ -13,19 +13,24 @@ from playwright.sync_api import Route, expect, sync_playwright
 def check_viewer(*, report: Path) -> None:
     viewer = Path(__file__).with_name("index.html")
     address = "https://arize-ai.github.io/phoenix/previews/?pr=42"
-    source = "https://raw.githubusercontent.com/Arize-ai/phoenix/rest-api-preview-42/rest-api.html?"
+    tip = "https://api.github.com/repos/Arize-ai/phoenix/commits/rest-api-preview-42"
+    raw = "https://raw.githubusercontent.com/Arize-ai/phoenix"
     headers = {"Access-Control-Allow-Origin": "*"}
+    first = "a" * 40
+    second = "b" * 40
+    revisions = iter([first, second, None])
 
-    requests: set[str] = set()
+    def serve_tip(route: Route) -> None:
+        revision = next(revisions)
+        if revision is None:
+            route.fulfill(status=404, headers=headers)
+        else:
+            route.fulfill(body=revision, headers=headers)
 
     def serve_report(route: Route) -> None:
-        if not route.request.url.startswith(source) or route.request.url in requests:
-            route.fulfill(status=400, headers=headers)
-            return
-        requests.add(route.request.url)
-        if len(requests) == 1:
+        if route.request.url == f"{raw}/{first}/rest-api.html":
             route.fulfill(path=report, headers=headers)
-        elif len(requests) == 2:
+        elif route.request.url == f"{raw}/{second}/rest-api.html":
             route.fulfill(
                 body="<body><script>document.body.textContent=window.origin</script>",
                 headers=headers,
@@ -37,6 +42,7 @@ def check_viewer(*, report: Path) -> None:
         browser = runtime.chromium.launch(channel="chrome")
         page = browser.new_page()
         page.route("https://arize-ai.github.io/**", lambda route: route.fulfill(path=viewer))
+        page.route(tip + "*", serve_tip)
         page.route("https://raw.githubusercontent.com/**", serve_report)
         page.goto(address)
         frame = page.frame_locator("iframe").first
