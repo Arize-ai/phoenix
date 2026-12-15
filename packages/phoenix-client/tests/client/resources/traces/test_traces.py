@@ -331,13 +331,13 @@ class TestProjectIdentifierPathEncoding:
         seen: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
-            seen.append(request.url.raw_path.decode())
+            seen.append(request.url.raw_path.decode().split("?", 1)[0])
             return httpx.Response(200, json={"data": [_make_trace()], "next_cursor": None})
 
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
-        traces = Traces(client).get_traces(project_identifier="my project")
+        traces = Traces(client).get_traces(project_identifier="my project%")
         assert len(traces) == 1
-        assert seen == ["/v1/projects/my%20project/traces"]
+        assert seen == ["/v1/projects/my%20project%25/traces"]
 
     @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
     def test_get_traces_rejects_unencodable_project_identifier(
