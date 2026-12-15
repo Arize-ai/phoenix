@@ -79,11 +79,7 @@ async function publishPreview({ github, context, changed }) {
     await git.createRef({ ...repo, ref: "refs/" + ref, sha: commit.sha });
   }
 
-  const url =
-    "https://arize-ai.github.io/phoenix/previews/?pr=" +
-    number +
-    "&v=" +
-    commit.sha;
+  const url = "https://arize-ai.github.io/phoenix/previews/?pr=" + number;
   const image =
     "https://raw.githubusercontent.com/Arize-ai/phoenix/" +
     commit.sha +

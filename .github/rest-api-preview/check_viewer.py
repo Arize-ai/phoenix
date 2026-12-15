@@ -12,16 +12,20 @@ from playwright.sync_api import Route, expect, sync_playwright
 
 def check_viewer(*, report: Path) -> None:
     viewer = Path(__file__).with_name("index.html")
-    address = "https://arize-ai.github.io/phoenix/previews/?pr=42&v="
-    source = (
-        "https://raw.githubusercontent.com/Arize-ai/phoenix/rest-api-preview-42/rest-api.html?v="
-    )
+    address = "https://arize-ai.github.io/phoenix/previews/?pr=42"
+    source = "https://raw.githubusercontent.com/Arize-ai/phoenix/rest-api-preview-42/rest-api.html?"
     headers = {"Access-Control-Allow-Origin": "*"}
 
+    requests: set[str] = set()
+
     def serve_report(route: Route) -> None:
-        if route.request.url == source + "first":
+        if not route.request.url.startswith(source) or route.request.url in requests:
+            route.fulfill(status=400, headers=headers)
+            return
+        requests.add(route.request.url)
+        if len(requests) == 1:
             route.fulfill(path=report, headers=headers)
-        elif route.request.url == source + "second":
+        elif len(requests) == 2:
             route.fulfill(
                 body="<body><script>document.body.textContent=window.origin</script>",
                 headers=headers,
@@ -34,16 +38,16 @@ def check_viewer(*, report: Path) -> None:
         page = browser.new_page()
         page.route("https://arize-ai.github.io/**", lambda route: route.fulfill(path=viewer))
         page.route("https://raw.githubusercontent.com/**", serve_report)
-        page.goto(address + "first")
+        page.goto(address)
         frame = page.frame_locator("iframe").first
         expect(
             frame.frame_locator("iframe").first.get_by_text("Routes", exact=True)
         ).to_be_visible()
         frame.get_by_text("Side by side", exact=True).click()
         frame.get_by_text("All", exact=True).first.click()
-        page.goto(address + "second")
+        page.reload()
         expect(frame.locator("body")).to_have_text("null")
-        page.goto(address + "removed")
+        page.reload()
         expect(page.get_by_role("status")).to_contain_text("unavailable")
         browser.close()
 

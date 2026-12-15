@@ -72,11 +72,11 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
     },
   };
   await publishPreview({ github, context, changed: true });
-  assert.match(comments[1].body, /previews\/\?pr=42&v=first/);
+  assert.match(comments[1].body, /previews\/\?pr=42\)/);
   current.head.sha = "second";
   await publishPreview({ github, context, changed: true });
   assert.equal(comments.length, 2);
-  assert.match(comments[1].body, /previews\/\?pr=42&v=second/);
+  assert.match(comments[1].body, /previews\/\?pr=42\)/);
   assert.match(comments[1].body, /second\/rest-api.png/);
   assert.equal(refs.get("refs/heads/rest-api-preview-42"), "second");
   await publishPreview({ github, context, changed: false });

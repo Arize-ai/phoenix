@@ -40,7 +40,8 @@
             number +
             "/rest-api.html"
         );
-        url.searchParams.set("v", params.get("v") || "");
+        // A fresh request URL keeps the raw file CDN from serving a previous branch tip.
+        url.searchParams.set("reload", crypto.randomUUID());
         try {
           const response = await fetch(url, {
             credentials: "omit",
