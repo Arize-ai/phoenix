@@ -15,6 +15,7 @@ async function publishPreview({ github, context, changed }) {
   const { data: current } = await pulls.get({ ...repo, pull_number: number });
   if (
     current.head.sha !== context.payload.pull_request.head.sha ||
+    current.base.ref !== context.payload.pull_request.base.ref ||
     current.state !== context.payload.pull_request.state
   )
     return;

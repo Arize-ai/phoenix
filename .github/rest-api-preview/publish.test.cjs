@@ -17,7 +17,11 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
   await writeFile("report/rest-api.html", "<html>API</html>");
   await writeFile("report/rest-api.png", "image");
 
-  const current = { state: "open", head: { sha: "first" } };
+  const current = {
+    state: "open",
+    base: { ref: "feature" },
+    head: { sha: "first" },
+  };
   const context = {
     issue: { number: 42 },
     repo: { owner: "Arize-ai", repo: "phoenix" },
@@ -77,6 +81,10 @@ test("one linked preview follows the PR and disappears on revert or close", asyn
     ...context,
     payload: { pull_request: structuredClone(current) },
   };
+  current.base.ref = "release";
+  await publishPreview({ github, context: stale, changed: false });
+  assert.equal(refs.get("refs/heads/rest-api-preview-42"), "first");
+  current.base.ref = "feature";
   current.head.sha = "second";
   await publishPreview({ github, context: stale, changed: false });
   assert.equal(refs.get("refs/heads/rest-api-preview-42"), "first");
