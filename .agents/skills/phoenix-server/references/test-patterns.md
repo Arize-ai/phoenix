@@ -99,7 +99,7 @@ async def test_lists_things(
 ) -> None:
     query = """
       query {
-        things { edges { node { id name } } }
+        things(first: 50) { edges { node { id name } } }
       }
     """
     result = await gql_client.execute(query=query)
