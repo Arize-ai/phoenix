@@ -308,7 +308,7 @@ export function ExperimentCompareListPage({
                         cost
                       }
                     }
-                    annotations(first: 1000) {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
                           ...decisionAnnotation_annotation @relay(mask: false)
@@ -342,7 +342,7 @@ export function ExperimentCompareListPage({
                               cost
                             }
                           }
-                          annotations(first: 1000) {
+                          annotations(first: 50) {
                             edges {
                               annotation: node {
                                 ...decisionAnnotation_annotation

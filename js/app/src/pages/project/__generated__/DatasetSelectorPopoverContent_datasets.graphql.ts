@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ce3a834c768b16e7df944723931a3add>>
+ * @generated SignedSource<<d7a92a3e6faf85cef1a1cdf294306a2a>>
  * @lightSyntaxTransform
  */
 
@@ -67,7 +67,7 @@ const node: ReaderFragment = {
         {
           "kind": "Literal",
           "name": "first",
-          "value": 1000
+          "value": 50
         }
       ],
       "concreteType": "DatasetConnection",
@@ -119,6 +119,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "312f69c597103c82c510361601716b98";
+(node as any).hash = "25cc60b5bf6e170cea22346ce993394c";
 
 export default node;

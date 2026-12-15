@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<298e3897778cd8c733081c21b75aadce>>
+ * @generated SignedSource<<22de2595067c5550b42715aaff09689a>>
  * @lightSyntaxTransform
  */
 
@@ -106,7 +106,7 @@ return {
                 {
                   "kind": "Literal",
                   "name": "first",
-                  "value": 1000
+                  "value": 50
                 }
               ],
               "concreteType": "ExperimentConnection",
@@ -154,7 +154,7 @@ return {
                   "storageKey": null
                 }
               ],
-              "storageKey": "experiments(first:1000)"
+              "storageKey": "experiments(first:50)"
             }
           ],
           "type": "Dataset",
@@ -203,6 +203,6 @@ return {
 };
 })();
 
-(node as any).hash = "105b312793104e13efd0af32036429bd";
+(node as any).hash = "4da2ff096875936ef0ed54eded7a7516";
 
 export default node;

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<cc34871a1010f74d438a81e11156ea69>>
+ * @generated SignedSource<<4c96331334867953a6894ada699e1399>>
  * @lightSyntaxTransform
  */
 
@@ -204,7 +204,7 @@ v16 = [
   {
     "kind": "Literal",
     "name": "first",
-    "value": 1000
+    "value": 50
   }
 ],
 v17 = {
@@ -252,7 +252,7 @@ v17 = {
           "storageKey": null
         }
       ],
-      "storageKey": "projects(first:1000)"
+      "storageKey": "projects(first:50)"
     },
     {
       "alias": null,
@@ -286,7 +286,7 @@ v17 = {
           "storageKey": null
         }
       ],
-      "storageKey": "datasets(first:1000)"
+      "storageKey": "datasets(first:50)"
     }
   ],
   "storageKey": null
@@ -546,7 +546,7 @@ return {
     ]
   },
   "params": {
-    "cacheID": "97245629d197eda4f743f4676b96c016",
+    "cacheID": "949f7a33258b127cebc57b3a8e10e38e",
     "id": null,
     "metadata": {
       "connection": [
@@ -562,11 +562,11 @@ return {
     },
     "name": "projectEvaluatorGalleryModalQuery",
     "operationKind": "query",
-    "text": "query projectEvaluatorGalleryModalQuery(\n  $projectId: ID!\n) {\n  evaluatorGalleryConfigs {\n    name\n    description\n    choices\n    optimizationDirection\n    scope\n    category\n    details\n    inputs {\n      name\n      description\n    }\n    defaultFilterCondition\n    defaultPathMapping\n    messages {\n      ...promptUtils_promptMessages\n    }\n  }\n  evaluators(first: 100, sort: {col: updatedAt, dir: desc}, excludeProjectId: $projectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects(first: 1000) {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets(first: 1000) {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment promptUtils_promptMessages on PromptMessage {\n  content {\n    __typename\n    ... on TextContentPart {\n      text {\n        text\n      }\n    }\n  }\n  role\n}\n"
+    "text": "query projectEvaluatorGalleryModalQuery(\n  $projectId: ID!\n) {\n  evaluatorGalleryConfigs {\n    name\n    description\n    choices\n    optimizationDirection\n    scope\n    category\n    details\n    inputs {\n      name\n      description\n    }\n    defaultFilterCondition\n    defaultPathMapping\n    messages {\n      ...promptUtils_promptMessages\n    }\n  }\n  evaluators(first: 100, sort: {col: updatedAt, dir: desc}, excludeProjectId: $projectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects(first: 50) {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets(first: 50) {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment promptUtils_promptMessages on PromptMessage {\n  content {\n    __typename\n    ... on TextContentPart {\n      text {\n        text\n      }\n    }\n  }\n  role\n}\n"
   }
 };
 })();
 
-(node as any).hash = "747f95f333737992042c7fc48ad3dbb6";
+(node as any).hash = "2d468fbb153a5782a721158cd71003a7";
 
 export default node;

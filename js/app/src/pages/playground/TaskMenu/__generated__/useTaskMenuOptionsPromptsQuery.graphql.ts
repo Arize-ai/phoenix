@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<73f34e0f13c2d25298ca7aabde97494b>>
+ * @generated SignedSource<<acdb48e08a7532828a4b3b17a49333b2>>
  * @lightSyntaxTransform
  */
 
@@ -86,7 +86,7 @@ v6 = [
   {
     "kind": "Literal",
     "name": "first",
-    "value": 1000
+    "value": 50
   }
 ],
 v7 = {
@@ -208,7 +208,7 @@ return {
                             "storageKey": null
                           }
                         ],
-                        "storageKey": "promptVersions(first:1000)"
+                        "storageKey": "promptVersions(first:50)"
                       }
                     ],
                     "storageKey": null
@@ -318,7 +318,7 @@ return {
                             "storageKey": null
                           }
                         ],
-                        "storageKey": "promptVersions(first:1000)"
+                        "storageKey": "promptVersions(first:50)"
                       }
                     ],
                     "storageKey": null
@@ -334,16 +334,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "cbd6dbf9d6b926bff8b34195e1586264",
+    "cacheID": "79aeb9a151e22a655c0d836ed1962f5a",
     "id": null,
     "metadata": {},
     "name": "useTaskMenuOptionsPromptsQuery",
     "operationKind": "query",
-    "text": "query useTaskMenuOptionsPromptsQuery(\n  $includePrompts: Boolean!\n) {\n  prompts(first: 200) @include(if: $includePrompts) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions(first: 1000) {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query useTaskMenuOptionsPromptsQuery(\n  $includePrompts: Boolean!\n) {\n  prompts(first: 200) @include(if: $includePrompts) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions(first: 50) {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "d3939c9ff7566498032298a92df07180";
+(node as any).hash = "19f414c2641d13736b67f4537614b39d";
 
 export default node;
