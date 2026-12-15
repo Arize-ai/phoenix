@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<06cb953f8318d2d4e568b846b3d5e85c>>
+ * @generated SignedSource<<9cd3e38cf882c2755b8b0754d35dab6b>>
  * @lightSyntaxTransform
  */
 
@@ -16,6 +16,12 @@ export type SpanAnnotationsTable_annotations$data = {
   readonly spanAnnotations: ReadonlyArray<{
     readonly annotatorKind: AnnotatorKind;
     readonly createdAt: string;
+    readonly evaluatorTrace: {
+      readonly project: {
+        readonly id: string;
+      };
+      readonly traceId: string;
+    } | null;
     readonly explanation: string | null;
     readonly id: string;
     readonly identifier: string;
@@ -157,6 +163,36 @@ return {
             }
           ],
           "storageKey": null
+        },
+        {
+          "alias": null,
+          "args": null,
+          "concreteType": "Trace",
+          "kind": "LinkedField",
+          "name": "evaluatorTrace",
+          "plural": false,
+          "selections": [
+            {
+              "alias": null,
+              "args": null,
+              "kind": "ScalarField",
+              "name": "traceId",
+              "storageKey": null
+            },
+            {
+              "alias": null,
+              "args": null,
+              "concreteType": "Project",
+              "kind": "LinkedField",
+              "name": "project",
+              "plural": false,
+              "selections": [
+                (v0/*:: as any*/)
+              ],
+              "storageKey": null
+            }
+          ],
+          "storageKey": null
         }
       ],
       "storageKey": null
@@ -167,6 +203,6 @@ return {
 };
 })();
 
-(node as any).hash = "eee0b3448a076fdeb8e3731174f59cf2";
+(node as any).hash = "61f83f1d3e738a6eeb75528406a0d101";
 
 export default node;
