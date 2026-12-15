@@ -50,7 +50,7 @@ CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
         sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
         expect=AdmissionOutcome.ADMIT,
-        note="quoted fields, compound intervals and numeric precision and scale are safe",
+        note="a quoted EXTRACT field, a multi-part interval and NUMERIC(10, 2) are admitted",
     ),
     AdmissionCase(
         sql="SELECT id FROM spans",

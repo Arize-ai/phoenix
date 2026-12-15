@@ -94,8 +94,7 @@ def _parse_statement(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expre
     try:
         reader = Dialect.get_or_raise(sqlglot_read_dialect(dialect))
         tokens = reader.tokenize(sql)
-        # The parser normalizes hex integers to decimal literals, losing the
-        # original spelling before the syntax policy can inspect it.
+        # The parser folds hex integers into decimal literals; only tokens keep the spelling.
         if any(token.token_type == TokenType.HEX_STRING for token in tokens):
             raise AnalyticsSqlError(
                 code=ErrorCode.UNSUPPORTED_SYNTAX,
@@ -1376,7 +1375,7 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
-        # SQLGlot emits Var verbatim, including when it came from quoted input.
+        # SQLGlot emits a Var's text verbatim, even one parsed from a quoted identifier.
         if isinstance(node, exp.Var) and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name):
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
@@ -3288,8 +3287,8 @@ def _count_sql_operations(
             # Rewrites build anonymous calls that can parse as dedicated classes.
             name = node.name.lower() if isinstance(node, exp.Anonymous) else node.sql_name().lower()
             if dialect == "sqlite":
-                # SQLGlot lowers these nodes to calls during admission previews.
-                # The execution path has already rewritten them explicitly.
+                # Unrewritten trees rely on SQLGlot lowering these to calls;
+                # rewritten trees already contain the calls.
                 if isinstance(node, exp.JSONExtractScalar):
                     name = "json_extract"
                 elif isinstance(node, exp.PercentileCont):
@@ -3299,16 +3298,13 @@ def _count_sql_operations(
 
 
 def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
-    """Render the admitted tree, refusing rather than degrading.
+    """Render the tree for execution, refusing rather than degrading.
 
-    sqlglot warns and emits what it can when the target cannot express a node,
-    which is right for a transpiler -- partial output beats refusing to
-    translate -- and wrong here. This function authors the statement the engine
-    runs, so a clause dropped on the way out is a statement that was admitted
-    with one meaning and executed with another, and the caller is told nothing.
-
-    Raising instead turns every such case into an ordinary refusal, including
-    ones nobody has catalogued yet.
+    SQLGlot otherwise emits what it can when the target cannot express a node,
+    and the engine would run a statement other than the one admitted. The
+    rendered SQL is reparsed and its statements, references, refused casts and
+    row limits compared with the tree, so generator output cannot add or drop
+    them.
     """
     try:
         rendered = root.sql(
