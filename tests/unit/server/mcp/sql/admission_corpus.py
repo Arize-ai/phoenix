@@ -51,6 +51,11 @@ CASES: tuple[AdmissionCase, ...] = (
         note="the generator renders a non-literal duration as its first operand",
     ),
     AdmissionCase(
+        sql="SELECT CAST('1' AS INTERVAL DAY), INTERVAL (1) DAY",
+        expect=AdmissionOutcome.ADMIT,
+        note="an interval type has no duration, and a parenthesized literal is still literal",
+    ),
+    AdmissionCase(
         sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
         expect=AdmissionOutcome.ADMIT,
         note="a quoted EXTRACT field, a multi-part interval and NUMERIC(10, 2) are admitted",

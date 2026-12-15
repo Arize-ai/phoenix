@@ -1398,9 +1398,9 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
             )
         # Generators read a non-literal duration as text, so INTERVAL 1 + 2 DAY
-        # would render as INTERVAL '1 DAY'.
+        # would render as INTERVAL '1 DAY'. A type such as INTERVAL DAY has none.
         if isinstance(node, exp.Interval) and not (
-            isinstance(node.this, exp.Literal)
+            (node.this is None or isinstance(node.this.unnest(), exp.Literal))
             and (node.args.get("unit") is None or isinstance(node.args["unit"], exp.Var))
         ):
             return AdmissionResult(
@@ -3330,7 +3330,9 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
 
     # Other input repairs could erase syntax added by the generator. The lambda
     # repair only re-reads `column -> 'key'`, which generators emit inside calls
-    # for nested JSON paths.
+    # for nested JSON paths. Rewrites deepen the tree, so a statement admitted
+    # near the parser's recursion limit (about 38 calls around `latency_ms`)
+    # cannot be reparsed and is refused.
     try:
         reparsed = _repair_lambda_json_accessor(
             _parse_statement(rendered, dialect=dialect), dialect=dialect
