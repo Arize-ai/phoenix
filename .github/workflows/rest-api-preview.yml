@@ -1,0 +1,24 @@
+name: REST API preview
+
+on:
+  workflow_run:
+    workflows: [REST API projection]
+    types: [completed]
+
+concurrency:
+  group: rest-api-preview-${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha || format('{0}-{1}', github.event.workflow_run.head_repository.full_name, github.event.workflow_run.head_branch) }}
+  cancel-in-progress: ${{ github.event.workflow_run.event == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  preview:
+    if: github.event.workflow_run.conclusion == 'success'
+    # Only the default branch workflow can publish. It reads artifacts without checking out PR code.
+    uses: githubnext/projections/.github/workflows/pull-request.yml@cac7a3dc3faf1403d9dbc98a8cddd85e8aa56f36 # v0.7.0-rc.3
+    permissions:
+      actions: read
+      contents: write # Publish screenshots to projections-snapshots.
+      pull-requests: write # Update the preview comment.
+    with:
+      html: true
