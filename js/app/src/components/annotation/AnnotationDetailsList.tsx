@@ -222,6 +222,7 @@ function AnnotationDetailsListItem({
               <View flex="none">
                 <EvaluatorTraceLinkButton
                   evaluatorTrace={annotation.evaluatorTrace}
+                  showTooltip={false}
                 />
               </View>
             ) : null}
