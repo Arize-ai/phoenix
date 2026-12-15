@@ -1,4 +1,5 @@
 import { Anthropic, BadRequestError } from "@anthropic-ai/sdk";
+import type { BetaManagedAgentsSessionEvent } from "@anthropic-ai/sdk/resources/beta/sessions/events";
 import type { Message } from "chat";
 import { bot } from "./bot.ts";
 import { findAgentSessionId, findThreadId, insertSession, withSessionLock } from "./sessions.ts";
@@ -9,7 +10,7 @@ export const anthropic = new Anthropic();
 
 function requireEnv(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`Set ${name}.`);
+  if (value === undefined || value === "") throw new Error(`Set ${name}.`);
   return value;
 }
 
@@ -44,12 +45,12 @@ async function startSession(threadId: string): Promise<string> {
 
 function describe(message: Message): string {
   const { fullName, userName, userId } = message.author;
-  return `From ${fullName || userName} (${userId}) in ${message.threadId}:\n\n${message.text}`;
+  return `From ${fullName === "" ? userName : fullName} (${userId}) in ${message.threadId}:\n\n${message.text}`;
 }
 
 export async function settlePendingReplies(agentSessionId: string): Promise<void> {
   const threadId = await findThreadId(agentSessionId);
-  if (!threadId) return;
+  if (threadId === undefined || threadId === "") return;
 
   await withSessionLock(agentSessionId, async () => {
     for (const event of await pendingActions(agentSessionId)) {
@@ -82,7 +83,12 @@ export async function settlePendingReplies(agentSessionId: string): Promise<void
   });
 }
 
-async function pendingActions(agentSessionId: string) {
+type PendingAction = Extract<
+  BetaManagedAgentsSessionEvent,
+  { type: "agent.custom_tool_use" | "agent.tool_use" | "agent.mcp_tool_use" }
+>;
+
+async function pendingActions(agentSessionId: string): Promise<PendingAction[]> {
   const [idle] = (
     await anthropic.beta.sessions.events.list(agentSessionId, {
       types: ["session.status_idle"],
@@ -102,7 +108,7 @@ async function pendingActions(agentSessionId: string) {
     if (event.type === "user.tool_confirmation") settled.add(event.tool_use_id);
   }
 
-  const pending = [];
+  const pending: PendingAction[] = [];
   for await (const event of anthropic.beta.sessions.events.list(agentSessionId, {
     types: ["agent.custom_tool_use", "agent.tool_use", "agent.mcp_tool_use"],
     order: "desc",
@@ -122,7 +128,7 @@ async function runCustomTool(
 ): Promise<{ text: string; isError: boolean }> {
   if (name !== REPLY_TOOL) return { text: `Unknown tool: ${name}`, isError: true };
   const text = input.text;
-  if (typeof text !== "string" || !text.trim()) {
+  if (typeof text !== "string" || text.trim() === "") {
     return { text: "The reply tool needs a non-empty `text` string.", isError: true };
   }
   await bot.thread(threadId).post({ markdown: text });

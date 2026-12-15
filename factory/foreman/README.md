@@ -32,7 +32,7 @@ entries in memory. Replicas cannot coordinate message handling, and a crash lose
 ```sh
 bun install
 bun run typecheck
-bun run lint          # SafeQL checks each query against a throwaway, migrated Postgres
+bun run lint          # strict type-aware ESLint and SafeQL against a migrated Postgres
 bun run test          # checks subscription recovery against a migrated Postgres
 bun run start         # serves on PORT (default 3000)
 ```

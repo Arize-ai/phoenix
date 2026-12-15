@@ -18,7 +18,9 @@ const backgroundTasks = new Set<Promise<unknown>>();
 
 function runInBackground({ task, label }: { task: Promise<unknown>; label: string }): void {
   const tracked = task
-    .catch((error: unknown) => console.error(`${label} failed`, error))
+    .catch((error: unknown) => {
+      console.error(`${label} failed`, error);
+    })
     .finally(() => backgroundTasks.delete(tracked));
   backgroundTasks.add(tracked);
 }
@@ -57,9 +59,11 @@ app.post("/webhooks/anthropic", async (c) => {
 
 app.post("/webhooks/:platform", async (c) => {
   const platform = c.req.param("platform");
-  const handler = bot.webhooks[platform as keyof typeof bot.webhooks];
+  const handler = bot.webhooks[platform];
   if (!handler) return c.text("unknown platform", 404);
   return handler(c.req.raw, {
-    waitUntil: (task) => runInBackground({ task, label: `${platform} webhook task` }),
+    waitUntil: (task) => {
+      runInBackground({ task, label: `${platform} webhook task` });
+    },
   });
 });

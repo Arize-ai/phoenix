@@ -39,7 +39,7 @@ jobs:
           bun-version-file: factory/foreman/package.json
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - name: Lint, with SafeQL checking every query against the migrated schema
+      - name: Run strict TypeScript linting and SafeQL against the migrated schema
         run: bun run lint
       - run: bun run test
 

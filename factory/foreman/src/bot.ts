@@ -8,8 +8,8 @@ const env = process.env;
 
 const platforms = {
   slack: { configured: Boolean(env.SLACK_BOT_TOKEN), create: createSlackAdapter },
-  github: { configured: Boolean(env.GITHUB_APP_ID || env.GITHUB_TOKEN), create: createGitHubAdapter },
-  linear: { configured: Boolean(env.LINEAR_API_KEY || env.LINEAR_ACCESS_TOKEN), create: createLinearAdapter },
+  github: { configured: Boolean(env.GITHUB_APP_ID) || Boolean(env.GITHUB_TOKEN), create: createGitHubAdapter },
+  linear: { configured: Boolean(env.LINEAR_API_KEY) || Boolean(env.LINEAR_ACCESS_TOKEN), create: createLinearAdapter },
 };
 
 function configuredAdapters(): Record<string, Adapter> {
@@ -22,7 +22,7 @@ function configuredAdapters(): Record<string, Adapter> {
     try {
       adapters[name] = platform.create();
     } catch (error) {
-      console.warn(`${name}: disabled, ${error instanceof Error ? error.message : error}`);
+      console.warn(`${name}: disabled, ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return adapters;
