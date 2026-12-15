@@ -80,8 +80,12 @@ export function ProviderCredentialsDialog({
           <>
             <View paddingX="size-200" paddingY="size-100">
               <Text size="XS" color="text-700">
-                Credentials can be stored in two places: in this browser for
-                your personal use, and on the server to share with all users.
+                Browser credentials work only for interactive browser requests,
+                such as the Playground and evaluator previews. Server
+                credentials are shared with all users and are required for saved
+                project evaluators and other server-side features unless your
+                deployment already supplies environment credentials or an
+                approved role.
               </Text>
             </View>
             <Tabs defaultSelectedKey="browser">
@@ -121,8 +125,11 @@ export function ProviderCredentialsDialog({
           <View padding="size-200" paddingTop="size-100">
             <Flex direction="column" gap="size-100">
               <Text size="XS" color="text-700">
-                To configure shared credentials for all users on the server,
-                contact an administrator.
+                Browser credentials work only for interactive browser requests,
+                such as the Playground and evaluator previews. Saved project
+                evaluators and other server-side features require server
+                credentials. Unless your deployment already supplies environment
+                credentials or an approved role, contact an administrator.
               </Text>
               <ProviderBrowserCredentialsPanel
                 provider={provider}

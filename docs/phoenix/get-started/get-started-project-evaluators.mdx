@@ -7,7 +7,14 @@ Add a project evaluator that checks each new answer of your support agent for co
 
 ## Give Phoenix your OpenAI key
 
-The evaluator calls an OpenAI model from the Phoenix server. If `OPENAI_API_KEY` is not set where Phoenix runs, save the key on the **AI Providers** tab of **Settings**. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
+Saved project evaluators call the model from the Phoenix server, so they require credentials available to the server rather than **Browser** credentials:
+
+- If your Phoenix deployment already supplies server environment credentials (such as `OPENAI_API_KEY`) or an approved IAM role or managed identity, you do not need to enter a key in the UI.
+- Otherwise, configure the key under **Settings → AI Providers → Server** (edit **OpenAI** and switch from **Browser** to **Server**), or ask an administrator to configure it. See [Configure AI providers](/docs/phoenix/prompt-engineering/how-to-prompts/configure-ai-providers#option-2-save-secrets-encrypted-in-the-database).
+
+<Note>
+**Test all** previews can use **Browser** credentials, so a passing preview alone does not confirm that a saved evaluator has server-side credentials.
+</Note>
 
 ## Add the evaluator
 
