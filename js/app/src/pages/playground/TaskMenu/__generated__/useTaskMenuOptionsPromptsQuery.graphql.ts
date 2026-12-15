@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<76b0b20f86c670982869be13b35cd35e>>
+ * @generated SignedSource<<73f34e0f13c2d25298ca7aabde97494b>>
  * @lightSyntaxTransform
  */
 
@@ -82,28 +82,35 @@ v4 = {
 v5 = [
   (v4/*:: as any*/)
 ],
-v6 = {
+v6 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  }
+],
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "createdAt",
   "storageKey": null
 },
-v7 = {
+v8 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v8 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "isLatest",
   "storageKey": null
 },
-v9 = [
+v10 = [
   (v4/*:: as any*/),
   (v3/*:: as any*/)
 ];
@@ -158,7 +165,7 @@ return {
                       },
                       {
                         "alias": null,
-                        "args": null,
+                        "args": (v6/*:: as any*/),
                         "concreteType": "PromptVersionConnection",
                         "kind": "LinkedField",
                         "name": "promptVersions",
@@ -181,9 +188,9 @@ return {
                                 "plural": false,
                                 "selections": [
                                   (v3/*:: as any*/),
-                                  (v6/*:: as any*/),
                                   (v7/*:: as any*/),
                                   (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -201,7 +208,7 @@ return {
                             "storageKey": null
                           }
                         ],
-                        "storageKey": null
+                        "storageKey": "promptVersions(first:1000)"
                       }
                     ],
                     "storageKey": null
@@ -263,12 +270,12 @@ return {
                         "kind": "LinkedField",
                         "name": "versionTags",
                         "plural": true,
-                        "selections": (v9/*:: as any*/),
+                        "selections": (v10/*:: as any*/),
                         "storageKey": null
                       },
                       {
                         "alias": null,
-                        "args": null,
+                        "args": (v6/*:: as any*/),
                         "concreteType": "PromptVersionConnection",
                         "kind": "LinkedField",
                         "name": "promptVersions",
@@ -291,9 +298,9 @@ return {
                                 "plural": false,
                                 "selections": [
                                   (v3/*:: as any*/),
-                                  (v6/*:: as any*/),
                                   (v7/*:: as any*/),
                                   (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -301,7 +308,7 @@ return {
                                     "kind": "LinkedField",
                                     "name": "tags",
                                     "plural": true,
-                                    "selections": (v9/*:: as any*/),
+                                    "selections": (v10/*:: as any*/),
                                     "storageKey": null
                                   }
                                 ],
@@ -311,7 +318,7 @@ return {
                             "storageKey": null
                           }
                         ],
-                        "storageKey": null
+                        "storageKey": "promptVersions(first:1000)"
                       }
                     ],
                     "storageKey": null
@@ -327,16 +334,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "863999aea82b39fee8574a9ca24e4662",
+    "cacheID": "cbd6dbf9d6b926bff8b34195e1586264",
     "id": null,
     "metadata": {},
     "name": "useTaskMenuOptionsPromptsQuery",
     "operationKind": "query",
-    "text": "query useTaskMenuOptionsPromptsQuery(\n  $includePrompts: Boolean!\n) {\n  prompts(first: 200) @include(if: $includePrompts) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query useTaskMenuOptionsPromptsQuery(\n  $includePrompts: Boolean!\n) {\n  prompts(first: 200) @include(if: $includePrompts) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions(first: 1000) {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c141c6e799070b2d400c1cda863d7e44";
+(node as any).hash = "d3939c9ff7566498032298a92df07180";
 
 export default node;

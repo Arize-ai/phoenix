@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<694671b9420e6c0bb187458f8e0d91e6>>
+ * @generated SignedSource<<f90ea6bbc632c2f7f177de765c743a08>>
  * @lightSyntaxTransform
  */
 
@@ -120,9 +120,16 @@ v6 = {
   "name": "description",
   "storageKey": null
 },
-v7 = {
+v7 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  }
+],
+v8 = {
   "alias": null,
-  "args": null,
+  "args": (v7/*:: as any*/),
   "concreteType": "ProjectConnection",
   "kind": "LinkedField",
   "name": "projects",
@@ -153,11 +160,11 @@ v7 = {
       "storageKey": null
     }
   ],
-  "storageKey": null
+  "storageKey": "projects(first:1000)"
 },
-v8 = {
+v9 = {
   "alias": null,
-  "args": null,
+  "args": (v7/*:: as any*/),
   "concreteType": "DatasetConnection",
   "kind": "LinkedField",
   "name": "datasets",
@@ -187,9 +194,9 @@ v8 = {
       "storageKey": null
     }
   ],
-  "storageKey": null
+  "storageKey": "datasets(first:1000)"
 },
-v9 = {
+v10 = {
   "alias": null,
   "args": null,
   "concreteType": "PageInfo",
@@ -245,15 +252,15 @@ return {
                   (v4/*:: as any*/),
                   (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v7/*:: as any*/),
-                  (v8/*:: as any*/)
+                  (v8/*:: as any*/),
+                  (v9/*:: as any*/)
                 ],
                 "storageKey": null
               }
             ],
             "storageKey": null
           },
-          (v9/*:: as any*/)
+          (v10/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -305,31 +312,31 @@ return {
                   (v4/*:: as any*/),
                   (v5/*:: as any*/),
                   (v6/*:: as any*/),
-                  (v7/*:: as any*/),
-                  (v8/*:: as any*/)
+                  (v8/*:: as any*/),
+                  (v9/*:: as any*/)
                 ],
                 "storageKey": null
               }
             ],
             "storageKey": null
           },
-          (v9/*:: as any*/)
+          (v10/*:: as any*/)
         ],
         "storageKey": null
       }
     ]
   },
   "params": {
-    "cacheID": "674143d86c9d4dac1d900b68f4fdd8f6",
+    "cacheID": "2faae0d02208e53cf25bbb0a9f9f4427",
     "id": null,
     "metadata": {},
     "name": "projectEvaluatorOptionsQuery",
     "operationKind": "query",
-    "text": "query projectEvaluatorOptionsQuery(\n  $kinds: [EvaluatorKind!]!\n  $filter: EvaluatorFilter\n  $excludeProjectId: ID\n) {\n  evaluators(first: 50, sort: {col: updatedAt, dir: desc}, kinds: $kinds, filter: $filter, excludeProjectId: $excludeProjectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n    }\n    pageInfo {\n      hasNextPage\n    }\n  }\n}\n"
+    "text": "query projectEvaluatorOptionsQuery(\n  $kinds: [EvaluatorKind!]!\n  $filter: EvaluatorFilter\n  $excludeProjectId: ID\n) {\n  evaluators(first: 50, sort: {col: updatedAt, dir: desc}, kinds: $kinds, filter: $filter, excludeProjectId: $excludeProjectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects(first: 1000) {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets(first: 1000) {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n    }\n    pageInfo {\n      hasNextPage\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "c6c27e9c01e0844f1896bee319ff1701";
+(node as any).hash = "87336217a7ebe865574660cfd1a62020";
 
 export default node;

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<1211e0531b81ce159205799b99ffdd7d>>
+ * @generated SignedSource<<a1a08cceab9d464c016c168619ade698>>
  * @lightSyntaxTransform
  */
 
@@ -29,7 +29,13 @@ const node: ConcreteRequest = (function(){
 var v0 = [
   {
     "alias": null,
-    "args": null,
+    "args": [
+      {
+        "kind": "Literal",
+        "name": "first",
+        "value": 1000
+      }
+    ],
     "concreteType": "DatasetSplitConnection",
     "kind": "LinkedField",
     "name": "datasetSplits",
@@ -79,7 +85,7 @@ var v0 = [
         "storageKey": null
       }
     ],
-    "storageKey": null
+    "storageKey": "datasetSplits(first:1000)"
   }
 ];
 return {
@@ -100,16 +106,16 @@ return {
     "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "8d206c890376d9bb5a5309febf21454c",
+    "cacheID": "8bde51c269e72878c40bba2ca8e25c14",
     "id": null,
     "metadata": {},
     "name": "ExamplesSplitsMenuQuery",
     "operationKind": "query",
-    "text": "query ExamplesSplitsMenuQuery {\n  datasetSplits {\n    edges {\n      split: node {\n        id\n        name\n        color\n      }\n    }\n  }\n}\n"
+    "text": "query ExamplesSplitsMenuQuery {\n  datasetSplits(first: 1000) {\n    edges {\n      split: node {\n        id\n        name\n        color\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "8622e1a40ea69edc970d9e2ab9a5e291";
+(node as any).hash = "83eeaad4ea42f73613f88373ba76c12f";
 
 export default node;

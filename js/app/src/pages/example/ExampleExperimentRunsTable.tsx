@@ -81,7 +81,7 @@ export function ExampleExperimentRunsTable({
                 traceId
                 projectId
               }
-              annotations {
+              annotations(first: 1000) {
                 edges {
                   annotation: node {
                     ...decisionAnnotation_annotation @relay(mask: false)

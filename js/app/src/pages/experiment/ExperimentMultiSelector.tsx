@@ -74,7 +74,7 @@ export function ExperimentMultiSelector(props: {
           ... on Dataset {
             id
             name
-            allExperiments: experiments {
+            allExperiments: experiments(first: 1000) {
               edges {
                 experiment: node {
                   id
