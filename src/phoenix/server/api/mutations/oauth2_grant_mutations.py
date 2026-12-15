@@ -6,7 +6,7 @@ from strawberry.relay import GlobalID
 from strawberry.types import Info
 
 from phoenix.db import models
-from phoenix.server.api.auth import IsLocked, IsNotReadOnly
+from phoenix.server.api.auth import IsAuthEnabled, IsLocked, IsNotReadOnly
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import NotFound, Unauthorized
 from phoenix.server.api.queries import Query
@@ -30,7 +30,7 @@ class RevokeOAuth2GrantMutationPayload:
 class OAuth2GrantMutationMixin:
     @strawberry.mutation(  # type: ignore
         name="revokeOAuth2Grant",
-        permission_classes=[IsNotReadOnly, IsLocked],
+        permission_classes=[IsNotReadOnly, IsAuthEnabled, IsLocked],
     )
     async def revoke_oauth2_grant(
         self, info: Info[Context, None], input: RevokeOAuth2GrantInput
