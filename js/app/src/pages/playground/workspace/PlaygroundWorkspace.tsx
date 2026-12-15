@@ -1,5 +1,5 @@
 import { css } from "@emotion/react";
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import {
   Suspense,
   useCallback,
@@ -115,6 +115,44 @@ import {
 
 type TabData = PlaygroundWorkspaceTabData;
 type TabsetData = PlaygroundWorkspaceTabsetData;
+
+function collectTaskIdsInModel(
+  model: WorkspaceModel<TabData, TabsetData>
+): Set<number> {
+  const ids = new Set<number>();
+  for (const tabset of listWorkspaceTabsets(model)) {
+    for (const tab of tabset.tabs) {
+      if (tab.data.kind === "task") {
+        ids.add(tab.data.instanceId);
+      }
+    }
+  }
+  return ids;
+}
+
+const CUSTOM_LAYOUT_REASONS = new Set<WorkspaceChangedMeta["reason"]>([
+  "move",
+  "resize",
+  "float",
+  "collapse",
+  "expand",
+]);
+
+function getSelectedTaskInstanceId({
+  model,
+  activeTabsetId,
+}: {
+  model: WorkspaceModel<TabData, TabsetData>;
+  activeTabsetId: string | undefined;
+}): number | null {
+  const activeTabset = listWorkspaceTabsets(model).find(
+    (tabset) => tabset.id === activeTabsetId
+  );
+  const activeTab = activeTabset?.tabs.find(
+    (tab) => tab.id === activeTabset.selectedId
+  );
+  return activeTab?.data.kind === "task" ? activeTab.data.instanceId : null;
+}
 
 function getInstanceTabTitle(
   instance: PlaygroundNormalizedInstance | undefined,
@@ -762,28 +800,17 @@ export function PlaygroundWorkspace({
       const state = playgroundStore.getState();
 
       // Sync active task focus when the user selects or moves a task tab.
-      const activeTabsetId = workspaceRef.current?.getActiveTabsetId();
-      const allTabsets = listWorkspaceTabsets(model);
-      const activeTabset = allTabsets.find(
-        (tabset) => tabset.id === activeTabsetId
-      );
-      const activeTab = activeTabset?.tabs.find(
-        (tab) => tab.id === activeTabset.selectedId
-      );
-      if (activeTab?.data.kind === "task") {
-        setSelectedTaskInstanceId(activeTab.data.instanceId);
+      const focusedTaskId = getSelectedTaskInstanceId({
+        model,
+        activeTabsetId: workspaceRef.current?.getActiveTabsetId(),
+      });
+      if (focusedTaskId != null) {
+        setSelectedTaskInstanceId(focusedTaskId);
       }
 
       // If the user closed a clean task tab, remove its instance from the store.
       if (meta.isUserInteraction && meta.reason === "close") {
-        const remainingTaskIds = new Set<number>();
-        for (const tabset of allTabsets) {
-          for (const tab of tabset.tabs) {
-            if (tab.data.kind === "task") {
-              remainingTaskIds.add(tab.data.instanceId);
-            }
-          }
-        }
+        const remainingTaskIds = collectTaskIdsInModel(model);
         for (const instance of state.instances) {
           if (!remainingTaskIds.has(instance.id)) {
             state.deleteInstance(instance.id);
@@ -791,15 +818,16 @@ export function PlaygroundWorkspace({
         }
       }
 
+      // Close any floating window once all of its inner tabs have been closed
+      // or dragged out so empty popouts never linger on screen.
+      for (const floatingTabset of model.floating ?? []) {
+        if (floatingTabset.tabs.length === 0) {
+          workspaceRef.current?.closeTabset(floatingTabset.id);
+        }
+      }
+
       // Mark layout as "custom" when the user manually rearranges or resizes.
-      if (
-        meta.isUserInteraction &&
-        (meta.reason === "move" ||
-          meta.reason === "resize" ||
-          meta.reason === "float" ||
-          meta.reason === "collapse" ||
-          meta.reason === "expand")
-      ) {
+      if (meta.isUserInteraction && CUSTOM_LAYOUT_REASONS.has(meta.reason)) {
         updateActivePreset(workspaceMode, "custom");
       }
 
@@ -871,11 +899,59 @@ export function PlaygroundWorkspace({
     ]
   );
 
+  const handleMiddleClickCloseTab = useCallback(
+    (tab: TabNode<TabData>) => {
+      if (tab.disableClose) {
+        return;
+      }
+      const workspace = workspaceRef.current;
+      if (!workspace) {
+        return;
+      }
+      if (tab.data.kind === "launcher") {
+        workspace.closeTab(tab.id);
+        return;
+      }
+      if (tab.data.kind === "task") {
+        const state = playgroundStore.getState();
+        const anyRunActive = state.instances.some(
+          (instance) => instance.activeRunId != null
+        );
+        if (anyRunActive) {
+          return;
+        }
+        const instanceId = tab.data.instanceId;
+        if (state.dirtyInstances[instanceId] === true) {
+          setPendingCloseTabs([{ tabId: tab.id, instanceId }]);
+          return;
+        }
+        workspace.closeTab(tab.id);
+        state.deleteInstance(instanceId);
+      }
+    },
+    [playgroundStore, workspaceRef]
+  );
+
+  const handleDockFloatingTabset = useCallback(
+    (tabsetId: string) => {
+      const workspace = workspaceRef.current;
+      if (!workspace) {
+        return;
+      }
+      workspace.moveTabset(tabsetId, { edge: "left" });
+    },
+    [workspaceRef]
+  );
+
   const renderTab = useCallback(
     (tab: TabNode<TabData>, props: TabRenderProps) => (
-      <PlaygroundWorkspaceTab tab={tab} props={props} />
+      <PlaygroundWorkspaceTab
+        tab={tab}
+        props={props}
+        onMiddleClickClose={handleMiddleClickCloseTab}
+      />
     ),
-    []
+    [handleMiddleClickCloseTab]
   );
 
   const renderTabsetToolbar = useCallback(
@@ -883,9 +959,10 @@ export function PlaygroundWorkspace({
       <PlaygroundTabsetToolbar
         tabset={tabset}
         onAddLauncher={() => handleOpenNewLauncher(tabset.id)}
+        onDockFloating={() => handleDockFloatingTabset(tabset.id)}
       />
     ),
-    [handleOpenNewLauncher]
+    [handleOpenNewLauncher, handleDockFloatingTabset]
   );
 
   const renderDragPreview = useCallback(
@@ -943,7 +1020,6 @@ export function PlaygroundWorkspace({
           css={workspaceCSS}
           tabsetMinWidth={TASK_TABSET_MIN_WIDTH}
           tabsetMinHeight={TASK_TABSET_MIN_HEIGHT}
-          snapBehavior="on-release"
           hiddenTabBehavior="keep-mounted"
           tabRemovalSelectionBehavior="recent"
           renderTabContent={renderTabContent}
@@ -1145,29 +1221,50 @@ function PlaygroundUnifiedOutputPane({
 function PlaygroundWorkspaceTab({
   tab,
   props,
+  onMiddleClickClose,
 }: {
   tab: TabNode<TabData>;
   props: TabRenderProps;
+  onMiddleClickClose: (tab: TabNode<TabData>) => void;
 }) {
+  const middleClickProps = tab.disableClose
+    ? {}
+    : {
+        onMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => {
+          if (event.button === 1) {
+            event.preventDefault();
+          }
+        },
+        onAuxClick: (event: ReactMouseEvent<HTMLDivElement>) => {
+          if (event.button === 1) {
+            event.preventDefault();
+            event.stopPropagation();
+            onMiddleClickClose(tab);
+          }
+        },
+      };
+
+  const tabProps = { ...props, ...middleClickProps };
+
   switch (tab.data.kind) {
     case "task":
       return (
-        <TaskWorkspaceTab instanceId={tab.data.instanceId} props={props} />
+        <TaskWorkspaceTab instanceId={tab.data.instanceId} props={tabProps} />
       );
     case "launcher":
       return (
-        <div {...props} title="New task">
+        <div {...tabProps} title="New task">
           <Icon svg={<Icons.PlusCircle />} />
           <span css={tabTitleTextCSS}>New task</span>
           <TabCloseButton className="playground-workspace__tab-close" />
         </div>
       );
     case "inputs":
-      return <InputsWorkspaceTab props={props} />;
+      return <InputsWorkspaceTab props={tabProps} />;
     case "output":
-      return <OutputWorkspaceTab props={props} />;
+      return <OutputWorkspaceTab props={tabProps} />;
     case "experiment":
-      return <ExperimentWorkspaceTab props={props} />;
+      return <ExperimentWorkspaceTab props={tabProps} />;
     default:
       return assertUnreachable(tab.data);
   }
@@ -1288,9 +1385,11 @@ function PlaygroundDragPreview({
 function PlaygroundTabsetToolbar({
   tabset,
   onAddLauncher,
+  onDockFloating,
 }: {
   tabset: TabsetNode<TabData, TabsetData>;
   onAddLauncher: () => void;
+  onDockFloating: () => void;
 }) {
   const parent = useParentTabset();
   const state = useParentTabsetState();
@@ -1350,6 +1449,15 @@ function PlaygroundTabsetToolbar({
             </Menu>
           </MenuContainer>
         </MenuTrigger>
+      ) : null}
+      {state?.isFloating ? (
+        <IconButton
+          size="S"
+          aria-label="Dock panel back into workspace"
+          onPress={onDockFloating}
+        >
+          <Icon svg={<Icons.SlideIn />} />
+        </IconButton>
       ) : null}
       {state && !state.isFloating && !state.isRoot && !state.isMaximized ? (
         <IconButton

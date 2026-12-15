@@ -8,11 +8,7 @@ import type { PlaygroundTaskType } from "@phoenix/store/playground";
 import { getPlaygroundMode } from "@phoenix/store/playground";
 
 import { NUM_MAX_PLAYGROUND_INSTANCES } from "../constants";
-import {
-  DUPLICATE_SECTION,
-  getTaskMenuTabs,
-  parseTaskMenuKey,
-} from "./taskMenuItems";
+import { getTaskMenuTabs, parseTaskMenuKey } from "./taskMenuItems";
 import { TaskMenuList } from "./TaskMenuList";
 import { useTaskMenuOptions } from "./useTaskMenuOptions";
 
@@ -104,7 +100,6 @@ export function PlaygroundCompareMenu() {
           tabs={tabs}
           selectedTaskType={selectedTaskType}
           onSelectedTaskTypeChange={setSelectedTaskType}
-          leadingSections={[DUPLICATE_SECTION]}
           search={search}
           onSearchChange={setSearch}
           isLoading={isLoadingOptions}

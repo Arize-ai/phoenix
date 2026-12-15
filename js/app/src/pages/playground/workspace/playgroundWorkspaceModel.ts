@@ -72,9 +72,9 @@ export const PLAYGROUND_WORKSPACE_PRESETS: readonly PlaygroundWorkspacePresetDef
     },
   ];
 
-export const TASK_TABSET_MIN_WIDTH = "340px";
+export const TASK_TABSET_MIN_WIDTH = "280px";
 export const TASK_TABSET_MIN_HEIGHT = "180px";
-export const TOOL_TABSET_MIN_WIDTH = "280px";
+export const TOOL_TABSET_MIN_WIDTH = "260px";
 export const TOOL_TABSET_MIN_HEIGHT = "120px";
 
 export function getDefaultPresetForMode(
@@ -204,8 +204,6 @@ export function buildPresetWorkspaceModel({
     id: "editors",
     minWidth: TASK_TABSET_MIN_WIDTH,
     minHeight: TASK_TABSET_MIN_HEIGHT,
-    snapWidths: [40, 50, 60, 70],
-    keepWhenEmpty: true,
     data: { role: "editors" },
     selectedId: taskTabs[0]?.id,
     tabs: taskTabs,
@@ -227,7 +225,6 @@ export function buildPresetWorkspaceModel({
               id: index === 0 ? "editors" : `editors-${index}`,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
-              keepWhenEmpty: index === 0,
               data: { role: "editors" },
               selectedId: tab.id,
               tabs: [tab],
@@ -240,7 +237,6 @@ export function buildPresetWorkspaceModel({
               size: 50,
               minWidth: TASK_TABSET_MIN_WIDTH,
               minHeight: TASK_TABSET_MIN_HEIGHT,
-              keepWhenEmpty: true,
               data: { role: "editors" },
               selectedId: taskTabs[0]?.id,
               tabs: taskTabs,
@@ -270,7 +266,6 @@ export function buildPresetWorkspaceModel({
             id: "experiment-pane",
             size: 46,
             minHeight: TOOL_TABSET_MIN_HEIGHT,
-            snapHeights: [35, 50, 65],
             collapsible: true,
             data: { role: "experiment" },
             selectedId: "experiment",
@@ -378,13 +373,12 @@ export function buildPresetWorkspaceModel({
           id: "root",
           orientation: "vertical",
           children: [
-            { ...editorsTabset, size: 48, snapHeights: [35, 50, 65] },
+            { ...editorsTabset, size: 48 },
             {
               type: "tabset",
               id: "experiment-pane",
               size: 52,
               minHeight: TOOL_TABSET_MIN_HEIGHT,
-              snapHeights: [35, 50, 65],
               collapsible: true,
               data: { role: "experiment" },
               selectedId: "experiment",
@@ -456,14 +450,13 @@ export function buildPresetWorkspaceModel({
         id: "root",
         orientation: "horizontal",
         children: [
-          { ...editorsTabset, size: 44, snapWidths: [35, 45, 50, 60] },
+          { ...editorsTabset, size: 44 },
           {
             type: "tabset",
             id: "experiment-pane",
             size: 56,
             minWidth: TOOL_TABSET_MIN_WIDTH,
             minHeight: TOOL_TABSET_MIN_HEIGHT,
-            snapWidths: [40, 50, 55, 65],
             collapsible: true,
             data: { role: "experiment" },
             selectedId: "experiment",
@@ -490,7 +483,6 @@ export function buildPresetWorkspaceModel({
             size: 34,
             minWidth: TOOL_TABSET_MIN_WIDTH,
             minHeight: TOOL_TABSET_MIN_HEIGHT,
-            snapHeights: [25, 35, 50],
             collapsible: true,
             data: { role: "inputs" },
             selectedId: "inputs",
@@ -502,7 +494,6 @@ export function buildPresetWorkspaceModel({
             size: 66,
             minWidth: TOOL_TABSET_MIN_WIDTH,
             minHeight: TOOL_TABSET_MIN_HEIGHT,
-            snapHeights: [50, 65, 75],
             collapsible: true,
             data: { role: "output" },
             selectedId: "output",
@@ -727,6 +718,19 @@ export function resolveSavedPlaygroundWorkspaceModel({
 
     if (normalized == null) {
       return fallback();
+    }
+
+    // Clear any legacy snap points or keepWhenEmpty flags saved by earlier
+    // prototype builds so panes resize freely and empty floating windows close.
+    for (const tabset of listWorkspaceTabsets(normalized)) {
+      delete tabset.snapWidths;
+      delete tabset.snapHeights;
+      delete tabset.keepWhenEmpty;
+    }
+    if (normalized.floating) {
+      normalized.floating = normalized.floating.filter(
+        (tabset) => tabset.tabs.length > 0
+      );
     }
 
     // Verify all required tool tabs survived normalization.
