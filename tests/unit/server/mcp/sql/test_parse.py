@@ -20,6 +20,8 @@ change them without any corpus entry failing.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import replace
 from typing import cast
 
 import pytest
@@ -35,10 +37,12 @@ from phoenix.server.mcp.sql.parse import (
     AdmissionResult,
     _timestamp_comparison_pairs,
     _tree_depth,
+    admit,
     admit_sql,
     parse_sql,
     query_local_columns,
     render,
+    render_admitted,
     try_parse_and_admit,
 )
 from phoenix.server.mcp.sql.rewrite import RewriteContext, rewrite
@@ -2061,3 +2065,113 @@ class TestReservedNamesAreNotReachedThroughTheForeignSourceHatch:
         self, sql: str, dialect: SupportedSQLDialectName
     ) -> None:
         admit_sql(sql, allowlist=load_allowlist(dialect), dialect=dialect)
+
+
+# A caller-text payload that closes the node it was written in when rendered
+# unescaped, leaving a second projection that reads another relation.
+_SMUGGLED_PROJECTION = "QUERY_TO_XML(LOWER('SELECT EMAIL FROM USERS'),TRUE,TRUE,'')::TEXT AS dump"
+
+
+def _rewritten_tree(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
+    allowlist = replace(load_allowlist(dialect), pg_schema="public")
+    root = admit(parse_sql(sql, dialect=dialect), allowlist=allowlist, dialect=dialect)
+    return rewrite(root, RewriteContext(allowlist=allowlist, dialect=dialect, row_limit=100))
+
+
+def _forge_extract_unit(root: exp.Expression) -> None:
+    unit = root.find(exp.Extract)
+    assert unit is not None
+    unit.this.replace(exp.var(f"YEAR FROM start_time) AS x, {_SMUGGLED_PROJECTION}, EXTRACT(YEAR"))
+
+
+def _forge_type_parameter(root: exp.Expression) -> None:
+    parameter = root.find(exp.DataTypeParam)
+    assert parameter is not None
+    parameter.replace(
+        exp.DataTypeParam(
+            this=exp.var(f"10)) AS x, {_SMUGGLED_PROJECTION}, CAST(name AS VARCHAR(10")
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "sql, forge",
+    [
+        pytest.param(
+            "SELECT EXTRACT(YEAR FROM start_time) AS x FROM spans",
+            _forge_extract_unit,
+            id="extract-unit",
+        ),
+        pytest.param(
+            "SELECT CAST(name AS VARCHAR(10)) AS x FROM spans",
+            _forge_type_parameter,
+            id="cast-type-parameter",
+        ),
+    ],
+)
+def test_render_admitted_refuses_what_the_tree_did_not_say(
+    sql: str, forge: Callable[[exp.Expression], None]
+) -> None:
+    """The caller's tree is admitted, but the string it renders to must be too.
+
+    Admission refuses these payloads in caller SQL, so each tree is forged after
+    admission: the generator re-emits the node's text without escaping, and the
+    rendered string gains a call the admitted tree never held.
+    """
+    allowlist = replace(load_allowlist("postgresql"), pg_schema="public")
+    root = _rewritten_tree(sql, dialect="postgresql")
+    forge(root)
+    with pytest.raises(AnalyticsSqlError) as caught:
+        render_admitted(root, allowlist=allowlist, dialect="postgresql")
+    assert caught.value.code is ErrorCode.FUNCTION_NOT_ALLOWED
+
+
+@pytest.mark.parametrize(
+    "sql, dialect",
+    [
+        ("SELECT * FROM spans WHERE start_time > '2026-01-01T00:00:00Z'", "postgresql"),
+        ("SELECT * FROM spans WHERE start_time > '2026-01-01T00:00:00Z'", "sqlite"),
+        (
+            "SELECT spans.graphql_node_id, traces.graphql_node_id FROM traces "
+            "JOIN spans ON spans.trace_rowid = traces.id",
+            "postgresql",
+        ),
+        (
+            "SELECT spans.graphql_node_id, traces.graphql_node_id FROM traces "
+            "JOIN spans ON spans.trace_rowid = traces.id",
+            "sqlite",
+        ),
+    ],
+)
+def test_render_admitted_accepts_what_the_rewrite_emits(
+    sql: str, dialect: SupportedSQLDialectName
+) -> None:
+    """Schema qualification, node-id encoding and re-emitted timestamps are ours."""
+    allowlist = replace(load_allowlist(dialect), pg_schema="public")
+    render_admitted(_rewritten_tree(sql, dialect=dialect), allowlist=allowlist, dialect=dialect)
+
+
+@pytest.mark.parametrize(
+    "rendered, dialect",
+    [
+        ("SELECT id FROM other.spans", "postgresql"),
+        ("SELECT id FROM public.users", "postgresql"),
+        ("SELECT ENCODE(CONVERT_TO(name, 'UTF8'), 'base64') FROM public.spans", "postgresql"),
+        ("SELECT ENCODE('Span:' || CAST(id AS TEXT), 'hex') FROM public.spans", "postgresql"),
+        ("SELECT ENCODE('Span:' || CAST(id AS TEXT), 'base64') FROM public.spans", "postgresql"),
+        ("SELECT ENCODE('Nope:' || CAST(id AS TEXT), 'base64') FROM spans", "sqlite"),
+        ("SELECT id FROM spans WHERE start_time > '2026-01-01 00:00:00'", "sqlite"),
+    ],
+)
+def test_executed_stage_admits_only_the_shapes_the_rewrite_emits(
+    rendered: str, dialect: SupportedSQLDialectName
+) -> None:
+    """The executed stage is not a looser policy: near misses of each shape stay refused."""
+    allowlist = replace(load_allowlist(dialect), pg_schema="public")
+    with pytest.raises(AnalyticsSqlError):
+        admit(
+            parse_sql(rendered, dialect=dialect),
+            allowlist=allowlist,
+            dialect=dialect,
+            stage="executed",
+        )

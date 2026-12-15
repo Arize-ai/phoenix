@@ -44,7 +44,7 @@ from phoenix.server.mcp.sql.output import (
     AppliedSql,
     ExecuteSqlSuccessEnvelope,
 )
-from phoenix.server.mcp.sql.parse import admit, parse_sql, render
+from phoenix.server.mcp.sql.parse import admit, parse_sql, render_admitted
 from phoenix.server.mcp.sql.rewrite import RewriteContext, rewrite
 from phoenix.server.types import DbSessionFactory
 
@@ -671,7 +671,7 @@ async def execute_analytics_sql(
 
         def _rendered() -> tuple[Any, str]:
             rewritten = rewrite(root, ctx)
-            return rewritten, render(rewritten, dialect=dialect)
+            return rewritten, render_admitted(rewritten, allowlist=allowlist, dialect=dialect)
 
         root, rendered = await _offloaded(_rendered)
 

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import get_close_matches
 from enum import Enum
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from sqlglot import exp, parse, parse_one
 from sqlglot.errors import ErrorLevel, ParseError, SqlglotError, UnsupportedError
@@ -15,6 +16,7 @@ from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
     ALLOWED_CAST_TYPES,
     EXCLUDED_FUNC_CLASSES,
+    TABLE_GRAPHQL_TYPES,
     Allowlist,
     allowed_func_classes,
     sqlglot_read_dialect,
@@ -25,6 +27,7 @@ from phoenix.server.mcp.sql.errors import (
     admission_error_from_outcome,
 )
 from phoenix.server.mcp.sql.normalize import (
+    format_timestamp_for_sqlite,
     is_date_shaped,
     is_time_shaped,
     parse_timestamp_literal,
@@ -53,7 +56,16 @@ class AdmissionResult:
     message: str = ""
 
 
+logger = logging.getLogger(__name__)
+
 ALLOWED_ROOTS = (exp.Select, exp.Union, exp.Intersect, exp.Except)
+
+#: Which statement admission is judging. `caller` is the SQL the caller sent.
+#: `executed` is the rendered string the engine will run, re-parsed: it is held
+#: to the same policy, except for the few shapes only the rewrite passes emit,
+#: which a caller cannot write because their own SQL is admitted at `caller`
+#: first.
+AdmissionStage = Literal["caller", "executed"]
 
 
 def _fold_unquoted_identifiers(
@@ -2122,7 +2134,11 @@ def _timestamp_literals(
 
 
 def _check_timestamp_literals(
-    root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
+    root: exp.Expression,
+    *,
+    allowlist: Allowlist,
+    dialect: SupportedSQLDialectName,
+    stage: AdmissionStage = "caller",
 ) -> Optional[AdmissionResult]:
     """Refuse a timestamp literal that names an instant without saying which one.
 
@@ -2175,6 +2191,14 @@ def _check_timestamp_literals(
                 "bare date such as `2026-07-01`.",
             )
         if parsed.is_aware or not parsed.has_time:
+            continue
+        # The timestamp rewrite re-emits every SQLite literal in the naive UTC
+        # layout storage uses; a caller's own naive literal was refused above.
+        if (
+            stage == "executed"
+            and dialect == "sqlite"
+            and format_timestamp_for_sqlite(parsed.value) == literal.this
+        ):
             continue
         return AdmissionResult(
             AdmissionOutcome.UNSUPPORTED_SYNTAX,
@@ -2262,15 +2286,73 @@ def _reported_function_name(sql_names: list[str], *, dialect: SupportedSQLDialec
     return resolve(lowered[0])
 
 
+_GRAPHQL_NODE_ID_PREFIXES = frozenset(f"{type_name}:" for type_name in TABLE_GRAPHQL_TYPES.values())
+
+
+def _is_graphql_node_id_payload(node: Optional[exp.Expression]) -> bool:
+    """`'<Type>:' || CAST(<expr> AS TEXT)`, as the graphql_node_id rewrite writes it."""
+    return (
+        isinstance(node, exp.DPipe)
+        and isinstance(node.this, exp.Literal)
+        and node.this.is_string
+        and node.this.this in _GRAPHQL_NODE_ID_PREFIXES
+        and isinstance(node.expression, exp.Cast)
+        and node.expression.to.is_type(exp.DataType.Type.TEXT)
+    )
+
+
+def _graphql_node_id_encoding_calls(
+    root: exp.Expression, *, dialect: SupportedSQLDialectName
+) -> set[int]:
+    """The calls of each graphql_node_id encoding, by node identity.
+
+    Matched by exact shape rather than by name, so the executed stage admits
+    `encode` and `convert_to` only around the payload the rewrite builds. The
+    payload's own operands are still judged by every other check.
+    """
+    calls: set[int] = set()
+    for encode in root.find_all(exp.Encode):
+        charset = encode.args.get("charset")
+        if not (
+            isinstance(charset, exp.Literal) and charset.is_string and charset.this == "base64"
+        ):
+            continue
+        inner = encode.this
+        if dialect == "sqlite":
+            if _is_graphql_node_id_payload(inner):
+                calls.add(id(encode))
+            continue
+        if (
+            isinstance(inner, exp.Anonymous)
+            and inner.name.lower() == "convert_to"
+            and len(inner.expressions) == 2
+            and _is_graphql_node_id_payload(inner.expressions[0])
+            and isinstance(inner.expressions[1], exp.Literal)
+            and inner.expressions[1].is_string
+            and inner.expressions[1].this == "UTF8"
+        ):
+            calls.update((id(encode), id(inner)))
+    return calls
+
+
 def _check_functions(
-    root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
+    root: exp.Expression,
+    *,
+    allowlist: Allowlist,
+    dialect: SupportedSQLDialectName,
+    stage: AdmissionStage = "caller",
 ) -> Optional[AdmissionResult]:
     allowed_anon = allowlist.allowed_anon_functions(dialect)
     allowed_classes = allowed_func_classes(dialect)
+    rewrite_emitted = (
+        _graphql_node_id_encoding_calls(root, dialect=dialect) if stage == "executed" else set()
+    )
     for node in root.walk():
         if not isinstance(node, exp.Func):
             continue
         if isinstance(node, tuple(EXCLUDED_FUNC_CLASSES)):
+            continue
+        if id(node) in rewrite_emitted:
             continue
         if isinstance(node, exp.Anonymous):
             name = (node.name or "").lower()
@@ -2594,8 +2676,28 @@ def _table_is_nonrecursive_cte_self_reference(table: exp.Table) -> bool:
     return not with_clause.args.get("recursive")
 
 
+def _is_rewrite_schema_qualified(
+    table: exp.Table,
+    *,
+    allowlist: Allowlist,
+    dialect: SupportedSQLDialectName,
+    stage: AdmissionStage,
+) -> bool:
+    """A relation qualified with exactly the schema the rewrite qualifies it with."""
+    return (
+        stage == "executed"
+        and dialect == "postgresql"
+        and not table.catalog
+        and table.db == allowlist.pg_schema
+    )
+
+
 def _check_base_tables(
-    root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
+    root: exp.Expression,
+    *,
+    allowlist: Allowlist,
+    dialect: SupportedSQLDialectName,
+    stage: AdmissionStage = "caller",
 ) -> Optional[AdmissionResult]:
     try:
         scope_root = build_scope(root)
@@ -2609,7 +2711,9 @@ def _check_base_tables(
             table = _table_from_scope_source(source)
             if table is None:
                 continue
-            if table.db or table.catalog:
+            if (table.db or table.catalog) and not _is_rewrite_schema_qualified(
+                table, allowlist=allowlist, dialect=dialect, stage=stage
+            ):
                 return AdmissionResult(
                     AdmissionOutcome.UNSUPPORTED_SYNTAX,
                     "Schema-qualified tables are not allowed. Write the table "
@@ -2627,7 +2731,9 @@ def _check_base_tables(
                     )
                 return AdmissionResult(AdmissionOutcome.RELATION_NOT_ALLOWED, repr(name))
         for table in _lateral_tables_in_scope(scope):
-            if table.db or table.catalog:
+            if (table.db or table.catalog) and not _is_rewrite_schema_qualified(
+                table, allowlist=allowlist, dialect=dialect, stage=stage
+            ):
                 return AdmissionResult(
                     AdmissionOutcome.UNSUPPORTED_SYNTAX,
                     "Schema-qualified tables are not allowed. Write the table "
@@ -3194,7 +3300,11 @@ def _virtual_column_on_source(
 
 
 def admit(
-    root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
+    root: exp.Expression,
+    *,
+    allowlist: Allowlist,
+    dialect: SupportedSQLDialectName,
+    stage: AdmissionStage = "caller",
 ) -> exp.Expression:
     for node in root.walk():
         if isinstance(node, (exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Create)):
@@ -3229,13 +3339,13 @@ def admit(
         or _check_structural_policy(root)
         or _check_double_quoted_timestamp_operands(root, allowlist=allowlist, dialect=dialect)
         or _check_collate(root, dialect=dialect)
-        or _check_functions(root, allowlist=allowlist, dialect=dialect)
-        or _check_base_tables(root, allowlist=allowlist, dialect=dialect)
+        or _check_functions(root, allowlist=allowlist, dialect=dialect, stage=stage)
+        or _check_base_tables(root, allowlist=allowlist, dialect=dialect, stage=stage)
         # Before the column check, whose generic "no such column" wording would
         # describe a keyword that resolves as neither a column nor a misspelling.
         or _check_session_identity(root, dialect=dialect)
         or _check_column_references(root, allowlist=allowlist, dialect=dialect)
-        or _check_timestamp_literals(root, allowlist=allowlist, dialect=dialect)
+        or _check_timestamp_literals(root, allowlist=allowlist, dialect=dialect, stage=stage)
     )
     if failure is not None:
         raise admission_error_from_outcome(
@@ -3271,6 +3381,38 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
             code=ErrorCode.UNSUPPORTED_SYNTAX,
             message=f"This statement cannot be expressed for {dialect}: {exc}",
         ) from exc
+
+
+def render_admitted(
+    root: exp.Expression, *, allowlist: Allowlist, dialect: SupportedSQLDialectName
+) -> str:
+    """Render a tree, and admit the exact string the engine will be given.
+
+    Admission judges a tree, and the engine runs text. Some nodes carry caller
+    text that the generator writes back without escaping it, so a tree that
+    passed every check can render as a statement with a different meaning --
+    an extra call, a closed literal. Admitting a parse of the rendered string
+    judges what actually runs, so a gap between tree and text is refused
+    whatever node it arises in. Callers must execute the returned string as is.
+    """
+    rendered = render(root, dialect=dialect)
+    try:
+        admit(
+            parse_sql(rendered, dialect=dialect),
+            allowlist=allowlist,
+            dialect=dialect,
+            stage="executed",
+        )
+    except AnalyticsSqlError as exc:
+        # Admitted as written, refused as rendered: a generator gap being probed,
+        # or one a rewrite pass opened. Either way someone should look.
+        logger.warning(
+            "analytics sql: rendered statement refused at admission (%s) %s",
+            exc.code.value,
+            exc.message,
+        )
+        raise
+    return rendered
 
 
 def admit_sql(
