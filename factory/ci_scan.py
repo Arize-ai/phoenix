@@ -84,7 +84,8 @@ class Suite:
 SUITES = {
     # The nightly names every matrix job after its cell, with the branch under test first:
     # `Unit Tests (main, windows-latest, sqlite, 3.11)`. Branch discovery and the Slack job
-    # have no cell. It runs on a schedule, or a maintainer's dispatch.
+    # have no cell. It runs on a schedule, or a maintainer's dispatch: a failed dispatch on main
+    # is triaged like a scheduled run, and its new issues are labeled `factory` the same way.
     "Python All Platforms": Suite(
         events=("schedule", "workflow_dispatch"),
         jobs=rf"^[^()]+ \({SCANNED_BRANCH}(,[^()]*)?\)$",
@@ -747,8 +748,8 @@ def main() -> None:
         write_step_summary(summary)
         return
     if not to_triage:
-        print("skipped: open ci-failure issues track every failing test")
-        summary.append("\nOpen `ci-failure` issues track every failing test.\n")
+        print("skipped: open ci-failure issues track every failing test or job")
+        summary.append("\nOpen `ci-failure` issues track every failing test or job.\n")
         write_step_summary(summary)
         return
 
