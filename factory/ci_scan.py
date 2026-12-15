@@ -127,7 +127,8 @@ INTERMITTENT_LABEL = "ci-intermittent"
 CLASSIFICATION_LABELS = (DETERMINISTIC_LABEL, INTERMITTENT_LABEL)
 # Each dispatch can spend up to dispatch.py's --budget-cents, so cap them per scanned run.
 MAX_DISPATCHES = 3
-# Earlier runs of the same workflow whose result for each failed job goes in the kickoff.
+# Earlier runs of the same workflow, of its SUITES events, whose result for each failed job goes
+# in the kickoff.
 HISTORY_RUN_COUNT = 10
 
 AGENT_LOCK_KEY = "./agents/ci-triage.md"
@@ -392,34 +393,42 @@ def read_job_history(
     """Return the conclusion of each named job in the runs of the same workflow before this one.
 
     Gives the agent the shape of the failure (new today, red for a week, or on and off)
-    without reading a log. Newest first; a job a run didn't have is reported as absent.
+    without reading a log. Only runs of the events the workflow's `SUITES` entry covers, of
+    any of them, so a dispatched nightly's history has the scheduled runs too. Newest first;
+    a job a run didn't have is reported as absent.
     """
-    earlier_runs = json.loads(
-        run_gh(
-            "api",
-            "--method",
-            "GET",
-            f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs",
-            "-f",
-            f"branch={SCANNED_BRANCH}",
-            "-f",
-            f"event={run['event']}",
-            "-f",
-            f"created=<{run['created_at']}",
-            "-f",
-            f"per_page={HISTORY_RUN_COUNT}",
-            "--jq",
-            "[.workflow_runs[] | {id, conclusion, head_sha, created_at}]",
+    # One query per event: unfiltered, a workflow that also runs on every push to main, as
+    # Playwright Tests does, can bury its 10 nightlies under hundreds of push runs.
+    earlier_runs: list[dict[str, Any]] = []
+    for event in SUITES[run["name"]].events:
+        earlier_runs += json.loads(
+            run_gh(
+                "api",
+                "--method",
+                "GET",
+                f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs",
+                "-f",
+                f"branch={SCANNED_BRANCH}",
+                "-f",
+                f"event={event}",
+                "-f",
+                f"created=<{run['created_at']}",
+                "-f",
+                f"per_page={HISTORY_RUN_COUNT}",
+                "--jq",
+                "[.workflow_runs[] | {id, event, conclusion, head_sha, created_at}]",
+            )
         )
-    )
+    earlier_runs.sort(key=lambda earlier_run: earlier_run["created_at"], reverse=True)
     history = []
-    for earlier_run in earlier_runs:
+    for earlier_run in earlier_runs[:HISTORY_RUN_COUNT]:
         conclusions = {
             job["name"]: job["conclusion"] for job in list_run_jobs(run_id=str(earlier_run["id"]))
         }
         history.append(
             {
                 "run_id": earlier_run["id"],
+                "event": earlier_run["event"],
                 "created_at": earlier_run["created_at"],
                 "head_sha": earlier_run["head_sha"],
                 "conclusions": {name: conclusions.get(name, "absent") for name in job_names},
@@ -431,10 +440,11 @@ def read_job_history(
 def format_history_table(*, history: list[dict[str, Any]], job_names: list[str]) -> str:
     if not history:
         return "(no earlier runs)"
-    header = "| Run | Date | Commit | " + " | ".join(job_names) + " |"
-    divider = "|---" * (len(job_names) + 3) + "|"
+    header = "| Run | Event | Date | Commit | " + " | ".join(job_names) + " |"
+    divider = "|---" * (len(job_names) + 4) + "|"
     rows = [
-        f"| {entry['run_id']} | {entry['created_at'][:10]} | {entry['head_sha'][:10]} | "
+        f"| {entry['run_id']} | {entry['event']} | {entry['created_at'][:10]} | "
+        f"{entry['head_sha'][:10]} | "
         + " | ".join(entry["conclusions"][name] or "pending" for name in job_names)
         + " |"
         for entry in history
@@ -498,8 +508,9 @@ def format_kickoff(
         + (", ".join(f"#{number}" for number in open_issue_numbers) or "none")
         + ".",
         "",
-        f"How each of these jobs ended in the {HISTORY_RUN_COUNT} earlier {run['event']} runs "
-        f"of {run['name']} on {run['head_branch']}, newest first:",
+        f"How each of these jobs ended in up to {HISTORY_RUN_COUNT} earlier runs of "
+        f"{run['name']} on {SCANNED_BRANCH} triggered by "
+        f"{' or '.join(SUITES[run['name']].events)}, newest first, with each run's event:",
         "",
         history_table,
     ]

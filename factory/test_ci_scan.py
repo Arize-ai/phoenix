@@ -264,6 +264,62 @@ def test_the_kickoff_names_the_reference_and_the_keys_to_write() -> None:
     assert "- `Python All Platforms / build`" in text
 
 
+def test_a_dispatched_runs_history_has_the_scheduled_runs_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Playwright Tests on main, newest first: a push run after every merge, a nightly each day,
+    # and one manual dispatch.
+    earlier_runs = [
+        {
+            "id": number,
+            "event": "push" if number % 4 else "schedule",
+            "conclusion": "failure",
+            "head_sha": f"sha{number}",
+            "created_at": (
+                datetime(2026, 12, 31, 23, tzinfo=timezone.utc) - timedelta(hours=number)
+            )
+            .isoformat()
+            .replace("+00:00", "Z"),
+        }
+        for number in range(40)
+    ]
+    earlier_runs[5]["event"] = "workflow_dispatch"
+
+    def list_runs(*args: str, **_: Any) -> str:
+        fields = dict(arg.split("=", 1) for arg in args if "=" in arg and "<" not in arg)
+        runs = [
+            earlier_run
+            for earlier_run in earlier_runs
+            if fields.get("event") in (None, earlier_run["event"])
+        ]
+        return json.dumps(runs[: int(fields["per_page"])])
+
+    monkeypatch.setattr(ci_scan, "run_gh", list_runs)
+    monkeypatch.setattr(
+        ci_scan, "list_run_jobs", lambda run_id: [{"name": "e2e", "conclusion": "failure"}]
+    )
+    run = make_run(
+        name="Playwright Tests",
+        event="workflow_dispatch",
+        workflow_id=1,
+        created_at="2027-01-01T00:00:00Z",
+    )
+
+    history = ci_scan.read_job_history(repo=REPO, run=run, job_names=["e2e"])
+
+    nightlies = [earlier_run for earlier_run in earlier_runs if earlier_run["event"] != "push"]
+    assert [entry["run_id"] for entry in history] == [
+        nightly["id"] for nightly in nightlies[: ci_scan.HISTORY_RUN_COUNT]
+    ]
+    assert [entry["event"] for entry in history][:3] == [
+        "schedule",
+        "schedule",
+        "workflow_dispatch",
+    ]
+    table = ci_scan.format_history_table(history=history, job_names=["e2e"])
+    assert "| 0 | schedule | 2026-12-31 | sha0 | failure |" in table
+
+
 def test_mark_tracked_tests_splits_tracked_and_untracked_jobs() -> None:
     tracked = FailedJob(
         job_id=1,
