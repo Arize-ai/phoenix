@@ -1397,6 +1397,15 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
             )
+        # Generators read a non-literal duration as text, so INTERVAL 1 + 2 DAY
+        # would render as INTERVAL '1 DAY'.
+        if isinstance(node, exp.Interval) and not (
+            isinstance(node.this, exp.Literal)
+            and (node.args.get("unit") is None or isinstance(node.args["unit"], exp.Var))
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "INTERVAL requires a literal duration."
+            )
         if isinstance(node, exp.Cast):
             refused = _refused_cast_target(node.to)
             if refused is not None:

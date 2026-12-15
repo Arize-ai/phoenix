@@ -43,6 +43,11 @@ CASES: tuple[AdmissionCase, ...] = (
         note="PostgreSQL interval literals may separate their parts with commas",
     ),
     AdmissionCase(
+        sql="SELECT INTERVAL 1 + 2 DAY",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="the generator renders a non-literal duration as its first operand",
+    ),
+    AdmissionCase(
         sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
         expect=AdmissionOutcome.ADMIT,
         note="quoted fields, compound intervals and numeric precision and scale are safe",
