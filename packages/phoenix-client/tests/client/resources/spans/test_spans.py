@@ -652,3 +652,26 @@ class TestGetSpansSort:
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         spans = Spans(client).get_spans(project_identifier="my-project")
         assert len(spans) == 1
+
+
+class TestProjectIdentifierPathEncoding:
+    def test_get_spans_encodes_project_identifier(self) -> None:
+        seen: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request.url.raw_path.decode())
+            return httpx.Response(200, json={"data": [_make_span()], "next_cursor": None})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        spans = Spans(client).get_spans(project_identifier="my project")
+        assert len(spans) == 1
+        assert seen == ["/v1/projects/my%20project/spans"]
+
+    @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
+    def test_get_spans_rejects_unencodable_project_identifier(
+        self, project_identifier: str
+    ) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.Client(transport=transport, base_url="http://test")
+        with pytest.raises(ValueError, match="Cannot encode string"):
+            Spans(client).get_spans(project_identifier=project_identifier)
