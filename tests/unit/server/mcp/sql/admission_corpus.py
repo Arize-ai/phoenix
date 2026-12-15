@@ -76,6 +76,24 @@ CASES: tuple[AdmissionCase, ...] = (
         note="interval text with a doubled quote is re-emitted undoubled",
     ),
     AdmissionCase(
+        sql=(
+            "SELECT start_time + INTERVAL '1' array_contains_all(', version() AS smuggled, ', "
+            "' AS y, 1 AS w, ') AS t FROM spans"
+        ),
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="an interval unit parsed as a call is written inside the interval text",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT(days FROM start_time), EXTRACT(hrs FROM start_time) FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="PostgreSQL accepts plural and abbreviated EXTRACT fields",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST('1' AS INTERVAL DAY), '2'::interval hour FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="a typed interval has a keyword unit and no amount",
+    ),
+    AdmissionCase(
         sql="SELECT EXTRACT(year FROM start_time), EXTRACT(EPOCH FROM start_time) FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="EXTRACT date parts compare case-insensitively",

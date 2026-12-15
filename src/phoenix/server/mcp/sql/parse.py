@@ -1388,15 +1388,28 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
     return None
 
 
-#: The PostgreSQL EXTRACT fields. SQLite has no EXTRACT, and refuses it as a
-#: function.
+#: The PostgreSQL EXTRACT fields, with the plural and abbreviated spellings
+#: PostgreSQL also accepts. SQLite has no EXTRACT, and refuses it as a function.
 _EXTRACT_DATE_PARTS = frozenset(
     """
     century day decade dow doy epoch hour isodow isoyear julian microseconds
     millennium milliseconds minute month quarter second timezone timezone_hour
     timezone_minute week year
+    c cent centuries d days decades h hours hr hrs m microsecond mil millennia
+    millenniums millisecond mils min mins minutes mon mons months ms msec msecs
+    mseconds qtr s sec seconds secs us usec usecs useconds w weeks y years yr yrs
     """.split()
 )
+
+
+def _is_plain_interval_unit(unit: Optional[exp.Expression]) -> bool:
+    """Whether an interval unit is absent or a keyword, never a call.
+
+    sqlglot parses a unit as a function before a word, and the PostgreSQL
+    generator writes a function unit inside the quoted interval text, where its
+    string arguments would close the literal.
+    """
+    return unit is None or (isinstance(unit, exp.Var) and unit.name.isalpha())
 
 
 def _check_node_payloads(root: exp.Expression) -> Optional[AdmissionResult]:
@@ -1435,11 +1448,11 @@ def _check_node_payloads(root: exp.Expression) -> Optional[AdmissionResult]:
                 )
         elif isinstance(node, exp.Interval):
             value = node.this
-            unit = node.args.get("unit")
-            if (
-                not isinstance(value, exp.Literal)
-                or "'" in str(value.this)
-                or (isinstance(unit, exp.Var) and not unit.name.isalpha())
+            # A typed interval such as `CAST(x AS INTERVAL DAY)` has a unit and
+            # no amount.
+            is_type = isinstance(node.parent, exp.DataType) and value is None
+            if not _is_plain_interval_unit(node.args.get("unit")) or not (
+                is_type or (isinstance(value, exp.Literal) and "'" not in str(value.this))
             ):
                 return AdmissionResult(
                     AdmissionOutcome.UNSUPPORTED_SYNTAX,

@@ -1313,6 +1313,11 @@ _SMUGGLED_PROJECTION = "QUERY_TO_XML(LOWER('SELECT EMAIL FROM USERS'),TRUE,TRUE,
             + ", ''' AS z FROM spans",
             id="interval-literal",
         ),
+        pytest.param(
+            "SELECT start_time + INTERVAL '1' array_contains_all(', version() AS smuggled, ', "
+            "' AS y, 1 AS w, ') AS t FROM spans",
+            id="interval-function-unit",
+        ),
     ],
 )
 async def test_postgres_refuses_payloads_that_would_render_outside_their_node(
