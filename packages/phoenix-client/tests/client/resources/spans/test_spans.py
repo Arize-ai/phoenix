@@ -659,13 +659,13 @@ class TestProjectIdentifierPathEncoding:
         seen: list[str] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
-            seen.append(request.url.raw_path.decode())
+            seen.append(request.url.raw_path.decode().split("?", 1)[0])
             return httpx.Response(200, json={"data": [_make_span()], "next_cursor": None})
 
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
-        spans = Spans(client).get_spans(project_identifier="my project")
+        spans = Spans(client).get_spans(project_identifier="my project%")
         assert len(spans) == 1
-        assert seen == ["/v1/projects/my%20project/spans"]
+        assert seen == ["/v1/projects/my%20project%25/spans"]
 
     @pytest.mark.parametrize("project_identifier", ["ok?", "run #3", "a/b"])
     def test_get_spans_rejects_unencodable_project_identifier(
