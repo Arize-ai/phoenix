@@ -1288,3 +1288,37 @@ async def test_a_multibyte_statement_is_measured_in_bytes_not_characters(
     with pytest.raises(AnalyticsSqlError) as caught:
         await execute_analytics_sql(db, ExecuteParams(sql=sql), sqlite_db_path=db_path)
     assert "input limit" in caught.value.message
+
+
+_SMUGGLED_PROJECTION = "QUERY_TO_XML(LOWER('SELECT EMAIL FROM USERS'),TRUE,TRUE,'')::TEXT AS dump"
+
+
+@pytest.mark.postgres_only
+@pytest.mark.parametrize(
+    "sql",
+    [
+        pytest.param(
+            f'SELECT EXTRACT("YEAR FROM start_time) AS x, {_SMUGGLED_PROJECTION}, '
+            'EXTRACT(YEAR" FROM start_time) AS z FROM spans LIMIT 1',
+            id="extract-unit",
+        ),
+        pytest.param(
+            f'SELECT CAST(name AS VARCHAR("10)) AS x, {_SMUGGLED_PROJECTION}, '
+            'CAST(name AS VARCHAR(10")) AS z FROM spans',
+            id="cast-type-parameter",
+        ),
+        pytest.param(
+            "SELECT INTERVAL '1 day 2 hour'', "
+            + _SMUGGLED_PROJECTION.replace("'", "''")
+            + ", ''' AS z FROM spans",
+            id="interval-literal",
+        ),
+    ],
+)
+async def test_postgres_refuses_payloads_that_would_render_outside_their_node(
+    analytics_postgres_db: DbSessionFactory, sql: str
+) -> None:
+    """Caller text that the generator would re-emit unescaped never reaches the engine."""
+    with pytest.raises(AnalyticsSqlError) as caught:
+        await execute_analytics_sql(analytics_postgres_db, ExecuteParams(sql=sql))
+    assert caught.value.code is ErrorCode.UNSUPPORTED_SYNTAX

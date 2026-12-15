@@ -1388,6 +1388,67 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
     return None
 
 
+#: The PostgreSQL EXTRACT fields. SQLite has no EXTRACT, and refuses it as a
+#: function.
+_EXTRACT_DATE_PARTS = frozenset(
+    """
+    century day decade dow doy epoch hour isodow isoyear julian microseconds
+    millennium milliseconds minute month quarter second timezone timezone_hour
+    timezone_minute week year
+    """.split()
+)
+
+
+def _check_node_payloads(root: exp.Expression) -> Optional[AdmissionResult]:
+    """Refuse caller text that the generator re-emits without quoting or escaping.
+
+    The structural policy admits these classes by name, but their text is not
+    rendered as an escaped literal: an EXTRACT field and a type modifier are
+    emitted bare, and PostgreSQL interval text is wrapped in quotes without
+    doubling the ones inside. Text that was one inert token in the admitted tree
+    could otherwise become SQL in the rendered statement. JSON path keys are not
+    checked: every path renderer escapes them, and keys with apostrophes are
+    supported.
+    """
+    for node in root.walk():
+        if isinstance(node, exp.Extract):
+            field = node.this
+            if not (
+                isinstance(field, (exp.Var, exp.Literal))
+                and field.name.casefold() in _EXTRACT_DATE_PARTS
+            ):
+                return AdmissionResult(
+                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                    "EXTRACT takes a date part such as YEAR, MONTH, DAY, HOUR, DOW or EPOCH.",
+                )
+        elif isinstance(node, exp.DataTypeParam):
+            modifier = node.this
+            if (
+                node.args.get("expression") is not None
+                or not isinstance(modifier, exp.Literal)
+                or modifier.is_string
+                or not str(modifier.this).isdigit()
+            ):
+                return AdmissionResult(
+                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                    "Type modifiers must be integers, for example VARCHAR(10) or DECIMAL(10, 2).",
+                )
+        elif isinstance(node, exp.Interval):
+            value = node.this
+            unit = node.args.get("unit")
+            if (
+                not isinstance(value, exp.Literal)
+                or "'" in str(value.this)
+                or (isinstance(unit, exp.Var) and not unit.name.isalpha())
+            ):
+                return AdmissionResult(
+                    AdmissionOutcome.UNSUPPORTED_SYNTAX,
+                    "INTERVAL takes a quoted amount and unit without embedded "
+                    "quotes, for example INTERVAL '1 day'.",
+                )
+    return None
+
+
 def _cast_type_name(target: exp.Expression) -> str:
     """The SQL type a CAST names, including schema-qualified USERDEFINED forms.
 
@@ -3145,6 +3206,7 @@ def admit(
 
     failure = (
         _check_node_classes(root)
+        or _check_node_payloads(root)
         # Before the structural policy, which would otherwise answer these with
         # its generic message. A caller told `HexString` is not in the grammar
         # learns nothing; the lossy-shape refusals name the hazard and the

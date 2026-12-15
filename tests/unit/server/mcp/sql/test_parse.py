@@ -106,6 +106,39 @@ def test_admitted_statements_render_without_comments() -> None:
     assert "DROP TABLE" not in result.rendered_sql
 
 
+@pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
+@pytest.mark.parametrize(
+    "accessor",
+    [
+        "attributes -> '{key}'",
+        "attributes ->> '{key}'",
+        "attributes -> 'x' ->> '{key}'",
+        "json_extract(attributes, '$.\"{key}\"')",
+    ],
+)
+def test_json_keys_with_quotes_render_inside_one_literal(
+    dialect: SupportedSQLDialectName, accessor: str
+) -> None:
+    """Apostrophe keys are admitted, so every path renderer must keep them escaped.
+
+    The key text is the only thing a caller controls here. If any rewrite or
+    generator emitted it with its quotes undoubled, the payload would become an
+    expression in the statement the engine runs.
+    """
+    key = "a'' || pwned_marker() || ''b"
+    allowlist = load_allowlist(dialect)
+    root, _ = admit_sql(
+        f"SELECT {accessor.format(key=key)} FROM spans", allowlist=allowlist, dialect=dialect
+    )
+    rendered = render(
+        rewrite(root, RewriteContext(allowlist=allowlist, dialect=dialect, row_limit=10)),
+        dialect=dialect,
+    )
+    reparsed = parse_one(rendered, read="postgres" if dialect == "postgresql" else dialect)
+    called = {node.name.casefold() for node in reparsed.find_all(exp.Anonymous)}
+    assert "pwned_marker" not in called, rendered
+
+
 def test_parser_contract() -> None:
     """Assumptions about the parser that admission relies on to be correct."""
     multi = "SELECT id FROM spans; DROP TABLE users"

@@ -18,6 +18,85 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql="SELECT EXTRACT('fiscal year' FROM start_time) FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="EXTRACT requires a recognized date part",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(1 AS DECIMAL('wide')) FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="type modifiers must be integers",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL 'one o''clock' FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="interval text must stay inside the rendered literal",
+    ),
+    AdmissionCase(
+        sql="SELECT attributes ->> 'owner''s name' FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="JSON keys with embedded quotes render escaped",
+    ),
+    AdmissionCase(
+        sql="SELECT attributes -> 'owner''s name' FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="both JSON operators use the same key renderer",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT EXTRACT(\"YEAR FROM start_time) AS x, QUERY_TO_XML(LOWER('SELECT 1'),"
+            "TRUE,TRUE,'')::TEXT AS dump, EXTRACT(YEAR\" FROM start_time) AS z FROM spans"
+        ),
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted EXTRACT field is re-emitted bare",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT CAST(name AS VARCHAR(\"10)) AS a, QUERY_TO_XML(LOWER('SELECT 1'),"
+            "TRUE,TRUE,'')::TEXT AS b, CAST(name AS VARCHAR(10\")) AS c FROM spans"
+        ),
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted type modifier is re-emitted bare",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT CAST(name AS VARCHAR(\"10)) AS a, QUERY_TO_XML(LOWER('SELECT 1'),"
+            "TRUE,TRUE,'')::TEXT AS b, CAST(name AS VARCHAR(10\")) AS c FROM spans"
+        ),
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted type modifier is re-emitted bare on SQLite",
+        dialect="sqlite",
+    ),
+    AdmissionCase(
+        sql=(
+            "SELECT start_time + INTERVAL '1 day 2 hour'', QUERY_TO_XML(LOWER(''SELECT 1''),"
+            "TRUE,TRUE,'''')::TEXT, ''' FROM spans"
+        ),
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="interval text with a doubled quote is re-emitted undoubled",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT(year FROM start_time), EXTRACT(EPOCH FROM start_time) FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="EXTRACT date parts compare case-insensitively",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT('month' FROM start_time) FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="EXTRACT accepts a date part written as a string",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(name AS VARCHAR(10)), CAST(1 AS DECIMAL(10, 2)) FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="integer type modifiers",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(name AS VARCHAR(10)) FROM spans",
+        expect=AdmissionOutcome.ADMIT,
+        note="integer type modifiers on SQLite",
+        dialect="sqlite",
+    ),
+    AdmissionCase(
         sql="SELECT id FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="simple select against an allowlisted table",
