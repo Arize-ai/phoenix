@@ -3276,9 +3276,11 @@ def _count_sql_operations(
         ):
             operations[(node.key,)] += 1
         elif isinstance(node, exp.Cast):
-            # Generators add casts, as PostgreSQL does to the first argument of
-            # ROUND. A cast references nothing, so only SQLite's lowering counts.
-            if dialect == "sqlite" and (
+            # Generators add casts to allowed types, as PostgreSQL does to the
+            # first argument of ROUND, so only casts admission refuses count.
+            if (refused := _refused_cast_target(node.to)) is not None:
+                operations[("cast", refused)] += 1
+            elif dialect == "sqlite" and (
                 function := _SQLITE_CAST_FUNCTIONS.get(_cast_type_name(node.to))
             ):
                 operations[("function", function)] += 1

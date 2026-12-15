@@ -116,6 +116,7 @@ def test_admitted_statements_render_without_comments() -> None:
         "1; SELECT 2",
         "unexpected_function(1)",
         "unexpected_column",
+        "CAST('pg_authid' AS regclass)",
         "*",
         "(",
     ],
