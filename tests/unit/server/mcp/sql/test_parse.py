@@ -109,7 +109,15 @@ def test_admitted_statements_render_without_comments() -> None:
 @pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
 @pytest.mark.parametrize(
     "fragment",
-    ["(SELECT 1)", "1 FROM unexpected_table", "1; SELECT 2", "unexpected_function(1)", "("],
+    [
+        "(SELECT 1)",
+        "1 FROM unexpected_table",
+        "1; SELECT 2",
+        "unexpected_function(1)",
+        "unexpected_column",
+        "*",
+        "(",
+    ],
 )
 def test_render_rejects_new_sql_structure(dialect: SupportedSQLDialectName, fragment: str) -> None:
     # Model a generator emitting a single opaque value as SQL syntax.
@@ -118,6 +126,32 @@ def test_render_rejects_new_sql_structure(dialect: SupportedSQLDialectName, frag
         render(root, dialect=dialect)
     assert error.value.code == ErrorCode.UNSUPPORTED_SYNTAX
     assert fragment not in error.value.message
+
+
+@pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
+@pytest.mark.parametrize(
+    "original,generated",
+    [
+        ("SELECT id FROM projects", "SELECT name FROM projects"),
+        ("SELECT 1 WHERE FALSE", "SELECT 1"),
+        ("SELECT 1 LIMIT 5", "SELECT 1"),
+        ("SELECT 1 LIMIT 5", "SELECT 1 LIMIT 50"),
+        ("SELECT COUNT(*) HAVING FALSE", "SELECT COUNT(*)"),
+        ("SELECT 1 FROM projects JOIN traces ON TRUE", "SELECT 1 FROM projects, traces"),
+    ],
+)
+def test_render_refuses_changed_references_and_bounds(
+    dialect: SupportedSQLDialectName, original: str, generated: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = parse_sql(original, dialect=dialect)
+
+    def generate_changed_sql(self: exp.Select, **kwargs: object) -> str:
+        return generated
+
+    monkeypatch.setattr(exp.Select, "sql", generate_changed_sql)
+    with pytest.raises(AnalyticsSqlError) as error:
+        render(root, dialect=dialect)
+    assert error.value.code is ErrorCode.UNSUPPORTED_SYNTAX
 
 
 def test_parser_contract() -> None:
@@ -738,10 +772,9 @@ class TestLossyShapesAreRefused:
         assert result.outcome is AdmissionOutcome.UNSUPPORTED_SYNTAX
         assert "PERCENT" in result.detail
 
-    def test_hex_literals_are_refused(self) -> None:
-        """`0x1f` and `x'1f'` collapse to one node, so an integer written in hex
-        would execute as a blob. Refuses the blob spelling too, deliberately."""
-        result = self._admit("SELECT id FROM spans WHERE id = 0x1f")
+    @pytest.mark.parametrize("literal", ["0x1f", "0X1F", "x'1f'"])
+    def test_hex_literals_are_refused(self, literal: str) -> None:
+        result = self._admit(f"SELECT id FROM spans WHERE id = {literal}")
 
         assert result.outcome is AdmissionOutcome.UNSUPPORTED_SYNTAX
         assert "decimal" in result.detail
@@ -1288,10 +1321,7 @@ class TestStructuralPolicyIsDefaultDeny:
 
         assert result.outcome is AdmissionOutcome.COLUMN_NOT_ALLOWED
 
-    def test_a_lossy_shape_keeps_its_own_message(self) -> None:
-        """The structural policy runs after the lossy-shape checks, which name
-        the hazard and a spelling that works. Told only that `HexString` is not
-        in the grammar, a caller learns nothing."""
+    def test_hex_refusal_keeps_its_own_message(self) -> None:
         result = self._admit("SELECT id FROM spans WHERE id = 0x1f", "sqlite")
 
         assert "decimal" in result.detail

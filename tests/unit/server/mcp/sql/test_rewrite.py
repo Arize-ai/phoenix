@@ -1955,6 +1955,12 @@ def test_sqlite_cast_datetime_becomes_datetime_function() -> None:
     assert "AS DATETIME" not in rendered.upper()
 
 
+def test_sqlite_cast_date_becomes_date_function() -> None:
+    ctx, rendered = _rewritten("SELECT CAST(start_time AS DATE) FROM spans", dialect="sqlite")
+    assert "sqlite_casts" in ctx.applied
+    assert "DATE(start_time)" in rendered
+
+
 def test_sqlite_timestamp_vs_unixepoch_wraps_the_column() -> None:
     ctx, rendered = _rewritten(
         "SELECT COUNT(*) FROM spans WHERE start_time < unixepoch('now')",
