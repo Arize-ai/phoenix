@@ -1,74 +1,47 @@
 # Foreman
 
-A chat bot that gives each Slack, GitHub or Linear thread its own Claude Managed Agents session.
-It runs on Bun in a distroless container on our own infrastructure, with `Bun.SQL` as the Postgres client.
+Mention Foreman in Slack, GitHub, or Linear to start a Claude Managed Agents session.
+Foreman forwards follow-up messages to the same session and posts replies in the thread.
+On startup, it restores thread subscriptions from the Postgres `sessions` table.
 
-When someone mentions the bot, it subscribes to that thread. From then on, every message in the
-thread is sent to the thread's agent session. The agent decides whether to answer. When it
-answers, it calls the `reply` tool. Managed Agents then sends a webhook, and the bot posts the
-reply and returns the tool result.
+## Local development
 
-The `sessions` table maps each thread ID to its agent session ID. Before accepting webhooks,
-Foreman restores a Chat SDK subscription for every saved thread. Users can continue those
-threads after a restart without mentioning the bot again.
-
-Run a single instance, including during rollouts. The Chat SDK keeps locks, queues and cache
-entries in memory. Replicas cannot coordinate message handling, and a crash loses queued messages.
-
-## Layout
-
-| Path | What it is |
-| --- | --- |
-| `src/main.ts` | Starts `Bun.serve` and, on `SIGTERM`, finishes in-flight webhook work before exiting |
-| `src/server.ts` | Hono routes: `/webhooks/{slack,github,linear}`, `/webhooks/anthropic`, `/healthz`, `/readyz` |
-| `src/bot.ts` | Chat SDK setup; each platform is enabled only when its credentials are set |
-| `src/agent.ts` | Creates sessions, forwards messages, settles `reply` calls and approval pauses |
-| `src/sessions.ts` | Raw SQL for the `sessions` table, type-checked by SafeQL |
-| `db/migrations/` | dbmate migrations in raw SQL, for `sessions` |
-| `agents/foreman/` | The agent and environment, applied by Factory Sync with the rest of `factory/` |
-
-## Development
+Install Bun and PostgreSQL, then run the checks from this directory.
 
 ```sh
 bun install
 bun run typecheck
-bun run lint          # strict type-aware ESLint and SafeQL against a migrated Postgres
-bun run test          # checks subscription recovery against a migrated Postgres
-bun run start         # serves on PORT (default 3000)
+bun run lint
+bun run test
 ```
 
-`scripts/with-temp-db.sh` starts a temporary Postgres with `initdb`, runs the migrations, and then
-runs the given command against it. If `DATABASE_URL` is already set, as in CI, it uses that
-database instead.
+Lint and tests start a temporary Postgres instance unless `DATABASE_URL` is set.
+If set, they apply migrations to that database. Use a disposable database.
 
-## Deploying
+To run Foreman, copy [.env.example](.env.example) to `.env` and fill in the credentials
+for the platforms you want to enable. Run `bun run db:migrate`, then `bun run start`.
+The default port is 3000.
 
-The [Factory Foreman workflow](../../.github/workflows/factory-foreman.yml) checks each change and,
-on a merge to `main`, builds two images from the [Dockerfile](Dockerfile) and publishes both, tagged
-with the commit SHA:
+## Deployment
 
-| Image | Target | What it runs |
-| --- | --- | --- |
-| `ghcr.io/arize-ai/phoenix-factory-foreman` | `service` | Foreman on distroless Bun |
-| `ghcr.io/arize-ai/phoenix-factory-foreman-migrate` | `migrate` | `dbmate migrate` on the migrations |
+**Run one instance, even during rollouts.** Locks and queues live in memory.
+A crash loses queued messages. Send `SIGTERM` to finish in-flight work before shutdown.
 
-Deploy both images from the same commit, pinned by digest, so a rollout names exactly the code and
-schema it runs.
+The [build workflow](../../.github/workflows/factory-foreman.yml) publishes both images
+on merges to `main`. Pin both by digest from the same commit.
 
-1. Run the migration image as an init container before the service starts. Give it
-   `DATABASE_URL` for a role that owns the schema, on a direct (unpooled) connection. It waits for
-   the database to accept connections, applies pending migrations, and exits.
-2. Run the service image with the variables in `.env.example`. Its `DATABASE_URL` needs only
-   `SELECT` and `INSERT` on `sessions`. The agent and environment live in the factory's
-   Managed Agents workspace, so `ANTHROPIC_API_KEY` is a key
-   for that workspace, and `FOREMAN_AGENT_ID` and `FOREMAN_ENVIRONMENT_ID` come from
-   `claude-lock.json` on the `factory-state` branch.
-3. Probe `/healthz` for liveness (the process is up) and `/readyz` for readiness (it can reach
-   Postgres). Send `SIGTERM` to stop it; it stops accepting requests, finishes the webhook work it
-   has started, and exits.
-4. Register the webhooks at the service's public URL:
-   - Managed Agents (Console → Manage → Webhooks): `/webhooks/anthropic`, subscribed to
-     `session.status_idled`. Copy its signing secret into `ANTHROPIC_WEBHOOK_SIGNING_KEY`.
-   - Slack (Event Subscriptions): `/webhooks/slack`
-   - GitHub App: `/webhooks/github`
-   - Linear: `/webhooks/linear`
+1. Run `ghcr.io/arize-ai/phoenix-factory-foreman-migrate` as an init container.
+   Use a direct database connection as the schema owner.
+2. Start `ghcr.io/arize-ai/phoenix-factory-foreman` with the variables in [.env.example](.env.example).
+   The service needs only `SELECT` and `INSERT` on `sessions`.
+3. Probe `/healthz` for liveness and `/readyz` for database connectivity.
+
+## Webhooks
+
+Register these paths on Foreman’s public URL for the platforms you use.
+
+- **Anthropic** — Subscribe `/webhooks/anthropic` to `session.status_idled` and save the
+  signing secret as `ANTHROPIC_WEBHOOK_SIGNING_KEY`.
+- **Slack** — Set the Event Subscriptions request URL to `/webhooks/slack`.
+- **GitHub App** — Use `/webhooks/github`.
+- **Linear** — Use `/webhooks/linear`.
