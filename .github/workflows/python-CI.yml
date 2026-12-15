@@ -42,6 +42,7 @@ jobs:
       skills: ${{ steps.filter.outputs.skills }}
       skill_graphql_examples: ${{ steps.filter.outputs.skill_graphql_examples }}
       skill_code_examples: ${{ steps.filter.outputs.skill_code_examples }}
+      relay_queries: ${{ steps.filter.outputs.relay_queries }}
       harbor_graphql: ${{ steps.filter.outputs.harbor_graphql }}
       sync_models: ${{ steps.filter.outputs.sync_models }}
       evaluator_bound_variables: ${{ steps.filter.outputs.evaluator_bound_variables }}
@@ -140,6 +141,9 @@ jobs:
               - "scripts/ci/test_skill_px_commands.py"
               - "scripts/ci/test_skill_typescript_examples.py"
               - "scripts/ci/test_skill_lint.py"
+            relay_queries:
+              - "js/app/**/__generated__/*.graphql.ts"
+              - "js/app/schema.graphql"
             harbor_graphql:
               - "evals/harbor/verifiers/harbor_verifiers/graphql/**"
               - "js/app/schema.graphql"
@@ -379,7 +383,7 @@ jobs:
   build-graphql-schema:
     name: Build GraphQL Schema
     needs: changes
-    if: ${{ needs.changes.outputs.phoenix == 'true' }}
+    if: ${{ needs.changes.outputs.phoenix == 'true' || needs.changes.outputs.relay_queries == 'true' }}
     strategy:
       matrix:
         py: ["3.15"]
@@ -399,6 +403,9 @@ jobs:
       - name: Build GraphQL schema
         run: make schema-graphql
       - run: git diff --exit-code
+      - name: Check Relay queries against the GraphQL node limit
+        if: needs.changes.outputs.relay_queries == 'true'
+        run: uv run pytest -q tests/unit/server/api/test_node_limit.py::test_generated_relay_queries_fit_node_budget
 
   codegen-harbor-graphql:
     name: Compile Harbor GraphQL Queries
