@@ -18,6 +18,36 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql='SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted EXTRACT field can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql="SELECT date_part('epoch (SELECT 1)', start_time) FROM spans",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="date_part normalizes its first argument to an EXTRACT field",
+    ),
+    AdmissionCase(
+        sql='SELECT CAST(1 AS VARCHAR("10 (SELECT 1)"))',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted type modifier can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a type parameter must be an integer even when every child is allowed",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL '12:30:00'' (SELECT 1)'",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="the interval renderer interpolates the value without escaping quotes",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
+        expect=AdmissionOutcome.ADMIT,
+        note="quoted fields, compound intervals and numeric precision and scale are safe",
+    ),
+    AdmissionCase(
         sql="SELECT id FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="simple select against an allowlisted table",

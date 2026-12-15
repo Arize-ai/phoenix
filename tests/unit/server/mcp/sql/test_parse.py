@@ -106,6 +106,20 @@ def test_admitted_statements_render_without_comments() -> None:
     assert "DROP TABLE" not in result.rendered_sql
 
 
+@pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
+@pytest.mark.parametrize(
+    "fragment",
+    ["(SELECT 1)", "1 FROM unexpected_table", "1; SELECT 2", "unexpected_function(1)", "("],
+)
+def test_render_rejects_new_sql_structure(dialect: SupportedSQLDialectName, fragment: str) -> None:
+    # Model a generator emitting a single opaque value as SQL syntax.
+    root = exp.Select(expressions=[exp.var(fragment)])
+    with pytest.raises(AnalyticsSqlError) as error:
+        render(root, dialect=dialect)
+    assert error.value.code == ErrorCode.UNSUPPORTED_SYNTAX
+    assert fragment not in error.value.message
+
+
 def test_parser_contract() -> None:
     """Assumptions about the parser that admission relies on to be correct."""
     multi = "SELECT id FROM spans; DROP TABLE users"

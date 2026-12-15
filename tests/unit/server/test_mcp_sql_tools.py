@@ -190,6 +190,26 @@ async def test_execute_sql_returns_failures_as_data(analytics_mcp: FastMCP) -> N
     assert error["message"]
 
 
+@pytest.mark.postgres_only
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT EXTRACT('epoch (SELECT 1)' FROM CURRENT_TIMESTAMP)",
+        "SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
+        "SELECT INTERVAL '12:00:00'' (SELECT 1)'",
+    ],
+)
+async def test_execute_sql_refuses_sql_in_syntax_arguments(
+    analytics_mcp: FastMCP, sql: str
+) -> None:
+    result = await analytics_mcp.call_tool("executeSql", {"sql": sql})
+    assert result.structured_content is not None
+    assert result.structured_content.keys() == {"error"}
+    error = result.structured_content["error"]
+    assert error["code"] == ErrorCode.UNSUPPORTED_SYNTAX
+    assert "SELECT 1" not in error["message"]
+
+
 async def test_the_input_cap_is_stated_in_the_execute_tool_description(
     analytics_mcp: FastMCP,
 ) -> None:

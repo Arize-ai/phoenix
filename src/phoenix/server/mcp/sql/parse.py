@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import get_close_matches
@@ -86,7 +87,7 @@ _RECURSIVE_CTE_MESSAGE = (
 )
 
 
-def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
+def _parse_statement(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
     try:
         statements = parse(sql, read=sqlglot_read_dialect(dialect))
     except ParseError as exc:
@@ -120,10 +121,6 @@ def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
             message=f"Only one SQL statement is supported ({len(statements)} found).",
         )
     root = statements[0]
-    return _finish_parse(root, dialect=dialect)
-
-
-def _finish_parse(root: Optional[exp.Expr], *, dialect: SupportedSQLDialectName) -> exp.Expression:
     if root is None or not isinstance(root, ALLOWED_ROOTS):
         raise AnalyticsSqlError(
             code=ErrorCode.UNSUPPORTED_SYNTAX,
@@ -137,6 +134,11 @@ def _finish_parse(root: Optional[exp.Expr], *, dialect: SupportedSQLDialectName)
                 "Simplify the statement, or split it into CTEs."
             ),
         )
+    return root
+
+
+def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
+    root = _parse_statement(sql, dialect=dialect)
     repaired = _repair_lambda_json_accessor(root, dialect=dialect)
     repaired = _promote_lateral_table_references(repaired, dialect=dialect)
     repaired = _repair_row_constructor(repaired, dialect=dialect)
@@ -1377,6 +1379,37 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
+        # SQLGlot emits Var verbatim, including when it came from quoted input.
+        if isinstance(node, exp.Var) and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
+            )
+        if isinstance(node, exp.Extract) and not (
+            isinstance(node.this, (exp.Var, exp.Literal))
+            and re.fullmatch(r"[A-Za-z_]+", node.this.name)
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "EXTRACT requires a single date field."
+            )
+        if isinstance(node, exp.DataTypeParam) and not (
+            isinstance(node.this, exp.Literal)
+            and not node.this.is_string
+            and re.fullmatch(r"[0-9]+", node.this.name)
+            and node.expression is None
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
+            )
+        # PostgreSQL's interval generator joins the value and unit inside
+        # single quotes without going through the string literal escaper.
+        if isinstance(node, exp.Interval) and not (
+            isinstance(node.this, exp.Literal)
+            and re.fullmatch(r"[0-9A-Za-z@ .:+-]+", node.this.name)
+            and (node.args.get("unit") is None or isinstance(node.args["unit"], exp.Var))
+        ):
+            return AdmissionResult(
+                AdmissionOutcome.UNSUPPORTED_SYNTAX, "INTERVAL requires a literal duration."
+            )
         if isinstance(node, exp.Cast):
             refused = _refused_cast_target(node.to)
             if refused is not None:
@@ -3169,6 +3202,32 @@ def admit(
     return root
 
 
+def _count_sql_operations(
+    root: exp.Expression, *, dialect: SupportedSQLDialectName
+) -> Counter[tuple[str, ...]]:
+    """Count references so an existing occurrence cannot mask a new one."""
+    operations: Counter[tuple[str, ...]] = Counter()
+    for node in root.walk():
+        if isinstance(node, exp.Table):
+            operations[("table", node.catalog, node.db, node.name)] += 1
+        elif isinstance(
+            node, (exp.Select, exp.SetOperation, exp.CTE, exp.DDL, exp.DML, exp.Into, exp.Lock)
+        ):
+            operations[(node.key,)] += 1
+        elif isinstance(node, exp.Func):
+            # Rewrites build anonymous calls that can parse as dedicated classes.
+            name = node.name.lower() if isinstance(node, exp.Anonymous) else node.sql_name().lower()
+            if dialect == "sqlite":
+                # SQLite parses JSON_EXTRACT as JSONExtractScalar. Before the
+                # median rewrite, SQLGlot emits MEDIAN as PERCENTILE_CONT.
+                if isinstance(node, exp.JSONExtractScalar):
+                    name = "json_extract"
+                elif isinstance(node, exp.PercentileCont):
+                    name = "median"
+            operations[("function", name)] += 1
+    return operations
+
+
 def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
     """Render the admitted tree, refusing rather than degrading.
 
@@ -3179,11 +3238,11 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
     with one meaning and executed with another, and the caller is told nothing.
 
     Raising instead turns every such case into an ordinary refusal, including
-    ones nobody has catalogued yet. What it does not catch is a node the
-    generator can express incorrectly; those are refused at admission.
+    ones nobody has catalogued yet. Reparse the actual output without input
+    repairs so that syntax introduced by rendering cannot bypass admission.
     """
     try:
-        return root.sql(
+        rendered = root.sql(
             dialect=sqlglot_read_dialect(dialect),
             comments=False,
             unsupported_level=ErrorLevel.RAISE,
@@ -3196,6 +3255,21 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
             code=ErrorCode.UNSUPPORTED_SYNTAX,
             message=f"This statement cannot be expressed for {dialect}: {exc}",
         ) from exc
+
+    try:
+        reparsed = _parse_statement(rendered, dialect=dialect)
+    except AnalyticsSqlError as exc:
+        raise AnalyticsSqlError(
+            code=ErrorCode.UNSUPPORTED_SYNTAX,
+            message="The rendered SQL could not be verified.",
+        ) from exc
+    expected = _count_sql_operations(root, dialect=dialect)
+    if _count_sql_operations(reparsed, dialect=dialect) - expected:
+        raise AnalyticsSqlError(
+            code=ErrorCode.UNSUPPORTED_SYNTAX,
+            message="The rendered SQL contains an unexpected operation.",
+        )
+    return rendered
 
 
 def admit_sql(
