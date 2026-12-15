@@ -1,7 +1,9 @@
 name: REST API preview
 
 on:
-  # The PR contributes only the OpenAPI document. Both jobs use scripts from the base branch.
+  # zizmor: ignore[dangerous-triggers] Fork PRs need a base-repo token to publish.
+  # Both jobs check out only the trusted base. Only the read-only renderer consumes
+  # PR schema data, and the publisher uploads two fixed files without executing them.
   pull_request_target:
     branches: [main]
     types: [opened, reopened, synchronize, closed]
@@ -75,7 +77,8 @@ jobs:
   publish:
     needs: render
     if: >-
-      !cancelled() && (github.event.action == 'closed' || needs.render.result == 'success')
+      !cancelled() && github.repository == 'Arize-ai/phoenix' &&
+      (github.event.action == 'closed' || needs.render.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
