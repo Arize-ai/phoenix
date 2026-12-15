@@ -324,3 +324,36 @@ async def test_async_log_trace_annotations_dataframe_requires_name_and_annotator
         client = AsyncClient(http_client=http_client)
         with pytest.raises(ValueError, match=expected_message):
             await client.traces.log_trace_annotations_dataframe(dataframe=dataframe)
+
+
+def test_get_traces_encodes_special_chars_in_project_identifier() -> None:
+    captured_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    client = httpx.Client(base_url="http://localhost:6006", transport=httpx.MockTransport(handler))
+    Traces(client).get_traces(project_identifier="my project 100%")
+    assert len(captured_urls) == 1
+    assert "/v1/projects/my%20project%20100%25/traces" in captured_urls[0]
+
+    with pytest.raises(ValueError, match="Cannot encode string containing"):
+        Traces(client).get_traces(project_identifier="proj?a=1#frag")
+
+
+@pytest.mark.asyncio
+async def test_async_get_traces_encodes_special_chars_in_project_identifier() -> None:
+    captured_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    client = httpx.AsyncClient(base_url="http://localhost:6006", transport=httpx.MockTransport(handler))
+    await AsyncTraces(client).get_traces(project_identifier="my project 100%")
+    assert len(captured_urls) == 1
+    assert "/v1/projects/my%20project%20100%25/traces" in captured_urls[0]
+
+    with pytest.raises(ValueError, match="Cannot encode string containing"):
+        await AsyncTraces(client).get_traces(project_identifier="proj?a=1#frag")

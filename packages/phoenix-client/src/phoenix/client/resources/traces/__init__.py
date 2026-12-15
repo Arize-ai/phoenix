@@ -14,6 +14,7 @@ from typing import (
 import httpx
 
 from phoenix.client.__generated__ import v1
+from phoenix.client.utils.encode_path_param import encode_path_param
 from phoenix.client.constants.server_requirements import (
     GET_TRACES_FILTER_EXPRESSION,
     GET_TRACES_FILTERS,
@@ -511,7 +512,7 @@ class Traces:
                 params["cursor"] = cursor
 
             response = self._client.get(
-                url=f"v1/projects/{project_identifier}/traces",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/traces",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,
@@ -940,7 +941,7 @@ class AsyncTraces:
                 params["cursor"] = cursor
 
             response = await self._client.get(
-                url=f"v1/projects/{project_identifier}/traces",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/traces",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,

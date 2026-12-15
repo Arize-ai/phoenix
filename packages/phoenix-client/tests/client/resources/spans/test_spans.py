@@ -652,3 +652,46 @@ class TestGetSpansSort:
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         spans = Spans(client).get_spans(project_identifier="my-project")
         assert len(spans) == 1
+
+
+def test_spans_encodes_special_chars_in_project_identifier() -> None:
+    import httpx
+    from phoenix.client.resources.spans import Spans
+
+    captured_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    client = httpx.Client(base_url="http://localhost:6006", transport=httpx.MockTransport(handler))
+    spans = Spans(client)
+    spans.get_spans(project_identifier="my project 100%")
+    spans.get_span_annotations(span_ids=["span-1"], project_identifier="my project 100%")
+    assert "/v1/projects/my%20project%20100%25/spans" in captured_urls[0]
+    assert "/v1/projects/my%20project%20100%25/span_annotations" in captured_urls[1]
+
+    with pytest.raises(ValueError, match="Cannot encode string containing"):
+        spans.get_spans(project_identifier="proj?a=1#frag")
+
+
+@pytest.mark.asyncio
+async def test_async_spans_encodes_special_chars_in_project_identifier() -> None:
+    import httpx
+    from phoenix.client.resources.spans import AsyncSpans
+
+    captured_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+    client = httpx.AsyncClient(base_url="http://localhost:6006", transport=httpx.MockTransport(handler))
+    spans = AsyncSpans(client)
+    await spans.get_spans(project_identifier="my project 100%")
+    await spans.get_span_annotations(span_ids=["span-1"], project_identifier="my project 100%")
+    assert "/v1/projects/my%20project%20100%25/spans" in captured_urls[0]
+    assert "/v1/projects/my%20project%20100%25/span_annotations" in captured_urls[1]
+
+    with pytest.raises(ValueError, match="Cannot encode string containing"):
+        await spans.get_spans(project_identifier="proj?a=1#frag")

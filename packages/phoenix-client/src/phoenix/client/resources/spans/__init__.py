@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 from phoenix.client.__generated__ import v1
+from phoenix.client.utils.encode_path_param import encode_path_param
 from phoenix.client.constants.server_requirements import (
     GET_SPANS_BY_ATTRIBUTE,
     GET_SPANS_FILTERS,
@@ -239,7 +240,7 @@ class Spans:
             elif project_identifier and not project_name:
                 if is_node_id(project_identifier, node_type="Project"):
                     project_response = self._client.get(
-                        url=f"v1/projects/{project_identifier}",
+                        url=f"v1/projects/{encode_path_param(project_identifier)}",
                         headers={"accept": "application/json"},
                         timeout=timeout,
                     )
@@ -350,7 +351,7 @@ class Spans:
             return pd.DataFrame()
 
         annotations: list[SpanAnnotation] = []
-        path = f"v1/projects/{project_identifier}/span_annotations"
+        path = f"v1/projects/{encode_path_param(project_identifier)}/span_annotations"
 
         for i in range(0, len(span_ids_list), _MAX_SPAN_IDS_PER_REQUEST):
             batch_ids = span_ids_list[i : i + _MAX_SPAN_IDS_PER_REQUEST]
@@ -455,7 +456,7 @@ class Spans:
             return []
 
         annotations: list[SpanAnnotation] = []
-        path = f"v1/projects/{project_identifier}/span_annotations"
+        path = f"v1/projects/{encode_path_param(project_identifier)}/span_annotations"
 
         for i in range(0, len(span_ids_list), _MAX_SPAN_IDS_PER_REQUEST):
             batch_ids = span_ids_list[i : i + _MAX_SPAN_IDS_PER_REQUEST]
@@ -604,7 +605,7 @@ class Spans:
                 params["cursor"] = cursor
 
             response = self._client.get(
-                url=f"v1/projects/{project_identifier}/spans",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/spans",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,
@@ -652,7 +653,7 @@ class Spans:
         request_body = v1.CreateSpansRequestBody(data=list(spans))
 
         response = self._client.post(
-            url=f"v1/projects/{project_identifier}/spans",
+            url=f"v1/projects/{encode_path_param(project_identifier)}/spans",
             json=request_body,
             headers={"accept": "application/json"},
             timeout=timeout,
@@ -1556,7 +1557,7 @@ class AsyncSpans:
             elif project_identifier and not project_name:
                 if is_node_id(project_identifier, node_type="Project"):
                     project_response = await self._client.get(
-                        url=f"v1/projects/{project_identifier}",
+                        url=f"v1/projects/{encode_path_param(project_identifier)}",
                         headers={"accept": "application/json"},
                         timeout=timeout,
                     )
@@ -1668,7 +1669,7 @@ class AsyncSpans:
             return pd.DataFrame()
 
         annotations: list[SpanAnnotation] = []
-        path = f"v1/projects/{project_identifier}/span_annotations"
+        path = f"v1/projects/{encode_path_param(project_identifier)}/span_annotations"
 
         for i in range(0, len(span_ids_list), _MAX_SPAN_IDS_PER_REQUEST):
             batch_ids = span_ids_list[i : i + _MAX_SPAN_IDS_PER_REQUEST]
@@ -1773,7 +1774,7 @@ class AsyncSpans:
             return []
 
         annotations: list[SpanAnnotation] = []
-        path = f"v1/projects/{project_identifier}/span_annotations"
+        path = f"v1/projects/{encode_path_param(project_identifier)}/span_annotations"
 
         for i in range(0, len(span_ids_list), _MAX_SPAN_IDS_PER_REQUEST):
             batch_ids = span_ids_list[i : i + _MAX_SPAN_IDS_PER_REQUEST]
@@ -1922,7 +1923,7 @@ class AsyncSpans:
                 params["cursor"] = cursor
 
             response = await self._client.get(
-                url=f"v1/projects/{project_identifier}/spans",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/spans",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,
@@ -1970,7 +1971,7 @@ class AsyncSpans:
         request_body = v1.CreateSpansRequestBody(data=list(spans))
 
         response = await self._client.post(
-            url=f"v1/projects/{project_identifier}/spans",
+            url=f"v1/projects/{encode_path_param(project_identifier)}/spans",
             json=request_body,
             headers={"accept": "application/json"},
             timeout=timeout,
