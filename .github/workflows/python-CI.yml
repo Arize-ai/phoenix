@@ -150,6 +150,7 @@ jobs:
               - "js/app/schema.graphql"
               - "pyproject.toml"
             sync_models:
+              - ".github/workflows/cost-sync.yml"
               - "scripts/cost_tracking/**"
               - "src/phoenix/server/cost_tracking/**"
             evaluator_bound_variables:
@@ -561,6 +562,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             Makefile
+            .github/workflows/
             scripts/cost_tracking/
             requirements/
             src/phoenix/
