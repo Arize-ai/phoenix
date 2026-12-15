@@ -1970,6 +1970,7 @@ def test_sqlite_cast_date_becomes_date_function() -> None:
         ),
         ("sqlite", "SELECT attributes -> 'llm' ->> 'model_name' FROM spans"),
         ("sqlite", "SELECT * FROM ((SELECT id FROM spans LIMIT 5) LIMIT 3)"),
+        ("sqlite", "SELECT * FROM (SELECT id FROM spans OFFSET 5) AS q"),
     ],
 )
 def test_render_verification_accepts_syntax_the_generator_adds(

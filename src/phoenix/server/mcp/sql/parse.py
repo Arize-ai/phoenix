@@ -3234,7 +3234,9 @@ def _count_sql_operations(
             count = _limit_count_expression(node)
             scope = "outer" if node.parent is root else "inner"
             bound = count.sql(dialect=sqlglot_read_dialect(dialect)) if count is not None else ""
-            operations[("limit", scope, bound)] += 1
+            # SQLite has no OFFSET without LIMIT, so its generator adds LIMIT -1.
+            if bound.upper() != "ALL" and not bound.startswith("-"):
+                operations[("limit", scope, bound)] += 1
         elif dialect == "sqlite" and _sqlite_wraps_subquery(node):
             operations[("select",)] += 1
             operations[("star",)] += 1
