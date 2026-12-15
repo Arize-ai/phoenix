@@ -5,6 +5,7 @@ from copy import deepcopy
 from typing import Any, Callable, get_args
 
 from fastapi import APIRouter, Response
+from pydantic.alias_generators import to_camel
 
 from phoenix.server.api.events.event_payloads import EVENT_PAYLOAD_MODELS, EventEnvelope
 from phoenix.server.api.events.event_types import EventType
@@ -27,7 +28,7 @@ def create_webhooks_router() -> APIRouter:
                 path=event_type.value,
                 endpoint=_create_receiver_endpoint(payload_model),
                 methods=["POST"],
-                operation_id=_convert_to_camel_case(event_type.name),
+                operation_id=to_camel(event_type.name.lower()),
                 summary=(
                     f"{event_type.resource.value.replace('_', ' ').capitalize()} "
                     f"{event_type.action.value}"
@@ -85,8 +86,3 @@ def _create_receiver_endpoint(payload_model: type[EventEnvelope]) -> Callable[..
         return_annotation=None,
     )
     return receive_event
-
-
-def _convert_to_camel_case(screaming_snake_case: str) -> str:
-    first_word, *other_words = screaming_snake_case.lower().split("_")
-    return first_word + "".join(word.capitalize() for word in other_words)

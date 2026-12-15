@@ -108,6 +108,25 @@ def test_event_payload_data_matches_rest_response_data(
     assert _without_annotations(payload_data_schema) == _without_annotations(rest_data_schema)
 
 
+@pytest.mark.parametrize(
+    "payload_model_name, secret_property_name",
+    [
+        ("UserApiKeyEvent", "key"),
+        ("SystemApiKeyEvent", "key"),
+        ("CustomModelProviderEvent", "config"),
+    ],
+)
+def test_event_payload_data_never_contains_secrets(
+    openapi_schema: dict[str, Any],
+    payload_model_name: str,
+    secret_property_name: str,
+) -> None:
+    component_schemas = openapi_schema["components"]["schemas"]
+    data_schema_ref = component_schemas[payload_model_name]["properties"]["data"]["$ref"]
+    data_schema = component_schemas[data_schema_ref.removeprefix("#/components/schemas/")]
+    assert secret_property_name not in data_schema["properties"]
+
+
 def _get_rest_response_resource_schema(
     *, openapi_schema: dict[str, Any], operation_id: str
 ) -> dict[str, Any]:
