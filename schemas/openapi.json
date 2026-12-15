@@ -14165,6 +14165,7 @@
           "webhooks"
         ],
         "summary": "Project created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectCreated",
         "requestBody": {
           "content": {
@@ -14179,10 +14180,18 @@
                     "properties": {
                       "type": {
                         "const": "project.created"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14207,6 +14216,7 @@
           "webhooks"
         ],
         "summary": "Project updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectUpdated",
         "requestBody": {
           "content": {
@@ -14221,10 +14231,18 @@
                     "properties": {
                       "type": {
                         "const": "project.updated"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14249,6 +14267,7 @@
           "webhooks"
         ],
         "summary": "Project deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectDeleted",
         "requestBody": {
           "content": {
@@ -14263,10 +14282,18 @@
                     "properties": {
                       "type": {
                         "const": "project.deleted"
+                      },
+                      "resource_type": {
+                        "const": "project"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14291,6 +14318,7 @@
           "webhooks"
         ],
         "summary": "Dataset created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetCreated",
         "requestBody": {
           "content": {
@@ -14305,10 +14333,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14333,6 +14369,7 @@
           "webhooks"
         ],
         "summary": "Dataset updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetUpdated",
         "requestBody": {
           "content": {
@@ -14347,10 +14384,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset.updated"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14375,6 +14420,7 @@
           "webhooks"
         ],
         "summary": "Dataset deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetDeleted",
         "requestBody": {
           "content": {
@@ -14389,10 +14435,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset.deleted"
+                      },
+                      "resource_type": {
+                        "const": "dataset"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14417,6 +14471,7 @@
           "webhooks"
         ],
         "summary": "Dataset version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetVersionCreated",
         "requestBody": {
           "content": {
@@ -14431,10 +14486,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset_version.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset_version"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14459,6 +14522,7 @@
           "webhooks"
         ],
         "summary": "Experiment created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "experimentCreated",
         "requestBody": {
           "content": {
@@ -14473,10 +14537,18 @@
                     "properties": {
                       "type": {
                         "const": "experiment.created"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14501,6 +14573,7 @@
           "webhooks"
         ],
         "summary": "Experiment updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "experimentUpdated",
         "requestBody": {
           "content": {
@@ -14515,10 +14588,18 @@
                     "properties": {
                       "type": {
                         "const": "experiment.updated"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14543,6 +14624,7 @@
           "webhooks"
         ],
         "summary": "Experiment deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "experimentDeleted",
         "requestBody": {
           "content": {
@@ -14557,10 +14639,18 @@
                     "properties": {
                       "type": {
                         "const": "experiment.deleted"
+                      },
+                      "resource_type": {
+                        "const": "experiment"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14585,6 +14675,7 @@
           "webhooks"
         ],
         "summary": "Prompt created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptCreated",
         "requestBody": {
           "content": {
@@ -14599,10 +14690,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14627,6 +14726,7 @@
           "webhooks"
         ],
         "summary": "Prompt updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptUpdated",
         "requestBody": {
           "content": {
@@ -14641,10 +14741,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt.updated"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14669,6 +14777,7 @@
           "webhooks"
         ],
         "summary": "Prompt deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptDeleted",
         "requestBody": {
           "content": {
@@ -14683,10 +14792,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt.deleted"
+                      },
+                      "resource_type": {
+                        "const": "prompt"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14711,6 +14828,7 @@
           "webhooks"
         ],
         "summary": "Prompt version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptVersionCreated",
         "requestBody": {
           "content": {
@@ -14725,10 +14843,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt_version.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14753,6 +14879,7 @@
           "webhooks"
         ],
         "summary": "Prompt version tag created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptVersionTagCreated",
         "requestBody": {
           "content": {
@@ -14767,10 +14894,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt_version_tag.created"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14795,6 +14930,7 @@
           "webhooks"
         ],
         "summary": "Prompt version tag updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptVersionTagUpdated",
         "requestBody": {
           "content": {
@@ -14809,10 +14945,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt_version_tag.updated"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14837,6 +14981,7 @@
           "webhooks"
         ],
         "summary": "Prompt version tag deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "promptVersionTagDeleted",
         "requestBody": {
           "content": {
@@ -14851,10 +14996,18 @@
                     "properties": {
                       "type": {
                         "const": "prompt_version_tag.deleted"
+                      },
+                      "resource_type": {
+                        "const": "prompt_version_tag"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14879,6 +15032,7 @@
           "webhooks"
         ],
         "summary": "Decision created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionCreated",
         "requestBody": {
           "content": {
@@ -14893,10 +15047,18 @@
                     "properties": {
                       "type": {
                         "const": "decision.created"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14921,6 +15083,7 @@
           "webhooks"
         ],
         "summary": "Decision updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionUpdated",
         "requestBody": {
           "content": {
@@ -14935,10 +15098,18 @@
                     "properties": {
                       "type": {
                         "const": "decision.updated"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -14963,6 +15134,7 @@
           "webhooks"
         ],
         "summary": "Decision deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionDeleted",
         "requestBody": {
           "content": {
@@ -14977,10 +15149,18 @@
                     "properties": {
                       "type": {
                         "const": "decision.deleted"
+                      },
+                      "resource_type": {
+                        "const": "decision"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15005,6 +15185,7 @@
           "webhooks"
         ],
         "summary": "Decision version created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionVersionCreated",
         "requestBody": {
           "content": {
@@ -15019,10 +15200,18 @@
                     "properties": {
                       "type": {
                         "const": "decision_version.created"
+                      },
+                      "resource_type": {
+                        "const": "decision_version"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15047,6 +15236,7 @@
           "webhooks"
         ],
         "summary": "Decision version tag created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionVersionTagCreated",
         "requestBody": {
           "content": {
@@ -15061,10 +15251,18 @@
                     "properties": {
                       "type": {
                         "const": "decision_version_tag.created"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15089,6 +15287,7 @@
           "webhooks"
         ],
         "summary": "Decision version tag updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionVersionTagUpdated",
         "requestBody": {
           "content": {
@@ -15103,10 +15302,18 @@
                     "properties": {
                       "type": {
                         "const": "decision_version_tag.updated"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15131,6 +15338,7 @@
           "webhooks"
         ],
         "summary": "Decision version tag deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "decisionVersionTagDeleted",
         "requestBody": {
           "content": {
@@ -15145,10 +15353,18 @@
                     "properties": {
                       "type": {
                         "const": "decision_version_tag.deleted"
+                      },
+                      "resource_type": {
+                        "const": "decision_version_tag"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15173,6 +15389,7 @@
           "webhooks"
         ],
         "summary": "Evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "evaluatorCreated",
         "requestBody": {
           "content": {
@@ -15187,10 +15404,18 @@
                     "properties": {
                       "type": {
                         "const": "evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15215,6 +15440,7 @@
           "webhooks"
         ],
         "summary": "Evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "evaluatorUpdated",
         "requestBody": {
           "content": {
@@ -15229,10 +15455,18 @@
                     "properties": {
                       "type": {
                         "const": "evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15257,6 +15491,7 @@
           "webhooks"
         ],
         "summary": "Evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "evaluatorDeleted",
         "requestBody": {
           "content": {
@@ -15271,10 +15506,18 @@
                     "properties": {
                       "type": {
                         "const": "evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15299,6 +15542,7 @@
           "webhooks"
         ],
         "summary": "Project evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectEvaluatorCreated",
         "requestBody": {
           "content": {
@@ -15313,10 +15557,18 @@
                     "properties": {
                       "type": {
                         "const": "project_evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15341,6 +15593,7 @@
           "webhooks"
         ],
         "summary": "Project evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectEvaluatorUpdated",
         "requestBody": {
           "content": {
@@ -15355,10 +15608,18 @@
                     "properties": {
                       "type": {
                         "const": "project_evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15383,6 +15644,7 @@
           "webhooks"
         ],
         "summary": "Project evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "projectEvaluatorDeleted",
         "requestBody": {
           "content": {
@@ -15397,10 +15659,18 @@
                     "properties": {
                       "type": {
                         "const": "project_evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "project_evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15425,6 +15695,7 @@
           "webhooks"
         ],
         "summary": "Dataset evaluator created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetEvaluatorCreated",
         "requestBody": {
           "content": {
@@ -15439,10 +15710,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset_evaluator.created"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15467,6 +15746,7 @@
           "webhooks"
         ],
         "summary": "Dataset evaluator updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetEvaluatorUpdated",
         "requestBody": {
           "content": {
@@ -15481,10 +15761,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset_evaluator.updated"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15509,6 +15797,7 @@
           "webhooks"
         ],
         "summary": "Dataset evaluator deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "datasetEvaluatorDeleted",
         "requestBody": {
           "content": {
@@ -15523,10 +15812,18 @@
                     "properties": {
                       "type": {
                         "const": "dataset_evaluator.deleted"
+                      },
+                      "resource_type": {
+                        "const": "dataset_evaluator"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15551,6 +15848,7 @@
           "webhooks"
         ],
         "summary": "Annotation config created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "annotationConfigCreated",
         "requestBody": {
           "content": {
@@ -15565,10 +15863,18 @@
                     "properties": {
                       "type": {
                         "const": "annotation_config.created"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15593,6 +15899,7 @@
           "webhooks"
         ],
         "summary": "Annotation config updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "annotationConfigUpdated",
         "requestBody": {
           "content": {
@@ -15607,10 +15914,18 @@
                     "properties": {
                       "type": {
                         "const": "annotation_config.updated"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15635,6 +15950,7 @@
           "webhooks"
         ],
         "summary": "Annotation config deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "annotationConfigDeleted",
         "requestBody": {
           "content": {
@@ -15649,10 +15965,18 @@
                     "properties": {
                       "type": {
                         "const": "annotation_config.deleted"
+                      },
+                      "resource_type": {
+                        "const": "annotation_config"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15677,6 +16001,7 @@
           "webhooks"
         ],
         "summary": "User created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "userCreated",
         "requestBody": {
           "content": {
@@ -15691,10 +16016,18 @@
                     "properties": {
                       "type": {
                         "const": "user.created"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15719,6 +16052,7 @@
           "webhooks"
         ],
         "summary": "User updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "userUpdated",
         "requestBody": {
           "content": {
@@ -15733,10 +16067,18 @@
                     "properties": {
                       "type": {
                         "const": "user.updated"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15761,6 +16103,7 @@
           "webhooks"
         ],
         "summary": "User deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "userDeleted",
         "requestBody": {
           "content": {
@@ -15775,10 +16118,18 @@
                     "properties": {
                       "type": {
                         "const": "user.deleted"
+                      },
+                      "resource_type": {
+                        "const": "user"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15803,6 +16154,7 @@
           "webhooks"
         ],
         "summary": "User api key created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "userApiKeyCreated",
         "requestBody": {
           "content": {
@@ -15817,10 +16169,18 @@
                     "properties": {
                       "type": {
                         "const": "user_api_key.created"
+                      },
+                      "resource_type": {
+                        "const": "user_api_key"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15845,6 +16205,7 @@
           "webhooks"
         ],
         "summary": "User api key deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "userApiKeyDeleted",
         "requestBody": {
           "content": {
@@ -15859,10 +16220,18 @@
                     "properties": {
                       "type": {
                         "const": "user_api_key.deleted"
+                      },
+                      "resource_type": {
+                        "const": "user_api_key"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15887,6 +16256,7 @@
           "webhooks"
         ],
         "summary": "System api key created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "systemApiKeyCreated",
         "requestBody": {
           "content": {
@@ -15901,10 +16271,18 @@
                     "properties": {
                       "type": {
                         "const": "system_api_key.created"
+                      },
+                      "resource_type": {
+                        "const": "system_api_key"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15929,6 +16307,7 @@
           "webhooks"
         ],
         "summary": "System api key deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "systemApiKeyDeleted",
         "requestBody": {
           "content": {
@@ -15943,10 +16322,18 @@
                     "properties": {
                       "type": {
                         "const": "system_api_key.deleted"
+                      },
+                      "resource_type": {
+                        "const": "system_api_key"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -15971,6 +16358,7 @@
           "webhooks"
         ],
         "summary": "Custom model provider created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "customModelProviderCreated",
         "requestBody": {
           "content": {
@@ -15985,10 +16373,18 @@
                     "properties": {
                       "type": {
                         "const": "custom_model_provider.created"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16013,6 +16409,7 @@
           "webhooks"
         ],
         "summary": "Custom model provider updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "customModelProviderUpdated",
         "requestBody": {
           "content": {
@@ -16027,10 +16424,18 @@
                     "properties": {
                       "type": {
                         "const": "custom_model_provider.updated"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16055,6 +16460,7 @@
           "webhooks"
         ],
         "summary": "Custom model provider deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "customModelProviderDeleted",
         "requestBody": {
           "content": {
@@ -16069,10 +16475,18 @@
                     "properties": {
                       "type": {
                         "const": "custom_model_provider.deleted"
+                      },
+                      "resource_type": {
+                        "const": "custom_model_provider"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16097,6 +16511,7 @@
           "webhooks"
         ],
         "summary": "Sandbox config created",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "sandboxConfigCreated",
         "requestBody": {
           "content": {
@@ -16111,10 +16526,18 @@
                     "properties": {
                       "type": {
                         "const": "sandbox_config.created"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "created"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16139,6 +16562,7 @@
           "webhooks"
         ],
         "summary": "Sandbox config updated",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "sandboxConfigUpdated",
         "requestBody": {
           "content": {
@@ -16153,10 +16577,18 @@
                     "properties": {
                       "type": {
                         "const": "sandbox_config.updated"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "updated"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16181,6 +16613,7 @@
           "webhooks"
         ],
         "summary": "Sandbox config deleted",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
         "operationId": "sandboxConfigDeleted",
         "requestBody": {
           "content": {
@@ -16195,10 +16628,69 @@
                     "properties": {
                       "type": {
                         "const": "sandbox_config.deleted"
+                      },
+                      "resource_type": {
+                        "const": "sandbox_config"
+                      },
+                      "action": {
+                        "const": "deleted"
                       }
                     },
                     "required": [
-                      "type"
+                      "type",
+                      "resource_type",
+                      "action"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Return any 2xx status to acknowledge the event."
+          },
+          "default": {
+            "description": "Phoenix treats any status other than 2xx as a failed delivery."
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Webhook test",
+        "description": "Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.",
+        "operationId": "webhookTest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/WebhookTestEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "webhook.test"
+                      },
+                      "resource_type": {
+                        "const": "webhook"
+                      },
+                      "action": {
+                        "const": "test"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "resource_type",
+                      "action"
                     ]
                   }
                 ]
@@ -16513,12 +17005,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -16528,7 +17014,68 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "annotation_config",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
+            "$ref": "#/components/schemas/AnnotationConfigEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "AnnotationConfigEvent",
+        "description": "An annotation config was created, updated, or deleted."
+      },
+      "AnnotationConfigEventData": {
+        "properties": {
+          "annotation_config": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CategoricalAnnotationConfig"
@@ -16540,7 +17087,7 @@
                 "$ref": "#/components/schemas/FreeformAnnotationConfig"
               }
             ],
-            "title": "Data",
+            "title": "Annotation Config",
             "discriminator": {
               "propertyName": "type",
               "mapping": {
@@ -16553,13 +17100,9 @@
         },
         "type": "object",
         "required": [
-          "id",
-          "timestamp",
-          "type",
-          "data"
+          "annotation_config"
         ],
-        "title": "AnnotationConfigEvent",
-        "description": "An annotation config was created, updated, or deleted."
+        "title": "AnnotationConfigEventData"
       },
       "AnnotationResult": {
         "properties": {
@@ -19621,12 +20164,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -19636,19 +20173,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "custom_model_provider",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/CustomModelProvider"
+            "$ref": "#/components/schemas/CustomModelProviderEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "CustomModelProviderEvent",
         "description": "A custom model provider was created, updated, or deleted.\n\nThe payload never contains the provider's credentials."
+      },
+      "CustomModelProviderEventData": {
+        "properties": {
+          "custom_model_provider": {
+            "$ref": "#/components/schemas/CustomModelProvider"
+          }
+        },
+        "type": "object",
+        "required": [
+          "custom_model_provider"
+        ],
+        "title": "CustomModelProviderEventData"
       },
       "CustomProviderModelSelection": {
         "properties": {
@@ -19861,12 +20455,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -19876,19 +20464,84 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset_evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/DatasetEvaluator"
+            "$ref": "#/components/schemas/DatasetEvaluatorEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DatasetEvaluatorEvent",
         "description": "A dataset evaluator was created, updated, or deleted."
+      },
+      "DatasetEvaluatorEventData": {
+        "properties": {
+          "dataset_evaluator": {
+            "$ref": "#/components/schemas/DatasetEvaluator"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_evaluator",
+          "dataset",
+          "evaluator"
+        ],
+        "title": "DatasetEvaluatorEventData"
       },
       "DatasetEvaluatorResponseBody": {
         "properties": {
@@ -19937,12 +20590,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -19952,19 +20599,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/Dataset"
+            "$ref": "#/components/schemas/DatasetEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DatasetEvent",
         "description": "A dataset was created, updated, or deleted."
+      },
+      "DatasetEventData": {
+        "properties": {
+          "dataset": {
+            "$ref": "#/components/schemas/Dataset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset"
+        ],
+        "title": "DatasetEventData"
       },
       "DatasetExample": {
         "properties": {
@@ -20204,30 +20908,81 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
+          "type": {
+            "type": "string",
+            "const": "dataset_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "dataset_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
           "timestamp": {
             "type": "string",
             "format": "date-time",
             "title": "Timestamp",
             "description": "The time the change occurred."
           },
-          "type": {
-            "type": "string",
-            "const": "dataset_version.created",
-            "title": "Type"
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
           },
           "data": {
-            "$ref": "#/components/schemas/DatasetVersion"
+            "$ref": "#/components/schemas/DatasetVersionEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DatasetVersionEvent",
         "description": "A dataset version was created because examples were added, changed, or removed."
+      },
+      "DatasetVersionEventData": {
+        "properties": {
+          "dataset_version": {
+            "$ref": "#/components/schemas/DatasetVersion"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_version",
+          "dataset"
+        ],
+        "title": "DatasetVersionEventData"
       },
       "DatasetWithExampleCount": {
         "properties": {
@@ -20560,12 +21315,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -20575,19 +21324,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "decision",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/Decision"
+            "$ref": "#/components/schemas/DecisionEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DecisionEvent",
         "description": "A decision was created, updated, or deleted."
+      },
+      "DecisionEventData": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "title": "DecisionEventData"
       },
       "DecisionJsonState": {
         "properties": {
@@ -21136,30 +21942,81 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
+          "type": {
+            "type": "string",
+            "const": "decision_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "decision_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
           "timestamp": {
             "type": "string",
             "format": "date-time",
             "title": "Timestamp",
             "description": "The time the change occurred."
           },
-          "type": {
-            "type": "string",
-            "const": "decision_version.created",
-            "title": "Type"
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
           },
           "data": {
-            "$ref": "#/components/schemas/DecisionVersion"
+            "$ref": "#/components/schemas/DecisionVersionEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DecisionVersionEvent",
         "description": "A decision version was created."
+      },
+      "DecisionVersionEventData": {
+        "properties": {
+          "decision_version": {
+            "$ref": "#/components/schemas/DecisionVersion"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision_version",
+          "decision"
+        ],
+        "title": "DecisionVersionEventData"
       },
       "DecisionVersionSelector": {
         "properties": {
@@ -21248,12 +22105,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -21263,19 +22114,84 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "decision_version_tag",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/DecisionVersionTag"
+            "$ref": "#/components/schemas/DecisionVersionTagEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "DecisionVersionTagEvent",
         "description": "A decision version tag was created, moved to another version, or deleted."
+      },
+      "DecisionVersionTagEventData": {
+        "properties": {
+          "decision_version_tag": {
+            "$ref": "#/components/schemas/DecisionVersionTag"
+          },
+          "decision_version": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision_version_tag",
+          "decision_version",
+          "decision"
+        ],
+        "title": "DecisionVersionTagEventData"
       },
       "DeleteAnnotationConfigResponseBody": {
         "properties": {
@@ -21773,12 +22689,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -21788,7 +22698,68 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
+            "$ref": "#/components/schemas/EvaluatorEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "EvaluatorEvent",
+        "description": "An evaluator was created, updated, or deleted."
+      },
+      "EvaluatorEventData": {
+        "properties": {
+          "evaluator": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CodeEvaluatorDefinition"
@@ -21803,7 +22774,7 @@
                 "$ref": "#/components/schemas/DecisionEvaluatorDefinition"
               }
             ],
-            "title": "Data",
+            "title": "Evaluator",
             "discriminator": {
               "propertyName": "type",
               "mapping": {
@@ -21817,13 +22788,9 @@
         },
         "type": "object",
         "required": [
-          "id",
-          "timestamp",
-          "type",
-          "data"
+          "evaluator"
         ],
-        "title": "EvaluatorEvent",
-        "description": "An evaluator was created, updated, or deleted."
+        "title": "EvaluatorEventData"
       },
       "Experiment": {
         "properties": {
@@ -21984,12 +22951,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -21999,19 +22960,80 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "experiment",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/Experiment"
+            "$ref": "#/components/schemas/ExperimentEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "ExperimentEvent",
         "description": "An experiment was created, updated, or deleted."
+      },
+      "ExperimentEventData": {
+        "properties": {
+          "experiment": {
+            "$ref": "#/components/schemas/Experiment"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment",
+          "dataset"
+        ],
+        "title": "ExperimentEventData"
       },
       "ExperimentRun": {
         "properties": {
@@ -24310,6 +25332,27 @@
         ],
         "title": "ModelProvider"
       },
+      "NamedParentReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the resource."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The resource's name when the event was built."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "NamedParentReference",
+        "description": "A resource the object belongs to, by ID and name."
+      },
       "OAuth2User": {
         "properties": {
           "id": {
@@ -24938,6 +25981,21 @@
         "additionalProperties": false,
         "type": "object",
         "title": "OtlpStatus"
+      },
+      "ParentReference": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the resource."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ParentReference",
+        "description": "A resource the object belongs to, by ID. Used for versions, which have no name."
       },
       "PatchAgentSessionRequestBody": {
         "properties": {
@@ -26030,12 +27088,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -26045,19 +27097,84 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "project_evaluator",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/ProjectEvaluator"
+            "$ref": "#/components/schemas/ProjectEvaluatorEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "ProjectEvaluatorEvent",
         "description": "A project evaluator was created, updated, or deleted."
+      },
+      "ProjectEvaluatorEventData": {
+        "properties": {
+          "project_evaluator": {
+            "$ref": "#/components/schemas/ProjectEvaluator"
+          },
+          "project": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          },
+          "evaluator": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_evaluator",
+          "project",
+          "evaluator"
+        ],
+        "title": "ProjectEvaluatorEventData"
       },
       "ProjectEvaluatorResponseBody": {
         "properties": {
@@ -26106,12 +27223,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -26121,19 +27232,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "project",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/Project"
+            "$ref": "#/components/schemas/ProjectEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "ProjectEvent",
         "description": "A project was created, updated, or deleted."
+      },
+      "ProjectEventData": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "title": "ProjectEventData"
       },
       "ProjectRetentionPolicyData": {
         "properties": {
@@ -26761,12 +27929,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -26776,19 +27938,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/Prompt"
+            "$ref": "#/components/schemas/PromptEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "PromptEvent",
         "description": "A prompt was created, updated, or deleted."
+      },
+      "PromptEventData": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "title": "PromptEventData"
       },
       "PromptFireworksInvocationParameters": {
         "properties": {
@@ -28287,30 +29506,81 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
+          "type": {
+            "type": "string",
+            "const": "prompt_version.created",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt_version",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "created",
+            "title": "Action"
+          },
           "timestamp": {
             "type": "string",
             "format": "date-time",
             "title": "Timestamp",
             "description": "The time the change occurred."
           },
-          "type": {
-            "type": "string",
-            "const": "prompt_version.created",
-            "title": "Type"
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
           },
           "data": {
-            "$ref": "#/components/schemas/PromptVersion"
+            "$ref": "#/components/schemas/PromptVersionEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "PromptVersionEvent",
         "description": "A prompt version was created."
+      },
+      "PromptVersionEventData": {
+        "properties": {
+          "prompt_version": {
+            "$ref": "#/components/schemas/PromptVersion"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_version",
+          "prompt"
+        ],
+        "title": "PromptVersionEventData"
       },
       "PromptVersionSelector": {
         "properties": {
@@ -28402,12 +29672,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -28417,19 +29681,84 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "prompt_version_tag",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/PromptVersionTag"
+            "$ref": "#/components/schemas/PromptVersionTagEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "PromptVersionTagEvent",
         "description": "A prompt version tag was created, moved to another version, or deleted."
+      },
+      "PromptVersionTagEventData": {
+        "properties": {
+          "prompt_version_tag": {
+            "$ref": "#/components/schemas/PromptVersionTag"
+          },
+          "prompt_version": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "prompt": {
+            "$ref": "#/components/schemas/NamedParentReference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt_version_tag",
+          "prompt_version",
+          "prompt"
+        ],
+        "title": "PromptVersionTagEventData"
       },
       "PromptVersionUIContext": {
         "properties": {
@@ -28758,12 +30087,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -28773,19 +30096,76 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "sandbox_config",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/SandboxConfig"
+            "$ref": "#/components/schemas/SandboxConfigEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "SandboxConfigEvent",
         "description": "A sandbox config was created, updated, or deleted."
+      },
+      "SandboxConfigEventData": {
+        "properties": {
+          "sandbox_config": {
+            "$ref": "#/components/schemas/SandboxConfig"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sandbox_config"
+        ],
+        "title": "SandboxConfigEventData"
       },
       "SandboxConfigsResponseBody": {
         "properties": {
@@ -30146,18 +31526,54 @@
         "title": "SubmitAgentSessionToolOutputsResponseBody",
         "description": "The trailing assistant message with the submitted outputs applied."
       },
+      "SystemActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "system",
+            "title": "Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "SystemActor",
+        "description": "Phoenix made the change on its own, such as in a retention job."
+      },
+      "SystemApiKeyActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "system_api_key",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the system API key."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The key's name when the change was made."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "name"
+        ],
+        "title": "SystemApiKeyActor",
+        "description": "A request authenticated with a system API key made the change."
+      },
       "SystemApiKeyEvent": {
         "properties": {
           "id": {
             "type": "string",
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
           },
           "type": {
             "type": "string",
@@ -30167,19 +31583,75 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "system_api_key",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/ApiKey"
+            "$ref": "#/components/schemas/SystemApiKeyEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "SystemApiKeyEvent",
         "description": "A system API key was created or deleted. The payload never contains the key itself."
+      },
+      "SystemApiKeyEventData": {
+        "properties": {
+          "system_api_key": {
+            "$ref": "#/components/schemas/ApiKey"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system_api_key"
+        ],
+        "title": "SystemApiKeyEventData"
       },
       "TextContentPart": {
         "properties": {
@@ -31801,6 +33273,33 @@
         "title": "UpsertOrDeleteSecretsResult",
         "description": "Result payload listing which keys were upserted and which were deleted."
       },
+      "UserActor": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "user",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The GlobalID of the user."
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "The user's username when the change was made."
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "username"
+        ],
+        "title": "UserActor",
+        "description": "A user made the change, in the UI or with one of their API keys."
+      },
       "UserApiKey": {
         "properties": {
           "id": {
@@ -31859,12 +33358,6 @@
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
           },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
-          },
           "type": {
             "type": "string",
             "enum": [
@@ -31873,19 +33366,75 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "user_api_key",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
-            "$ref": "#/components/schemas/UserApiKey"
+            "$ref": "#/components/schemas/UserApiKeyEventData"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "timestamp",
           "type",
+          "resource_type",
+          "action",
+          "timestamp",
           "data"
         ],
         "title": "UserApiKeyEvent",
         "description": "A user API key was created or deleted. The payload never contains the key itself."
+      },
+      "UserApiKeyEventData": {
+        "properties": {
+          "user_api_key": {
+            "$ref": "#/components/schemas/UserApiKey"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_api_key"
+        ],
+        "title": "UserApiKeyEventData"
       },
       "UserEvent": {
         "properties": {
@@ -31893,12 +33442,6 @@
             "type": "string",
             "title": "Id",
             "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
-          },
-          "timestamp": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Timestamp",
-            "description": "The time the change occurred."
           },
           "type": {
             "type": "string",
@@ -31909,7 +33452,68 @@
             ],
             "title": "Type"
           },
+          "resource_type": {
+            "type": "string",
+            "const": "user",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
           "data": {
+            "$ref": "#/components/schemas/UserEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "UserEvent",
+        "description": "A user was created, updated, or deleted."
+      },
+      "UserEventData": {
+        "properties": {
+          "user": {
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LocalUser"
@@ -31921,7 +33525,7 @@
                 "$ref": "#/components/schemas/LDAPUser"
               }
             ],
-            "title": "Data",
+            "title": "User",
             "discriminator": {
               "propertyName": "auth_method",
               "mapping": {
@@ -31934,13 +33538,9 @@
         },
         "type": "object",
         "required": [
-          "id",
-          "timestamp",
-          "type",
-          "data"
+          "user"
         ],
-        "title": "UserEvent",
-        "description": "A user was created, updated, or deleted."
+        "title": "UserEventData"
       },
       "ValidationError": {
         "properties": {
@@ -32002,6 +33602,79 @@
         ],
         "title": "WebAccessContext",
         "description": "User's per-turn request to expose web search / fetch tools."
+      },
+      "WebhookTestEvent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates."
+          },
+          "type": {
+            "type": "string",
+            "const": "webhook.test",
+            "title": "Type"
+          },
+          "resource_type": {
+            "type": "string",
+            "const": "webhook",
+            "title": "Resource Type"
+          },
+          "action": {
+            "type": "string",
+            "const": "test",
+            "title": "Action"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "The time the change occurred."
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UserActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemApiKeyActor"
+              },
+              {
+                "$ref": "#/components/schemas/SystemActor"
+              }
+            ],
+            "title": "Actor",
+            "description": "Who made the change. Omitted when authentication is disabled.",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "system": "#/components/schemas/SystemActor",
+                "system_api_key": "#/components/schemas/SystemApiKeyActor",
+                "user": "#/components/schemas/UserActor"
+              }
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestEventData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "resource_type",
+          "action",
+          "timestamp",
+          "data"
+        ],
+        "title": "WebhookTestEvent",
+        "description": "A test event, sent to check that a receiver verifies signatures."
+      },
+      "WebhookTestEventData": {
+        "properties": {},
+        "type": "object",
+        "title": "WebhookTestEventData",
+        "description": "Empty: a test event carries no resource."
       },
       "phoenix__db__types__data_stream_protocol__request_types__DynamicToolInputStreamingPart": {
         "properties": {

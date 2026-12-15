@@ -2554,7 +2554,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project created */
+        /**
+         * Project created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectCreated"];
         delete?: never;
         options?: never;
@@ -2571,7 +2574,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project updated */
+        /**
+         * Project updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectUpdated"];
         delete?: never;
         options?: never;
@@ -2588,7 +2594,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project deleted */
+        /**
+         * Project deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectDeleted"];
         delete?: never;
         options?: never;
@@ -2605,7 +2614,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset created */
+        /**
+         * Dataset created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetCreated"];
         delete?: never;
         options?: never;
@@ -2622,7 +2634,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset updated */
+        /**
+         * Dataset updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetUpdated"];
         delete?: never;
         options?: never;
@@ -2639,7 +2654,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset deleted */
+        /**
+         * Dataset deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetDeleted"];
         delete?: never;
         options?: never;
@@ -2656,7 +2674,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset version created */
+        /**
+         * Dataset version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetVersionCreated"];
         delete?: never;
         options?: never;
@@ -2673,7 +2694,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Experiment created */
+        /**
+         * Experiment created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["experimentCreated"];
         delete?: never;
         options?: never;
@@ -2690,7 +2714,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Experiment updated */
+        /**
+         * Experiment updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["experimentUpdated"];
         delete?: never;
         options?: never;
@@ -2707,7 +2734,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Experiment deleted */
+        /**
+         * Experiment deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["experimentDeleted"];
         delete?: never;
         options?: never;
@@ -2724,7 +2754,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt created */
+        /**
+         * Prompt created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptCreated"];
         delete?: never;
         options?: never;
@@ -2741,7 +2774,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt updated */
+        /**
+         * Prompt updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptUpdated"];
         delete?: never;
         options?: never;
@@ -2758,7 +2794,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt deleted */
+        /**
+         * Prompt deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptDeleted"];
         delete?: never;
         options?: never;
@@ -2775,7 +2814,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt version created */
+        /**
+         * Prompt version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptVersionCreated"];
         delete?: never;
         options?: never;
@@ -2792,7 +2834,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt version tag created */
+        /**
+         * Prompt version tag created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptVersionTagCreated"];
         delete?: never;
         options?: never;
@@ -2809,7 +2854,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt version tag updated */
+        /**
+         * Prompt version tag updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptVersionTagUpdated"];
         delete?: never;
         options?: never;
@@ -2826,7 +2874,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Prompt version tag deleted */
+        /**
+         * Prompt version tag deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["promptVersionTagDeleted"];
         delete?: never;
         options?: never;
@@ -2843,7 +2894,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision created */
+        /**
+         * Decision created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionCreated"];
         delete?: never;
         options?: never;
@@ -2860,7 +2914,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision updated */
+        /**
+         * Decision updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionUpdated"];
         delete?: never;
         options?: never;
@@ -2877,7 +2934,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision deleted */
+        /**
+         * Decision deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionDeleted"];
         delete?: never;
         options?: never;
@@ -2894,7 +2954,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision version created */
+        /**
+         * Decision version created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionVersionCreated"];
         delete?: never;
         options?: never;
@@ -2911,7 +2974,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision version tag created */
+        /**
+         * Decision version tag created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionVersionTagCreated"];
         delete?: never;
         options?: never;
@@ -2928,7 +2994,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision version tag updated */
+        /**
+         * Decision version tag updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionVersionTagUpdated"];
         delete?: never;
         options?: never;
@@ -2945,7 +3014,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Decision version tag deleted */
+        /**
+         * Decision version tag deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["decisionVersionTagDeleted"];
         delete?: never;
         options?: never;
@@ -2962,7 +3034,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Evaluator created */
+        /**
+         * Evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["evaluatorCreated"];
         delete?: never;
         options?: never;
@@ -2979,7 +3054,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Evaluator updated */
+        /**
+         * Evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["evaluatorUpdated"];
         delete?: never;
         options?: never;
@@ -2996,7 +3074,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Evaluator deleted */
+        /**
+         * Evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["evaluatorDeleted"];
         delete?: never;
         options?: never;
@@ -3013,7 +3094,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project evaluator created */
+        /**
+         * Project evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectEvaluatorCreated"];
         delete?: never;
         options?: never;
@@ -3030,7 +3114,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project evaluator updated */
+        /**
+         * Project evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectEvaluatorUpdated"];
         delete?: never;
         options?: never;
@@ -3047,7 +3134,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Project evaluator deleted */
+        /**
+         * Project evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["projectEvaluatorDeleted"];
         delete?: never;
         options?: never;
@@ -3064,7 +3154,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset evaluator created */
+        /**
+         * Dataset evaluator created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetEvaluatorCreated"];
         delete?: never;
         options?: never;
@@ -3081,7 +3174,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset evaluator updated */
+        /**
+         * Dataset evaluator updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetEvaluatorUpdated"];
         delete?: never;
         options?: never;
@@ -3098,7 +3194,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Dataset evaluator deleted */
+        /**
+         * Dataset evaluator deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["datasetEvaluatorDeleted"];
         delete?: never;
         options?: never;
@@ -3115,7 +3214,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Annotation config created */
+        /**
+         * Annotation config created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["annotationConfigCreated"];
         delete?: never;
         options?: never;
@@ -3132,7 +3234,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Annotation config updated */
+        /**
+         * Annotation config updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["annotationConfigUpdated"];
         delete?: never;
         options?: never;
@@ -3149,7 +3254,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Annotation config deleted */
+        /**
+         * Annotation config deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["annotationConfigDeleted"];
         delete?: never;
         options?: never;
@@ -3166,7 +3274,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** User created */
+        /**
+         * User created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["userCreated"];
         delete?: never;
         options?: never;
@@ -3183,7 +3294,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** User updated */
+        /**
+         * User updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["userUpdated"];
         delete?: never;
         options?: never;
@@ -3200,7 +3314,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** User deleted */
+        /**
+         * User deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["userDeleted"];
         delete?: never;
         options?: never;
@@ -3217,7 +3334,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** User api key created */
+        /**
+         * User api key created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["userApiKeyCreated"];
         delete?: never;
         options?: never;
@@ -3234,7 +3354,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** User api key deleted */
+        /**
+         * User api key deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["userApiKeyDeleted"];
         delete?: never;
         options?: never;
@@ -3251,7 +3374,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** System api key created */
+        /**
+         * System api key created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["systemApiKeyCreated"];
         delete?: never;
         options?: never;
@@ -3268,7 +3394,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** System api key deleted */
+        /**
+         * System api key deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["systemApiKeyDeleted"];
         delete?: never;
         options?: never;
@@ -3285,7 +3414,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Custom model provider created */
+        /**
+         * Custom model provider created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["customModelProviderCreated"];
         delete?: never;
         options?: never;
@@ -3302,7 +3434,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Custom model provider updated */
+        /**
+         * Custom model provider updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["customModelProviderUpdated"];
         delete?: never;
         options?: never;
@@ -3319,7 +3454,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Custom model provider deleted */
+        /**
+         * Custom model provider deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["customModelProviderDeleted"];
         delete?: never;
         options?: never;
@@ -3336,7 +3474,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Sandbox config created */
+        /**
+         * Sandbox config created
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["sandboxConfigCreated"];
         delete?: never;
         options?: never;
@@ -3353,7 +3494,10 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Sandbox config updated */
+        /**
+         * Sandbox config updated
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["sandboxConfigUpdated"];
         delete?: never;
         options?: never;
@@ -3370,8 +3514,31 @@ export interface webhooks {
         };
         get?: never;
         put?: never;
-        /** Sandbox config deleted */
+        /**
+         * Sandbox config deleted
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
         post: operations["sandboxConfigDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "webhook.test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook test
+         * @description Experimental. Webhooks are an experimental feature, and this payload may change in any release, including in ways that break receivers.
+         */
+        post: operations["webhookTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3531,18 +3698,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "annotation_config.created" | "annotation_config.updated" | "annotation_config.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "annotation_config";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "annotation_config.created" | "annotation_config.updated" | "annotation_config.deleted";
-            /** Data */
-            data: components["schemas"]["CategoricalAnnotationConfig"] | components["schemas"]["ContinuousAnnotationConfig"] | components["schemas"]["FreeformAnnotationConfig"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["AnnotationConfigEventData"];
+        };
+        /** AnnotationConfigEventData */
+        AnnotationConfigEventData: {
+            /** Annotation Config */
+            annotation_config: components["schemas"]["CategoricalAnnotationConfig"] | components["schemas"]["ContinuousAnnotationConfig"] | components["schemas"]["FreeformAnnotationConfig"];
         };
         /** AnnotationResult */
         AnnotationResult: {
@@ -4738,17 +4924,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "custom_model_provider.created" | "custom_model_provider.updated" | "custom_model_provider.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "custom_model_provider";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "custom_model_provider.created" | "custom_model_provider.updated" | "custom_model_provider.deleted";
-            data: components["schemas"]["CustomModelProvider"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["CustomModelProviderEventData"];
+        };
+        /** CustomModelProviderEventData */
+        CustomModelProviderEventData: {
+            custom_model_provider: components["schemas"]["CustomModelProvider"];
         };
         /**
          * CustomProviderModelSelection
@@ -4841,17 +5046,38 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset_evaluator.created" | "dataset_evaluator.updated" | "dataset_evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset_evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "dataset_evaluator.created" | "dataset_evaluator.updated" | "dataset_evaluator.deleted";
-            data: components["schemas"]["DatasetEvaluator"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetEvaluatorEventData"];
+        };
+        /** DatasetEvaluatorEventData */
+        DatasetEvaluatorEventData: {
+            dataset_evaluator: components["schemas"]["DatasetEvaluator"];
+            dataset: components["schemas"]["NamedParentReference"];
+            evaluator: components["schemas"]["NamedParentReference"];
         };
         /** DatasetEvaluatorResponseBody */
         DatasetEvaluatorResponseBody: {
@@ -4875,17 +5101,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "dataset.created" | "dataset.updated" | "dataset.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "dataset.created" | "dataset.updated" | "dataset.deleted";
-            data: components["schemas"]["Dataset"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetEventData"];
+        };
+        /** DatasetEventData */
+        DatasetEventData: {
+            dataset: components["schemas"]["Dataset"];
         };
         /** DatasetExample */
         DatasetExample: {
@@ -4996,17 +5241,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @constant
+             */
+            type: "dataset_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "dataset_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @constant
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "dataset_version.created";
-            data: components["schemas"]["DatasetVersion"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DatasetVersionEventData"];
+        };
+        /** DatasetVersionEventData */
+        DatasetVersionEventData: {
+            dataset_version: components["schemas"]["DatasetVersion"];
+            dataset: components["schemas"]["NamedParentReference"];
         };
         /** DatasetWithExampleCount */
         DatasetWithExampleCount: {
@@ -5165,17 +5430,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision.created" | "decision.updated" | "decision.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "decision.created" | "decision.updated" | "decision.deleted";
-            data: components["schemas"]["Decision"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionEventData"];
+        };
+        /** DecisionEventData */
+        DecisionEventData: {
+            decision: components["schemas"]["Decision"];
         };
         /**
          * DecisionJsonState
@@ -5415,17 +5699,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @constant
+             */
+            type: "decision_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @constant
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "decision_version.created";
-            data: components["schemas"]["DecisionVersion"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionVersionEventData"];
+        };
+        /** DecisionVersionEventData */
+        DecisionVersionEventData: {
+            decision_version: components["schemas"]["DecisionVersion"];
+            decision: components["schemas"]["NamedParentReference"];
         };
         /** DecisionVersionSelector */
         DecisionVersionSelector: {
@@ -5479,17 +5783,38 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "decision_version_tag.created" | "decision_version_tag.updated" | "decision_version_tag.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "decision_version_tag";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "decision_version_tag.created" | "decision_version_tag.updated" | "decision_version_tag.deleted";
-            data: components["schemas"]["DecisionVersionTag"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["DecisionVersionTagEventData"];
+        };
+        /** DecisionVersionTagEventData */
+        DecisionVersionTagEventData: {
+            decision_version_tag: components["schemas"]["DecisionVersionTag"];
+            decision_version: components["schemas"]["ParentReference"];
+            decision: components["schemas"]["NamedParentReference"];
         };
         /** DeleteAnnotationConfigResponseBody */
         DeleteAnnotationConfigResponseBody: {
@@ -5673,18 +5998,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "evaluator.created" | "evaluator.updated" | "evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "evaluator.created" | "evaluator.updated" | "evaluator.deleted";
-            /** Data */
-            data: components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["EvaluatorEventData"];
+        };
+        /** EvaluatorEventData */
+        EvaluatorEventData: {
+            /** Evaluator */
+            evaluator: components["schemas"]["CodeEvaluatorDefinition"] | components["schemas"]["LLMEvaluatorDefinition"] | components["schemas"]["BuiltInEvaluatorDefinition"] | components["schemas"]["DecisionEvaluatorDefinition"];
         };
         /** Experiment */
         Experiment: {
@@ -5792,17 +6136,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "experiment.created" | "experiment.updated" | "experiment.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "experiment";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "experiment.created" | "experiment.updated" | "experiment.deleted";
-            data: components["schemas"]["Experiment"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ExperimentEventData"];
+        };
+        /** ExperimentEventData */
+        ExperimentEventData: {
+            experiment: components["schemas"]["Experiment"];
+            dataset: components["schemas"]["NamedParentReference"];
         };
         /** ExperimentRun */
         ExperimentRun: {
@@ -6614,6 +6978,22 @@ export interface components {
          * @enum {string}
          */
         ModelProvider: "OPENAI" | "AZURE_OPENAI" | "ANTHROPIC" | "GOOGLE" | "DEEPSEEK" | "XAI" | "OLLAMA" | "AWS" | "CEREBRAS" | "FIREWORKS" | "GROQ" | "MOONSHOT" | "MINIMAX" | "PERPLEXITY" | "TOGETHER" | "ZAI" | "META" | "TYPESAFE";
+        /**
+         * NamedParentReference
+         * @description A resource the object belongs to, by ID and name.
+         */
+        NamedParentReference: {
+            /**
+             * Id
+             * @description The GlobalID of the resource.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The resource's name when the event was built.
+             */
+            name: string;
+        };
         /** OAuth2User */
         OAuth2User: {
             /** Id */
@@ -6877,6 +7257,17 @@ export interface components {
              * @description A developer-facing human readable error message.
              */
             message?: string | null;
+        };
+        /**
+         * ParentReference
+         * @description A resource the object belongs to, by ID. Used for versions, which have no name.
+         */
+        ParentReference: {
+            /**
+             * Id
+             * @description The GlobalID of the resource.
+             */
+            id: string;
         };
         /**
          * PatchAgentSessionRequestBody
@@ -7315,17 +7706,38 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "project_evaluator.created" | "project_evaluator.updated" | "project_evaluator.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "project_evaluator";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "project_evaluator.created" | "project_evaluator.updated" | "project_evaluator.deleted";
-            data: components["schemas"]["ProjectEvaluator"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ProjectEvaluatorEventData"];
+        };
+        /** ProjectEvaluatorEventData */
+        ProjectEvaluatorEventData: {
+            project_evaluator: components["schemas"]["ProjectEvaluator"];
+            project: components["schemas"]["NamedParentReference"];
+            evaluator: components["schemas"]["NamedParentReference"];
         };
         /** ProjectEvaluatorResponseBody */
         ProjectEvaluatorResponseBody: {
@@ -7349,17 +7761,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "project.created" | "project.updated" | "project.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "project";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "project.created" | "project.updated" | "project.deleted";
-            data: components["schemas"]["Project"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["ProjectEventData"];
+        };
+        /** ProjectEventData */
+        ProjectEventData: {
+            project: components["schemas"]["Project"];
         };
         /** ProjectRetentionPolicyData */
         ProjectRetentionPolicyData: {
@@ -7632,17 +8063,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt.created" | "prompt.updated" | "prompt.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "prompt.created" | "prompt.updated" | "prompt.deleted";
-            data: components["schemas"]["Prompt"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptEventData"];
+        };
+        /** PromptEventData */
+        PromptEventData: {
+            prompt: components["schemas"]["Prompt"];
         };
         /** PromptFireworksInvocationParameters */
         PromptFireworksInvocationParameters: {
@@ -8220,17 +8670,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @constant
+             */
+            type: "prompt_version.created";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt_version";
+            /**
+             * Action
+             * @constant
+             */
+            action: "created";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @constant
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "prompt_version.created";
-            data: components["schemas"]["PromptVersion"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptVersionEventData"];
+        };
+        /** PromptVersionEventData */
+        PromptVersionEventData: {
+            prompt_version: components["schemas"]["PromptVersion"];
+            prompt: components["schemas"]["NamedParentReference"];
         };
         /** PromptVersionSelector */
         PromptVersionSelector: {
@@ -8275,17 +8745,38 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "prompt_version_tag.created" | "prompt_version_tag.updated" | "prompt_version_tag.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "prompt_version_tag";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "prompt_version_tag.created" | "prompt_version_tag.updated" | "prompt_version_tag.deleted";
-            data: components["schemas"]["PromptVersionTag"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["PromptVersionTagEventData"];
+        };
+        /** PromptVersionTagEventData */
+        PromptVersionTagEventData: {
+            prompt_version_tag: components["schemas"]["PromptVersionTag"];
+            prompt_version: components["schemas"]["ParentReference"];
+            prompt: components["schemas"]["NamedParentReference"];
         };
         /** PromptVersionUIContext */
         PromptVersionUIContext: {
@@ -8441,17 +8932,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "sandbox_config.created" | "sandbox_config.updated" | "sandbox_config.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "sandbox_config";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "sandbox_config.created" | "sandbox_config.updated" | "sandbox_config.deleted";
-            data: components["schemas"]["SandboxConfig"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["SandboxConfigEventData"];
+        };
+        /** SandboxConfigEventData */
+        SandboxConfigEventData: {
+            sandbox_config: components["schemas"]["SandboxConfig"];
         };
         /** SandboxConfigsResponseBody */
         SandboxConfigsResponseBody: {
@@ -9156,6 +9666,38 @@ export interface components {
             data: components["schemas"]["PhoenixUIMessage"];
         };
         /**
+         * SystemActor
+         * @description Phoenix made the change on its own, such as in a retention job.
+         */
+        SystemActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "system";
+        };
+        /**
+         * SystemApiKeyActor
+         * @description A request authenticated with a system API key made the change.
+         */
+        SystemApiKeyActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "system_api_key";
+            /**
+             * Id
+             * @description The GlobalID of the system API key.
+             */
+            id: string;
+            /**
+             * Name
+             * @description The key's name when the change was made.
+             */
+            name: string;
+        };
+        /**
          * SystemApiKeyEvent
          * @description A system API key was created or deleted. The payload never contains the key itself.
          */
@@ -9166,17 +9708,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "system_api_key.created" | "system_api_key.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "system_api_key";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "system_api_key.created" | "system_api_key.deleted";
-            data: components["schemas"]["ApiKey"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["SystemApiKeyEventData"];
+        };
+        /** SystemApiKeyEventData */
+        SystemApiKeyEventData: {
+            system_api_key: components["schemas"]["ApiKey"];
         };
         /** TextContentPart */
         TextContentPart: {
@@ -9850,6 +10411,27 @@ export interface components {
             /** Deleted Keys */
             deleted_keys: string[];
         };
+        /**
+         * UserActor
+         * @description A user made the change, in the UI or with one of their API keys.
+         */
+        UserActor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "user";
+            /**
+             * Id
+             * @description The GlobalID of the user.
+             */
+            id: string;
+            /**
+             * Username
+             * @description The user's username when the change was made.
+             */
+            username: string;
+        };
         /** UserApiKey */
         UserApiKey: {
             /** Id */
@@ -9878,17 +10460,36 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "user_api_key.created" | "user_api_key.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "user_api_key";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "user_api_key.created" | "user_api_key.deleted";
-            data: components["schemas"]["UserApiKey"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["UserApiKeyEventData"];
+        };
+        /** UserApiKeyEventData */
+        UserApiKeyEventData: {
+            user_api_key: components["schemas"]["UserApiKey"];
         };
         /**
          * UserEvent
@@ -9901,18 +10502,37 @@ export interface components {
              */
             id: string;
             /**
+             * Type
+             * @enum {string}
+             */
+            type: "user.created" | "user.updated" | "user.deleted";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "user";
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "created" | "updated" | "deleted";
+            /**
              * Timestamp
              * Format: date-time
              * @description The time the change occurred.
              */
             timestamp: string;
             /**
-             * Type
-             * @enum {string}
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
              */
-            type: "user.created" | "user.updated" | "user.deleted";
-            /** Data */
-            data: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["UserEventData"];
+        };
+        /** UserEventData */
+        UserEventData: {
+            /** User */
+            user: components["schemas"]["LocalUser"] | components["schemas"]["OAuth2User"] | components["schemas"]["LDAPUser"];
         };
         /** ValidationError */
         ValidationError: {
@@ -9940,6 +10560,49 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /**
+         * WebhookTestEvent
+         * @description A test event, sent to check that a receiver verifies signatures.
+         */
+        WebhookTestEvent: {
+            /**
+             * Id
+             * @description The unique ID of the event. Every delivery of the same event has the same ID, so receivers can discard duplicates.
+             */
+            id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "webhook.test";
+            /**
+             * Resource Type
+             * @constant
+             */
+            resource_type: "webhook";
+            /**
+             * Action
+             * @constant
+             */
+            action: "test";
+            /**
+             * Timestamp
+             * Format: date-time
+             * @description The time the change occurred.
+             */
+            timestamp: string;
+            /**
+             * Actor
+             * @description Who made the change. Omitted when authentication is disabled.
+             */
+            actor?: components["schemas"]["UserActor"] | components["schemas"]["SystemApiKeyActor"] | components["schemas"]["SystemActor"];
+            data: components["schemas"]["WebhookTestEventData"];
+        };
+        /**
+         * WebhookTestEventData
+         * @description Empty: a test event carries no resource.
+         */
+        WebhookTestEventData: Record<string, unknown>;
         /**
          * DynamicToolInputStreamingPart
          * @description Dynamic tool part in input-streaming state.
@@ -19885,6 +20548,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvent"] & {
                     /** @constant */
                     type: "project.created";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -19917,6 +20584,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvent"] & {
                     /** @constant */
                     type: "project.updated";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -19949,6 +20620,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvent"] & {
                     /** @constant */
                     type: "project.deleted";
+                    /** @constant */
+                    resource_type: "project";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -19981,6 +20656,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvent"] & {
                     /** @constant */
                     type: "dataset.created";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20013,6 +20692,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvent"] & {
                     /** @constant */
                     type: "dataset.updated";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20045,6 +20728,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvent"] & {
                     /** @constant */
                     type: "dataset.deleted";
+                    /** @constant */
+                    resource_type: "dataset";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20077,6 +20764,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetVersionEvent"] & {
                     /** @constant */
                     type: "dataset_version.created";
+                    /** @constant */
+                    resource_type: "dataset_version";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20109,6 +20800,10 @@ export interface operations {
                 "application/json": components["schemas"]["ExperimentEvent"] & {
                     /** @constant */
                     type: "experiment.created";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20141,6 +20836,10 @@ export interface operations {
                 "application/json": components["schemas"]["ExperimentEvent"] & {
                     /** @constant */
                     type: "experiment.updated";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20173,6 +20872,10 @@ export interface operations {
                 "application/json": components["schemas"]["ExperimentEvent"] & {
                     /** @constant */
                     type: "experiment.deleted";
+                    /** @constant */
+                    resource_type: "experiment";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20205,6 +20908,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptEvent"] & {
                     /** @constant */
                     type: "prompt.created";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20237,6 +20944,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptEvent"] & {
                     /** @constant */
                     type: "prompt.updated";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20269,6 +20980,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptEvent"] & {
                     /** @constant */
                     type: "prompt.deleted";
+                    /** @constant */
+                    resource_type: "prompt";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20301,6 +21016,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptVersionEvent"] & {
                     /** @constant */
                     type: "prompt_version.created";
+                    /** @constant */
+                    resource_type: "prompt_version";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20333,6 +21052,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptVersionTagEvent"] & {
                     /** @constant */
                     type: "prompt_version_tag.created";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20365,6 +21088,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptVersionTagEvent"] & {
                     /** @constant */
                     type: "prompt_version_tag.updated";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20397,6 +21124,10 @@ export interface operations {
                 "application/json": components["schemas"]["PromptVersionTagEvent"] & {
                     /** @constant */
                     type: "prompt_version_tag.deleted";
+                    /** @constant */
+                    resource_type: "prompt_version_tag";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20429,6 +21160,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionEvent"] & {
                     /** @constant */
                     type: "decision.created";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20461,6 +21196,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionEvent"] & {
                     /** @constant */
                     type: "decision.updated";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20493,6 +21232,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionEvent"] & {
                     /** @constant */
                     type: "decision.deleted";
+                    /** @constant */
+                    resource_type: "decision";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20525,6 +21268,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionVersionEvent"] & {
                     /** @constant */
                     type: "decision_version.created";
+                    /** @constant */
+                    resource_type: "decision_version";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20557,6 +21304,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
                     /** @constant */
                     type: "decision_version_tag.created";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20589,6 +21340,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
                     /** @constant */
                     type: "decision_version_tag.updated";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20621,6 +21376,10 @@ export interface operations {
                 "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
                     /** @constant */
                     type: "decision_version_tag.deleted";
+                    /** @constant */
+                    resource_type: "decision_version_tag";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20653,6 +21412,10 @@ export interface operations {
                 "application/json": components["schemas"]["EvaluatorEvent"] & {
                     /** @constant */
                     type: "evaluator.created";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20685,6 +21448,10 @@ export interface operations {
                 "application/json": components["schemas"]["EvaluatorEvent"] & {
                     /** @constant */
                     type: "evaluator.updated";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20717,6 +21484,10 @@ export interface operations {
                 "application/json": components["schemas"]["EvaluatorEvent"] & {
                     /** @constant */
                     type: "evaluator.deleted";
+                    /** @constant */
+                    resource_type: "evaluator";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20749,6 +21520,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
                     /** @constant */
                     type: "project_evaluator.created";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20781,6 +21556,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
                     /** @constant */
                     type: "project_evaluator.updated";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20813,6 +21592,10 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
                     /** @constant */
                     type: "project_evaluator.deleted";
+                    /** @constant */
+                    resource_type: "project_evaluator";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20845,6 +21628,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
                     /** @constant */
                     type: "dataset_evaluator.created";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20877,6 +21664,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
                     /** @constant */
                     type: "dataset_evaluator.updated";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -20909,6 +21700,10 @@ export interface operations {
                 "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
                     /** @constant */
                     type: "dataset_evaluator.deleted";
+                    /** @constant */
+                    resource_type: "dataset_evaluator";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -20941,6 +21736,10 @@ export interface operations {
                 "application/json": components["schemas"]["AnnotationConfigEvent"] & {
                     /** @constant */
                     type: "annotation_config.created";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -20973,6 +21772,10 @@ export interface operations {
                 "application/json": components["schemas"]["AnnotationConfigEvent"] & {
                     /** @constant */
                     type: "annotation_config.updated";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -21005,6 +21808,10 @@ export interface operations {
                 "application/json": components["schemas"]["AnnotationConfigEvent"] & {
                     /** @constant */
                     type: "annotation_config.deleted";
+                    /** @constant */
+                    resource_type: "annotation_config";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -21037,6 +21844,10 @@ export interface operations {
                 "application/json": components["schemas"]["UserEvent"] & {
                     /** @constant */
                     type: "user.created";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -21069,6 +21880,10 @@ export interface operations {
                 "application/json": components["schemas"]["UserEvent"] & {
                     /** @constant */
                     type: "user.updated";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -21101,6 +21916,10 @@ export interface operations {
                 "application/json": components["schemas"]["UserEvent"] & {
                     /** @constant */
                     type: "user.deleted";
+                    /** @constant */
+                    resource_type: "user";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -21133,6 +21952,10 @@ export interface operations {
                 "application/json": components["schemas"]["UserApiKeyEvent"] & {
                     /** @constant */
                     type: "user_api_key.created";
+                    /** @constant */
+                    resource_type: "user_api_key";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -21165,6 +21988,10 @@ export interface operations {
                 "application/json": components["schemas"]["UserApiKeyEvent"] & {
                     /** @constant */
                     type: "user_api_key.deleted";
+                    /** @constant */
+                    resource_type: "user_api_key";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -21197,6 +22024,10 @@ export interface operations {
                 "application/json": components["schemas"]["SystemApiKeyEvent"] & {
                     /** @constant */
                     type: "system_api_key.created";
+                    /** @constant */
+                    resource_type: "system_api_key";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -21229,6 +22060,10 @@ export interface operations {
                 "application/json": components["schemas"]["SystemApiKeyEvent"] & {
                     /** @constant */
                     type: "system_api_key.deleted";
+                    /** @constant */
+                    resource_type: "system_api_key";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -21261,6 +22096,10 @@ export interface operations {
                 "application/json": components["schemas"]["CustomModelProviderEvent"] & {
                     /** @constant */
                     type: "custom_model_provider.created";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -21293,6 +22132,10 @@ export interface operations {
                 "application/json": components["schemas"]["CustomModelProviderEvent"] & {
                     /** @constant */
                     type: "custom_model_provider.updated";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -21325,6 +22168,10 @@ export interface operations {
                 "application/json": components["schemas"]["CustomModelProviderEvent"] & {
                     /** @constant */
                     type: "custom_model_provider.deleted";
+                    /** @constant */
+                    resource_type: "custom_model_provider";
+                    /** @constant */
+                    action: "deleted";
                 };
             };
         };
@@ -21357,6 +22204,10 @@ export interface operations {
                 "application/json": components["schemas"]["SandboxConfigEvent"] & {
                     /** @constant */
                     type: "sandbox_config.created";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "created";
                 };
             };
         };
@@ -21389,6 +22240,10 @@ export interface operations {
                 "application/json": components["schemas"]["SandboxConfigEvent"] & {
                     /** @constant */
                     type: "sandbox_config.updated";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "updated";
                 };
             };
         };
@@ -21421,6 +22276,46 @@ export interface operations {
                 "application/json": components["schemas"]["SandboxConfigEvent"] & {
                     /** @constant */
                     type: "sandbox_config.deleted";
+                    /** @constant */
+                    resource_type: "sandbox_config";
+                    /** @constant */
+                    action: "deleted";
+                };
+            };
+        };
+        responses: {
+            /** @description Return any 2xx status to acknowledge the event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Phoenix treats any status other than 2xx as a failed delivery. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    webhookTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookTestEvent"] & {
+                    /** @constant */
+                    type: "webhook.test";
+                    /** @constant */
+                    resource_type: "webhook";
+                    /** @constant */
+                    action: "test";
                 };
             };
         };
