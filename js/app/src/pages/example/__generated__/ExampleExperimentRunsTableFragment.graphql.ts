@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<81184e23b82b751cfcea98c1e7b7e711>>
+ * @generated SignedSource<<fba5238148a24e8e246ba0010f10750a>>
  * @lightSyntaxTransform
  */
 
@@ -286,7 +286,13 @@ return {
                 (v2/*:: as any*/),
                 {
                   "alias": null,
-                  "args": null,
+                  "args": [
+                    {
+                      "kind": "Literal",
+                      "name": "first",
+                      "value": 50
+                    }
+                  ],
                   "concreteType": "ExperimentRunAnnotationConnection",
                   "kind": "LinkedField",
                   "name": "annotations",
@@ -513,7 +519,7 @@ return {
                       "storageKey": null
                     }
                   ],
-                  "storageKey": null
+                  "storageKey": "annotations(first:50)"
                 }
               ],
               "storageKey": null
@@ -575,6 +581,6 @@ return {
 };
 })();
 
-(node as any).hash = "a208b6612c5c3f7dbf615529200ff0e5";
+(node as any).hash = "efe52aec7f864ebf2687d2f3f40b56e4";
 
 export default node;

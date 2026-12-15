@@ -14,7 +14,7 @@ _SET_LABELS = """
 
 _UNSET_LABELS = """
   mutation ($input: UnsetDecisionLabelsInput!) {
-    unsetDecisionLabels(input: $input) { query { decisionLabels { edges { node { usageCount } } } } }
+    unsetDecisionLabels(input: $input) { query { decisionLabels(first: 100) { edges { node { usageCount } } } } }
   }
 """
 
@@ -28,7 +28,7 @@ _DELETE_LABELS = """
   mutation ($input: DeleteDecisionLabelsInput!) {
     deleteDecisionLabels(input: $input) {
       deletedDecisionLabelIds
-      query { decisions { edges { node { labels { id } } } } }
+      query { decisions(first: 50) { edges { node { labels { id } } } } }
     }
   }
 """
@@ -68,9 +68,9 @@ async def test_decision_labels(gql_client: AsyncGraphQLClient) -> None:
     result = await gql_client.execute(
         """
       query ($labels: [ID!], $id: ID!) {
-        decisions(labelIds: $labels) { edges { node { id labels { name } } } }
+        decisions(first: 50, labelIds: $labels) { edges { node { id labels { name } } } }
         node(id: $id) { ... on DecisionLabel { name usageCount } }
-        decisionLabels { edges { node { id } } }
+        decisionLabels(first: 100) { edges { node { id } } }
       }
     """,
         variables={"labels": [label_id], "id": label_id},

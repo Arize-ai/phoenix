@@ -18,6 +18,49 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql=(
+            "SELECT SUM(latency_ms) OVER (ORDER BY start_time ROWS BETWEEN 1 PRECEDING "
+            "AND CURRENT ROW EXCLUDE CURRENT ROW) FROM spans"
+        ),
+        expect=AdmissionOutcome.ADMIT,
+        note="a window frame exclusion is a multi-word keyword",
+    ),
+    AdmissionCase(
+        sql='SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted EXTRACT field can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql='SELECT CAST(1 AS VARCHAR("10 (SELECT 1)"))',
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a quoted type modifier can become bare SQL when rendered",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="a type parameter must be an integer even when every child is allowed",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL '1 year, 2 months', INTERVAL '1 day, 02:00:00'",
+        expect=AdmissionOutcome.ADMIT,
+        note="PostgreSQL interval literals may separate their parts with commas",
+    ),
+    AdmissionCase(
+        sql="SELECT INTERVAL 1 + 2 DAY",
+        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
+        note="the generator renders a non-literal duration as its first operand",
+    ),
+    AdmissionCase(
+        sql="SELECT CAST('1' AS INTERVAL DAY), INTERVAL (1) DAY",
+        expect=AdmissionOutcome.ADMIT,
+        note="an interval type has no duration, and a parenthesized literal is still literal",
+    ),
+    AdmissionCase(
+        sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",
+        expect=AdmissionOutcome.ADMIT,
+        note="a quoted EXTRACT field, a multi-part interval and NUMERIC(10, 2) are admitted",
+    ),
+    AdmissionCase(
         sql="SELECT id FROM spans",
         expect=AdmissionOutcome.ADMIT,
         note="simple select against an allowlisted table",

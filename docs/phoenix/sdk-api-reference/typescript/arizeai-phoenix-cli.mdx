@@ -1284,6 +1284,8 @@ px auth status --profile staging       # inspect a named profile
 
 Make authenticated GraphQL queries against the Phoenix API. Output is `{"data": {...}}` JSON — pipe with `jq '.data.<field>'` to extract values. Only queries are permitted; mutations and subscriptions are rejected before hitting the server.
 
+List fields such as `projects`, `datasets`, and `evaluators` return pages of results. They require `first`, the page size, with a maximum of 1000. To get the next page, pass the `pageInfo { endCursor }` value as `after`.
+
 ```bash
 px api graphql '<query>' [--endpoint <url>] [--api-key <key>]
 ```
@@ -1325,7 +1327,7 @@ $ px api graphql '{ __type(name: "Experiment") { fields { name type { name } } }
 #### Projects
 
 ```bash
-$ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } } } }'
+$ px api graphql '{ projects(first: 50) { edges { node { name traceCount tokenCountTotal } } } }'
 {
   "data": {
     "projects": {
@@ -1338,7 +1340,7 @@ $ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } 
   }
 }
 
-$ px api graphql '{ projects { edges { node { name traceCount } } } }' | \
+$ px api graphql '{ projects(first: 50) { edges { node { name traceCount } } } }' | \
     jq '.data.projects.edges[].node'
 {"name": "coding-agent", "traceCount": 28}
 {"name": "default", "traceCount": 0}
@@ -1350,7 +1352,7 @@ Available fields: `id`, `name`, `traceCount`, `recordCount`, `tokenCountTotal`, 
 #### Datasets
 
 ```bash
-$ px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | \
+$ px api graphql '{ datasets(first: 50) { edges { node { name exampleCount experimentCount } } } }' | \
     jq '.data.datasets.edges[].node'
 {"name": "docs-assistant-qa", "exampleCount": 24, "experimentCount": 2}
 {"name": "support-agent-regression", "exampleCount": 40, "experimentCount": 5}
@@ -1367,11 +1369,11 @@ Experiments are nested under datasets in the GraphQL schema:
 
 ```bash
 $ px api graphql '{
-  datasets {
+  datasets(first: 50) {
     edges {
       node {
         name
-        experiments {
+        experiments(first: 50) {
           edges {
             node { name runCount errorRate averageRunLatencyMs }
           }
@@ -1383,7 +1385,7 @@ $ px api graphql '{
 
 # Find experiments with non-zero error rate
 $ px api graphql '{
-  datasets { edges { node { name experiments { edges { node { name errorRate runCount } } } } } }
+  datasets(first: 50) { edges { node { name experiments(first: 50) { edges { node { name errorRate runCount } } } } } }
 }' | jq '.. | objects | select(.errorRate? > 0)'
 ```
 
@@ -1394,7 +1396,7 @@ $ px api graphql '{
   datasets(first: 1) {
     edges { node { experiments(first: 1) { edges { node {
       name
-      runs { edges { node { traceId output error latencyMs } } }
+      runs(first: 100) { edges { node { traceId output error latencyMs } } }
     } } } } }
   }
 }' | jq '.data.datasets.edges[0].node.experiments.edges[0].node.runs.edges[].node'
@@ -1406,7 +1408,7 @@ Available run fields: `traceId`, `output`, `error`, `latencyMs`, `startTime`, `e
 #### Evaluators
 
 ```bash
-$ px api graphql '{ evaluators { edges { node { name kind description isBuiltin } } } }' | \
+$ px api graphql '{ evaluators(first: 50) { edges { node { name kind description isBuiltin } } } }' | \
     jq '.data.evaluators.edges[].node'
 {"name": "cites-policy", "kind": "LLM", "description": null, "isBuiltin": false}
 {"name": "response-length", "kind": "CODE", "description": null, "isBuiltin": false}
@@ -1586,23 +1588,23 @@ $ px api graphql '{ __schema { queryType { fields { name } } } }' | \
     jq '.data.__schema.queryType.fields[].name'
 
 # Projects with stats
-$ px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } } } }' | \
+$ px api graphql '{ projects(first: 50) { edges { node { name traceCount tokenCountTotal } } } }' | \
     jq '.data.projects.edges[].node'
 
 # Datasets with counts
-$ px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | \
+$ px api graphql '{ datasets(first: 50) { edges { node { name exampleCount experimentCount } } } }' | \
     jq '.data.datasets.edges[].node'
 
 # Find experiments with errors
 $ px api graphql '{
-  datasets { edges { node { name experiments { edges { node { name errorRate runCount } } } } } }
+  datasets(first: 50) { edges { node { name experiments(first: 50) { edges { node { name errorRate runCount } } } } } }
 }' | jq '.. | objects | select(.errorRate? > 0)'
 
 # Drill into run outputs
 $ px api graphql '{
   datasets(first: 1) { edges { node {
     experiments(first: 1) { edges { node {
-      runs { edges { node { traceId output error latencyMs } } }
+      runs(first: 100) { edges { node { traceId output error latencyMs } } }
     } } }
   } } }
 }' | jq '.data.datasets.edges[0].node.experiments.edges[0].node.runs.edges[].node'

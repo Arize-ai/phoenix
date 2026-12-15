@@ -62,7 +62,7 @@ async def test_saved_decision_evaluator_discovery_and_owned_tag(
     assert evaluator["decisionVersion"]["id"] == decision["version"]["id"]
     assert evaluator["outputConfigs"][0] == {"name": "urgent", "lowerBound": 0, "upperBound": 1}
     result = await gql_client.execute(
-        "query($id: ID!){ node(id:$id) { ... on DecisionEvaluator { name kind } } evaluators { edges { node { name kind } } } }",
+        "query($id: ID!){ node(id:$id) { ... on DecisionEvaluator { name kind } } evaluators(first: 50) { edges { node { name kind } } } }",
         variables={"id": evaluator["id"]},
     )
     assert result.data and not result.errors, result.errors

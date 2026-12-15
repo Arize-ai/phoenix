@@ -392,7 +392,7 @@ export function ExperimentsTable({
                 project {
                   id
                 }
-                datasetSplits {
+                datasetSplits(first: 50) {
                   edges {
                     node {
                       id

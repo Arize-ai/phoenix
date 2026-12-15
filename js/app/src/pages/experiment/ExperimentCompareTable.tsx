@@ -255,7 +255,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                         cost
                       }
                     }
-                    annotations {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
                           ...decisionAnnotation_annotation @relay(mask: false)
@@ -281,7 +281,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
           dataset: node(id: $datasetId) {
             id
             ... on Dataset {
-              experiments(filterIds: $experimentIds, includeEphemeral: true) {
+              experiments(
+                first: 1000
+                filterIds: $experimentIds
+                includeEphemeral: true
+              ) {
                 edges {
                   experiment: node {
                     id

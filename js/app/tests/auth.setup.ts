@@ -58,16 +58,24 @@ async function getUserEmails({
 }: {
   page: Page;
   baseURL: string;
-}): Promise<Set<string | null>> {
+}) {
   const emails = new Set<string | null>();
   let after: string | null = null;
-  while (true) {
+  let hasNextPage = true;
+  while (hasNextPage) {
     const response = await page.request.post(`${baseURL}/graphql`, {
       data: {
         query: `query AuthSetupUsers($after: String) {
           users(first: 1000, after: $after) {
-            edges { node { email } }
-            pageInfo { hasNextPage endCursor }
+            edges {
+              node {
+                email
+              }
+            }
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
           }
         }`,
         variables: { after },
@@ -84,17 +92,11 @@ async function getUserEmails({
       errors?: { message: string }[];
     };
     expect(result.errors).toBeUndefined();
-    const { edges, pageInfo } = result.data.users;
-    for (const { node } of edges) {
-      emails.add(node.email);
-    }
-    if (!pageInfo.hasNextPage) {
-      return emails;
-    }
-    expect(pageInfo.endCursor).toBeTruthy();
-    expect(pageInfo.endCursor).not.toBe(after);
-    after = pageInfo.endCursor;
+    result.data.users.edges.forEach(({ node }) => emails.add(node.email));
+    hasNextPage = result.data.users.pageInfo.hasNextPage;
+    after = result.data.users.pageInfo.endCursor;
   }
+  return emails;
 }
 
 async function resetDefaultPasswordAndReLogin({

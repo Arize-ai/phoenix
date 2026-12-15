@@ -4,31 +4,20 @@ import { useId } from "react";
 import {
   Card,
   Flex,
-  Icon,
-  Icons,
   Heading,
   Label,
   Switch,
   Text,
   View,
 } from "@phoenix/components";
-import { CompactEmptyState } from "@phoenix/components/core/empty";
 import { DecisionEvaluatorForm } from "@phoenix/components/evaluators/decision/DecisionEvaluatorForm";
 import type { DecisionEvaluatorDraft } from "@phoenix/components/evaluators/decision/useDecisionEvaluatorDraft";
-import { EvaluatorInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
-import { useEvaluatorInputVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useEvaluatorInputVariables";
 import { EvaluatorNameAndDescriptionFields } from "@phoenix/components/evaluators/EvaluatorNameAndDescriptionFields";
 import { EvaluatorSectionHeader } from "@phoenix/components/evaluators/EvaluatorSectionHeader";
 import { LLMEvaluatorForm } from "@phoenix/components/evaluators/LLMEvaluatorForm";
-import { useEvaluatorStore } from "@phoenix/contexts/EvaluatorContext";
 import { formatEvaluationTargetPlural } from "@phoenix/pages/project/evaluators/projectEvaluatorFormat";
-import { ProjectEvaluatorInputMapping } from "@phoenix/pages/project/evaluators/ProjectEvaluatorInputMapping";
 import { ProjectEvaluatorScopeFieldGroup } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields";
-import { useUnboundRequiredVariables } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSubmitHint";
-import type {
-  ProjectEvaluatorRecordKind,
-  ProjectEvaluatorScope,
-} from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type { ProjectEvaluatorScope } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 
 /** Scope-editing props shared by every left definition panel. */
 type ProjectEvaluatorScopeProps = {
@@ -122,20 +111,15 @@ export const ProjectEvaluatorAdvancedSection = ({
 };
 
 /**
- * The left definition panel for an LLM project evaluator; the matching-record
- * test bench lives in {@link ProjectEvaluatorScopePanel} and the input
- * mapping in {@link ProjectEvaluatorInputMappingDock}, pinned under this.
- *
- * The layout mirrors the dataset evaluator form: name and description, then
- * target, sampling, and the record filter, then the prompt with the annotation
- * config, then the advanced settings.
+ * The definition fields of an LLM project evaluator: name and description,
+ * scope, the prompt and annotation config, then advanced settings.
  */
 export const ProjectLlmEvaluatorFormSections = (
   scopeProps: ProjectEvaluatorScopeProps
 ) => {
   return (
     <>
-      <EvaluatorNameAndDescriptionFields />
+      <EvaluatorNameAndDescriptionFields isNameRequired />
       <ProjectEvaluatorScopeSection {...scopeProps} />
       <LLMEvaluatorForm />
       <ProjectEvaluatorAdvancedSection {...scopeProps} />
@@ -144,81 +128,9 @@ export const ProjectLlmEvaluatorFormSections = (
 };
 
 /**
- * Where each declared variable is read from on the record, in the form's
- * {@link EvaluatorInputMappingDock}. Review found the section hard to
- * discover at the end of the scroll, and the mapping is what most often
- * blocks a save, so the dock counts the variables that have nothing to read
- * and reopens when one appears. With no variables declared it says what the
- * section is for instead.
- */
-export const ProjectEvaluatorInputMappingDock = ({
-  recordKind,
-  requiredVariables,
-  evaluatorKind,
-  canDescribeInputs,
-}: {
-  recordKind: ProjectEvaluatorRecordKind;
-  requiredVariables?: readonly string[];
-  evaluatorKind: "prompt" | "code" | "decision";
-  /** See {@link ProjectEvaluatorInputMapping}; defaults to true. */
-  canDescribeInputs?: boolean;
-}) => {
-  const variables = useEvaluatorInputVariables();
-  const unboundVariables = useUnboundRequiredVariables({
-    variables,
-    requiredVariables,
-  });
-  const inputMappingRevision = useEvaluatorStore(
-    (state) => state.inputMappingRevision ?? 0
-  );
-  return (
-    <EvaluatorInputMappingDock
-      title={
-        evaluatorKind === "prompt" ? "Map Prompt Variables" : "Input Mapping"
-      }
-      unboundCount={unboundVariables.length}
-      testId="project-evaluator-mapping-dock"
-    >
-      {/* With nothing to map, the empty state says what the section is for
-          instead. */}
-      {variables.length > 0 ? (
-        <Text size="S" color="text-500">
-          {`Map evaluator variables to paths on the ${recordKind}. Unmapped input, output, and metadata read the ${recordKind} fields of the same name.`}
-        </Text>
-      ) : null}
-      {/* Keyed so the rows rebuild against the new record kind rather than
-          carrying the previous one's paths forward, and against a
-          mapping PXI replaced rather than writing the old one back. */}
-      <ProjectEvaluatorInputMapping
-        key={`${recordKind}:${inputMappingRevision}`}
-        recordKind={recordKind}
-        requiredVariables={requiredVariables}
-        canDescribeInputs={canDescribeInputs}
-        emptyState={
-          <CompactEmptyState
-            icon={<Icon svg={<Icons.Plus />} />}
-            description={
-              evaluatorKind === "prompt"
-                ? `Variables in the prompt appear here, each mapped to the ${recordKind} data it reads.`
-                : evaluatorKind === "decision"
-                  ? `Variables in the decision's state appear here, each mapped to the ${recordKind} data it reads.`
-                  : `Parameters of the evaluator's function appear here, each mapped to the ${recordKind} data it reads.`
-            }
-          />
-        }
-      />
-    </EvaluatorInputMappingDock>
-  );
-};
-
-/**
- * The left definition panel for a code project evaluator. When authoring code
- * (`codeDefinition` given) it is laid out the same way as
- * {@link ProjectLlmEvaluatorFormSections}: name and description, then the
- * scope, then the code authoring fields. When attaching an existing evaluator
- * there is no name to edit, so a summary card of that evaluator stands in for
- * the name, and the scope follows it. The input mapping is docked under
- * either layout by {@link ProjectEvaluatorInputMappingDock}.
+ * The definition fields of a code project evaluator. With `codeDefinition` it
+ * shows name, description, scope and code fields; without it, a summary of the
+ * attached evaluator and its scope.
  */
 export const ProjectCodeEvaluatorFormSections = ({
   codeEvaluatorName,

@@ -106,9 +106,15 @@ vi.mock(
           onFilterValidityChange={onFilterValidityChange}
         />
       ),
-      ProjectEvaluatorInputMappingDock: () => null,
     };
   }
+);
+vi.mock(
+  "@phoenix/components/evaluators/EvaluatorInputMappingDock",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    EvaluatorRecordInputMappingDock: () => null,
+  })
 );
 vi.mock("@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel", () => ({
   ProjectEvaluatorScopePanel: () => null,

@@ -141,7 +141,7 @@ function ProjectsPageQueryContent() {
   const data = useLazyLoadQuery<ProjectsPageQuery>(
     graphql`
       query ProjectsPageQuery(
-        $first: Int
+        $first: Int!
         $sort: ProjectSort
         $filter: ProjectFilter
       ) {

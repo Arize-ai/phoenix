@@ -8,6 +8,8 @@ import { useTimeRange } from "@phoenix/components/datetime";
 import { createDefaultFreeformOutputConfig } from "@phoenix/components/evaluators/CodeEvaluatorAnnotationSection";
 import type { DecisionEvaluatorData } from "@phoenix/components/evaluators/decision/decisionEvaluatorUtils";
 import { getSpanEvaluatorDefaultMessages } from "@phoenix/components/evaluators/EvaluatorChatTemplate/utils";
+import { getCreateEvaluatorTitle } from "@phoenix/components/evaluators/evaluatorDialogTitles";
+import { EvaluatorRecordInputMappingDock } from "@phoenix/components/evaluators/EvaluatorInputMappingDock";
 import { useLLMEvaluatorVariables } from "@phoenix/components/evaluators/EvaluatorInputVariablesContext/useLLMEvaluatorVariables";
 import { EvaluatorPlaygroundProvider } from "@phoenix/components/evaluators/EvaluatorPlaygroundProvider";
 import {
@@ -32,10 +34,7 @@ import { CreateProjectCodeEvaluatorDialogContent } from "@phoenix/pages/project/
 import { createProjectLlmEvaluator } from "@phoenix/pages/project/evaluators/createProjectLlmEvaluator";
 import { ProjectCodeEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectCodeEvaluatorDialogContent";
 import { CreateProjectDecisionEvaluatorDialogContent } from "@phoenix/pages/project/evaluators/ProjectDecisionEvaluatorDialogContent";
-import {
-  ProjectEvaluatorInputMappingDock,
-  ProjectLlmEvaluatorFormSections,
-} from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
+import { ProjectLlmEvaluatorFormSections } from "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections";
 import { ProjectEvaluatorScopePanel } from "@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel";
 import { ProjectEvaluatorSlideover } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideover";
 import {
@@ -157,13 +156,13 @@ function getProjectEvaluatorCreationTitle(
   creationMode: ProjectEvaluatorCreationMode
 ): string {
   if (creationMode.kind === "scratch") {
-    return "Create new LLM evaluator";
+    return getCreateEvaluatorTitle("LLM");
   }
   if (creationMode.kind === "newCode") {
-    return "Create new code evaluator";
+    return getCreateEvaluatorTitle("code");
   }
   if (creationMode.kind === "newDecision") {
-    return "Create new decision evaluator";
+    return getCreateEvaluatorTitle("decision");
   }
   if (creationMode.kind === "copyDecision") {
     return `Copy decision evaluator “${creationMode.initialState.evaluator.name}”`;
@@ -716,7 +715,7 @@ const ScratchLlmDialogContent = ({
         />
       }
       formLeftDock={
-        <ProjectEvaluatorInputMappingDock
+        <EvaluatorRecordInputMappingDock
           recordKind={toEvaluatorRecordKind(scope.targetType)}
           evaluatorKind="prompt"
         />

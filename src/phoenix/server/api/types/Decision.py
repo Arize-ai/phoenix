@@ -18,6 +18,7 @@ from phoenix.db import models
 from phoenix.db.types.identifier import Identifier
 from phoenix.db.types.prompts import PromptTemplateFormat
 from phoenix.server.api.context import Context
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.types.DecisionDefinition import (
     DecisionQuestion,
     DecisionState,
@@ -444,20 +445,19 @@ class Decision(Node):
             ).all()
         return [DecisionVersionTag(id=tag.id, db_record=tag) for tag in tags]
 
-    @strawberry.field(description="The decision's versions, newest first.")  # type: ignore
+    @strawberry.field(
+        extensions=[RequireForwardPaginationExtension()],
+        description="The decision's versions, newest first.",
+    )  # type: ignore
     async def versions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[DecisionVersion]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         row_number = func.row_number().over(order_by=models.DecisionVersion.id).label("row_number")
         stmt = (

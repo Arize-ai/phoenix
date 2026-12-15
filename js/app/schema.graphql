@@ -648,8 +648,8 @@ type BuiltInEvaluator implements Evaluator & Node {
   updatedAt: DateTime!
   isBuiltin: Boolean!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
-  datasets(first: Int = 50, after: String): DatasetConnection!
-  projects(first: Int = 50, after: String): ProjectConnection!
+  datasets(first: Int!, after: String): DatasetConnection!
+  projects(first: Int!, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
   inputSchema: JSON
   user: User
@@ -874,15 +874,15 @@ type CodeEvaluator implements Evaluator & Node {
   updatedAt: DateTime!
   isBuiltin: Boolean!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
-  datasets(first: Int = 50, after: String): DatasetConnection!
-  projects(first: Int = 50, after: String): ProjectConnection!
+  datasets(first: Int!, after: String): DatasetConnection!
+  projects(first: Int!, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
   sandboxConfig: SandboxConfig
   inputMapping: EvaluatorInputMapping!
   currentVersion: CodeEvaluatorVersion
   version(versionId: ID!): CodeEvaluatorVersion
   versionCount: Int!
-  versions(first: Int = 50, last: Int, after: String, before: String): CodeEvaluatorVersionConnection!
+  versions(first: Int!, after: String): CodeEvaluatorVersionConnection!
   inputSchema: JSON
   sourceCode: String!
   language: Language!
@@ -1466,19 +1466,17 @@ type Dataset implements Node {
   """
   updatedBy: User
   updatedAt: DateTime!
-  versions(first: Int = 50, last: Int, after: String, before: String, sort: DatasetVersionSort): DatasetVersionConnection!
+  versions(first: Int!, after: String, sort: DatasetVersionSort): DatasetVersionConnection!
 
   """
   Number of examples in a specific version if version is specified, or in the latest version if version is not specified.
   """
   exampleCount(datasetVersionId: ID, splitIds: [ID!]): Int!
   examples(
+    first: Int!
     datasetVersionId: ID
     splitIds: [ID!]
-    first: Int = 50
-    last: Int
     after: String
-    before: String
     filter: String
 
     """
@@ -1493,10 +1491,8 @@ type Dataset implements Node {
   """
   experimentCount(datasetVersionId: ID, includeEphemeral: Boolean = false): Int!
   experiments(
-    first: Int = 50
-    last: Int
+    first: Int!
     after: String
-    before: String
     includeEphemeral: Boolean = false
     filterCondition: String
     filterIds: [ID!]
@@ -1515,14 +1511,14 @@ type Dataset implements Node {
 
   """The experiment tagged as this dataset's baseline, if one is set."""
   baselineExperiment: Experiment
-  experimentJobs(first: Int = 50, last: Int, after: String, before: String): ExperimentJobConnection!
+  experimentJobs(first: Int!, after: String): ExperimentJobConnection!
   experimentAnnotationSummaries(includeEphemeral: Boolean = false): [DatasetExperimentAnnotationSummary!]!
   labels: [DatasetLabel!]!
 
   """Number of evaluators associated with this dataset."""
   evaluatorCount: Int!
   datasetEvaluator(datasetEvaluatorId: ID!): DatasetEvaluator!
-  datasetEvaluators(first: Int = 50, last: Int, after: String, before: String, sort: DatasetEvaluatorSort, filter: DatasetEvaluatorFilter): DatasetEvaluatorConnection!
+  datasetEvaluators(first: Int!, after: String, sort: DatasetEvaluatorSort, filter: DatasetEvaluatorFilter): DatasetEvaluatorConnection!
 
   """Validate an experiment filter condition for SQLite and PostgreSQL."""
   validateExperimentFilterCondition(condition: String!): ValidationResult!
@@ -1621,7 +1617,7 @@ type DatasetExample implements Node {
   dataset: Dataset!
   revision(datasetVersionId: ID): DatasetExampleRevision!
   span: Span
-  experimentRuns(first: Int = 50, last: Int, after: String, before: String, experimentIds: [ID!]): ExperimentRunConnection!
+  experimentRuns(first: Int!, after: String, experimentIds: [ID!]): ExperimentRunConnection!
   experimentRepeatedRunGroups(experimentIds: [ID!]!): [ExperimentRepeatedRunGroup!]!
   datasetSplits: [DatasetSplit!]!
 }
@@ -1893,7 +1889,7 @@ type Decision implements Node {
   versionTags: [DecisionVersionTag!]!
 
   """The decision's versions, newest first."""
-  versions(first: Int = 50, last: Int, after: String, before: String): DecisionVersionConnection!
+  versions(first: Int!, after: String): DecisionVersionConnection!
 }
 
 """
@@ -2032,8 +2028,8 @@ type DecisionEvaluator implements Evaluator & Node {
   updatedAt: DateTime!
   isBuiltin: Boolean!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
-  datasets(first: Int = 50, after: String): DatasetConnection!
-  projects(first: Int = 50, after: String): ProjectConnection!
+  datasets(first: Int!, after: String): DatasetConnection!
+  projects(first: Int!, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
   user: User
   inputSchema: JSON!
@@ -2995,8 +2991,8 @@ interface Evaluator implements Node {
   updatedAt: DateTime!
   isBuiltin: Boolean!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
-  datasets(first: Int = 50, after: String): DatasetConnection!
-  projects(first: Int = 50, after: String): ProjectConnection!
+  datasets(first: Int!, after: String): DatasetConnection!
+  projects(first: Int!, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
 }
 
@@ -3367,7 +3363,7 @@ type Experiment implements Node {
 
   """Sequence number (1-based) of experiments belonging to the same dataset"""
   sequenceNumber: Int!
-  runs(first: Int = 50, after: String, sort: ExperimentRunSort): ExperimentRunConnection!
+  runs(first: Int!, after: String, sort: ExperimentRunSort): ExperimentRunConnection!
   runCount: Int!
 
   """
@@ -3381,7 +3377,7 @@ type Experiment implements Node {
   lastUpdatedAt: DateTime
   costSummary: SpanCostSummary!
   costDetailSummaryEntries: [SpanCostDetailSummaryEntry!]!
-  datasetSplits: DatasetSplitConnection!
+  datasetSplits(first: Int!, after: String): DatasetSplitConnection!
   job: ExperimentJob
 }
 
@@ -3456,7 +3452,7 @@ type ExperimentJob implements Node {
   lastError: ExperimentLog
 
   """Errors recorded during experiment execution, most recent first."""
-  errors(first: Int = 50, last: Int, after: String, before: String): ExperimentLogConnection!
+  errors(first: Int!, after: String): ExperimentLogConnection!
   maxConcurrency: Int!
 
   """
@@ -3465,7 +3461,7 @@ type ExperimentJob implements Node {
   taskConfig: ExperimentTaskConfig
 
   """Dataset evaluators attached to this experiment job."""
-  datasetEvaluators(first: Int = 50, last: Int, after: String, before: String): DatasetEvaluatorConnection!
+  datasetEvaluators(first: Int!, after: String): DatasetEvaluatorConnection!
 }
 
 """A connection to a list of items."""
@@ -3568,7 +3564,7 @@ type ExperimentRun implements Node {
   endTime: DateTime!
   error: String
   latencyMs: Float!
-  annotations(first: Int = 50, last: Int, after: String, before: String): ExperimentRunAnnotationConnection!
+  annotations(first: Int!, after: String): ExperimentRunAnnotationConnection!
   trace: Trace
   example: DatasetExample!
   costSummary: SpanCostSummary!
@@ -4157,8 +4153,8 @@ type LLMEvaluator implements Evaluator & Node {
   updatedAt: DateTime!
   isBuiltin: Boolean!
   outputConfigs: [BuiltInEvaluatorOutputConfig!]!
-  datasets(first: Int = 50, after: String): DatasetConnection!
-  projects(first: Int = 50, after: String): ProjectConnection!
+  datasets(first: Int!, after: String): DatasetConnection!
+  projects(first: Int!, after: String): ProjectConnection!
   datasetEvaluators: [DatasetEvaluator!]!
   prompt: Prompt!
   promptVersionTag: PromptVersionTag
@@ -4826,7 +4822,7 @@ type Project implements Node {
   Evaluation activity of this project's evaluators, grouped by evaluator. Finished span evaluations are deleted once older than the online evaluation retention period, so a range reaching past it counts less than it covers.
   """
   evaluationActivity(timeRange: TimeRange!, timeBinConfig: TimeBinConfig): EvaluationActivity!
-  evaluators(first: Int = 30, last: Int = null, after: String = null, before: String = null, filter: ProjectEvaluatorFilter): ProjectEvaluatorConnection!
+  evaluators(first: Int!, after: String = null, filter: ProjectEvaluatorFilter): ProjectEvaluatorConnection!
   gradientStartColor: String!
   gradientEndColor: String!
   startTime: DateTime
@@ -4870,9 +4866,7 @@ type Project implements Node {
   spans(
     first: Int!
     timeRange: TimeRange
-    last: Int
     after: String
-    before: String
     sort: SpanSort
     filterCondition: String
     traceFilterCondition: String
@@ -4999,10 +4993,8 @@ type Project implements Node {
   """
   traceFilterVocabulary(timeRange: TimeRange): [FilterVocabularyTerm!]!
   annotationConfigs(
-    first: Int = 50
-    last: Int = null
+    first: Int!
     after: String = null
-    before: String = null
 
     """
     When provided, return only annotation configs whose name exactly matches one of the given names.
@@ -5383,7 +5375,7 @@ type ProjectSession implements Node {
   """
   userId: String
   tokenUsage: TokenUsage!
-  traces(first: Int!, last: Int, after: String, before: String): TraceConnection!
+  traces(first: Int!, after: String): TraceConnection!
   traceLatencyMsQuantile(probability: Float!): Float
   costSummary: SpanCostSummary!
   costDetailSummaryEntries: [SpanCostDetailSummaryEntry!]!
@@ -5519,7 +5511,7 @@ type ProjectTraceRetentionPolicy implements Node {
   name: String!
   cronExpression: CronExpression!
   rule: TraceRetentionRule!
-  projects(first: Int = 100, last: Int, after: String, before: String): ProjectConnection!
+  projects(first: Int!, after: String): ProjectConnection!
 }
 
 """A connection to a list of items."""
@@ -5585,7 +5577,7 @@ type Prompt implements Node {
   version(versionId: ID = null, tagName: Identifier = null): PromptVersion!
   versionCount: Int!
   versionTags: [PromptVersionTag!]!
-  promptVersions(first: Int = 50, last: Int, after: String, before: String): PromptVersionConnection!
+  promptVersions(first: Int!, after: String): PromptVersionConnection!
   sourcePrompt: Prompt
   labels: [PromptLabel!]!
 }
@@ -6086,45 +6078,43 @@ input ProviderModelsInput {
 
 type Query {
   modelProviders: [GenerativeProvider!]!
-  generativeModelCustomProviders(first: Int = 50, last: Int, after: String, before: String): GenerativeModelCustomProviderConnection!
-  secrets(keys: [String!] = null, first: Int = 50, last: Int, after: String, before: String): SecretConnection!
-  generativeModels(first: Int = 50, last: Int, after: String, before: String): GenerativeModelConnection!
+  generativeModelCustomProviders(first: Int!, after: String): GenerativeModelCustomProviderConnection!
+  secrets(first: Int!, keys: [String!] = null, after: String): SecretConnection!
+  generativeModels(first: Int!, after: String): GenerativeModelConnection!
 
   """
   The model cost manifest that the built-in models and token prices were last synced from, or null if none has been applied.
   """
   modelCostManifest: ModelCostManifest
   playgroundModels(input: ModelsInput = null): [PlaygroundModel!]!
-  users(first: Int = 50, last: Int, after: String, before: String): UserConnection!
+  users(first: Int!, after: String): UserConnection!
   userRoles: [UserRole!]!
   userApiKeys: [UserApiKey!]!
   oauth2Grants: [OAuth2Grant!]!
   systemApiKeys: [SystemApiKey!]!
-  projects(first: Int = 50, last: Int, after: String, before: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
+  projects(first: Int!, after: String, sort: ProjectSort, filter: ProjectFilter): ProjectConnection!
   projectsLastUpdatedAt: DateTime
-  datasets(first: Int = 50, last: Int, after: String, before: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
+  datasets(first: Int!, after: String, sort: DatasetSort, filter: DatasetFilter): DatasetConnection!
   datasetsLastUpdatedAt: DateTime
-  compareExperiments(baseExperimentId: ID!, compareExperimentIds: [ID!]!, first: Int = 50, after: String, filterCondition: String): ExperimentComparisonConnection!
+  compareExperiments(baseExperimentId: ID!, compareExperimentIds: [ID!]!, first: Int!, after: String, filterCondition: String): ExperimentComparisonConnection!
   experimentRunMetricComparisons(baseExperimentId: ID!, compareExperimentIds: [ID!]!): ExperimentRunMetricComparisons!
   validateExperimentRunFilterCondition(condition: String!, experimentIds: [ID!]!): ValidationResult!
   node(id: ID!): Node!
   viewer: User
 
   """Saved decisions, newest first."""
-  decisions(first: Int = 50, last: Int, after: String, before: String, filter: DecisionFilter, labelIds: [ID!]): DecisionConnection!
-  decisionLabels(first: Int = 100, after: String): DecisionLabelConnection!
-  prompts(first: Int = 50, last: Int, after: String, before: String, filter: PromptFilter, labelIds: [ID!]): PromptConnection!
+  decisions(first: Int!, after: String, filter: DecisionFilter, labelIds: [ID!]): DecisionConnection!
+  decisionLabels(first: Int!, after: String): DecisionLabelConnection!
+  prompts(first: Int!, after: String, filter: PromptFilter, labelIds: [ID!]): PromptConnection!
 
   """
   Search top-level resources (projects, datasets, experiments, and prompts) by name or description.
   """
   searchResources(query: String!, limitPerType: Int! = 5): [SearchResult!]!
-  promptLabels(first: Int = 50, last: Int, after: String, before: String): PromptLabelConnection!
+  promptLabels(first: Int!, after: String): PromptLabelConnection!
   datasetLabels(
-    first: Int = 50
-    last: Int
+    first: Int!
     after: String
-    before: String
 
     """
     When provided, return only labels whose name exactly matches one of the given names — a lookup that avoids paging through the entire instance-wide vocabulary.
@@ -6132,10 +6122,8 @@ type Query {
     names: [String!]
   ): DatasetLabelConnection!
   datasetSplits(
-    first: Int = 50
-    last: Int
+    first: Int!
     after: String
-    before: String
 
     """
     When provided, return only splits whose name exactly matches one of the given names — a lookup that avoids paging through the entire instance-wide vocabulary.
@@ -6143,22 +6131,22 @@ type Query {
     names: [String!]
   ): DatasetSplitConnection!
   builtInEvaluators: [BuiltInEvaluator!]!
-  evaluators(first: Int = 50, last: Int, after: String, before: String, sort: EvaluatorSort, filter: EvaluatorFilter, excludeProjectId: ID, kinds: [EvaluatorKind!]): EvaluatorConnection!
+  evaluators(first: Int!, after: String, sort: EvaluatorSort, filter: EvaluatorFilter, excludeProjectId: ID, kinds: [EvaluatorKind!]): EvaluatorConnection!
 
   """
   Every dataset evaluator on the server, across datasets, ordered by name unless sorted. The name filter matches the dataset evaluator's name or its dataset's name.
   """
-  datasetEvaluators(first: Int = 100, after: String, sort: DatasetEvaluatorSort, filter: DatasetEvaluatorFilter): DatasetEvaluatorConnection!
+  datasetEvaluators(first: Int!, after: String, sort: DatasetEvaluatorSort, filter: DatasetEvaluatorFilter): DatasetEvaluatorConnection!
 
   """
   Every project evaluator on the server, across projects, newest first. projectId narrows to one project.
   """
-  projectEvaluators(first: Int = 100, after: String, filter: ProjectEvaluatorFilter, projectId: ID): ProjectEvaluatorConnection!
-  annotationConfigs(first: Int = 50, last: Int = null, after: String = null, before: String = null): AnnotationConfigConnection!
+  projectEvaluators(first: Int!, after: String, filter: ProjectEvaluatorFilter, projectId: ID): ProjectEvaluatorConnection!
+  annotationConfigs(first: Int!, after: String = null): AnnotationConfigConnection!
   classificationEvaluatorConfigs(labels: [String!]): [ClassificationEvaluatorConfig!]!
   evaluatorGalleryConfigs: [ClassificationEvaluatorConfig!]!
   defaultProjectTraceRetentionPolicy: ProjectTraceRetentionPolicy!
-  projectTraceRetentionPolicies(first: Int = 100, last: Int, after: String, before: String): ProjectTraceRetentionPolicyConnection!
+  projectTraceRetentionPolicies(first: Int!, after: String): ProjectTraceRetentionPolicyConnection!
 
   """
   The allocated storage capacity of the database in bytes. Return None if this information is unavailable.
@@ -6180,7 +6168,7 @@ type Query {
   """
   Persisted assistant chat sessions, most recently active first. By default, users see their own sessions. Admins can pass viewerOnly: false to see all sessions. When authentication is disabled, all sessions are returned.
   """
-  agentSessions(first: Int = 20, after: String, viewerOnly: Boolean! = true): AgentSessionConnection!
+  agentSessions(first: Int!, after: String, viewerOnly: Boolean! = true): AgentSessionConnection!
   agentsConfig: AgentsConfig!
   availableAgentSkills: [AgentSkill!]!
   validateRegularExpression(regex: String!): ValidationResult!
@@ -6782,14 +6770,13 @@ type Span implements Node {
 
   """All descendant spans (children, grandchildren, etc.)"""
   descendants(
+    first: Int!
+
     """
     Maximum depth of breadth first search. For example, maxDepth=1 searches for only the immediate child spans (if any); maxDepth=2 searches for the immediate child spans plus their children. maxDepth=0 (or None) means no limit.
     """
     maxDepth: Int = 3
-    first: Int = 50
-    last: Int
     after: String
-    before: String
   ): SpanConnection!
 
   """
@@ -7263,7 +7250,7 @@ type Trace implements Node {
   """
   Spans in the trace, newest first. filterCondition is a span filter expression: a Python boolean expression over span fields, not a substring of the span's input/output. Use `rootSpan` for the trace's representative root span.
   """
-  spans(first: Int!, last: Int, after: String, before: String, filterCondition: String): SpanConnection!
+  spans(first: Int!, after: String, filterCondition: String): SpanConnection!
 
   """Annotations associated with the trace."""
   traceAnnotations(sort: TraceAnnotationSort, filter: AnnotationFilter = null): [TraceAnnotation!]!
