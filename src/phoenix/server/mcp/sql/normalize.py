@@ -250,7 +250,9 @@ def format_timestamp_for_sqlite(value: datetime) -> str:
     """
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+    instant = value.astimezone(timezone.utc)
+    # `%Y` is not zero-padded by every C library: glibc writes year 1 as `1`.
+    return f"{instant.year:04d}-" + instant.strftime("%m-%d %H:%M:%S.%f")
 
 
 def timestamp_column_names(tables: frozenset[str]) -> frozenset[str]:

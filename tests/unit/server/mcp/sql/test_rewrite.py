@@ -1,4 +1,5 @@
 import base64
+from datetime import datetime, timezone
 from typing import Any, Optional, cast
 
 import pytest
@@ -20,6 +21,7 @@ from phoenix.server.mcp.sql.catalog import (
 )
 from phoenix.server.mcp.sql.catalog import _body as _index_body
 from phoenix.server.mcp.sql.errors import AnalyticsSqlError, ErrorCode
+from phoenix.server.mcp.sql.normalize import format_timestamp_for_sqlite
 from phoenix.server.mcp.sql.parse import (
     AdmissionOutcome,
     admit,
@@ -2531,3 +2533,9 @@ def test_interval_arithmetic_keeps_the_fraction_it_shifts() -> None:
 def test_coalesced_timestamps_subtract_as_timestamps(sql: str, converted: bool) -> None:
     """COALESCE of stored timestamps is still a stored timestamp."""
     assert ("UNIXEPOCH" in _rendered(sql).upper()) is converted
+
+
+def test_sqlite_timestamps_keep_a_four_digit_year() -> None:
+    """Storage compares text, so year 1 must be written `0001` like every stored value."""
+    first_instant = datetime(1, 1, 1, tzinfo=timezone.utc)
+    assert format_timestamp_for_sqlite(first_instant) == "0001-01-01 00:00:00.000000"

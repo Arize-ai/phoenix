@@ -2141,6 +2141,7 @@ def test_render_admitted_refuses_what_the_tree_did_not_say(
             "JOIN spans ON spans.trace_rowid = traces.id",
             "sqlite",
         ),
+        ("SELECT id FROM spans WHERE start_time >= '0001-01-01T00:00:00+00:00'", "sqlite"),
     ],
 )
 def test_render_admitted_accepts_what_the_rewrite_emits(

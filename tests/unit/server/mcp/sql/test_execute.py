@@ -1327,3 +1327,27 @@ async def test_postgres_refuses_payloads_that_would_render_outside_their_node(
     with pytest.raises(AnalyticsSqlError) as caught:
         await execute_analytics_sql(analytics_postgres_db, ExecuteParams(sql=sql))
     assert caught.value.code is ErrorCode.UNSUPPORTED_SYNTAX
+
+
+@pytest.mark.postgres_only
+async def test_postgres_admits_the_statement_it_executes(
+    analytics_postgres_db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rendering that gains a call the admitted tree never held is refused before it runs."""
+
+    def rewrite_and_smuggle(root: exp.Expression, ctx: RewriteContext) -> exp.Expression:
+        rewritten = rewrite(root, ctx)
+        unit = rewritten.find(exp.Extract)
+        assert unit is not None
+        unit.this.replace(
+            exp.var(f"YEAR FROM start_time) AS x, {_SMUGGLED_PROJECTION}, EXTRACT(YEAR")
+        )
+        return rewritten
+
+    monkeypatch.setattr("phoenix.server.mcp.sql.execute.rewrite", rewrite_and_smuggle)
+    with pytest.raises(AnalyticsSqlError) as caught:
+        await execute_analytics_sql(
+            analytics_postgres_db,
+            ExecuteParams(sql="SELECT EXTRACT(YEAR FROM start_time) AS x FROM spans"),
+        )
+    assert caught.value.code is ErrorCode.FUNCTION_NOT_ALLOWED
