@@ -9,7 +9,7 @@ import { OAuth2ConsentCard } from "@phoenix/pages/auth/OAuth2ConsentCard";
  */
 const meta: Meta<typeof OAuth2ConsentCard> = {
   title: "Domains/Auth/OAuth2 Consent Card",
-  tags: ["legacy", "unreviewed"],
+  tags: ["updated", "complete", "unreviewed"],
   component: OAuth2ConsentCard,
   parameters: {
     layout: "centered",
@@ -89,11 +89,13 @@ export const WithError: Story = {
 };
 
 /**
- * The authorize URL is malformed — required parameters are missing, so the
- * actions are disabled.
+ * The authorize URL is malformed — required parameters such as the client ID
+ * and redirect URI are missing, so the actions are disabled.
  */
 export const MissingRequiredParams: Story = {
   args: {
+    clientName: null,
+    clientId: null,
     redirectUri: null,
     isMissingRequiredParams: true,
   },
