@@ -107,6 +107,11 @@ def test_admitted_statements_render_without_comments() -> None:
     assert "DROP TABLE" not in result.rendered_sql
 
 
+def test_a_quoted_keyword_argument_is_refused_at_admission() -> None:
+    result = try_parse_and_admit('SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans')
+    assert result.detail == "Expected a single SQL keyword."
+
+
 @pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
 @pytest.mark.parametrize(
     "fragment",

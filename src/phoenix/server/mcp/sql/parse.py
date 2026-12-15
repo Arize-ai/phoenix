@@ -1362,13 +1362,21 @@ def _check_structural_policy(root: exp.Expression) -> Optional[AdmissionResult]:
     return None
 
 
+# Window frame exclusions, which SQLGlot stores as one Var.
+_MULTI_WORD_KEYWORDS = frozenset({"CURRENT ROW", "NO OTHERS"})
+
+
 def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
     for node in root.walk():
         message = _REFUSED_NODE_CLASSES.get(type(node))
         if message is not None:
             return AdmissionResult(AdmissionOutcome.UNSUPPORTED_SYNTAX, message)
         # SQLGlot emits a Var's text verbatim, even one parsed from a quoted identifier.
-        if isinstance(node, exp.Var) and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name):
+        if (
+            isinstance(node, exp.Var)
+            and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name)
+            and node.name.upper() not in _MULTI_WORD_KEYWORDS
+        ):
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
             )

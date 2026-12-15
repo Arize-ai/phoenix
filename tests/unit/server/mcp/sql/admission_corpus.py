@@ -24,6 +24,14 @@ CASES: tuple[AdmissionCase, ...] = (
         dialect="sqlite",
     ),
     AdmissionCase(
+        sql=(
+            "SELECT SUM(latency_ms) OVER (ORDER BY start_time ROWS BETWEEN 1 PRECEDING "
+            "AND CURRENT ROW EXCLUDE CURRENT ROW) FROM spans"
+        ),
+        expect=AdmissionOutcome.ADMIT,
+        note="a window frame exclusion is a multi-word keyword",
+    ),
+    AdmissionCase(
         sql='SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
         expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
         note="a quoted EXTRACT field can become bare SQL when rendered",

@@ -95,6 +95,7 @@ REVIEWED_STRUCTURAL: frozenset[str] = frozenset(
         "Values",
         "Where",
         "Window",
+        "WindowSpec",
         "With",
         "WithinGroup",
     }
