@@ -134,7 +134,7 @@ function AnnotationsTable({
       {
         header: "",
         accessorKey: "actions",
-        size: 82,
+        size: 50,
         enableSorting: false,
         cell: ({ row }) => (
           <Flex direction="row" justifyContent="end" gap="size-50">

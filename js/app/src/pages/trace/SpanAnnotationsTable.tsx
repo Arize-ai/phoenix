@@ -131,8 +131,9 @@ function AnnotationsTable({
       {
         header: "",
         id: ACTIONS_COLUMN_ID,
-        // just wide enough for both buttons plus the cell's own padding
-        size: 76,
+        // two 30px buttons, the gap between them, the cell's 16px padding on
+        // each side, and its 1px border
+        size: 97,
         enableSorting: false,
         enableResizing: false,
         cell: ({ row }) => (
