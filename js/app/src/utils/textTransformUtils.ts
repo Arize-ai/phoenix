@@ -7,3 +7,17 @@
 export function removeDiacritics(value: string): string {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "");
 }
+
+/**
+ * Keeps the last `length` characters of `value`, or all of it when it is no
+ * longer than that.
+ */
+export function keepLastCharacters({
+  value,
+  length,
+}: {
+  value: string;
+  length: number;
+}): string {
+  return value.length <= length ? value : value.slice(-length);
+}

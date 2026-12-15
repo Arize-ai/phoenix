@@ -10,9 +10,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 
 import type { DSLFilterConditionValidationResult } from "@phoenix/components/filter/DSLFilterConditionField";
 import { DSLFilterConditionField } from "@phoenix/components/filter/DSLFilterConditionField";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
 import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
-import type { EvaluatorInputMapping } from "@phoenix/types";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+} from "@phoenix/types";
 
 import type { MaterializedEvaluatorContext } from "./evaluatorContext";
 import {
@@ -72,6 +74,10 @@ const METADATA_SECTION_BY_RECORD_KIND: Record<
   MaterializedEvaluatorContext["recordKind"],
   CompletionSection
 > = {
+  dataset: {
+    ...RECORD_SECTION_BY_RECORD_KIND.dataset,
+    name: "From example metadata",
+  },
   span: { ...RECORD_SECTION_BY_RECORD_KIND.span, name: "From span metadata" },
   trace: {
     ...RECORD_SECTION_BY_RECORD_KIND.trace,
@@ -126,7 +132,7 @@ export function EvaluatorPathField({
   errorMessage?: string;
   ariaLabel: string;
   evaluatorMappingSource: EvaluatorMappingSourceState;
-  recordKind: ProjectEvaluatorRecordKind;
+  recordKind: EvaluatorRecordKind;
   /** What the variable reads while the field is empty. */
   placeholder: string;
   onFocusChange?: (isFocused: boolean) => void;
@@ -241,9 +247,6 @@ export function EvaluatorPathField({
 
   const validatePath = useCallback(
     async (path: string): Promise<DSLFilterConditionValidationResult> => {
-      if (isInvalid) {
-        return { isValid: false, errorMessage };
-      }
       const error = getEvaluatorPathError({
         source: mappingSource,
         path,
@@ -258,7 +261,7 @@ export function EvaluatorPathField({
       }
       return { isValid: false, errorMessage: error.errorMessage };
     },
-    [mappingSource, hasSampledRecord, isInvalid, errorMessage]
+    [mappingSource, hasSampledRecord]
   );
 
   const getErrorRange = useCallback(
@@ -289,6 +292,7 @@ export function EvaluatorPathField({
       // The field holds the stored path itself, so there is no separate
       // applied value for a settled path to publish.
       onValidCondition={noop}
+      invalidMessage={isInvalid && errorMessage ? errorMessage : null}
     />
   );
 }

@@ -49,7 +49,7 @@ export function EditBuiltInDatasetEvaluatorSlideover({
   return (
     <ViewportModalOverlay {...props}>
       <ViewportModal size="fullscreen">
-        <Dialog aria-label="Edit built-in evaluator on dataset">
+        <Dialog aria-label="Edit built-in evaluator">
           {({ close }) => (
             <Suspense
               fallback={

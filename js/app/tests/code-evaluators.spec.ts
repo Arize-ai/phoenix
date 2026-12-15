@@ -251,7 +251,7 @@ async function openEvaluatorEditor(page: Page, evaluatorName: string) {
   await evaluatorRow.getByRole("button").last().click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   await expect(
-    page.getByRole("heading", { name: "Edit Code Evaluator" })
+    page.getByRole("heading", { name: /^Edit code evaluator/ })
   ).toBeVisible();
 }
 
@@ -269,13 +269,11 @@ async function createCustomCodeEvaluator({
   description?: string;
 }) {
   await page.getByRole("button", { name: "Add evaluator" }).click();
-  await page
-    .getByRole("menuitem", { name: "Create new code evaluator" })
-    .click();
+  await page.getByRole("menuitem", { name: "New code evaluator" }).click();
 
   const dialog = page.getByTestId("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create Code Evaluator" })
+    dialog.getByRole("heading", { name: "Create new code evaluator" })
   ).toBeVisible();
 
   await dialog
@@ -609,13 +607,11 @@ test.describe.serial("Code Evaluators", () => {
     await gotoDatasetEvaluators(page, datasetName);
 
     await page.getByRole("button", { name: "Add evaluator" }).click();
-    await page
-      .getByRole("menuitem", { name: "Create new code evaluator" })
-      .click();
+    await page.getByRole("menuitem", { name: "New code evaluator" }).click();
 
     const dialog = page.getByTestId("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Code Evaluator" })
+      dialog.getByRole("heading", { name: "Create new code evaluator" })
     ).toBeVisible();
 
     await dialog
@@ -684,12 +680,10 @@ test.describe.serial("Code Evaluators", () => {
     await gotoDatasetEvaluators(page, datasetName);
 
     await page.getByRole("button", { name: "Add evaluator" }).click();
-    await page
-      .getByRole("menuitem", { name: "Create new code evaluator" })
-      .click();
+    await page.getByRole("menuitem", { name: "New code evaluator" }).click();
     const dialog = page.getByTestId("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Code Evaluator" })
+      dialog.getByRole("heading", { name: "Create new code evaluator" })
     ).toBeVisible();
     await selectSandbox(page, dialog, pythonSandboxName);
 

@@ -1,10 +1,14 @@
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+import type {
+  EvaluatorInputMapping,
+  EvaluatorRecordKind,
+  ProjectEvaluatorRecordKind,
+} from "@phoenix/types";
 
 /**
- * The values a span, trace, or session carries under `metadata`, each read by a
- * mapping entry whose path is `metadata.<name>`. Mirrors the server's
- * `phoenix.server.online_eval.bound_variables`, held in sync by
- * `tests/unit/server/online_eval/test_bound_variables.py`.
+ * A value a span, trace, or session carries under `metadata`, mapped with the
+ * path `metadata.<name>`. Mirrors the server's
+ * `phoenix.server.online_eval.bound_variables`;
+ * `scripts/ci/check_evaluator_bound_variables.py` keeps the two in sync.
  */
 export type EvaluatorBoundVariable = {
   name: string;
@@ -65,7 +69,7 @@ const TRACE_BOUND_VARIABLES: EvaluatorBoundVariable[] = [
   { name: "trace_id", type: "text" },
 ];
 
-/** Mirrors the server's per-record-kind `<RECORD_KIND>_METADATA_FIELD_NAMES` via the same test as above. */
+/** Mirrors the server's `<RECORD_KIND>_METADATA_FIELD_NAMES`. */
 const SPAN_METADATA_FIELDS: EvaluatorBoundVariable[] = [
   { name: "start_time", type: "text" },
   { name: "end_time", type: "text" },
@@ -92,7 +96,7 @@ const TRACE_METADATA_FIELDS: EvaluatorBoundVariable[] = [
   },
 ];
 
-/** Every key of a `metadata.turns` entry; mirrors the server via the same test. */
+/** The keys of each `metadata.turns` entry. */
 export const SESSION_TURN_FIELDS = [
   "input",
   "output",
@@ -101,7 +105,7 @@ export const SESSION_TURN_FIELDS = [
   "span_id",
 ] as const;
 
-/** Every key of a `metadata.annotations` entry; mirrors the server via the same test. */
+/** The keys of each `metadata.annotations` entry. */
 export const SPAN_ANNOTATION_FIELDS = [
   "label",
   "score",
@@ -131,31 +135,33 @@ const METADATA_FIELDS_BY_RECORD_KIND: Record<
   session: SESSION_METADATA_FIELDS,
 };
 
-export const EVALUATOR_RECORD_KINDS = Object.keys(
+const PROJECT_EVALUATOR_RECORD_KINDS = Object.keys(
   BOUND_VARIABLES_BY_RECORD_KIND
 ) as ProjectEvaluatorRecordKind[];
 
 /**
- * Ordered for a prompt author: what the record says and measures first, its
- * ids last. An id is the least likely thing to bind into a prompt, and it is
- * what a reader skips past to find the attributes. The server returns them
- * unordered, so the order is this list's to decide.
+ * Returns the record kind's metadata values, attributes first and ids last.
+ * A dataset example has none.
  */
 export function getEvaluatorBoundVariables(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
-  return BOUND_VARIABLES_BY_RECORD_KIND[recordKind];
+  return recordKind === "dataset"
+    ? []
+    : BOUND_VARIABLES_BY_RECORD_KIND[recordKind];
 }
 
-/** The record fields beside the vocabulary, after it in reading order. */
+/** Returns the record kind's other `metadata` fields, such as timestamps. */
 export function getEvaluatorMetadataFields(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
-  return METADATA_FIELDS_BY_RECORD_KIND[recordKind];
+  return recordKind === "dataset"
+    ? []
+    : METADATA_FIELDS_BY_RECORD_KIND[recordKind];
 }
 
 export function getEvaluatorMetadataEntries(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): EvaluatorBoundVariable[] {
   const fields = getEvaluatorMetadataFields(recordKind);
   const isContainer = ({ type }: EvaluatorBoundVariable) =>
@@ -168,9 +174,54 @@ export function getEvaluatorMetadataEntries(
 }
 
 export function getEvaluatorMetadataEntryNames(
-  recordKind: ProjectEvaluatorRecordKind
+  recordKind: EvaluatorRecordKind
 ): Set<string> {
   return new Set(
     getEvaluatorMetadataEntries(recordKind).map(({ name }) => name)
   );
+}
+
+/**
+ * Drops paths into `metadata` names the record kind doesn't have. The server
+ * fails an evaluation on a path that matches nothing.
+ */
+export function dropOtherRecordKindPathMappings({
+  inputMapping,
+  recordKind,
+}: {
+  inputMapping: EvaluatorInputMapping;
+  recordKind: ProjectEvaluatorRecordKind;
+}): EvaluatorInputMapping {
+  const ownNames = getEvaluatorMetadataEntryNames(recordKind);
+  const staleNames = PROJECT_EVALUATOR_RECORD_KINDS.filter(
+    (otherRecordKind) => otherRecordKind !== recordKind
+  )
+    .flatMap((otherRecordKind) => [
+      ...getEvaluatorMetadataEntryNames(otherRecordKind),
+    ])
+    .filter((name) => !ownNames.has(name));
+  const pathMapping = Object.fromEntries(
+    Object.entries(inputMapping.pathMapping).filter(
+      ([, path]) =>
+        !staleNames.some((name) =>
+          isPathRootedAt({ path, root: `metadata.${name}` })
+        )
+    )
+  );
+  return { ...inputMapping, pathMapping };
+}
+
+/** `metadata.turns` and `metadata.turns[0]` are rooted there; `metadata.turnsX` is not. */
+function isPathRootedAt({
+  path,
+  root,
+}: {
+  path: string;
+  root: string;
+}): boolean {
+  if (!path.startsWith(root)) {
+    return false;
+  }
+  const next = path.charAt(root.length);
+  return next === "" || next === "." || next === "[";
 }

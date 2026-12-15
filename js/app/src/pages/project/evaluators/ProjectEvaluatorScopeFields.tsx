@@ -16,7 +16,6 @@ import { formatEvaluationTarget } from "@phoenix/pages/project/evaluators/projec
 import { UncommittedFilterContext } from "@phoenix/pages/project/evaluators/ProjectEvaluatorSlideover";
 import { useProjectEvaluatorPreview } from "@phoenix/pages/project/evaluators/ProjectEvaluatorTestBench";
 import {
-  dropOtherRecordKindPathMappings,
   getDefaultProjectEvaluatorFilterCondition,
   hasEvaluationDelay,
   isProjectEvaluatorTarget,
@@ -24,7 +23,6 @@ import {
   PROJECT_EVALUATOR_TARGETS,
   toEvaluatorRecordKind,
   toProjectEvaluatorSamplingFraction,
-  type ProjectEvaluatorRecordKind,
   type ProjectEvaluatorScope,
   type ProjectEvaluatorTarget,
   withProjectEvaluatorTarget,
@@ -46,6 +44,7 @@ import {
   type TraceFilterConditionFieldCoreProps,
   useTraceFilterVocabulary,
 } from "@phoenix/pages/project/TraceFilterConditionField";
+import type { ProjectEvaluatorRecordKind } from "@phoenix/types";
 import { assertUnreachable } from "@phoenix/typeUtils";
 
 /** The target, sampling, delay, and filter fields wired to a scope object. */
@@ -84,14 +83,7 @@ export const ProjectEvaluatorScopeFieldGroup = ({
       }));
       const recordKind = toEvaluatorRecordKind(next.targetType);
       if (recordKind !== toEvaluatorRecordKind(scope.targetType)) {
-        const state = evaluatorStore.getState();
-        state.setEvaluatorRecordKind(recordKind);
-        state.setPathMapping(
-          dropOtherRecordKindPathMappings(
-            state.evaluator.inputMapping,
-            recordKind
-          ).pathMapping
-        );
+        evaluatorStore.getState().setEvaluatorRecordKind(recordKind);
       }
     }
     onScopeChange(next);

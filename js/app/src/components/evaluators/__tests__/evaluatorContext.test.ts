@@ -4,20 +4,20 @@ import {
   SESSION_TURN_FIELDS,
   SPAN_ANNOTATION_FIELDS,
   getEvaluatorMetadataEntries,
-} from "@phoenix/pages/project/evaluators/evaluatorBoundVariables";
-import type { ProjectEvaluatorRecordKind } from "@phoenix/pages/project/evaluators/projectEvaluatorTypes";
+} from "@phoenix/components/evaluators/evaluatorBoundVariables";
 import { getSampleSessionEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSessionEvaluationContext";
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";
 import { getSampleTraceEvaluationContext } from "@phoenix/pages/project/evaluators/sampleTraceEvaluationContext";
 import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
 import { SPAN_EVALUATOR_MAPPING_SOURCE_DEFAULT } from "@phoenix/store/evaluatorStore";
 import type {
-  EvaluatorMappingSource,
   EvaluatorInputMapping,
+  EvaluatorMappingSource,
+  ProjectEvaluatorRecordKind,
 } from "@phoenix/types";
 
 import { materializeEvaluatorContext } from "../evaluatorContext";
-import { EVALUATOR_SLOT_NAMES } from "../evaluatorSlotDefaults";
+import { getEvaluatorSlotNames } from "../evaluatorSlotDefaults";
 
 const UNMAPPED: EvaluatorInputMapping = { pathMapping: {}, literalMapping: {} };
 
@@ -67,7 +67,7 @@ describe("materializeEvaluatorContext", () => {
       spanContext?.vocabulary.find(({ name }) => name === "metadata.latency_ms")
     ).toMatchObject({ status: "resolved", value: 842.5 });
     expect(Object.keys(spanContext?.values ?? {})).toEqual([
-      ...EVALUATOR_SLOT_NAMES,
+      ...getEvaluatorSlotNames("span"),
     ]);
 
     const sessionContext = materializeEvaluatorContext({
@@ -241,7 +241,7 @@ describe("the preview binds what a live run binds", () => {
       );
       // The server binds by the three top-level names and nothing else.
       expect(Object.keys(materialized?.values ?? {})).toEqual([
-        ...EVALUATOR_SLOT_NAMES,
+        ...getEvaluatorSlotNames(recordKind),
       ]);
       // Under `metadata`: the record kind's vocabulary and its record fields,
       // flat — no level named for the record kind. A sampled span may also

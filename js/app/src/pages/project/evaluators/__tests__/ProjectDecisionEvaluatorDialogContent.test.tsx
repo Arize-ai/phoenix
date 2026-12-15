@@ -76,16 +76,16 @@ vi.mock(
   () => ({ EvaluatorNameAndDescriptionFields: () => null })
 );
 vi.mock(
-  "@phoenix/pages/project/evaluators/ProjectEvaluatorFormSections",
-  async (importOriginal) => ({
-    ...(await importOriginal<object>()),
-    ProjectEvaluatorInputMappingDock: () => null,
-  })
-);
-vi.mock(
   "@phoenix/pages/project/evaluators/ProjectEvaluatorScopeFields",
   () => ({
     ProjectEvaluatorScopeFieldGroup: () => null,
+  })
+);
+vi.mock(
+  "@phoenix/components/evaluators/EvaluatorInputMappingDock",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    EvaluatorRecordInputMappingDock: () => null,
   })
 );
 vi.mock("@phoenix/pages/project/evaluators/ProjectEvaluatorScopePanel", () => ({

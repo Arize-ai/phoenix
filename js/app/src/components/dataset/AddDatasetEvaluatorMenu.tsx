@@ -20,6 +20,9 @@ import {
   MenuSectionTitle,
   MenuTrigger,
 } from "@phoenix/components/core/menu";
+import type { AddDatasetEvaluatorMenu_codeEvaluatorTemplates$key } from "@phoenix/components/dataset/__generated__/AddDatasetEvaluatorMenu_codeEvaluatorTemplates.graphql";
+import type { AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key } from "@phoenix/components/dataset/__generated__/AddDatasetEvaluatorMenu_llmEvaluatorTemplates.graphql";
+import type { AddDatasetEvaluatorMenu_query$key } from "@phoenix/components/dataset/__generated__/AddDatasetEvaluatorMenu_query.graphql";
 import { CreateBuiltInDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateBuiltInDatasetEvaluatorSlideover";
 import { CreateCodeDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateCodeDatasetEvaluatorSlideover";
 import { CreateDecisionDatasetEvaluatorSlideover } from "@phoenix/components/dataset/CreateDecisionDatasetEvaluatorSlideover";
@@ -27,15 +30,12 @@ import {
   type CreateLLMDatasetEvaluatorInitialState,
   CreateLLMDatasetEvaluatorSlideover,
 } from "@phoenix/components/dataset/CreateLLMDatasetEvaluatorSlideover";
-import type { AddEvaluatorMenu_codeEvaluatorTemplates$key } from "@phoenix/components/evaluators/__generated__/AddEvaluatorMenu_codeEvaluatorTemplates.graphql";
-import type { AddEvaluatorMenu_llmEvaluatorTemplates$key } from "@phoenix/components/evaluators/__generated__/AddEvaluatorMenu_llmEvaluatorTemplates.graphql";
-import type { AddEvaluatorMenu_query$key } from "@phoenix/components/evaluators/__generated__/AddEvaluatorMenu_query.graphql";
 import {
   CREATE_CODE_EVALUATOR_PARAM,
   CREATE_LLM_EVALUATOR_PARAM,
 } from "@phoenix/constants/searchParams";
 
-export const AddEvaluatorMenu = ({
+export const AddDatasetEvaluatorMenu = ({
   size,
   datasetId,
   updateConnectionIds,
@@ -45,7 +45,7 @@ export const AddEvaluatorMenu = ({
   size: ButtonProps["size"];
   datasetId: string;
   updateConnectionIds: string[];
-  query: AddEvaluatorMenu_query$key;
+  query: AddDatasetEvaluatorMenu_query$key;
 } & Omit<MenuTriggerProps, "children">) => {
   const [
     createLLMEvaluatorDialogInitialState,
@@ -97,11 +97,11 @@ export const AddEvaluatorMenu = ({
       );
     }
   };
-  const data = useFragment<AddEvaluatorMenu_query$key>(
+  const data = useFragment<AddDatasetEvaluatorMenu_query$key>(
     graphql`
-      fragment AddEvaluatorMenu_query on Query {
-        ...AddEvaluatorMenu_codeEvaluatorTemplates
-        ...AddEvaluatorMenu_llmEvaluatorTemplates
+      fragment AddDatasetEvaluatorMenu_query on Query {
+        ...AddDatasetEvaluatorMenu_codeEvaluatorTemplates
+        ...AddDatasetEvaluatorMenu_llmEvaluatorTemplates
       }
     `,
     query
@@ -118,7 +118,7 @@ export const AddEvaluatorMenu = ({
         </Button>
         {/* TODO: Remove minHeight once we have more items in the menu */}
         <MenuContainer minHeight={"auto"}>
-          <AddEvaluatorMenuContents
+          <AddDatasetEvaluatorMenuContents
             query={data}
             onCreateEvaluator={() =>
               setCreateLLMEvaluatorDialogInitialState(true)
@@ -177,10 +177,10 @@ export const AddEvaluatorMenu = ({
 };
 
 export type BuiltInEvaluatorsQueryKey =
-  AddEvaluatorMenu_codeEvaluatorTemplates$key &
-    AddEvaluatorMenu_llmEvaluatorTemplates$key;
+  AddDatasetEvaluatorMenu_codeEvaluatorTemplates$key &
+    AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key;
 
-export const AddEvaluatorMenuContents = ({
+export const AddDatasetEvaluatorMenuContents = ({
   query,
   onCreateEvaluator,
   onCreateCodeEvaluator,
@@ -215,12 +215,12 @@ export const AddEvaluatorMenuContents = ({
       }}
     >
       <MenuSection>
-        <MenuSectionTitle title="New LLM evaluator" />
+        <MenuSectionTitle title="LLM" />
         <MenuItem
           leadingContent={<Icon svg={<Icons.Plus />} />}
           id="createEvaluator"
         >
-          Create new LLM evaluator
+          New LLM evaluator
         </MenuItem>
         <LLMEvaluatorTemplateSubmenu
           query={query}
@@ -232,21 +232,12 @@ export const AddEvaluatorMenuContents = ({
         </LLMEvaluatorTemplateSubmenu>
       </MenuSection>
       <MenuSection>
-        <MenuSectionTitle title="New decision evaluator" />
-        <MenuItem
-          leadingContent={<Icon svg={<Icons.Plus />} />}
-          id="createDecisionEvaluator"
-        >
-          Create new decision evaluator
-        </MenuItem>
-      </MenuSection>
-      <MenuSection>
-        <MenuSectionTitle title="New code evaluator" />
+        <MenuSectionTitle title="Code" />
         <MenuItem
           leadingContent={<Icon svg={<Icons.Plus />} />}
           id="createCodeEvaluator"
         >
-          Create new code evaluator
+          New code evaluator
         </MenuItem>
         <CodeEvaluatorTemplateSubmenu
           query={query}
@@ -257,6 +248,15 @@ export const AddEvaluatorMenuContents = ({
           </MenuItem>
         </CodeEvaluatorTemplateSubmenu>
       </MenuSection>
+      <MenuSection>
+        <MenuSectionTitle title="Decision" />
+        <MenuItem
+          leadingContent={<Icon svg={<Icons.Plus />} />}
+          id="createDecisionEvaluator"
+        >
+          New decision evaluator
+        </MenuItem>
+      </MenuSection>
     </Menu>
   );
 };
@@ -266,7 +266,7 @@ type CodeEvaluatorTemplateSubmenuProps = Omit<
   "children"
 > & {
   children: SubmenuTriggerProps["children"][number];
-  query: AddEvaluatorMenu_codeEvaluatorTemplates$key;
+  query: AddDatasetEvaluatorMenu_codeEvaluatorTemplates$key;
   onAction: (evaluatorId: string) => void;
 };
 
@@ -276,9 +276,9 @@ const CodeEvaluatorTemplateSubmenu = ({
   onAction,
   ...props
 }: CodeEvaluatorTemplateSubmenuProps) => {
-  const data = useFragment<AddEvaluatorMenu_codeEvaluatorTemplates$key>(
+  const data = useFragment<AddDatasetEvaluatorMenu_codeEvaluatorTemplates$key>(
     graphql`
-      fragment AddEvaluatorMenu_codeEvaluatorTemplates on Query {
+      fragment AddDatasetEvaluatorMenu_codeEvaluatorTemplates on Query {
         builtInEvaluators {
           id
           name
@@ -336,7 +336,7 @@ type LLMEvaluatorTemplateSubmenuProps = Omit<
   "children"
 > & {
   children: SubmenuTriggerProps["children"][number];
-  query: AddEvaluatorMenu_llmEvaluatorTemplates$key;
+  query: AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key;
   onAction: (
     initialState: CreateLLMDatasetEvaluatorInitialState | null
   ) => void;
@@ -348,9 +348,9 @@ const LLMEvaluatorTemplateSubmenu = ({
   onAction,
   ...props
 }: LLMEvaluatorTemplateSubmenuProps) => {
-  const data = useFragment<AddEvaluatorMenu_llmEvaluatorTemplates$key>(
+  const data = useFragment<AddDatasetEvaluatorMenu_llmEvaluatorTemplates$key>(
     graphql`
-      fragment AddEvaluatorMenu_llmEvaluatorTemplates on Query {
+      fragment AddDatasetEvaluatorMenu_llmEvaluatorTemplates on Query {
         classificationEvaluatorConfigs(labels: ["promoted_dataset_evaluator"]) {
           name
           description
