@@ -16,6 +16,7 @@ from phoenix.db import models
 from phoenix.server.api.context import Context
 from phoenix.server.api.exceptions import BadRequest, NotFound
 from phoenix.server.api.experiment_tags import BASELINE_EXPERIMENT_TAG_NAME
+from phoenix.server.api.extensions import RequireForwardPaginationExtension
 from phoenix.server.api.input_types.DatasetEvaluatorFilter import DatasetEvaluatorFilter
 from phoenix.server.api.input_types.DatasetEvaluatorSort import DatasetEvaluatorSort
 from phoenix.server.api.input_types.DatasetVersionSort import DatasetVersionSort
@@ -150,21 +151,17 @@ class Dataset(Node):
             )
         return val
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def versions(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[DatasetVersionSort] = UNSET,
     ) -> Connection[DatasetVersion]:
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             stmt = select(models.DatasetVersion).filter_by(dataset_id=self.id)
@@ -222,16 +219,14 @@ class Dataset(Node):
             )
         )
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def examples(
         self,
         info: Info[Context, None],
+        first: int,
         dataset_version_id: Optional[GlobalID] = UNSET,
         split_ids: Optional[list[GlobalID]] = UNSET,
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         filter: Optional[str] = UNSET,
         # filter_ids is a stopgap until a query DSL is implemented
         filter_ids: Annotated[
@@ -245,8 +240,6 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         dataset_id = self.id
         version_id = (
@@ -392,14 +385,12 @@ class Dataset(Node):
         async with info.context.db.read() as session:
             return (await session.scalar(stmt)) or 0
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def experiments(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         include_ephemeral: Optional[bool] = False,
         filter_condition: Optional[str] = UNSET,
         filter_ids: Optional[
@@ -424,8 +415,6 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         dataset_id = self.id
         sequence_stmt = select(
@@ -509,22 +498,18 @@ class Dataset(Node):
         experiment, sequence_number = result
         return to_gql_experiment(experiment, sequence_number, is_baseline=True)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def experiment_jobs(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
     ) -> Connection[Annotated["ExperimentJob", strawberry.lazy(".ExperimentJob")]]:
         from .ExperimentJob import ExperimentJob
 
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         async with info.context.db.read() as session:
             stmt = (
@@ -617,14 +602,12 @@ class Dataset(Node):
                 raise NotFound(f"Dataset evaluator not found: {dataset_evaluator_id}")
             return DatasetEvaluator(id=dataset_evaluator.id, db_record=dataset_evaluator)
 
-    @strawberry.field
+    @strawberry.field(extensions=[RequireForwardPaginationExtension()])  # type: ignore[untyped-decorator]
     async def dataset_evaluators(
         self,
         info: Info[Context, None],
-        first: Optional[int] = 50,
-        last: Optional[int] = UNSET,
+        first: int,
         after: Optional[CursorString] = UNSET,
-        before: Optional[CursorString] = UNSET,
         sort: Optional[DatasetEvaluatorSort] = UNSET,
         filter: Optional[DatasetEvaluatorFilter] = UNSET,
     ) -> Connection[DatasetEvaluator]:
@@ -632,8 +615,6 @@ class Dataset(Node):
         args = ConnectionArgs(
             first=first,
             after=after if isinstance(after, CursorString) else None,
-            last=last,
-            before=before if isinstance(before, CursorString) else None,
         )
         return await dataset_evaluator_connection(
             info,

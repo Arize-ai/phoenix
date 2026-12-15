@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<51018263bdef494056ccf85fa3f35d03>>
+ * @generated SignedSource<<59308bdc8474a965fc6f295b3eedbf41>>
  * @lightSyntaxTransform
  */
 
@@ -70,6 +70,11 @@ const node: ReaderFragment = {
                   "kind": "Variable",
                   "name": "filterIds",
                   "variableName": "experimentIds"
+                },
+                {
+                  "kind": "Literal",
+                  "name": "first",
+                  "value": 1000
                 },
                 {
                   "kind": "Literal",
@@ -147,6 +152,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "72c91a00a829a761ba031bce6ef4d6c7";
+(node as any).hash = "872c4193d9b14cbf1abb7f155f6829e7";
 
 export default node;

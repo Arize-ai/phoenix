@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bf4384d70ac1a2c3ff6dab435f64e51c>>
+ * @generated SignedSource<<037f4097c5ebdf8d62f917c3774779b7>>
  * @lightSyntaxTransform
  */
 
@@ -53,7 +53,13 @@ const node: ReaderFragment = {
     },
     {
       "alias": null,
-      "args": null,
+      "args": [
+        {
+          "kind": "Literal",
+          "name": "first",
+          "value": 1000
+        }
+      ],
       "concreteType": "AnnotationConfigConnection",
       "kind": "LinkedField",
       "name": "annotationConfigs",
@@ -96,7 +102,7 @@ const node: ReaderFragment = {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "annotationConfigs(first:1000)"
     },
     {
       "alias": null,
@@ -110,6 +116,6 @@ const node: ReaderFragment = {
   "abstractKey": null
 };
 
-(node as any).hash = "123827e6ecc9cbc85754b248b17a38eb";
+(node as any).hash = "694de866256042e157257364fe1c7a25";
 
 export default node;

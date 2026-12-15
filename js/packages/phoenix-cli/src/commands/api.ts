@@ -29,7 +29,7 @@ interface ApiGraphqlOptions extends ConnectionOptions {
    * `--curl`: Print the equivalent curl command instead of executing the
    * request.
    *
-   * @example true // px api graphql '{ projects { edges { node { name } } } }' --curl
+   * @example true // px api graphql '{ projects(first: 50) { edges { node { name } } } }' --curl
    */
   curl?: boolean;
   /**
@@ -188,23 +188,26 @@ function createApiGraphqlCommand(): Command {
         "\n" +
         "  Only queries are permitted — mutations are rejected.\n" +
         "\n" +
+        "  List fields such as projects require first (at most 1000).\n" +
+        "  Pass pageInfo.endCursor as after to get the next page.\n" +
+        "\n" +
         "  Examples:\n" +
         "\n" +
         "    # List project names\n" +
-        "    px api graphql '{ projects { edges { node { name } } } }'\n" +
+        "    px api graphql '{ projects(first: 50) { edges { node { name } } } }'\n" +
         "\n" +
         "    # Filter inline\n" +
         "    px api graphql '{ datasets(first: 5) { edges { node { name } } } }'\n" +
         "\n" +
         "    # Pipe to jq to extract fields\n" +
-        "    px api graphql '{ projects { edges { node { name } } } }' | \\\n" +
+        "    px api graphql '{ projects(first: 50) { edges { node { name } } } }' | \\\n" +
         "      jq '.data.projects.edges[].node.name'\n" +
         "\n" +
         "    # Print the equivalent curl command without executing it\n" +
-        "    px api graphql '{ projects { edges { node { name } } } }' --curl\n" +
+        "    px api graphql '{ projects(first: 50) { edges { node { name } } } }' --curl\n" +
         "\n" +
         "    # Reveal the raw token in curl output\n" +
-        "    px api graphql '{ projects { edges { node { name } } } }' --curl --show-token\n" +
+        "    px api graphql '{ projects(first: 50) { edges { node { name } } } }' --curl --show-token\n" +
         "\n" +
         "  Curl mode prints the request without executing it.\n" +
         "  Auth tokens are masked by default. Use --show-token with --curl to reveal them."

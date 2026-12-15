@@ -596,9 +596,9 @@ For ad-hoc queries not covered by the commands above. Output is `{"data": {...}}
 
 ```bash
 px api graphql '{ projectCount datasetCount promptCount evaluatorCount }'
-px api graphql '{ projects { edges { node { name traceCount tokenCountTotal } } } }' | jq '.data.projects.edges[].node'
-px api graphql '{ datasets { edges { node { name exampleCount experimentCount } } } }' | jq '.data.datasets.edges[].node'
-px api graphql '{ evaluators { edges { node { name kind } } } }' | jq '.data.evaluators.edges[].node'
+px api graphql '{ projects(first: 50) { edges { node { name traceCount tokenCountTotal } } } }' | jq '.data.projects.edges[].node'
+px api graphql '{ datasets(first: 50) { edges { node { name exampleCount experimentCount } } } }' | jq '.data.datasets.edges[].node'
+px api graphql '{ evaluators(first: 50) { edges { node { name kind } } } }' | jq '.data.evaluators.edges[].node'
 # evaluator kind values: "LLM" | "CODE" | "BUILTIN"
 # CODE = server-side code evaluator running in a sandbox; BUILTIN = pre-built server evaluator
 
@@ -607,6 +607,8 @@ px api graphql '{ __type(name: "Project") { fields { name type { name } } } }' |
 ```
 
 Key root fields: `projects`, `getProjectByName(name:)`, `datasets`, `prompts`, `evaluators`, `projectCount`, `datasetCount`, `promptCount`, `evaluatorCount`, `viewer`.
+
+Every connection field (`projects`, `datasets`, `spans`, ...) requires `first`, at most 1000. To get the next page, pass `pageInfo { endCursor }` as `after`.
 
 `getProjectByName(name:)` targets one project; `projects(first: 1)` picks an
 arbitrary one. There is no `traces` connection: to list traces, query `spans`

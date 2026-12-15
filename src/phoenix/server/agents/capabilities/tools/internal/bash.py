@@ -180,7 +180,7 @@ Examples:
   phoenix-gql schema --search "span cost"
   phoenix-gql schema --names Experiment
   phoenix-gql schema --search "trace by otel id" --names TimeRange,TimeBinConfig
-  phoenix-gql '{ projects { edges { node { name } } } }'
+  phoenix-gql '{ projects(first: 50) { edges { node { name } } } }'
   cat query.graphql | phoenix-gql --vars '{"id":"abc"}'
   phoenix-gql query.graphql --vars-file vars.json | jq '.data'
   cat > vars.json <<'EOF'
