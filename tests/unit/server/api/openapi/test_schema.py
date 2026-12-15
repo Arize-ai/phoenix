@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from phoenix.server.api.events.event_payloads import EVENT_PAYLOAD_MODELS, EventEnvelope
+from phoenix.server.api.events.event_types import EventResource, EventType
 from phoenix.server.api.openapi.schema import get_openapi_schema
 from phoenix.server.api.openapi.webhook_definitions import list_event_types
 
@@ -40,19 +41,49 @@ def test_get_openapi_schema() -> None:
     assert isinstance(get_openapi_schema(), dict)
 
 
-def test_webhooks_declare_every_event_type(openapi_schema: dict[str, Any]) -> None:
-    expected_event_types = {
+@pytest.mark.parametrize("event_type", EventType, ids=lambda event_type: event_type.value)
+def test_event_type_is_a_resource_and_an_action(event_type: EventType) -> None:
+    assert event_type.value == f"{event_type.resource.value}.{event_type.action.value}"
+    assert event_type.name == event_type.value.replace(".", "_").upper()
+
+
+def test_every_event_type_belongs_to_exactly_one_payload_model() -> None:
+    event_types = [
         event_type
         for payload_model in EVENT_PAYLOAD_MODELS
         for event_type in list_event_types(payload_model)
-    }
-    assert set(openapi_schema["webhooks"]) == expected_event_types
+    ]
+    assert sorted(event_types) == sorted(EventType)
+
+
+def test_every_payload_model_covers_exactly_one_resource() -> None:
+    resources: list[EventResource] = []
+    for payload_model in EVENT_PAYLOAD_MODELS:
+        payload_resources = {event_type.resource for event_type in list_event_types(payload_model)}
+        assert len(payload_resources) == 1, payload_model.__name__
+        resources.extend(payload_resources)
+    assert sorted(resources) == sorted(EventResource)
+
+
+def test_each_webhook_payload_allows_only_its_own_event_type(
+    openapi_schema: dict[str, Any],
+) -> None:
+    assert set(openapi_schema["webhooks"]) == {event_type.value for event_type in EventType}
     for payload_model in EVENT_PAYLOAD_MODELS:
         for event_type in list_event_types(payload_model):
-            request_schema = openapi_schema["webhooks"][event_type]["post"]["requestBody"][
+            request_schema = openapi_schema["webhooks"][event_type.value]["post"]["requestBody"][
                 "content"
             ]["application/json"]["schema"]
-            assert request_schema == {"$ref": f"#/components/schemas/{payload_model.__name__}"}
+            assert request_schema == {
+                "allOf": [
+                    {"$ref": f"#/components/schemas/{payload_model.__name__}"},
+                    {
+                        "type": "object",
+                        "properties": {"type": {"const": event_type.value}},
+                        "required": ["type"],
+                    },
+                ]
+            }
 
 
 def test_every_event_payload_has_a_matching_rest_operation() -> None:

@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from phoenix.server.api.events.event_types import EventType
 from phoenix.server.api.routers.v1.annotation_config_models import AnnotationConfig
 from phoenix.server.api.routers.v1.api_keys import ApiKey, UserApiKey
 from phoenix.server.api.routers.v1.custom_model_providers import CustomModelProvider
@@ -42,42 +43,58 @@ class EventEnvelope(V1RoutesBaseModel):
 class ProjectEvent(EventEnvelope):
     """A project was created, updated, or deleted."""
 
-    type: Literal["project.created", "project.updated", "project.deleted"]
+    type: Literal[
+        EventType.PROJECT_CREATED,
+        EventType.PROJECT_UPDATED,
+        EventType.PROJECT_DELETED,
+    ]
     data: Project
 
 
 class DatasetEvent(EventEnvelope):
     """A dataset was created, updated, or deleted."""
 
-    type: Literal["dataset.created", "dataset.updated", "dataset.deleted"]
+    type: Literal[
+        EventType.DATASET_CREATED,
+        EventType.DATASET_UPDATED,
+        EventType.DATASET_DELETED,
+    ]
     data: Dataset
 
 
 class DatasetVersionEvent(EventEnvelope):
     """A dataset version was created because examples were added, changed, or removed."""
 
-    type: Literal["dataset_version.created"]
+    type: Literal[EventType.DATASET_VERSION_CREATED]
     data: DatasetVersion
 
 
 class ExperimentEvent(EventEnvelope):
     """An experiment was created, updated, or deleted."""
 
-    type: Literal["experiment.created", "experiment.updated", "experiment.deleted"]
+    type: Literal[
+        EventType.EXPERIMENT_CREATED,
+        EventType.EXPERIMENT_UPDATED,
+        EventType.EXPERIMENT_DELETED,
+    ]
     data: Experiment
 
 
 class PromptEvent(EventEnvelope):
     """A prompt was created, updated, or deleted."""
 
-    type: Literal["prompt.created", "prompt.updated", "prompt.deleted"]
+    type: Literal[
+        EventType.PROMPT_CREATED,
+        EventType.PROMPT_UPDATED,
+        EventType.PROMPT_DELETED,
+    ]
     data: Prompt
 
 
 class PromptVersionEvent(EventEnvelope):
     """A prompt version was created."""
 
-    type: Literal["prompt_version.created"]
+    type: Literal[EventType.PROMPT_VERSION_CREATED]
     data: PromptVersion
 
 
@@ -85,9 +102,9 @@ class PromptVersionTagEvent(EventEnvelope):
     """A prompt version tag was created, moved to another version, or deleted."""
 
     type: Literal[
-        "prompt_version_tag.created",
-        "prompt_version_tag.updated",
-        "prompt_version_tag.deleted",
+        EventType.PROMPT_VERSION_TAG_CREATED,
+        EventType.PROMPT_VERSION_TAG_UPDATED,
+        EventType.PROMPT_VERSION_TAG_DELETED,
     ]
     data: PromptVersionTag
 
@@ -95,14 +112,18 @@ class PromptVersionTagEvent(EventEnvelope):
 class DecisionEvent(EventEnvelope):
     """A decision was created, updated, or deleted."""
 
-    type: Literal["decision.created", "decision.updated", "decision.deleted"]
+    type: Literal[
+        EventType.DECISION_CREATED,
+        EventType.DECISION_UPDATED,
+        EventType.DECISION_DELETED,
+    ]
     data: Decision
 
 
 class DecisionVersionEvent(EventEnvelope):
     """A decision version was created."""
 
-    type: Literal["decision_version.created"]
+    type: Literal[EventType.DECISION_VERSION_CREATED]
     data: DecisionVersion
 
 
@@ -110,9 +131,9 @@ class DecisionVersionTagEvent(EventEnvelope):
     """A decision version tag was created, moved to another version, or deleted."""
 
     type: Literal[
-        "decision_version_tag.created",
-        "decision_version_tag.updated",
-        "decision_version_tag.deleted",
+        EventType.DECISION_VERSION_TAG_CREATED,
+        EventType.DECISION_VERSION_TAG_UPDATED,
+        EventType.DECISION_VERSION_TAG_DELETED,
     ]
     data: DecisionVersionTag
 
@@ -120,7 +141,11 @@ class DecisionVersionTagEvent(EventEnvelope):
 class EvaluatorEvent(EventEnvelope):
     """An evaluator was created, updated, or deleted."""
 
-    type: Literal["evaluator.created", "evaluator.updated", "evaluator.deleted"]
+    type: Literal[
+        EventType.EVALUATOR_CREATED,
+        EventType.EVALUATOR_UPDATED,
+        EventType.EVALUATOR_DELETED,
+    ]
     data: EvaluatorDefinition
 
 
@@ -128,9 +153,9 @@ class ProjectEvaluatorEvent(EventEnvelope):
     """A project evaluator was created, updated, or deleted."""
 
     type: Literal[
-        "project_evaluator.created",
-        "project_evaluator.updated",
-        "project_evaluator.deleted",
+        EventType.PROJECT_EVALUATOR_CREATED,
+        EventType.PROJECT_EVALUATOR_UPDATED,
+        EventType.PROJECT_EVALUATOR_DELETED,
     ]
     data: ProjectEvaluator
 
@@ -139,9 +164,9 @@ class DatasetEvaluatorEvent(EventEnvelope):
     """A dataset evaluator was created, updated, or deleted."""
 
     type: Literal[
-        "dataset_evaluator.created",
-        "dataset_evaluator.updated",
-        "dataset_evaluator.deleted",
+        EventType.DATASET_EVALUATOR_CREATED,
+        EventType.DATASET_EVALUATOR_UPDATED,
+        EventType.DATASET_EVALUATOR_DELETED,
     ]
     data: DatasetEvaluator
 
@@ -150,9 +175,9 @@ class AnnotationConfigEvent(EventEnvelope):
     """An annotation config was created, updated, or deleted."""
 
     type: Literal[
-        "annotation_config.created",
-        "annotation_config.updated",
-        "annotation_config.deleted",
+        EventType.ANNOTATION_CONFIG_CREATED,
+        EventType.ANNOTATION_CONFIG_UPDATED,
+        EventType.ANNOTATION_CONFIG_DELETED,
     ]
     data: AnnotationConfig
 
@@ -160,21 +185,31 @@ class AnnotationConfigEvent(EventEnvelope):
 class UserEvent(EventEnvelope):
     """A user was created, updated, or deleted."""
 
-    type: Literal["user.created", "user.updated", "user.deleted"]
+    type: Literal[
+        EventType.USER_CREATED,
+        EventType.USER_UPDATED,
+        EventType.USER_DELETED,
+    ]
     data: User
 
 
 class UserApiKeyEvent(EventEnvelope):
     """A user API key was created or deleted. The payload never contains the key itself."""
 
-    type: Literal["user_api_key.created", "user_api_key.deleted"]
+    type: Literal[
+        EventType.USER_API_KEY_CREATED,
+        EventType.USER_API_KEY_DELETED,
+    ]
     data: UserApiKey
 
 
 class SystemApiKeyEvent(EventEnvelope):
     """A system API key was created or deleted. The payload never contains the key itself."""
 
-    type: Literal["system_api_key.created", "system_api_key.deleted"]
+    type: Literal[
+        EventType.SYSTEM_API_KEY_CREATED,
+        EventType.SYSTEM_API_KEY_DELETED,
+    ]
     data: ApiKey
 
 
@@ -185,9 +220,9 @@ class CustomModelProviderEvent(EventEnvelope):
     """
 
     type: Literal[
-        "custom_model_provider.created",
-        "custom_model_provider.updated",
-        "custom_model_provider.deleted",
+        EventType.CUSTOM_MODEL_PROVIDER_CREATED,
+        EventType.CUSTOM_MODEL_PROVIDER_UPDATED,
+        EventType.CUSTOM_MODEL_PROVIDER_DELETED,
     ]
     data: CustomModelProvider
 
@@ -196,9 +231,9 @@ class SandboxConfigEvent(EventEnvelope):
     """A sandbox config was created, updated, or deleted."""
 
     type: Literal[
-        "sandbox_config.created",
-        "sandbox_config.updated",
-        "sandbox_config.deleted",
+        EventType.SANDBOX_CONFIG_CREATED,
+        EventType.SANDBOX_CONFIG_UPDATED,
+        EventType.SANDBOX_CONFIG_DELETED,
     ]
     data: SandboxConfig
 

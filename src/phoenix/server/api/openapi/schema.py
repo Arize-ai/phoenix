@@ -7,7 +7,10 @@ from phoenix.server.api.openapi.registry import (
     add_registered_models_to_openapi_schema,
     get_registered_models,
 )
-from phoenix.server.api.openapi.webhook_definitions import create_webhooks_router
+from phoenix.server.api.openapi.webhook_definitions import (
+    create_webhooks_router,
+    restrict_webhook_payloads_to_their_event_type,
+)
 from phoenix.server.api.routers.agents import create_agents_router
 from phoenix.server.api.routers.auth import create_auth_router
 from phoenix.server.api.routers.legacy_agents import create_legacy_agents_router
@@ -37,4 +40,5 @@ def get_openapi_schema() -> dict[str, Any]:
         openapi_schema=schema,
         registered_models=get_registered_models(),
     )
+    schema = restrict_webhook_payloads_to_their_event_type(openapi_schema=schema)
     return schema

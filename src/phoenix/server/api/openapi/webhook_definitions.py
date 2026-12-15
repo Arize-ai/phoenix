@@ -1,15 +1,17 @@
 """Webhook declarations for the `webhooks` section of the OpenAPI schema."""
 
 import inspect
-from typing import Callable, get_args
+from copy import deepcopy
+from typing import Any, Callable, get_args
 
 from fastapi import APIRouter, Response
 
 from phoenix.server.api.events.event_payloads import EVENT_PAYLOAD_MODELS, EventEnvelope
+from phoenix.server.api.events.event_types import EventType
 
 
-def list_event_types(payload_model: type[EventEnvelope]) -> tuple[str, ...]:
-    """Return the event types a payload model carries, such as ``project.created``."""
+def list_event_types(payload_model: type[EventEnvelope]) -> tuple[EventType, ...]:
+    """Return the event types a payload model carries, such as `EventType.PROJECT_CREATED`."""
     return get_args(payload_model.model_fields["type"].annotation)
 
 
@@ -21,13 +23,15 @@ def create_webhooks_router() -> APIRouter:
     router = APIRouter(tags=["webhooks"])
     for payload_model in EVENT_PAYLOAD_MODELS:
         for event_type in list_event_types(payload_model):
-            resource, action = event_type.split(".")
             router.add_api_route(
-                path=event_type,
+                path=event_type.value,
                 endpoint=_create_receiver_endpoint(payload_model),
                 methods=["POST"],
-                operation_id=_convert_to_camel_case(f"{resource}_{action}"),
-                summary=f"{resource.replace('_', ' ').capitalize()} {action}",
+                operation_id=_convert_to_camel_case(event_type.name),
+                summary=(
+                    f"{event_type.resource.value.replace('_', ' ').capitalize()} "
+                    f"{event_type.action.value}"
+                ),
                 response_class=Response,
                 response_description="Return any 2xx status to acknowledge the event.",
                 # Declaring a default response stops FastAPI from adding its own 422
@@ -40,6 +44,30 @@ def create_webhooks_router() -> APIRouter:
                 },
             )
     return router
+
+
+def restrict_webhook_payloads_to_their_event_type(
+    *, openapi_schema: dict[str, Any]
+) -> dict[str, Any]:
+    """Return a copy of the schema in which each webhook's payload allows only its own type.
+
+    A payload model covers every action on its resource, so on its own the `project.created`
+    webhook would also accept a `type` of `project.deleted`.
+    """
+    result = deepcopy(openapi_schema)
+    for event_type_value, operations in result.get("webhooks", {}).items():
+        content = operations["post"]["requestBody"]["content"]["application/json"]
+        content["schema"] = {
+            "allOf": [
+                content["schema"],
+                {
+                    "type": "object",
+                    "properties": {"type": {"const": event_type_value}},
+                    "required": ["type"],
+                },
+            ]
+        }
+    return result
 
 
 def _create_receiver_endpoint(payload_model: type[EventEnvelope]) -> Callable[..., None]:
@@ -59,6 +87,6 @@ def _create_receiver_endpoint(payload_model: type[EventEnvelope]) -> Callable[..
     return receive_event
 
 
-def _convert_to_camel_case(snake_case: str) -> str:
-    first_word, *other_words = snake_case.split("_")
+def _convert_to_camel_case(screaming_snake_case: str) -> str:
+    first_word, *other_words = screaming_snake_case.lower().split("_")
     return first_word + "".join(word.capitalize() for word in other_words)

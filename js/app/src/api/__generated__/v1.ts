@@ -19882,7 +19882,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvent"];
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.created";
+                };
             };
         };
         responses: {
@@ -19911,7 +19914,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvent"];
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.updated";
+                };
             };
         };
         responses: {
@@ -19940,7 +19946,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvent"];
+                "application/json": components["schemas"]["ProjectEvent"] & {
+                    /** @constant */
+                    type: "project.deleted";
+                };
             };
         };
         responses: {
@@ -19969,7 +19978,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvent"];
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.created";
+                };
             };
         };
         responses: {
@@ -19998,7 +20010,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvent"];
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.updated";
+                };
             };
         };
         responses: {
@@ -20027,7 +20042,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvent"];
+                "application/json": components["schemas"]["DatasetEvent"] & {
+                    /** @constant */
+                    type: "dataset.deleted";
+                };
             };
         };
         responses: {
@@ -20056,7 +20074,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetVersionEvent"];
+                "application/json": components["schemas"]["DatasetVersionEvent"] & {
+                    /** @constant */
+                    type: "dataset_version.created";
+                };
             };
         };
         responses: {
@@ -20085,7 +20106,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExperimentEvent"];
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.created";
+                };
             };
         };
         responses: {
@@ -20114,7 +20138,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExperimentEvent"];
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.updated";
+                };
             };
         };
         responses: {
@@ -20143,7 +20170,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExperimentEvent"];
+                "application/json": components["schemas"]["ExperimentEvent"] & {
+                    /** @constant */
+                    type: "experiment.deleted";
+                };
             };
         };
         responses: {
@@ -20172,7 +20202,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptEvent"];
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.created";
+                };
             };
         };
         responses: {
@@ -20201,7 +20234,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptEvent"];
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.updated";
+                };
             };
         };
         responses: {
@@ -20230,7 +20266,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptEvent"];
+                "application/json": components["schemas"]["PromptEvent"] & {
+                    /** @constant */
+                    type: "prompt.deleted";
+                };
             };
         };
         responses: {
@@ -20259,7 +20298,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptVersionEvent"];
+                "application/json": components["schemas"]["PromptVersionEvent"] & {
+                    /** @constant */
+                    type: "prompt_version.created";
+                };
             };
         };
         responses: {
@@ -20288,7 +20330,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptVersionTagEvent"];
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.created";
+                };
             };
         };
         responses: {
@@ -20317,7 +20362,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptVersionTagEvent"];
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.updated";
+                };
             };
         };
         responses: {
@@ -20346,7 +20394,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PromptVersionTagEvent"];
+                "application/json": components["schemas"]["PromptVersionTagEvent"] & {
+                    /** @constant */
+                    type: "prompt_version_tag.deleted";
+                };
             };
         };
         responses: {
@@ -20375,7 +20426,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionEvent"];
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.created";
+                };
             };
         };
         responses: {
@@ -20404,7 +20458,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionEvent"];
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.updated";
+                };
             };
         };
         responses: {
@@ -20433,7 +20490,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionEvent"];
+                "application/json": components["schemas"]["DecisionEvent"] & {
+                    /** @constant */
+                    type: "decision.deleted";
+                };
             };
         };
         responses: {
@@ -20462,7 +20522,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionVersionEvent"];
+                "application/json": components["schemas"]["DecisionVersionEvent"] & {
+                    /** @constant */
+                    type: "decision_version.created";
+                };
             };
         };
         responses: {
@@ -20491,7 +20554,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.created";
+                };
             };
         };
         responses: {
@@ -20520,7 +20586,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.updated";
+                };
             };
         };
         responses: {
@@ -20549,7 +20618,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DecisionVersionTagEvent"];
+                "application/json": components["schemas"]["DecisionVersionTagEvent"] & {
+                    /** @constant */
+                    type: "decision_version_tag.deleted";
+                };
             };
         };
         responses: {
@@ -20578,7 +20650,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EvaluatorEvent"];
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.created";
+                };
             };
         };
         responses: {
@@ -20607,7 +20682,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EvaluatorEvent"];
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.updated";
+                };
             };
         };
         responses: {
@@ -20636,7 +20714,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EvaluatorEvent"];
+                "application/json": components["schemas"]["EvaluatorEvent"] & {
+                    /** @constant */
+                    type: "evaluator.deleted";
+                };
             };
         };
         responses: {
@@ -20665,7 +20746,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.created";
+                };
             };
         };
         responses: {
@@ -20694,7 +20778,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.updated";
+                };
             };
         };
         responses: {
@@ -20723,7 +20810,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProjectEvaluatorEvent"];
+                "application/json": components["schemas"]["ProjectEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "project_evaluator.deleted";
+                };
             };
         };
         responses: {
@@ -20752,7 +20842,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.created";
+                };
             };
         };
         responses: {
@@ -20781,7 +20874,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.updated";
+                };
             };
         };
         responses: {
@@ -20810,7 +20906,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DatasetEvaluatorEvent"];
+                "application/json": components["schemas"]["DatasetEvaluatorEvent"] & {
+                    /** @constant */
+                    type: "dataset_evaluator.deleted";
+                };
             };
         };
         responses: {
@@ -20839,7 +20938,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AnnotationConfigEvent"];
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.created";
+                };
             };
         };
         responses: {
@@ -20868,7 +20970,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AnnotationConfigEvent"];
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.updated";
+                };
             };
         };
         responses: {
@@ -20897,7 +21002,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AnnotationConfigEvent"];
+                "application/json": components["schemas"]["AnnotationConfigEvent"] & {
+                    /** @constant */
+                    type: "annotation_config.deleted";
+                };
             };
         };
         responses: {
@@ -20926,7 +21034,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserEvent"];
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.created";
+                };
             };
         };
         responses: {
@@ -20955,7 +21066,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserEvent"];
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.updated";
+                };
             };
         };
         responses: {
@@ -20984,7 +21098,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserEvent"];
+                "application/json": components["schemas"]["UserEvent"] & {
+                    /** @constant */
+                    type: "user.deleted";
+                };
             };
         };
         responses: {
@@ -21013,7 +21130,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserApiKeyEvent"];
+                "application/json": components["schemas"]["UserApiKeyEvent"] & {
+                    /** @constant */
+                    type: "user_api_key.created";
+                };
             };
         };
         responses: {
@@ -21042,7 +21162,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserApiKeyEvent"];
+                "application/json": components["schemas"]["UserApiKeyEvent"] & {
+                    /** @constant */
+                    type: "user_api_key.deleted";
+                };
             };
         };
         responses: {
@@ -21071,7 +21194,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SystemApiKeyEvent"];
+                "application/json": components["schemas"]["SystemApiKeyEvent"] & {
+                    /** @constant */
+                    type: "system_api_key.created";
+                };
             };
         };
         responses: {
@@ -21100,7 +21226,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SystemApiKeyEvent"];
+                "application/json": components["schemas"]["SystemApiKeyEvent"] & {
+                    /** @constant */
+                    type: "system_api_key.deleted";
+                };
             };
         };
         responses: {
@@ -21129,7 +21258,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomModelProviderEvent"];
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.created";
+                };
             };
         };
         responses: {
@@ -21158,7 +21290,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomModelProviderEvent"];
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.updated";
+                };
             };
         };
         responses: {
@@ -21187,7 +21322,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomModelProviderEvent"];
+                "application/json": components["schemas"]["CustomModelProviderEvent"] & {
+                    /** @constant */
+                    type: "custom_model_provider.deleted";
+                };
             };
         };
         responses: {
@@ -21216,7 +21354,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SandboxConfigEvent"];
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.created";
+                };
             };
         };
         responses: {
@@ -21245,7 +21386,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SandboxConfigEvent"];
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.updated";
+                };
             };
         };
         responses: {
@@ -21274,7 +21418,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SandboxConfigEvent"];
+                "application/json": components["schemas"]["SandboxConfigEvent"] & {
+                    /** @constant */
+                    type: "sandbox_config.deleted";
+                };
             };
         };
         responses: {

@@ -14170,7 +14170,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14197,7 +14212,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14224,7 +14254,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14251,7 +14296,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14278,7 +14338,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14305,7 +14380,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14332,7 +14422,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetVersionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_version.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14359,7 +14464,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExperimentEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14386,7 +14506,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExperimentEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14413,7 +14548,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExperimentEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ExperimentEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "experiment.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14440,7 +14590,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14467,7 +14632,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14494,7 +14674,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14521,7 +14716,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptVersionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14548,7 +14758,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14575,7 +14800,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14602,7 +14842,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PromptVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PromptVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "prompt_version_tag.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14629,7 +14884,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14656,7 +14926,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14683,7 +14968,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14710,7 +15010,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionVersionEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14737,7 +15052,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14764,7 +15094,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14791,7 +15136,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DecisionVersionTagEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "decision_version_tag.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14818,7 +15178,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14845,7 +15220,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14872,7 +15262,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "evaluator.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14899,7 +15304,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14926,7 +15346,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14953,7 +15388,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "project_evaluator.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -14980,7 +15430,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15007,7 +15472,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15034,7 +15514,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DatasetEvaluatorEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "dataset_evaluator.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15061,7 +15556,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnotationConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15088,7 +15598,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnotationConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15115,7 +15640,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AnnotationConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/AnnotationConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "annotation_config.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15142,7 +15682,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15169,7 +15724,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15196,7 +15766,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15223,7 +15808,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserApiKeyEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user_api_key.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15250,7 +15850,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UserApiKeyEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/UserApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "user_api_key.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15277,7 +15892,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SystemApiKeyEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SystemApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "system_api_key.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15304,7 +15934,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SystemApiKeyEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SystemApiKeyEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "system_api_key.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15331,7 +15976,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomModelProviderEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15358,7 +16018,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomModelProviderEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15385,7 +16060,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomModelProviderEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/CustomModelProviderEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "custom_model_provider.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15412,7 +16102,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SandboxConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.created"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15439,7 +16144,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SandboxConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.updated"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -15466,7 +16186,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SandboxConfigEvent"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SandboxConfigEvent"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "sandbox_config.deleted"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                ]
               }
             }
           },
