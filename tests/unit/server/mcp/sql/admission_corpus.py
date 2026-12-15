@@ -29,11 +29,6 @@ CASES: tuple[AdmissionCase, ...] = (
         note="a quoted EXTRACT field can become bare SQL when rendered",
     ),
     AdmissionCase(
-        sql="SELECT date_part('epoch (SELECT 1)', start_time) FROM spans",
-        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
-        note="date_part normalizes its first argument to an EXTRACT field",
-    ),
-    AdmissionCase(
         sql='SELECT CAST(1 AS VARCHAR("10 (SELECT 1)"))',
         expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
         note="a quoted type modifier can become bare SQL when rendered",

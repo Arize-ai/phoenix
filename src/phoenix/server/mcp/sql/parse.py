@@ -1372,13 +1372,6 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
             )
-        if isinstance(node, exp.Extract) and not (
-            isinstance(node.this, (exp.Var, exp.Literal))
-            and re.fullmatch(r"[A-Za-z_]+", node.this.name)
-        ):
-            return AdmissionResult(
-                AdmissionOutcome.UNSUPPORTED_SYNTAX, "EXTRACT requires a single date field."
-            )
         if isinstance(node, exp.DataTypeParam) and not (
             isinstance(node.this, exp.Literal)
             and not node.this.is_string

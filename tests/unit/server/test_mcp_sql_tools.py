@@ -191,17 +191,10 @@ async def test_execute_sql_returns_failures_as_data(analytics_mcp: FastMCP) -> N
 
 
 @pytest.mark.postgres_only
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "SELECT EXTRACT('epoch (SELECT 1)' FROM CURRENT_TIMESTAMP)",
-        "SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
-    ],
-)
-async def test_execute_sql_refuses_sql_in_syntax_arguments(
-    analytics_mcp: FastMCP, sql: str
-) -> None:
-    result = await analytics_mcp.call_tool("executeSql", {"sql": sql})
+async def test_execute_sql_refuses_sql_in_syntax_arguments(analytics_mcp: FastMCP) -> None:
+    result = await analytics_mcp.call_tool(
+        "executeSql", {"sql": "SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))"}
+    )
     assert result.structured_content is not None
     assert result.structured_content.keys() == {"error"}
     error = result.structured_content["error"]
