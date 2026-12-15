@@ -58,28 +58,43 @@ async function getUserEmails({
 }: {
   page: Page;
   baseURL: string;
-}) {
-  const response = await page.request.post(`${baseURL}/graphql`, {
-    data: {
-      // Explicit null removes the default 50-user limit for reused test servers.
-      query: `query AuthSetupUsers {
-        users(first: null) {
-          edges {
-            node {
-              email
-            }
+}): Promise<Set<string | null>> {
+  const emails = new Set<string | null>();
+  let after: string | null = null;
+  while (true) {
+    const response = await page.request.post(`${baseURL}/graphql`, {
+      data: {
+        query: `query AuthSetupUsers($after: String) {
+          users(first: 1000, after: $after) {
+            edges { node { email } }
+            pageInfo { hasNextPage endCursor }
           }
-        }
-      }`,
-    },
-  });
-  expect(response.ok()).toBe(true);
-  const result = (await response.json()) as {
-    data: { users: { edges: { node: { email: string | null } }[] } };
-    errors?: { message: string }[];
-  };
-  expect(result.errors).toBeUndefined();
-  return new Set(result.data.users.edges.map(({ node }) => node.email));
+        }`,
+        variables: { after },
+      },
+    });
+    expect(response.ok()).toBe(true);
+    const result = (await response.json()) as {
+      data: {
+        users: {
+          edges: { node: { email: string | null } }[];
+          pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        };
+      };
+      errors?: { message: string }[];
+    };
+    expect(result.errors).toBeUndefined();
+    const { edges, pageInfo } = result.data.users;
+    for (const { node } of edges) {
+      emails.add(node.email);
+    }
+    if (!pageInfo.hasNextPage) {
+      return emails;
+    }
+    expect(pageInfo.endCursor).toBeTruthy();
+    expect(pageInfo.endCursor).not.toBe(after);
+    after = pageInfo.endCursor;
+  }
 }
 
 async function resetDefaultPasswordAndReLogin({

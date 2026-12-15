@@ -142,6 +142,7 @@ jobs:
               - "scripts/ci/test_skill_typescript_examples.py"
               - "scripts/ci/test_skill_lint.py"
             relay_queries:
+              - "scripts/ci/test_relay_node_limit.py"
               - "js/app/**/__generated__/*.graphql.ts"
               - "js/app/schema.graphql"
             harbor_graphql:
@@ -404,8 +405,7 @@ jobs:
         run: make schema-graphql
       - run: git diff --exit-code
       - name: Check Relay queries against the GraphQL node limit
-        if: needs.changes.outputs.relay_queries == 'true'
-        run: uv run pytest -q tests/unit/server/api/test_node_limit.py::test_generated_relay_queries_fit_node_budget
+        run: uv run pytest -q scripts/ci/test_relay_node_limit.py
 
   codegen-harbor-graphql:
     name: Compile Harbor GraphQL Queries

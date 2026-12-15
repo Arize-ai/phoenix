@@ -123,6 +123,12 @@ def _get_page_size(*, field: GraphQLField, selection: FieldNode, values: dict[st
         if argument is None:
             continue
         size = arguments.get(name, Undefined)
+        if isinstance(size, float) and size.is_integer():
+            size = int(size)
+        if size is not None and size is not Undefined and type(size) is not int:
+            # GraphQL rejects invalid Int variables before resolving any fields.
+            # Preserve its coercion error, including the variable name and location.
+            return 0
         if size is Undefined:
             default = argument.default
             if default is None:
@@ -131,10 +137,8 @@ def _get_page_size(*, field: GraphQLField, selection: FieldNode, values: dict[st
                 size = value_from_ast_untyped(default.literal)
             else:
                 size = default.value
-        if isinstance(size, float) and size.is_integer():
-            size = int(size)
-        if isinstance(size, int) and size > 0:
+        if isinstance(size, int) and size >= 0:
             sizes.append(size)
     if not sizes:
-        raise GraphQLError("Provide a positive first or last page size.")
+        raise GraphQLError("Provide a non-negative first or last page size.", nodes=[selection])
     return max(sizes)

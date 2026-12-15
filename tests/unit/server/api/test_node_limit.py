@@ -1,12 +1,8 @@
-import json
-import re
-from pathlib import Path
-
 import pytest
 from fastapi import FastAPI
-from graphql import GraphQLError, build_schema, get_operation_ast, parse
+from graphql import GraphQLError, parse
 
-from phoenix.server.api.extensions.node_limit import MAX_PAGINATED_NODES, estimate_paginated_nodes
+from phoenix.server.api.extensions.node_limit import estimate_paginated_nodes
 from phoenix.server.api.graphql_execute import execute_operation
 from tests.unit.graphql import AsyncGraphQLClient
 
@@ -57,6 +53,7 @@ async def test_internal_execution_checks_only_the_selected_operation(app: FastAP
     ("query", "expected"),
     [
         (_QUERY, 550),
+        ("{ projects(first: 0) { __typename } }", 0),
         ("{ projects { __typename } }", 50),
         ("query Test($size: Int) { projects(first: $size) { __typename } }", 50),
         ("{ projects(first: null, last: 80) { __typename } }", 80),
@@ -81,42 +78,26 @@ def test_count_paginated_nodes(app: FastAPI, query: str, expected: int) -> None:
 
 
 def test_explicit_null_cannot_remove_the_only_bound(app: FastAPI) -> None:
-    with pytest.raises(GraphQLError, match="positive first or last"):
+    with pytest.raises(GraphQLError, match="non-negative first or last") as error:
         estimate_paginated_nodes(
             schema=app.state.graphql_schema._schema,
             document=parse(_QUERY),
             operation_name=None,
             variables={"count": None},
         )
+    assert error.value.locations == [(3, 3)]
 
 
-def test_generated_relay_queries_fit_node_budget() -> None:
-    app_dir = Path(__file__).resolve().parents[4] / "js" / "app"
-    schema = build_schema((app_dir / "schema.graphql").read_text())
-    num_queries = 0
-    for path in app_dir.glob("src/**/__generated__/*.graphql.ts"):
-        source = path.read_text()
-        if '"operationKind": "query"' not in source:
-            continue
-        num_queries += 1
-        match = re.search(r'"text": (".*")', source)
-        assert match, path
-        query = json.loads(match.group(1))
-        document = parse(query)
-        # Relay supplies some sizes only at runtime. Exercise declared defaults
-        # and a large-page scenario matching the largest literal in the UI.
-        operation = get_operation_ast(document)
-        assert operation is not None, path
-        defaults = {
-            definition.variable.name.value
-            for definition in operation.variable_definitions or ()
-            if definition.default_value is not None
-        }
-        names = set(re.findall(r"(?:first|last): \$(\w+)", query))
-        for size in (100, 1000):
-            variables = {name: size for name in names if size == 1000 or name not in defaults}
-            num_nodes = estimate_paginated_nodes(
-                schema=schema, document=document, operation_name=None, variables=variables
-            )
-            assert num_nodes <= MAX_PAGINATED_NODES, (path.name, variables, num_nodes)
-    assert num_queries > 0
+async def test_zero_page_returns_no_edges(gql_client: AsyncGraphQLClient) -> None:
+    result = await gql_client.execute(_QUERY, variables={"count": 0})
+    assert not result.errors
+    assert result.data == {"projects": {"edges": []}}
+
+
+async def test_invalid_variable_keeps_graphql_error(
+    gql_client: AsyncGraphQLClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHOENIX_MASK_INTERNAL_SERVER_ERRORS", "false")
+    result = await gql_client.execute(_QUERY, variables={"count": "100"})
+    assert result.data is None
+    assert "Int cannot represent" in result.errors[0].message
