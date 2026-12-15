@@ -97,6 +97,8 @@ Load these skills before writing code in affected areas, and read the references
 
 Use release-triggering commit types such as `feat` and `fix` only for shipped, user-facing changes; use `chore` for internal work such as Factory automation.
 
+The Phoenix GraphQL API has no backward compatibility guarantee. Changes to GraphQL alone generally do not warrant a breaking-change marker (`!`) in the PR title. Update affected in-repo callers in the same PR.
+
 Review runs these steps on every PR. Run them first so review finds only what they can't:
 
 1. Rebase on `main` (or applicable base branch for stacked work), and drop any commits that are already there.
