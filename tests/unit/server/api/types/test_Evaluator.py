@@ -2,7 +2,7 @@ import contextlib
 import re
 from datetime import datetime, timedelta, timezone
 from secrets import token_hex
-from typing import Any, AsyncIterator, Optional
+from typing import Any, AsyncIterator, Optional, Sequence, Union
 from unittest.mock import patch
 
 import httpx2
@@ -3827,3 +3827,348 @@ class TestProjectEvaluatorAnnotationScoreMetricsMultiOutput:
             assert metrics["summary"] is None
             assert metrics["previousSummary"] is None
             assert [bin["meanScore"] for bin in metrics["series"]] == [None]
+
+
+class TestProjectEvaluatorEvaluations:
+    _QUERY = """query ($id: ID!, $timeRange: TimeRange!, $first: Int!, $after: String) {
+        node(id: $id) {
+            ... on ProjectEvaluator {
+                evaluations(timeRange: $timeRange, first: $first, after: $after) {
+                    pageInfo { hasNextPage endCursor }
+                    edges {
+                        node {
+                            id
+                            startTime
+                            target {
+                                __typename
+                                ... on Span { id }
+                                ... on Trace { id }
+                                ... on ProjectSession { id }
+                            }
+                            results { name label score explanation }
+                            evaluatorTrace { id }
+                        }
+                    }
+                }
+            }
+        }
+    }"""
+    _START = datetime(2024, 6, 10, tzinfo=timezone.utc)
+
+    @staticmethod
+    async def _add_project_evaluator(
+        session: Any,
+        *,
+        evaluation_target: models.EvaluationTarget,
+        output_config_names: Sequence[str] = ("verdict",),
+    ) -> models.ProjectEvaluator:
+        project = models.Project(name=f"project-{token_hex(4)}")
+        evaluator = models.BuiltinEvaluator(
+            name=Identifier(f"evaluator-{token_hex(4)}"),
+            kind="BUILTIN",
+            key=token_hex(8),
+            input_schema={},
+            output_configs=[
+                CategoricalOutputConfig(
+                    type="CATEGORICAL",
+                    name=name,
+                    optimization_direction=OptimizationDirection.MAXIMIZE,
+                    values=[
+                        CategoricalAnnotationValue(label="pass", score=1.0),
+                        CategoricalAnnotationValue(label="fail", score=0.0),
+                    ],
+                )
+                for name in output_config_names
+            ],
+        )
+        session.add_all([project, evaluator])
+        await session.flush()
+        project_evaluator = models.ProjectEvaluator(
+            trace_project=models.Project(name=f"project-evaluator-{token_hex(12)}"),
+            project_id=project.id,
+            evaluator_id=evaluator.id,
+            name=Identifier("quality"),
+            evaluation_target=evaluation_target,
+            filter_condition="",
+            sampling_rate=1.0,
+        )
+        session.add(project_evaluator)
+        await session.flush()
+        return project_evaluator
+
+    @staticmethod
+    def _span_annotation(
+        span: models.Span,
+        *,
+        label: str,
+        name: str = "quality",
+        identifier: str = "",
+        metadata: Optional[dict[str, Any]] = None,
+        updated_at: Optional[datetime] = None,
+    ) -> models.SpanAnnotation:
+        annotation = models.SpanAnnotation(
+            span_rowid=span.id,
+            name=name,
+            label=label,
+            score=1.0 if label == "pass" else 0.0,
+            explanation=f"{label} because",
+            annotator_kind="LLM",
+            source="API",
+            metadata_=metadata or {},
+            identifier=identifier,
+        )
+        if updated_at is not None:
+            annotation.updated_at = updated_at
+        return annotation
+
+    async def _query(
+        self,
+        gql_client: AsyncGraphQLClient,
+        project_evaluator_id: int,
+        *,
+        first: int = 10,
+        after: Optional[str] = None,
+        end: Optional[datetime] = None,
+    ) -> dict[str, Any]:
+        response = await gql_client.execute(
+            self._QUERY,
+            variables={
+                "id": str(GlobalID("ProjectEvaluator", str(project_evaluator_id))),
+                "timeRange": {
+                    "start": self._START.isoformat(),
+                    "end": (end or self._START + timedelta(days=1)).isoformat(),
+                },
+                "first": first,
+                "after": after,
+            },
+        )
+        assert not response.errors and response.data
+        evaluations: dict[str, Any] = response.data["node"]["evaluations"]
+        return evaluations
+
+    async def test_lists_evaluated_targets_newest_first_by_trace_start_across_pages(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(session, evaluation_target="SPAN")
+            project = await session.get(models.Project, project_evaluator.project_id)
+            assert project is not None
+            early_trace = await _add_trace(session, project, start_time=self._START)
+            late_trace = await _add_trace(
+                session, project, start_time=self._START + timedelta(hours=2)
+            )
+            outside_trace = await _add_trace(
+                session, project, start_time=self._START - timedelta(hours=1)
+            )
+            early_span = await _add_span(session, early_trace)
+            late_spans = [await _add_span(session, late_trace) for _ in range(2)]
+            outside_span = await _add_span(session, outside_trace)
+            session.add_all(
+                [
+                    self._span_annotation(early_span, label="pass"),
+                    *(self._span_annotation(span, label="fail") for span in late_spans),
+                    self._span_annotation(outside_span, label="pass"),
+                ]
+            )
+            await session.flush()
+
+        pages = [await self._query(gql_client, project_evaluator.id, first=1)]
+        while pages[-1]["pageInfo"]["hasNextPage"]:
+            assert len(pages) < 4
+            pages.append(
+                await self._query(
+                    gql_client,
+                    project_evaluator.id,
+                    first=1,
+                    after=pages[-1]["pageInfo"]["endCursor"],
+                )
+            )
+
+        nodes = [edge["node"] for page in pages for edge in page["edges"]]
+        assert [node["target"]["id"] for node in nodes] == [
+            str(GlobalID("Span", str(span.id)))
+            for span in sorted(late_spans, key=lambda span: span.id, reverse=True) + [early_span]
+        ]
+        assert [node["results"][0]["label"] for node in nodes] == ["fail", "fail", "pass"]
+        assert datetime.fromisoformat(nodes[-1]["startTime"]) == self._START
+
+    async def test_returns_the_latest_result_per_name_with_the_primary_first(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(
+                session,
+                evaluation_target="SPAN",
+                output_config_names=("depth", "clarity"),
+            )
+            project = await session.get(models.Project, project_evaluator.project_id)
+            assert project is not None
+            trace = await _add_trace(session, project, start_time=self._START)
+            span = await _add_span(session, trace)
+            session.add_all(
+                [
+                    self._span_annotation(span, name="quality.clarity", label="pass"),
+                    self._span_annotation(
+                        span,
+                        name="quality.depth",
+                        label="pass",
+                        identifier="old",
+                        updated_at=self._START,
+                    ),
+                    self._span_annotation(
+                        span,
+                        name="quality.depth",
+                        label="fail",
+                        identifier="new",
+                        updated_at=self._START + timedelta(hours=1),
+                    ),
+                ]
+            )
+            await session.flush()
+
+        evaluations = await self._query(gql_client, project_evaluator.id)
+
+        [edge] = evaluations["edges"]
+        assert [(result["name"], result["label"]) for result in edge["node"]["results"]] == [
+            ("quality.depth", "fail"),
+            ("quality.clarity", "pass"),
+        ]
+
+    async def test_evaluator_trace_is_read_only_from_the_evaluator_trace_project(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(session, evaluation_target="SPAN")
+            project = await session.get(models.Project, project_evaluator.project_id)
+            trace_project = await session.get(models.Project, project_evaluator.trace_project_id)
+            assert project is not None and trace_project is not None
+            evaluator_trace = await _add_trace(session, trace_project)
+            unrelated_trace = await _add_trace(session, project)
+            traced_span = await _add_span(
+                session, await _add_trace(session, project, start_time=self._START)
+            )
+            misattributed_span = await _add_span(
+                session,
+                await _add_trace(session, project, start_time=self._START + timedelta(hours=1)),
+            )
+            session.add_all(
+                [
+                    self._span_annotation(
+                        traced_span,
+                        label="pass",
+                        metadata={"phoenix.evaluator_trace_id": evaluator_trace.trace_id},
+                    ),
+                    self._span_annotation(
+                        misattributed_span,
+                        label="pass",
+                        metadata={"phoenix.evaluator_trace_id": unrelated_trace.trace_id},
+                    ),
+                ]
+            )
+            await session.flush()
+
+        evaluations = await self._query(gql_client, project_evaluator.id)
+
+        assert [edge["node"]["evaluatorTrace"] for edge in evaluations["edges"]] == [
+            None,
+            {"id": str(GlobalID("Trace", str(evaluator_trace.id)))},
+        ]
+
+    async def test_an_evaluation_resolves_by_node_id_only_when_its_target_has_a_result(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(session, evaluation_target="SPAN")
+            project = await session.get(models.Project, project_evaluator.project_id)
+            assert project is not None
+            trace = await _add_trace(session, project, start_time=self._START)
+            evaluated_span = await _add_span(session, trace)
+            unevaluated_span = await _add_span(session, trace)
+            session.add(self._span_annotation(evaluated_span, label="pass"))
+            await session.flush()
+        [edge] = (await self._query(gql_client, project_evaluator.id))["edges"]
+        query = """query ($id: ID!) {
+            node(id: $id) {
+                ... on ProjectEvaluatorEvaluation {
+                    target { ... on Span { id } }
+                    results { label }
+                }
+            }
+        }"""
+
+        found = await gql_client.execute(query, variables={"id": edge["node"]["id"]})
+        missing = await gql_client.execute(
+            query,
+            variables={
+                "id": str(
+                    GlobalID(
+                        "ProjectEvaluatorEvaluation",
+                        f"{project_evaluator.id}_{unevaluated_span.id}",
+                    )
+                )
+            },
+        )
+
+        assert not found.errors and found.data
+        assert found.data["node"] == {
+            "target": {"id": str(GlobalID("Span", str(evaluated_span.id)))},
+            "results": [{"label": "pass"}],
+        }
+        assert missing.errors and "Unknown evaluation" in missing.errors[0].message
+
+    @pytest.mark.parametrize("evaluation_target", ["TRACE", "SESSION"])
+    async def test_trace_and_session_evaluations_resolve_their_target(
+        self,
+        db: DbSessionFactory,
+        gql_client: AsyncGraphQLClient,
+        evaluation_target: models.EvaluationTarget,
+    ) -> None:
+        async with db() as session:
+            project_evaluator = await self._add_project_evaluator(
+                session, evaluation_target=evaluation_target
+            )
+            project = await session.get(models.Project, project_evaluator.project_id)
+            assert project is not None
+            project_session = models.ProjectSession(
+                session_id=token_hex(4),
+                project_id=project.id,
+                start_time=self._START,
+                end_time=self._START,
+            )
+            session.add(project_session)
+            await session.flush()
+            trace = await _add_trace(session, project, project_session, start_time=self._START)
+            annotation: Union[models.TraceAnnotation, models.ProjectSessionAnnotation]
+            common: dict[str, Any] = dict(
+                name="quality",
+                label="pass",
+                score=1.0,
+                explanation=None,
+                annotator_kind="LLM",
+                source="API",
+                metadata_={},
+            )
+            if evaluation_target == "TRACE":
+                annotation = models.TraceAnnotation(trace_rowid=trace.id, **common)
+                expected_target = GlobalID("Trace", str(trace.id))
+            else:
+                annotation = models.ProjectSessionAnnotation(
+                    project_session_id=project_session.id, **common
+                )
+                expected_target = GlobalID("ProjectSession", str(project_session.id))
+            session.add(annotation)
+            await session.flush()
+
+        evaluations = await self._query(gql_client, project_evaluator.id)
+
+        [edge] = evaluations["edges"]
+        assert edge["node"]["target"]["id"] == str(expected_target)
+        assert [result["label"] for result in edge["node"]["results"]] == ["pass"]
