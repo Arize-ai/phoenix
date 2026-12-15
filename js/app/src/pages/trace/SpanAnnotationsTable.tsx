@@ -140,6 +140,7 @@ function AnnotationsTable({
             {row.original.evaluatorTrace ? (
               <EvaluatorTraceLinkButton
                 evaluatorTrace={row.original.evaluatorTrace}
+                showTooltip
               />
             ) : null}
             <SpanAnnotationDeleteButton
