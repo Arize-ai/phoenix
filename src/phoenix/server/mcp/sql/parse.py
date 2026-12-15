@@ -12,6 +12,7 @@ from typing import Any, Optional
 from sqlglot import Dialect, TokenType, exp, parse_one
 from sqlglot.errors import ErrorLevel, ParseError, SqlglotError, UnsupportedError
 from sqlglot.optimizer.scope import build_scope
+from sqlglot.parsers.sqlite import SQLITE_NOW
 
 from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
@@ -160,6 +161,7 @@ def parse_sql(sql: str, *, dialect: SupportedSQLDialectName) -> exp.Expression:
     repaired = _rewrite_sqlite_interval_arithmetic(repaired, dialect=dialect)
     repaired = _rewrite_sqlite_ilike(repaired, dialect=dialect)
     repaired = _repair_sqlite_time_trunc(repaired, dialect=dialect)
+    repaired = _repair_sqlite_scalar_calls(repaired, dialect=dialect)
     return _fold_unquoted_identifiers(repaired, dialect=dialect)
 
 
@@ -667,6 +669,43 @@ def _repair_sqlite_time_trunc(
         name = unit.name
         literal = exp.Literal.number(name) if name.isdigit() else exp.Literal.string(name.lower())
         node.replace(exp.Anonymous(this="time_trunc", expressions=[node.this.copy(), literal]))
+    return root
+
+
+def _repair_sqlite_scalar_calls(
+    root: exp.Expression, *, dialect: SupportedSQLDialectName
+) -> exp.Expression:
+    """Rebuild SQLite's ``date(t, modifier)``, ``'now'`` and scalar ``max``/``min``
+    as ``Date``, a literal and ``Max``/``Min``.
+
+    The parser models them as ``Anonymous``, ``AtTimeZone`` and
+    ``Greatest``/``Least``, which admission refuses. The rebuilt nodes render
+    as the same calls.
+    """
+    if dialect != "sqlite":
+        return root
+    for node in reversed(list(root.walk())):
+        if (
+            isinstance(node, exp.Anonymous)
+            and node.name.casefold() == "date"
+            and len(node.expressions) > 1
+        ):
+            this, zone, *modifiers = [argument.copy() for argument in node.expressions]
+            node.replace(exp.Date(this=this, zone=zone, expressions=modifiers))
+        elif isinstance(node, (exp.Greatest, exp.Least)) and not node.args.get("ignore_nulls"):
+            aggregate = exp.Max if isinstance(node, exp.Greatest) else exp.Min
+            node.replace(
+                aggregate(
+                    this=node.this.copy(),
+                    expressions=[argument.copy() for argument in node.expressions],
+                )
+            )
+        elif node == SQLITE_NOW and node.arg_key == "this":
+            now = exp.Literal.string("now")
+            if isinstance(node.parent, exp.Date):
+                node.replace(now)
+            elif isinstance(node.parent, exp.TimeToStr):
+                node.replace(exp.TsOrDsToTimestamp(this=now))
     return root
 
 
@@ -3342,8 +3381,11 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
     # near the parser's recursion limit (about 38 calls around `latency_ms`)
     # cannot be reparsed and is refused.
     try:
-        reparsed = _repair_lambda_json_accessor(
-            _parse_statement(rendered, dialect=dialect), dialect=dialect
+        reparsed = _repair_sqlite_scalar_calls(
+            _repair_lambda_json_accessor(
+                _parse_statement(rendered, dialect=dialect), dialect=dialect
+            ),
+            dialect=dialect,
         )
     except AnalyticsSqlError as exc:
         raise AnalyticsSqlError(

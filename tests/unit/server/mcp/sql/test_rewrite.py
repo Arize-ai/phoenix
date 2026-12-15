@@ -1980,6 +1980,21 @@ def test_render_verification_accepts_syntax_the_generator_adds(
     _rewritten(sql, dialect=dialect)
 
 
+@pytest.mark.parametrize(
+    "sql,call",
+    [
+        ("SELECT date(start_time, '+1 day') FROM spans", "DATE(start_time, '+1 day')"),
+        ("SELECT date('now')", "DATE('now')"),
+        ("SELECT strftime('%Y-%m-%d', 'now')", "STRFTIME('%Y-%m-%d', 'now')"),
+        ("SELECT max(id, 0) FROM spans", "MAX(id, 0)"),
+        ("SELECT min(id, 0) FROM spans", "MIN(id, 0)"),
+    ],
+)
+def test_sqlite_scalar_calls_render_as_written(sql: str, call: str) -> None:
+    _, rendered = _rewritten(sql, dialect="sqlite")
+    assert call in rendered
+
+
 def test_sqlite_timestamp_vs_unixepoch_wraps_the_column() -> None:
     ctx, rendered = _rewritten(
         "SELECT COUNT(*) FROM spans WHERE start_time < unixepoch('now')",
