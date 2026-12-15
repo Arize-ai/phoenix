@@ -324,3 +324,43 @@ async def test_async_log_trace_annotations_dataframe_requires_name_and_annotator
         client = AsyncClient(http_client=http_client)
         with pytest.raises(ValueError, match=expected_message):
             await client.traces.log_trace_annotations_dataframe(dataframe=dataframe)
+
+
+class TestTracesProjectIdentifierEncoding:
+    @pytest.mark.parametrize("bad_project", ["ok?", "run #3", "team/sub"])
+    def test_get_traces_rejects_reserved_path_chars(self, bad_project: str) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.Client(transport=transport, base_url="http://test")
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            Traces(client).get_traces(project_identifier=bad_project)
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("bad_project", ["ok?", "run #3", "team/sub"])
+    async def test_async_get_traces_rejects_reserved_path_chars(self, bad_project: str) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.AsyncClient(transport=transport, base_url="http://test")
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            await AsyncTraces(client).get_traces(project_identifier=bad_project)
+
+    def test_get_traces_percent_encodes_project_identifier(self) -> None:
+        seen_paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        Traces(client).get_traces(project_identifier="my project")
+        assert seen_paths == ["/v1/projects/my%20project/traces"]
+
+    @pytest.mark.anyio
+    async def test_async_get_traces_percent_encodes_project_identifier(self) -> None:
+        seen_paths: list[str] = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        await AsyncTraces(client).get_traces(project_identifier="my project")
+        assert seen_paths == ["/v1/projects/my%20project/traces"]

@@ -652,3 +652,120 @@ class TestGetSpansSort:
         client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
         spans = Spans(client).get_spans(project_identifier="my-project")
         assert len(spans) == 1
+
+
+class TestProjectIdentifierEncoding:
+    @pytest.mark.parametrize("bad_project", ["ok?", "run #3", "team/sub"])
+    def test_sync_methods_reject_reserved_path_chars(self, bad_project: str) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.Client(transport=transport, base_url="http://test")
+        spans_api = Spans(client)
+
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            spans_api.get_spans(project_identifier=bad_project)
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            spans_api.log_spans(project_identifier=bad_project, spans=[])
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            spans_api.get_span_annotations(span_ids=["span-1"], project_identifier=bad_project)
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            spans_api.get_span_annotations_dataframe(
+                span_ids=["span-1"], project_identifier=bad_project
+            )
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("bad_project", ["ok?", "run #3", "team/sub"])
+    async def test_async_methods_reject_reserved_path_chars(self, bad_project: str) -> None:
+        transport = httpx.MockTransport(lambda request: pytest.fail("request must not be sent"))
+        client = httpx.AsyncClient(transport=transport, base_url="http://test")
+        spans_api = AsyncSpans(client)
+
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            await spans_api.get_spans(project_identifier=bad_project)
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            await spans_api.log_spans(project_identifier=bad_project, spans=[])
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            await spans_api.get_span_annotations(
+                span_ids=["span-1"], project_identifier=bad_project
+            )
+        with pytest.raises(ValueError, match="Cannot encode string containing"):
+            await spans_api.get_span_annotations_dataframe(
+                span_ids=["span-1"], project_identifier=bad_project
+            )
+
+    def test_sync_methods_percent_encode_project_identifier(self) -> None:
+        seen_paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            if request.method == "POST":
+                return httpx.Response(200, json={"data": {"total_received": 0, "total_queued": 0}})
+            return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        spans_api = Spans(client)
+        spans_api.get_spans(project_identifier="my project")
+        spans_api.log_spans(project_identifier="my project", spans=[])
+        spans_api.get_span_annotations(span_ids=["span-1"], project_identifier="my project")
+        spans_api.get_span_annotations_dataframe(
+            span_ids=["span-1"], project_identifier="my project"
+        )
+
+        assert seen_paths == [
+            "/v1/projects/my%20project/spans",
+            "/v1/projects/my%20project/spans",
+            "/v1/projects/my%20project/span_annotations",
+            "/v1/projects/my%20project/span_annotations",
+        ]
+
+    @pytest.mark.anyio
+    async def test_async_methods_percent_encode_project_identifier(self) -> None:
+        seen_paths: list[str] = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            if request.method == "POST":
+                return httpx.Response(200, json={"data": {"total_received": 0, "total_queued": 0}})
+            return httpx.Response(200, json={"data": [], "next_cursor": None})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        spans_api = AsyncSpans(client)
+        await spans_api.get_spans(project_identifier="my project")
+        await spans_api.log_spans(project_identifier="my project", spans=[])
+        await spans_api.get_span_annotations(span_ids=["span-1"], project_identifier="my project")
+        await spans_api.get_span_annotations_dataframe(
+            span_ids=["span-1"], project_identifier="my project"
+        )
+
+        assert seen_paths == [
+            "/v1/projects/my%20project/spans",
+            "/v1/projects/my%20project/spans",
+            "/v1/projects/my%20project/span_annotations",
+            "/v1/projects/my%20project/span_annotations",
+        ]
+
+    def test_get_spans_dataframe_encodes_project_node_id(self) -> None:
+        seen_paths: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            if request.url.path.startswith("/v1/projects/"):
+                return httpx.Response(200, json={"data": {"id": "UHJvamVjdDox", "name": "default"}})
+            return httpx.Response(200, content=b"")
+
+        client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+        Spans(client).get_spans_dataframe(project_identifier="UHJvamVjdDox")
+        assert seen_paths[0] == "/v1/projects/UHJvamVjdDox"
+
+    @pytest.mark.anyio
+    async def test_async_get_spans_dataframe_encodes_project_node_id(self) -> None:
+        seen_paths: list[str] = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            seen_paths.append(request.url.raw_path.decode("ascii").split("?", 1)[0])
+            if request.url.path.startswith("/v1/projects/"):
+                return httpx.Response(200, json={"data": {"id": "UHJvamVjdDox", "name": "default"}})
+            return httpx.Response(200, content=b"")
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://test")
+        await AsyncSpans(client).get_spans_dataframe(project_identifier="UHJvamVjdDox")
+        assert seen_paths[0] == "/v1/projects/UHJvamVjdDox"

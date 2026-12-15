@@ -24,6 +24,7 @@ from phoenix.client.utils.annotation_helpers import (
     _create_trace_annotation,  # pyright: ignore[reportPrivateUsage]
     _validate_trace_annotations_dataframe,  # pyright: ignore[reportPrivateUsage]
 )
+from phoenix.client.utils.encode_path_param import encode_path_param
 from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 
 if TYPE_CHECKING:
@@ -511,7 +512,7 @@ class Traces:
                 params["cursor"] = cursor
 
             response = self._client.get(
-                url=f"v1/projects/{project_identifier}/traces",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/traces",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,
@@ -940,7 +941,7 @@ class AsyncTraces:
                 params["cursor"] = cursor
 
             response = await self._client.get(
-                url=f"v1/projects/{project_identifier}/traces",
+                url=f"v1/projects/{encode_path_param(project_identifier)}/traces",
                 params=params,
                 headers={"accept": "application/json"},
                 timeout=timeout,
