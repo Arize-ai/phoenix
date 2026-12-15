@@ -41,6 +41,7 @@ jobs:
       - run: bun run typecheck
       - name: Lint, with SafeQL checking every query against the migrated schema
         run: bun run lint
+      - run: bun run test
 
   image:
     needs: check

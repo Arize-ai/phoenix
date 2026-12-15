@@ -1,3 +1,4 @@
+import type { StateAdapter } from "chat";
 import { sql } from "./db.ts";
 
 export async function findAgentSessionId(threadId: string): Promise<string | undefined> {
@@ -26,4 +27,11 @@ export async function withSessionLock<T>(agentSessionId: string, work: () => Pro
     await tx`SELECT pg_advisory_xact_lock(hashtext(${agentSessionId}))`;
     return work();
   });
+}
+
+export async function restoreSubscriptions(state: StateAdapter): Promise<void> {
+  const sessions = await sql<{ thread_id: string }[]>`SELECT thread_id FROM sessions`;
+  for (const { thread_id } of sessions) {
+    await state.subscribe(thread_id);
+  }
 }

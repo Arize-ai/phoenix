@@ -33,7 +33,6 @@ app.get("/healthz", (c) => c.text("ok"));
 
 app.get("/readyz", async (c) => {
   try {
-    await bot.initialize();
     await sql<{ ok: number }[]>`SELECT 1 AS ok`;
   } catch (error) {
     console.error("readyz: database unreachable", error);
@@ -51,7 +50,6 @@ app.post("/webhooks/anthropic", async (c) => {
     return c.text("invalid signature", 400);
   }
   if (event.data.type === "session.status_idled") {
-    await bot.initialize();
     await settlePendingReplies(event.data.id);
   }
   return c.body(null, 204);

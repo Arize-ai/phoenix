@@ -8,10 +8,12 @@ thread is sent to the thread's agent session. The agent decides whether to answe
 answers, it calls the `reply` tool. Managed Agents then sends a webhook, and the bot posts the
 reply and returns the tool result.
 
-The `sessions` table maps each thread ID to its agent session ID. The Chat SDK's Postgres state
-adapter keeps thread subscriptions, locks and queues in `chat_state_*` tables in the same database.
-The migrations create all of these tables. The adapter runs with `autoCreateSchema: false`, so the
-service never changes the schema.
+The `sessions` table maps each thread ID to its agent session ID. Before accepting webhooks,
+Foreman restores a Chat SDK subscription for every saved thread. Users can continue those
+threads after a restart without mentioning the bot again.
+
+Run a single instance, including during rollouts. The Chat SDK keeps locks, queues and cache
+entries in memory. Replicas cannot coordinate message handling, and a crash loses queued messages.
 
 ## Layout
 
@@ -22,7 +24,7 @@ service never changes the schema.
 | `src/bot.ts` | Chat SDK setup; each platform is enabled only when its credentials are set |
 | `src/agent.ts` | Creates sessions, forwards messages, settles `reply` calls and approval pauses |
 | `src/sessions.ts` | Raw SQL for the `sessions` table, type-checked by SafeQL |
-| `db/migrations/` | dbmate migrations in raw SQL, for `sessions` and the Chat SDK's tables |
+| `db/migrations/` | dbmate migrations in raw SQL, for `sessions` |
 | `agents/foreman/` | The agent and environment, applied by Factory Sync with the rest of `factory/` |
 
 ## Development
@@ -31,6 +33,7 @@ service never changes the schema.
 bun install
 bun run typecheck
 bun run lint          # SafeQL checks each query against a throwaway, migrated Postgres
+bun run test          # checks subscription recovery against a migrated Postgres
 bun run start         # serves on PORT (default 3000)
 ```
 
@@ -56,9 +59,8 @@ schema it runs.
    `DATABASE_URL` for a role that owns the schema, on a direct (unpooled) connection. It waits for
    the database to accept connections, applies pending migrations, and exits.
 2. Run the service image with the variables in `.env.example`. Its `DATABASE_URL` needs only
-   read and write access to the tables and use of their sequences, not schema ownership. On
-   startup the Chat SDK adapter checks those privileges and fails if any are missing. The agent
-   and environment live in the factory's Managed Agents workspace, so `ANTHROPIC_API_KEY` is a key
+   `SELECT` and `INSERT` on `sessions`. The agent and environment live in the factory's
+   Managed Agents workspace, so `ANTHROPIC_API_KEY` is a key
    for that workspace, and `FOREMAN_AGENT_ID` and `FOREMAN_ENVIRONMENT_ID` come from
    `claude-lock.json` on the `factory-state` branch.
 3. Probe `/healthz` for liveness (the process is up) and `/readyz` for readiness (it can reach

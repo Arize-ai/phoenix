@@ -1,7 +1,7 @@
 import { createGitHubAdapter } from "@chat-adapter/github";
 import { createLinearAdapter } from "@chat-adapter/linear";
 import { createSlackAdapter } from "@chat-adapter/slack";
-import { createPostgresState } from "@chat-adapter/state-pg";
+import { createMemoryState } from "@chat-adapter/state-memory";
 import { Chat, type Adapter } from "chat";
 
 const env = process.env;
@@ -31,6 +31,6 @@ function configuredAdapters(): Record<string, Adapter> {
 export const bot = new Chat({
   userName: env.FOREMAN_BOT_USERNAME ?? "foreman",
   adapters: configuredAdapters(),
-  state: createPostgresState({ url: env.DATABASE_URL, autoCreateSchema: false }),
+  state: createMemoryState(),
   concurrency: "queue",
 });
