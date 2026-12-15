@@ -19,7 +19,6 @@ const meta: Meta<typeof OAuth2ConsentCard> = {
     clientName: "Phoenix CLI",
     clientId: "phoenix-cli",
     signedInAs: "testuser@arize.com",
-    isFirstParty: true,
     redirectUri: "http://127.0.0.1:50616/callback",
     errorMessage: null,
     isMissingRequiredParams: false,
@@ -41,34 +40,42 @@ export default meta;
 type Story = StoryObj<typeof OAuth2ConsentCard>;
 
 /**
- * First-party CLI login over a loopback redirect — the common
- * `px auth login` handoff.
+ * CLI login over a loopback redirect — the common `px auth login` handoff.
  */
 export const Default: Story = {};
 
 /**
- * A third-party client registered via dynamic client registration,
- * redirecting to a hosted https callback.
+ * A client registered via dynamic client registration, redirecting to a
+ * hosted https callback.
  */
-export const UnverifiedThirdParty: Story = {
+export const HostedRedirect: Story = {
   args: {
     clientName: "Acme Dashboards",
     clientId: "px_dcr_abc1234567890",
-    isFirstParty: false,
     redirectUri: "https://dashboards.acme.dev/oauth/callback",
   },
 };
 
 /**
- * A third-party client using a private-use URI scheme — an app installed
+ * A client using a private-use URI scheme — an app installed
  * on the user's device (e.g. an IDE).
  */
 export const PrivateUseRedirect: Story = {
   args: {
     clientName: "Cursor",
     clientId: "px_dcr_9f8e7d6c5b4a",
-    isFirstParty: false,
     redirectUri: "cursor://anysphere.cursor-mcp/oauth/callback",
+  },
+};
+
+/**
+ * The server has no client registered under the client ID in the URL, so the
+ * actions are disabled.
+ */
+export const UnknownClient: Story = {
+  args: {
+    clientName: null,
+    clientId: "px_dcr_doesnotexist",
   },
 };
 

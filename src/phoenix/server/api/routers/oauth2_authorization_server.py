@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import string
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from secrets import choice, token_urlsafe
 from typing import Any, Optional
@@ -26,6 +27,7 @@ from phoenix.config import (
     get_env_oauth2_grant_expiry,
 )
 from phoenix.db import models
+from phoenix.db.facilitator import PHOENIX_CLI_OAUTH2_CLIENT_NAME
 from phoenix.server.bearer_auth import PhoenixUser, create_access_and_refresh_tokens
 from phoenix.server.oauth2_authorization_server import (
     OAuth2AuthorizationServerError,
@@ -80,6 +82,14 @@ _OAUTH_NO_STORE_HEADERS = {
     "Pragma": "no-cache",
 }
 _last_dcr_cleanup_at: Optional[datetime] = None
+
+
+def _normalize_client_name(client_name: str) -> str:
+    """Fold case, compatibility characters and whitespace runs for name comparison."""
+    return " ".join(unicodedata.normalize("NFKC", client_name).casefold().split())
+
+
+_RESERVED_CLIENT_NAME = _normalize_client_name(PHOENIX_CLI_OAUTH2_CLIENT_NAME)
 
 _rate_limiter = fastapi_ip_rate_limiter(
     ServerRateLimiter(
@@ -159,6 +169,8 @@ class DynamicClientRegistrationRequest(BaseModel):
             return value
         if not value or not value.isprintable():
             raise ValueError("client_name must contain printable characters.")
+        if _normalize_client_name(value) == _RESERVED_CLIENT_NAME:
+            raise ValueError("client_name is reserved.")
         return value
 
     @field_validator("grant_types")
@@ -220,12 +232,6 @@ async def authorize(request: Request) -> Response:
         for key, value in parse_qsl(request.url.query, keep_blank_values=True)
         if key not in {"client_name", "is_first_party"}
     ]
-    query.extend(
-        [
-            ("client_name", client.name),
-            ("is_first_party", "true" if client.is_first_party else "false"),
-        ]
-    )
     url = f"{path}?{urlencode(query)}"
     return RedirectResponse(url=url, status_code=302)
 

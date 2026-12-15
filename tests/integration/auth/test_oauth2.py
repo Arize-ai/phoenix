@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx2
 import pytest
 
-from phoenix.db.facilitator import PHOENIX_CLI_OAUTH2_CLIENT_ID
+from phoenix.db.facilitator import PHOENIX_CLI_OAUTH2_CLIENT_ID, PHOENIX_CLI_OAUTH2_CLIENT_NAME
 from phoenix.server.api.exceptions import Unauthorized
 from tests.integration._helpers import _ADMIN, _MEMBER, _AppInfo, _GetUser, _httpx_client
 
@@ -107,7 +107,6 @@ class TestAuthorizationCodeFlow:
                   oauth2Grants {
                     id
                     clientName
-                    isFirstParty
                     clientId
                     scopes
                     createdAt
@@ -124,12 +123,34 @@ class TestAuthorizationCodeFlow:
         grants = response["data"]["viewer"]["oauth2Grants"]
         assert grants[-1]["id"]
         assert grants[-1]["clientName"] == _oauth_public_client.name
-        assert grants[-1]["isFirstParty"] is False
         assert grants[-1]["clientId"] == _oauth_public_client.client_id
         assert grants[-1]["scopes"] == []
         assert grants[-1]["createdAt"]
         assert grants[-1]["expiresAt"]
         assert grants[-1]["lastUsedAt"]
+
+    def test_consent_redirect_carries_no_client_name_or_first_party_flag(
+        self,
+        _app: _AppInfo,
+        _get_user: _GetUser,
+        _oauth_public_client: _OAuthPublicClient,
+    ) -> None:
+        user = _get_user(_app, _MEMBER).log_in(_app)
+        params = _oauth_public_client.authorization_params()
+
+        response = _httpx_client(_app, user).get(
+            "oauth2/authorize",
+            params={**params, "client_name": "Phoenix CLI", "is_first_party": "true"},
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 302
+        location = urlparse(response.headers["location"])
+        assert location.path.endswith("/oauth2/consent")
+        consent_query = parse_qs(location.query)
+        assert "client_name" not in consent_query
+        assert "is_first_party" not in consent_query
+        assert consent_query["client_id"] == [_oauth_public_client.client_id]
 
     def test_authorization_decision_denial_returns_access_denied(
         self,
@@ -676,6 +697,30 @@ class TestDynamicClientRegistration:
         assert error.headers["cache-control"] == "no-store"
         assert error.headers["pragma"] == "no-cache"
 
+    def test_registration_rejects_the_reserved_phoenix_cli_name(self, _app: _AppInfo) -> None:
+        reserved = _httpx_client(_app).post(
+            "oauth2/register",
+            json={
+                "client_name": "  phoenix   cli ",
+                "redirect_uris": ["http://127.0.0.1:8765/callback/reserved-name"],
+            },
+        )
+        allowed = _httpx_client(_app).post(
+            "oauth2/register",
+            json={
+                "client_name": "Phoenix CLI Companion",
+                "redirect_uris": ["http://127.0.0.1:8765/callback/allowed-name"],
+            },
+        )
+
+        assert reserved.status_code == 400
+        assert reserved.json() == {
+            "error": "invalid_client_metadata",
+            "error_description": "Invalid client metadata.",
+        }
+        assert allowed.status_code == 201
+        assert allowed.json()["client_name"] == "Phoenix CLI Companion"
+
     def test_loopback_registration_allows_only_port_to_differ(
         self,
         _app: _AppInfo,
@@ -903,6 +948,42 @@ class TestDynamicClientRegistration:
 
         assert token_response["access_token"]
         assert token_response["refresh_token"]
+
+
+class TestOAuth2ClientNameQuery:
+    _QUERY = "query ($clientId: String!) { oauth2ClientName(clientId: $clientId) }"
+
+    def test_returns_the_stored_name_of_a_registered_client(
+        self,
+        _app: _AppInfo,
+        _get_user: _GetUser,
+        _oauth_public_client: _OAuthPublicClient,
+    ) -> None:
+        user = _get_user(_app, _MEMBER).log_in(_app)
+
+        registered, _ = user.gql(
+            _app, self._QUERY, variables={"clientId": _oauth_public_client.client_id}
+        )
+        seeded, _ = user.gql(
+            _app, self._QUERY, variables={"clientId": PHOENIX_CLI_OAUTH2_CLIENT_ID}
+        )
+
+        assert not registered.get("errors")
+        assert registered["data"]["oauth2ClientName"] == _oauth_public_client.name
+        assert not seeded.get("errors")
+        assert seeded["data"]["oauth2ClientName"] == PHOENIX_CLI_OAUTH2_CLIENT_NAME
+
+    def test_returns_null_for_an_unknown_client_id(
+        self,
+        _app: _AppInfo,
+        _get_user: _GetUser,
+    ) -> None:
+        user = _get_user(_app, _MEMBER).log_in(_app)
+
+        response, _ = user.gql(_app, self._QUERY, variables={"clientId": "px_dcr_doesnotexist"})
+
+        assert not response.get("errors")
+        assert response["data"]["oauth2ClientName"] is None
 
 
 class TestGrantTokenAccess:

@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ffdcce02bc12529c811164332b9a3bce>>
+ * @generated SignedSource<<e961f064bc8ed4c3430b0e7ab3ce94af>>
  * @lightSyntaxTransform
  */
 
@@ -259,13 +259,6 @@ return {
                     "alias": null,
                     "args": null,
                     "kind": "ScalarField",
-                    "name": "isFirstParty",
-                    "storageKey": null
-                  },
-                  {
-                    "alias": null,
-                    "args": null,
-                    "kind": "ScalarField",
                     "name": "scopes",
                     "storageKey": null
                   },
@@ -291,12 +284,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "814e036a48f3caf5deccc1c989ff4f8e",
+    "cacheID": "ace717e73b058f2330b774ac749b83f2",
     "id": null,
     "metadata": {},
     "name": "UserDetailsDrawerQuery",
     "operationKind": "query",
-    "text": "query UserDetailsDrawerQuery(\n  $userId: ID!\n) {\n  node(id: $userId) {\n    __typename\n    ... on User {\n      id\n      username\n      email\n      authMethod\n      createdAt\n      profilePictureUrl\n      role {\n        name\n        id\n      }\n      ...UserAPIKeysCardFragment\n      ...AuthorizedApplicationsCardFragment\n    }\n    id\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    isFirstParty\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n\nfragment UserAPIKeysCardFragment on User {\n  id\n  apiKeys {\n    id\n    name\n    description\n    createdAt\n    expiresAt\n  }\n}\n"
+    "text": "query UserDetailsDrawerQuery(\n  $userId: ID!\n) {\n  node(id: $userId) {\n    __typename\n    ... on User {\n      id\n      username\n      email\n      authMethod\n      createdAt\n      profilePictureUrl\n      role {\n        name\n        id\n      }\n      ...UserAPIKeysCardFragment\n      ...AuthorizedApplicationsCardFragment\n    }\n    id\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n\nfragment UserAPIKeysCardFragment on User {\n  id\n  apiKeys {\n    id\n    name\n    description\n    createdAt\n    expiresAt\n  }\n}\n"
   }
 };
 })();

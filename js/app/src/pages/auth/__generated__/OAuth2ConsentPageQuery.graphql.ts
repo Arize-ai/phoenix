@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<fc3266ffad9af52be0379e9792d85a18>>
+ * @generated SignedSource<<bb22eba1804dd2c056959a7794fef24e>>
  * @lightSyntaxTransform
  */
 
@@ -8,8 +8,12 @@
 // @ts-nocheck
 
 import { ConcreteRequest } from 'relay-runtime';
-export type OAuth2ConsentPageQuery$variables = Record<PropertyKey, never>;
+export type OAuth2ConsentPageQuery$variables = {
+  clientId: string;
+  hasClientId: boolean;
+};
 export type OAuth2ConsentPageQuery$data = {
+  readonly oauth2ClientName?: string | null;
   readonly viewer: {
     readonly email: string | null;
     readonly username: string;
@@ -21,23 +25,55 @@ export type OAuth2ConsentPageQuery = {
 };
 
 const node: ConcreteRequest = (function(){
-var v0 = {
+var v0 = [
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "clientId"
+  },
+  {
+    "defaultValue": null,
+    "kind": "LocalArgument",
+    "name": "hasClientId"
+  }
+],
+v1 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "email",
   "storageKey": null
 },
-v1 = {
+v2 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "username",
   "storageKey": null
+},
+v3 = {
+  "condition": "hasClientId",
+  "kind": "Condition",
+  "passingValue": true,
+  "selections": [
+    {
+      "alias": null,
+      "args": [
+        {
+          "kind": "Variable",
+          "name": "clientId",
+          "variableName": "clientId"
+        }
+      ],
+      "kind": "ScalarField",
+      "name": "oauth2ClientName",
+      "storageKey": null
+    }
+  ]
 };
 return {
   "fragment": {
-    "argumentDefinitions": [],
+    "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Fragment",
     "metadata": null,
     "name": "OAuth2ConsentPageQuery",
@@ -50,18 +86,19 @@ return {
         "name": "viewer",
         "plural": false,
         "selections": [
-          (v0/*:: as any*/),
-          (v1/*:: as any*/)
+          (v1/*:: as any*/),
+          (v2/*:: as any*/)
         ],
         "storageKey": null
-      }
+      },
+      (v3/*:: as any*/)
     ],
     "type": "Query",
     "abstractKey": null
   },
   "kind": "Request",
   "operation": {
-    "argumentDefinitions": [],
+    "argumentDefinitions": (v0/*:: as any*/),
     "kind": "Operation",
     "name": "OAuth2ConsentPageQuery",
     "selections": [
@@ -73,8 +110,8 @@ return {
         "name": "viewer",
         "plural": false,
         "selections": [
-          (v0/*:: as any*/),
           (v1/*:: as any*/),
+          (v2/*:: as any*/),
           {
             "alias": null,
             "args": null,
@@ -84,20 +121,21 @@ return {
           }
         ],
         "storageKey": null
-      }
+      },
+      (v3/*:: as any*/)
     ]
   },
   "params": {
-    "cacheID": "8d1f7ce2eb1c4849d09e84db42d9aae2",
+    "cacheID": "0800183b56030efc9fb9cb2283f45a7f",
     "id": null,
     "metadata": {},
     "name": "OAuth2ConsentPageQuery",
     "operationKind": "query",
-    "text": "query OAuth2ConsentPageQuery {\n  viewer {\n    email\n    username\n    id\n  }\n}\n"
+    "text": "query OAuth2ConsentPageQuery(\n  $clientId: String!\n  $hasClientId: Boolean!\n) {\n  viewer {\n    email\n    username\n    id\n  }\n  oauth2ClientName(clientId: $clientId) @include(if: $hasClientId)\n}\n"
   }
 };
 })();
 
-(node as any).hash = "2ba2ecd3eebd1180c7ebd475b9a847e5";
+(node as any).hash = "0503cb455007f1862dbac6cbf994d03c";
 
 export default node;

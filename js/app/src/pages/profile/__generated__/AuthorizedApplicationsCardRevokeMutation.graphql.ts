@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<e07bd67151505df1e3583074aa47b9f0>>
+ * @generated SignedSource<<b06bb15f49ad61427c380c054185a5c9>>
  * @lightSyntaxTransform
  */
 
@@ -208,13 +208,6 @@ return {
                             "alias": null,
                             "args": null,
                             "kind": "ScalarField",
-                            "name": "isFirstParty",
-                            "storageKey": null
-                          },
-                          {
-                            "alias": null,
-                            "args": null,
-                            "kind": "ScalarField",
                             "name": "scopes",
                             "storageKey": null
                           },
@@ -258,12 +251,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "4860bb50fa0418ca30310d4c1e2ed510",
+    "cacheID": "84ef482be31a72bd724a0877e2019b01",
     "id": null,
     "metadata": {},
     "name": "AuthorizedApplicationsCardRevokeMutation",
     "operationKind": "mutation",
-    "text": "mutation AuthorizedApplicationsCardRevokeMutation(\n  $input: RevokeOAuth2GrantInput!\n  $userId: ID!\n) {\n  revokeOAuth2Grant(input: $input) {\n    grantId\n    query {\n      node(id: $userId) {\n        __typename\n        ... on User {\n          oauth2GrantCount\n          ...AuthorizedApplicationsCardFragment\n        }\n        id\n      }\n    }\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    isFirstParty\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n"
+    "text": "mutation AuthorizedApplicationsCardRevokeMutation(\n  $input: RevokeOAuth2GrantInput!\n  $userId: ID!\n) {\n  revokeOAuth2Grant(input: $input) {\n    grantId\n    query {\n      node(id: $userId) {\n        __typename\n        ... on User {\n          oauth2GrantCount\n          ...AuthorizedApplicationsCardFragment\n        }\n        id\n      }\n    }\n  }\n}\n\nfragment AuthorizedApplicationsCardFragment on User {\n  id\n  oauth2Grants {\n    id\n    clientName\n    clientId\n    scopes\n    createdAt\n    expiresAt\n    lastUsedAt\n  }\n}\n"
   }
 };
 })();

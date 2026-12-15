@@ -55,19 +55,19 @@ function OAuth2Consent() {
   const [searchParams] = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const clientId = getRequiredParam(searchParams, "client_id");
   const data = useLazyLoadQuery<OAuth2ConsentPageQuery>(
     graphql`
-      query OAuth2ConsentPageQuery {
+      query OAuth2ConsentPageQuery($clientId: String!, $hasClientId: Boolean!) {
         viewer {
           email
           username
         }
+        oauth2ClientName(clientId: $clientId) @include(if: $hasClientId)
       }
     `,
-    {}
+    { clientId: clientId ?? "", hasClientId: clientId != null }
   );
-
-  const clientId = getRequiredParam(searchParams, "client_id");
   const redirectUri = getRequiredParam(searchParams, "redirect_uri");
   const state = getRequiredParam(searchParams, "state");
   const codeChallenge = getRequiredParam(searchParams, "code_challenge");
@@ -76,9 +76,6 @@ function OAuth2Consent() {
     "code_challenge_method"
   );
   const responseType = getRequiredParam(searchParams, "response_type");
-  const clientName =
-    searchParams.get("client_name") || clientId || "OAuth2 client";
-  const isFirstParty = searchParams.get("is_first_party") === "true";
   const hasRequiredParams =
     clientId != null &&
     redirectUri != null &&
@@ -132,10 +129,9 @@ function OAuth2Consent() {
 
   return (
     <OAuth2ConsentCard
-      clientName={clientName}
+      clientName={data.oauth2ClientName ?? null}
       clientId={clientId}
       signedInAs={signedInAs}
-      isFirstParty={isFirstParty}
       redirectUri={redirectUri}
       errorMessage={error}
       isMissingRequiredParams={!hasRequiredParams}

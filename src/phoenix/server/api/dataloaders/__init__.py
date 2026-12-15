@@ -73,6 +73,7 @@ from .llm_evaluator_selected_prompt_version_ids import (
 from .min_start_or_max_end_times import MinStartOrMaxEndTimeCache, MinStartOrMaxEndTimeDataLoader
 from .num_child_spans import NumChildSpansDataLoader
 from .num_spans_per_trace import NumSpansPerTraceDataLoader
+from .oauth2_client_names import OAuth2ClientNamesDataLoader
 from .project_by_name import ProjectByNameDataLoader
 from .project_evaluation_queues import ProjectEvaluationQueueDataLoader
 from .project_evaluator_by_id import ProjectEvaluatorByIdDataLoader
@@ -264,6 +265,7 @@ class DataLoaders:
     llm_evaluator_fields: TableFieldsDataLoader
     num_child_spans: NumChildSpansDataLoader
     num_spans_per_trace: NumSpansPerTraceDataLoader
+    oauth2_client_names: OAuth2ClientNamesDataLoader
     project_by_name: ProjectByNameDataLoader
     project_has_traces: ProjectHasTracesDataLoader
     project_fields: TableFieldsDataLoader
@@ -477,6 +479,7 @@ def build_data_loaders(
         ),
         num_child_spans=NumChildSpansDataLoader(db),
         num_spans_per_trace=NumSpansPerTraceDataLoader(db),
+        oauth2_client_names=OAuth2ClientNamesDataLoader(db),
         project_fields=TableFieldsDataLoader(db, models.Project),
         project_evaluation_queue=ProjectEvaluationQueueDataLoader(db, project_evaluator_queues),
         project_evaluator_all_arrivals_declined=ProjectEvaluatorAllArrivalsDeclinedDataLoader(db),

@@ -23,8 +23,8 @@ instead of handling long-lived API keys. It is on by default and requires no con
   revokes its predecessor; a reused refresh token revokes the whole grant.
 - **Audience-bound tokens** — tokens are bound to the resource they were minted for and validated
   against the deployment's canonical origin.
-- **Redesigned consent screen** — distinguishes first-party clients from dynamically registered
-  ones, so users see exactly which application is asking for access.
+- **Redesigned consent screen** — shows the registered name, client ID, and redirect destination
+  of the application that asks for access.
 - **Admin grant management** — admins can list and revoke OAuth2 grants across all users; every
   user can review and revoke their own authorized applications from the profile page.
 
