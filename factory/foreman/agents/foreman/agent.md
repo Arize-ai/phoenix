@@ -5,8 +5,8 @@ tools:
   - type: agent_toolset_20260401
     default_config: {enabled: true, permission_policy: {type: auto}}
     configs:
-      - {name: web_fetch, enabled: false}
-      - {name: web_search, enabled: false}
+      - {name: web_fetch, enabled: true}
+      - {name: web_search, enabled: true}
   - type: custom
     name: reply
     description: >-
