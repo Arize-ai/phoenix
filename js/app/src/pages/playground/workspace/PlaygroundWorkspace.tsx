@@ -22,8 +22,6 @@ import type {
 } from "react-resizable-panels";
 import {
   TabCloseButton,
-  TabsetCollapseButton,
-  TabsetMaximizeButton,
   useParentTabset,
   useParentTabsetState,
   useTabListOverflow,
@@ -51,6 +49,9 @@ import {
   SegmentedControl,
   SegmentedControlItem,
   Text,
+  Tooltip,
+  TooltipArrow,
+  TooltipTrigger,
   View,
 } from "@phoenix/components";
 import { AlphabeticIndexIcon } from "@phoenix/components/AlphabeticIndexIcon";
@@ -1382,6 +1383,134 @@ function PlaygroundDragPreview({
   );
 }
 
+function ToolbarIconButton({
+  tooltip,
+  icon,
+  isDisabled,
+  onPress,
+}: {
+  tooltip: string;
+  icon: ReactNode;
+  isDisabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <TooltipTrigger delay={350}>
+      <IconButton
+        size="S"
+        aria-label={tooltip}
+        isDisabled={isDisabled}
+        onPress={onPress}
+      >
+        <Icon svg={icon} />
+      </IconButton>
+      <Tooltip>
+        <TooltipArrow />
+        {tooltip}
+      </Tooltip>
+    </TooltipTrigger>
+  );
+}
+
+function TabsetOverflowMenu({
+  overflowTabs,
+  onSelectTab,
+}: {
+  overflowTabs: TabNode<TabData>[];
+  onSelectTab: (tabId: string) => void;
+}) {
+  const instances = usePlaygroundContext((state) => state.instances);
+  if (overflowTabs.length === 0) {
+    return null;
+  }
+  const labelForTab = (tab: TabNode<TabData>) => {
+    const tabData = tab.data;
+    if (tabData.kind === "task") {
+      const idx = instances.findIndex((item) => item.id === tabData.instanceId);
+      return getInstanceTabTitle(instances[idx], idx);
+    }
+    return tab.title ?? tab.id;
+  };
+  return (
+    <MenuTrigger>
+      <Button
+        size="S"
+        variant="quiet"
+        leadingVisual={<Icon svg={<Icons.ChevronRightDouble />} />}
+        aria-label={`${overflowTabs.length} more tabs`}
+      >
+        {String(overflowTabs.length)}
+      </Button>
+      <MenuContainer minHeight="auto">
+        <Menu
+          aria-label="More tabs"
+          onAction={(key) => onSelectTab(String(key))}
+        >
+          {overflowTabs.map((tab) => (
+            <MenuItem key={tab.id} id={tab.id} textValue={labelForTab(tab)}>
+              {labelForTab(tab)}
+            </MenuItem>
+          ))}
+        </Menu>
+      </MenuContainer>
+    </MenuTrigger>
+  );
+}
+
+function TabsetWindowControls({
+  onDockFloating,
+}: {
+  onDockFloating: () => void;
+}) {
+  const parent = useParentTabset();
+  const state = useParentTabsetState();
+  if (!state) {
+    return null;
+  }
+
+  const canPopOut = !state.isFloating && !state.isRoot && !state.isMaximized;
+  const canCollapse = state.isCollapsible && !state.isMaximized;
+  const canMaximize = !state.isFloating && !state.isRoot;
+
+  return (
+    <>
+      {state.isFloating ? (
+        <ToolbarIconButton
+          tooltip="Dock back into workspace"
+          icon={<Icons.SlideIn />}
+          onPress={onDockFloating}
+        />
+      ) : null}
+      {canPopOut ? (
+        <ToolbarIconButton
+          tooltip="Pop out into floating window"
+          icon={<Icons.ExternalLink />}
+          onPress={() => parent?.float({ width: 560, height: 460 })}
+        />
+      ) : null}
+      {canCollapse ? (
+        <ToolbarIconButton
+          tooltip={state.isCollapsed ? "Expand panel" : "Collapse panel"}
+          icon={state.isCollapsed ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+          isDisabled={state.isCollapsedToFit}
+          onPress={() =>
+            state.isCollapsed ? parent?.expand() : parent?.collapse()
+          }
+        />
+      ) : null}
+      {canMaximize ? (
+        <ToolbarIconButton
+          tooltip={state.isMaximized ? "Restore panel" : "Maximize panel"}
+          icon={state.isMaximized ? <Icons.Collapse /> : <Icons.Expand />}
+          onPress={() =>
+            state.isMaximized ? parent?.restore() : parent?.maximize()
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
 function PlaygroundTabsetToolbar({
   tabset,
   onAddLauncher,
@@ -1397,103 +1526,32 @@ function PlaygroundTabsetToolbar({
   const overflowTabs = tabset.tabs.filter((tab) =>
     overflowTabIds.includes(tab.id)
   );
-  const instances = usePlaygroundContext((state) => state.instances);
-  const isRunning = instances.some((instance) => instance.activeRunId != null);
+  const isRunning = usePlaygroundContext((state) =>
+    state.instances.some((instance) => instance.activeRunId != null)
+  );
   const isEditorTabset =
     tabset.data?.role === "editors" ||
     tabset.tabs.some(
       (tab) => tab.data.kind === "task" || tab.data.kind === "launcher"
     );
 
-  const labelForTab = (tab: TabNode<TabData>) => {
-    const tabData = tab.data;
-    if (tabData.kind === "task") {
-      const idx = instances.findIndex((item) => item.id === tabData.instanceId);
-      return getInstanceTabTitle(instances[idx], idx);
-    }
-    return tab.title ?? tab.id;
-  };
-
   return (
     <div className="playground-workspace__toolbar">
       {isEditorTabset && !state?.isCollapsed ? (
-        <IconButton
-          size="S"
-          aria-label="New task pane"
+        <ToolbarIconButton
+          tooltip="New pane"
+          icon={<Icons.Plus />}
           isDisabled={isRunning}
           onPress={onAddLauncher}
-        >
-          <Icon svg={<Icons.Plus />} />
-        </IconButton>
+        />
       ) : null}
-      {overflowTabs.length > 0 && !state?.isCollapsed ? (
-        <MenuTrigger>
-          <Button
-            size="S"
-            variant="quiet"
-            leadingVisual={<Icon svg={<Icons.ChevronRightDouble />} />}
-            aria-label={`${overflowTabs.length} more tabs`}
-          >
-            {String(overflowTabs.length)}
-          </Button>
-          <MenuContainer minHeight="auto">
-            <Menu
-              aria-label="More tabs"
-              onAction={(key) => parent?.selectTab(String(key))}
-            >
-              {overflowTabs.map((tab) => (
-                <MenuItem key={tab.id} id={tab.id} textValue={labelForTab(tab)}>
-                  {labelForTab(tab)}
-                </MenuItem>
-              ))}
-            </Menu>
-          </MenuContainer>
-        </MenuTrigger>
+      {!state?.isCollapsed ? (
+        <TabsetOverflowMenu
+          overflowTabs={overflowTabs}
+          onSelectTab={(tabId) => parent?.selectTab(tabId)}
+        />
       ) : null}
-      {state?.isFloating ? (
-        <IconButton
-          size="S"
-          aria-label="Dock panel back into workspace"
-          onPress={onDockFloating}
-        >
-          <Icon svg={<Icons.SlideIn />} />
-        </IconButton>
-      ) : null}
-      {state && !state.isFloating && !state.isRoot && !state.isMaximized ? (
-        <IconButton
-          size="S"
-          aria-label="Float panel"
-          onPress={() => parent?.float({ width: 560, height: 460 })}
-        >
-          <Icon svg={<Icons.ArrowUpRightCorner />} />
-        </IconButton>
-      ) : null}
-      {tabset.collapsible ? (
-        <TabsetCollapseButton
-          className="playground-workspace__tool"
-          aria-label="Collapse panel"
-          title={({ isCollapsed }) =>
-            isCollapsed ? "Expand panel" : "Collapse panel"
-          }
-        >
-          {({ isCollapsed }) => (
-            <Icon
-              svg={isCollapsed ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
-            />
-          )}
-        </TabsetCollapseButton>
-      ) : null}
-      <TabsetMaximizeButton
-        className="playground-workspace__tool"
-        aria-label="Maximize panel"
-        title={({ isMaximized }) =>
-          isMaximized ? "Restore panel" : "Maximize panel"
-        }
-      >
-        {({ isMaximized }) => (
-          <Icon svg={isMaximized ? <Icons.Collapse /> : <Icons.Expand />} />
-        )}
-      </TabsetMaximizeButton>
+      <TabsetWindowControls onDockFloating={onDockFloating} />
     </div>
   );
 }
@@ -1868,49 +1926,6 @@ const workspaceCSS = css`
   [data-tab]:hover .playground-workspace__tab-close,
   [data-tab][data-tab-selected] .playground-workspace__tab-close {
     opacity: 0.85;
-  }
-
-  .playground-workspace__tool {
-    all: unset;
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    width: var(--global-button-height-s);
-    height: var(--global-button-height-s);
-    font-size: var(--global-font-size-l);
-    border-radius: var(--global-rounding-small);
-    color: var(--global-text-color-700);
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-
-    .icon-wrap {
-      opacity: 0.7;
-      transition: opacity 0.2s ease;
-    }
-
-    &:hover {
-      background-color: var(--hover-background);
-      .icon-wrap {
-        opacity: 1;
-      }
-    }
-
-    &:active {
-      background-color: var(--global-color-primary-100);
-      color: var(--global-text-color-900);
-    }
-
-    &:focus-visible {
-      outline: var(--focus-ring-thickness) solid var(--focus-ring-color);
-      outline-offset: var(--focus-ring-offset);
-    }
-
-    &[aria-disabled="true"] {
-      opacity: var(--global-opacity-disabled);
-      cursor: not-allowed;
-    }
   }
 
   [data-tabset-toolbar] {
