@@ -1,6 +1,6 @@
 import json
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from types import SimpleNamespace
 from typing import Any, Optional
 from unittest.mock import patch
@@ -2845,6 +2845,60 @@ class TestResponseModelNameAttribution:
         assert attrs[LLM_REQUEST_MODEL_NAME] == "my-gpt4o-deployment"
         assert attrs[LLM_RESPONSE_MODEL_NAME] == "gpt-4o-2024-11-20"
 
+    async def test_openai_compatible_cancelled_stream_records_first_chunk_model(
+        self,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield SimpleNamespace(_client=None, base_url="https://api.openai.com/v1")
+
+        reached_trailing_chunk = False
+
+        async def fake_stream() -> AsyncIterator[Any]:
+            nonlocal reached_trailing_chunk
+            yield SimpleNamespace(
+                model="gpt-4o-2024-08-06",
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="first", tool_calls=None))],
+                usage=None,
+            )
+            reached_trailing_chunk = True
+            yield SimpleNamespace(
+                model="gpt-4o-2024-08-06",
+                choices=[SimpleNamespace(delta=SimpleNamespace(content="second", tool_calls=None))],
+                usage=None,
+            )
+
+        async def fake_create_stream(**_: Any) -> Any:
+            return fake_stream()
+
+        client: Any = OpenAICompatibleClient(
+            client_factory=LLMClientFactory(create_client, ("openai", "test")),
+            model_name="gpt-4o",
+            provider="openai",
+        )
+        client._openai_chat_completion_create_stream = fake_create_stream
+
+        with patch.object(chat_clients, "_HttpxClient", lambda *_, **__: None):
+            async with aclosing(
+                client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "hi")],
+                    tools=None,
+                    tracer=tracer,
+                    stream_model_output=True,
+                )
+            ) as response_stream:
+                async for _ in response_stream:
+                    break
+
+        assert not reached_trailing_chunk
+        [span] = in_memory_span_exporter.get_finished_spans()
+        attrs = dict(span.attributes or {})
+        assert attrs[LLM_MODEL_NAME] == "gpt-4o-2024-08-06"
+        assert attrs[LLM_REQUEST_MODEL_NAME] == "gpt-4o"
+        assert attrs[LLM_RESPONSE_MODEL_NAME] == "gpt-4o-2024-08-06"
+
     @pytest.mark.parametrize("stream_model_output", [False, True])
     async def test_openai_responses_records_reported_model(
         self,
@@ -2862,7 +2916,10 @@ class TestResponseModelNameAttribution:
         class _StreamMgr:
             async def __aenter__(self) -> AsyncIterator[Any]:
                 async def _gen() -> AsyncIterator[Any]:
-                    yield SimpleNamespace(type="response.created", response=completed)
+                    yield SimpleNamespace(
+                        type="response.created",
+                        response=SimpleNamespace(model=""),
+                    )
                     yield SimpleNamespace(type="response.completed", response=completed)
 
                 return _gen()
@@ -2911,6 +2968,59 @@ class TestResponseModelNameAttribution:
         assert attrs[LLM_REQUEST_MODEL_NAME] == "gpt-5"
         assert attrs[LLM_RESPONSE_MODEL_NAME] == "gpt-5-2026-08-01"
 
+    async def test_openai_responses_interrupted_stream_records_model_on_response_created(
+        self,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        class _StreamMgr:
+            async def __aenter__(self) -> AsyncIterator[Any]:
+                async def _gen() -> AsyncIterator[Any]:
+                    yield SimpleNamespace(
+                        type="response.created",
+                        response=SimpleNamespace(model="gpt-5-2026-08-01"),
+                    )
+                    yield SimpleNamespace(type="response.output_text.delta", delta="partial")
+
+                return _gen()
+
+            async def __aexit__(self, *_: Any) -> bool:
+                return False
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield SimpleNamespace(
+                _client=None,
+                base_url="https://api.openai.com/v1",
+                responses=SimpleNamespace(),
+            )
+
+        client: Any = chat_clients.OpenAIResponsesClient(
+            client_factory=LLMClientFactory(create_client, ("openai", "test")),
+            model_name="gpt-5",
+            provider="openai",
+        )
+        client._openai_response_build_params = lambda **_: ({}, {})
+        client._to_openai_response_stream_manager = lambda **_: _StreamMgr()
+
+        with patch.object(chat_clients, "_HttpxClient", lambda *_, **__: None):
+            async with aclosing(
+                client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "hi")],
+                    tools=None,
+                    tracer=tracer,
+                    stream_model_output=True,
+                )
+            ) as response_stream:
+                async for _ in response_stream:
+                    break
+
+        [span] = in_memory_span_exporter.get_finished_spans()
+        attrs = dict(span.attributes or {})
+        assert attrs[LLM_MODEL_NAME] == "gpt-5-2026-08-01"
+        assert attrs[LLM_REQUEST_MODEL_NAME] == "gpt-5"
+        assert attrs[LLM_RESPONSE_MODEL_NAME] == "gpt-5-2026-08-01"
+
     @pytest.mark.parametrize("stream_model_output", [False, True])
     async def test_anthropic_records_reported_model(
         self,
@@ -2931,7 +3041,7 @@ class TestResponseModelNameAttribution:
                     yield SimpleNamespace(
                         type="message_start",
                         message=SimpleNamespace(
-                            model="claude-sonnet-4-5-20250929",
+                            model="",
                             usage=SimpleNamespace(
                                 input_tokens=5,
                                 cache_creation_input_tokens=None,
@@ -2975,6 +3085,67 @@ class TestResponseModelNameAttribution:
                 stream_model_output=stream_model_output,
             ):
                 pass
+
+        [span] = in_memory_span_exporter.get_finished_spans()
+        attrs = dict(span.attributes or {})
+        assert attrs[LLM_MODEL_NAME] == "claude-sonnet-4-5-20250929"
+        assert attrs[LLM_REQUEST_MODEL_NAME] == "claude-sonnet-4-5"
+        assert attrs[LLM_RESPONSE_MODEL_NAME] == "claude-sonnet-4-5-20250929"
+
+    async def test_anthropic_interrupted_stream_records_model_on_message_start(
+        self,
+        tracer: Tracer,
+        in_memory_span_exporter: InMemorySpanExporter,
+    ) -> None:
+        class _StreamMgr:
+            async def __aenter__(self) -> AsyncIterator[Any]:
+                async def _gen() -> AsyncIterator[Any]:
+                    yield SimpleNamespace(
+                        type="message_start",
+                        message=SimpleNamespace(
+                            model="claude-sonnet-4-5-20250929",
+                            usage=SimpleNamespace(
+                                input_tokens=5,
+                                cache_creation_input_tokens=None,
+                                cache_read_input_tokens=None,
+                            ),
+                        ),
+                    )
+                    yield SimpleNamespace(type="text", text="partial")
+
+                return _gen()
+
+            async def __aexit__(self, *_: Any) -> bool:
+                return False
+
+        @asynccontextmanager
+        async def create_client() -> AsyncIterator[Any]:
+            yield SimpleNamespace(
+                _client=None,
+                base_url="https://api.anthropic.com",
+                messages=SimpleNamespace(),
+            )
+
+        client: Any = AnthropicClient(
+            client_factory=LLMClientFactory(create_client, ("anthropic", "test")),
+            model_name="claude-sonnet-4-5",
+            provider="anthropic",
+        )
+        client._anthropic_message_params = lambda **_: ({}, {}, None)
+        client._anthropic_record_message_request_on_span = lambda *_: None
+        client._get_anthropic_message_stream_manager = lambda **_: _StreamMgr()
+
+        with patch.object(chat_clients, "_HttpxClient", lambda *_, **__: None):
+            async with aclosing(
+                client.chat_completion_create(
+                    messages=[create_playground_message(ChatCompletionMessageRole.USER, "hi")],
+                    tools=None,
+                    tracer=tracer,
+                    stream_model_output=True,
+                )
+            ) as response_stream:
+                async for _ in response_stream:
+                    break
 
         [span] = in_memory_span_exporter.get_finished_spans()
         attrs = dict(span.attributes or {})
