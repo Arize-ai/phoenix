@@ -20,6 +20,7 @@ change them without any corpus entry failing.
 
 from __future__ import annotations
 
+import logging
 from typing import cast
 
 import pytest
@@ -136,12 +137,17 @@ def test_render_rejects_new_sql_structure(dialect: SupportedSQLDialectName, frag
         ("SELECT 1 WHERE FALSE", "SELECT 1"),
         ("SELECT 1 LIMIT 5", "SELECT 1"),
         ("SELECT 1 LIMIT 5", "SELECT 1 LIMIT 50"),
+        ("SELECT 1 LIMIT 5", "SELECT 1 LIMIT 5 + 999999"),
         ("SELECT COUNT(*) HAVING FALSE", "SELECT COUNT(*)"),
         ("SELECT 1 FROM projects JOIN traces ON TRUE", "SELECT 1 FROM projects, traces"),
     ],
 )
 def test_render_refuses_changed_references_and_bounds(
-    dialect: SupportedSQLDialectName, original: str, generated: str, monkeypatch: pytest.MonkeyPatch
+    dialect: SupportedSQLDialectName,
+    original: str,
+    generated: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     root = parse_sql(original, dialect=dialect)
 
@@ -152,6 +158,10 @@ def test_render_refuses_changed_references_and_bounds(
     with pytest.raises(AnalyticsSqlError) as error:
         render(root, dialect=dialect)
     assert error.value.code is ErrorCode.UNSUPPORTED_SYNTAX
+    assert any(
+        record.levelno == logging.ERROR and "failed verification" in record.getMessage()
+        for record in caplog.records
+    )
 
 
 def test_parser_contract() -> None:

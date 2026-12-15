@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
 from collections.abc import Iterable
@@ -32,6 +33,8 @@ from phoenix.server.mcp.sql.normalize import (
     timestamp_column_names,
     unix_epoch_to_utc,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AdmissionOutcome(str, Enum):
@@ -3217,6 +3220,20 @@ _SQLITE_CAST_FUNCTIONS = {
 }
 
 
+def _sqlite_wraps_subquery(node: exp.Expr) -> bool:
+    """Whether SQLGlot's SQLite generator emits this subquery as SELECT * FROM (...)."""
+    if not isinstance(node, exp.Subquery):
+        return False
+    if isinstance(node.parent, exp.SetOperation):
+        return True
+    # Mirrors SQLiteGenerator.subquery_sql, which merges a subquery's modifiers
+    # into its query unless the query already has one of them.
+    query = node.this
+    return any(node.args.get(key) for key in ("order", "limit", "offset")) and any(
+        node.args.get(key) and query.args.get(key) for key in ("order", "limit", "offset", "with_")
+    )
+
+
 def _count_sql_operations(
     root: exp.Expression, *, dialect: SupportedSQLDialectName
 ) -> Counter[tuple[str, ...]]:
@@ -3231,14 +3248,9 @@ def _count_sql_operations(
             # SQLite emits FETCH as LIMIT. Keep the outer bound distinct from subqueries.
             count = _limit_count_expression(node)
             scope = "outer" if node.parent is root else "inner"
-            operations[("limit", scope, count.name if count is not None else "")] += 1
-        elif (
-            dialect == "sqlite"
-            and isinstance(node, exp.Subquery)
-            and isinstance(node.parent, exp.SetOperation)
-        ):
-            # Before Phoenix rewrites, SQLGlot itself wraps parenthesized
-            # compound operands in SELECT * FROM (...) for SQLite.
+            bound = count.sql(dialect=sqlglot_read_dialect(dialect)) if count is not None else ""
+            operations[("limit", scope, bound)] += 1
+        elif dialect == "sqlite" and _sqlite_wraps_subquery(node):
             operations[("select",)] += 1
             operations[("star",)] += 1
         elif isinstance(node, (exp.Concat, exp.DPipe)):
@@ -3262,6 +3274,13 @@ def _count_sql_operations(
             ),
         ):
             operations[(node.key,)] += 1
+        elif isinstance(node, exp.Cast):
+            # Generators add casts, as PostgreSQL does to the first argument of
+            # ROUND. A cast references nothing, so only SQLite's lowering counts.
+            if dialect == "sqlite" and (
+                function := _SQLITE_CAST_FUNCTIONS.get(_cast_type_name(node.to))
+            ):
+                operations[("function", function)] += 1
         elif isinstance(node, exp.Func):
             # Rewrites build anonymous calls that can parse as dedicated classes.
             name = node.name.lower() if isinstance(node, exp.Anonymous) else node.sql_name().lower()
@@ -3272,8 +3291,6 @@ def _count_sql_operations(
                     name = "json_extract"
                 elif isinstance(node, exp.PercentileCont):
                     name = "median"
-                elif isinstance(node, exp.Cast):
-                    name = _SQLITE_CAST_FUNCTIONS.get(_cast_type_name(node.to), name)
             operations[("function", name)] += 1
     return operations
 
@@ -3305,16 +3322,27 @@ def render(root: exp.Expression, *, dialect: SupportedSQLDialectName) -> str:
             message=f"This statement cannot be expressed for {dialect}: {exc}",
         ) from exc
 
-    # Reparse without input repairs. A repair could erase syntax added by the generator.
+    # Other input repairs could erase syntax added by the generator. The lambda
+    # repair only re-reads `column -> 'key'`, which generators emit inside calls
+    # for nested JSON paths.
     try:
-        reparsed = _parse_statement(rendered, dialect=dialect)
+        reparsed = _repair_lambda_json_accessor(
+            _parse_statement(rendered, dialect=dialect), dialect=dialect
+        )
     except AnalyticsSqlError as exc:
         raise AnalyticsSqlError(
             code=ErrorCode.UNSUPPORTED_SYNTAX,
             message="The rendered SQL could not be verified.",
         ) from exc
     expected = _count_sql_operations(root, dialect=dialect)
-    if _count_sql_operations(reparsed, dialect=dialect) != expected:
+    actual = _count_sql_operations(reparsed, dialect=dialect)
+    if actual != expected:
+        # The caller wrote an admitted query, so a mismatch is a Phoenix defect.
+        logger.error(
+            "analytics sql: rendered SQL failed verification - missing %s, added %s",
+            dict(expected - actual),
+            dict(actual - expected),
+        )
         raise AnalyticsSqlError(
             code=ErrorCode.UNSUPPORTED_SYNTAX,
             message="The rendered SQL does not match the validated query.",
