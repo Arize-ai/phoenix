@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from types import SimpleNamespace
 
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.trace import TracerProvider
@@ -24,8 +26,10 @@ def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[
     """Run ``setup_logging``, call the given function, and return what reached stdout."""
     root_logger = logging.getLogger()
     saved_handlers = list(root_logger.handlers)
+    uvicorn_logger_names = ("uvicorn", "uvicorn.access", "uvicorn.asgi", "uvicorn.error")
     saved_levels = {
-        name: logging.getLogger(name).level for name in ("", "phoenix", "sqlalchemy", "uvicorn")
+        name: logging.getLogger(name).level
+        for name in ("", "phoenix", "sqlalchemy", *uvicorn_logger_names)
     }
     engine_logger = logging.getLogger("sqlalchemy.engine.Engine")
     monkeypatch.setattr(engine_logger, "handlers", list(engine_logger.handlers))
@@ -33,6 +37,15 @@ def run_logging(monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[Callable[
     monkeypatch.setattr(logging_config, "atexit", SimpleNamespace(register=stop_listeners.append))
 
     def run(log_records: Callable[[], None]) -> str:
+        # Any uvicorn.Config built earlier in the process, such as ThreadServer's, applies
+        # uvicorn's default dictConfig, which gives the uvicorn and uvicorn.access loggers
+        # their own handlers, stops them from propagating and raises their levels.
+        for name in uvicorn_logger_names:
+            uvicorn_logger = logging.getLogger(name)
+            monkeypatch.setattr(uvicorn_logger, "handlers", [])
+            monkeypatch.setattr(uvicorn_logger, "propagate", True)
+            monkeypatch.setattr(uvicorn_logger, "disabled", False)
+            uvicorn_logger.setLevel(logging.NOTSET)
         captured_stdout = io.StringIO()
         monkeypatch.setattr(logging_config, "stdout", captured_stdout)
         setup_logging()
@@ -167,6 +180,24 @@ def test_setup_logging_controls_library_verbosity(
     assert ("library info" in output) == show_library_info
     assert "library warning" in captured_stderr.getvalue()
     assert "phoenix info" in output
+    assert "uvicorn info" in output
+
+
+def test_run_logging_isolates_uvicorn_loggers_configured_by_uvicorn_config(
+    monkeypatch: pytest.MonkeyPatch,
+    run_logging: Callable[[Callable[[], None]], str],
+) -> None:
+    monkeypatch.setattr(Settings, "logging_mode", LoggingMode.DEFAULT)
+    monkeypatch.setattr(Settings, "logging_level", logging.INFO)
+    for name in ("uvicorn", "uvicorn.access", "uvicorn.error"):
+        uvicorn_logger = logging.getLogger(name)
+        monkeypatch.setattr(uvicorn_logger, "handlers", list(uvicorn_logger.handlers))
+        monkeypatch.setattr(uvicorn_logger, "propagate", uvicorn_logger.propagate)
+    # What tests/unit/session/test_root_path.py leaves in the process when it builds a ThreadServer.
+    uvicorn.Config(app=FastAPI(), log_level=logging.ERROR)
+    assert logging.getLogger("uvicorn.access").propagate is False
+
+    output = run_logging(lambda: logging.getLogger("uvicorn.access").info("uvicorn info"))
     assert "uvicorn info" in output
 
 
