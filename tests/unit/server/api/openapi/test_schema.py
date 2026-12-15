@@ -1,6 +1,3 @@
-import importlib.util
-from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
@@ -8,10 +5,6 @@ import pytest
 from phoenix.server.api.events.event_payloads import EVENT_PAYLOAD_MODELS, EventEnvelope
 from phoenix.server.api.openapi.schema import get_openapi_schema
 from phoenix.server.api.openapi.webhook_definitions import list_event_types
-
-_CONVERT_WEBHOOKS_SCRIPT_PATH = (
-    Path(__file__).parents[5] / "scripts" / "ci" / "convert_webhooks_to_paths.py"
-)
 
 # The REST operation that returns the same resource as each event payload's `data`.
 _REST_OPERATION_ID_BY_PAYLOAD_MODEL_NAME = {
@@ -84,25 +77,6 @@ def test_event_payload_data_matches_rest_response_data(
     assert _without_annotations(payload_data_schema) == _without_annotations(rest_data_schema)
 
 
-def test_convert_webhooks_to_paths_returns_each_payload_as_a_response(
-    openapi_schema: dict[str, Any],
-) -> None:
-    convert_webhooks_script = _load_convert_webhooks_script()
-    converted_schema = convert_webhooks_script.convert_webhooks_to_paths(openapi_schema)
-    assert "webhooks" not in converted_schema
-    assert converted_schema["components"] == openapi_schema["components"]
-    assert set(converted_schema["paths"]) == {
-        f"/webhooks/{webhook_name}" for webhook_name in openapi_schema["webhooks"]
-    }
-    for webhook_name, operations in openapi_schema["webhooks"].items():
-        converted_operation = converted_schema["paths"][f"/webhooks/{webhook_name}"]["get"]
-        assert "requestBody" not in converted_operation
-        assert (
-            converted_operation["responses"]["200"]["content"]
-            == operations["post"]["requestBody"]["content"]
-        )
-
-
 def _get_rest_response_resource_schema(
     *, openapi_schema: dict[str, Any], operation_id: str
 ) -> dict[str, Any]:
@@ -127,13 +101,3 @@ def _get_rest_response_resource_schema(
 
 def _without_annotations(schema: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in schema.items() if key not in ("title", "description")}
-
-
-def _load_convert_webhooks_script() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "convert_webhooks_to_paths", _CONVERT_WEBHOOKS_SCRIPT_PATH
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module

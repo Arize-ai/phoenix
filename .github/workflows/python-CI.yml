@@ -900,7 +900,6 @@ jobs:
             evals/
             packages/
             tests/unit/
-            scripts/ci/convert_webhooks_to_paths.py
             tests/conftest.py
             tests/__generated__/
             tests/__init__.py

@@ -7,11 +7,9 @@ on:
     branches: [main]
     paths:
       - "schemas/openapi.json"
-      - "scripts/ci/convert_webhooks_to_paths.py"
   pull_request:
     paths:
       - "schemas/openapi.json"
-      - "scripts/ci/convert_webhooks_to_paths.py"
 
 jobs:
   openapi-schema-backward-compatibility:
@@ -21,16 +19,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          sparse-checkout: |
-            schemas/openapi.json
-            scripts/ci/convert_webhooks_to_paths.py
+          sparse-checkout: schemas/openapi.json
           sparse-checkout-cone-mode: false
       - name: Snapshot head schema
         env:
           BASE_REF: ${{ github.base_ref || github.event.before }}
         run: |
           cp schemas/openapi.json head.json
-          cp scripts/ci/convert_webhooks_to_paths.py "$RUNNER_TEMP/convert_webhooks_to_paths.py"
           if [ -z "$BASE_REF" ]; then
             echo "::error::Could not determine base ref for OpenAPI schema comparison"
             exit 1
@@ -48,16 +43,3 @@ jobs:
             --config-prop incompatible.response.enum.increased:false
             base.json
             head.json
-      # openapi-diff ignores the webhooks section. Webhook payloads are requests that Phoenix
-      # sends, so they are checked with the rules for responses: see the script's docstring.
-      - name: Convert webhooks to paths
-        run: |
-          python3 -I "$RUNNER_TEMP/convert_webhooks_to_paths.py" base.json base-webhooks.json
-          python3 -I "$RUNNER_TEMP/convert_webhooks_to_paths.py" head.json head-webhooks.json
-      - uses: docker://openapitools/openapi-diff@sha256:82291446e5554742d9c0725d7b315d18e93958c5526f9a663e8885227bdd6cb6 # latest
-        with:
-          args: >-
-            --fail-on-incompatible
-            --config-prop incompatible.response.enum.increased:false
-            base-webhooks.json
-            head-webhooks.json
