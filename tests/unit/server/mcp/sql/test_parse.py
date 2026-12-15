@@ -107,9 +107,25 @@ def test_admitted_statements_render_without_comments() -> None:
     assert "DROP TABLE" not in result.rendered_sql
 
 
-def test_a_quoted_keyword_argument_is_refused_at_admission() -> None:
-    result = try_parse_and_admit('SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans')
-    assert result.detail == "Expected a single SQL keyword."
+@pytest.mark.parametrize(
+    "sql,detail",
+    [
+        (
+            'SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
+            "Expected a single SQL keyword.",
+        ),
+        (
+            'SELECT EXTRACT("CURRENT ROW" FROM start_time) FROM spans',
+            "Expected a single SQL keyword.",
+        ),
+        ("SELECT INTERVAL ((1)) DAY", "INTERVAL requires a literal duration."),
+        ("SELECT INTERVAL '' DAY", "INTERVAL requires a literal duration."),
+    ],
+)
+def test_arguments_the_generator_would_mangle_are_refused_at_admission(
+    sql: str, detail: str
+) -> None:
+    assert try_parse_and_admit(sql).detail == detail
 
 
 @pytest.mark.parametrize("dialect", ["postgresql", "sqlite"])
@@ -144,6 +160,7 @@ def test_render_rejects_new_sql_structure(dialect: SupportedSQLDialectName, frag
         ("SELECT 1 LIMIT 5", "SELECT 1"),
         ("SELECT 1 LIMIT 5", "SELECT 1 LIMIT 50"),
         ("SELECT 1 LIMIT 5", "SELECT 1 LIMIT 5 + 999999"),
+        ("SELECT 1 FROM (SELECT 1 LIMIT -1 + 10) AS q", "SELECT 1 FROM (SELECT 1) AS q"),
         ("SELECT COUNT(*) HAVING FALSE", "SELECT COUNT(*)"),
         ("SELECT 1 FROM projects JOIN traces ON TRUE", "SELECT 1 FROM projects, traces"),
     ],

@@ -1371,7 +1371,7 @@ def _check_structural_policy(root: exp.Expression) -> Optional[AdmissionResult]:
 
 
 # Window frame exclusions, which SQLGlot stores as one Var.
-_MULTI_WORD_KEYWORDS = frozenset({"CURRENT ROW", "NO OTHERS"})
+_FRAME_EXCLUSIONS = frozenset({"CURRENT ROW", "NO OTHERS"})
 
 
 def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
@@ -1383,7 +1383,11 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
         if (
             isinstance(node, exp.Var)
             and not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", node.name)
-            and node.name.upper() not in _MULTI_WORD_KEYWORDS
+            and not (
+                isinstance(node.parent, exp.WindowSpec)
+                and node.arg_key == "exclude"
+                and node.name.upper() in _FRAME_EXCLUSIONS
+            )
         ):
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Expected a single SQL keyword."
@@ -1397,11 +1401,14 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
             )
-        # Generators read a non-literal duration as text, so INTERVAL 1 + 2 DAY
-        # would render as INTERVAL '1 DAY'. A type such as INTERVAL DAY has none.
+        # Generators render the duration from `this.name`, which drops anything
+        # but a non-empty literal in at most one pair of parentheses: INTERVAL
+        # 1 + 2 DAY would render as INTERVAL '1 DAY'. A type such as INTERVAL DAY
+        # has no duration.
+        duration = node.this.this if isinstance(node.this, exp.Paren) else node.this
         if isinstance(node, exp.Interval) and not (
-            (node.this is None or isinstance(node.this.unnest(), exp.Literal))
-            and (node.args.get("unit") is None or isinstance(node.args["unit"], exp.Var))
+            (node.this is None or (isinstance(duration, exp.Literal) and duration.name))
+            and isinstance(node.args.get("unit"), (type(None), exp.Var))
         ):
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "INTERVAL requires a literal duration."
@@ -3253,8 +3260,9 @@ def _count_sql_operations(
             count = _limit_count_expression(node)
             scope = "outer" if node.parent is root else "inner"
             bound = count.sql(dialect=sqlglot_read_dialect(dialect)) if count is not None else ""
-            # SQLite has no OFFSET without LIMIT, so its generator adds LIMIT -1.
-            if bound.upper() != "ALL" and not bound.startswith("-"):
+            # SQLite has no OFFSET without LIMIT, so its generator adds LIMIT -1,
+            # which reparses as ALL.
+            if bound.upper() not in {"ALL", "-1"}:
                 operations[("limit", scope, bound)] += 1
         elif dialect == "sqlite" and _sqlite_wraps_subquery(node):
             operations[("select",)] += 1
