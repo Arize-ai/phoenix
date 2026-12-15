@@ -24,7 +24,10 @@ from phoenix.db.helpers import SupportedSQLDialectName
 from phoenix.server.mcp.sql.allowlist import (
     ALLOWED_FUNC_CLASSES,
     EXCLUDED_FUNC_CLASSES,
+    PLAN_GATE_ALLOWED_FUNCTIONS,
     allowed_func_classes,
+    load_allowlist,
+    sqlite_authorizer_functions,
 )
 from phoenix.server.mcp.sql.parse import AdmissionOutcome, _check_functions
 from tests.unit.server.mcp.sql.admission_fixtures import minimal_admission_allowlist
@@ -194,3 +197,32 @@ def test_name_allowed_on_one_backend_is_refused_on_the_other(
     failure = _check_functions(select, allowlist=minimal_admission_allowlist(), dialect=sql_dialect)
     assert failure is not None
     assert failure.outcome is AdmissionOutcome.FUNCTION_NOT_ALLOWED
+
+
+# Functions that run SQL given as text, read server files or load code. The plan
+# gate cannot see a relation named inside a string, so the allowlists are the
+# only layer that keeps these out.
+ESCAPE_HATCH_FUNCTIONS: dict[SupportedSQLDialectName, frozenset[str]] = {
+    "postgresql": frozenset(
+        {
+            "database_to_xml",
+            "dblink",
+            "lo_import",
+            "pg_read_file",
+            "query_to_xml",
+            "query_to_xmlschema",
+            "table_to_xml",
+        }
+    ),
+    "sqlite": frozenset({"load_extension"}),
+}
+
+
+@pytest.mark.parametrize("sql_dialect", DIALECTS)
+def test_escape_hatch_functions_are_never_allowed(sql_dialect: SupportedSQLDialectName) -> None:
+    allowed = (
+        PLAN_GATE_ALLOWED_FUNCTIONS
+        if sql_dialect == "postgresql"
+        else sqlite_authorizer_functions(load_allowlist("sqlite"))
+    )
+    assert not allowed & ESCAPE_HATCH_FUNCTIONS[sql_dialect]
