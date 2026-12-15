@@ -1968,6 +1968,7 @@ def test_sqlite_cast_date_becomes_date_function() -> None:
             "postgresql",
             "SELECT ROUND(AVG(EXTRACT(EPOCH FROM end_time - start_time)), 2) FROM spans",
         ),
+        ("postgresql", "SELECT MIN(attributes -> '$.llm.token_count.total') FROM spans"),
         ("sqlite", "SELECT attributes -> 'llm' ->> 'model_name' FROM spans"),
         ("sqlite", "SELECT * FROM ((SELECT id FROM spans LIMIT 5) LIMIT 3)"),
         ("sqlite", "SELECT * FROM (SELECT id FROM spans OFFSET 5) AS q"),

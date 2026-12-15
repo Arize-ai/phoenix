@@ -3205,6 +3205,9 @@ _SQLITE_CAST_FUNCTIONS = {
 }
 
 
+_JSON_ACCESSORS = (exp.JSONExtract, exp.JSONExtractScalar, exp.JSONBExtract, exp.JSONBExtractScalar)
+
+
 def _sqlite_wraps_subquery(node: exp.Expr) -> bool:
     """Whether SQLGlot's SQLite generator emits this subquery as SELECT * FROM (...)."""
     if not isinstance(node, exp.Subquery):
@@ -3273,13 +3276,14 @@ def _count_sql_operations(
         elif isinstance(node, exp.Func):
             # Rewrites build anonymous calls that can parse as dedicated classes.
             name = node.name.lower() if isinstance(node, exp.Anonymous) else node.sql_name().lower()
-            if dialect == "sqlite":
-                # Unrewritten trees rely on SQLGlot lowering these to calls;
-                # rewritten trees already contain the calls.
-                if isinstance(node, exp.JSONExtractScalar):
-                    name = "json_extract"
-                elif isinstance(node, exp.PercentileCont):
-                    name = "median"
+            # JSON accessors read only their operand, and rewrites split one
+            # path into a chain of them.
+            if isinstance(node, _JSON_ACCESSORS) or name == "json_extract":
+                continue
+            if dialect == "sqlite" and isinstance(node, exp.PercentileCont):
+                # Unrewritten trees rely on SQLGlot lowering this to a call;
+                # rewritten trees already contain the call.
+                name = "median"
             operations[("function", name)] += 1
     return operations
 
