@@ -18,6 +18,12 @@ class AdmissionCase:
 
 CASES: tuple[AdmissionCase, ...] = (
     AdmissionCase(
+        sql="SELECT id FROM spans WHERE id = 0x1f",
+        expect=AdmissionOutcome.ADMIT,
+        note="SQLGlot parses a hex integer as its decimal value",
+        dialect="sqlite",
+    ),
+    AdmissionCase(
         sql='SELECT EXTRACT("epoch (SELECT 1)" FROM start_time) FROM spans',
         expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
         note="a quoted EXTRACT field can become bare SQL when rendered",
