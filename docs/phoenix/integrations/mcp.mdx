@@ -1,6 +1,6 @@
 ---
 title: "MCP Server"
-description: Connect Claude Code, Cursor, VS Code, or any MCP client to your live Phoenix data.
+description: Connect Claude Code, Cursor, Rolit, VS Code, or any MCP client to your live Phoenix data.
 ---
 
 The Remote [MCP](https://modelcontextprotocol.io/) Server (beta) is built into Phoenix at `/mcp`, so any MCP client can read and act on your Phoenix data with nothing to install. It also serves the Phoenix [skills](/docs/phoenix/integrations/developer-tools/skills), which match your Phoenix version. It's the recommended way to connect a coding agent. The [Phoenix CLI](/docs/phoenix/integrations/developer-tools/cli) is optional. See [CLI or MCP server?](/docs/phoenix/integrations/developer-tools/cli#cli-or-mcp-server)
@@ -79,6 +79,20 @@ For any other client, follow its steps below, with your own endpoint in place of
         }
       }
     }
+    ```
+  </Accordion>
+
+  <Accordion title="Rolit">
+    Rolit manages MCP servers with its own command; the entry is stored in Rolit's per-user database and is available in every workspace:
+
+    ```bash
+    rolit mcp local add phoenix --url http://localhost:6006/mcp
+    ```
+
+    Rolit does not complete an OAuth login for this server. If your Phoenix has authentication on, pass a [Phoenix API key](/docs/phoenix/settings/api-keys) as a header instead. Then run `/mcp` in a new `rolit chat` to confirm **phoenix** is connected.
+
+    ```bash
+    rolit mcp local add phoenix --url http://localhost:6006/mcp --header "Authorization: Bearer <your-api-key>"
     ```
   </Accordion>
 

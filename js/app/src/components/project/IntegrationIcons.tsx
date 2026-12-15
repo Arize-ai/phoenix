@@ -1197,6 +1197,24 @@ export const AntigravitySVG = () => (
   </svg>
 );
 
+// Rolit's mark is a single filled glyph, so it follows the theme via
+// currentColor like the other monochrome client icons.
+export const RolitSVG = () => (
+  <svg
+    width="32"
+    height="32"
+    viewBox="0 0 32 32"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <title>Rolit</title>
+    <path
+      d="M9 5h8.5a6.5 6.5 0 0 1 2.9 12.3L23.5 27h-5.2l-2.7-8.4H13.7V27H9V5Zm4.7 4.2v5.2h3.4a2.6 2.6 0 0 0 0-5.2h-3.4Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
 // The frame follows the theme via currentColor (near-black in light, near-white
 // in dark, matching the brand's two variants); the inner square approximates
 // the brand grays (#CFCECD light / #4B4646 dark) with reduced opacity.
@@ -1652,6 +1670,7 @@ export const INTEGRATION_ICONS: Record<string, () => React.JSX.Element> = {
   OpenAISVG,
   OpenCodeSVG,
   OpenRouterSVG,
+  RolitSVG,
   PortkeySVG,
   PydanticAISVG,
   RubyLLMSVG,

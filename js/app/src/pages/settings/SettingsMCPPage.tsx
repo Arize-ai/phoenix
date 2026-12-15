@@ -31,6 +31,7 @@ import {
   McpSVG,
   OpenAISVG,
   OpenCodeSVG,
+  RolitSVG,
   VSCodeSVG,
 } from "@phoenix/components/project/IntegrationIcons";
 import { BASE_URL } from "@phoenix/config";
@@ -223,6 +224,23 @@ function getClients({ isAuthEnabled }: { isAuthEnabled: boolean }) {
               " OpenCode prompts you to log in via the browser on first use."}
           </Text>
           <JSONBlockWithCopy value={opencodeConfig} />
+        </>
+      ),
+    },
+    {
+      id: "rolit",
+      label: "Rolit",
+      icon: <RolitSVG />,
+      content: (
+        <>
+          <BashBlockWithCopy
+            value={`rolit mcp local add phoenix --url ${mcpUrl}`}
+          />
+          <Text size="S" color="text-700">
+            {isAuthEnabled
+              ? "If Rolit asks for a browser login, approve it when prompted; otherwise start a new rolit chat and run /mcp to confirm phoenix is connected."
+              : "Start a new rolit chat and run /mcp to confirm phoenix is connected."}
+          </Text>
         </>
       ),
     },
