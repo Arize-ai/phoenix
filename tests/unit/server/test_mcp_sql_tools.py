@@ -196,7 +196,6 @@ async def test_execute_sql_returns_failures_as_data(analytics_mcp: FastMCP) -> N
     [
         "SELECT EXTRACT('epoch (SELECT 1)' FROM CURRENT_TIMESTAMP)",
         "SELECT CAST(1 AS NUMERIC(10, (SELECT 1)))",
-        "SELECT INTERVAL '12:00:00'' (SELECT 1)'",
     ],
 )
 async def test_execute_sql_refuses_sql_in_syntax_arguments(

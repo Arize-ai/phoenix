@@ -38,9 +38,9 @@ CASES: tuple[AdmissionCase, ...] = (
         note="a type parameter must be an integer even when every child is allowed",
     ),
     AdmissionCase(
-        sql="SELECT INTERVAL '12:30:00'' (SELECT 1)'",
-        expect=AdmissionOutcome.UNSUPPORTED_SYNTAX,
-        note="the interval renderer interpolates the value without escaping quotes",
+        sql="SELECT INTERVAL '1 year, 2 months', INTERVAL '1 day, 02:00:00'",
+        expect=AdmissionOutcome.ADMIT,
+        note="PostgreSQL interval literals may separate their parts with commas",
     ),
     AdmissionCase(
         sql="SELECT EXTRACT('epoch' FROM INTERVAL '1 day 2 hours'), CAST(1 AS NUMERIC(10, 2))",

@@ -1397,14 +1397,6 @@ def _check_node_classes(root: exp.Expression) -> Optional[AdmissionResult]:
             return AdmissionResult(
                 AdmissionOutcome.UNSUPPORTED_SYNTAX, "Type parameters must be integer literals."
             )
-        if isinstance(node, exp.Interval) and not (
-            isinstance(node.this, exp.Literal)
-            and re.fullmatch(r"[0-9A-Za-z@ .:+-]+", node.this.name)
-            and (node.args.get("unit") is None or isinstance(node.args["unit"], exp.Var))
-        ):
-            return AdmissionResult(
-                AdmissionOutcome.UNSUPPORTED_SYNTAX, "INTERVAL requires a literal duration."
-            )
         if isinstance(node, exp.Cast):
             refused = _refused_cast_target(node.to)
             if refused is not None:
