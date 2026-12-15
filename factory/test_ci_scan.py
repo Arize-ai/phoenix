@@ -320,6 +320,30 @@ def test_a_dispatched_runs_history_has_the_scheduled_runs_too(
     assert "| 0 | schedule | 2026-12-31 | sha0 | failure |" in table
 
 
+def test_a_job_without_test_ids_is_read_as_its_key_without_its_log(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    jobs = [
+        {"databaseId": 11, "name": "e2e-test (3.15, oss-4-core-runner)", "conclusion": "failure"},
+        {"databaseId": 12, "name": "Slack Notification", "conclusion": "failure"},
+    ]
+    monkeypatch.setattr(ci_scan, "list_run_jobs", lambda run_id: jobs)
+    read_log = Mock(return_value="FAILED tests/unit/a.py::test_x")
+    monkeypatch.setattr(ci_scan, "read_failed_job_log", read_log)
+
+    failed_jobs = ci_scan.read_failed_jobs(run_id="7", workflow_name="Playwright Tests")
+
+    assert failed_jobs == [
+        FailedJob(
+            job_id=11,
+            name="e2e-test (3.15, oss-4-core-runner)",
+            key="Playwright Tests / e2e-test (3.15, oss-4-core-runner)",
+        )
+    ]
+    assert failed_jobs[0].dedup_ids == ["Playwright Tests / e2e-test (3.15, oss-4-core-runner)"]
+    read_log.assert_not_called()
+
+
 def test_mark_tracked_tests_splits_tracked_and_untracked_jobs() -> None:
     tracked = FailedJob(
         job_id=1,
@@ -595,12 +619,14 @@ def rerun(monkeypatch: pytest.MonkeyPatch) -> Mock:
     return rerun
 
 
-def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock) -> None:
-    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, run_attempt=1), enabled=True)
+@pytest.mark.parametrize("workflow_name", ["Python All Platforms", "Playwright Tests"])
+def test_rerun_once_reruns_a_nightly_on_its_first_attempt(rerun: Mock, workflow_name: str) -> None:
+    run = make_run(name=workflow_name, id=7)
+    note = ci_scan.rerun_once(repo=REPO, run={**run, "run_attempt": 1}, enabled=True)
     rerun.assert_called_once_with(repo=REPO, run_id="7")
     assert note.startswith("rerunning the failed jobs once")
     rerun.return_value = False
-    note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7), enabled=True)
+    note = ci_scan.rerun_once(repo=REPO, run=run, enabled=True)
     assert note.startswith("the rerun could not be started")
 
 
@@ -619,3 +645,62 @@ def test_rerun_once_never_reruns_a_later_attempt_a_push_run_or_when_disabled(
     note = ci_scan.rerun_once(repo=REPO, run=make_run(id=7, **overrides), enabled=enabled)
     rerun.assert_not_called()
     assert note.startswith(note_start)
+
+
+@pytest.mark.parametrize(
+    ("workflow_name", "job", "labeled"),
+    [
+        pytest.param(
+            "Python All Platforms",
+            FailedJob(job_id=11, name="Unit Tests (main)", test_ids=["unit/a.py::test_x"]),
+            True,
+            id="python",
+        ),
+        pytest.param(
+            "Playwright Tests",
+            FailedJob(job_id=11, name="e2e-test", key="Playwright Tests / e2e-test"),
+            False,
+            id="playwright",
+        ),
+    ],
+)
+def test_main_labels_new_issues_factory_only_for_a_suite_that_dispatches(
+    monkeypatch: pytest.MonkeyPatch, workflow_name: str, job: FailedJob, labeled: bool
+) -> None:
+    """The Playwright nightly's issues must not reach a lane, since none can run Playwright."""
+    run = make_run(name=workflow_name, id=7, html_url="https://example.test/7", head_sha="abc")
+    # Filed during the session, which starts at the real time.
+    new_issue = {
+        **make_issue(301, "2999-01-01T00:00:00Z", "ci-deterministic"),
+        "updatedAt": "2999-01-01T00:00:00Z",
+        "title": "[ci] it fails",
+        "url": "https://example.test/issues/301",
+    }
+    monkeypatch.setattr("sys.argv", ["ci_scan.py", "--repo", REPO, "--run-id", "7"])
+    monkeypatch.delenv("SLACK_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(ci_scan, "read_run", lambda **_: run)
+    monkeypatch.setattr(ci_scan, "read_failed_jobs", lambda **_: [job])
+    monkeypatch.setattr(ci_scan, "list_ci_failure_issues", Mock(side_effect=[[], [new_issue]]))
+    monkeypatch.setattr(ci_scan, "read_job_history", lambda **_: [])
+    monkeypatch.setattr(ci_scan.anthropic, "Anthropic", Mock())
+    monkeypatch.setattr(ci_scan, "create_app_token", Mock())
+    monkeypatch.setattr(ci_scan, "start_triage_session", Mock(return_value="session-test"))
+    monkeypatch.setattr(ci_scan, "format_session_link", lambda **_: "session-test")
+    session = Mock(outcome_evaluations=[])
+    idle_event = Mock(processed_at="2999-01-01T01:00:00Z")
+    idle_event.stop_reason.type = "end_turn"
+    monkeypatch.setattr(ci_scan, "wait_for_session", Mock(return_value=(session, idle_event)))
+    monkeypatch.setattr(ci_scan, "format_cost", lambda **_: "$1.00")
+    monkeypatch.setattr(ci_scan, "read_completion_text", lambda **_: "")
+    github = Mock(return_value="")
+    monkeypatch.setattr(ci_scan, "run_gh", github)
+
+    ci_scan.main()
+
+    label_calls = [call.args for call in github.call_args_list if "--add-label" in call.args]
+    assert label_calls == (
+        [("issue", "edit", "301", "--repo", REPO, "--add-label", dispatch.FACTORY_LABEL)]
+        if labeled
+        else []
+    )
