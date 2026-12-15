@@ -58,7 +58,7 @@ export function useTaskMenuOptions({
                 versionTags {
                   name
                 }
-                promptVersions(first: 1000) {
+                promptVersions(first: 50) {
                   versions: edges {
                     version: node {
                       id

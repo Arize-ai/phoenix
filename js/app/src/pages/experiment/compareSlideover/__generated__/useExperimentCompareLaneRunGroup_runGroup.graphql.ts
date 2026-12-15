@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<89467fc504fc4c2efbc1875dce7b213a>>
+ * @generated SignedSource<<297ae6c50a5e32d77c4ff04148756615>>
  * @lightSyntaxTransform
  */
 
@@ -189,7 +189,7 @@ return {
             {
               "kind": "Literal",
               "name": "first",
-              "value": 1000
+              "value": 50
             }
           ],
           "concreteType": "ExperimentRunAnnotationConnection",
@@ -264,7 +264,7 @@ return {
               "storageKey": null
             }
           ],
-          "storageKey": "annotations(first:1000)"
+          "storageKey": "annotations(first:50)"
         }
       ],
       "storageKey": null
@@ -275,6 +275,6 @@ return {
 };
 })();
 
-(node as any).hash = "81941ab8f870f6a46991d56e571d147a";
+(node as any).hash = "8ba8a6b8b9109197da145840af8de1e8";
 
 export default node;

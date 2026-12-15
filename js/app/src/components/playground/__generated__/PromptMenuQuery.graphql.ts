@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<66fd1af41d5845c37b1ffccd718b27f3>>
+ * @generated SignedSource<<8937d2276992d151702791f9b40fee81>>
  * @lightSyntaxTransform
  */
 
@@ -77,7 +77,7 @@ v5 = [
   {
     "kind": "Literal",
     "name": "first",
-    "value": 1000
+    "value": 50
   }
 ],
 v6 = {
@@ -194,7 +194,7 @@ return {
                         "storageKey": null
                       }
                     ],
-                    "storageKey": "promptVersions(first:1000)"
+                    "storageKey": "promptVersions(first:50)"
                   }
                 ],
                 "storageKey": null
@@ -297,7 +297,7 @@ return {
                         "storageKey": null
                       }
                     ],
-                    "storageKey": "promptVersions(first:1000)"
+                    "storageKey": "promptVersions(first:50)"
                   }
                 ],
                 "storageKey": null
@@ -311,16 +311,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "fe4ed35e0a496b17b2fc1c81b85674be",
+    "cacheID": "3709f7b74c657d236562a02d12eb01e5",
     "id": null,
     "metadata": {},
     "name": "PromptMenuQuery",
     "operationKind": "query",
-    "text": "query PromptMenuQuery {\n  prompts(first: 200) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions(first: 1000) {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query PromptMenuQuery {\n  prompts(first: 200) {\n    edges {\n      prompt: node {\n        __typename\n        id\n        name\n        versionTags {\n          name\n          id\n        }\n        promptVersions(first: 50) {\n          versions: edges {\n            version: node {\n              id\n              createdAt\n              description\n              isLatest\n              tags {\n                name\n                id\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "e94b67cdf6f2e7cd7a16481132cec65f";
+(node as any).hash = "6d0e649b9b8a39ed544ddfd64f97f459";
 
 export default node;

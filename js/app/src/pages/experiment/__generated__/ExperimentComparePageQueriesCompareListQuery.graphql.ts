@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ac76355afb35f9d089cd98e22292c15c>>
+ * @generated SignedSource<<2364f3413f5eb4092ec634442d87c3a2>>
  * @lightSyntaxTransform
  */
 
@@ -123,32 +123,27 @@ v10 = {
   "storageKey": null
 },
 v11 = {
-  "kind": "Literal",
-  "name": "first",
-  "value": 1000
-},
-v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v13 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "value",
   "storageKey": null
 },
-v14 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v15 = {
+v14 = {
   "alias": null,
   "args": null,
   "concreteType": "DecisionChoiceOption",
@@ -156,19 +151,19 @@ v15 = {
   "name": "choices",
   "plural": true,
   "selections": [
-    (v13/*:: as any*/),
-    (v14/*:: as any*/)
+    (v12/*:: as any*/),
+    (v13/*:: as any*/)
   ],
   "storageKey": null
 },
-v16 = {
+v15 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "label",
   "storageKey": null
 },
-v17 = {
+v16 = {
   "alias": null,
   "args": null,
   "concreteType": "DecisionScaleLevel",
@@ -176,37 +171,35 @@ v17 = {
   "name": "levels",
   "plural": true,
   "selections": [
-    (v16/*:: as any*/),
-    (v14/*:: as any*/)
+    (v15/*:: as any*/),
+    (v13/*:: as any*/)
   ],
   "storageKey": null
 },
-v18 = {
+v17 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "probability",
   "storageKey": null
 },
-v19 = {
+v18 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "confidence",
   "storageKey": null
 },
-v20 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "score",
   "storageKey": null
 },
-v21 = {
+v20 = {
   "alias": null,
-  "args": [
-    (v11/*:: as any*/)
-  ],
+  "args": (v6/*:: as any*/),
   "concreteType": "ExperimentRunAnnotationConnection",
   "kind": "LinkedField",
   "name": "annotations",
@@ -251,7 +244,7 @@ v21 = {
                   "name": "question",
                   "plural": false,
                   "selections": [
-                    (v12/*:: as any*/),
+                    (v11/*:: as any*/),
                     {
                       "alias": null,
                       "args": null,
@@ -259,8 +252,8 @@ v21 = {
                       "name": "type",
                       "storageKey": null
                     },
-                    (v15/*:: as any*/),
-                    (v17/*:: as any*/)
+                    (v14/*:: as any*/),
+                    (v16/*:: as any*/)
                   ],
                   "storageKey": null
                 },
@@ -276,7 +269,7 @@ v21 = {
                     {
                       "kind": "InlineFragment",
                       "selections": [
-                        (v18/*:: as any*/)
+                        (v17/*:: as any*/)
                       ],
                       "type": "PredicateAnswer",
                       "abstractKey": null
@@ -291,7 +284,7 @@ v21 = {
                           "name": "choice",
                           "storageKey": null
                         },
-                        (v19/*:: as any*/),
+                        (v18/*:: as any*/),
                         {
                           "alias": "choiceProbabilities",
                           "args": null,
@@ -300,8 +293,8 @@ v21 = {
                           "name": "probabilities",
                           "plural": true,
                           "selections": [
-                            (v13/*:: as any*/),
-                            (v18/*:: as any*/)
+                            (v12/*:: as any*/),
+                            (v17/*:: as any*/)
                           ],
                           "storageKey": null
                         }
@@ -319,7 +312,7 @@ v21 = {
                           "name": "expectedLevel",
                           "storageKey": null
                         },
-                        (v19/*:: as any*/),
+                        (v18/*:: as any*/),
                         {
                           "alias": "levelProbabilities",
                           "args": null,
@@ -335,7 +328,7 @@ v21 = {
                               "name": "level",
                               "storageKey": null
                             },
-                            (v18/*:: as any*/)
+                            (v17/*:: as any*/)
                           ],
                           "storageKey": null
                         }
@@ -370,9 +363,9 @@ v21 = {
               ],
               "storageKey": null
             },
-            (v12/*:: as any*/),
-            (v20/*:: as any*/),
-            (v16/*:: as any*/),
+            (v11/*:: as any*/),
+            (v19/*:: as any*/),
+            (v15/*:: as any*/),
             (v5/*:: as any*/)
           ],
           "storageKey": null
@@ -381,35 +374,35 @@ v21 = {
       "storageKey": null
     }
   ],
-  "storageKey": "annotations(first:1000)"
+  "storageKey": "annotations(first:50)"
 },
-v22 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "experimentId",
   "storageKey": null
 },
-v23 = {
+v22 = {
   "kind": "Literal",
   "name": "includeEphemeral",
   "value": true
 },
-v24 = {
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "annotationName",
   "storageKey": null
 },
-v25 = {
+v24 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instructions",
   "storageKey": null
 },
-v26 = {
+v25 = {
   "kind": "InlineFragment",
   "selections": [
     (v5/*:: as any*/)
@@ -417,21 +410,21 @@ v26 = {
   "type": "Node",
   "abstractKey": "__isNode"
 },
-v27 = {
+v26 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "optimizationDirection",
   "storageKey": null
 },
-v28 = {
+v27 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "lowerBound",
   "storageKey": null
 },
-v29 = {
+v28 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -578,7 +571,7 @@ return {
                             "storageKey": null
                           },
                           (v10/*:: as any*/),
-                          (v21/*:: as any*/),
+                          (v20/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -634,7 +627,7 @@ return {
                                 "name": "experimentRepeatedRunGroups",
                                 "plural": true,
                                 "selections": [
-                                  (v22/*:: as any*/),
+                                  (v21/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -644,12 +637,12 @@ return {
                                     "plural": true,
                                     "selections": [
                                       (v5/*:: as any*/),
-                                      (v22/*:: as any*/),
+                                      (v21/*:: as any*/),
                                       (v7/*:: as any*/),
                                       (v8/*:: as any*/),
                                       (v9/*:: as any*/),
                                       (v10/*:: as any*/),
-                                      (v21/*:: as any*/)
+                                      (v20/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   },
@@ -754,14 +747,14 @@ return {
               {
                 "alias": null,
                 "args": [
-                  (v23/*:: as any*/)
+                  (v22/*:: as any*/)
                 ],
                 "concreteType": "DatasetExperimentAnnotationSummary",
                 "kind": "LinkedField",
                 "name": "experimentAnnotationSummaries",
                 "plural": true,
                 "selections": [
-                  (v24/*:: as any*/),
+                  (v23/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -787,8 +780,12 @@ return {
                     "name": "filterIds",
                     "variableName": "experimentIds"
                   },
-                  (v11/*:: as any*/),
-                  (v23/*:: as any*/)
+                  {
+                    "kind": "Literal",
+                    "name": "first",
+                    "value": 1000
+                  },
+                  (v22/*:: as any*/)
                 ],
                 "concreteType": "ExperimentConnection",
                 "kind": "LinkedField",
@@ -842,7 +839,7 @@ return {
                             "name": "annotationSummaries",
                             "plural": true,
                             "selections": [
-                              (v24/*:: as any*/),
+                              (v23/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -885,8 +882,8 @@ return {
                                           {
                                             "kind": "InlineFragment",
                                             "selections": [
-                                              (v12/*:: as any*/),
-                                              (v25/*:: as any*/),
+                                              (v11/*:: as any*/),
+                                              (v24/*:: as any*/),
                                               {
                                                 "alias": null,
                                                 "args": null,
@@ -919,9 +916,9 @@ return {
                                           {
                                             "kind": "InlineFragment",
                                             "selections": [
-                                              (v12/*:: as any*/),
-                                              (v25/*:: as any*/),
-                                              (v15/*:: as any*/)
+                                              (v11/*:: as any*/),
+                                              (v24/*:: as any*/),
+                                              (v14/*:: as any*/)
                                             ],
                                             "type": "DecisionChoiceQuestion",
                                             "abstractKey": null
@@ -929,9 +926,9 @@ return {
                                           {
                                             "kind": "InlineFragment",
                                             "selections": [
-                                              (v12/*:: as any*/),
-                                              (v25/*:: as any*/),
-                                              (v17/*:: as any*/)
+                                              (v11/*:: as any*/),
+                                              (v24/*:: as any*/),
+                                              (v16/*:: as any*/)
                                             ],
                                             "type": "DecisionScaleQuestion",
                                             "abstractKey": null
@@ -943,7 +940,7 @@ return {
                                     "type": "DecisionTaskConfig",
                                     "abstractKey": null
                                   },
-                                  (v26/*:: as any*/)
+                                  (v25/*:: as any*/)
                                 ],
                                 "storageKey": null
                               },
@@ -990,7 +987,7 @@ return {
                         "name": "node",
                         "plural": false,
                         "selections": [
-                          (v12/*:: as any*/),
+                          (v11/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
@@ -1003,8 +1000,8 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v12/*:: as any*/),
-                                  (v27/*:: as any*/),
+                                  (v11/*:: as any*/),
+                                  (v26/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -1013,8 +1010,8 @@ return {
                                     "name": "values",
                                     "plural": true,
                                     "selections": [
-                                      (v16/*:: as any*/),
-                                      (v20/*:: as any*/)
+                                      (v15/*:: as any*/),
+                                      (v19/*:: as any*/)
                                     ],
                                     "storageKey": null
                                   }
@@ -1025,10 +1022,10 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v12/*:: as any*/),
+                                  (v11/*:: as any*/),
+                                  (v26/*:: as any*/),
                                   (v27/*:: as any*/),
-                                  (v28/*:: as any*/),
-                                  (v29/*:: as any*/)
+                                  (v28/*:: as any*/)
                                 ],
                                 "type": "ContinuousAnnotationConfig",
                                 "abstractKey": null
@@ -1036,8 +1033,8 @@ return {
                               {
                                 "kind": "InlineFragment",
                                 "selections": [
-                                  (v12/*:: as any*/),
-                                  (v27/*:: as any*/),
+                                  (v11/*:: as any*/),
+                                  (v26/*:: as any*/),
                                   {
                                     "alias": null,
                                     "args": null,
@@ -1045,13 +1042,13 @@ return {
                                     "name": "threshold",
                                     "storageKey": null
                                   },
-                                  (v28/*:: as any*/),
-                                  (v29/*:: as any*/)
+                                  (v27/*:: as any*/),
+                                  (v28/*:: as any*/)
                                 ],
                                 "type": "FreeformAnnotationConfig",
                                 "abstractKey": null
                               },
-                              (v26/*:: as any*/)
+                              (v25/*:: as any*/)
                             ],
                             "storageKey": null
                           },
@@ -1075,12 +1072,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f160730a147e133f08aa1ba31f9ef5eb",
+    "cacheID": "f994a5e8b30eac2c023b139b37a88b28",
     "id": null,
     "metadata": {},
     "name": "ExperimentComparePageQueriesCompareListQuery",
     "operationKind": "query",
-    "text": "query ExperimentComparePageQueriesCompareListQuery(\n  $datasetId: ID!\n  $baseExperimentId: ID!\n  $compareExperimentIds: [ID!]!\n  $experimentIds: [ID!]!\n) {\n  ...ExperimentCompareListPage_comparisons_2bWqNi\n  ...ExperimentCompareListPage_aggregateData_3xL6z4\n}\n\nfragment ExperimentCompareListPage_aggregateData_3xL6z4 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      id\n      experimentAnnotationSummaries(includeEphemeral: true) {\n        annotationName\n        minScore\n        maxScore\n      }\n      experiments(first: 1000, filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            repetitions\n            averageRunLatencyMs\n            runCount\n            costSummary {\n              total {\n                tokens\n                cost\n              }\n            }\n            annotationSummaries {\n              annotationName\n              meanScore\n            }\n            ...decisionRunOutput_experiment\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment ExperimentCompareListPage_comparisons_2bWqNi on Query {\n  experiment: node(id: $baseExperimentId) {\n    __typename\n    ... on Experiment {\n      id\n      runs(first: 50) {\n        edges {\n          run: node {\n            id\n            repetitionNumber\n            output\n            startTime\n            endTime\n            trace {\n              traceId\n              projectId\n              id\n            }\n            costSummary {\n              total {\n                tokens\n                cost\n              }\n            }\n            annotations(first: 1000) {\n              edges {\n                annotation: node {\n                  decision {\n                    status\n                    question {\n                      name\n                      type\n                      choices {\n                        value\n                        description\n                      }\n                      levels {\n                        label\n                        description\n                      }\n                    }\n                    answer {\n                      __typename\n                      ... on PredicateAnswer {\n                        probability\n                      }\n                      ... on ChoiceAnswer {\n                        choice\n                        confidence\n                        choiceProbabilities: probabilities {\n                          value\n                          probability\n                        }\n                      }\n                      ... on ScaleAnswer {\n                        expectedLevel\n                        confidence\n                        levelProbabilities: probabilities {\n                          level\n                          probability\n                        }\n                      }\n                    }\n                    requestedModel\n                    resolvedModel\n                    modelProvider\n                  }\n                  name\n                  score\n                  label\n                  id\n                }\n              }\n            }\n            example {\n              id\n              externalId\n              revision {\n                input\n                referenceOutput: output\n              }\n              experimentRepeatedRunGroups(experimentIds: $compareExperimentIds) {\n                experimentId\n                runs {\n                  id\n                  experimentId\n                  output\n                  startTime\n                  endTime\n                  costSummary {\n                    total {\n                      tokens\n                      cost\n                    }\n                  }\n                  annotations(first: 1000) {\n                    edges {\n                      annotation: node {\n                        decision {\n                          status\n                          question {\n                            name\n                            type\n                            choices {\n                              value\n                              description\n                            }\n                            levels {\n                              label\n                              description\n                            }\n                          }\n                          answer {\n                            __typename\n                            ... on PredicateAnswer {\n                              probability\n                            }\n                            ... on ChoiceAnswer {\n                              choice\n                              confidence\n                              choiceProbabilities: probabilities {\n                                value\n                                probability\n                              }\n                            }\n                            ... on ScaleAnswer {\n                              expectedLevel\n                              confidence\n                              levelProbabilities: probabilities {\n                                level\n                                probability\n                              }\n                            }\n                          }\n                          requestedModel\n                          resolvedModel\n                          modelProvider\n                        }\n                        name\n                        score\n                        label\n                        id\n                      }\n                    }\n                  }\n                }\n                id\n              }\n            }\n          }\n          cursor\n          node {\n            __typename\n            id\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
+    "text": "query ExperimentComparePageQueriesCompareListQuery(\n  $datasetId: ID!\n  $baseExperimentId: ID!\n  $compareExperimentIds: [ID!]!\n  $experimentIds: [ID!]!\n) {\n  ...ExperimentCompareListPage_comparisons_2bWqNi\n  ...ExperimentCompareListPage_aggregateData_3xL6z4\n}\n\nfragment ExperimentCompareListPage_aggregateData_3xL6z4 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    ... on Dataset {\n      id\n      experimentAnnotationSummaries(includeEphemeral: true) {\n        annotationName\n        minScore\n        maxScore\n      }\n      experiments(first: 1000, filterIds: $experimentIds, includeEphemeral: true) {\n        edges {\n          experiment: node {\n            id\n            repetitions\n            averageRunLatencyMs\n            runCount\n            costSummary {\n              total {\n                tokens\n                cost\n              }\n            }\n            annotationSummaries {\n              annotationName\n              meanScore\n            }\n            ...decisionRunOutput_experiment\n          }\n        }\n      }\n      datasetEvaluators(first: 100) {\n        edges {\n          node {\n            name\n            outputConfigs {\n              __typename\n              ... on CategoricalAnnotationConfig {\n                name\n                optimizationDirection\n                values {\n                  label\n                  score\n                }\n              }\n              ... on ContinuousAnnotationConfig {\n                name\n                optimizationDirection\n                lowerBound\n                upperBound\n              }\n              ... on FreeformAnnotationConfig {\n                name\n                optimizationDirection\n                threshold\n                lowerBound\n                upperBound\n              }\n              ... on Node {\n                __isNode: __typename\n                id\n              }\n            }\n            id\n          }\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment ExperimentCompareListPage_comparisons_2bWqNi on Query {\n  experiment: node(id: $baseExperimentId) {\n    __typename\n    ... on Experiment {\n      id\n      runs(first: 50) {\n        edges {\n          run: node {\n            id\n            repetitionNumber\n            output\n            startTime\n            endTime\n            trace {\n              traceId\n              projectId\n              id\n            }\n            costSummary {\n              total {\n                tokens\n                cost\n              }\n            }\n            annotations(first: 50) {\n              edges {\n                annotation: node {\n                  decision {\n                    status\n                    question {\n                      name\n                      type\n                      choices {\n                        value\n                        description\n                      }\n                      levels {\n                        label\n                        description\n                      }\n                    }\n                    answer {\n                      __typename\n                      ... on PredicateAnswer {\n                        probability\n                      }\n                      ... on ChoiceAnswer {\n                        choice\n                        confidence\n                        choiceProbabilities: probabilities {\n                          value\n                          probability\n                        }\n                      }\n                      ... on ScaleAnswer {\n                        expectedLevel\n                        confidence\n                        levelProbabilities: probabilities {\n                          level\n                          probability\n                        }\n                      }\n                    }\n                    requestedModel\n                    resolvedModel\n                    modelProvider\n                  }\n                  name\n                  score\n                  label\n                  id\n                }\n              }\n            }\n            example {\n              id\n              externalId\n              revision {\n                input\n                referenceOutput: output\n              }\n              experimentRepeatedRunGroups(experimentIds: $compareExperimentIds) {\n                experimentId\n                runs {\n                  id\n                  experimentId\n                  output\n                  startTime\n                  endTime\n                  costSummary {\n                    total {\n                      tokens\n                      cost\n                    }\n                  }\n                  annotations(first: 50) {\n                    edges {\n                      annotation: node {\n                        decision {\n                          status\n                          question {\n                            name\n                            type\n                            choices {\n                              value\n                              description\n                            }\n                            levels {\n                              label\n                              description\n                            }\n                          }\n                          answer {\n                            __typename\n                            ... on PredicateAnswer {\n                              probability\n                            }\n                            ... on ChoiceAnswer {\n                              choice\n                              confidence\n                              choiceProbabilities: probabilities {\n                                value\n                                probability\n                              }\n                            }\n                            ... on ScaleAnswer {\n                              expectedLevel\n                              confidence\n                              levelProbabilities: probabilities {\n                                level\n                                probability\n                              }\n                            }\n                          }\n                          requestedModel\n                          resolvedModel\n                          modelProvider\n                        }\n                        name\n                        score\n                        label\n                        id\n                      }\n                    }\n                  }\n                }\n                id\n              }\n            }\n          }\n          cursor\n          node {\n            __typename\n            id\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n        }\n      }\n    }\n    id\n  }\n}\n\nfragment decisionRunOutput_experiment on Experiment {\n  job {\n    taskConfig {\n      __typename\n      ... on DecisionTaskConfig {\n        questions {\n          __typename\n          ... on DecisionPredicateQuestion {\n            name\n            instructions\n            criteria {\n              true\n              false\n            }\n          }\n          ... on DecisionChoiceQuestion {\n            name\n            instructions\n            choices {\n              value\n              description\n            }\n          }\n          ... on DecisionScaleQuestion {\n            name\n            instructions\n            levels {\n              label\n              description\n            }\n          }\n        }\n      }\n      ... on Node {\n        __isNode: __typename\n        id\n      }\n    }\n    id\n  }\n}\n"
   }
 };
 })();

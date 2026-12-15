@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<ae5ef2bd161ef9bf39922bfa0ec34fc2>>
+ * @generated SignedSource<<756ab697ac029cac1cb20fc916c5a337>>
  * @lightSyntaxTransform
  */
 
@@ -68,7 +68,7 @@ const node: ConcreteRequest = {
           {
             "kind": "Literal",
             "name": "first",
-            "value": 1000
+            "value": 50
           }
         ],
         "concreteType": "DatasetConnection",
@@ -113,17 +113,17 @@ const node: ConcreteRequest = {
             "storageKey": null
           }
         ],
-        "storageKey": "datasets(filter:{\"col\":\"name\",\"value\":\"\"},first:1000)"
+        "storageKey": "datasets(filter:{\"col\":\"name\",\"value\":\"\"},first:50)"
       }
     ]
   },
   "params": {
-    "cacheID": "6f4e9fa025f7ea39d8388540e551a4a5",
+    "cacheID": "b51d1d11ac7bd50bd02edb3d9740093f",
     "id": null,
     "metadata": {},
     "name": "DatasetSelectorPopoverContentQuery",
     "operationKind": "query",
-    "text": "query DatasetSelectorPopoverContentQuery {\n  ...DatasetSelectorPopoverContent_datasets_1oCkZB\n}\n\nfragment DatasetSelectorPopoverContent_datasets_1oCkZB on Query {\n  datasets(first: 1000, filter: {col: name, value: \"\"}) {\n    edges {\n      dataset: node {\n        id\n        name\n      }\n    }\n  }\n}\n"
+    "text": "query DatasetSelectorPopoverContentQuery {\n  ...DatasetSelectorPopoverContent_datasets_1oCkZB\n}\n\nfragment DatasetSelectorPopoverContent_datasets_1oCkZB on Query {\n  datasets(first: 50, filter: {col: name, value: \"\"}) {\n    edges {\n      dataset: node {\n        id\n        name\n      }\n    }\n  }\n}\n"
   }
 };
 

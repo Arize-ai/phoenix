@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<bfb3b5223bb378afaee4011143ada9a7>>
+ * @generated SignedSource<<8e6ed79ea2a159df2a6cff127f1c9fa9>>
  * @lightSyntaxTransform
  */
 
@@ -138,7 +138,7 @@ return {
                   {
                     "kind": "Literal",
                     "name": "first",
-                    "value": 1000
+                    "value": 50
                   }
                 ],
                 "concreteType": "ExperimentConnection",
@@ -186,7 +186,7 @@ return {
                     "storageKey": null
                   }
                 ],
-                "storageKey": "experiments(first:1000)"
+                "storageKey": "experiments(first:50)"
               }
             ],
             "type": "Dataset",
@@ -233,12 +233,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "a2c094de243341db8ac02ec3aef4404d",
+    "cacheID": "0584e2fadf9d6cb1bb540ecad174ba31",
     "id": null,
     "metadata": {},
     "name": "ExperimentComparePageQueriesMultiSelectorQuery",
     "operationKind": "query",
-    "text": "query ExperimentComparePageQueriesMultiSelectorQuery(\n  $datasetId: ID!\n  $hasBaseExperiment: Boolean!\n  $baseExperimentId: ID!\n) {\n  ...ExperimentMultiSelector__data_Lig34\n}\n\nfragment ExperimentMultiSelector__data_Lig34 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    id\n    ... on Dataset {\n      id\n      name\n      allExperiments: experiments(first: 1000) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            isBaseline\n            createdAt\n          }\n        }\n      }\n    }\n  }\n  baseExperiment: node(id: $baseExperimentId) @include(if: $hasBaseExperiment) {\n    __typename\n    ... on Experiment {\n      id\n      name\n      isBaseline\n    }\n    id\n  }\n}\n"
+    "text": "query ExperimentComparePageQueriesMultiSelectorQuery(\n  $datasetId: ID!\n  $hasBaseExperiment: Boolean!\n  $baseExperimentId: ID!\n) {\n  ...ExperimentMultiSelector__data_Lig34\n}\n\nfragment ExperimentMultiSelector__data_Lig34 on Query {\n  dataset: node(id: $datasetId) {\n    __typename\n    id\n    ... on Dataset {\n      id\n      name\n      allExperiments: experiments(first: 50) {\n        edges {\n          experiment: node {\n            id\n            name\n            sequenceNumber\n            isBaseline\n            createdAt\n          }\n        }\n      }\n    }\n  }\n  baseExperiment: node(id: $baseExperimentId) @include(if: $hasBaseExperiment) {\n    __typename\n    ... on Experiment {\n      id\n      name\n      isBaseline\n    }\n    id\n  }\n}\n"
   }
 };
 })();

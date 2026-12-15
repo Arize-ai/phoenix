@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<2d600d51511490695e5b0548004907fa>>
+ * @generated SignedSource<<39a976ce522c062ab473f784b6c77721>>
  * @lightSyntaxTransform
  */
 
@@ -395,7 +395,7 @@ return {
                               {
                                 "kind": "Literal",
                                 "name": "first",
-                                "value": 1000
+                                "value": 50
                               }
                             ],
                             "concreteType": "ExperimentRunAnnotationConnection",
@@ -618,7 +618,7 @@ return {
                                 "storageKey": null
                               }
                             ],
-                            "storageKey": "annotations(first:1000)"
+                            "storageKey": "annotations(first:50)"
                           }
                         ],
                         "storageKey": null
@@ -693,12 +693,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "5a90fa26ef42821782bbc3ecaf2ee107",
+    "cacheID": "65f072c548067db2135e69bbe3d501ea",
     "id": null,
     "metadata": {},
     "name": "ExampleDetailsDialogQuery",
     "operationKind": "query",
-    "text": "query ExampleDetailsDialogQuery(\n  $exampleId: ID!\n  $datasetVersionId: ID\n) {\n  example: node(id: $exampleId) {\n    __typename\n    ... on DatasetExample {\n      id\n      externalId\n      dataset {\n        id\n      }\n      revision(datasetVersionId: $datasetVersionId) {\n        input\n        output\n        metadata\n      }\n      datasetSplits {\n        id\n        name\n        color\n      }\n      span {\n        id\n        trace {\n          id\n          traceId\n          project {\n            id\n          }\n        }\n      }\n    }\n    ...ExampleExperimentRunsTableFragment\n    id\n  }\n}\n\nfragment ExampleExperimentRunsTableFragment on DatasetExample {\n  experimentRuns(first: 100) {\n    edges {\n      run: node {\n        id\n        startTime\n        endTime\n        error\n        output\n        trace {\n          id\n          traceId\n          projectId\n        }\n        annotations(first: 1000) {\n          edges {\n            annotation: node {\n              decision {\n                status\n                question {\n                  name\n                  type\n                  choices {\n                    value\n                    description\n                  }\n                  levels {\n                    label\n                    description\n                  }\n                }\n                answer {\n                  __typename\n                  ... on PredicateAnswer {\n                    probability\n                  }\n                  ... on ChoiceAnswer {\n                    choice\n                    confidence\n                    choiceProbabilities: probabilities {\n                      value\n                      probability\n                    }\n                  }\n                  ... on ScaleAnswer {\n                    expectedLevel\n                    confidence\n                    levelProbabilities: probabilities {\n                      level\n                      probability\n                    }\n                  }\n                }\n                requestedModel\n                resolvedModel\n                modelProvider\n              }\n              id\n              name\n              label\n              score\n              explanation\n              metadata\n              annotatorKind\n              trace {\n                id\n                traceId\n                projectId\n              }\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
+    "text": "query ExampleDetailsDialogQuery(\n  $exampleId: ID!\n  $datasetVersionId: ID\n) {\n  example: node(id: $exampleId) {\n    __typename\n    ... on DatasetExample {\n      id\n      externalId\n      dataset {\n        id\n      }\n      revision(datasetVersionId: $datasetVersionId) {\n        input\n        output\n        metadata\n      }\n      datasetSplits {\n        id\n        name\n        color\n      }\n      span {\n        id\n        trace {\n          id\n          traceId\n          project {\n            id\n          }\n        }\n      }\n    }\n    ...ExampleExperimentRunsTableFragment\n    id\n  }\n}\n\nfragment ExampleExperimentRunsTableFragment on DatasetExample {\n  experimentRuns(first: 100) {\n    edges {\n      run: node {\n        id\n        startTime\n        endTime\n        error\n        output\n        trace {\n          id\n          traceId\n          projectId\n        }\n        annotations(first: 50) {\n          edges {\n            annotation: node {\n              decision {\n                status\n                question {\n                  name\n                  type\n                  choices {\n                    value\n                    description\n                  }\n                  levels {\n                    label\n                    description\n                  }\n                }\n                answer {\n                  __typename\n                  ... on PredicateAnswer {\n                    probability\n                  }\n                  ... on ChoiceAnswer {\n                    choice\n                    confidence\n                    choiceProbabilities: probabilities {\n                      value\n                      probability\n                    }\n                  }\n                  ... on ScaleAnswer {\n                    expectedLevel\n                    confidence\n                    levelProbabilities: probabilities {\n                      level\n                      probability\n                    }\n                  }\n                }\n                requestedModel\n                resolvedModel\n                modelProvider\n              }\n              id\n              name\n              label\n              score\n              explanation\n              metadata\n              annotatorKind\n              trace {\n                id\n                traceId\n                projectId\n              }\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
   }
 };
 })();

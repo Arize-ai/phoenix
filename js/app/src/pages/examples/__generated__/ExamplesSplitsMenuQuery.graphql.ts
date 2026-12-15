@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<a1a08cceab9d464c016c168619ade698>>
+ * @generated SignedSource<<fa74ebdb7c74bf948e205b4be29913bf>>
  * @lightSyntaxTransform
  */
 
@@ -33,7 +33,7 @@ var v0 = [
       {
         "kind": "Literal",
         "name": "first",
-        "value": 1000
+        "value": 50
       }
     ],
     "concreteType": "DatasetSplitConnection",
@@ -85,7 +85,7 @@ var v0 = [
         "storageKey": null
       }
     ],
-    "storageKey": "datasetSplits(first:1000)"
+    "storageKey": "datasetSplits(first:50)"
   }
 ];
 return {
@@ -106,16 +106,16 @@ return {
     "selections": (v0/*:: as any*/)
   },
   "params": {
-    "cacheID": "8bde51c269e72878c40bba2ca8e25c14",
+    "cacheID": "1f759a6b6f839a758cc08628ffba36dd",
     "id": null,
     "metadata": {},
     "name": "ExamplesSplitsMenuQuery",
     "operationKind": "query",
-    "text": "query ExamplesSplitsMenuQuery {\n  datasetSplits(first: 1000) {\n    edges {\n      split: node {\n        id\n        name\n        color\n      }\n    }\n  }\n}\n"
+    "text": "query ExamplesSplitsMenuQuery {\n  datasetSplits(first: 50) {\n    edges {\n      split: node {\n        id\n        name\n        color\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "83eeaad4ea42f73613f88373ba76c12f";
+(node as any).hash = "19055b37afbe2e651938d5445258b3da";
 
 export default node;

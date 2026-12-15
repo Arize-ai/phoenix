@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<0236a09d438be9776bb5691e8ccdaa25>>
+ * @generated SignedSource<<58100acfd7b531a2b7d928cc90fdef6e>>
  * @lightSyntaxTransform
  */
 
@@ -252,7 +252,7 @@ return {
                           {
                             "kind": "Literal",
                             "name": "first",
-                            "value": 1000
+                            "value": 50
                           }
                         ],
                         "concreteType": "ExperimentRunAnnotationConnection",
@@ -327,7 +327,7 @@ return {
                             "storageKey": null
                           }
                         ],
-                        "storageKey": "annotations(first:1000)"
+                        "storageKey": "annotations(first:50)"
                       }
                     ],
                     "storageKey": null
@@ -346,12 +346,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "f5295e666b4fd9381f2ce34898c6049a",
+    "cacheID": "eac6e86629fb6f79c887273553ca6f66",
     "id": null,
     "metadata": {},
     "name": "useExperimentCompareLaneRunGroupQuery",
     "operationKind": "query",
-    "text": "query useExperimentCompareLaneRunGroupQuery(\n  $exampleId: ID!\n  $experimentIds: [ID!]!\n) {\n  example: node(id: $exampleId) {\n    __typename\n    ... on DatasetExample {\n      experimentRepeatedRunGroups(experimentIds: $experimentIds) {\n        ...useExperimentCompareLaneRunGroup_runGroup\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment useExperimentCompareLaneRunGroup_runGroup on ExperimentRepeatedRunGroup {\n  id\n  averageLatencyMs\n  costSummary {\n    total {\n      tokens\n      cost\n    }\n  }\n  runs {\n    id\n    repetitionNumber\n    latencyMs\n    output\n    error\n    trace {\n      traceId\n      projectId\n      id\n    }\n    costSummary {\n      total {\n        tokens\n        cost\n      }\n    }\n    annotations(first: 1000) {\n      edges {\n        annotation: node {\n          id\n          name\n          score\n          label\n          annotatorKind\n          explanation\n          metadata\n          trace {\n            traceId\n            projectId\n            id\n          }\n        }\n      }\n    }\n  }\n}\n"
+    "text": "query useExperimentCompareLaneRunGroupQuery(\n  $exampleId: ID!\n  $experimentIds: [ID!]!\n) {\n  example: node(id: $exampleId) {\n    __typename\n    ... on DatasetExample {\n      experimentRepeatedRunGroups(experimentIds: $experimentIds) {\n        ...useExperimentCompareLaneRunGroup_runGroup\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment useExperimentCompareLaneRunGroup_runGroup on ExperimentRepeatedRunGroup {\n  id\n  averageLatencyMs\n  costSummary {\n    total {\n      tokens\n      cost\n    }\n  }\n  runs {\n    id\n    repetitionNumber\n    latencyMs\n    output\n    error\n    trace {\n      traceId\n      projectId\n      id\n    }\n    costSummary {\n      total {\n        tokens\n        cost\n      }\n    }\n    annotations(first: 50) {\n      edges {\n        annotation: node {\n          id\n          name\n          score\n          label\n          annotatorKind\n          explanation\n          metadata\n          trace {\n            traceId\n            projectId\n            id\n          }\n        }\n      }\n    }\n  }\n}\n"
   }
 };
 })();

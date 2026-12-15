@@ -255,7 +255,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                         cost
                       }
                     }
-                    annotations(first: 1000) {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
                           ...decisionAnnotation_annotation @relay(mask: false)

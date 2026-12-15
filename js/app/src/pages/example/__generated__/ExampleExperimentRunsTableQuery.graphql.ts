@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<aedfeec37b8175d99d8348415bcd80ab>>
+ * @generated SignedSource<<e525824a8282332dd8a5e75eea448c87>>
  * @lightSyntaxTransform
  */
 
@@ -249,7 +249,7 @@ return {
                               {
                                 "kind": "Literal",
                                 "name": "first",
-                                "value": 1000
+                                "value": 50
                               }
                             ],
                             "concreteType": "ExperimentRunAnnotationConnection",
@@ -478,7 +478,7 @@ return {
                                 "storageKey": null
                               }
                             ],
-                            "storageKey": "annotations(first:1000)"
+                            "storageKey": "annotations(first:50)"
                           }
                         ],
                         "storageKey": null
@@ -553,16 +553,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "309ae6f0e60a4034b2e7c604a740de19",
+    "cacheID": "08dccbea4bd197650d24dba4c2d0fa05",
     "id": null,
     "metadata": {},
     "name": "ExampleExperimentRunsTableQuery",
     "operationKind": "query",
-    "text": "query ExampleExperimentRunsTableQuery(\n  $after: String = null\n  $first: Int = 100\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...ExampleExperimentRunsTableFragment_2HEEH6\n    id\n  }\n}\n\nfragment ExampleExperimentRunsTableFragment_2HEEH6 on DatasetExample {\n  experimentRuns(first: $first, after: $after) {\n    edges {\n      run: node {\n        id\n        startTime\n        endTime\n        error\n        output\n        trace {\n          id\n          traceId\n          projectId\n        }\n        annotations(first: 1000) {\n          edges {\n            annotation: node {\n              decision {\n                status\n                question {\n                  name\n                  type\n                  choices {\n                    value\n                    description\n                  }\n                  levels {\n                    label\n                    description\n                  }\n                }\n                answer {\n                  __typename\n                  ... on PredicateAnswer {\n                    probability\n                  }\n                  ... on ChoiceAnswer {\n                    choice\n                    confidence\n                    choiceProbabilities: probabilities {\n                      value\n                      probability\n                    }\n                  }\n                  ... on ScaleAnswer {\n                    expectedLevel\n                    confidence\n                    levelProbabilities: probabilities {\n                      level\n                      probability\n                    }\n                  }\n                }\n                requestedModel\n                resolvedModel\n                modelProvider\n              }\n              id\n              name\n              label\n              score\n              explanation\n              metadata\n              annotatorKind\n              trace {\n                id\n                traceId\n                projectId\n              }\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
+    "text": "query ExampleExperimentRunsTableQuery(\n  $after: String = null\n  $first: Int = 100\n  $id: ID!\n) {\n  node(id: $id) {\n    __typename\n    ...ExampleExperimentRunsTableFragment_2HEEH6\n    id\n  }\n}\n\nfragment ExampleExperimentRunsTableFragment_2HEEH6 on DatasetExample {\n  experimentRuns(first: $first, after: $after) {\n    edges {\n      run: node {\n        id\n        startTime\n        endTime\n        error\n        output\n        trace {\n          id\n          traceId\n          projectId\n        }\n        annotations(first: 50) {\n          edges {\n            annotation: node {\n              decision {\n                status\n                question {\n                  name\n                  type\n                  choices {\n                    value\n                    description\n                  }\n                  levels {\n                    label\n                    description\n                  }\n                }\n                answer {\n                  __typename\n                  ... on PredicateAnswer {\n                    probability\n                  }\n                  ... on ChoiceAnswer {\n                    choice\n                    confidence\n                    choiceProbabilities: probabilities {\n                      value\n                      probability\n                    }\n                  }\n                  ... on ScaleAnswer {\n                    expectedLevel\n                    confidence\n                    levelProbabilities: probabilities {\n                      level\n                      probability\n                    }\n                  }\n                }\n                requestedModel\n                resolvedModel\n                modelProvider\n              }\n              id\n              name\n              label\n              score\n              explanation\n              metadata\n              annotatorKind\n              trace {\n                id\n                traceId\n                projectId\n              }\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n  id\n}\n"
   }
 };
 })();
 
-(node as any).hash = "06c29554f620adffcb06444673ae5e85";
+(node as any).hash = "efe52aec7f864ebf2687d2f3f40b56e4";
 
 export default node;
