@@ -20,7 +20,7 @@ list_input_paths() {
       elif .extractor == "python-public-api" then (.inputs.root // ".") as $root | "\($root)/pyproject.toml", "\($root)/src"
       else error("\(.id): add the inputs of the \(.extractor) extractor to render.sh")
       end
-    ' "$definition"
+    ' "$definition" || return
   done | sort -u
 }
 
