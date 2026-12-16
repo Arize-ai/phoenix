@@ -8,12 +8,12 @@ import opentelemetry.trace as trace_api
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from opentelemetry.trace import Tracer
 
+from phoenix.evals._tracing import trace
 from phoenix.evals.rate_limiters import RateLimiter
-from phoenix.evals.tracing import trace
 
 from ..llm.prompts import PromptLike
-from .adapters import register_adapters
-from .registries import DECISION_PROVIDER_REGISTRY, adapter_availability_table
+from ._adapters import register_adapters
+from ._registries import DECISION_PROVIDER_REGISTRY, adapter_availability_table
 from .types import (
     ClassificationCriterion,
     ClassificationResponse,

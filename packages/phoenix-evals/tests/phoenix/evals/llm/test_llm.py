@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from phoenix.evals._criteria import ClassificationFailure, ClassificationResult, TokenUsage
+from phoenix.evals.llm._types import ObjectGenerationMethod
 from phoenix.evals.llm.llm import (
     LLM,
     _parse_classifications,
     generate_classification_schema,
     generate_classifications_schema,
 )
-from phoenix.evals.llm.types import ObjectGenerationMethod
 
 
 def _by_name(criteria):

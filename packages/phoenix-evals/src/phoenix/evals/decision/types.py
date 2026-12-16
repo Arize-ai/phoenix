@@ -14,14 +14,12 @@ from .._criteria import (
 from ..llm.prompts import PromptLike
 
 __all__ = [
-    "BaseDecisionAdapter",
     "ClassificationCriterion",
     "ClassificationFailure",
     "ClassificationMetadata",
     "ClassificationResponse",
     "ClassificationResult",
     "Name",
-    "ProviderRegistration",
     "TokenUsage",
 ]
 

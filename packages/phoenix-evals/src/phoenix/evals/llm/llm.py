@@ -6,8 +6,8 @@ from typing import Any, Dict, List, Optional, Union
 from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 from opentelemetry.trace import Tracer
 
+from phoenix.evals._tracing import trace
 from phoenix.evals.rate_limiters import RateLimiter
-from phoenix.evals.tracing import trace
 
 from .._criteria import (
     ClassificationCriterion,
@@ -16,10 +16,10 @@ from .._criteria import (
     ClassificationResult,
     Name,
 )
-from .adapters import register_adapters
+from ._adapters import register_adapters
+from ._registries import PROVIDER_REGISTRY, adapter_availability_table
+from ._types import ObjectGenerationMethod
 from .prompts import PromptLike
-from .registries import PROVIDER_REGISTRY, adapter_availability_table
-from .types import ObjectGenerationMethod
 
 __all__ = [
     "LLM",

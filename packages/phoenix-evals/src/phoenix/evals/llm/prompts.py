@@ -32,7 +32,6 @@ from phoenix.evals.exceptions import PhoenixTemplateMappingError
 
 __all__ = [
     "ContentPart",
-    "FormatterFactory",
     "Message",
     "MessageRole",
     "MessageTemplate",
@@ -42,7 +41,6 @@ __all__ = [
     "PromptVersionInput",
     "Template",
     "TemplateFormat",
-    "TemplateFormatter",
     "TextContentPart",
     "phoenix_prompt_to_prompt_template",
 ]

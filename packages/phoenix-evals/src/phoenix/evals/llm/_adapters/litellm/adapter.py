@@ -4,6 +4,8 @@ import logging
 from typing import Any, Dict, List, Type, cast
 from urllib.parse import urlparse
 
+from ..._registries import register_provider
+from ..._types import BaseLLMAdapter, ObjectGenerationMethod
 from ...prompts import (
     Message,
     MessageRole,
@@ -13,8 +15,6 @@ from ...prompts import (
     normalize_role,
     validate_message_dict,
 )
-from ...registries import register_provider
-from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from .._json_schema import close_objects
 from .._tool_calling import TOOL_INSTRUCTION, TOOL_NAME
 from ._factories import (

@@ -31,8 +31,6 @@ __all__ = [
     "AsyncExecutor",
     "ExecutionDetails",
     "ExecutionStatus",
-    "Executor",
-    "SyncExecutor",
 ]
 
 logger = logging.getLogger(__name__)

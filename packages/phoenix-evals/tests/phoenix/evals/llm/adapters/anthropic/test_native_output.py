@@ -10,8 +10,8 @@ import anthropic
 import httpx2
 import pytest
 
-from phoenix.evals.llm.adapters.anthropic.adapter import AnthropicAdapter
-from phoenix.evals.llm.types import ObjectGenerationMethod
+from phoenix.evals.llm._adapters.anthropic.adapter import AnthropicAdapter
+from phoenix.evals.llm._types import ObjectGenerationMethod
 
 _SCHEMA = {
     "type": "object",

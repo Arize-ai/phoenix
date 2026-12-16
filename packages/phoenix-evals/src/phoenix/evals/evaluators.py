@@ -37,10 +37,10 @@ from ._criteria import (
     Label,
     Name,
 )
+from ._tracing import trace
 from .decision import DecisionModel
 from .llm import LLM, PromptLike
 from .llm.prompts import PromptTemplate, Template
-from .tracing import trace
 from .utils import (
     _deprecate_positional_args,
     _deprecate_source_and_heuristic,
@@ -1950,10 +1950,14 @@ async def async_evaluate_dataframe(
 
 
 __all__ = [
-    "EnforcedString",
-    "SmartString",
     "Score",
     "Criterion",
+    "DirectionType",
+    "EvalInput",
+    "EvaluatorDescription",
+    "InputMappingType",
+    "KindType",
+    "ToolSchema",
     "Evaluator",
     "LLMEvaluator",
     "ClassificationEvaluator",

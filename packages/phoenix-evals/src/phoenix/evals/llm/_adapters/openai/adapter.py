@@ -5,6 +5,8 @@ import re
 from typing import Any, Dict, List, Type, cast
 from urllib.parse import urlparse
 
+from ..._registries import register_adapter, register_provider
+from ..._types import BaseLLMAdapter, ObjectGenerationMethod
 from ...prompts import (
     Message,
     MessageRole,
@@ -14,8 +16,6 @@ from ...prompts import (
     normalize_role,
     validate_message_dict,
 )
-from ...registries import register_adapter, register_provider
-from ...types import BaseLLMAdapter, ObjectGenerationMethod
 from .._json_schema import close_objects
 from ._factories import OpenAIClientWrapper, create_azure_openai_client, create_openai_client
 

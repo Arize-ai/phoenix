@@ -17,11 +17,11 @@ pytest.importorskip("google.genai")
 
 from google.genai import errors as gerrors  # noqa: E402
 
-from phoenix.evals.llm.adapters.google.adapter import (  # noqa: E402
+from phoenix.evals.llm._adapters.google.adapter import (  # noqa: E402
     GoogleGenAIAdapter,
     GoogleGenAIRateLimitError,
 )
-from phoenix.evals.llm.types import ObjectGenerationMethod  # noqa: E402
+from phoenix.evals.llm._types import ObjectGenerationMethod  # noqa: E402
 
 SCHEMA: Dict[str, Any] = {
     "type": "object",
