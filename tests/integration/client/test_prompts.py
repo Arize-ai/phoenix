@@ -1349,7 +1349,7 @@ class TestClient:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         from phoenix.client import AsyncClient, Client
-        from phoenix.client.constants._server_requirements import CREATE_PROMPT_TAGS
+        from phoenix.client._constants._server_requirements import CREATE_PROMPT_TAGS
         from phoenix.client.utils._server_requirements import Version
 
         # The source server supports tags before its release version is bumped.

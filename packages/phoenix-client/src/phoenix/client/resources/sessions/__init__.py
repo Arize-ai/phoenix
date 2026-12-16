@@ -17,7 +17,7 @@ from openinference.semconv.trace import SpanAttributes
 from typing_extensions import NotRequired, TypedDict
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants._server_requirements import (
+from phoenix.client._constants._server_requirements import (
     ANNOTATE_SESSIONS,
     DELETE_SESSION,
     DELETE_SESSIONS,
@@ -41,12 +41,7 @@ __all__ = [
     "SessionTurn",
     "InsertedSessionAnnotation",
     "SessionAnnotationData",
-    "AnnotateSessionsRequestBody",
-    "AnnotateSessionsResponseBody",
     "SessionData",
-    "SessionTraceData",
-    "GetSessionResponseBody",
-    "GetSessionsResponseBody",
     "Sessions",
     "AsyncSessions",
 ]

@@ -14,6 +14,13 @@ from phoenix.client.resources.experiments import (
 )
 
 from ._config import PhoenixTestConfig
+from ._context import (
+    _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
+    _as_evaluator,  # pyright: ignore[reportPrivateUsage]
+    _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
+    _iter_scores,  # pyright: ignore[reportPrivateUsage]
+    _RunRecord,  # pyright: ignore[reportPrivateUsage]
+)
 from ._marker import REPETITION_PARAM, resolve_evaluators
 from ._tracing import (
     SpanHandle,
@@ -21,13 +28,6 @@ from ._tracing import (
     build_evaluator_bundle,
     build_noop_suite_tracer,
     build_suite_tracer,
-)
-from .context import (
-    _annotator_kind_for,  # pyright: ignore[reportPrivateUsage]
-    _as_evaluator,  # pyright: ignore[reportPrivateUsage]
-    _invoke_evaluator,  # pyright: ignore[reportPrivateUsage]
-    _iter_scores,  # pyright: ignore[reportPrivateUsage]
-    _RunRecord,  # pyright: ignore[reportPrivateUsage]
 )
 
 if TYPE_CHECKING:

@@ -12,6 +12,11 @@ import pytest
 from _pytest.outcomes import Skipped
 
 from ._config import PhoenixTestConfig, PhoenixTestConfigError
+from ._context import (
+    _RunRecord,  # pyright: ignore[reportPrivateUsage]
+    reset_current_run,
+    set_current_run,
+)
 from ._marker import (
     MARKER_NAME,
     REPETITION_PARAM,
@@ -22,11 +27,6 @@ from ._marker import (
     stable_external_id,
 )
 from ._session import SuiteState
-from .context import (
-    _RunRecord,  # pyright: ignore[reportPrivateUsage]
-    reset_current_run,
-    set_current_run,
-)
 
 if TYPE_CHECKING:
     from _pytest.config import Config

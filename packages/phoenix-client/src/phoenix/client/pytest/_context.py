@@ -10,13 +10,6 @@ from typing import TYPE_CHECKING, Any, Mapping, Optional, Sequence, cast
 if TYPE_CHECKING:
     from ._tracing import SpanHandle, SuiteTracer
 
-__all__ = [
-    "PhoenixContextError",
-    "log_output",
-    "log_evaluation",
-    "evaluate",
-]
-
 
 logger = logging.getLogger(__name__)
 

@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants._server_requirements import (
+from phoenix.client._constants._server_requirements import (
     DATASET_UPLOAD_EXAMPLE_ID_KEY,
     DATASET_UPLOAD_EXAMPLE_IDS,
     DATASET_UPLOAD_SPLIT_KEY,

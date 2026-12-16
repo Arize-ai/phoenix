@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 import pytest
 
-from phoenix.client.constants._server_requirements import UPSERT_OR_DELETE_SECRETS
+from phoenix.client._constants._server_requirements import UPSERT_OR_DELETE_SECRETS
 from phoenix.client.resources.secrets import AsyncSecrets, Secrets
 from phoenix.client.utils._server_requirements import CapabilityRequirement
 

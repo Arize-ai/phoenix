@@ -872,7 +872,7 @@ def test_offline_builds_no_tracer(
         import pytest
         import phoenix.client.pytest as px
         from opentelemetry import trace
-        from phoenix.client.pytest.context import current_run
+        from phoenix.client.pytest._context import current_run
 
         def offline_eval(output, **_):
             assert trace.get_tracer_provider() is builtins._phoenix_original_provider
@@ -1053,7 +1053,7 @@ def test_task_and_evaluator_spans_use_separate_provider_lifecycles(
         import pytest
         import phoenix.client.pytest as px
         from opentelemetry import trace
-        from phoenix.client.pytest.context import current_run
+        from phoenix.client.pytest._context import current_run
 
         def _evaluator_child(name):
             global_provider = trace.get_tracer_provider()

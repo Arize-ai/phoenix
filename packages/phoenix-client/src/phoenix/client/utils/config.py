@@ -8,7 +8,7 @@ from typing import Iterable, Literal, NamedTuple, Optional, overload
 
 import httpx
 
-from phoenix.client.constants import (
+from phoenix.client._constants import (
     ENV_OTEL_EXPORTER_OTLP_ENDPOINT,
     ENV_PHOENIX_API_KEY,
     ENV_PHOENIX_BASE_URL,

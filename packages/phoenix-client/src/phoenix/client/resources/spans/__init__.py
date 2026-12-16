@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants._server_requirements import (
+from phoenix.client._constants._server_requirements import (
     GET_SPANS_BY_ATTRIBUTE,
     GET_SPANS_FILTERS,
     GET_SPANS_ORDER,
@@ -44,23 +44,13 @@ from phoenix.client.utils._id_handling import is_node_id
 __all__ = [
     "SpanSort",
     "SortOrder",
-    "AnnotateSpanDocumentsRequestBody",
-    "AnnotateSpanDocumentsResponseBody",
-    "AnnotateSpansRequestBody",
-    "AnnotateSpansResponseBody",
-    "CreateSpanNoteRequestBody",
-    "CreateSpanNoteResponseBody",
     "CreateSpansResponseBody",
     "InsertedSpanAnnotation",
     "InsertedSpanDocumentAnnotation",
     "Span",
     "SpanAnnotation",
     "SpanAnnotationData",
-    "SpanAnnotationResult",
-    "SpanAnnotationsResponseBody",
     "SpanDocumentAnnotationData",
-    "SpanDocumentAnnotationResult",
-    "SpanNoteData",
     "Spans",
     "AsyncSpans",
 ]

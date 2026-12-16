@@ -14,7 +14,7 @@ from typing import (
 import httpx
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants._server_requirements import (
+from phoenix.client._constants._server_requirements import (
     GET_TRACES_FILTER_EXPRESSION,
     GET_TRACES_FILTERS,
     LIST_PROJECT_TRACES,
@@ -32,8 +32,6 @@ if TYPE_CHECKING:
 __all__ = [
     "InsertedTraceAnnotation",
     "TraceAnnotationData",
-    "AnnotateTracesRequestBody",
-    "AnnotateTracesResponseBody",
     "Traces",
     "AsyncTraces",
 ]

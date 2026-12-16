@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from phoenix.client.constants._server_requirements import (
+from phoenix.client._constants._server_requirements import (
     CREATE_DATASET_EVALUATOR,
     CREATE_EVALUATOR,
     CREATE_EVALUATOR_VERSION,
