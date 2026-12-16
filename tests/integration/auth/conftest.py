@@ -605,12 +605,9 @@ def _env_ldap_app_base(
     return {**_env_tls, **_env_database, **_env_auth, **_env_smtp, **_env_oauth2}
 
 
-# The dedicated LDAP apps are class-scoped. Each xdist worker builds its own copy
-# of every package fixture, and an idle server keeps its pool's connections to
-# PostgreSQL open, so package-scoped apps would stay up together until the package
-# ends: on PostgreSQL, four workers each holding the package app and all five LDAP
-# apps need more than the server's default of 100 connections. A test outside a
-# class tears a class-scoped app down when it finishes.
+# The dedicated LDAP apps are class-scoped so that each xdist worker runs at most
+# one of them at a time: every idle server keeps its pool's PostgreSQL connections
+# open, and the suite must fit in PostgreSQL's default limit of 100 connections.
 @contextmanager
 def _ldap_app(
     env: Mapping[str, str],
