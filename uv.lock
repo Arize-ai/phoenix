@@ -43,6 +43,7 @@ members = [
     "harbor-verifiers",
 ]
 overrides = [
+    { name = "google-genai", specifier = ">=3.2,<4" },
     { name = "openai", specifier = ">=3.31.0,<4" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
 ]
@@ -968,6 +969,7 @@ dependencies = [
 dev = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "openai" },
     { name = "typesafe-sdk" },
@@ -975,6 +977,7 @@ dev = [
 test = [
     { name = "anthropic" },
     { name = "boto3" },
+    { name = "google-genai" },
     { name = "litellm", marker = "python_full_version < '3.14'" },
     { name = "nest-asyncio" },
     { name = "openai" },
@@ -1008,6 +1011,8 @@ requires-dist = [
     { name = "anthropic", marker = "extra == 'test'", specifier = ">=1,<2" },
     { name = "boto3", marker = "extra == 'dev'" },
     { name = "boto3", marker = "extra == 'test'" },
+    { name = "google-genai", marker = "extra == 'dev'", specifier = ">=3.2" },
+    { name = "google-genai", marker = "extra == 'test'", specifier = ">=3.2" },
     { name = "jsonpath-ng" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'dev'", specifier = ">=1.83.14,!=1.107.0" },
     { name = "litellm", marker = "python_full_version < '3.14' and extra == 'test'", specifier = ">=1.83.14,!=1.107.0" },
@@ -1035,7 +1040,7 @@ provides-extras = ["dev", "test"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "google-genai", specifier = ">=1.0.0" },
+    { name = "google-genai", specifier = ">=3.2" },
     { name = "mypy", specifier = "==2.4.0" },
     { name = "mypy-boto3-bedrock-runtime" },
     { name = "pyright", extras = ["nodejs"] },
@@ -5898,7 +5903,7 @@ name = "protobuf-py"
 version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "protobuf-py-ext", marker = "(platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')" },
+    { name = "protobuf-py-ext", marker = "platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux' or (platform_machine == 'AMD64' or platform_machine == 'ARM64') and platform_python_implementation == 'CPython' and sys_platform == 'win32'" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/71/2a/6a08d3a3ddbfd745f987c5ff22129a979ea74319fbfe5b9d59c7a6730d25/protobuf_py-0.6.0.tar.gz", hash = "sha256:be6b8d84ba54380ca5e5e50f20e4dd42df81c845cf9dc8c021f147d8c516b341", size = 161533, upload-time = "2026-09-30T06:45:41.388Z" }
