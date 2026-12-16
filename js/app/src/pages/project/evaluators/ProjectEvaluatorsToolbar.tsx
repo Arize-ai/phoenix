@@ -30,7 +30,7 @@ const PROJECT_EVALUATOR_COLUMNS = [
   { id: "updatedAt", label: "last updated" },
 ];
 
-export function ProjectEvaluatorsColumnSelector() {
+function ProjectEvaluatorsColumnSelector() {
   const columnVisibility = useProjectEvaluatorsTableContext(
     (state) => state.columnVisibility
   );
