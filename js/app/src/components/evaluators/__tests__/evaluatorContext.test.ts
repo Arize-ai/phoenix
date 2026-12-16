@@ -9,7 +9,11 @@ import { getSampleSessionEvaluationContext } from "@phoenix/pages/project/evalua
 import { getSampleSpanEvaluationContext } from "@phoenix/pages/project/evaluators/sampleSpanEvaluationContext";
 import { getSampleTraceEvaluationContext } from "@phoenix/pages/project/evaluators/sampleTraceEvaluationContext";
 import type { EvaluatorMappingSourceState } from "@phoenix/store/evaluatorStore";
-import { SPAN_EVALUATOR_MAPPING_SOURCE_DEFAULT } from "@phoenix/store/evaluatorStore";
+import {
+  createEvaluatorStore,
+  EVALUATOR_MAPPING_SOURCE_DEFAULT,
+  SPAN_EVALUATOR_MAPPING_SOURCE_DEFAULT,
+} from "@phoenix/store/evaluatorStore";
 import type {
   EvaluatorInputMapping,
   EvaluatorMappingSource,
@@ -126,6 +130,41 @@ describe("materializeEvaluatorContext", () => {
         ({ status }) => status === "unverifiable"
       )
     ).toBe(true);
+  });
+
+  it("does not check paths against a dataset placeholder", () => {
+    const store = createEvaluatorStore({
+      evaluator: {
+        kind: "CODE",
+        globalName: "",
+        name: "",
+        description: "",
+        inputMapping: UNMAPPED,
+        isBuiltin: false,
+        includeExplanation: false,
+        inputDescriptions: {},
+      },
+    });
+    store.getState().setEvaluatorMappingSource({
+      recordKind: "dataset",
+      source: EVALUATOR_MAPPING_SOURCE_DEFAULT,
+      isPlaceholder: true,
+    });
+
+    const placeholderContext = materializeEvaluatorContext({
+      recordKind: "dataset",
+      evaluatorMappingSource: store.getState().evaluatorMappingSource,
+      inputMapping: {
+        pathMapping: { input: "input.question" },
+        literalMapping: {},
+      },
+    });
+
+    expect(placeholderContext?.hasSampledRecord).toBe(false);
+    expect(placeholderContext?.evaluatorInputs[0]).toMatchObject({
+      name: "input",
+      status: "unverifiable",
+    });
   });
 
   // The server resolves every path it was given before a literal overwrites
