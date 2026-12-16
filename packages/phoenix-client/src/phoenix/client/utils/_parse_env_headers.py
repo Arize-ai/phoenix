@@ -5,9 +5,6 @@ from re import compile, split
 from typing import Optional
 from urllib.parse import unquote
 
-__all__: list[str] = []
-
-
 logger = logging.getLogger(__name__)
 
 # Optional whitespace

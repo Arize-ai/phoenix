@@ -1,7 +1,5 @@
 from urllib.parse import quote
 
-__all__: list[str] = []
-
 
 def encode_path_param(s: str) -> str:
     """

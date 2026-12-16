@@ -25,10 +25,7 @@ from typing import (
 from tqdm.auto import tqdm  # type: ignore[import-untyped]
 
 from phoenix.client.exceptions import PhoenixException
-from phoenix.client.utils.rate_limiters import RateLimitError
-
-__all__: list[str] = []
-
+from phoenix.client.utils._rate_limiters import RateLimitError
 
 logger = logging.getLogger(__name__)
 

@@ -24,9 +24,9 @@ from phoenix.client.constants import (
     PHOENIX_ENV_FILE_NAME,
     PORT,
 )
-from phoenix.client.utils.parse_env_headers import parse_env_headers
+from phoenix.client.utils._parse_env_headers import parse_env_headers
 
-__all__: list[str] = []
+__all__ = ["clear_env_file_cache"]
 
 
 logger = logging.getLogger(__name__)

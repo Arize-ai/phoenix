@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, Iterable, Iterator, Optional, cast
 if TYPE_CHECKING:
     from _pytest.nodes import Item
 
-__all__: list[str] = []
-
 
 MARKER_NAME = "phoenix"
 

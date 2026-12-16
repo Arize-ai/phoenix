@@ -11,13 +11,8 @@ from typing import TYPE_CHECKING, Any, Optional, cast
 import pytest
 from _pytest.outcomes import Skipped
 
-from .config import PhoenixTestConfig, PhoenixTestConfigError
-from .context import (
-    _RunRecord,  # pyright: ignore[reportPrivateUsage]
-    reset_current_run,
-    set_current_run,
-)
-from .marker import (
+from ._config import PhoenixTestConfig, PhoenixTestConfigError
+from ._marker import (
     MARKER_NAME,
     REPETITION_PARAM,
     iter_phoenix_items,
@@ -26,16 +21,19 @@ from .marker import (
     resolve_repetitions,
     stable_external_id,
 )
-from .session import SuiteState
+from ._session import SuiteState
+from .context import (
+    _RunRecord,  # pyright: ignore[reportPrivateUsage]
+    reset_current_run,
+    set_current_run,
+)
 
 if TYPE_CHECKING:
     from _pytest.config import Config
     from _pytest.config.argparsing import Parser
     from _pytest.nodes import Item
 
-    from .tracing import SpanHandle
-
-__all__: list[str] = []
+    from ._tracing import SpanHandle
 
 
 logger = logging.getLogger(__name__)

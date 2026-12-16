@@ -7,9 +7,6 @@ import httpx
 
 from phoenix.client.exceptions import PhoenixAPIError
 
-__all__: list[str] = []
-
-
 _DETAIL_LIMIT = 2000
 
 

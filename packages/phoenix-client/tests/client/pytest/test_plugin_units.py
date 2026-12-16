@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any, Optional, cast
 import pytest
 from openinference.semconv.resource import ResourceAttributes
 
-from phoenix.client.pytest.config import PhoenixTestConfig, PhoenixTestConfigError
+from phoenix.client.pytest._config import PhoenixTestConfig, PhoenixTestConfigError
+from phoenix.client.pytest._marker import resolve_dataset_name
+from phoenix.client.pytest._session import DatasetGroup, SuiteState
 from phoenix.client.pytest.context import (
     _iter_scores,  # pyright: ignore[reportPrivateUsage]
 )
-from phoenix.client.pytest.marker import resolve_dataset_name
-from phoenix.client.pytest.session import DatasetGroup, SuiteState
 
 if TYPE_CHECKING:
     from _pytest.nodes import Item
@@ -187,7 +187,7 @@ class TestEnvBool:
     """PHOENIX_TEST_TRACKING parsing is symmetric and fails loud on typos."""
 
     def test_none_and_empty_resolve_to_default(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         assert _env_bool(None, default=True) is True
         assert _env_bool(None, default=False) is False
@@ -195,7 +195,7 @@ class TestEnvBool:
         assert _env_bool("   ", default=False) is False
 
     def test_recognized_values(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         assert _env_bool("yes", default=False) is True
         assert _env_bool("1", default=False) is True
@@ -203,7 +203,7 @@ class TestEnvBool:
         assert _env_bool("false", default=True) is False
 
     def test_unrecognized_raises(self) -> None:
-        from phoenix.client.pytest.config import _env_bool  # pyright: ignore[reportPrivateUsage]
+        from phoenix.client.pytest._config import _env_bool  # pyright: ignore[reportPrivateUsage]
 
         with pytest.raises(PhoenixTestConfigError):
             _env_bool("flase", default=True)
@@ -390,8 +390,8 @@ class TestEvalInputFor:
     def test_input_exposes_full_param_mapping(self) -> None:
         from types import SimpleNamespace
 
-        from phoenix.client.pytest.marker import REPETITION_PARAM
-        from phoenix.client.pytest.session import (
+        from phoenix.client.pytest._marker import REPETITION_PARAM
+        from phoenix.client.pytest._session import (
             _eval_input_for,  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -410,7 +410,7 @@ class TestEvalInputFor:
     def test_explicit_input_param_takes_precedence(self) -> None:
         from types import SimpleNamespace
 
-        from phoenix.client.pytest.session import (
+        from phoenix.client.pytest._session import (
             _eval_input_for,  # pyright: ignore[reportPrivateUsage]
         )
 

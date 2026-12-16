@@ -13,8 +13,8 @@ from phoenix.client.resources.secrets import AsyncSecrets, Secrets
 from phoenix.client.resources.sessions import AsyncSessions, Sessions
 from phoenix.client.resources.spans import AsyncSpans, Spans
 from phoenix.client.resources.traces import AsyncTraces, Traces
+from phoenix.client.utils._server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 from phoenix.client.utils.config import get_base_url, get_env_client_headers
-from phoenix.client.utils.server_requirements import AsyncServerVersionGuard, ServerVersionGuard
 
 __all__ = [
     "Client",

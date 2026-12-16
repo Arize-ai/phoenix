@@ -26,9 +26,6 @@ from phoenix.client.resources.experiments import (
     capture_spans,
 )
 
-__all__: list[str] = []
-
-
 logger = logging.getLogger(__name__)
 
 _JSON_MIME = JSON.value
