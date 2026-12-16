@@ -12,12 +12,12 @@ import { TableMetricsChartSelector } from "@phoenix/pages/project/TableMetricsCh
 const PROJECT_EVALUATOR_COLUMNS = [
   { id: "name", label: "name", isVisibilityToggleDisabled: true },
   { id: "status", label: "status" },
+  { id: "results", label: "results" },
   { id: "queue", label: "in queue" },
   { id: "load", label: "eval time share" },
   { id: "lag", label: "lag p95" },
   { id: "failures", label: "failure rate" },
   { id: "kind", label: "kind" },
-  { id: "results", label: "results" },
   { id: "prompt", label: "prompt / decision" },
   { id: "model", label: "model" },
   { id: "cost", label: "total cost" },
