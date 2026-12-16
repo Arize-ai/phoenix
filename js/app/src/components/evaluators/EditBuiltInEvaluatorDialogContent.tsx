@@ -1,6 +1,7 @@
 import { type ComponentProps, useState } from "react";
 
 import type { EvaluatorSubmitResult } from "@phoenix/agent/tools/approval";
+import { getBuiltInEvaluatorInputs } from "@phoenix/agent/tools/builtInEvaluatorDraft";
 import { Flex } from "@phoenix/components";
 import { getBuiltInEvaluatorFormParts } from "@phoenix/components/evaluators/builtInEvaluatorFormParts";
 import { BuiltInEvaluatorFormProvider } from "@phoenix/components/evaluators/BuiltInEvaluatorFormProvider";
@@ -18,7 +19,6 @@ import {
   useEvaluatorStore,
   useEvaluatorStoreInstance,
 } from "@phoenix/contexts/EvaluatorContext";
-import { jsonSchemaZodSchema } from "@phoenix/schemas";
 
 export const EditBuiltInEvaluatorDialogContent = (
   props: ComponentProps<typeof BuiltInEvaluatorDialogLayout>
@@ -53,8 +53,8 @@ const BuiltInEvaluatorDialogLayout = ({
   const formParts = getBuiltInEvaluatorFormParts(builtInEvaluatorName);
   const [savedName] = useState(() => store.getState().evaluator.name);
   const { Arguments, CodeBlock } = formParts;
-  const inputSchema = jsonSchemaZodSchema.safeParse(evaluatorInputSchema).data;
-  const requiredVariables = inputSchema?.required ?? [];
+  const { inputs, requiredInputs } =
+    getBuiltInEvaluatorInputs(evaluatorInputSchema);
   const [showValidationError, setShowValidationError] = useState(false);
   const handleSubmit = async (): Promise<EvaluatorSubmitResult> => {
     const isValid = await store.getState().validateAll();
@@ -67,8 +67,8 @@ const BuiltInEvaluatorDialogLayout = ({
   };
   useBuiltInEvaluatorDraftRegistration({
     mode,
-    inputs: Object.keys(inputSchema?.properties ?? {}),
-    requiredInputs: requiredVariables,
+    inputs,
+    requiredInputs,
     submit: handleSubmit,
   });
   return (
@@ -118,7 +118,7 @@ const BuiltInEvaluatorDialogLayout = ({
       right={
         <DatasetEvaluatorTestBench
           builtInEvaluatorId={builtInEvaluatorId}
-          requiredVariables={requiredVariables}
+          requiredVariables={requiredInputs}
           agentTest={{ kind: "builtin" }}
         />
       }

@@ -2,6 +2,7 @@ import {
   applyBuiltInEvaluatorDraftOperations,
   type BuiltInEvaluatorDraftSnapshot,
   editBuiltInEvaluatorDraftInputSchema,
+  getBuiltInEvaluatorInputs,
 } from "@phoenix/agent/tools/builtInEvaluatorDraft";
 
 const SNAPSHOT: BuiltInEvaluatorDraftSnapshot = {
@@ -62,5 +63,24 @@ describe("applyBuiltInEvaluatorDraftOperations", () => {
     if (result.ok) return;
     expect(result.error).toContain("Nothing was changed");
     expect(result.error).toContain("not pattern");
+  });
+});
+
+describe("getBuiltInEvaluatorInputs", () => {
+  it("reads inputs that declare no type, as json_distance's do", () => {
+    expect(
+      getBuiltInEvaluatorInputs({
+        type: "object",
+        properties: {
+          expected: { description: "The expected JSON structure" },
+          actual: { description: "The actual JSON structure to compare" },
+          parse_strings: { type: "boolean" },
+        },
+        required: ["expected", "actual"],
+      })
+    ).toEqual({
+      inputs: ["expected", "actual", "parse_strings"],
+      requiredInputs: ["expected", "actual"],
+    });
   });
 });
