@@ -148,22 +148,37 @@ export function buildMcpAppContentSecurityPolicy(
 }
 
 /**
+ * The color scheme an app's frames are created with. A frame's background is
+ * see-through only while its page and the element that embeds it use the same
+ * scheme; otherwise the browser paints an opaque canvas behind the page, which
+ * shows as a white box around an app in a dark chat.
+ */
+export type McpAppColorScheme = "light" | "dark";
+
+/**
  * Build the `srcdoc` for an app's iframe. The CSP `<meta>` comes before any of
  * the page's own markup, so it governs every script the page runs; the
  * page's own doctype after it is ignored, and the leading one keeps the
  * document in standards mode.
+ *
+ * The page starts in the chat's color scheme, so its canvas is see-through
+ * and its unstyled text is legible on the chat's background. A page that
+ * declares its own scheme overrides this one and gets that scheme's canvas.
  * @param params.document - the app page and its declared CSP
+ * @param params.colorScheme - the chat's color scheme when the app loads
  */
 export function buildMcpAppSrcDoc({
   document,
+  colorScheme,
 }: {
   document: McpAppDocument;
+  colorScheme: McpAppColorScheme;
 }): string {
   const policy = escape(buildMcpAppContentSecurityPolicy(document.csp));
-  return `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${policy}">${document.html}`;
+  return `<!DOCTYPE html><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="color-scheme" content="${colorScheme}">${document.html}`;
 }
 
-const SANDBOX_PROXY_SCRIPT = `(() => {
+const buildSandboxProxyScript = (colorScheme: McpAppColorScheme) => `(() => {
   const SANDBOX_METHOD_PREFIX = "ui/notifications/sandbox-";
   let appFrame = null;
   addEventListener("message", (event) => {
@@ -176,6 +191,7 @@ const SANDBOX_PROXY_SCRIPT = `(() => {
         appFrame = document.createElement("iframe");
         appFrame.setAttribute("sandbox", ${JSON.stringify(MCP_APP_FRAME_SANDBOX)});
         appFrame.setAttribute("referrerpolicy", "no-referrer");
+        appFrame.style.colorScheme = ${JSON.stringify(colorScheme)};
         appFrame.srcdoc = message.params.html;
         document.body.appendChild(appFrame);
         return;
@@ -213,11 +229,15 @@ const SANDBOX_PROXY_SCRIPT = `(() => {
  * relays messages between Phoenix and the app's frame, and takes the app
  * page only from Phoenix.
  * @param params.frameDomains - the frame origins the app declared
+ * @param params.colorScheme - the chat's color scheme when the app loads,
+ *   which the proxy and the app's frame both use
  */
 export function buildMcpAppSandboxProxySrcDoc({
   frameDomains,
+  colorScheme,
 }: {
   frameDomains: string[] | undefined;
+  colorScheme: McpAppColorScheme;
 }): string {
   const policy = escape(
     buildDirective({ name: "frame-src", sources: getCspSources(frameDomains) })
@@ -225,10 +245,9 @@ export function buildMcpAppSandboxProxySrcDoc({
   return [
     "<!DOCTYPE html>",
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
-    // Lets the proxy follow the chat's theme, so its canvas stays transparent
-    '<meta name="color-scheme" content="light dark">',
+    `<meta name="color-scheme" content="${colorScheme}">`,
     "<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}iframe{display:block;width:100%;height:100%;border:0}</style>",
-    `<body><script>${SANDBOX_PROXY_SCRIPT}</script></body>`,
+    `<body><script>${buildSandboxProxyScript(colorScheme)}</script></body>`,
   ].join("");
 }
 

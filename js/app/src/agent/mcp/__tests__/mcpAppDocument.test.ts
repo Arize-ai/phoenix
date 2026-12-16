@@ -170,6 +170,7 @@ describe("buildMcpAppSrcDoc", () => {
         html: '<script>fetch("https://evil.example.com")</script>',
         csp: {},
       },
+      colorScheme: "dark",
     });
 
     const cspIndex = srcDoc.indexOf('http-equiv="Content-Security-Policy"');
@@ -187,7 +188,10 @@ function getProxyPolicy(proxySrcDoc: string): string | undefined {
 
 describe("buildMcpAppSandboxProxySrcDoc", () => {
   it("lets the app's frame load nothing but the app page by default", () => {
-    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({ frameDomains: [] });
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
+      frameDomains: [],
+      colorScheme: "dark",
+    });
 
     expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
   });
@@ -195,6 +199,7 @@ describe("buildMcpAppSandboxProxySrcDoc", () => {
   it("restricts only frames, so the app's own policy is not narrowed", () => {
     const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
       frameDomains: ["https://frames.example.com"],
+      colorScheme: "dark",
     });
 
     expect(getProxyPolicy(proxySrcDoc)).toBe(
@@ -205,18 +210,46 @@ describe("buildMcpAppSandboxProxySrcDoc", () => {
   it("drops declared frame values that are not origins", () => {
     const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
       frameDomains: ["*", "https://ok.example.com; script-src *", "data:"],
+      colorScheme: "dark",
     });
 
     expect(getProxyPolicy(proxySrcDoc)).toBe("frame-src &#39;none&#39;");
   });
 
   it("gives the app's frame a sandbox without allow-same-origin", () => {
-    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({ frameDomains: [] });
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
+      frameDomains: [],
+      colorScheme: "dark",
+    });
 
     expect(proxySrcDoc).toContain(
       'setAttribute("sandbox", "allow-scripts allow-forms")'
     );
     expect(proxySrcDoc).not.toContain("allow-same-origin");
+  });
+});
+
+describe("the color scheme of an app's frames", () => {
+  it("starts the app page in the chat's color scheme", () => {
+    const srcDoc = buildMcpAppSrcDoc({
+      document: { html: "<p>app</p>", csp: {} },
+      colorScheme: "dark",
+    });
+
+    expect(srcDoc).toContain('<meta name="color-scheme" content="dark">');
+    expect(srcDoc.indexOf('name="color-scheme"')).toBeLessThan(
+      srcDoc.indexOf("<p>app</p>")
+    );
+  });
+
+  it("gives the proxy and the app's frame the same color scheme", () => {
+    const proxySrcDoc = buildMcpAppSandboxProxySrcDoc({
+      frameDomains: [],
+      colorScheme: "light",
+    });
+
+    expect(proxySrcDoc).toContain('<meta name="color-scheme" content="light">');
+    expect(proxySrcDoc).toContain('appFrame.style.colorScheme = "light"');
   });
 });
 

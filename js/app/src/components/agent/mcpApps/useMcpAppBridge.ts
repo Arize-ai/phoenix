@@ -23,6 +23,7 @@ import {
   buildMcpAppSrcDoc,
   isOpenableMcpAppLink,
   MCP_APP_FRAME_SANDBOX,
+  type McpAppColorScheme,
   type McpAppDocument,
 } from "@phoenix/agent/mcp/mcpAppDocument";
 import type { McpAppData } from "@phoenix/agent/mcp/mcpAppParts";
@@ -85,6 +86,7 @@ function buildDeclinedToolResult(toolName: string): CallToolResult {
  * @param params.sessionId - the agent session the app belongs to
  * @param params.mcpAppData - the app's `data-mcp-apps` record
  * @param params.appDocument - the app page and its declared CSP
+ * @param params.colorScheme - the color scheme the app's frames are created with
  * @param params.credentials - client-held integration credentials
  * @param params.getHostContext - reads the context the app renders with
  */
@@ -93,6 +95,7 @@ export function useMcpAppBridge({
   sessionId,
   mcpAppData,
   appDocument,
+  colorScheme,
   credentials,
   getHostContext,
 }: {
@@ -100,6 +103,7 @@ export function useMcpAppBridge({
   sessionId: string;
   mcpAppData: McpAppData;
   appDocument: McpAppDocument;
+  colorScheme: McpAppColorScheme;
   credentials: ChatRequestCredential[];
   getHostContext: () => McpUiHostContext;
 }) {
@@ -234,7 +238,7 @@ export function useMcpAppBridge({
     let isAppInitialized = false;
     bridge.addEventListener("sandboxready", () => {
       void bridge.sendSandboxResourceReady({
-        html: buildMcpAppSrcDoc({ document: appDocument }),
+        html: buildMcpAppSrcDoc({ document: appDocument, colorScheme }),
         sandbox: MCP_APP_FRAME_SANDBOX,
         csp: appDocument.csp,
       });
@@ -274,7 +278,7 @@ export function useMcpAppBridge({
           void bridge.close();
         });
     };
-  }, [iframeRef, appDocument]);
+  }, [iframeRef, appDocument, colorScheme]);
 
   const sendHostContext = () => {
     bridgeRef.current?.setHostContext(getHostContext());

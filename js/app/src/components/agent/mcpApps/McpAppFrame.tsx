@@ -3,7 +3,7 @@ import type {
   McpUiHostContext,
   McpUiHostStyles,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   buildChatRequestCredentials,
@@ -93,6 +93,10 @@ function McpAppView({
   credentials: ChatRequestCredential[];
 }) {
   const { theme } = useTheme();
+  // The frames keep the color scheme the app loaded with: changing it would
+  // reload the app and lose its state. A later theme change reaches the app
+  // through its host context instead.
+  const [colorScheme] = useState(theme);
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -131,6 +135,7 @@ function McpAppView({
     sessionId,
     mcpAppData,
     appDocument,
+    colorScheme,
     credentials,
     getHostContext,
   });
@@ -158,8 +163,9 @@ function McpAppView({
           sandbox={MCP_APP_FRAME_SANDBOX}
           srcDoc={buildMcpAppSandboxProxySrcDoc({
             frameDomains: appDocument.csp.frameDomains,
+            colorScheme,
           })}
-          style={{ height: frameHeight }}
+          style={{ height: frameHeight, colorScheme }}
           referrerPolicy="no-referrer"
         />
       )}
