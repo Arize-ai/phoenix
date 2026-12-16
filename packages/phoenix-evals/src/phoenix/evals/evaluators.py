@@ -1560,9 +1560,12 @@ def _prepare_dataframe_evaluation(
         result_df[execution_details_col] = [None] * len(dataframe)
         # Re-running an evaluator replaces its previous scores; if every row fails, no new
         # score is written, so an old column would otherwise survive next to FAILED details.
-        score_col = f"{evaluator_name}_score"
-        if score_col in result_df.columns:
-            result_df[score_col] = [None] * len(dataframe)
+        # A multi-criteria evaluator writes one score column per criterion name.
+        score_names = [evaluator_name, *(c["name"] for c in evaluator._describe_criteria())]
+        for score_name in dict.fromkeys(score_names):
+            score_col = f"{score_name}_score"
+            if score_col in result_df.columns:
+                result_df[score_col] = [None] * len(dataframe)
 
     return result_df, eval_inputs, task_inputs
 

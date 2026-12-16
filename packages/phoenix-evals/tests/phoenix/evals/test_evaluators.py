@@ -2063,6 +2063,46 @@ class TestEvaluateDataframe:
             else:
                 assert score["score"] == float(len(text))
 
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    async def test_rerun_clears_criterion_scores_when_every_row_fails(self, run_async: bool):
+        """A multi-criteria evaluator's per-criterion score columns are reset on re-evaluation."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        llm = MockLLM()
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=llm,
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="helpful", instruction="qa", labels={"yes": None, "no": None}),
+                Criterion(name="accurate", instruction="qb", labels={"yes": None, "no": None}),
+            ],
+        )
+
+        async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=[evaluator],
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        first = await evaluate(pd.DataFrame({"text": ["first", "second"]}))
+        assert [score["label"] for score in first["helpful_score"]] == ["yes", "yes"]
+
+        llm.generate_classifications = MagicMock(side_effect=RuntimeError("model unavailable"))
+        result = await evaluate(first)
+
+        statuses = [details["status"] for details in result["review_execution_details"]]
+        assert statuses == ["FAILED", "FAILED"]
+        assert result["helpful_score"].tolist() == [None, None]
+        assert result["accurate_score"].tolist() == [None, None]
+
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
 class TestDeprecatedSourceAndHeuristic:
